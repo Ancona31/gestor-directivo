@@ -50,6 +50,8 @@ export interface EnlaceDia {
   choque: { por: QuienCambio | null; en: string | null } | null;
   /** Solo la de la colegiada: «Enviar solo al cerrar». */
   envioAutomatico?: boolean;
+  /** Solo la de la colegiada: aún no se crea, pero abren los que se repartieron para una semana. */
+  deSemana?: boolean;
 }
 
 /** «Lo apagó Dra. Cámara · 10:42, hace 2 min. Así está ahora.» `antes`: el que se tenía a la vista. */

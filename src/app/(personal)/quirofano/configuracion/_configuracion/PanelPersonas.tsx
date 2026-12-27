@@ -5,14 +5,18 @@ import {
   Alerta,
   Boton,
   BurbujaIcono,
-  Casilla,
   EstadoVacio,
   Hoja,
   Icono,
   Interruptor,
   useZona,
 } from "@/componentes/ui";
-import { enlaceDelDiaAccion } from "@/app/(personal)/quirofano/colegiada/enlace-dia-acciones";
+import {
+  CambiarTambienElEnlace,
+  comoQuedoElEnlace,
+  enlaceAlQuitar,
+  type EnlaceAlQuitar,
+} from "@/componentes/quirofano/mesa/oficial/CambiarTambienElEnlace";
 import {
   avisoAlQuitar,
   envioDe,
@@ -33,12 +37,6 @@ import {
   type PersonaColegiada,
   type ServicioDirectorio,
 } from "@/lib/dominio/quirofano/colegiada-personas";
-import {
-  avisoDeChoque,
-  ENLACE_ANTERIOR,
-  type EnlaceDia,
-  type EnlaceVisto,
-} from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { fallaDeAccion, fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
@@ -100,15 +98,7 @@ export function PanelPersonas({
   const [elegida, setElegida] = useState<string | null>(inicial.personas[0]?.personalId ?? null);
   const [vista, setVista] = useState<"lista" | "persona">("lista");
   const [agregar, setAgregar] = useState<"una" | "varias" | null>(null);
-  const [quitar, setQuitar] = useState<{
-    p: PersonaColegiada;
-    /** El enlace público que se tiene a la vista; null: no hay. */
-    enlace: EnlaceVisto | null;
-    /** No se pudo leer si hay enlace. */
-    sinLeer: boolean;
-    /** «Cambiar también el enlace»: sale marcada. */
-    cambiar: boolean;
-  } | null>(null);
+  const [quitar, setQuitar] = useState<(EnlaceAlQuitar & { p: PersonaColegiada }) | null>(null);
   const zona = useZona();
   const [codigo, setCodigo] = useState<PersonaColegiada | null>(null);
   const [telefono, setTelefono] = useState<PersonaColegiada | null>(null);
@@ -137,18 +127,11 @@ export function PanelPersonas({
     return d;
   }
 
-  const leerEnlace = async (): Promise<EnlaceDia | null> => {
-    const r = await enlaceDelDiaAccion({ que: "colegiada", accion: "leer" }).catch(
-      fallaDeAccionCallada,
-    );
-    return r?.ok ? r.enlace : null;
-  };
-
   async function pedirQuitar(p: PersonaColegiada) {
     setOcupado(true);
-    const e = await leerEnlace();
+    const enlace = await enlaceAlQuitar();
     setOcupado(false);
-    setQuitar({ p, enlace: e?.visto ?? null, sinLeer: !e, cambiar: true });
+    setQuitar({ p, ...enlace });
   }
 
   /** Quita y, si se pidió, cambia el enlace en el mismo guardado; dice cómo quedaron los dos. */
@@ -165,19 +148,8 @@ export function PanelPersonas({
       avisar({ titulo: r?.error ?? noSabemosSi("se quitó"), tono: "rojo" });
       return;
     }
-    let texto: string | null = null;
-    if (visto) {
-      // Quitada de antes, o sin respuesta: el enlace se mira para decir cómo está.
-      const e = (r?.ok && r.enlace) || (await leerEnlace());
-      if (e?.choque) texto = `Del enlace: ${avisoDeChoque(e, visto, zona)}`;
-      else if (!e) texto = "No se pudo comprobar el enlace: revísalo en Configuración › Colegiada.";
-      else if (e.visto?.id === visto.id)
-        texto = "El enlace no cambió: hazlo en Configuración › Colegiada.";
-      else
-        texto = e.apagado
-          ? "El enlace cambió y sigue apagado."
-          : "El enlace cambió: reparte el nuevo.";
-    }
+    // Quitada de antes, o sin respuesta: el enlace se mira para decir cómo está.
+    const texto = visto && (await comoQuedoElEnlace(visto, r?.ok ? r.enlace : null, zona));
     setOcupado(false);
     setVista("lista");
     setElegida(null);
@@ -426,21 +398,10 @@ export function PanelPersonas({
         mensaje={
           <>
             Ya no puede entrar a la colegiada. Lo que hizo queda en el historial.
-            {quitar?.sinLeer
-              ? " No se pudo comprobar el enlace público: si lo tiene, cámbialo en Configuración › Colegiada."
-              : null}
-            {quitar?.enlace ? (
-              <Casilla
-                etiqueta="Cambiar también el enlace"
-                descripcion={`${ENLACE_ANTERIOR}.`}
-                className="mt-2 text-left"
-                checked={quitar.cambiar}
-                onChange={(e) => {
-                  const cambiar = e.currentTarget.checked;
-                  setQuitar((q) => q && { ...q, cambiar });
-                }}
-              />
-            ) : null}
+            <CambiarTambienElEnlace
+              de={quitar}
+              alCambiar={(cambiar) => setQuitar((q) => q && { ...q, cambiar })}
+            />
           </>
         }
         acciones={[

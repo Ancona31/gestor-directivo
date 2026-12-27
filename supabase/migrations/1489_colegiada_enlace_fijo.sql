@@ -6,7 +6,7 @@
 --  · El de la colegiada enseña las semanas autorizadas que no han terminado, en la hora de la unidad; antes del cierre abre y
 --    no enseña nada. Apagar y encender conserva la dirección; solo «cambiar» da otra.
 --  · Al cerrar la colegiada nace si nunca hubo. Si el moderador lo apagó, sigue apagado.
---  · Al quitar a alguien del directorio se puede cambiar también el enlace, en el mismo guardado. Si estaba apagado, el
+--  · Al quitar a alguien del directorio, o a un moderador, se puede cambiar también el enlace, en el mismo guardado. Si estaba apagado, el
 --    nuevo nace apagado.
 --  · Los enlaces de una semana que ya se repartieron siguen abriendo lo suyo hasta que termina; ya no nacen más. Mientras
 --    el fijo está apagado tampoco abren, y al cambiarlo se apagan.
@@ -15,12 +15,14 @@
 -- Firmas:
 --   app.fn_programacion_enlace(p_accion text, p_id uuid, p_hash bytea, p_version integer, p_visto uuid, p_movimiento integer,
 --                              p_que text) → jsonb  [moderador]
---     p_que: 'programacion' (como en 1394) o 'colegiada' (contesta además `envio_automatico`). Tres acciones más: 'leer' (no
+--     p_que: 'programacion' (como en 1394) o 'colegiada' (contesta además `envio_automatico` y `de_semana`). Tres acciones más: 'leer' (no
 --     escribe), 'al_cerrar' (lo de arriba) y 'renovar' (como 'cambiar', sin encenderlo).
 --   app.fn_quitar_persona_colegiada(p_personal uuid, p_id uuid, p_hash bytea, p_version integer, p_visto uuid,
 --                                   p_movimiento integer) → jsonb  [moderador]
 --     Con p_visto, renueva también el enlace. {ya_quitada: {por, en} | null, enlace?, choque?}. `ya_quitada`: la quitó antes
 --     otra persona y aquí no se tocó nada.
+--   app.fn_quitar_moderador(p_id uuid, p_enlace uuid, p_hash bytea, p_version integer, p_visto uuid, p_movimiento integer)
+--     → jsonb  [moderador]. Como en 0810; con p_visto, renueva también el enlace: {enlace?, choque?}.
 --   app.programacion_publica y app.programacion_publica_huella (p_hash bytea, p_ip text)  [SOLO service_role]
 --     {estado: 'no_disponible' | 'espera' | 'sin_autorizar' | 'publicada', huella, faltan_ms, unidad, zona, semanas: [{desde,
 --     hasta, autorizada_en, autorizada_por, caduca_en, turnos, salas, cirugias, cambios}]}. Cada semana, como en 0993.
@@ -124,7 +126,11 @@ begin
            jsonb_build_object('id', e.id, 'version_clave', e.version_clave, 'apagado', e.apagado_en is not null,
                               'movimiento', e.movimiento) end)
          || case when p_que = 'colegiada' then jsonb_build_object('envio_automatico', coalesce(
-                   (select q.enlace_envio_automatico from public.quirofano_unidad q where q.unidad_id = m.unidad_id), true))
+                   (select q.enlace_envio_automatico from public.quirofano_unidad q where q.unidad_id = m.unidad_id), true),
+                   -- Sin el de siempre, puede haber de los que se repartieron para una semana.
+                   'de_semana', e.id is null and exists (select from privado.colegiada_enlaces x
+                     where x.unidad_id = m.unidad_id and x.servicio_id = v_servicio and x.apagado_en is null
+                       and x.caduca_en > now()))
                  else '{}' end
          || case when v_igual or v_mio then '{}'::jsonb
                  else jsonb_build_object('choque', jsonb_build_object('por', app.guardado_quien(v_por), 'en', v_en)) end;
@@ -133,6 +139,37 @@ revoke all on function app.fn_programacion_enlace(text, uuid, bytea, integer, uu
 grant execute on function app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer, text) to authenticated;
 comment on function app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer, text) is
   'guardado: encender, cambiar, renovar y apagar comparan lo visto (p_visto y p_movimiento) con lo vigente y, si ya no es eso, no tocan nada.';
+
+-- Quitar a un moderador (0810) y, si se pide, cambiar el enlace. Primero el enlace: quien se quita ya no podría.
+drop function app.fn_quitar_moderador(uuid);
+create function app.fn_quitar_moderador(p_id uuid, p_enlace uuid default null, p_hash bytea default null,
+                                        p_version integer default null, p_visto uuid default null,
+                                        p_movimiento integer default null)
+returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  m public.personal := app.exigir_moderador();
+  v_anfitrion uuid := app.anfitrion_de(m.unidad_id);
+  v_persona uuid;
+  r jsonb := '{}';
+begin
+  if p_visto is not null then
+    r := app.fn_programacion_enlace('renovar', p_enlace, p_hash, p_version, p_visto, p_movimiento, 'colegiada');
+  end if;
+  update public.moderadores_colegiada k set anulado_en = now(), anulado_por = m.id
+   where k.id = p_id and k.servicio_id = v_anfitrion and k.unidad_id = m.unidad_id and k.anulado_en is null
+  returning k.personal_id into v_persona;
+  if v_persona is null then
+    raise exception 'Moderador no encontrado en tu colegiada' using errcode = '42501';
+  end if;
+  perform app.registrar_evento_acceso(v_anfitrion, 'moderador_quitado', v_persona, null,
+                                      format('Por %s', m.nombre_completo), auth.uid());
+  return r;
+end $$;
+revoke all on function app.fn_quitar_moderador(uuid, uuid, bytea, integer, uuid, integer) from public, anon, authenticated, service_role;
+grant execute on function app.fn_quitar_moderador(uuid, uuid, bytea, integer, uuid, integer) to authenticated;
+comment on function app.fn_quitar_moderador(uuid, uuid, bytea, integer, uuid, integer) is
+  'guardado: quitar un nombramiento es definitivo; el segundo no cambia nada, y el enlace compara lo visto en fn_programacion_enlace.';
 
 -- Quitar a una persona del directorio y, si se pide, cambiar el enlace: las dos cosas o ninguna.
 drop function app.fn_quitar_persona_colegiada(uuid);

@@ -9,6 +9,7 @@ import { esModerador } from "@/lib/datos/acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { fallo } from "@/lib/datos/quirofano/mesa/comun";
 import {
+  quitarNombramiento,
   quitarPersona,
   SIN_MODERADOR,
   type Fallo,
@@ -38,7 +39,7 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
  * sale del id, el mismo enlace se puede volver a copiar cuando sea, también después de apagarlo y encenderlo.
  *
  * Sin ids libres:
- *  - Moderador (`enlaceDelDia`, `quitarDeLaColegiada`): PRIMERO la sesión (app.es_moderador con su segundo factor); la base lo
+ *  - Moderador (`enlaceDelDia`, `quitarDeLaColegiada`, `quitarDeModerador`): PRIMERO la sesión (app.es_moderador con su segundo factor); la base lo
  *    vuelve a comprobar y toma la unidad de esa sesión. Aquí no se usa la clave de servicio.
  *  - Página pública (`leerProgramacionDelDia`): la «sesión» es el token. PRIMERO su forma y solo
  *    entonces, con la clave de servicio, app.programacion_del_dia, que busca por la huella, frena por
@@ -92,10 +93,11 @@ interface FilaEnlace {
   enlace: { id: string; version_clave: number; apagado: boolean; movimiento: number } | null;
   choque?: unknown;
   envio_automatico?: boolean;
+  de_semana?: boolean;
 }
 
 function armar(que: QueEnlace, datos: unknown, claves: Claves | null, origen: string): EnlaceDia {
-  const { enlace, choque, envio_automatico } = datos as FilaEnlace;
+  const { enlace, choque, envio_automatico, de_semana } = datos as FilaEnlace;
   const clave =
     enlace && [claves?.vigente, claves?.anterior].find((x) => x?.version === enlace.version_clave);
   const abierto = enlace && !enlace.apagado;
@@ -106,6 +108,7 @@ function armar(que: QueEnlace, datos: unknown, claves: Claves | null, origen: st
     sinCopia: Boolean(abierto && !clave),
     choque: choque ? leerQuienYCuando(choque) : null,
     ...(envio_automatico === undefined ? {} : { envioAutomatico: envio_automatico }),
+    ...(de_semana ? { deSemana: true } : {}),
   };
 }
 
@@ -143,23 +146,45 @@ export async function quitarDeLaColegiada(
   personalId: string,
   visto: EnlaceVisto | null,
 ): Promise<PersonaQuitada | Fallo> {
+  const r = await quitarConEnlace(cliente, visto, (e) => quitarPersona(cliente, personalId, e));
+  if (!r.ok) return r;
+  const { ya_quitada } = r.datos;
+  return {
+    ok: true,
+    yaQuitada: ya_quitada ? leerQuienYCuando(ya_quitada) : null,
+    enlace: r.enlace,
+  };
+}
+
+/** Quitar a un moderador; con el enlace, igual. */
+export async function quitarDeModerador(
+  cliente: ClienteSupabase,
+  membresiaId: string,
+  visto: EnlaceVisto | null,
+): Promise<{ ok: true; enlace: EnlaceDia | null } | Fallo> {
+  const r = await quitarConEnlace(cliente, visto, (e) =>
+    quitarNombramiento(cliente, membresiaId, e),
+  );
+  return r.ok ? { ok: true, enlace: r.enlace } : r;
+}
+
+async function quitarConEnlace(
+  cliente: ClienteSupabase,
+  visto: EnlaceVisto | null,
+  quitar: (
+    e: { visto: EnlaceVisto; nuevo: EnlaceNuevo } | null,
+  ) => Promise<{ ok: true; datos: Record<string, unknown> } | Fallo>,
+): Promise<{ ok: true; datos: Record<string, unknown>; enlace: EnlaceDia | null } | Fallo> {
   const modera = await comprobar(esModerador(cliente));
   if (modera === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!modera) return { ok: false, error: SIN_MODERADOR };
   const claves = visto && lasClaves();
   if (visto && !claves) return { ok: false, error: SIN_CLAVE };
-  const r = await quitarPersona(
-    cliente,
-    personalId,
+  const r = await quitar(
     visto && claves ? { visto, nuevo: enlaceNuevo("colegiada", claves) } : null,
   );
   if (!r.ok) return r;
-  const { ya_quitada, ...enlace } = r.datos;
-  return {
-    ok: true,
-    yaQuitada: ya_quitada ? leerQuienYCuando(ya_quitada) : null,
-    enlace: "enlace" in enlace ? armar("colegiada", enlace, claves, "") : null,
-  };
+  return { ...r, enlace: "enlace" in r.datos ? armar("colegiada", r.datos, claves, "") : null };
 }
 
 /** Lo que ve quien abre el enlace. Un token con otra forma no llega a la base. `ip`: para el freno. */

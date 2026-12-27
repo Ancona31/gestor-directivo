@@ -114,6 +114,17 @@ export interface PersonaQuitada {
   enlace: EnlaceDia | null;
 }
 
+type EnlacePorCambiar = { visto: EnlaceVisto; nuevo: EnlaceNuevo } | null;
+const loDelEnlace = (e: EnlacePorCambiar) =>
+  e
+    ? {
+        p_visto: e.visto.id,
+        p_movimiento: e.visto.movimiento,
+        p_hash: e.nuevo.hash,
+        p_version: e.nuevo.version,
+      }
+    : {};
+
 /**
  * «Quitar»: deja de entrar a la colegiada; lo que hizo queda. Con `enlace`, en el mismo guardado se cambia por
  * otro el enlace que se tenía a la vista (1489). Repetirlo contesta como la primera vez.
@@ -121,21 +132,33 @@ export interface PersonaQuitada {
 export async function quitarPersona(
   cliente: ClienteSupabase,
   personalId: string,
-  enlace: { visto: EnlaceVisto; nuevo: EnlaceNuevo } | null,
+  enlace: EnlacePorCambiar,
 ): Promise<{ ok: true; datos: Record<string, unknown> } | Fallo> {
   if (!UUID.test(personalId)) return { ok: false, error: "Revisa los datos." };
   const { data, error } = await cliente.schema("app").rpc("fn_quitar_persona_colegiada", {
     p_personal: personalId,
-    ...(enlace
-      ? {
-          p_visto: enlace.visto.id,
-          p_movimiento: enlace.visto.movimiento,
-          p_id: enlace.nuevo.id,
-          p_hash: enlace.nuevo.hash,
-          p_version: enlace.nuevo.version,
-        }
-      : {}),
+    ...loDelEnlace(enlace),
+    ...(enlace ? { p_id: enlace.nuevo.id } : {}),
   });
   if (error || !data) return fallo(error);
+  return { ok: true, datos: data as Record<string, unknown> };
+}
+
+/** Quita un nombramiento de moderador (el de fábrica no se quita); `enlace`, igual que arriba. */
+export async function quitarNombramiento(
+  cliente: ClienteSupabase,
+  membresiaId: string,
+  enlace: EnlacePorCambiar,
+): Promise<{ ok: true; datos: Record<string, unknown> } | Fallo> {
+  if (!UUID.test(membresiaId)) return { ok: false, error: "Revisa los datos." };
+  const { data, error } = await cliente.schema("app").rpc("fn_quitar_moderador", {
+    p_id: membresiaId,
+    ...loDelEnlace(enlace),
+    ...(enlace ? { p_enlace: enlace.nuevo.id } : {}),
+  });
+  if (error || !data)
+    return codigoDeSqlstate(error?.code) === "sin_permiso"
+      ? { ok: false, error: "Solo el moderador de la colegiada, para alguien de su colegiada." }
+      : fallo(error);
   return { ok: true, datos: data as Record<string, unknown> };
 }

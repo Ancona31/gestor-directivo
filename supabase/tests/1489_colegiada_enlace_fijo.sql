@@ -127,6 +127,22 @@ begin
 end $$;
 create or replace function pg_temp.quitar(p uuid, visto text default null, mov integer default null, id text default null) returns jsonb
 language sql as $$ select app.fn_quitar_persona_colegiada(p, pg_temp.u(id), pg_temp.hash(id), 7, pg_temp.u(visto), mov) $$;
+create or replace function pg_temp.moderador(nombre text) returns uuid
+language sql stable security definer as $$
+  select k.id from public.moderadores_colegiada k join public.personal p on p.id = k.personal_id
+   where p.nombre_completo = nombre and k.anulado_en is null
+$$;
+create or replace function pg_temp.modera(nombre text) returns boolean
+language sql as $$ select pg_temp.moderador(nombre) is not null $$;
+create or replace function pg_temp.quitar_mod(nombre text, visto text, mov integer default null, id text default null) returns jsonb
+language sql as $$
+  select app.fn_quitar_moderador(pg_temp.moderador(nombre), pg_temp.u(id), pg_temp.hash(id), 7, pg_temp.u(visto), mov)
+$$;
+create or replace function pg_temp.nombrar(nombre text) returns void
+language plpgsql security definer as $$
+begin
+  perform app.fn_nombrar_moderador(p.id, p.servicio_id) from public.personal p where p.nombre_completo = nombre;
+end $$;
 grant execute on all functions in schema pg_temp to public;
 
 -- ── 1. Permisos y forma ─────────────────────────────────────────────────────────────────────────
@@ -169,7 +185,7 @@ declare
   h text;
 begin
   perform pg_temp.cuenta('f1');
-  assert pg_temp.con('leer') = '{"enlace": null, "envio_automatico": true}', 'leer no lo crea';
+  assert pg_temp.con('leer') = '{"enlace": null, "envio_automatico": true, "de_semana": false}', 'leer no lo crea';
   r := pg_temp.con('compartir', null, null, '91');
   assert pg_temp.corto(r) = '91 encendido 0' and pg_temp.con('compartir', null, null, '92') = r and pg_temp.con('leer') = r
          and pg_temp.enlaces() = 1, r::text;
@@ -285,10 +301,29 @@ begin
   p := pg_temp.persona('Asistente Cinco');
   assert pg_temp.error_de(format('select app.fn_quitar_persona_colegiada(%L, p_visto => %L, p_movimiento => 1)', p, pg_temp.u('97')))
          = '22023: Enlace inválido' and pg_temp.activa(p);
+  -- A un moderador, igual. Quien se quita a sí mismo también deja el enlace cambiado.
+  perform pg_temp.cuenta('f1');
+  r := pg_temp.quitar_mod('Base Cinco', null);
+  assert r = '{}' and not pg_temp.modera('Base Cinco') and pg_temp.ve('97') = '0 1', r::text;
+  perform pg_temp.nombrar('Base Cinco');
+  assert pg_temp.error_de('select pg_temp.quitar_mod(''Base Cinco'', ''97'', 1)') = '22023: Enlace inválido'
+         and pg_temp.modera('Base Cinco'), 'las dos cosas o ninguna';
+  r := pg_temp.quitar_mod('Base Cinco', '97', 0, '98');
+  assert pg_temp.corto(r) = '97 encendido 1 Base Cinco' and not pg_temp.modera('Base Cinco') and pg_temp.ve('97') = '0 1',
+         'el enlace ya no era el que se veía: sale y se dice. ' || r::text;
+  perform pg_temp.nombrar('Base Cinco');
+  perform pg_temp.cuenta('f5');
+  r := pg_temp.quitar_mod('Base Cinco', '97', 1, '98');
+  assert pg_temp.corto(r) = '98 encendido 0' and not r ? 'choque' and not pg_temp.modera('Base Cinco')
+         and pg_temp.abrir('97') = no and pg_temp.ve('98') = '0 1', r::text;
+  perform pg_temp.cuenta('f1');
+  perform pg_temp.nombrar('Base Cinco');
   -- La vecina no quita ni sabe quién quitó.
   q := pg_temp.persona('Asistente Seis');
   perform pg_temp.quitar(q);
   perform pg_temp.cuenta('f2');
+  assert pg_temp.error_de('select pg_temp.quitar_mod(''Base Cinco'', null)') = '42501: Moderador no encontrado en tu colegiada'
+         and pg_temp.modera('Base Cinco');
   assert pg_temp.error_de(format('select pg_temp.quitar(%L)', p)) = 'P0002: Persona no disponible en tu colegiada' and pg_temp.activa(p);
   assert pg_temp.error_de(format('select pg_temp.quitar(%L)', q)) = 'P0002: Persona no disponible en tu colegiada';
   raise exception using errcode = 'ZZ148', message = 'se deshace';
@@ -323,7 +358,7 @@ do $$
 begin
   perform pg_temp.cuenta('f2');
   assert pg_temp.con('leer') -> 'enlace' = 'null', 'no ve el de aquí';
-  assert pg_temp.con('apagar', '9a', 0) = '{"enlace": null, "envio_automatico": true, "choque": {"en": null, "por": null}}';
+  assert pg_temp.con('apagar', '9a', 0) = '{"enlace": null, "envio_automatico": true, "de_semana": false, "choque": {"en": null, "por": null}}';
   assert pg_temp.con('cambiar', '9a', 0, 'b9') -> 'enlace' = 'null' and pg_temp.ve('9a') = '0 1' and pg_temp.enlaces('a2') = 0;
 end $$;
 reset role;

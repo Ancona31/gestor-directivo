@@ -2681,7 +2681,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "fn_quitar_moderador":
-{ Args: { "p_id": string }; Returns: undefined
+{ Args: { "p_enlace"?: string,"p_hash"?: string,"p_id": string,"p_movimiento"?: number,"p_version"?: number,"p_visto"?: string }; Returns: Json
                            },
 "fn_quitar_pendiente":
 { Args: { "p_pendiente": string,"p_version"?: number }; Returns: Json

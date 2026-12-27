@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { Boton, Icono, Interruptor } from "@/componentes/ui";
+import { Boton, Icono } from "@/componentes/ui";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { HojaCompartir } from "@/componentes/quirofano/mesa/oficial/HojaCompartir";
@@ -20,7 +20,6 @@ import { comprimirFoto } from "@/lib/archivos/comprimir";
 import { subirConProgreso } from "@/app/(personal)/_piso/subida";
 import {
   confirmarFotoActaAccion,
-  envioAutomaticoAccion,
   generarAnexoAccion,
   leerActasAccion,
   prepararFotoActaAccion,
@@ -87,7 +86,9 @@ export function EnlaceYActas({
                   {enlace.url
                     ? direccionCorta(enlace.url)
                     : !enlace.visto
-                      ? "Se crea al compartirlo o al cerrar la colegiada"
+                      ? enlace.deSemana
+                        ? "El que se repartió para la semana sigue abriendo hasta que termina. Compártelo y cámbialo para que deje de servir"
+                        : "Se crea al compartirlo o al cerrar la colegiada"
                       : enlace.apagado
                         ? "Nadie puede abrirlo"
                         : "Ya no se puede volver a copiar: cámbialo por otro para compartirlo"}
@@ -102,28 +103,6 @@ export function EnlaceYActas({
               >
                 {enlace.visto && !enlace.url ? "Ver opciones" : "Compartir"}
               </Boton>
-            </div>
-            <div className="cq-fila">
-              <span className="cq-k">
-                Enviar solo al cerrar la colegiada
-                <small>Todavía no sale ningún mensaje: compártelo tú</small>
-              </span>
-              <Interruptor
-                etiquetaAccesible="Enviar solo al cerrar la colegiada"
-                checked={enlace.envioAutomatico === true}
-                onChange={(e) => {
-                  const v = e.currentTarget.checked;
-                  setEnlace({ ...enlace, envioAutomatico: v });
-                  void envioAutomaticoAccion(v)
-                    .catch(fallaDeAccion)
-                    .then((r) => {
-                      if (!r?.ok) {
-                        setEnlace((x) => (x ? { ...x, envioAutomatico: !v } : x));
-                        if (r) avisar({ titulo: r.error, tono: "rojo" });
-                      }
-                    });
-                }}
-              />
             </div>
           </div>
           <Pie>

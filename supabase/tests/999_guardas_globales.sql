@@ -1230,7 +1230,7 @@ begin
     ('app.fn_baja_colegiada(uuid)', '{authenticated}'),
     ('app.fn_estrenar_colegiada()', '{authenticated}'),
     ('app.fn_nombrar_moderador(uuid, uuid)', '{authenticated}'),
-    ('app.fn_quitar_moderador(uuid)', '{authenticated}'),
+    ('app.fn_quitar_moderador(uuid, uuid, bytea, integer, uuid, integer)', '{authenticated}'),
     ('app.fn_alta_moderador(text, uuid)', '{authenticated}'),
     ('app.personas_de_la_colegiada()', '{authenticated}'),
     ('app.moderadores_de_la_colegiada()', '{authenticated}'),

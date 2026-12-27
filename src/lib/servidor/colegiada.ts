@@ -18,9 +18,11 @@ import { guardarDatosDeColegiada } from "@/lib/datos/jefatura/datos-personas";
 import { clienteServidor } from "@/lib/datos/servidor";
 import type { DatosDeColegiadaVistos } from "@/lib/acceso/guardado-datos";
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
+import type { EnlaceDia, EnlaceVisto } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import { CODIGO_SIN_CLAVE } from "@/lib/acceso/configuracion-acceso";
 import { comprobarCodigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
+import { quitarDeModerador } from "@/lib/servidor/privilegiado/enlace-del-dia";
 import { SIN_CLAVE } from "@/lib/servidor/privilegiado/pimienta";
 import { ponerVersion } from "@/lib/servidor/privilegiado/version-codigos";
 
@@ -298,13 +300,17 @@ export async function nombrarModerador(personaId: string, servicioId: string): P
   return { ok: true };
 }
 
-/** Quita una membresía de moderador (el jefe titular del anfitrión no se quita). */
-export async function quitarModerador(membresiaId: string): Promise<Hecho> {
-  const cliente = await clienteServidor();
-  const { error } = await cliente.schema("app").rpc("fn_quitar_moderador", { p_id: membresiaId });
-  if (error) return { ok: false, error: mensaje(error) };
-  refresh();
-  return { ok: true };
+/**
+ * Quita una membresía de moderador (el jefe titular del anfitrión no se quita). `enlace`: el público de la
+ * colegiada que se tenía a la vista, si también se cambia (1489).
+ */
+export async function quitarModerador(
+  membresiaId: string,
+  enlace: EnlaceVisto | null = null,
+): Promise<{ ok: true; enlace: EnlaceDia | null } | { ok: false; error: string }> {
+  const r = await quitarDeModerador(await clienteServidor(), membresiaId, enlace);
+  if (r.ok) refresh();
+  return r;
 }
 
 /**
