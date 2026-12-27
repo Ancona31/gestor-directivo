@@ -25,12 +25,14 @@ import {
   seccionesDelPersonal,
   RUTA_URGENCIA,
   vistaDeRuta,
+  RUTA_CALENDARIO,
+  calendarioEnMas,
 } from "./bloques";
 
 describe("navegación por bloques", () => {
-  it("existen Piso y Quirófano; los demás bloques se anuncian «pronto», sin destinos", () => {
-    expect(BLOQUES.map((b) => b.etiqueta)).toEqual(["Piso", "Quirófano"]);
-    expect(BLOQUES_PRONTO.map((b) => b.etiqueta)).toEqual(["Administrativo", "Indicadores"]);
+  it("existen Piso, Quirófano y Administrativo; Indicadores se anuncia «pronto», sin destinos", () => {
+    expect(BLOQUES.map((b) => b.etiqueta)).toEqual(["Piso", "Quirófano", "Administrativo"]);
+    expect(BLOQUES_PRONTO.map((b) => b.etiqueta)).toEqual(["Indicadores"]);
     // Ningún bloque está a la vez construido y «pronto».
     expect(BLOQUES_PRONTO.some((p) => BLOQUES.some((b) => b.etiqueta === p.etiqueta))).toBe(false);
     expect(BLOQUES_PRONTO.some((b) => "destinos" in b || "href" in b)).toBe(false);
@@ -387,10 +389,11 @@ describe("«Quirófano» en la barra lateral del personal (decisión del jefe, 1
       .find((s) => s.bloque.clave === clave)
       ?.destinos.map((d) => d.href) ?? null;
 
-  it("médico de base: Piso y Quirófano con Mi servicio, Solicitar, Mis solicitudes y Vigencias", () => {
+  it("médico de base: Piso, Administrativo y Quirófano con Mi servicio, Solicitar, Mis solicitudes y Vigencias", () => {
     expect(seccionesDelPersonal("medico_base").map((s) => s.bloque.etiqueta)).toEqual([
       "Piso",
       "Quirófano",
+      "Administrativo",
     ]);
     expect(hrefs("medico_base", "quirofano")).toEqual([
       RUTA_QUIROFANO,
@@ -401,10 +404,24 @@ describe("«Quirófano» en la barra lateral del personal (decisión del jefe, 1
   });
 
   it("residente y computadora del piso: en Quirófano solo Mi servicio", () => {
-    for (const tipo of ["residente", null] as const) {
-      expect(seccionesDelPersonal(tipo).map((s) => s.bloque.clave)).toEqual(["piso", "quirofano"]);
+    for (const tipo of ["residente", null] as const)
       expect(hrefs(tipo, "quirofano")).toEqual([RUTA_QUIROFANO]);
+  });
+
+  it("Administrativo: el Calendario, para cada persona del servicio; la computadora del piso, no", () => {
+    for (const tipo of ["medico_base", "residente"] as const) {
+      expect(hrefs(tipo, "administrativo")).toEqual([RUTA_CALENDARIO]);
+      expect(calendarioEnMas({ esJefe: false, tipo })?.href).toBe(RUTA_CALENDARIO);
     }
+    expect(seccionesDelPersonal(null).map((s) => s.bloque.clave)).toEqual(["piso", "quirofano"]);
+    expect(calendarioEnMas({ esJefe: false, tipo: null })).toBeNull();
+    // El jefe (y su suplente) lo tienen en su selector: sin repetirlo en «Más».
+    expect(calendarioEnMas({ esJefe: true, tipo: "medico_base" })).toBeNull();
+    expect(vistaDeRuta(`${RUTA_CALENDARIO}?vista=dia`)).toMatchObject({
+      tipo: "bloque",
+      bloque: { clave: "administrativo", pestanas: [] },
+    });
+    expect(padreDeRuta(RUTA_CALENDARIO)).toBeNull();
   });
 
   it("nadie que no sea jefe ve Configuración, ni otros bloques; Piso no cambia", () => {
