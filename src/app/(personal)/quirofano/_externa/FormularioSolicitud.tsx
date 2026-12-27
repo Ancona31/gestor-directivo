@@ -72,11 +72,13 @@ import {
   subirArchivoDePunto,
   type ArchivoElegido,
 } from "./archivos";
-import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
+import { PanelPedirMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { esViejo } from "@/lib/material/guardado";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
-import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { marcarValeImpreso, pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { ImprimirVale } from "../../_material/ImprimirVale";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "./Eleccion";
 import { EnvioAnterior } from "./EnvioAnterior";
@@ -125,8 +127,8 @@ interface Enviada {
   paciente: string;
   /** Archivos que no se pudieron subir (se suben después en «Mis solicitudes»). */
   sinSubir: string[];
-  /** Con material: su cirugía (ya se pidió) o por qué no quedó completo. null: no requiere. */
-  material: { cirugiaId: string } | { error: string } | null;
+  /** Con material: su cirugía (ya se pidió) o por qué no quedó completo (`viejo`: ya hay otro pedido y volver a pedir no lo cambia). null: no requiere. */
+  material: { cirugiaId: string } | { error: string; viejo?: boolean } | null;
   solicitudId: string;
 }
 
@@ -239,7 +241,7 @@ export function FormularioSolicitud({
       cargaDePedido(pedido),
       claveMaterial.current,
     ).catch(siFallaLaAccion(SIN_CONEXION));
-    return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error };
+    return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error, viejo: esViejo(r) };
   }
 
   /** Quita esos archivos de la lista (con su PDF y su vista). Dice si quedaba alguno. */
@@ -358,33 +360,40 @@ export function FormularioSolicitud({
           </Aviso>
         ) : null}
         {enviada.material && "error" in enviada.material ? (
-          <Aviso tono="atencion" titulo="Falta completar el material" anunciar="urgente">
+          <Aviso
+            tono="atencion"
+            titulo={
+              enviada.material.viejo ? "El material ya es otro" : "Falta completar el material"
+            }
+            anunciar="urgente"
+          >
             <p>
               El paciente ya está en la cola y su material quedó solo como «{f.material.texto}».{" "}
               {enviada.material.error}
             </p>
-            <Boton
-              className="mt-2"
-              tamano="compacto"
-              cargando={reintentando}
-              onClick={async () => {
-                setReintentando(true);
-                const material = await pedirElMaterial(enviada.solicitudId);
-                setReintentando(false);
-                setEnviada((x) => x && { ...x, material });
-              }}
-              data-reintentar-material=""
-            >
-              Pedir otra vez
-            </Boton>
+            {enviada.material.viejo ? null : (
+              <Boton
+                className="mt-2"
+                tamano="compacto"
+                cargando={reintentando}
+                onClick={async () => {
+                  setReintentando(true);
+                  const material = await pedirElMaterial(enviada.solicitudId);
+                  setReintentando(false);
+                  setEnviada((x) => x && { ...x, material });
+                }}
+                data-reintentar-material=""
+              >
+                Pedir otra vez
+              </Boton>
+            )}
           </Aviso>
         ) : null}
         <div className="flex flex-wrap gap-3">
           {vale ? (
-            <ValeDeMaterial
-              ruta={rutaDelVale(vale)}
+            <ImprimirVale
+              destino={vale}
               paciente={enviada.paciente}
-              alImprimir={() => void marcarValeImpreso(vale).catch(fallaDeAccionCallada)}
               disparador={
                 <Boton variante="gris" icono="imprimir" data-imprimir-solicitud="">
                   Imprimir solicitud

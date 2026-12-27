@@ -1167,16 +1167,15 @@ async function noDiceQueQuedo(
            where m.cirugia_id = '${cirugia}' and m.anulada_en is null`);
   await pedirDhs({ ...e, cx: { ...e.cx, ana: cirugia } }, await clienteJefe(e.j), [], 1);
   expect(pedido()).toBe("1|3|Lo primero");
-  // Insistir contesta lo mismo: nunca «listo».
-  for (let vez = 0; vez < 2; vez++) {
-    await page.locator("[data-reintentar-material]").click();
-    await expect(aviso).toContainText(`${e.j.jefe} dejó otro pedido para esta cirugía («DHS»)`, {
-      timeout: 20_000,
-    });
-    await expect(page.locator("[data-reintentar-material]")).toBeEnabled();
-  }
-  await expect(aviso).toContainText(yaQuedo);
-  await expect(aviso).toContainText("El que armaste aquí no está guardado");
+  await page.locator("[data-reintentar-material]").click();
+  // Volver a pedir ya no lo cambia: se dice y se quita el botón.
+  const otro = aparte.getByRole("alert").filter({ hasText: "El material ya es otro" });
+  await expect(otro).toContainText(`${e.j.jefe} dejó otro pedido para esta cirugía («DHS»)`, {
+    timeout: 20_000,
+  });
+  await expect(page.locator("[data-reintentar-material]")).toHaveCount(0);
+  await expect(otro).toContainText(yaQuedo);
+  await expect(otro).toContainText("El que armaste aquí no está guardado");
   await expect(aparte.locator("[data-imprimir-solicitud]")).toHaveCount(0);
   if (process.env.CAPTURAS_MATERIAL)
     await page.screenshot({
