@@ -117,6 +117,11 @@ completa lo del 11 dic.
 11. [Piso] En la columna Laboratorios del Censo, con los básicos bien y otros estudios capturados, dice
     «Básicos en rango» y debajo los demás.
 
+12. [Aceptada, 26 dic] Glucosa capilar: **«Solo avisa»**. Arriba del corte de glucosa del servicio sale el aviso de
+    siempre y dice que se confirme con una de laboratorio; no detiene ni saca de «Listo para programar».
+13. [Piso] Un estudio pedido con otras palabras va a su renglón solo si es seguro; si se parece o no se
+    reconoce, se pregunta. Un resultado que trae el nombre de uno con renglón («Hb 8.5») pasa a su renglón.
+
 ## Lo descartado o no hablado
 
 - [Descartadas, 26 dic] Del pedido 98: la propuesta 1 (solo lo nuevo; lo ya cerrado como texto seguiría sin

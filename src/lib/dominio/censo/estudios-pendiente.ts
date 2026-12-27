@@ -16,8 +16,9 @@
  * sugiere el botón (el reconocimiento de los «otros» del histórico, claveDeNombre, más los cinco de
  * siempre). Puro.
  */
-import { claveDeNombre, nombreNormal } from "../historico-labs";
+import { nombreNormal } from "../historico-labs";
 import type { FijoBateria } from "./bateria";
+import { esCapilar, estudiosParecidos, leerTexto, unicoSeguro } from "./lectura-de-laboratorios";
 
 /** Los estudios con botón, en el orden que dio Ángel (espejo de app.estudios_de_pendiente). */
 export const ESTUDIOS_DEL_PENDIENTE: readonly FijoBateria[] = [
@@ -74,92 +75,11 @@ export function tituloLabs(estudios: readonly FijoBateria[], raro?: string | nul
 }
 
 // ── Reconocer lo escrito ──────────────────────────────────────────────────────
-/** Los cinco de siempre con sus nombres (los nuevos ya los reconoce claveDeNombre). */
-const NOMBRES_CLASICOS: Readonly<Record<string, FijoBateria>> = {
-  hb: "hb",
-  hemoglobina: "hb",
-  hgb: "hb",
-  "hemoglobina serica": "hb",
-  bh: "hb",
-  biometria: "hb",
-  "biometria hematica": "hb",
-  "biometria hematica completa": "hb",
-  "citometria hematica": "hb",
-  tp: "tp",
-  "tiempo de protrombina": "tp",
-  protrombina: "tp",
-  plaquetas: "plaquetas",
-  plt: "plaquetas",
-  glucosa: "glucosa",
-  glu: "glucosa",
-  glicemia: "glucosa",
-  glucemia: "glucosa",
-  "glucosa serica": "glucosa",
-  "glucosa central": "glucosa",
-  "glucemia central": "glucosa",
-  dxtx: "glucosa",
-  tsh: "tsh",
-  "hormona estimulante de tiroides": "tsh",
-  "perfil tiroideo": "tsh",
-};
-
-/** Palabras que acompañan al estudio sin cambiarlo («nueva hemoglobina», «tomar glucosa»). */
-const RELLENO = new Set([
-  "nueva",
-  "nuevo",
-  "otra",
-  "otro",
-  "control",
-  "de",
-  "del",
-  "la",
-  "el",
-  "y",
-  "e",
-  "tomar",
-  "toma",
-  "pedir",
-  "solicitar",
-  "repetir",
-  "hoy",
-  "manana",
-  "urgente",
-  "en",
-  "ayunas",
-  "ayuno",
-  "labs",
-  "laboratorio",
-  "laboratorios",
-]);
-
-function claveDeTexto(t: string): FijoBateria | null {
-  return NOMBRES_CLASICOS[t] ?? claveDeNombre(t);
-}
-
-/**
- * Los estudios con botón que se reconocen en lo escrito, en el orden de los botones. «nueva
- * hemoglobina» → Hb; «hb y glucosa» → Hb, glucosa; «ferritina» → ninguno. Reconoce el texto entero,
- * cada parte separada por comas o «y», y cada palabra.
- */
+/** Los estudios con botón que nombra lo escrito, seguros o parecidos, en el orden de los botones. */
 export function estudiosEnTexto(texto: string): FijoBateria[] {
-  const n = nombreNormal(texto);
-  if (!n) return [];
-  const hallados = new Set<FijoBateria>();
-  const entero = claveDeTexto(n);
-  if (entero) hallados.add(entero);
-  for (const parte of texto.split(/,|;|\/|\by\b|\be\b|\+/i)) {
-    const palabras = nombreNormal(parte)
-      .split(" ")
-      .filter((w) => w && !RELLENO.has(w));
-    const sinRelleno = palabras.join(" ");
-    const k = sinRelleno ? claveDeTexto(sinRelleno) : null;
-    if (k) hallados.add(k);
-    for (const w of palabras) {
-      const kw = claveDeTexto(w);
-      if (kw) hallados.add(kw);
-    }
-  }
-  return estudiosOrdenados([...hallados]);
+  return estudiosOrdenados(
+    piezasDelPedido(texto).flatMap((t) => [...leerTexto(t).seguros, ...estudiosParecidos(t)]),
+  );
 }
 
 /**
@@ -167,21 +87,8 @@ export function estudiosEnTexto(texto: string): FijoBateria[] {
  * queda un «raro» que en realidad era la Hb).
  */
 export function textoSoloEstudios(texto: string): boolean {
-  const resto = texto
-    .split(/,|;|\/|\by\b|\be\b|\+/i)
-    .map((p) =>
-      nombreNormal(p)
-        .split(" ")
-        .filter((w) => w && !RELLENO.has(w))
-        .join(" "),
-    )
-    .filter(Boolean);
-  return (
-    resto.length > 0 &&
-    resto.every(
-      (p) => claveDeTexto(p) !== null || p.split(" ").every((w) => claveDeTexto(w) !== null),
-    )
-  );
+  const leidas = piezasDelPedido(texto).map(leerTexto);
+  return leidas.some((l) => l.seguros.length > 0) && leidas.every((l) => !l.raros.length);
 }
 
 /** Lo reconocido que todavía no está marcado: lo que se sugiere marcar. */
@@ -319,12 +226,17 @@ const PAQUETES: Readonly<Record<string, readonly string[]>> = {
   electrolitos: ["Sodio", "Potasio", "Cloro"],
   "electrolitos sericos": ["Sodio", "Potasio", "Cloro"],
   "enzimas cardiacas": ["Troponina", "CK-MB"],
+  "perfil lipidos": ["Colesterol", "Triglicéridos"],
+  "perfil lipidico": ["Colesterol", "Triglicéridos"],
+  "perfil hepatico": ["TGO", "TGP", "Bilirrubina total"],
 };
-const ABIERTAS = /^(perfil|paquete|panel|rutina|completos?|preoperatorios?|prequirurgicos?)\b/;
+/** Lo que no se reconoce: ¿es alguno de los que avisan? */
+export const LOS_QUE_AVISAN: readonly FijoBateria[] = ["hb", "tp", "plaquetas", "glucosa", "tsh"];
 
 /** Las unidades en que suele venir un estudio (la primera se pone sola si es la única). */
 export const unidadesDe = (nombre: string): readonly string[] => {
   const n = sinRelleno(nombre);
+  if (esCapilar(nombre)) return ["mg/dL"];
   return UNIDADES[n] ?? UNIDADES[n.replace(/ seric[oa]$/, "")] ?? [];
 };
 const conSuUnidad = (nombre: string): RenglonPedido => {
@@ -332,21 +244,21 @@ const conSuUnidad = (nombre: string): RenglonPedido => {
   return { nombre, unidad: u.length === 1 ? u[0] : "" };
 };
 
+/** Palabras que sobran en el nombre con que se guarda («Solicitar proBNP urgente»). */
+const RELLENO = new Set(
+  (
+    "nueva nuevo otra otro control de del la el y e tomar toma pedir solicitar repetir hoy manana " +
+    "urgente en ayunas ayuno labs laboratorio laboratorios"
+  ).split(" "),
+);
 const sinRelleno = (t: string) =>
   nombreNormal(t)
     .split(" ")
     .filter((w) => w && !RELLENO.has(w))
     .join(" ");
 
-/**
- * El estudio con renglón que se llama así, sin adivinar (espejo de app.estudio_de_nombre): «Glucosa
- * central» → glucosa. «Proteína C» también es de coagulación: no cuenta.
- */
-export function estudioSeguro(nombre: string | null | undefined): FijoBateria | null {
-  const n = nombreNormal(nombre);
-  if (n === "proteina c" || n === "dxtx" || n === "glu") return null;
-  return claveDeTexto(n);
-}
+/** El estudio con renglón que se llama así, sin adivinar: «Glucosa central» → glucosa. */
+export const estudioSeguro = unicoSeguro;
 
 /** «Solicitar proBNP urgente» → «proBNP»: el nombre con que queda en laboratorios. */
 export function nombreDelEstudio(t: string): string {
@@ -359,24 +271,21 @@ export function nombreDelEstudio(t: string): string {
 
 /** Cómo se captura una parte de lo pedido que no tiene renglón propio. */
 export function leerPieza(pieza: string): PiezaPedida {
-  const n = sinRelleno(pieza);
-  const paquete = PAQUETES[n];
+  const paquete = PAQUETES[sinRelleno(pieza)];
   if (paquete)
     return { pieza, clase: "renglones", renglones: paquete.map(conSuUnidad), todos: false };
-  if (!n || ABIERTAS.test(n)) return { pieza, clase: "abierta" };
-  if (unidadesDe(pieza).length)
-    return {
-      pieza,
-      clase: "renglones",
-      renglones: [conSuUnidad(nombreDelEstudio(pieza))],
-      todos: false,
-    };
-  const claves = estudiosEnTexto(pieza);
-  if (claves.length) return { pieza, clase: "duda", claves };
-  const partes = pieza
-    .split(/\s+[ye]\s+/i)
-    .map((t) => t.trim())
-    .filter(Boolean);
+  const l = leerTexto(pieza);
+  if (l.vacio) return { pieza, clase: "abierta" };
+  if (!l.reconocido) {
+    const claves = estudiosParecidos(pieza);
+    return { pieza, clase: "duda", claves: claves.length ? claves : [...LOS_QUE_AVISAN] };
+  }
+  const partes = unidadesDe(pieza).length
+    ? []
+    : pieza
+        .split(/\s+[ye]\s+|\s*[/+]\s*/i)
+        .map((t) => t.trim())
+        .filter(Boolean);
   const nombres = partes.length > 1 ? partes : [pieza];
   return {
     pieza,

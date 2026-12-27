@@ -27,6 +27,8 @@ export function Pistas() {
       const texto = el.getAttribute("data-mesa-pista");
       // Arrastrando, lo dice la copia que sigue al puntero.
       if (!texto || document.body.hasAttribute("data-ms-arrastrando")) return;
+      // Con las alergias abiertas, no se le encima.
+      if (document.querySelector("[data-en-tarjeta][data-abierta]")) return;
       b.textContent = texto;
       try {
         if (!b.matches(":popover-open")) b.showPopover();

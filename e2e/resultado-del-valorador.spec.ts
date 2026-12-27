@@ -490,6 +490,82 @@ for (const tam of [TELEFONO, ESCRITORIO]) {
       await pj.context().close();
     });
 
+    // Lo que halló Quirófano: con otras palabras se cerraba en un renglón sin rango y no detenía.
+    test("pedido con otras palabras: a su renglón o se pregunta, y detiene", async ({
+      browser,
+    }) => {
+      const c = await sembrar("Paciente Prueba Otras Palabras");
+      const page = await entrar(browser, c, tam, c.j.residente);
+      const pendiente = await pedirEnLaValoracion(page, c, "Azúcar en sangre");
+      await (await abrirPendiente(page, c, pendiente)).click();
+      let modal = hojaDeLabs(page);
+      await expect(modal.getByText("¿Qué resultado es «Azúcar en sangre»?")).toBeVisible();
+      await modal.getByRole("radio", { name: "Glucosa" }).click();
+      await escribir(modal, { campo: "glucosa", valor: "260" });
+      await modal.getByRole("radio", { name: "Hoy", exact: true }).click();
+      await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+      await expect(modal).toBeHidden({ timeout: 30_000 });
+      await vpoApta(c);
+      expect(estado(c.estanciaId)).not.toBe("listo_para_programar");
+      const corregir = (que: string) =>
+        psql(`select count(*) from public.pendientes where estancia_id = '${c.estanciaId}'
+               and estado = 'abierto' and descripcion like 'Corregir ${que}%'`);
+      expect(corregir("glucosa")).toBe("1");
+
+      const agregar = async (texto: string) =>
+        uuid(
+          psql(
+            `select id from jsonb_populate_record(null::public.pendientes, '${JSON.stringify(
+              await c.rpc("fn_crear_pendiente", {
+                p_estancia: c.estanciaId,
+                p_tipo: "lab_especial",
+                p_descripcion: texto,
+                p_datos: { escrito: true },
+              }),
+            )}'::jsonb)`,
+          ),
+        );
+      // La diagonal separa: pide los dos, no solo la hemoglobina.
+      await (await abrirPendiente(page, c, await agregar("BH/QS de 6 elementos"))).click();
+      modal = hojaDeLabs(page);
+      for (const k of ["hb", "glucosa", "creatinina"])
+        await expect(modal.locator(`input[data-bateria-campo="${k}"]`)).toBeVisible();
+      await foto(page, "capturar-bh-qs");
+      await modal.getByRole("button", { name: "Cerrar", exact: true }).last().click();
+
+      // «Hb 8.5» escrito como resultado de otro estudio pasa a su renglón, y ahí detiene.
+      const otro = await agregar("Ceruloplasmina");
+      await (await abrirPendiente(page, c, otro)).click();
+      modal = hojaDeLabs(page);
+      await escribir(modal, { nombre: "Ceruloplasmina", valor: "Hb 8.5" });
+      await modal.getByRole("radio", { name: "Hoy", exact: true }).click();
+      await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+      await expect(modal.getByText(/Hemoglobina: ya está en su renglón/)).toBeVisible();
+      await expect(modal.locator('input[data-bateria-campo="hb"]')).toHaveValue("8.5");
+      await foto(page, "capturar-a-su-renglon");
+      await modal.getByRole("button", { name: "Guardar", exact: true }).click();
+      await expect(modal).toBeHidden({ timeout: 30_000 });
+      await expect.poll(() => corregir("Hb 8.5")).toBe("1");
+      await page.context().close();
+    });
+
+    test("la glucosa capilar alta avisa y no detiene (Ángel, 26 dic: «Solo avisa»)", async ({
+      browser,
+    }) => {
+      const c = await sembrar("Paciente Prueba Capilar");
+      const page = await entrar(browser, c, tam, c.j.residente);
+      const pendiente = await pedirEnLaValoracion(page, c, "Glucosa capilar");
+      await registrarLoQuePidio(page, c, pendiente, { nombre: "Glucosa capilar", valor: "260" });
+      await vpoApta(c);
+      expect(estado(c.estanciaId)).toBe("listo_para_programar");
+      expect(
+        psql(`select count(*) from public.notificaciones where recurso_id = '${c.estanciaId}'
+               and titulo like 'Glucosa capilar 260 mg/dL%'
+               and cuerpo like '%mayor de 190. Confírmala con una glucosa de laboratorio.%'`),
+      ).not.toBe("0");
+      await page.context().close();
+    });
+
     test("escrito a mano: lo dudoso se pregunta, y lo raro no dice «En rango»", async ({
       browser,
     }) => {

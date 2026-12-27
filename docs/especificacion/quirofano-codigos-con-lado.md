@@ -1,0 +1,1352 @@
+# Quirófano: diagnósticos en los que se avisa «No dice de qué lado»
+
+Lista aprobada por Ángel el 26-dic-2026 («Aprobar la lista»). Son 1276 diagnósticos en 21 grupos.
+
+- Solo avisa en Quirófano. No pregunta ni bloquea, y deja poner Derecha, Izquierda o Ambos con un toque.
+- Es aparte de la marca de Piso (`cat_diagnosticos.admite_lado`), que no cambia.
+- La app la lee de `src/lib/dominio/quirofano/codigos-con-lado.json`: para sumar o quitar un código se
+  cambia ahí y aquí. Una prueba revisa que digan lo mismo y otra, que todos existan en el catálogo.
+- **No avisan**, por decisión de Ángel: disco lumbar y ciática, tiroides, senos paranasales, estrabismo y
+  mama grande. Tampoco apendicitis, diverticulosis ni vesícula, ni los que ya dicen «bilateral» en su
+  nombre: M16.0, M16.2, M16.4, M16.6, M17.0, M17.2, M17.4.
+- «Hematoma dentro del cráneo» lleva los tres que pidió Ángel y dos que son lo mismo por nombre: I62.1
+  (por fuera de la duramadre, sin golpe) y P10.0 (subdural del recién nacido).
+
+## Huesos y articulaciones (los del principio) (442)
+
+- `G56.0` Síndrome del túnel carpiano
+- `M00.0` Artritis y poliartritis estafilocócica
+- `M00.1` Artritis y poliartritis neumocócica
+- `M00.2` Otras artritis y poliartritis estreptocócicas
+- `M00.8` Artritis y poliartritis debidas a otros agentes bacterianos especificados
+- `M00.9` Artritis piógena, no especificada
+- `M16.1` Otra coxartrosis primaria
+- `M16.3` Otras coxartrosis displásicas
+- `M16.5` Otra coxartrosis postraumática
+- `M16.7` Otras coxartrosis secundarias
+- `M16.9` Coxartrosis, no especificada
+- `M17.1` Otras gonartrosis primarias
+- `M17.3` Otras gonartrosis postraumáticas
+- `M17.5` Otras gonartrosis secundarias
+- `M17.9` Gonartrosis, no especificada
+- `M19.0` Artrosis primaria de otras articulaciones
+- `M19.1` Artrosis postraumática de otras articulaciones
+- `M19.2` Otras artrosis secundarias
+- `M19.8` Otras artrosis especificadas
+- `M19.9` Artrosis, no especificada
+- `M20.0` Deformidad de dedo(s) de la mano
+- `M20.1` Hallux valgus (adquirido)
+- `M20.2` Hallux rigidus
+- `M20.3` Otras deformidades del hallux (adquiridas)
+- `M20.4` Otro(s) dedo(s) del pie en martillo (adquiridos)
+- `M20.5` Otras deformidades (adquiridas) del (de los) dedo(s) del pie
+- `M20.6` Deformidades adquiridas de los dedos del pie, no especificadas
+- `M65.0` Absceso de vaina tendinosa
+- `M65.1` Otras (teno)sinovitis infecciosas
+- `M65.2` Tendinitis calcificada
+- `M65.3` Dedo en gatillo
+- `M65.4` Tenosinovitis de estiloides radial [de Quervain]
+- `M65.8` Otras sinovitis y tenosinovitis
+- `M65.9` Sinovitis y tenosinovitis, no especificada
+- `M67.0` Acortamiento del tendón de aquiles (adquirido)
+- `M67.1` Otras contracturas de tendón (vaina)
+- `M67.2` Hipertrofia sinovial, no clasificada en otra parte
+- `M67.3` Sinovitis transitoria
+- `M67.4` Ganglión
+- `M67.8` Otros trastornos especificados de la sinovia y del tendón
+- `M67.9` Trastorno sinovial y tendinoso, no especificado
+- `M71.0` Absceso de la bolsa sinovial
+- `M71.1` Otras bursitis infecciosas
+- `M71.2` Quiste sinovial del hueco poplíteo [de Baker]
+- `M71.3` Otros quistes de la bolsa serosa
+- `M71.4` Depósito de calcio en la bolsa serosa
+- `M71.5` Otras bursitis, no clasificadas en otra parte
+- `M71.8` Otros trastornos especificados de la bolsa serosa
+- `M71.9` Bursopatía, no especificada
+- `M72.0` Fibromatosis de la aponeurosis palmar [Dupuytren]
+- `M72.1` Nódulos interfalángicos
+- `M72.2` Fibromatosis de la aponeurosis plantar
+- `M72.4` Fibromatosis seudosarcomatosa
+- `M72.6` Fascitis necrotizante
+- `M72.8` Otros trastornos fibroblásticos
+- `M72.9` Trastorno fibroblástico, no especificado
+- `M75.0` Capsulitis adhesiva del hombro
+- `M75.1` Síndrome del manguito rotatorio
+- `M75.2` Tendinitis del bíceps
+- `M75.3` Tendinitis calcificante del hombro
+- `M75.4` Síndrome de abducción dolorosa del hombro
+- `M75.5` Bursitis del hombro
+- `M75.6` Desgarro del labrum de la articulación degenerativa del hombro
+- `M75.8` Otras lesiones del hombro
+- `M75.9` Lesión del hombro, no especificada
+- `M77.0` Epicondilitis media
+- `M77.1` Epicondilitis lateral
+- `M77.2` Periartritis de la muñeca
+- `M77.3` Espolón calcáneo
+- `M77.4` Metatarsalgia
+- `M77.5` Otras entesopatías del pie
+- `M77.8` Otras entesopatías, no clasificadas en otra parte
+- `M77.9` Entesopatía, no especificada
+- `M84.0` Consolidación defectuosa de fractura
+- `M84.1` Falta de consolidación de fractura [seudoartrosis]
+- `M84.2` Consolidación retardada de fractura
+- `M84.3` Fractura por tensión, no clasificada en otra parte
+- `M84.4` Fractura patológica, no clasificada en otra parte
+- `M84.8` Otros trastornos de la continuidad del hueso
+- `M84.9` Trastorno de la continuidad del hueso, no especificado
+- `M86.0` Osteomielitis hematógena aguda
+- `M86.1` Otras osteomielitis agudas
+- `M86.2` Osteomielitis subaguda
+- `M86.3` Osteomielitis multifocal crónica
+- `M86.4` Osteomielitis crónica con drenaje del seno
+- `M86.5` Otras osteomielitis hematógenas crónicas
+- `M86.6` Otras osteomielitis crónicas
+- `M86.8` Otras osteomielitis
+- `M86.9` Osteomielitis, no especificada
+- `M87.0` Necrosis aséptica idiopática ósea
+- `M87.1` Osteonecrosis debida a drogas
+- `M87.2` Osteonecrosis debida a traumatismo previo
+- `M87.3` Otras osteonecrosis secundarias
+- `M87.8` Otras osteonecrosis
+- `M87.9` Osteonecrosis, no especificada
+- `S32.4` Fractura del acetábulo
+- `S40.0` Contusión del hombro y del brazo
+- `S40.7` Traumatismos superficiales múltiples del hombro y del brazo
+- `S40.8` Otros traumatismos superficiales del hombro y del brazo
+- `S40.9` Traumatismo superficial no especificado del hombro y del brazo
+- `S41.0` Herida del hombro
+- `S41.1` Herida del brazo
+- `S41.7` Heridas múltiples del hombro y del brazo
+- `S41.8` Herida de otras partes y de las no especificadas del hombro y del brazo
+- `S42.0` Fractura de la clavícula
+- `S42.1` Fractura del omóplato
+- `S42.2` Fractura de la epífisis superior del húmero
+- `S42.3` Fractura de la diáfisis del húmero
+- `S42.4` Fractura de la epífisis inferior del húmero
+- `S42.7` Fracturas múltiples de la clavícula, del omóplato y del húmero
+- `S42.8` Fractura de otras partes del hombro y del brazo
+- `S42.9` Fractura del hombro y del brazo, parte no especificada
+- `S43.0` Luxación de la articulación del hombro
+- `S43.1` Luxación de la articulación acromioclavicular
+- `S43.2` Luxación de la articulación esternoclavicular
+- `S43.3` Luxación de otras partes de la cintura escapular y de las no especificadas
+- `S43.4` Esguinces y torceduras de la articulación del hombro
+- `S43.5` Esguinces y torceduras de la articulación acromioclavicular
+- `S43.6` Esguinces y torceduras de la articulación esternoclavicular
+- `S43.7` Esguinces y torceduras de otras partes y de las no especificadas de la cintura escapular
+- `S44.0` Traumatismo del nervio cubital a nivel del brazo
+- `S44.1` Traumatismo del nervio mediano a nivel del brazo
+- `S44.2` Traumatismo del nervio radial a nivel del brazo
+- `S44.3` Traumatismo del nervio axilar
+- `S44.4` Traumatismo del nervio musculocutáneo
+- `S44.5` Traumatismo del nervio sensitivo cutáneo a nivel del hombro y del brazo
+- `S44.7` Traumatismo de múltiples nervios a nivel del hombro y del brazo
+- `S44.8` Traumatismo de otros nervios a nivel del hombro y del brazo
+- `S44.9` Traumatismo de nervio no especificado a nivel del hombro y del brazo
+- `S45.0` Traumatismo de la arteria axilar
+- `S45.1` Traumatismo de la arteria braquial
+- `S45.2` Traumatismo de la vena axilar o braquial
+- `S45.3` Traumatismo de vena superficial a nivel del hombro y del brazo
+- `S45.7` Traumatismo de múltiples vasos sanguíneos a nivel del hombro y del brazo
+- `S45.8` Traumatismo de otros vasos sanguíneos a nivel del hombro y del brazo
+- `S45.9` Traumatismo de vaso sanguíneo no especificado a nivel del hombro y del brazo
+- `S46.0` Traumatismo de tendón del manguito rotatorio del hombro
+- `S46.1` Traumatismo del tendón y músculo de la cabeza larga del bíceps
+- `S46.2` Traumatismo del tendón y músculo de otras partes del bíceps
+- `S46.3` Traumatismo del tendón y músculo del tríceps
+- `S46.7` Traumatismo de múltiples tendones y músculos a nivel del hombro y del brazo
+- `S46.8` Traumatismo de otros tendones y músculos a nivel del hombro y del brazo
+- `S46.9` Traumatismo de tendón y músculo no especificado, a nivel del hombro y del brazo
+- `S47.X` Traumatismo por aplastamiento del hombro y del brazo
+- `S48.0` Amputación traumática en la articulación del hombro
+- `S48.1` Amputación traumática a nivel entre el hombro y el codo
+- `S48.9` Amputación traumática del hombro y del brazo, nivel no especificado
+- `S49.7` Traumatismos múltiples del hombro y del brazo
+- `S49.8` Otros traumatismos especificados del hombro y del brazo
+- `S49.9` Traumatismos no especificados del hombro y del brazo
+- `S50.0` Contusión del codo
+- `S50.1` Contusión de otras partes del antebrazo y de las no especificadas
+- `S50.7` Traumatismos superficiales múltiples del antebrazo
+- `S50.8` Otros traumatismos superficiales del antebrazo
+- `S50.9` Traumatismo superficial del antebrazo, no especificado
+- `S51.0` Herida del codo
+- `S51.7` Heridas múltiples del antebrazo
+- `S51.8` Herida de otras partes del antebrazo
+- `S51.9` Herida del antebrazo, parte no especificada
+- `S52.0` Fractura de la epífisis superior del cúbito
+- `S52.1` Fractura de la epífisis superior del radio
+- `S52.2` Fractura de la diáfisis del cúbito
+- `S52.3` Fractura de la diáfisis del radio
+- `S52.4` Fractura de la diáfisis del cúbito y del radio
+- `S52.5` Fractura de la epífisis inferior del radio
+- `S52.6` Fractura de la epífisis inferior del cúbito y del radio
+- `S52.7` Fracturas múltiples del antebrazo
+- `S52.8` Fractura de otras partes del antebrazo
+- `S52.9` Fractura del antebrazo, parte no especificada
+- `S53.0` Luxación de la cabeza del radio
+- `S53.1` Luxación del codo, no especificada
+- `S53.2` Ruptura traumática del ligamento lateral del radio
+- `S53.3` Ruptura traumática del ligamento lateral del cúbito
+- `S53.4` Esguinces y torceduras del codo
+- `S54.0` Traumatismo del nervio cubital a nivel del antebrazo
+- `S54.1` Traumatismo del nervio mediano a nivel del antebrazo
+- `S54.2` Traumatismo del nervio radial a nivel del antebrazo
+- `S54.3` Traumatismo del nervio sensorial cutáneo a nivel del antebrazo
+- `S54.7` Traumatismo de múltiples nervios a nivel del antebrazo
+- `S54.8` Traumatismo de otros nervios a nivel del antebrazo
+- `S54.9` Traumatismo de nervio no especificado a nivel del antebrazo
+- `S55.0` Traumatismo de la arteria cubital a nivel del antebrazo
+- `S55.1` Traumatismo de la arteria radial a nivel del antebrazo
+- `S55.2` Traumatismo de vena a nivel del antebrazo
+- `S55.7` Traumatismo de múltiples vasos sanguíneos a nivel del antebrazo
+- `S55.8` Traumatismo de otros vasos sanguíneos a nivel del antebrazo
+- `S55.9` Traumatismo de vaso sanguíneo no especificado a nivel del antebrazo
+- `S56.0` Traumatismo del tendón y músculo flexor del pulgar a nivel del antebrazo
+- `S56.1` Traumatismo del tendón y músculo flexor de otro(s) dedo(s) a nivel del antebrazo
+- `S56.2` Traumatismo de otro tendón y músculo flexor a nivel del antebrazo
+- `S56.3` Traumatismo de tendones y músculos abductores y extensores del pulgar a nivel del antebrazo
+- `S56.4` Traumatismo del tendón y músculo extensor de otro(s) dedo(s) a nivel del antebrazo
+- `S56.5` Traumatismo de otro tendón y músculo extensor a nivel del antebrazo
+- `S56.7` Traumatismo de múltiples tendones y músculos a nivel del antebrazo
+- `S56.8` Traumatismo de otros tendones y músculos y de los no especificados, a nivel del antebrazo
+- `S57.0` Traumatismo por aplastamiento del codo
+- `S57.8` Traumatismo por aplastamiento de otras partes del antebrazo
+- `S57.9` Traumatismo por aplastamiento del antebrazo, parte no especificada
+- `S58.0` Amputación traumática a nivel del codo
+- `S58.1` Amputación traumática nivel entre el codo y la muñeca
+- `S58.9` Amputación traumática del antebrazo, nivel no especificado
+- `S59.7` Otros traumatismos múltiples del antebrazo
+- `S59.8` Otros traumatismos especificados del antebrazo
+- `S59.9` Traumatismo no especificado del antebrazo
+- `S60.0` Contusión de dedo(s) de la mano, sin daño de la(s) uña(s)
+- `S60.1` Contusión de dedo(s) de la mano con daño de la(s) uña(s)
+- `S60.2` Contusión de otras partes de la muñeca y de la mano
+- `S60.7` Traumatismos superficiales múltiples de la muñeca y de la mano
+- `S60.8` Otros traumatismos superficiales de la muñeca y de la mano
+- `S60.9` Traumatismo superficial de la muñeca y de la mano, no especificado
+- `S61.0` Herida de dedo(s) de la mano, sin daño de la(s) uña(s)
+- `S61.1` Herida de dedo(s) de la mano, con daño de la(s) uña(s)
+- `S61.7` Heridas múltiples de la muñeca y de la mano
+- `S61.8` Herida de otras partes de la muñeca y de la mano
+- `S61.9` Herida de la muñeca y de la mano, parte no especificada
+- `S62.0` Fractura del hueso escafoides [navicular] de la mano
+- `S62.1` Fractura de otro(s) hueso(s) del carpo
+- `S62.2` Fractura del primer metacarpiano
+- `S62.3` Fractura de otros metacarpianos
+- `S62.4` Fracturas múltiples de huesos metacarpianos
+- `S62.5` Fractura del pulgar
+- `S62.6` Fractura de otro dedo de la mano
+- `S62.7` Fracturas múltiples de los dedos de la mano
+- `S62.8` Fractura de otras partes y de las no especificadas de la muñeca y de la mano
+- `S63.0` Luxación de la muñeca
+- `S63.1` Luxación de dedos de la mano
+- `S63.2` Luxaciones múltiples de dedos de la mano
+- `S63.3` Ruptura traumática de ligamentos de la muñeca y del carpo
+- `S63.4` Ruptura traumática de ligamentos del dedo de la mano en la(s) articulación(es) metacarpofalángica e interfalángica
+- `S63.5` Esguince y torcedura de la muñeca
+- `S63.6` Esguinces y torceduras de dedo(s) de la mano
+- `S63.7` Esguinces y torceduras de otras partes y de las no especificadas de la muñeca y de la mano
+- `S64.0` Traumatismo del nervio cubital a nivel de la muñeca y de la mano
+- `S64.1` Traumatismo del nervio mediano a nivel de la muñeca y de la mano
+- `S64.2` Traumatismo del nervio radial a nivel de la muñeca y de la mano
+- `S64.3` Traumatismo del nervio digital del pulgar
+- `S64.4` Traumatismo del nervio digital de otro dedo
+- `S64.7` Traumatismo de múltiples nervios a nivel de la muñeca y de la mano
+- `S64.8` Traumatismo de otros nervios a nivel de la muñeca y de la mano
+- `S64.9` Traumatismo de nervio no especificado a nivel de la muñeca y de la mano
+- `S65.0` Traumatismo de la arteria cubital a nivel de la muñeca y de la mano
+- `S65.1` Traumatismo de la arteria radial a nivel de la muñeca y de la mano
+- `S65.2` Traumatismo del arco palmar superficial
+- `S65.3` Traumatismo del arco palmar profundo
+- `S65.4` Traumatismo de vaso(s) sanguíneo(s) del pulgar
+- `S65.5` Traumatismo de vaso(s) sanguíneo(s) de otro dedo
+- `S65.7` Traumatismo de múltiples vasos sanguíneos a nivel de la muñeca y de la mano
+- `S65.8` Traumatismo de otros vasos sanguíneos a nivel de la muñeca y de la mano
+- `S65.9` Traumatismo de vaso sanguíneo no especificado, a nivel de la muñeca y de la mano
+- `S66.0` Traumatismo del tendón y músculo flexor largo del pulgar a nivel de la muñeca y de la mano
+- `S66.1` Traumatismo del tendón y músculo flexor de otro dedo a nivel de la muñeca y de la mano
+- `S66.2` Traumatismo del tendón y músculo extensor del pulgar a nivel de la muñeca y de la mano
+- `S66.3` Traumatismo del tendón y músculo extensor de otro(s) dedo(s) a nivel de la muñeca y de la mano
+- `S66.4` Traumatismo del músculo y tendón intrínseco del pulgar a nivel de la muñeca y de la mano
+- `S66.5` Traumatismo del músculo y tendón intrínseco de otro(s) dedo(s) a nivel de la muñeca y de la mano
+- `S66.6` Traumatismo de múltiples tendones y músculos flexores a nivel de la muñeca y de la mano
+- `S66.7` Traumatismo de múltiples tendones y músculos extensores a nivel de la muñeca y de la mano
+- `S66.8` Traumatismo de otros tendones y músculos a nivel de la muñeca y de la mano
+- `S66.9` Traumatismo de tendón y músculo no especificado, a nivel de la muñeca y de la mano
+- `S67.0` Traumatismo por aplastamiento del pulgar y otro(s) dedo(s)
+- `S67.8` Traumatismo por aplastamiento de otras partes y de las no especificadas de la muñeca y de la mano
+- `S68.0` Amputación traumática del pulgar (completa) (parcial)
+- `S68.1` Amputación traumática de otro dedo único (completa) (parcial)
+- `S68.2` Amputación traumática de dos o más dedos solamente (completa) (parcial)
+- `S68.3` Amputación traumática combinada (de parte) de dedo(s) con otras partes de la muñeca y de la mano
+- `S68.4` Amputación traumática de la mano a nivel de la muñeca
+- `S68.8` Amputación traumática de otras partes de la muñeca y de la mano
+- `S68.9` Amputación traumática de la muñeca y de la mano, nivel no especificado
+- `S69.7` Otros traumatismos múltiples de la muñeca y de la mano
+- `S69.8` Otros traumatismos especificados de la muñeca y de la mano
+- `S69.9` Traumatismo no especificado de la muñeca y de la mano
+- `S70.0` Contusión de la cadera
+- `S70.1` Contusión del muslo
+- `S70.7` Traumatismos superficiales múltiples de la cadera y del muslo
+- `S70.8` Otros traumatismos superficiales de la cadera y del muslo
+- `S70.9` Traumatismo superficial de la cadera y del muslo, no especificado
+- `S71.0` Herida de la cadera
+- `S71.1` Herida del muslo
+- `S71.7` Heridas múltiples de la cadera y del muslo
+- `S71.8` Herida de otras partes y de las no especificadas de la cintura pélvica
+- `S72.0` Fractura del cuello del fémur
+- `S72.1` Fractura pertrocanteriana
+- `S72.2` Fractura subtrocanteriana
+- `S72.3` Fractura de la diáfisis del fémur
+- `S72.4` Fractura de la epífisis inferior del fémur
+- `S72.7` Fracturas múltiples del fémur
+- `S72.8` Fractura de otras partes del fémur
+- `S72.9` Fractura del fémur, parte no especificada
+- `S73.0` Luxación de la cadera
+- `S73.1` Esguinces y torceduras de la cadera
+- `S74.0` Traumatismo del nervio ciático a nivel de la cadera y del muslo
+- `S74.1` Traumatismo del nervio femorocutáneo a nivel de la cadera y del muslo
+- `S74.2` Traumatismo del nervio sensorial cutáneo a nivel de la cadera y del muslo
+- `S74.7` Traumatismo de nervios múltiples a nivel de la cadera y del muslo
+- `S74.8` Traumatismo de otros nervios a nivel de la cadera y del muslo
+- `S74.9` Traumatismo de nervio no especificado a nivel de la cadera y del muslo
+- `S75.0` Traumatismo de la arteria femoral
+- `S75.1` Traumatismo de la vena femoral a nivel de la cadera y del muslo
+- `S75.2` Traumatismo de la gran vena safena a nivel de la cadera y del muslo
+- `S75.7` Traumatismo de múltiples vasos sanguíneos a nivel de la cadera y del muslo
+- `S75.8` Traumatismo de otros vasos sanguíneos a nivel de la cadera y del muslo
+- `S75.9` Traumatismo de vaso sanguíneo no especificado a nivel de la cadera y del muslo
+- `S76.0` Traumatismo del tendón y músculo de la cadera
+- `S76.1` Traumatismo del tendón y músculo cuádriceps
+- `S76.2` Traumatismo del tendón y músculo aductor mayor del muslo
+- `S76.3` Traumatismo de tendón y músculo del grupo muscular posterior a nivel del muslo
+- `S76.4` Traumatismo de otros tendones y músculos y los no especificados a nivel del muslo
+- `S76.7` Traumatismo de múltiples tendones y músculos a nivel de la cadera y del muslo
+- `S77.0` Traumatismo por aplastamiento de la cadera
+- `S77.1` Traumatismo por aplastamiento del muslo
+- `S77.2` Traumatismo por aplastamiento de la cadera con el muslo
+- `S78.0` Amputación traumática de la articulación de la cadera
+- `S78.1` Amputación traumática en algún nivel entre la cadera y la rodilla
+- `S78.9` Amputación traumática de cadera y muslo, nivel no especificado
+- `S79.7` Traumatismos múltiples de la cadera y del muslo
+- `S79.8` Otros traumatismos especificados de la cadera y del muslo
+- `S79.9` Traumatismo no especificado de la cadera y del muslo
+- `S80.0` Contusión de la rodilla
+- `S80.1` Contusión de otras partes y las no especificadas de la pierna
+- `S80.7` Traumatismos superficiales múltiples de la pierna
+- `S80.8` Otros traumatismos superficiales de la pierna
+- `S80.9` Traumatismo superficial de la pierna, no especificado
+- `S81.0` Herida de la rodilla
+- `S81.7` Heridas múltiples de la pierna
+- `S81.8` Herida de otras partes de la pierna
+- `S81.9` Herida de la pierna, parte no especificada
+- `S82.0` Fractura de la rótula
+- `S82.1` Fractura de la epífisis superior de la tibia
+- `S82.2` Fractura de la diáfisis de la tibia
+- `S82.3` Fractura de la epífisis inferior de la tibia
+- `S82.4` Fractura del peroné solamente
+- `S82.5` Fractura del maléolo interno
+- `S82.6` Fractura del maléolo externo
+- `S82.7` Fracturas múltiples de la pierna
+- `S82.8` Fractura de otras partes de la pierna
+- `S82.9` Fractura de la pierna, parte no especificada
+- `S83.0` Luxación de la rótula
+- `S83.1` Luxación de la rodilla
+- `S83.2` Desgarro de meniscos, presente
+- `S83.3` Desgarro del cartílago articular de la rodilla, presente
+- `S83.4` Esguinces y torceduras que comprometen los ligamentos laterales (externo) (interno) de la rodilla
+- `S83.5` Esguinces y torceduras que comprometen el ligamento cruzado (anterior) (posterior) de la rodilla
+- `S83.6` Esguinces y torceduras de otras partes y las no especificadas de la rodilla
+- `S83.7` Traumatismo de estructuras múltiples de la rodilla
+- `S84.0` Traumatismo del nervio tibial a nivel de la pierna
+- `S84.1` Traumatismo del nervio peroneo a nivel de la pierna
+- `S84.2` Traumatismo del nervio sensorial cutáneo a nivel de la pierna
+- `S84.7` Traumatismo de nervios múltiples a nivel de la pierna
+- `S84.8` Traumatismo de otros nervios a nivel de la pierna
+- `S84.9` Traumatismo de nervio no especificado a nivel de la pierna
+- `S85.0` Traumatismo de la arteria poplítea
+- `S85.1` Traumatismo de la arteria tibial (anterior) (posterior)
+- `S85.2` Traumatismo de la arteria peronea
+- `S85.3` Traumatismo de la gran vena safena a nivel de la pierna
+- `S85.4` Traumatismo de la vena safena externa a nivel de la pierna
+- `S85.5` Traumatismo de la vena poplítea
+- `S85.7` Traumatismo de vasos sanguíneos múltiples a nivel de la pierna
+- `S85.8` Traumatismo de otros vasos sanguíneos a nivel de la pierna
+- `S85.9` Traumatismo de vaso sanguíneo no especificado a nivel de la pierna
+- `S86.0` Traumatismo del tendón de Aquiles
+- `S86.1` Traumatismo de otro(s) tendón(es) y músculo(s) del grupo muscular posterior a nivel de la pierna
+- `S86.2` Traumatismo de tendón(es) y músculo(s) del grupo muscular anterior a nivel de la pierna
+- `S86.3` Traumatismo de tendón(es) y músculo(s) del grupo muscular peroneo a nivel de la pierna
+- `S86.7` Traumatismo de múltiples tendones y músculos a nivel de la pierna
+- `S86.8` Traumatismo de otros tendones y músculos a nivel de la pierna
+- `S86.9` Traumatismo de tendón y músculo no especificado a nivel de la pierna
+- `S87.0` Traumatismo por aplastamiento de la rodilla
+- `S87.8` Traumatismo por aplastamiento de otras partes y de las no especificadas de la pierna
+- `S88.0` Amputación traumática a nivel de la rodilla
+- `S88.1` Amputación traumática en algún nivel entre la rodilla y el tobillo
+- `S88.9` Amputación traumática de la pierna, nivel no especificado
+- `S89.7` Traumatismos múltiples de la pierna
+- `S89.8` Otros traumatismos de la pierna, especificados
+- `S89.9` Traumatismo de la pierna, no especificado
+- `S90.0` Contusión del tobillo
+- `S90.1` Contusión de dedo(s) del pie sin daño de la(s) uña(s)
+- `S90.2` Contusión de dedo(s) del pie con daño de la(s) uña(s)
+- `S90.3` Contusión de otras partes y de las no especificadas del pie
+- `S90.7` Traumatismos superficiales múltiples del pie y del tobillo
+- `S90.8` Otros traumatismos superficiales del pie y del tobillo
+- `S90.9` Traumatismo superficial del pie y del tobillo, no especificado
+- `S91.0` Herida del tobillo
+- `S91.1` Herida de dedo(s) del pie sin daño(s) de la(s) uña(s)
+- `S91.2` Herida de dedo(s) del pie con daño(s) de la(s) uña(s)
+- `S91.3` Herida de otras partes del pie
+- `S91.7` Heridas múltiples del tobillo y del pie
+- `S92.0` Fractura del calcáneo
+- `S92.1` Fractura del astrágalo
+- `S92.2` Fractura de otro(s) hueso(s) del tarso
+- `S92.3` Fractura de hueso del metatarso
+- `S92.4` Fractura de los huesos del dedo gordo
+- `S92.5` Fractura de los huesos de otro(s) dedo(s) del pie
+- `S92.7` Fracturas múltiples del pie
+- `S92.9` Fractura del pie, no especificada
+- `S93.0` Luxación de la articulación del tobillo
+- `S93.1` Luxación de dedo(s) del pie
+- `S93.2` Ruptura de ligamentos a nivel del tobillo y del pie
+- `S93.3` Luxación de otros sitios y los no especificados del pie
+- `S93.4` Esguinces y torceduras del tobillo
+- `S93.5` Esguinces y torceduras de dedo(s) del pie
+- `S93.6` Esguinces y torceduras de otros sitios y los no especificados del pie
+- `S94.0` Traumatismo del nervio plantar externo
+- `S94.1` Traumatismo del nervio plantar interno
+- `S94.2` Traumatismo del nervio peroneal profundo a nivel del pie y del tobillo
+- `S94.3` Traumatismo de nervio sensorial cutáneo a nivel del pie y del tobillo
+- `S94.7` Traumatismo de múltiples nervios a nivel del pie y del tobillo
+- `S94.8` Traumatismo de otros nervios a nivel del pie y del tobillo
+- `S94.9` Traumatismo de nervio no especificado a nivel del pie y del tobillo
+- `S95.0` Traumatismo de la arteria dorsal del pie
+- `S95.1` Traumatismo de la arteria plantar del pie
+- `S95.2` Traumatismo de la vena dorsal del pie
+- `S95.7` Traumatismo de múltiples vasos sanguíneos a nivel del pie y del tobillo
+- `S95.8` Traumatismo de otros vasos sanguíneos a nivel del pie y del tobillo
+- `S95.9` Traumatismo de vaso sanguíneo no especificado a nivel de pie y del tobillo
+- `S96.0` Traumatismo del tendón y músculo del flexor largo del dedo a nivel del pie y del tobillo
+- `S96.1` Traumatismo del tendón y músculo del extensor largo del (de los) dedo(s) a nivel del pie y del tobillo
+- `S96.2` Traumatismo de tendones y músculos intrínsecos a nivel del pie y del tobillo
+- `S96.7` Traumatismo de múltiples tendones y músculos a nivel del pie y del tobillo
+- `S96.8` Traumatismo de otros tendones y músculos a nivel del pie y del tobillo
+- `S96.9` Traumatismo de tendones y músculos no especificados a nivel del pie y del tobillo
+- `S97.0` Traumatismo por aplastamiento del tobillo
+- `S97.1` Traumatismo por aplastamiento de dedo(s) del pie
+- `S97.8` Traumatismo por aplastamiento de otras partes del pie y del tobillo
+- `S98.0` Amputación traumática del pie a nivel del tobillo
+- `S98.1` Amputación traumática de un dedo del pie
+- `S98.2` Amputación traumática de dos a más dedos del pie
+- `S98.3` Amputación traumática de otras partes del pie
+- `S98.4` Amputación del pie, nivel no especificado
+- `S99.7` Otros traumatismos múltiples del pie y del tobillo
+- `S99.8` Otros traumatismos del pie y del tobillo, especificados
+- `S99.9` Traumatismo del pie y del tobillo, no especificado
+- `T79.6` Isquemia traumática del músculo
+- `T84.0` Complicación mecánica de prótesis articular interna
+- `T84.1` Complicación mecánica de dispositivo de fijación interna de huesos de un miembro
+- `T84.2` Complicación mecánica de dispositivo de fijación interna de otros huesos
+- `T84.3` Complicación mecánica de otros dispositivos óseos, implantes e injertos
+- `T84.4` Complicación mecánica de otros dispositivos protésicos, implantes e injertos ortopédicos internos
+- `T84.5` Infección y reacción inflamatoria debidas a prótesis articular interna
+- `T84.6` Infección y reacción inflamatoria debidas a dispositivo de fijación interna [cualquier sitio]
+- `T84.7` Infección y reacción inflamatoria debidas a otros dispositivos protésicos, implantes e injertos ortopédicos internos
+- `T84.8` Otras complicaciones de dispositivos protésicos, implantes e injertos ortopédicos internos
+- `T84.9` Complicación no especificada de dispositivo protésico, implante e injerto ortopédico interno
+
+## Hernia inguinal y femoral (6)
+
+- `K40.3` Hernia inguinal unilateral o no especificada, con obstrucción, sin gangrena
+- `K40.4` Hernia inguinal unilateral o no especificada, con gangrena
+- `K40.9` Hernia inguinal unilateral o no especificada, sin obstrucción ni gangrena
+- `K41.3` Hernia femoral unilateral o no especificada, con obstrucción, sin gangrena
+- `K41.4` Hernia femoral unilateral o no especificada, con gangrena
+- `K41.9` Hernia femoral unilateral o no especificada, sin obstrucción ni gangrena
+
+## Ojo y párpado (217)
+
+- `C43.1` Melanoma maligno del párpado, incluida la comisura palpebral
+- `C44.1` Tumor maligno de la piel del párpado, incluida la comisura palpebral
+- `C69.0` Tumor maligno de la conjuntiva
+- `C69.1` Tumor maligno de la córnea
+- `C69.2` Tumor maligno de la retina
+- `C69.3` Tumor maligno de la coroides
+- `C69.4` Tumor maligno del cuerpo ciliar
+- `C69.5` Tumor maligno de la glándula y conducto lagrimales
+- `C69.6` Tumor maligno de la órbita
+- `C69.8` Lesión de sitios contiguos del ojo y sus anexos
+- `C69.9` Tumor maligno del ojo, parte no especificada
+- `D03.1` Melanoma in situ del párpado y de la comisura palpebral
+- `D04.1` Carcinoma in situ de la piel del párpado y de la comisura palpebral
+- `D09.2` Carcinoma in situ del ojo
+- `D22.1` Nevo melanocítico del párpado, incluida la comisura palpebral
+- `D23.1` Tumor benigno de la piel del párpado, incluida la comisura palpebral
+- `D31.0` Tumor benigno de la conjuntiva
+- `D31.1` Tumor benigno de la córnea
+- `D31.2` Tumor benigno de la retina
+- `D31.3` Tumor benigno de la coroides
+- `D31.4` Tumor benigno del cuerpo ciliar
+- `D31.5` Tumor benigno de las glándulas y de los conductos lagrimales
+- `D31.6` Tumor benigno de la órbita, parte no especificada
+- `D31.9` Tumor benigno del ojo, parte no especificada
+- `H00.0` Orzuelo y otras inflamaciones profundas del párpado
+- `H00.1` Calacio [chalazión]
+- `H02.0` Entropión y triquiasis palpebral
+- `H02.1` Ectropión del párpado
+- `H02.2` Lagoftalmos
+- `H02.3` Blefarocalasia
+- `H02.4` Blefaroptosis
+- `H02.5` Otros trastornos funcionales del párpado
+- `H02.6` Xantelasma del párpado
+- `H02.7` Otros trastornos degenerativos del párpado y del área periocular
+- `H02.8` Otros trastornos especificados del párpado
+- `H02.9` Trastorno del párpado, no especificado
+- `H04.0` Dacrioadenitis
+- `H04.1` Otros trastornos de la glándula lagrimal
+- `H04.2` Epífora
+- `H04.3` Inflamación aguda y la no especificada de las vías lagrimales
+- `H04.4` Inflamación crónica de las vías lagrimales
+- `H04.5` Estenosis e insuficiencia de las vías lagrimales
+- `H04.6` Otros cambios de las vías lagrimales
+- `H04.8` Otros trastornos especificados del aparato lagrimal
+- `H04.9` Trastorno del aparato lagrimal, no especificado
+- `H05.0` Inflamación aguda de la órbita
+- `H05.1` Trastornos inflamatorios crónicos de la órbita
+- `H05.2` Afecciones exoftálmicas
+- `H05.3` Deformidad de la órbita
+- `H05.4` Enoftalmia
+- `H05.5` Retención de cuerpo extraño (antiguo), consecutiva a herida penetrante de la órbita
+- `H05.8` Otros trastornos de la órbita
+- `H05.9` Trastorno de la órbita, no especificado
+- `H11.0` Pterigión
+- `H11.1` Degeneraciones y depósitos conjuntivales
+- `H11.2` Cicatrices conjuntivales
+- `H11.3` Hemorragia conjuntival
+- `H11.4` Otros trastornos vasculares y quistes conjuntivales
+- `H11.8` Otros trastornos especificados de la conjuntiva
+- `H11.9` Trastorno de la conjuntiva, no especificado
+- `H16.0` Úlcera de la córnea
+- `H16.1` Otras queratitis superficiales sin conjuntivitis
+- `H16.2` Queratoconjuntivitis
+- `H16.3` Queratitis intersticial y profunda
+- `H16.4` Neovascularización de la córnea
+- `H16.8` Otras queratitis
+- `H16.9` Queratitis,no especificada
+- `H17.0` Leucoma adherente
+- `H17.1` Otras opacidades centrales de la córnea
+- `H17.8` Otras opacidades o cicatrices de la córnea
+- `H17.9` Cicatriz u opacidad de la córnea, no especificada
+- `H18.0` Pigmentaciones y depósitos en la córnea
+- `H18.1` Queratopatía vesicular
+- `H18.2` Otros edemas de la córnea
+- `H18.3` Cambios en las membranas de la córnea
+- `H18.4` Degeneración de la córnea
+- `H18.5` Distrofia hereditaria de la córnea
+- `H18.6` Queratocono
+- `H18.7` Otras deformidades de la córnea
+- `H18.8` Otros trastornos especificados de la córnea
+- `H18.9` Trastorno de la córnea, no especificado
+- `H20.0` Iridociclitis aguda y subaguda
+- `H20.1` Iridociclitis crónica
+- `H20.2` Iridociclitis inducida por trastorno del cristalino
+- `H20.8` Otras iridociclitis especificadas
+- `H20.9` Iridociclitis, no especificada
+- `H21.0` Hifema
+- `H21.1` Otros trastornos vasculares del iris y del cuerpo ciliar
+- `H21.2` Degeneración del iris y del cuerpo ciliar
+- `H21.3` Quiste del iris, del cuerpo ciliar y de la cámara anterior
+- `H21.4` Membranas pupilares
+- `H21.5` Otras adherencias y desgarros del iris y del cuerpo ciliar
+- `H21.8` Otros trastornos especificados del iris y del cuerpo ciliar
+- `H21.9` Trastorno del iris y del cuerpo ciliar, no especificado
+- `H25.0` Catarata senil incipiente
+- `H25.1` Catarata senil nuclear
+- `H25.2` Catarata senil, tipo morgagnian
+- `H25.8` Otras cataratas seniles
+- `H25.9` Catarata senil, no especificada
+- `H26.0` Catarata infantil, juvenil y presenil
+- `H26.1` Catarata traumática
+- `H26.2` Catarata complicada
+- `H26.3` Catarata inducida por drogas
+- `H26.4` Catarata residual
+- `H26.8` Otras formas especificadas de catarata
+- `H26.9` Catarata, no especificada
+- `H27.0` Afaquia
+- `H27.1` Luxación del cristalino
+- `H27.8` Otros trastornos especificados del cristalino
+- `H27.9` Trastorno del cristalino, no especificado
+- `H28.0` Catarata diabética
+- `H31.3` Hemorragia y ruptura de la coroides
+- `H31.4` Desprendimiento de la coroides
+- `H33.0` Desprendimiento de la retina con ruptura
+- `H33.1` Retinosquisis y quistes de la retina
+- `H33.2` Desprendimiento seroso de la retina
+- `H33.3` Desgarro de la retina sin desprendimiento
+- `H33.4` Desprendimiento de la retina por tracción
+- `H33.5` Otros desprendimientos de la retina
+- `H34.0` Oclusión arterial transitoria de la retina
+- `H34.1` Oclusión de la arteria central de la retina
+- `H34.2` Otras formas de oclusión de la arteria de la retina
+- `H34.8` Otras oclusiones vasculares retinianas
+- `H34.9` Oclusión vascular retiniana, sin otra especificación
+- `H35.0` Retinopatías del fondo y cambios vasculares retinianos
+- `H35.1` Retinopatía de la prematuridad
+- `H35.2` Otras retinopatías proliferativas
+- `H35.3` Degeneración de la mácula y del polo posterior del ojo
+- `H35.4` Degeneración periférica de la retina
+- `H35.5` Distrofia hereditaria de la retina
+- `H35.6` Hemorragia retiniana
+- `H35.7` Separación de las capas de la retina
+- `H35.8` Otros trastornos especificados de la retina
+- `H35.9` Trastorno de la retina, no especificado
+- `H36.0` Retinopatía diabética
+- `H40.0` Sospecha de glaucoma
+- `H40.1` Glaucoma primario de ángulo abierto
+- `H40.2` Glaucoma primario de ángulo cerrado
+- `H40.3` Glaucoma secundario a traumatismo ocular
+- `H40.4` Glaucoma secundario a inflamación ocular
+- `H40.5` Glaucoma secundario a otros trastornos del ojo
+- `H40.6` Glaucoma secundario a drogas
+- `H40.8` Otros glaucomas
+- `H40.9` Glaucoma, no especificado
+- `H43.0` Prolapso del vítreo
+- `H43.1` Hemorragia del vítreo
+- `H43.2` Depósitos cristalinos en el cuerpo vítreo
+- `H43.3` Otras opacidades vítreas
+- `H43.8` Otros trastornos del cuerpo vítreo
+- `H43.9` Trastorno del cuerpo vítreo, no especificado
+- `H44.0` Endoftalmitis purulenta
+- `H44.1` Otras endoftalmitis
+- `H44.2` Miopía degenerativa
+- `H44.3` Otros trastornos degenerativos del globo ocular
+- `H44.4` Hipotonía ocular
+- `H44.5` Afecciones degenerativas del globo ocular
+- `H44.6` Retención intraocular de cuerpo extraño magnético (antiguo)
+- `H44.7` Retención intraocular de cuerpo extraño no magnético (antiguo)
+- `H44.8` Otros trastornos del globo ocular
+- `H44.9` Trastorno del globo ocular, no especificado
+- `H46.X` Neuritis óptica
+- `H54.4` Ceguera monocular
+- `H54.5` Deficiencia visual severa, monocular
+- `H54.6` Deficiencia visual moderada, monocular
+- `H59.0` Queratopatía (bullosa afáquica) consecutiva a cirugía de catarata
+- `Q10.0` Blefaroptosis congénita
+- `Q10.1` Ectropión congénito
+- `Q10.2` Entropión congénito
+- `Q10.3` Otras malformaciones congénitas de los párpados
+- `Q10.4` Ausencia y agenesia del aparato lagrimal
+- `Q10.5` Estenosis y estrechez congénitas del conducto lagrimal
+- `Q10.6` Otras malformaciones congénitas del aparato lagrimal
+- `Q10.7` Malformación congénita de la órbita
+- `Q11.0` Globo ocular quístico
+- `Q11.1` Otras anoftalmías
+- `Q11.2` Microftalmía
+- `Q11.3` Macroftalmía
+- `Q12.0` Catarata congénita
+- `Q12.1` Desplazamiento congénito del cristalino
+- `Q12.2` Coloboma del cristalino
+- `Q12.3` Afaquia congénita
+- `Q12.4` Esferofaquia
+- `Q12.8` Otras malformaciones congénitas del cristalino
+- `Q12.9` Malformación congénita del cristalino, no especificada
+- `Q13.0` Coloboma del iris
+- `Q13.3` Opacidad corneal congénita
+- `Q15.0` Glaucoma congénito
+- `S00.1` Contusión de los párpados y de la región periocular
+- `S00.2` Otros traumatismos superficiales del párpado y de la región periocular
+- `S01.1` Herida del párpado y de la región periocular
+- `S02.3` Fractura del suelo de la órbita
+- `S05.0` Traumatismo de la conjuntiva y abrasión corneal sin mención de cuerpo extraño
+- `S05.1` Contusión del globo ocular y del tejido orbitario
+- `S05.2` Laceración y ruptura ocular con prolapso o pérdida del tejido intraocular
+- `S05.3` Laceración ocular sin prolapso o pérdida del tejido intraocular
+- `S05.4` Herida penetrante de la órbita con o sin cuerpo extraño
+- `S05.5` Herida penetrante del globo ocular con cuerpo extraño
+- `S05.6` Herida penetrante del globo ocular sin cuerpo extraño
+- `S05.7` Avulsión de ojo
+- `S05.8` Otros traumatismos del ojo y de la órbita
+- `S05.9` Traumatismo del ojo y de la órbita, no especificado
+- `T15.0` Cuerpo extraño en la córnea
+- `T15.1` Cuerpo extraño en el saco conjuntival
+- `T15.8` Cuerpo extraño en otras y en múltiples partes de la parte externa del ojo
+- `T15.9` Cuerpo extraño en parte externa del ojo, sitio no especificado
+- `T26.0` Quemadura del párpado y área periocular
+- `T26.1` Quemadura de la córnea y saco conjuntival
+- `T26.2` Quemadura con ruptura y destrucción resultantes del globo ocular
+- `T26.3` Quemadura de otras partes del ojo y sus anexos
+- `T26.4` Quemadura del ojo y anexos, parte no especificada
+- `T26.5` Corrosión del párpado y área periocular
+- `T26.6` Corrosión de la córnea y saco conjuntival
+- `T26.7` Corrosión con ruptura y destrucción resultantes del globo ocular
+- `T26.8` Corrosión de otras partes del ojo y sus anexos
+- `T26.9` Corrosión del ojo y sus anexos, parte no especificada
+- `T85.2` Complicación mecánica de lentes intraoculares
+- `T90.4` Secuelas de traumatismo del ojo y de la órbita
+
+## Oído y oreja (84)
+
+- `C30.1` Tumor maligno del oído medio
+- `C43.2` Melanoma maligno de la oreja y del conducto auditivo externo
+- `C44.2` Tumor maligno de la piel de la oreja y del conducto auditivo externo
+- `D03.2` Melanoma in situ de la oreja y del conducto auditivo externo
+- `D04.2` Carcinoma in situ de la piel de la oreja y del conducto auditivo externo
+- `D22.2` Nevo melanocítico de la oreja y del conducto auditivo externo
+- `D23.2` Tumor benigno de la piel de la oreja y del conducto auditivo externo
+- `H60.0` Absceso del oído externo
+- `H60.1` Celulitis del oído externo
+- `H60.2` Otitis externa maligna
+- `H60.4` Colesteatoma del oído externo
+- `H61.0` Pericondritis del oído externo
+- `H61.1` Afecciones no infecciosas del pabellón auditivo
+- `H61.2` Cerumen impactado
+- `H61.3` Estenosis adquirida del conducto auditivo externo
+- `H61.8` Otros trastornos especificados del oído externo
+- `H61.9` Trastorno del oído externo, no especificado
+- `H65.0` Otitis media aguda serosa
+- `H65.1` Otra otitis media aguda, no supurativa
+- `H65.2` Otitis media crónica serosa
+- `H65.3` Otitis media crónica mucoide
+- `H65.4` Otras otitis medias crónicas no supurativas
+- `H65.9` Otitis media no supurativa, sin otra especificación
+- `H66.0` Otitis media supurativa aguda
+- `H66.1` Otitis media tubotimpánica supurativa crónica
+- `H66.2` Otitis media supurativa crónica aticoantral
+- `H66.3` Otras otitis medias crónicas supurativas
+- `H66.4` Otitis media supurativa, sin otra especificación
+- `H66.9` Otitis media, no especificada
+- `H68.0` Salpingitis eustaquiana
+- `H68.1` Obstrucción de la trompa de eustaquio
+- `H69.0` Distensión de la trompa de eustaquio
+- `H69.8` Otros trastornos especificados de la trompa de eustaquio
+- `H69.9` Trastorno de la trompa de eustaquio, no especificado
+- `H70.0` Mastoiditis aguda
+- `H70.1` Mastoiditis crónica
+- `H70.2` Petrositis
+- `H70.8` Otras mastoiditis y afecciones relacionadas
+- `H70.9` Mastoiditis, no especificada
+- `H71.X` Colesteatoma del oído medio
+- `H72.0` Perforación central de la membrana timpánica
+- `H72.1` Perforación ática de la membrana timpánica
+- `H72.2` Otras perforaciones marginales de la membrana timpánica
+- `H72.8` Otras perforaciones de la membrana timpánica
+- `H72.9` Perforación de la membrana timpánica, sin otra especificación
+- `H74.0` Timpanosclerosis
+- `H74.1` Enfermedad adhesiva del oído medio
+- `H74.2` Discontinuidad y dislocación de los huesecillos del oído
+- `H74.3` Otras anormalidades adquiridas de los huesecillos del oído
+- `H74.4` Pólipo del oído medio
+- `H74.8` Otros trastornos especificados del oído medio y de la apófisis mastoides
+- `H74.9` Trastorno del oído medio y de la apófisis mastoides, no especificado
+- `H80.0` Otosclerosis que afecta la ventana oval, no obliterante
+- `H80.1` Otosclerosis que afecta la ventana oval, obliterante
+- `H80.2` Otosclerosis coclear
+- `H80.8` Otras otosclerosis
+- `H80.9` Otosclerosis, no especificada
+- `H83.1` Fístula del laberinto
+- `H90.1` Hipoacusia conductiva, unilateral con audición irrestricta contralateral
+- `H90.4` Hipoacusia neurosensorial, unilateral con audición irrestricta contralateral
+- `H90.7` Hipoacusia mixta conductiva y neurosensorial, unilateral con audición irrestricta contralateral
+- `H95.0` Colesteatoma recurrente de la cavidad resultante de la mastoidectomía
+- `H95.1` Otros trastornos posteriores a la mastoidectomía
+- `M95.1` Oreja en coliflor
+- `Q16.0` Ausencia congénita del pabellón (de la oreja)
+- `Q16.1` Ausencia congénita, atresia o estrechez del conducto auditivo (externo)
+- `Q16.2` Ausencia de la trompa de eustaquio
+- `Q16.3` Malformación congénita de los huesecillos del oído
+- `Q16.4` Otras malformaciones congénitas del oído medio
+- `Q16.5` Malformación congénita del oído interno
+- `Q16.9` Malformación congénita del oído que causa alteración de la audición, sin otra especificación
+- `Q17.0` Oreja supernumeraria
+- `Q17.1` Macrotia
+- `Q17.2` Microtia
+- `Q17.3` Otras deformidades del pabellón auricular
+- `Q17.4` Anomalía de la posición de la oreja
+- `Q17.5` Oreja prominente
+- `Q17.8` Otras malformaciones congénitas del oído, especificadas
+- `Q17.9` Malformación congénita del oído, no especificada
+- `S00.4` Traumatismo superficial del oído
+- `S01.3` Herida del oído
+- `S08.1` Amputación traumática de la oreja
+- `S09.2` Ruptura traumática del tímpano del oído
+- `T16.X` Cuerpo extraño del oído
+
+## Riñón, uréter y suprarrenal (60)
+
+- `C64.X` Tumor maligno del riñón, excepto de la pelvis renal
+- `C65.X` Tumor maligno de la pelvis renal
+- `C66.X` Tumor maligno del uréter
+- `C74.0` Tumor maligno de la corteza de la glándula suprarrenal
+- `C74.1` Tumor maligno de la médula de la glándula suprarrenal
+- `C74.9` Tumor maligno de la glándula suprarrenal, parte no especificada
+- `C79.0` Tumor maligno secundario del riñón y de la pelvis renal
+- `C79.7` Tumor maligno secundario de la glándula suprarrenal
+- `D30.0` Tumor benigno del riñón
+- `D30.1` Tumor benigno de la pelvis renal
+- `D30.2` Tumor benigno del uréter
+- `D35.0` Tumor benigno de la glándula suprarrenal
+- `D41.0` Tumor de comportamiento incierto o desconocido del riñón
+- `D41.1` Tumor de comportamiento incierto o desconocido de la pelvis renal
+- `D41.2` Tumor de comportamiento incierto o desconocido del uréter
+- `D44.1` Tumor de comportamiento incierto o desconocido de la glándula suprarrenal
+- `I70.1` Aterosclerosis de la arteria renal
+- `I72.2` Aneurisma y disección de arteria renal
+- `N11.0` Pielonefritis crónica no obstructiva asociada con reflujo
+- `N11.1` Pielonefritis crónica obstructiva
+- `N13.0` Hidronefrosis con obstrucción de la unión urétero-pélvica
+- `N13.1` Hidronefrosis con estrechez ureteral, no clasificada en otra parte
+- `N13.2` Hidronefrosis con obstrucción por cálculos del riñón y del uréter
+- `N13.3` Otras hidronefrosis y las no especificadas
+- `N13.4` Hidrouréter
+- `N13.5` Torsión y estrechez del uréter sin hidronefrosis
+- `N13.6` Pionefrosis
+- `N13.7` Uropatía asociada con reflujo vesicoureteral
+- `N13.8` Otras uropatías obstructivas y por reflujo
+- `N13.9` Uropatía obstructiva y por reflujo, sin otra especificación
+- `N15.1` Absceso renal y perirrenal
+- `N20.0` Cálculo del riñón
+- `N20.1` Cálculo del uréter
+- `N20.2` Cálculo del riñón con cálculo del uréter
+- `N23.X` Cólico renal, no especificado
+- `N26.X` Riñón contraído, no especificado
+- `N27.0` Riñón pequeño, unilateral
+- `N27.9` Riñón pequeño, no especificado
+- `N28.0` Isquemia e infarto del riñón
+- `N28.1` Quiste de riñón, adquirido
+- `Q27.1` Estenosis congénita de la arteria renal
+- `Q60.0` Agenesia renal, unilateral
+- `Q60.2` Agenesia renal, sin otra especificación
+- `Q60.3` Hipoplasia renal, unilateral
+- `Q60.5` Hipoplasia renal, no especificada
+- `Q61.0` Quiste renal solitario congénito
+- `Q62.0` Hidronefrosis congénita
+- `Q62.1` Atresia y estenosis del uréter
+- `Q62.2` Megalouréter congénito
+- `Q62.3` Otros defectos obstructivos de la pelvis renal y del uréter
+- `Q62.4` Agenesia del uréter
+- `Q62.5` Duplicación del uréter
+- `Q62.6` Mala posición del uréter
+- `Q62.7` Reflujo vésico-urétero-renal congénito
+- `Q62.8` Otras malformaciones congénitas del uréter
+- `Q63.0` Riñón supernumerario
+- `Q63.2` Riñón ectópico
+- `S35.4` Traumatismo de vasos sanguíneos renales
+- `S37.0` Traumatismo del riñón
+- `S37.1` Traumatismo del uréter
+
+## Mama (33)
+
+- `C50.0` Tumor maligno del pezón y aréola mamaria
+- `C50.1` Tumor maligno de la porción central de la mama
+- `C50.2` Tumor maligno del cuadrante superior interno de la mama
+- `C50.3` Tumor maligno del cuadrante inferior interno de la mama
+- `C50.4` Tumor maligno del cuadrante superior externo de la mama
+- `C50.5` Tumor maligno del cuadrante inferior externo de la mama
+- `C50.6` Tumor maligno de la prolongación axilar de la mama
+- `C50.8` Lesión de sitios contiguos de la mama
+- `C50.9` Tumor maligno de la mama, parte no especificada
+- `D05.0` Carcinoma in situ lobular
+- `D05.1` Carcinoma in situ intracanalicular
+- `D05.7` Otros carcinomas in situ de la mama
+- `D05.9` Carcinoma in situ de la mama, parte no especificada
+- `D24.X` Tumor benigno de la mama
+- `D48.6` Tumor de comportamiento incierto o desconocido de la mama
+- `N60.0` Quiste solitario de la mama
+- `N60.2` Fibroadenosis de mama
+- `N60.3` Fibroesclerosis de mama
+- `N60.4` Ectasia de conducto mamario
+- `N60.8` Otras displasias mamarias benignas
+- `N60.9` Displasia mamaria benigna, sin otra especificación
+- `N61.X` Trastornos inflamatorios de la mama
+- `N63.X` Masa no especificada en la mama
+- `N64.0` Fisura y fístula del pezón
+- `N64.1` Necrosis grasa de la mama
+- `N64.2` Atrofia de la mama
+- `N64.8` Otros trastornos especificados de la mama
+- `N64.9` Trastorno de la mama, no especificado
+- `Q83.0` Ausencia congénita de la mama con ausencia del pezón
+- `Q83.2` Ausencia del pezón
+- `S20.0` Contusión de la mama
+- `S21.0` Herida de la mama
+- `T85.4` Complicación mecánica de prótesis e implante de mama
+
+## Ovario, trompa y Bartholin (31)
+
+- `C56.X` Tumor maligno del ovario
+- `C57.0` Tumor maligno de la trompa de falopio
+- `C79.6` Tumor maligno secundario del ovario
+- `D27.X` Tumor benigno del ovario
+- `D28.2` Tumor benigno de la trompa de falopio y de los ligamentos uterinos
+- `D39.1` Tumor de comportamiento incierto o desconocido del ovario
+- `N70.0` Salpingitis y ooforitis aguda
+- `N70.1` Salpingitis y ooforitis crónica
+- `N70.9` Salpingitis y ooforitis, no especificadas
+- `N75.0` Quiste de la glándula de bartholin
+- `N75.1` Absceso de la glándula de bartholin
+- `N75.8` Otras enfermedades de la glándula de bartholin
+- `N75.9` Enfermedad de la glándula de bartholin, no especificada
+- `N80.1` Endometriosis del ovario
+- `N80.2` Endometriosis de la trompa de falopio
+- `N83.0` Quiste folicular del ovario
+- `N83.1` Quiste del cuerpo amarillo
+- `N83.2` Otros quistes ováricos y los no especificados
+- `N83.4` Prolapso y hernia del ovario y de la trompa de falopio
+- `N83.5` Torsión de ovario, pedículo de ovario y trompa de falopio
+- `N83.6` Hematosalpinx
+- `N83.7` Hematoma del ligamento ancho
+- `O00.1` Embarazo tubárico
+- `O00.2` Embarazo ovárico
+- `Q50.0` Ausencia congénita de ovario
+- `Q50.1` Quiste en desarrollo del ovario
+- `Q50.2` Torsión congénita del ovario
+- `Q50.4` Quiste embrionario de la trompa de falopio
+- `Q50.5` Quiste embrionario del ligamento ancho
+- `S37.4` Traumatismo del ovario
+- `S37.5` Traumatismo de la trompa de falopio
+
+## Testículo, epidídimo y cordón (25)
+
+- `C62.0` Tumor maligno del testículo no descendido
+- `C62.1` Tumor maligno del testículo descendido
+- `C62.9` Tumor maligno del testículo, no especificado
+- `C63.0` Tumor maligno del epidídimo
+- `C63.1` Tumor maligno del cordón espermático
+- `D17.6` Tumor benigno lipomatoso del cordón espermático
+- `D29.2` Tumor benigno de los testículos
+- `D29.3` Tumor benigno del epidídimo
+- `D40.1` Tumor de comportamiento incierto o desconocido del testículo
+- `I86.1` Várices escrotales
+- `N43.0` Hidrocele enquistado
+- `N43.1` Hidrocele infectado
+- `N43.2` Otros hidroceles
+- `N43.3` Hidrocele, no especificado
+- `N43.4` Espermatocele
+- `N44.X` Torsión del testículo
+- `N45.0` Orquitis, epididimitis y orquiepididimitis con absceso
+- `N45.9` Orquitis, epididimitis y orquiepididimitis sin absceso
+- `N49.1` Trastornos inflamatorios del cordón espermático, túnica vaginal y conducto deferente
+- `N50.0` Atrofia del testículo
+- `Q53.0` Ectopia testicular
+- `Q53.1` Testículo no descendido, unilateral
+- `Q53.9` Testículo no descendido, sin otra especificación
+- `Q55.0` Ausencia y aplasia del testículo
+- `S31.3` Herida del escroto y de los testículos
+
+## Rodilla (25)
+
+- `M22.0` Luxación recidivante de la rótula
+- `M22.1` Subluxación recidivante de la rótula
+- `M22.2` Trastornos rotulofemorales
+- `M22.3` Otros desarreglos de la rótula
+- `M22.4` Condromalacia de la rótula
+- `M22.8` Otros trastornos de la rótula
+- `M22.9` Trastorno de la rótula, no especificado
+- `M23.0` Menisco quístico
+- `M23.1` Menisco discoide (congénito)
+- `M23.2` Trastorno de menisco debido a desgarro o lesión antigua
+- `M23.3` Otros trastornos de los meniscos
+- `M23.4` Cuerpo flotante en la rodilla
+- `M23.5` Inestabilidad crónica de la rodilla
+- `M23.6` Otra ruptura espontánea del (de los) ligamento(s) de la rodilla
+- `M23.8` Otros trastornos internos de la rodilla
+- `M23.9` Trastorno interno de la rodilla, no especificado
+- `M66.0` Ruptura de quiste sinovial poplíteo
+- `M70.4` Otras bursitis prerrotulianas
+- `M70.5` Otras bursitis de la rodilla
+- `M76.4` Bursitis tibial colateral [pellegrini-stieda]
+- `M76.5` Tendinitis rotuliana
+- `M79.4` Hipertrofia de paquete adiposo (infrarrotuliano)
+- `M92.4` Osteocondrosis juvenil de la rótula
+- `Q68.2` Deformidad congénita de la rodilla
+- `Q74.1` Malformación congénita de la rodilla
+
+## Cadera y pelvis (21)
+
+- `M24.7` Protrusión de acetábulo
+- `M70.6` Bursitis del trocánter
+- `M70.7` Otras bursitis de la cadera
+- `M76.0` Tendinitis del glúteo
+- `M76.1` Tendinitis del psoas
+- `M76.2` Espolón de la cresta iliaca
+- `M76.3` Síndrome del tendón del tensor de la fascia lata
+- `M91.1` Osteocondrosis juvenil de la cabeza del fémur [legg-calvé-perthes]
+- `M91.2` Coxa plana
+- `M91.3` Pseudocoxalgia
+- `M91.8` Otras osteocondrosis juveniles de la cadera y de la pelvis
+- `M91.9` Osteocondrosis juvenil de la cadera y de la pelvis, sin otra especificación
+- `M93.0` Deslizamiento de la epífisis femoral superior (no traumático)
+- `Q65.0` Luxación congénita de la cadera, unilateral
+- `Q65.2` Luxación congénita de la cadera, no especificada
+- `Q65.3` Subluxación congénita de la cadera, unilateral
+- `Q65.5` Subluxación congénita de la cadera, no especificada
+- `Q65.6` Cadera inestable
+- `Q65.8` Otras deformidades congénitas de la cadera
+- `Q65.9` Deformidad congénita de la cadera, no especificada
+- `S32.3` Fractura del hueso ilíaco
+
+## Mano, muñeca, codo y brazo (35)
+
+- `G54.0` Trastornos del plexo braquial
+- `G56.1` Otras lesiones del nervio mediano
+- `G56.2` Lesión del nervio cubital
+- `G56.3` Lesión del nervio radial
+- `G56.8` Otras mononeuropatías del miembro superior
+- `G56.9` Mononeuropatía del miembro superior, sin otra especificación
+- `M18.1` Otras artrosis primarias de la primera articulación carpometacarpiana
+- `M18.3` Otras artrosis postraumáticas de la primera articulación carpometacarpiana
+- `M18.5` Otras artrosis secundarias de la primera articulación carpometacarpiana
+- `M18.9` Artrosis de la primera articulación carpometacarpiana, sin otra especificación
+- `M70.0` Sinovitis crepitante crónica de la mano y de la muñeca
+- `M70.1` Bursitis de la mano
+- `M70.2` Bursitis del olécranon
+- `M70.3` Otras bursitis del codo
+- `M92.0` Osteocondrosis juvenil del humero
+- `M92.1` Osteocondrosis juvenil del cúbito y del radio
+- `M92.2` Osteocondrosis juvenil de la mano
+- `M92.3` Otras osteocondrosis juveniles del miembro superior
+- `M93.1` Enfermedad de kienböck del adulto
+- `Q68.1` Deformidad congénita de la mano
+- `Q69.0` Dedo(s) supernumerario(s) de la mano
+- `Q69.1` Pulgar(es) supernumerario(s)
+- `Q70.0` Fusión de los dedos de la mano
+- `Q70.1` Membrana interdigital de la mano
+- `Q71.0` Ausencia congénita completa del (de los) miembro(s) superior(es)
+- `Q71.1` Ausencia congénita del brazo y del antebrazo con presencia de la mano
+- `Q71.2` Ausencia congénita del antebrazo y de la mano
+- `Q71.3` Ausencia congénita de la mano y el (los) dedo(s)
+- `Q71.4` Defecto por reducción longitudinal del radio
+- `Q71.5` Defecto por reducción longitudinal del cúbito
+- `Q71.6` Mano en pinza de langosta
+- `Q71.8` Otros defectos por reducción del (de los) miembro(s) superior(es)
+- `Q71.9` Defecto por reducción del miembro superior, no especificado
+- `Q74.0` Otras malformaciones congénitas del (de los) miembro(s) superior(es), incluida la cintura escapular
+- `S14.3` Traumatismo del plexo braquial
+
+## Pie, tobillo, pierna y muslo (55)
+
+- `G57.0` Lesión del nervio ciático
+- `G57.1` Meralgia parestésica
+- `G57.2` Lesión del nervio crural
+- `G57.3` Lesión del nervio ciático poplíteo externo
+- `G57.4` Lesión del nervio ciático poplíteo interno
+- `G57.5` Síndrome del túnel calcáneo
+- `G57.6` Lesión del nervio plantar
+- `G57.8` Otras mononeuropatías del miembro inferior
+- `G57.9` Mononeuropatía del miembro inferior, sin otra especificación
+- `L60.0` Uña encarnada
+- `L97.X` Úlcera de miembro inferior, no clasificada en otra parte
+- `M21.0` Deformidad en valgo, no clasificada en otra parte
+- `M21.1` Deformidad en varo, no clasificada en otra parte
+- `M21.2` Deformidad en flexión
+- `M21.3` Muñeca o pie en péndulo (adquirido)
+- `M21.4` Pie plano [pes planus] (adquirido)
+- `M21.5` Mano o pie en garra o en talipes, pie equinovaro o zambo adquiridos
+- `M21.6` Otras deformidades adquiridas del tobillo y del pie
+- `M21.7` Longitud desigual de los miembros (adquirida)
+- `M21.8` Otras deformidades adquiridas de los miembros, especificadas
+- `M21.9` Deformidad adquirida del miembro, no especificada
+- `M76.6` Tendinitis aquiliana
+- `M76.7` Tendinitis peroneal
+- `M76.8` Otras entesopatías del miembro inferior, excluido el pie
+- `M76.9` Entesopatía del miembro inferior, no especificada
+- `M92.5` Osteocondrosis juvenil de la tibia y del peroné
+- `M92.6` Osteocondrosis juvenil del tarso
+- `M92.7` Osteocondrosis juvenil del metatarso
+- `Q66.0` Talipes equinovarus
+- `Q66.1` Talipes calcaneovarus
+- `Q66.2` Metatarsus varus
+- `Q66.3` Otras deformidades varus congénitas de los pies
+- `Q66.4` Talipes calcaneovalgus
+- `Q66.5` Pie plano congénito
+- `Q66.6` Otras deformidades valgus congénitas de los pies
+- `Q66.7` Pie cavus
+- `Q66.8` Otras deformidades congénitas de los pies
+- `Q66.9` Deformidad congénita de los pies, no especificada
+- `Q68.3` Curvatura congénita del fémur
+- `Q68.4` Curvatura congénita de la tibia y del peroné
+- `Q68.5` Curvatura congénita de hueso(s) largo(s) del miembro inferior, sin otra especificación
+- `Q69.2` Dedo(s) supernumerario(s) del pie
+- `Q70.2` Fusión de los dedos del pie
+- `Q70.3` Membrana interdigital del pie
+- `Q72.0` Ausencia congénita completa del (de los) miembro(s) inferior(es)
+- `Q72.1` Ausencia congénita del muslo y de la pierna con presencia del pie
+- `Q72.2` Ausencia congénita de la pierna y del pie
+- `Q72.3` Ausencia congénita del pie y dedo(s) del pie
+- `Q72.4` Defecto por reducción longitudinal del fémur
+- `Q72.5` Defecto por reducción longitudinal de la tibia
+- `Q72.6` Defecto por reducción longitudinal del peroné
+- `Q72.7` Pie hendido
+- `Q72.8` Otros defectos por reducción del (de los) miembro(s) inferior(es)
+- `Q72.9` Defecto por reducción del miembro inferior, no especificado
+- `Q74.2` Otras malformaciones congénitas del (de los) miembro(s) inferior(es), incluida la cintura pelviana
+
+## Articulaciones, tendones y hueso (31)
+
+- `M12.2` Sinovitis vellonodular (pigmentada)
+- `M12.5` Artropatía traumática
+- `M13.1` Monoartritis, no clasificada en otra parte
+- `M24.0` Cuerpo flotante articular
+- `M24.1` Otros trastornos del cartílago articular
+- `M24.2` Trastorno del ligamento
+- `M24.3` Luxación y subluxación patológica de la articulación, no clasificada en otra parte
+- `M24.4` Luxación y subluxación recidivante de la articulación
+- `M24.5` Contractura articular
+- `M24.6` Anquilosis articular
+- `M24.8` Otras lesiones articulares específicas, no clasificadas en otra parte
+- `M24.9` Desarreglo articular, no especificado
+- `M25.0` Hemartrosis
+- `M25.1` Fístula articular
+- `M25.2` Articulación inestable
+- `M25.3` Otras inestabilidades articulares
+- `M25.4` Derrame articular
+- `M25.5` Dolor en articulación
+- `M25.6` Rigidez articular, no clasificada en otra parte
+- `M25.7` Osteofito
+- `M25.8` Otros trastornos articulares especificados
+- `M25.9` Trastorno articular, no especificado
+- `M66.1` Ruptura de la sinovia
+- `M66.2` Ruptura espontánea de tendones extensores
+- `M66.3` Ruptura espontánea de tendones flexores
+- `M66.4` Ruptura espontánea de otros tendones
+- `M66.5` Ruptura espontánea de tendón no especificado
+- `M79.6` Dolor en miembro
+- `M93.2` Osteocondritis disecante
+- `M94.2` Condromalacia
+- `M96.6` Fractura de hueso posterior a inserción o implante ortopédico, prótesis articular o placa ósea
+
+## Tumores y lunares de brazo o pierna (31)
+
+- `C40.0` Tumor maligno del omóplato y de los huesos largos del miembro superior
+- `C40.1` Tumor maligno de los huesos cortos del miembro superior
+- `C40.2` Tumor maligno de los huesos largos del miembro inferior
+- `C40.3` Tumor maligno de los huesos cortos del miembro inferior
+- `C43.6` Melanoma maligno del miembro superior, incluido el hombro
+- `C43.7` Melanoma maligno del miembro inferior, incluida la cadera
+- `C44.6` Tumor maligno de la piel del miembro superior, incluido el hombro
+- `C44.7` Tumor maligno de la piel miembro inferior, incluida la cadera
+- `C47.1` Tumor maligno de los nervios periféricos del miembro superior, incluido el hombro
+- `C47.2` Tumor maligno de los nervios periféricos del miembro inferior, incluida la cadera
+- `C49.1` Tumor maligno del tejido conjuntivo y tejido blando del miembro superior, incluido el hombro
+- `C49.2` Tumor maligno del tejido conjuntivo y tejido blando del miembro inferior, incluida la cadera
+- `C76.4` Tumor maligno del miembro superior
+- `C76.5` Tumor maligno del miembro inferior
+- `C77.3` Tumor maligno de los ganglios linfáticos de la axila y del miembro superior
+- `C77.4` Tumor maligno de los ganglios linfáticos de la región inguinal y del miembro inferior
+- `D03.6` Melanoma in situ del miembro superior, incluido el hombro
+- `D03.7` Melanoma in situ del miembro inferior, incluida la cadera
+- `D04.6` Carcinoma in situ de la piel del miembro superior, incluido el hombro
+- `D04.7` Carcinoma in situ de la piel del miembro inferior, incluida la cadera
+- `D16.0` Tumor benigno del omóplato y huesos largos del miembro superior
+- `D16.1` Tumor benigno de los huesos cortos del miembro superior
+- `D16.2` Tumor benigno de los huesos largos del miembro inferior
+- `D16.3` Tumor benigno de los huesos cortos del miembro inferior
+- `D17.2` Tumor benigno lipomatoso de piel y de tejido subcutáneo de miembros
+- `D21.1` Tumor benigno del tejido conjuntivo y de otros tejidos blandos del miembro superior, incluido el hombro
+- `D21.2` Tumor benigno del tejido conjuntivo y de otros tejidos blandos del miembro inferior, incluida la cadera
+- `D22.6` Nevo melanocítico del miembro superior, incluido el hombro
+- `D22.7` Nevo melanocítico del miembro inferior, incluida la cadera
+- `D23.6` Tumor benigno de la piel del miembro superior, incluido el hombro
+- `D23.7` Tumor benigno de la piel del miembro inferior, incluida la cadera
+
+## Vasos de miembros y carótida (24)
+
+- `I65.2` Oclusión y estenosis de arteria carótida
+- `I70.2` Aterosclerosis de las arterias de los miembros
+- `I72.0` Aneurisma y disección de la arteria carótida
+- `I72.1` Aneurisma y disección de arteria del miembro superior
+- `I72.3` Aneurisma y disección de arteria ilíaca
+- `I72.4` Aneurisma y disección de arteria del miembro inferior
+- `I74.2` Embolia y trombosis de arterias de los miembros superiores
+- `I74.3` Embolia y trombosis de arterias de los miembros inferiores
+- `I74.4` Embolia y trombosis de arterias de los miembros, no especificadas
+- `I74.5` Embolia y trombosis de arteria ilíaca
+- `I77.0` Fístula arteriovenosa, adquirida
+- `I80.0` Flebitis y tromboflebitis de vasos superficiales de los miembros inferiores
+- `I80.1` Flebitis y tromboflebitis de la vena femoral
+- `I80.2` Flebitis y tromboflebitis de otros vasos profundos de los miembros inferiores
+- `I80.3` Flebitis y tromboflebitis de los miembros inferiores, no especificada
+- `I83.0` Venas varicosas de los miembros inferiores con úlcera
+- `I83.1` Venas varicosas de los miembros inferiores con inflamación
+- `I83.2` Venas varicosas de los miembros inferiores con úlcera e inflamación
+- `I83.9` Venas varicosas de los miembros inferiores sin úlcera ni inflamación
+- `I87.0` Síndrome postrombótico
+- `I87.2` Insuficiencia venosa (crónica) (periférica)
+- `I89.0` Linfedema, no clasificado en otra parte
+- `S15.0` Traumatismo de la arteria carótida
+- `S35.5` Traumatismo de vasos sanguíneos iliacos
+
+## Golpes, quemaduras, infección y muñón de miembro (103)
+
+- `L02.4` Absceso cutáneo, furúnculo y ántrax de miembro
+- `L03.0` Celulitis de los dedos de la mano y del pie
+- `L03.1` Celulitis de otras partes de los miembros
+- `L04.2` Linfadenitis aguda del miembro superior
+- `L04.3` Linfadenitis aguda del miembro inferior
+- `T02.2` Fracturas que afectan múltiples regiones de un miembro superior
+- `T02.3` Fracturas que afectan múltiples regiones de un miembro inferior
+- `T10.X` Fractura de miembro superior, nivel no especificado
+- `T11.0` Traumatismo superficial de miembro superior, nivel no especificado
+- `T11.1` Herida de miembro superior, nivel no especificado
+- `T11.2` Luxación, esguince o torcedura de articulación o ligamento no especificado de miembro superior, nivel no especificado
+- `T11.3` Traumatismo de nervio no especificado de miembro superior, nivel no especificado
+- `T11.4` Traumatismo de vasos sanguíneos no especificados de miembro superior, nivel no especificado
+- `T11.5` Traumatismo de tendón y músculo no especificados de miembro superior, nivel no especificado
+- `T11.6` Amputación traumática de miembro superior, nivel no especificado
+- `T11.8` Otros traumatismos especificados de miembro superior, nivel no especificado
+- `T11.9` Traumatismo no especificado de miembro superior, nivel no especificado
+- `T12.X` Fractura de miembro inferior, nivel no especificado
+- `T13.0` Traumatismo superficial de miembro inferior, nivel no especificado.
+- `T13.1` Herida de miembro inferior, nivel no especificado
+- `T13.2` Luxación, esguince o torcedura de articulación y ligamentos no especificados de miembro inferior, nivel no especificado
+- `T13.3` Traumatismo de nervios no especificados de miembro inferior, nivel no especificado
+- `T13.4` Traumatismo de vasos sanguíneos no especificados de miembro inferior, nivel no especificado
+- `T13.5` Traumatismo de tendones y músculos no especificados de miembro inferior, nivel no especificado
+- `T13.6` Amputación traumática de miembro inferior, nivel no especificado
+- `T13.8` Otros traumatismos especificados de miembro inferior, nivel no especificado
+- `T13.9` Traumatismo no especificado de miembro inferior, nivel no especificado
+- `T22.0` Quemadura del hombro y miembro superior, grado no especificado, excepto de la muñeca y de la mano
+- `T22.1` Quemadura del hombro y miembro superior, de primer grado, excepto de la muñeca y de la mano
+- `T22.2` Quemadura del hombro y miembro superior, de segundo grado, excepto de la muñeca y de la mano
+- `T22.3` Quemadura del hombro y miembro superior, de tercer grado, excepto de la muñeca y de la mano
+- `T22.4` Corrosión del hombro y miembro superior, grado no especificado, excepto de la muñeca y de la mano
+- `T22.5` Corrosión del hombro y miembro superior, de primer grado, excepto de la muñeca y de la mano
+- `T22.6` Corrosión del hombro y miembro superior, de segundo grado, excepto de la muñeca y de la mano
+- `T22.7` Corrosión del hombro y miembro superior, de tercer grado, excepto de la muñeca y de la mano
+- `T23.0` Quemadura de la muñeca y de la mano, grado no especificado
+- `T23.1` Quemadura de la muñeca y de la mano, de primer grado
+- `T23.2` Quemadura de la muñeca y de la mano, de segundo grado
+- `T23.3` Quemadura de la muñeca y de la mano, de tercer grado
+- `T23.4` Corrosión de la muñeca y de la mano, grado no especificado
+- `T23.5` Corrosión de la muñeca y de la mano, de primer grado
+- `T23.6` Corrosión de la muñeca y de la mano, de segundo grado
+- `T23.7` Corrosión de la muñeca y de la mano, de tercer grado
+- `T24.0` Quemadura de la cadera y miembro inferior, grado no especificado, excepto tobillo y pie
+- `T24.1` Quemadura de la cadera y miembro inferior, de primer grado, excepto tobillo y pie
+- `T24.2` Quemadura de la cadera y miembro inferior, de segundo grado, excepto tobillo y pie
+- `T24.3` Quemadura de la cadera y miembro inferior, de tercer grado, excepto tobillo y pie
+- `T24.4` Corrosión de la cadera y miembro inferior, grado no especificado, excepto tobillo y pie
+- `T24.5` Corrosión de la cadera y miembro inferior, de primer grado, excepto tobillo y pie
+- `T24.6` Corrosión de la cadera y miembro inferior, de segundo grado, excepto tobillo y pie
+- `T24.7` Corrosión de la cadera y miembro inferior, de tercer grado, excepto tobillo y pie
+- `T25.0` Quemadura del tobillo y del pie, grado no especificado
+- `T25.1` Quemadura del tobillo y del pie, de primer grado
+- `T25.2` Quemadura del tobillo y del pie, de segundo grado
+- `T25.3` Quemadura del tobillo y del pie, de tercer grado
+- `T25.4` Corrosión del tobillo y del pie, grado no especificado
+- `T25.5` Corrosión del tobillo y del pie, de primer grado
+- `T25.6` Corrosión del tobillo y del pie, de segundo grado
+- `T25.7` Corrosión del tobillo y del pie, de tercer grado
+- `T33.4` Congelamiento superficial del brazo
+- `T33.5` Congelamiento superficial de la muñeca y de la mano
+- `T33.6` Congelamiento superficial de la cadera y del muslo
+- `T33.7` Congelamiento superficial de la rodilla y de la pierna
+- `T33.8` Congelamiento superficial del tobillo y del pie
+- `T34.4` Congelamiento con necrosis tisular del brazo
+- `T34.5` Congelamiento con necrosis tisular de la muñeca y de la mano
+- `T34.6` Congelamiento con necrosis tisular de la cadera y del muslo
+- `T34.7` Congelamiento con necrosis tisular de la rodilla y de la pierna
+- `T34.8` Congelamiento con necrosis tisular del tobillo y del pie
+- `T35.4` Congelamiento no especificado del miembro superior
+- `T35.5` Congelamiento no especificado del miembro inferior
+- `T87.0` Complicaciones de la reinserción (de parte) de extremidad superior
+- `T87.1` Complicaciones de la reinserción (de parte) de extremidad inferior
+- `T87.3` Neuroma de muñón de amputación
+- `T87.4` Infección de muñón de amputación
+- `T87.5` Necrosis de muñón de amputación
+- `T87.6` Otras complicaciones y las no especificadas de muñón de amputación
+- `T92.0` Secuelas de herida de miembro superior
+- `T92.1` Secuelas de fractura del brazo
+- `T92.2` Secuelas de fractura de la muñeca y de la mano
+- `T92.3` Secuelas de luxación, torcedura y esquince de miembro superior
+- `T92.4` Secuelas de traumatismo de nervio de miembro superior
+- `T92.5` Secuelas de traumatismo de tendón y músculo de miembro superior
+- `T92.6` Secuelas de aplastamiento y amputación traumáticas de miembro superior
+- `T92.8` Secuelas de otros traumatismos especificados de miembro superior
+- `T92.9` Secuelas de traumatismo no especificado de miembro superior
+- `T93.0` Secuelas de herida de miembro inferior
+- `T93.1` Secuelas de fractura del fémur
+- `T93.2` Secuelas de otras fracturas de miembro inferior
+- `T93.3` Secuelas de luxación, torcedura y esguince de miembro inferior
+- `T93.4` Secuelas de traumatismo de nervio de miembro inferior
+- `T93.5` Secuelas de traumatismo de tendón y músculo de miembro inferior
+- `T93.6` Secuelas de aplastamiento y amputación traumáticas de miembro inferior
+- `T93.8` Secuelas de otros traumatismos especificados de miembro inferior
+- `T93.9` Secuelas de traumatismo no especificado de miembro inferior
+- `T95.2` Secuelas de quemadura, corrosión y congelamiento de miembro superior
+- `T95.3` Secuelas de quemadura, corrosión y congelamiento de miembro inferior
+- `Z89.0` Ausencia adquirida de dedo(s), [incluido el pulgar], unilateral
+- `Z89.1` Ausencia adquirida de mano y muñeca
+- `Z89.2` Ausencia adquirida de miembro superior por arriba de la muñeca
+- `Z89.4` Ausencia adquirida de pie y tobillo
+- `Z89.5` Ausencia adquirida de pierna a nivel de o debajo de la rodilla
+- `Z89.6` Ausencia adquirida de pierna por arriba de la rodilla
+
+## Pulmón, pleura y costilla (30)
+
+- `C34.0` Tumor maligno del bronquio principal
+- `C34.1` Tumor maligno del lóbulo superior, bronquio o pulmón
+- `C34.3` Tumor maligno del lóbulo inferior, bronquio o pulmón
+- `C34.9` Tumor maligno de los bronquios o del pulmón, parte no especificada
+- `C38.4` Tumor maligno de la pleura
+- `C45.0` Mesotelioma de la pleura
+- `D02.2` Carcinoma in situ del bronquio y del pulmón
+- `D14.3` Tumor benigno de los bronquios y del pulmón
+- `J86.0` Piotórax con fístula
+- `J86.9` Piotórax sin fístula
+- `J90.X` Derrame pleural no clasificado en otra parte
+- `J92.0` Paquipleuritis con asbestosis
+- `J92.9` Paquipleuritis sin asbestosis
+- `J93.0` Neumótorax espontáneo a presión
+- `J93.1` Otros tipos de neumotórax espontáneo
+- `J93.8` Otros neumotórax
+- `J93.9` Neumotórax, no especificado
+- `J94.0` Quilotórax
+- `J94.1` Fibrotórax
+- `J94.2` Hemotórax
+- `Q33.0` Quiste pulmonar congénito
+- `Q33.2` Secuestro del pulmón
+- `Q33.3` Agenesia del pulmón
+- `S22.3` Fractura de costilla
+- `S22.4` Fracturas múltiples de costillas
+- `S27.0` Neumotórax traumático
+- `S27.1` Hemotórax traumático
+- `S27.2` Hemoneumotórax traumático
+- `S27.3` Otros traumatismos del pulmón
+- `S27.6` Traumatismo de la pleura
+
+## Cara: parótida, pómulo y labio leporino (9)
+
+- `C07.X` Tumor maligno de la glándula parótida
+- `C08.0` Tumor maligno de la glándula submaxilar
+- `D11.0` Tumor benigno de la glándula parótida
+- `Q36.9` Labio leporino, unilateral
+- `Q37.1` Fisura del paladar duro con labio leporino unilateral
+- `Q37.3` Fisura del paladar blando con labio leporino unilateral
+- `Q37.5` Fisura del paladar duro y del paladar blando con labio leporino unilateral
+- `Q37.9` Fisura del paladar con labio leporino unilateral, sin otra especificación
+- `S02.4` Fractura del malar y del hueso maxilar superior
+
+## Retiro de placa (1)
+
+- `Z47.0` Cuidados posteriores a la extracción de placa u otro dispositivo de fijación interna en fractura
+
+## Hematoma dentro del cráneo (5)
+
+- `I62.0` Hemorragia subdural no traumática
+- `I62.1` Hemorragia extradural no traumática
+- `P10.0` Hemorragia subdural debida a traumatismo del nacimiento
+- `S06.4` Hemorragia epidural
+- `S06.5` Hemorragia subdural traumática
+
+## Fractura por osteoporosis (8)
+
+- `M80.0` Osteoporosis postmenopáusica, con fractura patológica
+- `M80.1` Osteoporosis postooforectomía, con fractura patológica
+- `M80.2` Osteoporosis por desuso, con fractura patológica
+- `M80.3` Osteoporosis por malabsorción postquirúrgica, con fractura patológica
+- `M80.4` Osteoporosis inducida por drogas, con fractura patológica
+- `M80.5` Osteoporosis idiopática, con fractura patológica
+- `M80.8` Otras osteoporosis, con fractura patológica
+- `M80.9` Osteoporosis no especificada, con fractura patológica

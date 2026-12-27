@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { alVolverEnLaBarra, ponerDireccion } from "./direccion-propia";
 import { ocupar } from "./momento-seguro";
 import {
+  anotarCancelacion,
+  anotarLeidaTrasEsperar,
   anotarNavegacion,
   anotarLlegada,
   mismaDireccion,
   releer,
+  yaSeLeyo,
 } from "./direccion-de-la-pantalla";
 
 describe("la dirección con que se armó la pantalla", () => {
@@ -68,12 +72,40 @@ describe("la dirección con que se armó la pantalla", () => {
     }
   });
 
+  it("al volver con «atrás» a una que puso la pantalla, relee una vez, ya con la que se leyó", () => {
+    const estarCon = (href: string) =>
+      vi.stubGlobal("window", {
+        location: new URL(href, "http://prueba.local"),
+        history: { state: {}, replaceState: (_: unknown, __: string, u: string) => estarCon(u) },
+      });
+    estarCon("/hoy");
+    ponerDireccion("/hoy?paciente=1", "/hoy");
+    anotarNavegacion("/censo", "push");
+    estarCon("/censo");
+    anotarLlegada("/censo");
+
+    estarCon("/hoy?paciente=1");
+    anotarNavegacion("/hoy?paciente=1", "traverse");
+    alVolverEnLaBarra();
+    expect(anotarLlegada("/hoy?paciente=1")).toBe(false);
+    expect(anotarLlegada("/hoy")).toBe(true);
+    expect(anotarLlegada("/hoy")).toBe(false);
+    expect(mismaDireccion()).toBe(false);
+  });
+
   it("el regreso se contesta una vez, y otra navegación lo olvida", () => {
     anotarNavegacion("/hoy", "traverse");
     expect([anotarLlegada(), anotarLlegada()]).toEqual([true, false]);
     anotarNavegacion("/hoy", "traverse");
     anotarNavegacion("/censo", "push");
     expect(anotarLlegada()).toBe(false);
+  });
+
+  it("lo que se leyó al volver la red vale hasta la siguiente navegación", () => {
+    anotarLeidaTrasEsperar();
+    expect(yaSeLeyo()).toBe(true);
+    anotarNavegacion("/hoy", "traverse");
+    expect(yaSeLeyo()).toBe(false);
   });
 
   describe("con un toque en camino", () => {
@@ -95,6 +127,22 @@ describe("la dirección con que se armó la pantalla", () => {
       expect(anotarLlegada()).toBe(true);
       vi.advanceTimersByTime(60_000);
       expect(pedidas()).toEqual([0, 0]);
+    });
+
+    it("si se cancela, se relee ya y otra vez es la de la barra", () => {
+      anotarCancelacion();
+      expect(pedidas()).toEqual([1, 0]);
+      expect(mismaDireccion()).toBe(true);
+      expect(releer(router)).toBe(true);
+      expect(pedidas()).toEqual([1, 1]);
+      vi.advanceTimersByTime(60_000);
+      expect(pedidas()).toEqual([1, 1]);
+    });
+
+    it("tras dos toques cancelados, la dirección es la de la pantalla que se ve", () => {
+      anotarNavegacion("/pendientes", "push");
+      anotarCancelacion();
+      expect(mismaDireccion()).toBe(true);
     });
 
     it("si nunca llega, se relee donde se quedó", () => {

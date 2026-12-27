@@ -13,6 +13,7 @@ import { fechaEnZona } from "../fechas";
 import { claveDeNombre } from "../historico-labs";
 import { ahoraDelServidor } from "../reloj";
 import { estudioSeguro } from "./estudios-pendiente";
+import { estudiosEnValor } from "./lectura-de-laboratorios";
 
 export interface LabPersonalizado {
   id: string;
@@ -120,6 +121,8 @@ export function problemaLaboratorio(
   if (entrada.corrige ? esLaboratorioClasico(nombre) : esLaboratorioFijo(nombre, valor))
     return `${nombre} ya tiene su renglón: captúralo en la batería de laboratorios`;
   if (!valor || valor.length > LARGO_VALOR_LAB) return "El valor va de 1 a 40 caracteres";
+  if (estudiosEnValor(valor).length)
+    return `«${valor}» va en «Capturar laboratorios», en su renglón: ahí sí avisa`;
   if (unidad && unidad.length > LARGO_UNIDAD_LAB) return "La unidad va hasta 20 caracteres";
   const tomado = entrada.tomadoEn ?? ahora;
   if (tomado.getTime() > ahora.getTime() + 5 * 60_000)
