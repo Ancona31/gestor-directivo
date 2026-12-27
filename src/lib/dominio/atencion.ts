@@ -4,6 +4,13 @@
  */
 import type { NombresDeDatos } from "@/lib/acceso/guardado-datos";
 import type { Database } from "@/tipos/bd";
+import {
+  esOpcion,
+  leerTextosGuardados,
+  LO_FIJO,
+  type Opcion,
+  type TextoDeOpcion,
+} from "./atencion-incapacidad";
 import type { DatosDelServicio } from "./configuracion";
 import type { Visto } from "./guardado";
 import { sumarDias } from "./guardias";
@@ -23,6 +30,20 @@ export const MOTIVOS: Record<MotivoTurno, string> = {
   conflicto: "Queja",
   duda: "Pregunta",
 };
+/** A qué viene, con lo más que se sabe: «Mi incapacidad tiene un error». */
+export const aQueViene = (motivo: MotivoTurno, caso: Caso | null) =>
+  caso?.opcion ? LO_FIJO[caso.opcion].titulo : MOTIVOS[motivo];
+
+/** Los filtros de la lista del jefe, en su orden. Cada motivo cae en uno. */
+export const FILTROS = [
+  { valor: "incapacidad", etiqueta: "Incapacidad" },
+  { valor: "otro", etiqueta: "Otros" },
+  { valor: "piso", etiqueta: "En piso" },
+] as const;
+export type Filtro = "todos" | (typeof FILTROS)[number]["valor"];
+export const filtroDe = (motivo: MotivoTurno): Filtro =>
+  motivo === "incapacidad" || motivo === "piso" ? motivo : "otro";
+
 /** Los que elige el jefe al agregar un turno. */
 export const MOTIVOS_AL_AGREGAR = ["otro", "incapacidad", "piso"] as const;
 
@@ -47,6 +68,32 @@ export interface TurnoAfuera {
   tomado: string;
   /** Desde cuándo está con el jefe; null, espera. */
   llamado: string | null;
+  /** Lo que escribió, si sacó el turno él mismo. */
+  caso: Caso | null;
+}
+
+/** Lo que un paciente pidió, como lo ve el jefe. */
+export interface Caso {
+  id: string;
+  motivo: MotivoTurno;
+  /** Lo que escribió; de Incapacidad, nada: dice su opción. */
+  texto: string | null;
+  opcion: Opcion | null;
+  /** A quién dirigió su comprobante, si hizo uno. */
+  medico: string | null;
+  escrito: string;
+  /** Lo que ya se le contestó. */
+  respuesta: string | null;
+  nombre: string;
+  /** «María G.» */
+  corto: string;
+  afiliacion: string;
+  telefono: string | null;
+  /** El de antes, si lo cambió. */
+  telefonoAntes: string | null;
+  correo: string | null;
+  /** Sus visitas anteriores, primero la última. `acuerdo` null: habló con el jefe y no quedó nada escrito. */
+  antes: { en: string; motivo: MotivoTurno; acuerdo: string | null }[];
 }
 
 export interface Atencion extends TurnosDeHoy {
@@ -55,6 +102,12 @@ export interface Atencion extends TurnosDeHoy {
   /** Minutos con el mismo paciente para preguntar «¿Sigues aquí?». */
   avisoMin: number;
   turnos: TurnoAfuera[];
+  /** Escribieron desde su casa, o su turno se quedó sin pasar; primero quien lleva más. */
+  casa: Caso[];
+  /** Las respuestas ya escritas del jefe; null, las de fábrica. */
+  respuestas: string[] | null;
+  /** Lo que cambió de Incapacidad; cada opción null, la de fábrica. */
+  textos: Record<Opcion, TextoDeOpcion | null>;
 }
 
 export interface EnLaTele {
@@ -69,17 +122,31 @@ export interface AnuncioDelDia {
   texto: string;
 }
 
+/** Un QR dibujado: `lado` módulos y el trazo de los oscuros. */
+export interface TrazoQR {
+  lado: number;
+  d: string;
+}
+
 /** Todo lo que sale de aquí a la tele. Es la lista completa: ni a qué viene ni nada más del paciente. */
 export type LoDeLaTele =
   | { estado: "no_disponible" | "espera" }
-  | { estado: "abierta"; ahora: EnLaTele | null; siguen: EnLaTele[]; anuncio: AnuncioDelDia };
+  | {
+      estado: "abierta";
+      ahora: EnLaTele | null;
+      siguen: EnLaTele[];
+      anuncio: AnuncioDelDia;
+      /** El de hoy, ya trazado; null, no se pudo armar y no sale. */
+      qr: TrazoQR | null;
+      quedan: boolean;
+    };
 
 type Objeto = Record<string, unknown>;
-const objeto = (x: unknown): Objeto =>
+export const objeto = (x: unknown): Objeto =>
   x && typeof x === "object" && !Array.isArray(x) ? (x as Objeto) : {};
-const lista = (x: unknown): Objeto[] => (Array.isArray(x) ? x.map(objeto) : []);
+export const lista = (x: unknown): Objeto[] => (Array.isArray(x) ? x.map(objeto) : []);
 
-function leerTurnosDeHoy(o: Objeto): TurnosDeHoy {
+export function leerTurnosDeHoy(o: Objeto): TurnosDeHoy {
   return {
     hoy: String(o.hoy),
     config: leerConfigTurnos(o.config),
@@ -87,6 +154,38 @@ function leerTurnosDeHoy(o: Objeto): TurnosDeHoy {
     cerrados: Array.isArray(o.cerrados) ? o.cerrados.map(String) : [],
     cupo: Number(o.cupo),
     quedan: Number(o.quedan),
+  };
+}
+
+/** «0000 00 0014 0F0000OR», como viene en la cartilla. */
+export const afiliacionLegible = (nss: string, agregado: unknown) =>
+  [nss.slice(0, 4), nss.slice(4, 6), nss.slice(6), agregado].filter(Boolean).join(" ");
+
+/** «55 0000 0014». */
+export const telefonoLegible = (t: string) => t.replace(/^(..)(....)(....)$/, "$1 $2 $3");
+
+export const siHay = (x: unknown) => (typeof x === "string" ? x : null);
+
+function leerCaso(c: Objeto): Caso {
+  return {
+    id: String(c.id),
+    motivo: c.motivo as MotivoTurno,
+    texto: siHay(c.texto),
+    opcion: esOpcion(c.opcion) ? c.opcion : null,
+    medico: siHay(c.medico),
+    escrito: String(c.escrito_en),
+    respuesta: siHay(c.respuesta),
+    nombre: String(c.nombre),
+    corto: String(c.corto),
+    afiliacion: afiliacionLegible(String(c.nss), c.agregado),
+    telefono: siHay(c.telefono),
+    telefonoAntes: siHay(c.telefono_antes),
+    correo: siHay(c.correo),
+    antes: lista(c.antes).map((a) => ({
+      en: String(a.en),
+      motivo: a.motivo as MotivoTurno,
+      acuerdo: siHay(a.acuerdo),
+    })),
   };
 }
 
@@ -104,13 +203,17 @@ export function leerAtencion(datos: unknown): Atencion {
       motivo: t.motivo as MotivoTurno,
       fueraDeCupo: t.fuera_de_cupo === true,
       tomado: String(t.tomado_en),
-      llamado: typeof t.llamado_en === "string" ? t.llamado_en : null,
+      llamado: siHay(t.llamado_en),
+      caso: t.caso ? leerCaso(objeto(t.caso)) : null,
     })),
+    casa: lista(o.casa).map(leerCaso),
+    respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
+    textos: leerTextosGuardados(o.textos),
   };
 }
 
 /** Lo que contesta app.tele_de_turnos, solo con lo permitido. */
-export function leerTele(datos: unknown): LoDeLaTele {
+export function leerTele(datos: unknown, qr: TrazoQR | null): LoDeLaTele {
   const o = objeto(datos);
   if (o.estado !== "abierta") return { estado: o.estado === "espera" ? "espera" : "no_disponible" };
   const deLaTele = (t: Objeto): EnLaTele => ({ numero: Number(t.numero), quien: String(t.quien) });
@@ -118,7 +221,9 @@ export function leerTele(datos: unknown): LoDeLaTele {
     estado: "abierta",
     ahora: o.ahora ? deLaTele(objeto(o.ahora)) : null,
     siguen: lista(o.siguen).map(deLaTele),
-    anuncio: anuncioDelDia(leerTurnosDeHoy(o)),
+    anuncio: anuncioDelDia(leerTurnosDeHoy(o), qr !== null),
+    qr,
+    quedan: Number(o.quedan) > 0,
   };
 }
 
@@ -146,12 +251,12 @@ export function mensajeDeFabrica({ config, hoy, cerrados }: TurnosDeHoy): string
 }
 
 /** «Quedan 6 de 20 turnos» o «Ya no hay turnos hoy». */
-export function anuncioDelDia(t: TurnosDeHoy): AnuncioDelDia {
+export function anuncioDelDia(t: TurnosDeHoy, conQr = true): AnuncioDelDia {
   if (t.config && t.quedan > 0)
     return {
       dibujo: "reloj",
       titulo: `${t.quedan === 1 ? "Queda" : "Quedan"} ${t.quedan} de ${t.cupo} turnos`,
-      texto: `Pida el suyo en jefatura, ${horarioCorto(t.config)}.`,
+      texto: `${conQr ? "Sáquelo con el QR" : "Pida el suyo en jefatura"}, ${horarioCorto(t.config)}.`,
     };
   return {
     dibujo: "aviso",
@@ -160,7 +265,7 @@ export function anuncioDelDia(t: TurnosDeHoy): AnuncioDelDia {
   };
 }
 
-const horarioCorto = (c: ConfigTurnos) => `de ${horaCorta(c.abre)} a ${horaCorta(c.cierra)}`;
+export const horarioCorto = (c: ConfigTurnos) => `de ${horaCorta(c.abre)} a ${horaCorta(c.cierra)}`;
 
 /** El botón del horario: «8:00 a 11:00 · quedan 7 de 20». */
 export function resumenDeTurnos(t: TurnosDeHoy): string {
@@ -217,7 +322,7 @@ export const escribirCupo = (_: string, valor: unknown) =>
 export const escribirMensaje = (_: string, valor: unknown) =>
   typeof valor === "string" ? valor : "El de siempre";
 
-// ── La dirección de la tele ───────────────────────────────────────────────────
+// ── Las direcciones fijas: la tele y el paciente ───────────────────────────────────────────────────
 
 export const RUTA_TELE = "/tele";
 export const esRutaTele = (ruta: string) => ruta === RUTA_TELE || ruta.startsWith(`${RUTA_TELE}/`);
@@ -229,3 +334,32 @@ export interface EnlaceDeLaTele {
   /** Null, con `id`: se hizo con una clave que el servidor ya no tiene; hay que cambiarla. */
   url: string | null;
 }
+/** La del paciente, con lo que dice la hoja que se imprime. */
+export interface EnlaceDelPaciente extends EnlaceDeLaTele {
+  hospital: string;
+  servicio: string;
+}
+
+// ── Contestar a un paciente ───────────────────────────────────────────────────
+
+export const LARGO_RESPUESTA = 400;
+export const RESPUESTAS_DE_FABRICA = [
+  "Acuda a la oficina de administración con estos documentos: ",
+  "Ya vimos su solicitud. Esta semana revisamos su fecha.",
+  "Pase a consulta con su médico para actualizar sus estudios.",
+  "Venga con el jefe el próximo lunes y saque turno en la pantalla.",
+].map((t) => t.trim());
+
+export function errorDeRespuesta(texto: string): string | null {
+  const largo = texto.trim().length;
+  return largo < 3 || largo > LARGO_RESPUESTA
+    ? `La respuesta va de 3 a ${LARGO_RESPUESTA} letras.`
+    : null;
+}
+
+export const MAXIMO_DE_RESPUESTAS = 30;
+export const escribirRespuestas = (_: string, valor: unknown) =>
+  (Array.isArray(valor) ? valor : RESPUESTAS_DE_FABRICA).join("\n");
+export const NOMBRES_DE_RESPUESTAS: NombresDeDatos = {
+  respuestas: { nombre: "Mis respuestas", cambio: "Las respuestas ya cambiaron" },
+};
