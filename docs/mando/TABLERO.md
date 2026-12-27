@@ -169,11 +169,11 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1446; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1447; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1448 | 1448 | Quirófano | PR 346, suplente de fuera en Quirófano, detrás del 384 |
+| 1448 | 1448 | Quirófano | PR 346, suplente de fuera en Quirófano; es el siguiente en entrar; revisa Administrativo |
 | 1455 | 1455 | Administrativo | PR 368, quejas (118, 4 de 8); aprobado por Ángel; lo pasa Acceso en af30c4d10, con un renglón de prueba por corregir |
 | 1456 | 1456 | Administrativo | PR 373, fecha de cirugía (118, 5 de 8); con respuesta; siguen las partes 6 y 7 |
 | 1450 | 1450 | Administrativo | PR 380, agenda: solo cuenta quien está en su rotación, y el suplente conserva su acceso hasta el corte (117); revisan Piso y Acceso |
@@ -188,10 +188,9 @@ La última en `develop` es la 1446; la 1417, la 1423, la 1435 y la 1449 no se us
 | 1471 | 1472 | Acceso | Cierre de fases 1 y 2: `rol_del_servicio` (1471, revisa Piso) y 13 funciones (1472, revisa Base) |
 | 1465 | 1465 | Acceso | PR 391, suplente de fuera que queda como médico de base; aprobado por Ángel; revisa Administrativo |
 | 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931; espera la consulta |
-| 1467 | 1467 | Administrativo | Separación entre hospitales, su parte; revisa Base |
+| 1467 | 1467 | Administrativo | PR 393, separación entre hospitales, su parte; lo pasa Base en 8d79016c7, con MCP sí |
 | 1468 | 1468 | Administrativo | Lista y pasos del turno en la tele (123), si lleva migración; revisa Acceso |
 | 1469 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, construida; revisa Material) y la copia de la programación (1470, en construcción); detrás del 378 |
-| 1447 | 1447 | Administrativo | PR 384, anuncios de la tele (118, 8 de 8); aprobado por Ángel; lo pasa Acceso en 79317b56c; es el siguiente en entrar |
 | 1451 | 1453 | Quirófano | PR 370 (1451 y 1452) y 371 (1453), partes 4 y 5 de la fase 1 (22); los pasa Material |
 | 1454 | 1454 | Quirófano | PR 378, reprogramar suspendidas desde la mesa; aprobado por Ángel con «Suspendida» en rojo leve en la lista; Material ve lo nuevo |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
