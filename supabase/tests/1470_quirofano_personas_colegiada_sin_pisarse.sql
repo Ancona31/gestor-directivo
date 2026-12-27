@@ -3,6 +3,7 @@
 -- apagado o sin lo visto, como antes; la vecina no la encuentra; quien modera sin ser jefe, la misma regla.
 begin;
 \ir lib/quirofano_dos_personas.sql
+\ir lib/quirofano_repetir.sql
 
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
   select pg_temp.k('per-' || h), pg_temp.k('u' || h), pg_temp.k('s' || h), 'colegiada_medico', 'Uróloga Ficticia' from unnest(array['a', 'b']) h;
@@ -16,6 +17,29 @@ create function pg_temp.p(h text default 'a') returns text language sql security
     from public.personal p left join public.colegiada_personas f on f.personal_id = p.id
     left join public.servicios_hospital s on s.id = f.servicio_hospital_id where p.id = pg_temp.k('per-' || h) $$;
 grant execute on all functions in schema pg_temp to public;
+
+set local role authenticated;
+-- Repetir, cuando se perdió la respuesta.
+do $$
+declare
+  g constant text := format('select app.fn_guardar_persona_colegiada(%L, %%L, %%s, %%L, %%s) - ''version''', pg_temp.k('per-a'));
+  cargo constant text := format(g, '{"cargo": "Jefa"}', 'null', '{"cargo": null}', 'null');
+  v text;
+begin
+  foreach v in array array['null', '{V}'] loop
+    perform pg_temp.repite('nombre ' || v, 'ana', 'beto', format(g, '{"nombre": "De Ana"}', v, '{"nombre": "Uróloga Ficticia"}', '{K}'), cargo,
+      format(g, '{"nombre": "De Beto"}', 'null', '{"nombre": "De Ana"}', 'null'),
+      format(g, '{"nombre": "De Ana"}', 'null', '{"nombre": "De Beto"}', 'null'), 'nombre|De Beto|Beto');
+    perform pg_temp.repite('correo ' || v, 'ana', 'beto', format(g, '{"correo": "ana@ejemplo.mx"}', v, '{"correo": null}', '{K}'), cargo,
+      format(g, '{"correo": "beto@ejemplo.mx"}', 'null', '{"correo": "ana@ejemplo.mx"}', 'null'),
+      format(g, '{"correo": "ana@ejemplo.mx"}', 'null', '{"correo": "beto@ejemplo.mx"}', 'null'), 'correo|beto@ejemplo.mx|-');
+    -- Por dónde recibe el enlace: que Beto encienda el otro no choca; que apague el suyo, sí.
+    perform pg_temp.repite('envío ' || v, 'ana', 'beto', format(g, '{"envio": "correo"}', v, '{"envio": "ninguno"}', '{K}'),
+      format(g, '{"envio": "telegram"}', 'null', '{"envio": "ninguno"}', 'null'),
+      format(g, '{"envio": "telegram"}', 'null', '{"envio": "ambos"}', 'null'),
+      format(g, '{"envio": "ambos"}', 'null', '{"envio": "telegram"}', 'null'), 'envio|telegram|%');
+  end loop;
+end $$;
 
 set local role authenticated;
 do $$
@@ -66,8 +90,8 @@ begin
   perform pg_temp.soy('beto');
   execute format(q, '{"nombre": "De Beto"}', null, '{"nombre": "De Ana"}', null);
   perform pg_temp.soy('ana');
-  execute format(q, '{"nombre": "De Ana"}', 1, '{"nombre": "Uróloga Ficticia"}', pg_temp.k('n1')) into r;
-  assert r ->> 'nombre' = 'De Beto' and pg_temp.p() like 'De Beto|%', r::text;
+  assert pg_temp.choque(format(q, '{"nombre": "De Ana"}', 1, '{"nombre": "Uróloga Ficticia"}', pg_temp.k('n1'))) = 'nombre|De Beto|Beto'
+    and pg_temp.p() like 'De Beto|%', 'repetida';
   assert pg_temp.falla(format(q, '{"cargo": "x"}', null, '{"cama": 1}', null)) ->> 'pista' = 'visto';
   assert pg_temp.falla(format(q, '{"cargo": "x"}', null, '{}', null)) ->> 'pista' = 'falta_visto';
   assert pg_temp.falla(format(q, '{"envio": "ambos"}', null, '{}', null)) ->> 'pista' = 'falta_visto';

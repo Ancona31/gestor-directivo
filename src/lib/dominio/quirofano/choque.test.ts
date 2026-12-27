@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DatoCambiado } from "@/lib/dominio/guardado";
-import { textosDeEnlace, textosDeFoto, vistoDeLaFoto } from "./choque-acta";
+import { textosDeFoto, vistoDeLaFoto } from "./choque-acta";
 import {
   textosAlMover,
   textosAlQuitarJunta,
@@ -103,19 +103,6 @@ describe("lo que dice la tarjeta", () => {
     expect(textosDeFoto(cambio("foto", null), "poner", "Acta")).toMatchObject({
       ahora: "Sin foto",
       textoDejar: "Dejar sin foto",
-    });
-  });
-  it("enlace de la semana: ya es otro, o ya lo apagaron", () => {
-    const otro = cambio("enlace", "11111111-1111-4111-8111-111111111111");
-    expect(textosDeEnlace(otro, "cambiar")).toMatchObject({
-      titulo: "El enlace ya cambió",
-      textoPoner: "Cambiar el de ahora",
-    });
-    expect(textosDeEnlace(otro, "apagar").textoPoner).toBe("Apagar el de ahora");
-    expect(textosDeEnlace(cambio("enlace", null), "cambiar")).toMatchObject({
-      ahora: "Apagado",
-      textoDejar: "Dejar apagado",
-      textoPoner: "Crear uno nuevo",
     });
   });
   it("compromiso ya revisado", () => {

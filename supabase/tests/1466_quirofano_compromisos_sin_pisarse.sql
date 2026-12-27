@@ -1,8 +1,9 @@
 -- 1466 · Compromisos de la junta sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). El mismo dato choca y
--- dice qué hay y quién; «poner lo mío» entra; repetir la clave no guarda otra vez; apagado o sin lo visto, como antes; la
+-- dice qué hay y quién; «poner lo mío» entra; repetir la clave no guarda otra vez, y si otra persona ya lo cambió, choca; apagado o sin lo visto, como antes; la
 -- vecina no lo encuentra y el aviso no le dice nada; quien modera sin ser jefe, la misma regla.
 begin;
 \ir lib/quirofano_dos_personas.sql
+\ir lib/quirofano_repetir.sql
 
 -- Una junta cerrada, la siguiente abierta, y compromisos «General» en la cerrada (c: el que se revisa; otros, abiertos).
 insert into public.colegiada_ciclos (id, unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en, cerrada_en, cerrada_por)
@@ -25,6 +26,28 @@ create function pg_temp.kk(n text) returns text language sql security definer as
 grant execute on all functions in schema pg_temp to public;
 
 set local role authenticated;
+-- 0. Repetir, cuando se perdió la respuesta.
+do $$
+declare
+  rev constant text := format('select app.fn_revisar_compromiso(%L, %%L, %%s, %%L, %%s)', pg_temp.k('k1a'));
+  gua constant text := format('select app.%%s(%L, %%L, %%s, %%s, %%L)', pg_temp.k('k2a'));
+  fn text;
+  v text;
+begin
+  foreach v in array array['null', '{V}'] loop
+    perform pg_temp.repite('revisar ' || v, 'ana', 'beto', format(rev, 'cumplido', v, '{"estado": "pendiente"}', '{K}'),
+      format(gua, 'fn_guardar_compromiso', '{"texto": "Otro"}', 'null', 'null', null),
+      format(rev, 'no_cumplido', 'null', '{"estado": "cumplido"}', 'null'),
+      format(rev, 'cumplido', 'null', '{"estado": "no_cumplido"}', 'null'), 'estado|no_cumplido|Beto');
+    foreach fn in array array['fn_guardar_compromiso', 'fn_mesa_guardar_compromiso'] loop
+      perform pg_temp.repite(fn || v, 'ana', 'beto', format(gua, fn, '{"texto": "De Ana"}', v, '{K}', '{"texto": "Sangre disponible"}'),
+        format(gua, fn, jsonb_build_object('para_fecha', current_date + 2), 'null', 'null', jsonb_build_object('para_fecha', current_date + 1)),
+        format(gua, fn, '{"texto": "De Beto"}', 'null', 'null', '{"texto": "De Ana"}'),
+        format(gua, fn, '{"texto": "De Ana"}', 'null', 'null', '{"texto": "De Beto"}'), 'texto|De Beto|Beto');
+    end loop;
+  end loop;
+end $$;
+
 -- 1. Cumplido o no.
 do $$
 declare
@@ -43,8 +66,8 @@ begin
   execute format(q, 'no_cumplido', null, '{"estado": "cumplido"}', null);
   assert pg_temp.kk('k1a') = 'Sangre disponible|1|no_cumplido|Beto', pg_temp.kk('k1a');
   perform pg_temp.soy('ana');
-  execute format(q, 'cumplido', null, '{"estado": "pendiente"}', pg_temp.k('r1')) into r;
-  assert r ->> 'estado' = 'cumplido' and pg_temp.kk('k1a') = 'Sangre disponible|1|no_cumplido|Beto', 'repetida';
+  assert pg_temp.choque(format(q, 'cumplido', null, '{"estado": "pendiente"}', pg_temp.k('r1'))) = 'estado|no_cumplido|Beto', 'repetida';
+  assert pg_temp.kk('k1a') = 'Sangre disponible|1|no_cumplido|Beto', pg_temp.kk('k1a');
   -- Regresarlo a «por revisar» cuando ya cambió, también choca.
   assert pg_temp.choque(format(q, 'pendiente', null, '{"estado": "cumplido"}', null)) = 'estado|no_cumplido|Beto';
   assert pg_temp.falla(format(q, 'cumplido', null, '{"cama": 1}', null)) ->> 'pista' = 'visto';
@@ -76,8 +99,8 @@ begin
   assert pg_temp.choque(format(f, '{"texto": "Tres paquetes"}', '{"texto": "Sangre disponible"}')) = 'texto|Dos paquetes|Ana';
   execute format(q, '{"texto": "Tres paquetes"}', null, null, '{"texto": "Dos paquetes"}');
   perform pg_temp.soy('ana');
-  execute format(q, '{"texto": "Dos paquetes"}', 1, pg_temp.k('g1'), '{"texto": "Sangre disponible"}') into r;
-  assert (r ->> 'repetido')::boolean and pg_temp.kk('k2a') = 'Tres paquetes|2|pendiente', pg_temp.kk('k2a');
+  assert pg_temp.choque(format(q, '{"texto": "Dos paquetes"}', 1, pg_temp.k('g1'), '{"texto": "Sangre disponible"}')) = 'texto|Tres paquetes|Beto', 'repetida';
+  assert pg_temp.kk('k2a') = 'Tres paquetes|2|pendiente', pg_temp.kk('k2a');
   -- Sin lo visto, como antes.
   assert pg_temp.falla(format(q, '{"texto": "De Ana"}', 1, null, null)) ->> 'pista' = 'conflicto_version';
   execute format(q, '{"texto": "De Ana"}', null, null, null);

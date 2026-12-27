@@ -1,8 +1,8 @@
--- 1467 · Foto del acta y enlace de la semana sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). Quitar o
--- reemplazar la foto, y cambiar o apagar el enlace, solo afecta a lo que se tenía a la vista; si ya es otro, se dice
--- quién y cuándo. Apagado o sin lo visto, como antes; la vecina no lo encuentra; quien modera sin ser jefe, la misma regla.
+-- 1467 · Foto del acta sin pisarse, con dos hospitales (lib/quirofano_dos_personas.sql). Quitar o reemplazar la foto solo
+-- afecta a la que se tenía a la vista; si ya es otra, se dice quién y cuándo. Apagado o sin lo visto, como antes; la vecina no lo encuentra; quien modera sin ser jefe, la misma regla.
 begin;
 \ir lib/quirofano_dos_personas.sql
+\ir lib/quirofano_repetir.sql
 
 insert into public.colegiada_ciclos (id, unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en, cerrada_en, cerrada_por)
   select pg_temp.k('ciclo-' || h), pg_temp.k('u' || h), pg_temp.k('s' || h),
@@ -33,14 +33,6 @@ create function pg_temp.vista() returns jsonb language sql security definer as $
 create function pg_temp.reservas() returns integer language sql security definer as
   $$ select count(*)::integer from public.archivos where recurso_id = pg_temp.k('acta-a') $$;
 create function pg_temp.baja(a uuid) returns text language sql security definer as $$ select anulado_motivo from public.archivos where id = a $$;
-create function pg_temp.enlace(h text default 'a') returns text language sql security definer as $$
-  select id::text from privado.colegiada_enlaces e where e.ciclo_id = pg_temp.k('ciclo-' || h) and e.apagado_en is null $$;
-create function pg_temp.e(accion text, visto text, clave text default null, h text default 'a') returns text language sql as $$
-  select format('select app.fn_enlace_publico(%L, %L, gen_random_uuid(), sha256(gen_random_uuid()::text::bytea), 1, %L, %L)', accion,
-    pg_temp.k('ciclo-' || h), case when visto <> 'nada' then jsonb_build_object('enlace', nullif(visto, 'apagado')) end, pg_temp.k(clave)) $$;
--- Los apagados hasta aquí, un minuto antes: en la vida real no comparten el instante.
-create function pg_temp.envejecer() returns void language sql security definer as $$
-  update privado.colegiada_enlaces set apagado_en = apagado_en - interval '1 minute' where apagado_en is not null $$;
 grant execute on all functions in schema pg_temp to public;
 
 set local role authenticated;
@@ -69,11 +61,11 @@ begin
   execute format(pon, pg_temp.k('f2a'), jsonb_build_object('foto', f #> '{detalle,datos,0,ahora}'), null);
   assert pg_temp.foto() = '2|Beto', pg_temp.foto();
   perform pg_temp.hace(5);
-  -- Ana quita la que veía: no se va la de Beto. Y su primer guardado, repetido, no la pisa.
+  -- Ana quita la que veía: no se va la de Beto. Y su primer guardado, repetido, tampoco: se le dice que ya es otra.
   perform pg_temp.soy('ana');
   assert pg_temp.choque(format(quita, v_de_ana, null)) like 'foto|%|Beto', pg_temp.choque(format(quita, v_de_ana, null));
-  execute format(pon, pg_temp.k('f1a'), sin, pg_temp.k('p1')) into r;
-  assert r ->> 'por' = 'Ana' and pg_temp.foto() = '2|Beto', pg_temp.foto();
+  f := pg_temp.vista();
+  assert pg_temp.choque(format(pon, pg_temp.k('f1a'), sin, pg_temp.k('p1'))) = format('foto|%s|Beto', f ->> 'foto') and pg_temp.foto() = '2|Beto', 'repetida';
   execute format(quita, pg_temp.vista(), pg_temp.k('q1'));
   assert pg_temp.foto() = '', pg_temp.foto();
   -- Quitarla cuando ya no hay: nada que decir. Quien veía una y ya no está, al poner otra se entera.
@@ -82,8 +74,11 @@ begin
   assert pg_temp.choque(format(pon, pg_temp.k('f2a'), v_de_ana, null)) = 'foto|-|Ana', pg_temp.choque(format(pon, pg_temp.k('f2a'), v_de_ana, null));
   execute format(pon, pg_temp.k('f3a'), sin, null);
   perform pg_temp.soy('ana');
-  execute format(quita, v_de_ana, pg_temp.k('q1'));
-  assert pg_temp.foto() = '3|Beto', 'repetida: no se lleva la nueva';
+  assert pg_temp.choque(format(quita, v_de_ana, pg_temp.k('q1'))) like 'foto|%|Beto' and pg_temp.foto() = '3|Beto', 'repetida: no se lleva la nueva';
+  perform pg_temp.interruptor(false);
+  assert pg_temp.choque(format(quita, v_de_ana, pg_temp.k('q1'))) like 'foto|%|Beto' and pg_temp.choque(format(pon, pg_temp.k('f1a'), sin, pg_temp.k('p1'))) like 'foto|%|Beto',
+    'repetida, apagado';
+  perform pg_temp.interruptor(true);
   foreach r in array array['{}', '[]', '{"foto": 1}', '{"foto": {"subida_en": "ayer"}}', '{"foto": null, "cama": 1}']::jsonb[] loop
     assert pg_temp.falla(format(quita, r, null)) ->> 'pista' = 'visto', r::text;
   end loop;
@@ -117,56 +112,8 @@ begin
   assert pg_temp.no_la_ve(format('select app.fn_poner_foto_acta(%L, %L, %L)', pg_temp.k('acta-b'), pg_temp.k('f1a'), sin)), 'ni la foto de A en su acta';
 end $$;
 
--- 2. El enlace de la semana.
+-- 2. En B, apagado: gana el último, aunque se mande lo visto. A sigue igual.
 do $$
-declare
-  e1 text;
-  e2 text;
-  r jsonb;
-begin
-  perform pg_temp.soy('ana');
-  execute pg_temp.e('crear', 'apagado');
-  e1 := pg_temp.enlace();
-  execute pg_temp.e('cambiar', e1, 'c1');
-  e2 := pg_temp.enlace();
-  assert e2 is distinct from e1;
-  -- Repetir por mala señal no crea otro: contesta el que hay.
-  execute pg_temp.e('cambiar', e1, 'c1') into r;
-  assert r #>> '{enlace,id}' = e2 and pg_temp.enlace() = e2, r::text;
-  -- Beto veía el primero: ni lo cambia ni lo apaga.
-  perform pg_temp.soy('beto');
-  assert pg_temp.choque(pg_temp.e('cambiar', e1)) = 'enlace|' || e2 || '|Ana', pg_temp.choque(pg_temp.e('cambiar', e1));
-  assert pg_temp.choque(pg_temp.e('apagar', e1)) = 'enlace|' || e2 || '|Ana' and pg_temp.enlace() = e2;
-  assert pg_temp.choque(pg_temp.e('cambiar', 'apagado')) = 'enlace|' || e2 || '|Ana', 'lo veía apagado';
-  -- Encender el que ya está encendido: contesta el que hay.
-  execute pg_temp.e('crear', 'apagado') into r;
-  assert r #>> '{enlace,id}' = e2 and pg_temp.enlace() = e2;
-  -- Tras verlo, lo apaga. Ana, que lo veía encendido, no enciende otro sin saberlo; apagarlo otra vez no dice nada.
-  perform pg_temp.envejecer();
-  execute pg_temp.e('apagar', e2);
-  assert pg_temp.enlace() is null;
-  perform pg_temp.soy('ana');
-  assert pg_temp.choque(pg_temp.e('cambiar', e2)) = 'enlace|-|Beto' and pg_temp.enlace() is null;
-  assert pg_temp.falla(pg_temp.e('apagar', e2)) is null;
-  execute pg_temp.e('cambiar', 'apagado');
-  assert pg_temp.enlace() is not null;
-  -- Sin lo visto, como antes: se cambia y se apaga el que haya.
-  e1 := pg_temp.enlace();
-  execute pg_temp.e('cambiar', 'nada');
-  assert pg_temp.enlace() is distinct from e1;
-  execute pg_temp.e('apagar', 'nada');
-  assert pg_temp.enlace() is null;
-  assert pg_temp.falla(format('select app.fn_enlace_publico(%L, %L, p_visto => %L)', 'apagar', pg_temp.k('ciclo-a'), '{"url": 1}')) ->> 'pista' = 'visto';
-  execute pg_temp.e('crear', 'apagado');
-  perform pg_temp.soy('carla');
-  assert pg_temp.no_la_ve(pg_temp.e('cambiar', 'apagado')) and pg_temp.no_la_ve(pg_temp.e('apagar', e1));
-end $$;
-
--- 3. En B, apagado: gana el último, aunque se mande lo visto. A sigue igual.
-do $$
-declare
-  a constant text := pg_temp.enlace();
-  e1 text;
 begin
   perform pg_temp.soy('carla');
   perform app.fn_poner_foto_acta(pg_temp.k('acta-b'), pg_temp.k('f1b'), '{"foto": null}');
@@ -174,26 +121,17 @@ begin
   assert pg_temp.foto('b') = '2|Carla', pg_temp.foto('b');
   perform app.fn_quitar_foto_acta(pg_temp.k('acta-b'), '{"foto": {"subida_en": "2026-01-01T00:00:00Z"}}');
   assert pg_temp.foto('b') = '' and pg_temp.foto() = '1|Ana', pg_temp.foto();
-  execute pg_temp.e('crear', 'apagado', null, 'b');
-  e1 := pg_temp.enlace('b');
-  execute pg_temp.e('cambiar', 'apagado', null, 'b');
-  assert pg_temp.enlace('b') is distinct from e1;
-  execute pg_temp.e('apagar', e1, null, 'b');
-  assert pg_temp.enlace('b') is null and pg_temp.enlace() = a;
 end $$;
 reset role;
 
--- 4. Dora modera con su cuenta, sin ser jefa ni suplente: apagado, como antes; encendido, la misma regla (1339).
+-- 3. Dora modera con su cuenta, sin ser jefa ni suplente: apagado, como antes; encendido, la misma regla (1339).
 \ir lib/quirofano_dora.sql
 create function pg_temp.guarda_dora() returns void language plpgsql as $$
-declare
-  a constant text := pg_temp.enlace();
 begin
   perform pg_temp.soy('dora');
   perform app.fn_quitar_foto_acta(pg_temp.k('acta-a'), '{"foto": null}', pg_temp.k('dora-q'));
   perform app.fn_poner_foto_acta(pg_temp.k('acta-a'), pg_temp.k('f4a'), '{"foto": null}', pg_temp.k('dora-f'));
-  execute pg_temp.e('cambiar', 'apagado', 'dora-e');
-  assert pg_temp.foto() = '4|Dora' and pg_temp.enlace() is distinct from a, pg_temp.foto();
+  assert pg_temp.foto() = '4|Dora', pg_temp.foto();
 end $$;
 grant execute on all functions in schema pg_temp to public;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
@@ -206,13 +144,10 @@ do $$
 begin
   perform pg_temp.soy('ana');
   assert pg_temp.choque(format('select app.fn_poner_foto_acta(%L, %L, ''{"foto": null}'')', pg_temp.k('acta-a'), pg_temp.k('f1a'))) like 'foto|%|Dora';
-  assert pg_temp.choque(pg_temp.e('apagar', 'e0000000-0000-4000-8000-000000000000')) = 'enlace|' || pg_temp.enlace() || '|Dora';
   perform pg_temp.soy('dora');
-  assert pg_temp.choque(pg_temp.e('cambiar', 'apagado')) like 'enlace|%|Dora';
-  execute pg_temp.e('apagar', pg_temp.enlace());
   assert pg_temp.choque(format('select app.fn_reservar_foto_acta(%L, ''image/jpeg'', 1000, ''{"foto": null}'')', pg_temp.k('acta-a'))) like 'foto|%|Dora';
   perform app.fn_quitar_foto_acta(pg_temp.k('acta-a'), pg_temp.vista());
-  assert pg_temp.foto() = '' and pg_temp.enlace() is null, pg_temp.foto();
+  assert pg_temp.foto() = '', pg_temp.foto();
 end $$;
 reset role;
 

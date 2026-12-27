@@ -432,17 +432,6 @@ primero beto "app.fn_quitar_foto_acta('$ACTA', '$VISTA')"
 primero beto "app.fn_poner_foto_acta('$ACTA', '$F3', '$SIN')"
 ana "app.fn_quitar_foto_acta('$ACTA', '$VISTA')" >/dev/null
 caso foto-acta-quitar "Ana quita la foto que veía y se va la que Beto puso después" "$(quedo_foto "'$F3'")"
-enlace() { # acción, enlace a la vista
-  echo "app.fn_enlace_publico('$1', '$C', gen_random_uuid(), sha256(gen_random_uuid()::text::bytea), 1, jsonb_build_object('enlace', $2))"
-}
-vigente() { q -c "select id from privado.colegiada_enlaces where ciclo_id = '$C' and apagado_en is null"; }
-primero ana "$(enlace crear null)"; E0="$(vigente)"
-a_la_vez "$(enlace cambiar "'$E0'")" "$(enlace cambiar "'$E0'")"
-E1="$(vigente)"
-caso enlace-cambiar "Ana cambió el enlace y ya compartió el nuevo; Beto cambia el que veía y deja sin abrir el de Ana" \
-  "$([[ "$(<"$TMP/beto")" == "RECHAZO PT409"* && "$E1" != "$E0" ]] && quedo "select creado_por = '$ANA' from privado.colegiada_enlaces where id = '$E1'" || echo f)"
-beto "$(enlace apagar "'$E0'")" >/dev/null
-caso enlace-apagar "Beto apaga el enlace que veía y se apaga el nuevo de Ana" "$([[ "$(vigente)" == "$E1" ]] && echo t || echo f)"
 
 caso vecina-intacta "los guardados tocaron al hospital vecino" "$([[ "$(huella_vecina)" == "$VECINA" ]] && echo t || echo f)"
 

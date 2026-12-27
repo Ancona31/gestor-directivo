@@ -1,4 +1,4 @@
-/** La foto del acta y el enlace de la semana que otra persona ya cambió (1467): cómo se veían y cómo se dicen. Puro. */
+/** La foto del acta que otra persona ya cambió (1467): cómo se veía y cómo se dice. Puro. */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 
 /** La foto se reconoce por cuándo se subió, que es lo que se ve en la pantalla. */
@@ -21,28 +21,5 @@ export function textosDeFoto(c: DatoCambiado, accion: "poner" | "quitar", descri
     textoDejar: hay ? "Dejar la de ahora" : "Dejar sin foto",
     textoPoner: accion === "poner" ? "Poner la mía" : "Quitar la de ahora",
     descripcion,
-  };
-}
-
-/** El id del enlace que se tenía a la vista; null: apagado. */
-export interface EnlaceVisto {
-  enlace: string | null;
-}
-
-export function textosDeEnlace(c: DatoCambiado, accion: "cambiar" | "apagar") {
-  const hay = c.ahora !== null;
-  return {
-    titulo: hay ? "El enlace ya cambió" : "El enlace ya se apagó",
-    ahora: hay ? "Un enlace nuevo, activo" : "Apagado",
-    tuyo: accion === "cambiar" ? "Cambiar el enlace" : "Apagar el enlace",
-    textoDejar: hay ? "Dejar el de ahora" : "Dejar apagado",
-    textoPoner: !hay
-      ? "Crear uno nuevo"
-      : accion === "cambiar"
-        ? "Cambiar el de ahora"
-        : "Apagar el de ahora",
-    descripcion: hay
-      ? `Si lo ${accion === "cambiar" ? "cambias" : "apagas"}, el de ahora deja de abrir.`
-      : undefined,
   };
 }

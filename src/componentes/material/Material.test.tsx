@@ -42,7 +42,11 @@ const tarjeta = (extra: object, puede = true) =>
       paciente="Ana Prueba"
       alPedir={puede ? nada : undefined}
       alMarcar={vi.fn()}
-      rutaVale={rutaDelVale({ cirugiaId: "c1" })}
+      vale={{
+        ruta: rutaDelVale({ cirugiaId: "c1" }),
+        fuentes: { marcar: vi.fn(), quitar: vi.fn() },
+        alCambiar: nada,
+      }}
     />,
   );
 
@@ -50,6 +54,13 @@ describe("tarjeta de material", () => {
   it("solo la jefatura marca a mano", () => {
     expect(tarjeta({ es_jefe: true })).toMatch(/a mano/);
     expect(tarjeta({ es_jefe: false })).not.toMatch(/a mano/);
+  });
+  it("«No se imprimió» sale solo mientras la base ofrece quitar esa impresión", () => {
+    const impresa = { folio: 5, impreso_en: "2026-12-27T01:00:00Z" };
+    const html = tarjeta({ ...impresa, impresion: "i1" });
+    expect(html).toContain("No se imprimió");
+    expect(html).toContain("Dejar sin imprimir");
+    expect(tarjeta({ ...impresa, impresion: null })).not.toContain("No se imprimió");
   });
   it("sin permiso de pedir es de solo lectura", () => {
     const sinPedir = { estado: "falta_pedir", solicitud_id: null, version: null, opciones: [] };

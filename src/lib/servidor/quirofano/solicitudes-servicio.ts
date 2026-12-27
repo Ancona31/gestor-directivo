@@ -11,18 +11,21 @@ import {
 import type { SolicitudServicio, TramoConcentrado } from "@/lib/dominio/quirofano/concentrado";
 
 /**
- * Quirófano › Solicitudes: lo que la pantalla pide sin recargarse. Quién puede (jefe y suplente) y
- * de qué servicio lo decide la base; aquí solo se comprueba la sesión.
+ * Quirófano › Solicitudes: lo que la pantalla pide sin recargarse. Quién puede (jefe y suplente; con
+ * `mias`, el médico las suyas) y de qué servicio lo decide la base; aquí solo se comprueba la sesión.
  */
 
 /** «Ver más»: las cerradas del tramo que sigue a los meses ya mostrados. */
-export async function verMasCerradas(meses: number): Promise<Hecho<TramoConcentrado>> {
+export async function verMasCerradas(
+  meses: number,
+  mias = false,
+): Promise<Hecho<TramoConcentrado>> {
   if (!Number.isInteger(meses) || meses <= 0) return { ok: false, error: NO_SE_PUDO };
   const s = await capturaVigente();
   if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
-    return { ok: true, valor: await leerConcentrado(s.cliente, meses) };
+    return { ok: true, valor: await leerConcentrado(s.cliente, meses, mias === true) };
   } catch {
     return { ok: false, error: NO_SE_PUDO };
   }
@@ -32,12 +35,16 @@ export async function verMasCerradas(meses: number): Promise<Hecho<TramoConcentr
 export async function buscarCerradasAnteriores(
   texto: string,
   meses: number,
+  mias = false,
 ): Promise<Hecho<{ total: number; solicitudes: SolicitudServicio[] }>> {
   const s = await capturaVigente();
   if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   try {
-    return { ok: true, valor: await buscarEnAnteriores(s.cliente, String(texto ?? ""), meses) };
+    return {
+      ok: true,
+      valor: await buscarEnAnteriores(s.cliente, String(texto ?? ""), meses, mias === true),
+    };
   } catch {
     return { ok: false, error: NO_SE_PUDO };
   }

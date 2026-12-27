@@ -8,7 +8,9 @@
 --    ese dato se rechaza con lo que hay, quién y cuándo; lo que ya estaba igual no se vuelve a escribir (sigue a nombre
 --    de quien lo revisó) y la versión de la fila deja de rechazar lo que no chocaba.
 --  · Quitar un compromiso se compara entero («compromiso»): si alguien lo corrigió, no se quita sin verlo.
---  · p_clave: repetir contesta lo mismo. Al anotar uno nuevo sigue mandando la clave que ya tenía el renglón.
+--  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió,
+--    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1463).
+--    Al anotar uno nuevo sigue mandando la clave que ya tenía el renglón.
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
 --
 -- Varias unidades: la unidad sale de la sesión y el compromiso se busca en ella antes de comparar.
@@ -36,10 +38,13 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   v_repetido := app.guardado_repetido(p_clave, 'revisar_compromiso', jsonb_build_array(p_compromiso, p_estado));
+  k := app.colegiada_compromiso_tomar(v_unidad, p_compromiso,
+                                      case when not v_protegido and v_repetido is null then p_version end);
   if v_repetido is not null then
+    perform app.quirofano_revisar(v_repetido, 'public.colegiada_compromisos', k.id, p_visto,
+      jsonb_build_object('estado', k.estado), jsonb_build_object('estado', p_estado), '{}', p_version is not null);
     return v_repetido;
   end if;
-  k := app.colegiada_compromiso_tomar(v_unidad, p_compromiso, case when not v_protegido then p_version end);
   select * into c from public.colegiada_ciclos x where x.id = k.ciclo_id and x.unidad_id = v_unidad;
   if c.cerrada_en is null then
     raise exception 'Los compromisos se revisan al iniciar la junta siguiente' using errcode = 'P0001';
@@ -107,11 +112,9 @@ begin
     k.ciclo_id := c.id;
   else
     v_repetido := app.guardado_repetido(p_clave, 'guardar_compromiso', jsonb_build_array(p_compromiso, p_datos));
-    if v_repetido is not null then
-      return v_repetido || '{"repetido": true}';
-    end if;
-    k := app.colegiada_compromiso_tomar(v_unidad, p_compromiso, case when not v_protegido then p_version end);
-    if k.estado <> 'pendiente' then
+    k := app.colegiada_compromiso_tomar(v_unidad, p_compromiso,
+                                        case when not v_protegido and v_repetido is null then p_version end);
+    if k.estado <> 'pendiente' and v_repetido is null then
       raise exception 'Ese compromiso ya se revisó' using errcode = 'P0001';
     end if;
     v_ahora := to_jsonb(k);
@@ -129,6 +132,14 @@ begin
   exception when others then
     raise exception 'Revisa los datos del compromiso' using errcode = '22023';
   end;
+  if v_repetido is not null then
+    -- Sin fecha se puso la de la cirugía: esa no la mandó nadie.
+    perform app.quirofano_revisar(v_repetido, 'public.colegiada_compromisos', k.id, p_visto, v_ahora,
+      (select coalesce(jsonb_object_agg(x.key, x.value), '{}') from jsonb_each(to_jsonb(k)) x
+        where x.key = any (v_datos) and p_datos ? x.key and (x.key <> 'para_fecha' or x.value <> 'null')),
+      '{}', p_version is not null);
+    return v_repetido || '{"repetido": true}';
+  end if;
   if k.responsable_personal_id is null and k.responsable_servicio_hospital_id is null then
     raise exception 'Elige quién se compromete' using errcode = '22023', hint = 'responsable';
   end if;
@@ -193,8 +204,6 @@ declare
   v_prog uuid;
   v_resp uuid;
   r jsonb;
-  v_protegido boolean := p_compromiso is not null and p_visto is not null and app.guardados_protegidos('quirofano');
-  v_repetido jsonb;
 begin
   if p_datos is null or jsonb_typeof(p_datos) <> 'object' then
     raise exception 'Datos del compromiso no válidos' using errcode = '22023';
@@ -203,11 +212,7 @@ begin
     raise exception 'Revisa los datos' using errcode = '22023', hint = 'visto';
   end if;
   if p_compromiso is not null then
-    v_repetido := app.guardado_repetido(p_clave, 'mesa_guardar_compromiso', jsonb_build_array(p_compromiso, p_datos));
-    if v_repetido is not null then
-      return v_repetido || '{"repetido": true}';
-    end if;
-    k := app.colegiada_compromiso_tomar(v_unidad, p_compromiso, case when not v_protegido then p_version end);
+    k := app.colegiada_compromiso_tomar(v_unidad, p_compromiso, null);
   end if;
   begin
     v_general := coalesce((p_datos ->> 'general')::boolean, k.general, false);
@@ -227,12 +232,11 @@ begin
                   where h.id = v_resp and h.unidad_id = v_unidad and h.quitado_en is null and h.responde_compromisos) then
     raise exception 'Ese servicio no responde compromisos' using errcode = 'P0002';
   end if;
-  -- «General» no cambia una vez anotado (la cirugía ligada tampoco): lo demás lo compara la función de abajo. Al editar,
-  -- la clave ya quedó aquí.
+  -- «General» no cambia una vez anotado (la cirugía ligada tampoco): lo demás, la versión y la clave son de la función de
+  -- abajo.
   r := app.fn_guardar_compromiso(p_compromiso, (p_datos - 'general')
                                  || case when v_general then jsonb_build_object('programacion_id', null) else '{}'::jsonb end,
-                                 case when not v_protegido then p_version end,
-                                 case when p_compromiso is null then p_clave end,
+                                 p_version, p_clave,
                                  (p_visto - 'general')
                                  || case when v_general then jsonb_build_object('programacion_id', k.programacion_id) else '{}'::jsonb end);
   update public.colegiada_compromisos set general = v_general
@@ -240,9 +244,6 @@ begin
   returning * into k;
   if k.id is not null then
     r := r || jsonb_build_object('version', k.version);
-  end if;
-  if p_compromiso is not null then
-    r := app.guardado_listo(p_clave, r);
   end if;
   return r;
 end $$;

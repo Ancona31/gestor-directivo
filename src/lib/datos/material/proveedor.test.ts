@@ -126,6 +126,23 @@ describe("la página", () => {
     expect(await leerPaginaDelProveedor(cliente)).toEqual({ ok: false, codigo: "sin_empresa" });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
+  it("trae las canceladas; si no se pudieron leer, lo dice", async () => {
+    const dia = { data: [{ hoy: "2026-06-17", tope: "2026-07-17", zona: "America/Tijuana" }] };
+    const data = [{ solicitud_id: ID, paciente: "Ficticio Uno", fecha: "2026-06-18" }];
+    const bien = clienteDe({
+      dia_del_proveedor: dia,
+      cirugias_canceladas_del_proveedor: { data },
+    });
+    expect(await leerPaginaDelProveedor(bien.cliente)).toMatchObject({
+      ok: true,
+      valor: { canceladas: [{ id: ID, paciente: "Ficticio Uno", fecha: "2026-06-18" }] },
+    });
+    const mal = clienteDe({
+      dia_del_proveedor: dia,
+      cirugias_canceladas_del_proveedor: { error: { code: "XX000" } },
+    });
+    expect(await leerPaginaDelProveedor(mal.cliente)).toEqual({ ok: false, codigo: "otro" });
+  });
   it("el concentrado de «Esta semana» llega al domingo del hospital", async () => {
     const { cliente, rpc } = clienteDe({
       dia_del_proveedor: {

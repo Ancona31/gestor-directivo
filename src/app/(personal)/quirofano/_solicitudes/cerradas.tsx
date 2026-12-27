@@ -20,9 +20,10 @@ const ESPERA_BUSCAR_MS = 300;
 
 /**
  * Las cerradas llegan por tramos de 3 meses (Ángel, 23-dic; 1298). Este gancho junta los tramos que
- * se van pidiendo y, al buscar, lo que coincide en las que no se han cargado.
+ * se van pidiendo y, al buscar, lo que coincide en las que no se han cargado. `mias`: solo las que
+ * mandó quien mira.
  */
-export function useCerradas(inicial: TramoConcentrado, q: string) {
+export function useCerradas(inicial: TramoConcentrado, q: string, mias = false) {
   // Los tramos pedidos valen mientras la primera carga empiece el mismo día: si cambia el día, el
   // corte se recorre y se vuelve a los 3 meses en vez de dejar un hueco sin decirlo.
   const [pedido, setPedido] = useState<{ corte: string; tramo: TramoConcentrado } | null>(null);
@@ -40,7 +41,7 @@ export function useCerradas(inicial: TramoConcentrado, q: string) {
     if (trayendo) return;
     setTrayendo(true);
     setFalloVerMas(false);
-    const r = await verMasCerradas(meses).catch(siFallaLaAccion(() => null));
+    const r = await verMasCerradas(meses, mias).catch(siFallaLaAccion(() => null));
     setTrayendo(false);
     if (!r?.ok) {
       setFalloVerMas(true);
@@ -70,7 +71,9 @@ export function useCerradas(inicial: TramoConcentrado, q: string) {
     if (!tambienAntes) return;
     let vigente = true;
     const t = window.setTimeout(async () => {
-      const r = await buscarCerradasAnteriores(buscado, meses).catch(siFallaLaAccion(() => null));
+      const r = await buscarCerradasAnteriores(buscado, meses, mias).catch(
+        siFallaLaAccion(() => null),
+      );
       if (!vigente) return;
       setHallazgo(
         r?.ok
@@ -82,7 +85,7 @@ export function useCerradas(inicial: TramoConcentrado, q: string) {
       vigente = false;
       window.clearTimeout(t);
     };
-  }, [tambienAntes, buscado, meses, clave]);
+  }, [tambienAntes, buscado, meses, mias, clave]);
   const listo = tambienAntes && hallazgo?.clave === clave;
 
   /** Lo cargado y, mientras se busca, lo que coincide de antes. */

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Icono, type NombreIcono } from "@/componentes/ui/Icono";
 
-/** Lo que dice la página del día cuando no enseña la programación: lo mismo con su programa o sin él. */
-export const AVISOS_DEL_DIA = {
+/** Lo que dice una página pública cuando no enseña la programación: lo mismo con su programa o sin él. */
+export const AVISOS_PUBLICOS = {
   no_disponible: {
     icono: "candado",
     titulo: "Este enlace no está activo",
@@ -22,16 +22,18 @@ export const AVISOS_DEL_DIA = {
 } as const satisfies Record<string, { icono: NombreIcono; titulo: string; texto: string | null }>;
 
 /** Sin estado propio: lo dibujan igual el servidor (el adelanto) y la pantalla. */
-export function AvisoDelDia({
+export function AvisoPublico({
+  clase,
   estado,
   children,
 }: {
-  estado: keyof typeof AVISOS_DEL_DIA;
+  clase: string;
+  estado: keyof typeof AVISOS_PUBLICOS;
   children?: ReactNode;
 }) {
-  const { icono, titulo, texto } = AVISOS_DEL_DIA[estado];
+  const { icono, titulo, texto } = AVISOS_PUBLICOS[estado];
   return (
-    <div className="dp-vacio" data-estado-publico={estado} role="status">
+    <div className={clase} data-estado-publico={estado} role="status">
       <Icono nombre={icono} tamano={44} />
       <h1>{titulo}</h1>
       {texto ? <p>{texto}</p> : null}
