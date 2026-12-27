@@ -10,6 +10,7 @@ import {
   clienteJefe,
   entrarJefe,
   quieto,
+  recargar,
   sembrarMiServicio,
   uuid,
   type Escenario,
@@ -128,7 +129,7 @@ test("Ficha: cirujano, sangre y notas; «Poner código»; engrane a Salas y hora
 
   // Sin código (una de antes de pedirlo): se pone desde su ficha.
   psql(`update public.cirugias set procedimiento_planeado_cie9 = null where id = '${e.cx.rosa}'`);
-  await page.reload();
+  await recargar(page, chip(page, e.prog.rosa));
   await chip(page, e.prog.rosa).click();
   const rosa = page.getByRole("dialog", { name: /Rosa May/ });
   await rosa.getByRole("button", { name: "Poner código" }).click();
