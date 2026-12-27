@@ -256,6 +256,35 @@ begin
   reset role;
 end $$;
 
+-- ── Lo que cuesta en cada lectura ──────────────────────────────────────────────
+-- A media rotación, o sin fechas, solo se lee su renglón: ni guardias ni periodos anteriores.
+do $$
+declare
+  h date;
+  v int;
+begin
+  perform pg_temp.son_las('a', 8);
+  h := pg_temp.hoy('a');
+  set local track_functions = 'all';
+  perform pg_temp.rota('a', h + 5, false);
+  for i in 1..3 loop
+    -- Con sus dos fechas; solo con la última; sin ninguna.
+    update public.residentes set inicio_rotacion = case when i = 1 then inicio_rotacion end, fin_rotacion = case when i < 3 then fin_rotacion end,
+           rotante = i < 3 where personal_id = pg_temp.k('res-a1');
+    v := (select coalesce(sum(calls), 0) from pg_stat_xact_user_functions
+           where schemaname = 'app' and funcname in ('dentro_de_su_rotacion', 'sin_empezar', 'fin_de_acceso', 'cierre_de_periodo'));
+    set local role authenticated;
+    perform set_config('request.jwt.claim.sub', pg_temp.k('forma-pin')::text, true);
+    assert app.servicio_id() = pg_temp.k('sa');
+    reset role;
+    assert v = (select coalesce(sum(calls), 0) from pg_stat_xact_user_functions
+                 where schemaname = 'app' and funcname in ('dentro_de_su_rotacion', 'sin_empezar', 'fin_de_acceso', 'cierre_de_periodo')), i::text;
+  end loop;
+  assert app.dentro_de_su_rotacion(pg_temp.k('res-a1'));
+  assert (select calls from pg_stat_xact_user_functions where schemaname = 'app' and funcname = 'dentro_de_su_rotacion') > 0, 'sí se cuentan';
+  set local track_functions = 'none';
+end $$;
+
 -- ── Reactivado mientras entrega su última guardia ──────────────────────────────
 do $$
 declare

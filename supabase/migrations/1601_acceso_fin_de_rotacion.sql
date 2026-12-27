@@ -94,17 +94,22 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke all on function app.sin_empezar(uuid) from public, anon, authenticated, service_role;
 
--- ¿Hoy entra? Ya empezó y no ha terminado. Quien no rota, siempre.
+-- ¿Hoy entra? Ya empezó y no ha terminado. Quien no rota, siempre. Las guardias solo se miran fuera de sus fechas.
 create function app.dentro_de_su_rotacion(persona uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select not app.sin_empezar(persona)
-         and coalesce((select r.fin_rotacion is null or app.fin_de_acceso(r.personal_id) >= app.hoy_del_servicio(r.servicio_id)
-                         from public.residentes r where r.personal_id = persona), true)
+  select coalesce((
+    select case when r.inicio_rotacion is null and r.fin_rotacion is null then true
+                when h.hoy between coalesce(r.inicio_rotacion, h.hoy) and coalesce(r.fin_rotacion, h.hoy) then true
+                else not app.sin_empezar(r.personal_id) and coalesce(app.fin_de_acceso(r.personal_id) >= h.hoy, true) end
+      from public.residentes r
+      left join lateral (select app.hoy_del_servicio(r.servicio_id) as hoy
+                          where r.inicio_rotacion is not null or r.fin_rotacion is not null) h on true
+     where r.personal_id = persona), true)
 $$;
 revoke all on function app.dentro_de_su_rotacion(uuid) from public, anon, authenticated, service_role;
 
 -- La misma regla para toda sesión con nombre, sin importar cómo se abrió: fuera de su rotación no abre nada, y la que ya
--- estaba abierta deja de servir en ese momento.
+-- estaba abierta deja de servir en ese momento. Corre en cada lectura: a media rotación, o sin fechas, solo lee ese renglón.
 do $$
 declare
   v text := pg_get_functiondef('app.estado_de_sesion(public.sesiones_dispositivo)'::regprocedure);
@@ -119,9 +124,18 @@ begin
       end if;
     end if;
 ',
-     '  if s.personal_declarado_id is not null and not app.dentro_de_su_rotacion(s.personal_declarado_id)
-     and not (s.nombre_fijo and s.origen = ''codigo'' and app.sin_empezar(s.personal_declarado_id)) then
-    return case when s.compartida and not s.nombre_fijo then ''bloqueada'' else ''cerrada'' end;
+     '  if s.personal_declarado_id is not null then
+    select r.inicio_rotacion, r.fin_rotacion into v_inicio, v_fin from public.residentes r
+     where r.personal_id = s.personal_declarado_id and r.servicio_id = s.servicio_id;
+    if v_inicio is not null or v_fin is not null then
+      v_hoy := app.hoy_del_servicio(s.servicio_id);
+      if (coalesce(v_inicio > v_hoy, false) or coalesce(v_fin < v_hoy, false)) and not app.dentro_de_su_rotacion(s.personal_declarado_id) then
+        v_por_empezar := s.nombre_fijo and s.origen = ''codigo'' and app.sin_empezar(s.personal_declarado_id);
+        if not v_por_empezar then
+          return case when s.compartida and not s.nombre_fijo then ''bloqueada'' else ''cerrada'' end;
+        end if;
+      end if;
+    end if;
   end if;
   if s.nombre_fijo then
 '),
@@ -133,7 +147,11 @@ begin
     end if;
 ', ''),
     ('  hasta date;
-', '')) z (antes, despues)
+', '  v_inicio date;
+  v_fin date;
+  v_hoy date;
+  v_por_empezar boolean := false;
+')) z (antes, despues)
   loop
     if (length(v) - length(replace(v, c.antes, ''))) / length(c.antes) <> 1 then
       raise exception 'app.estado_de_sesion ya no es la que se esperaba';
@@ -169,7 +187,7 @@ begin
     ('app.estado_de_sesion(public.sesiones_dispositivo)',
      'if v_por_persona and s.recordado
        and ultima < now() - make_interval(days => app.parametro_de(b, ''requiere_pin_dias'', 30))',
-     'if app.sin_empezar(s.personal_declarado_id) then
+     'if v_por_empezar then
       return ''por_empezar'';
     end if;
     if v_por_persona and s.recordado
@@ -235,7 +253,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
    limit 1
 $$;
 
--- Quien entrega su última guardia sigue siendo residente para lo que hace él mismo; a él ya no se le asigna nada.
+-- Quien entrega su última guardia sigue siendo residente para lo que hace él mismo; desde las 07:00, en que acaba, ya no se le
+-- asigna nada.
 create or replace function app.residente_activo(p_servicio uuid, p_persona uuid) returns public.personal
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select p.* from public.personal p
