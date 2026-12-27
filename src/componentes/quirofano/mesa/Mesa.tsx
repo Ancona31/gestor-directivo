@@ -12,6 +12,7 @@ import {
   useTransition,
   type ReactNode,
 } from "react";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Boton, Icono, Modal, Notificacion } from "@/componentes/ui";
 import { inicioDeMes, lunesDe, sumarDias, sumarMeses } from "@/lib/dominio/quirofano/dia";
 import { proponerEspacios } from "@/lib/dominio/quirofano/mesa/acomodo";
@@ -218,6 +219,7 @@ function MesaEscritorio({
 }: PropsMesa) {
   const router = useRouter();
   const ruta = usePathname();
+  const { poner } = useDireccionPropia();
   const [, iniciar] = useTransition();
   const hoy = hoyDado ?? lectura.generadoEn.slice(0, 10);
   const moderador = lectura.rol === "moderador";
@@ -414,10 +416,7 @@ function MesaEscritorio({
       `${ruta}?${new URLSearchParams(regreso && q.vista === "todos" ? { ...q, desde: "mi-servicio" } : q).toString()}`,
     [ruta, regreso],
   );
-  const recordar = useCallback(
-    (q: Record<string, string>) => window.history.replaceState(null, "", url(q)),
-    [url],
-  );
+  const recordar = useCallback((q: Record<string, string>) => poner(url(q)), [poner, url]);
   const irADia = useCallback(
     (f: string) => {
       if (lectura.dias.includes(f)) {
