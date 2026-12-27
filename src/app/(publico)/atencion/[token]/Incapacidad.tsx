@@ -199,7 +199,11 @@ function Datos({
   alVolver: () => void;
   alGuardar: () => void;
 }) {
-  const [datos, setDatos] = useState<DatosDelComprobante>(suyo ?? COMPROBANTE_VACIO);
+  const [datos, setDatos] = useState<DatosDelComprobante>(() => {
+    const { medico, ...lo } = suyo ?? COMPROBANTE_VACIO;
+    // Si su médico ya no está en el servicio, lo vuelve a elegir.
+    return { ...lo, medico: inicio.medicos.some((m) => m.id === medico) ? medico : "" };
+  });
   const [mal, setMal] = useState<ReturnType<typeof errorDelComprobante>>(null);
   const { enviando, enviar, aviso } = useEnvio(pedir);
   const texto = inicio.textos[tipo];
