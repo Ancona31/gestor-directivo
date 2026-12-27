@@ -313,7 +313,7 @@ begin
   begin
     perform app.fn_cambiar_estado(pg_temp.k('d'), 'en_evolucion', 'Por petición del médico de base: para vigilar');
     assert pg_temp.error_de(format($q$select app.fn_ya_en_condiciones('%s', p_motivo => 'x', p_motivo_visto => 'lo de antes')$q$,
-                                   pg_temp.k('d'))) like '40001:%para vigilar%';
+                                   pg_temp.k('d'))) like 'PT409:%para vigilar%';
     assert pg_temp.fase(m) = 'espera', 'no se guardó a medias';
     r := app.fn_ya_en_condiciones(pg_temp.k('d'), p_motivo => 'ya compensado',
                                   p_motivo_visto => 'Por petición del médico de base: para vigilar');

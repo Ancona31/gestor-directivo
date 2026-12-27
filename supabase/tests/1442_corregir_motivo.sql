@@ -130,7 +130,7 @@ begin
   otro := pg_temp.hoy('base', 'sigue_igual', 'lo cambió Beto', largo);
   perform pg_temp.soy('ana');
   r := pg_temp.niega('base', 'mejoro', 'lo de Ana', largo);
-  assert r ->> 'codigo' = '40001' and r ->> 'pista' = 'conflicto_version' and r ->> 'mensaje' like '%lo cambió Beto%', r::text;
+  assert r ->> 'codigo' = 'PT409' and r ->> 'pista' = 'conflicto_version' and r ->> 'mensaje' like '%lo cambió Beto%', r::text;
   assert (select count(*) = 1 from public.pendiente_actualizaciones where estancia_id = pg_temp.e('base') and anulada_en is null), 'nada a medias';
   -- Ana ya lo vio y lo cambia; Beto deshace lo suyo: el de Ana se queda.
   perform pg_temp.hoy('base', 'mejoro', 'lo de Ana', 'Por petición del médico de base: lo cambió Beto');
@@ -152,7 +152,7 @@ begin
   assert pg_temp.marca('conjunto') = 'Medicina Interna: Ajuste de insulina', pg_temp.marca('conjunto');
   assert pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna: Ajuste de insulina', pg_temp.motivo('conjunto');
   r := pg_temp.niega('conjunto', 'mejoro', 'Otro', 'Medicina Interna: Descontrol de azúcar');
-  assert r ->> 'codigo' = '40001', r::text;
+  assert r ->> 'codigo' = 'PT409', r::text;
   perform app.fn_anular_actualizacion(v);
   assert pg_temp.marca('conjunto') = 'Medicina Interna: Descontrol de azúcar', pg_temp.marca('conjunto');
   assert pg_temp.motivo('conjunto') = 'Manejo conjunto con Medicina Interna: Descontrol de azúcar', pg_temp.motivo('conjunto');

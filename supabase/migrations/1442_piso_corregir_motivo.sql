@@ -6,7 +6,7 @@
 --  · Se corrige el porqué: «Por petición del médico de base» y los demás inicios se conservan. En manejo conjunto se
 --    corrige el motivo de la marca, no el servicio.
 --  · «Ya puede irse» y «Empeoró» escriben su motivo automático solo si la persona no lo corrigió.
---  · Si otra persona ya lo cambió: 40001 con la pista conflicto_version y lo que dice ahora (como 1297).
+--  · Si otra persona ya lo cambió: PT409 con la pista conflicto_version y lo que dice ahora (1307).
 --  · app.texto_manejo_conjunto ya no pasa a minúscula la inicial de lo escrito («TEP» quedaba «tEP»).
 --  · La actualización anota el motivo de antes y el nuevo; «Deshacer» regresa el de antes.
 --
@@ -143,7 +143,7 @@ begin
     elsif p_motivo_visto is distinct from v_visto then
       raise exception 'Este paciente cambió mientras lo veías. Ahora %. Revísalo antes de cambiarlo',
         coalesce('el motivo dice «' || v_visto || '»', 'no tiene motivo')
-        using errcode = '40001', hint = 'conflicto_version';
+        using errcode = 'PT409', hint = 'conflicto_version';
     elsif v_despues is null and v_de = 'estado' then
       -- Borrado: las reglas de siempre (0422). Si la opción escribe su propio motivo, queda ese.
       if v_cambia_estado then
