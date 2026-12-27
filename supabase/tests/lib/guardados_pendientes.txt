@@ -30,5 +30,3 @@ quirofano compromiso
 quirofano junta-hora-limite
 quirofano mover-deshacer
 quirofano tiempo-y-mover
-acceso camas-censables
-acceso horario-jefatura
