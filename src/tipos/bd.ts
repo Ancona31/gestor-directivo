@@ -1484,6 +1484,9 @@ export type Database = {
               "clave": string,"contrato_id": string,"empresa": string,"empresa_id": string,"en_extension": boolean,"equivalente": string
             }[]
                            },
+"es_de_fuera":
+{ Args: { "p_persona": string }; Returns: boolean
+                           },
 "es_de_la_guardia":
 { Args: { "dia": string,"guardia": string,"persona": string,"servicio": string }; Returns: boolean
                            },
@@ -6198,6 +6201,9 @@ export type Database = {
 "suple_ese_dia":
 { Args: { "p_dia": string,"p_persona": string,"p_servicio": string }; Returns: boolean
                            },
+"suplente_de_fuera":
+{ Args: { "j": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_fuera": Json }; Returns: string
+                           },
 "suspension_salio_en":
 { Args: { "s": Omit<Database["public"]['Tables']["cirugia_suspensiones"]['Row'], Database["public"]['Tables']["cirugia_suspensiones"]['ComputedFields']> }; Returns: string
                            },
@@ -10092,11 +10098,11 @@ isOneToOne: false
       referencedRelation: "personal"
       referencedColumns: ["id","servicio_id"]
     },{
-      foreignKeyName: "incapacidades_cirugia_id_paciente_id_fkey"
-      columns: ["cirugia_id","paciente_id"]
+      foreignKeyName: "incapacidades_cirugia_del_servicio"
+      columns: ["cirugia_id","paciente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cirugias"
-      referencedColumns: ["id","paciente_id"]
+      referencedColumns: ["id","paciente_id","servicio_id"]
     },{
       foreignKeyName: "incapacidades_paciente_id_unidad_id_fkey"
       columns: ["paciente_id","unidad_id"]
@@ -14637,11 +14643,11 @@ isOneToOne: false
                   ComputedFields: never
                   Relationships: [
                     {
-      foreignKeyName: "incapacidades_cirugia_id_paciente_id_fkey"
-      columns: ["cirugia_id","paciente_id"]
+      foreignKeyName: "incapacidades_cirugia_del_servicio"
+      columns: ["cirugia_id","paciente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cirugias"
-      referencedColumns: ["id","paciente_id"]
+      referencedColumns: ["id","paciente_id","servicio_id"]
     },{
       foreignKeyName: "incapacidades_paciente_id_unidad_id_fkey"
       columns: ["paciente_id","unidad_id"]
