@@ -90,20 +90,21 @@ export function Opcion({
   color,
   titulo,
   detalle,
+  ocupada,
   onClick,
 }: {
   icono: ComponentProps<typeof IconoRecuadro>["icono"];
   color: ComponentProps<typeof IconoRecuadro>["color"];
   titulo: string;
   detalle?: string;
-  onClick: () => void;
+  ocupada?: boolean;
+  /** Sin él no se toca: su detalle dice dónde se hace. */
+  onClick?: () => void;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="boton-resorte esquina-continua flex min-h-20 items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left"
-    >
+  const clase =
+    "esquina-continua flex min-h-20 items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left";
+  const contenido = (
+    <>
       <IconoRecuadro icono={icono} color={color} className="size-11! rounded-[13px]!" />
       <span className="min-w-0 flex-1 text-titulo-3 font-semibold">
         {titulo}
@@ -113,7 +114,15 @@ export function Opcion({
           </small>
         ) : null}
       </span>
-      <Icono nombre="chevron-derecha" tamano={18} className="text-texto-cuaternario" />
+      {onClick ? (
+        <Icono nombre="chevron-derecha" tamano={18} className="text-texto-cuaternario" />
+      ) : null}
+    </>
+  );
+  if (!onClick) return <div className={clase}>{contenido}</div>;
+  return (
+    <button type="button" onClick={onClick} disabled={ocupada} className={`boton-resorte ${clase}`}>
+      {contenido}
     </button>
   );
 }
