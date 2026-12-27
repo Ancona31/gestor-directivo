@@ -67,6 +67,8 @@ export interface ContextoMesa {
   /** Servicio resaltado (Equilibrio): lo demás se atenúa. */
   resaltar: string | null;
   moderador: boolean;
+  /** Una copia guardada (1572): se ve igual, sin nada que tocar ni contar los libres. */
+  copia?: boolean;
   /** Moderador: el servicio en turno del acomodo. */
   servicioEnTurno: string | null;
   ocupado: boolean;

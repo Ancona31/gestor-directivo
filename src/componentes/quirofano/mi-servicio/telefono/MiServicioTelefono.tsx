@@ -23,6 +23,7 @@ import {
   Notificacion,
   type ElementoMenu,
 } from "@/componentes/ui";
+import { RUTA_ANTERIORES } from "@/lib/dominio/quirofano/copias";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { EnlaceTransicion, useNavegar } from "@/componentes/ui/navegacion-transicion";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
@@ -1277,6 +1278,11 @@ export function MiServicioTelefono({
       etiqueta: "Hojas de mañana",
       icono: "imprimir" as const,
       alElegir: () => setHojasFecha(manana),
+    },
+    {
+      etiqueta: "Programaciones anteriores",
+      icono: "reloj" as const,
+      alElegir: () => router.push(RUTA_ANTERIORES),
     },
     ...(puede
       ? [

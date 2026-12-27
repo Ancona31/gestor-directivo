@@ -1,0 +1,82 @@
+/* Copias guardadas de la programación (1572): lo de arriba. La rejilla es la de siempre. */
+.qc-cab {
+  flex: none;
+  padding: 14px 20px 6px;
+  background: var(--color-superficie);
+  color: var(--color-texto);
+}
+.qc-cab a {
+  color: var(--color-acento);
+  touch-action: manipulation;
+  transition: opacity var(--duracion-instante);
+}
+.qc-cab a:active {
+  opacity: 0.5;
+}
+.qc-cab a:focus-visible {
+  outline: 2px solid var(--color-foco);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.qc-volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font-size: 16px;
+}
+.qc-cab h1 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+.qc-guardada {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  font-size: 15px;
+  color: var(--color-texto-secundario);
+}
+.qc-corto {
+  display: none;
+}
+.qc-vecinas {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.qc-vecinas a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.qc-siguiente {
+  margin-left: auto;
+}
+@media (max-width: 767px) {
+  .qc-cab {
+    padding: 6px 16px 0;
+  }
+  .qc-volver,
+  .qc-vecinas a {
+    min-height: 44px;
+  }
+  .qc-cab h1 {
+    font-size: 22px;
+  }
+  .qc-largo {
+    display: none;
+  }
+  .qc-corto {
+    display: inline;
+  }
+  .qc-vecinas {
+    margin-top: 0;
+  }
+}

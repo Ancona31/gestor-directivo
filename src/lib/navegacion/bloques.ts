@@ -164,6 +164,10 @@ const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
  * (decisión del 11-dic). La gente de la colegiada y el moderador sin jefatura entran por /colegiada.
  */
 export const RUTA_QUIROFANO_COLEGIADA = `${RUTA_QUIROFANO}/colegiada`;
+/** «Programaciones anteriores»: las copias guardadas de cada día de Mi servicio (1572). */
+export const RUTA_ANTERIORES = `${RUTA_QUIROFANO}/anteriores`;
+/** «Colegiadas anteriores», dentro del bloque Quirófano (jefatura). */
+export const RUTA_COLEGIADAS_ANTERIORES = `${RUTA_QUIROFANO_COLEGIADA}/anteriores`;
 const QUIROFANO_COLEGIADA: DestinoNavegacion = {
   href: RUTA_QUIROFANO_COLEGIADA,
   etiqueta: "Colegiada",
@@ -540,6 +544,31 @@ export function padreDeRuta(ruta: string): Padre | null {
   if (dentro(r, RUTA_SOLICITAR_EXTERNA) || dentro(r, RUTA_MIS_SOLICITUDES)) {
     return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
   }
+  // Las copias guardadas (1572): la lista vuelve a su pantalla; un mes, a la lista; una copia, a lo suyo.
+  if (dentro(r, RUTA_ANTERIORES)) {
+    const [anio, mes, dia] = r.slice(RUTA_ANTERIORES.length + 1).split("/");
+    if (!anio) return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: false };
+    const nombre = MESES[Number(mes) - 1];
+    if (!dia || !nombre)
+      return {
+        href: RUTA_ANTERIORES,
+        etiqueta: "Programaciones anteriores",
+        soloTelefono: false,
+      };
+    return {
+      href: `${RUTA_ANTERIORES}/${anio}/${mes}`,
+      etiqueta: `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)}`,
+      soloTelefono: false,
+    };
+  }
+  if (dentro(r, RUTA_COLEGIADAS_ANTERIORES))
+    return r === RUTA_COLEGIADAS_ANTERIORES
+      ? { href: RUTA_QUIROFANO_COLEGIADA, etiqueta: "Colegiada", soloTelefono: false }
+      : {
+          href: RUTA_COLEGIADAS_ANTERIORES,
+          etiqueta: "Colegiadas anteriores",
+          soloTelefono: false,
+        };
   // La colegiada vuelve a «Mi servicio» en el teléfono (en escritorio la barra ya la muestra).
   if (dentro(r, RUTA_QUIROFANO_COLEGIADA)) {
     return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };

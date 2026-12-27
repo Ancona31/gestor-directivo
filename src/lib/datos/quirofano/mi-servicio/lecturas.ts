@@ -6,6 +6,7 @@
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { leerEstadosPorId } from "@/lib/datos/material/pedido";
+import type { EstadoEnLista } from "@/lib/material/pedido";
 import { alergiasDe, type AlergiasQx } from "@/lib/dominio/quirofano/alergias";
 import { leerAlergias, PACIENTE_CON_ALERGIAS, type AlergiasPorProgramacion } from "../alergias";
 import { leerColaPiso } from "../programacion";
@@ -61,7 +62,10 @@ function programacionesDelServicio(l: LecturaMiServicio): string[] {
   ].map((c) => c.programacionId);
 }
 
-function conAlergias(l: LecturaMiServicio, alergias: AlergiasPorProgramacion): LecturaMiServicio {
+export function conAlergias(
+  l: LecturaMiServicio,
+  alergias: AlergiasPorProgramacion,
+): LecturaMiServicio {
   const suya = esDelServicio(l);
   const con = <T extends ConDueno>(c: T): T =>
     suya(c) ? { ...c, alergias: alergias(c.programacionId) } : c;
@@ -108,6 +112,15 @@ async function conMaterial(
       ...cirugiaDe.values(),
     ].filter((id): id is string => !!id),
   });
+  return ponerMaterial(l, material, cirugiaDe);
+}
+
+/** `cirugiaDe`: la cirugía de cada programación de la franja, que no la trae. */
+export function ponerMaterial(
+  l: LecturaMiServicio,
+  material: ReadonlyMap<string, EstadoEnLista>,
+  cirugiaDe: ReadonlyMap<string, string | null>,
+): LecturaMiServicio {
   if (!material.size) return l;
   const con = <T extends { cirugiaId: string }>(c: T): T => {
     const m = material.get(c.cirugiaId);
@@ -121,7 +134,7 @@ async function conMaterial(
       noRealizadas: (t.noRealizadas ?? []).map(con),
     })),
     fueraDeTurno: (l.fueraDeTurno ?? []).map(con),
-    franjaColegiada: deColegiada.map((c) => {
+    franjaColegiada: (l.franjaColegiada ?? []).map((c) => {
       const m = material.get(cirugiaDe.get(c.programacionId) ?? "");
       return m ? { ...c, materialPedido: m } : c;
     }),

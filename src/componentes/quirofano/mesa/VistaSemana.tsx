@@ -10,6 +10,7 @@ import {
   rotuloTurno,
 } from "@/lib/dominio/quirofano/mesa/horario";
 import type { HorarioMin, Turno as TurnoNombre } from "@/lib/dominio/quirofano/mesa/tipos";
+import { Tocable } from "../Tocable";
 import { useMesa, type ContextoMesa } from "./contexto";
 import { Turno } from "./Turno";
 import {
@@ -154,24 +155,30 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
           style={en(`${c0} / span 3`, `1 / span ${filas}`)}
           aria-hidden="true"
         />,
-        <button
+        <Tocable
           key={`h-${fecha}`}
-          type="button"
+          quieta={m.copia}
           className="mesa-hd"
           data-hoy={hoy || undefined}
           style={en(`${c0} / span 3`, 1)}
           onClick={() => m.irADia(fecha)}
-          aria-label={`${fechaTitulo(fecha)}, ${jornada.toLowerCase()}, ${libres} ${plural(libres, "libre", "libres")}: ver el día`}
-          data-mesa-pista={`Ver el ${fechaTitulo(fecha).toLowerCase()}`}
+          aria-label={
+            m.copia
+              ? `${fechaTitulo(fecha)}, ${jornada.toLowerCase()}`
+              : `${fechaTitulo(fecha)}, ${jornada.toLowerCase()}, ${libres} ${plural(libres, "libre", "libres")}: ver el día`
+          }
+          data-mesa-pista={m.copia ? undefined : `Ver el ${fechaTitulo(fecha).toLowerCase()}`}
         >
           <span className="mesa-hd-in">
             <span className="mesa-hd-dn">{diaCortoTitulo(fecha)}</span>
             <span className="mesa-hd-sb">{jornada}</span>
-            <span className="mesa-hd-lb" data-cero={libres === 0 || undefined}>
-              {libres} {plural(libres, "libre", "libres")}
-            </span>
+            {m.copia ? null : (
+              <span className="mesa-hd-lb" data-cero={libres === 0 || undefined}>
+                {libres} {plural(libres, "libre", "libres")}
+              </span>
+            )}
           </span>
-        </button>,
+        </Tocable>,
       );
     } else {
       const prog = programadasDelDia(m, fecha);
@@ -203,7 +210,7 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
       const h = horarioDe(m, fecha, turno);
       const j = jornadaDeFecha(fecha);
       const lt = libresDelDia(m, fecha, turno);
-      const pista = `${rotuloTurno(turno, j)}: aprovechable ${horasLargas(h)} · en papel ${horasPapel(h)} · ${lt} ${plural(lt, "libre", "libres")}`;
+      const pista = `${rotuloTurno(turno, j)}: aprovechable ${horasLargas(h)} · en papel ${horasPapel(h)}${m.copia ? "" : ` · ${lt} ${plural(lt, "libre", "libres")}`}`;
       celdas.push(
         <div
           key={`ht-${fecha}-${turno}`}

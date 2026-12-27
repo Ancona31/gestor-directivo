@@ -51,6 +51,8 @@ export interface PropsCalendarioMs extends PropsInteraccion {
   /** La programada que se está arrastrando (para reordenar en su turno). */
   arrastrada: string | null;
   alVerColegiada: (fecha: string) => void;
+  /** Una copia guardada (1572): se ve igual, sin nada que tocar. */
+  copia?: boolean;
 }
 
 const nombreDe = (p: { nombre: string | null; iniciales: string; edad: number | null }) =>
@@ -141,7 +143,7 @@ export function tarjetaMs(
       "data-completo": completo ? "" : undefined,
       "data-ms-guardando": c.guardando ? "" : undefined,
     },
-    alTocar: () => p.alTocarChip(c),
+    alTocar: p.copia ? undefined : () => p.alTocarChip(c),
   };
 }
 
@@ -174,12 +176,12 @@ function tarjetaColegiada(c: ColegiadaMs, p: PropsCalendarioMs, corto: boolean):
       c.complemento,
       apartada ? `apartada ${apartada}` : null,
       material ? textoDeMarca(material) : null,
-      "Abrir la mesa",
+      p.copia ? null : "Abrir la mesa",
     ]
       .filter(Boolean)
       .join(" · "),
     datos: { "data-ms-franja": c.programacionId },
-    alTocar: () => p.alVerColegiada(c.fecha),
+    alTocar: p.copia ? undefined : () => p.alVerColegiada(c.fecha),
   };
 }
 
@@ -226,7 +228,7 @@ function celdaMs(
               prestamo={e.prestamo}
               tam={corto ? "semana" : "dia"}
               zona={l.zona}
-              alTocar={() => p.alTocarPrestado(t, e.espacio)}
+              alTocar={p.copia ? undefined : () => p.alTocarPrestado(t, e.espacio)}
             />
           ),
         });
@@ -251,10 +253,13 @@ function celdaMs(
         piezas.push({
           tipo: "libre",
           clave: de(x.espacios[0].espacio),
-          minutos: 0,
-          texto: "Libre",
+          minutos: p.copia ? t.quedanMin : 0,
+          texto: p.copia ? `Libre · ${queda}` : "Libre",
           etiqueta: pasado ? "Libre · día pasado" : `Libre · ${queda}`,
-          datos: { "data-ms-libre": de(x.espacios[0].espacio) },
+          datos: {
+            "data-ms-libre": de(x.espacios[0].espacio),
+            "data-copia": p.copia ? "" : undefined,
+          },
         });
       continue;
     }
@@ -371,7 +376,7 @@ export function calendarioDelDia(
       clave: s.id,
       titulo: s.nombre,
       sub: <EtiquetaOfrecido ofrece={s.ofreceLibres} fase={l.faseJunta} compacta />,
-      libres: n && l.puedeProgramar ? plural(n, "libre", "libres") : null,
+      libres: n && (l.puedeProgramar || p.copia) ? plural(n, "libre", "libres") : null,
       datos: { "data-ms-sala": s.id },
     };
   });

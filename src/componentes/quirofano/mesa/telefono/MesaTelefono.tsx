@@ -107,6 +107,8 @@ export interface PropsMesaTelefono {
   regreso?: Regreso | null;
   /** A dónde llevan los ajustes del moderador. */
   rutaConfiguracion?: string;
+  /** Las copias guardadas de las colegiadas, según por dónde se entró. */
+  rutaAnteriores: string;
   /** Los avisos sin leer, leídos con la mesa. */
   avisos?: AvisoMesa[];
   /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
@@ -189,6 +191,7 @@ export function MesaTelefono({
   enlaceSubir = null,
   regreso = null,
   rutaConfiguracion,
+  rutaAnteriores,
   programar = null,
   llegada = 0,
   alSoltarLlegada,
@@ -1001,6 +1004,7 @@ export function MesaTelefono({
           enlaceSubir={enlaceSubir}
           propia={!!inicio && !moderador}
           rutaConfiguracion={rutaConfiguracion}
+          rutaAnteriores={rutaAnteriores}
           alCerrar={() => setHoja(null)}
         />
         <HojaColaTelefono
