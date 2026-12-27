@@ -160,15 +160,17 @@ export async function pausarColegiada(
   return { ok: true, pausada: (data as { pausada?: boolean } | null)?.pausada === true };
 }
 
-/** «Abrir la carga antes»: el próximo ciclo (de esa junta, o el que abre primero). */
+/** «Abrir la carga antes»: la semana que se ve (`proximo`); si ya no es la que sigue, no abre otra. */
 export async function abrirCiclo(
   cliente: ClienteSupabase,
-  juntaId?: string | null,
+  d: { juntaId?: string | null; semana?: string | null } = {},
 ): Promise<Resultado> {
-  if (juntaId != null && !esId(juntaId)) return DATO_NO_VALIDO;
-  const { error } = await cliente
-    .schema("app")
-    .rpc("fn_abrir_ciclo", juntaId ? { p_junta: juntaId } : {});
+  if (d.juntaId != null && !esId(d.juntaId)) return DATO_NO_VALIDO;
+  if (d.semana != null && !/^\d{4}-\d{2}-\d{2}$/.test(d.semana)) return DATO_NO_VALIDO;
+  const { error } = await cliente.schema("app").rpc("fn_abrir_ciclo", {
+    ...(d.juntaId ? { p_junta: d.juntaId } : {}),
+    ...(d.semana ? { p_semana: d.semana } : {}),
+  });
   if (error) return fallo(error);
   return { ok: true };
 }

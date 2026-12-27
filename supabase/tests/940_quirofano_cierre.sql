@@ -18,6 +18,7 @@
 -- Sin depender de la hora: lo «de hoy» se programa hoy (de la unidad) y las horas reales del cierre
 -- son relativas a now(); lo que necesita otra hora se mueve a mano (como superusuario).
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
