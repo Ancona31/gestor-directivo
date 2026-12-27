@@ -490,6 +490,7 @@ begin
     ('app.atencion_enlace_de(bytea)', '{}'),
     ('app.atencion_persona_de(bytea, uuid)', '{}'),
     ('app.atencion_cabe(text, integer, interval)', '{}'),
+    ('app.atencion_turno_para(public.turnos, uuid, public.motivo_turno)', '{}'),
     ('app.atencion_caso_json(public.atencion_casos)', '{}'),
     ('app.atencion_canal(bytea, text)', '{service_role}'),
     ('app.atencion_canal_de_la_tele(bytea, integer, uuid, bytea)', '{service_role}'),
