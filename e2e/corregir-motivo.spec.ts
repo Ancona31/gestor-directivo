@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { devices, expect, test, type Browser, type Page } from "@playwright/test";
+import { devices, expect, test, type Browser, type Page, type Request } from "@playwright/test";
 import { sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
@@ -47,7 +47,7 @@ test.beforeAll(async () => {
   otra = await dispositivoDe(s.servicioId, s.medicos[1].nombre);
   let cama = 500;
   for (const { ancho } of TAMANOS)
-    for (const caso of ["Corrige", "Igual", "Choque", "Conjunto"]) {
+    for (const caso of ["Corrige", "Igual", "Choque", "Conjunto", "Repite", "SinRed", "Deshace"]) {
       const { estanciaId } = await pacienteEn(s, {
         nombre: `Paciente Ficticio ${caso}${ancho} ${s.sufijo}`,
         cama: String(++cama),
@@ -103,6 +103,32 @@ async function abrir(page: Page, id: string) {
   await page.goto(`/censo/${id}/actualizar`);
   await expect(renglon(page)).toBeVisible({ timeout: 20_000 });
   await esperarHidratacion(renglon(page));
+}
+
+/**
+ * La siguiente acción que lleve `con` se queda sin respuesta: con `llega`, el servidor sí la atiende.
+ */
+async function sinRespuesta(page: Page, con: string, llega: boolean) {
+  const esAccion = (q: Request) => q.method() === "POST" && !!q.headers()["next-action"];
+  let hecha = false;
+  await page.route("**/*", async (ruta) => {
+    const q = ruta.request();
+    if (hecha || !esAccion(q) || !q.postData()?.includes(con)) return ruta.fallback();
+    hecha = true;
+    if (llega) await ruta.fetch();
+    return ruta.abort("connectionreset");
+  });
+}
+
+/** Otra persona corrige el motivo desde su «Actualizar hoy». */
+async function otraCorrige(id: string, motivo: string, visto: string) {
+  const { error } = await otra.schema("app").rpc("fn_actualizacion_diaria", {
+    p_estancia: id,
+    p_valor: "sigue_igual",
+    p_motivo: motivo,
+    p_motivo_visto: visto,
+  } as never);
+  expect(error).toBeNull();
 }
 
 async function foto(page: Page, nombre: string) {
@@ -199,6 +225,80 @@ for (const t of TAMANOS) {
         { timeout: 20_000 },
       )
       .toBe("Medicina Interna: Ajuste de insulina");
+    await ctx.close();
+  });
+
+  test(`${t.ancho}: si se guardó sin que llegara la respuesta y se escribe otra cosa, no dice «Actualizado» en falso`, async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { ctx, page } = await entrar(browser, t);
+    const id = pacientes[`Repite${t.ancho}`];
+    await abrir(page, id);
+    await renglon(page).fill("primero");
+    await sinRespuesta(page, "primero", true);
+    await opcion(page, /^Sigue igual/).click();
+    await expect(page.getByText("No llegó la respuesta")).toBeVisible({ timeout: 20_000 });
+    expect(guardado(id)).toBe(`en_evolucion|${QUIEN}: primero`);
+    await renglon(page).fill("segundo");
+    await opcion(page, /^Sigue igual/).click();
+    await expect(page.getByText(/Lo que tocaste antes sí se guardó.*primero/)).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(renglon(page), "lo escrito no se pierde").toHaveValue("segundo");
+    await opcion(page, /^Sigue igual/).click();
+    await expect
+      .poll(() => guardado(id), { timeout: 20_000 })
+      .toBe(`en_evolucion|${QUIEN}: segundo`);
+    await ctx.close();
+  });
+
+  test(`${t.ancho}: tras una falla de red, lo que otra persona cambió se avisa y no se pisa`, async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { ctx, page } = await entrar(browser, t);
+    const id = pacientes[`SinRed${t.ancho}`];
+    await abrir(page, id);
+    await renglon(page).fill("lo mío");
+    await otraCorrige(id, "lo de otra persona", `${QUIEN}: ${MOTIVO}`);
+    await sinRespuesta(page, "lo mío", false);
+    await opcion(page, /^Sigue igual/).click();
+    await expect(page.getByText("No llegó la respuesta")).toBeVisible({ timeout: 20_000 });
+    // Tiempo para que la pantalla se ponga al día sola, si lo hace.
+    await page.waitForTimeout(1500);
+    await opcion(page, /^Sigue igual/).click();
+    await expect(page.getByText(/cambió mientras lo veías.*lo de otra persona/)).toBeVisible({
+      timeout: 20_000,
+    });
+    expect(guardado(id)).toBe(`en_evolucion|${QUIEN}: lo de otra persona`);
+    // Ya lo vio: si insiste, entra lo suyo.
+    await opcion(page, /^Sigue igual/).click();
+    await expect
+      .poll(() => guardado(id), { timeout: 20_000 })
+      .toBe(`en_evolucion|${QUIEN}: lo mío`);
+    await ctx.close();
+  });
+
+  test(`${t.ancho}: «Deshacer» no pierde lo que otra persona corrigió después, y lo dice`, async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const { ctx, page } = await entrar(browser, t);
+    const id = pacientes[`Deshace${t.ancho}`];
+    await abrir(page, id);
+    await opcion(page, /^Ya puede irse/).click();
+    await expect
+      .poll(() => guardado(id), { timeout: 20_000 })
+      .toBe("listo_para_alta|Ya puede irse (actualización diaria)");
+    await expect(page.getByRole("button", { name: "Deshacer" }).first()).toBeVisible();
+    await otraCorrige(id, "lo de otra persona", "Ya puede irse (actualización diaria)");
+    await page.getByRole("button", { name: "Deshacer" }).first().click();
+    await expect(page.getByText(/No se deshizo.*lo de otra persona/)).toBeVisible({
+      timeout: 20_000,
+    });
+    await foto(page, `deshacer-${t.ancho}`);
+    expect(guardado(id)).toBe("listo_para_alta|lo de otra persona");
     await ctx.close();
   });
 }

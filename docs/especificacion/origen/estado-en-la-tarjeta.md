@@ -56,7 +56,11 @@ Prueba: `e2e/corregir-motivo.spec.ts` y `supabase/tests/1442_corregir_motivo.sql
   hay renglón.
 - [Aceptada] Lo que escribió la persona se lee y se guarda tal cual: ya no se cambia la inicial
   («pH bajo», «TEP»), tampoco en la frase del manejo conjunto.
-- [Claude] Si después de corregirlo otra persona lo cambia, «Deshacer» no pisa el de ella.
+- [Claude] Si después alguien corrigió el motivo, «Deshacer» no deshace nada: lo dice, con el motivo de
+  ahora. También cuando lo que se deshace es «Ya puede irse» o «Empeoró».
+- [Claude] Sin respuesta, se repite el mismo guardado. Si ya había quedado y ahora se manda otra cosa, no
+  dice «Actualizado»: avisa qué motivo hay y el siguiente toque ya es otro guardado. Lo mismo si lo
+  guardado ya no está. Lo que la persona vio solo cambia cuando un aviso le enseñó el motivo de ahora.
 
 ## No se habló
 

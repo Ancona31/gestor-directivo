@@ -21,6 +21,10 @@ import {
   rutaPasaASuCargo,
   textoEgresoCambioServicio,
   type EstadoVisible,
+  escribirMotivo,
+  motivoQueSeManda,
+  motivoTrasAviso,
+  type MotivoEscrito,
   type MotivoPorCorregir,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
@@ -49,6 +53,7 @@ import {
   deshacerEnCondicionesAccion,
   yaEnCondicionesAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
+import type { Choque } from "@/lib/dominio/guardado";
 import { YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
 import type { CamaApartada } from "./camas-apartadas";
 import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
@@ -571,22 +576,22 @@ export function EmbudoActualizar({
   const borrador = useBorradorSalida(p, "actualizar", "Actualizar hoy");
   const router = useRouter();
   const [nota, setNota] = useState("");
-  // El motivo que se está corrigiendo, con el que se veía al empezar (`visto`): si otra persona lo
-  // cambia mientras tanto, la base avisa. Null: nadie ha tocado el renglón.
-  const [motivo, setMotivo] = useState<{ texto: string; visto: string | null } | null>(null);
-  const corregido =
-    p.motivo && motivo && motivo.texto.trim() !== p.motivo.texto.trim()
-      ? { texto: motivo.texto, visto: motivo.visto ?? p.motivo.visto }
-      : null;
-  // No se guardó: con los datos frescos ya se ve el motivo de ahora, y lo escrito sigue ahí.
-  const ponerAlDia = () => {
-    if (!corregido) return;
-    router.refresh();
-    setMotivo((m) => m && { ...m, visto: null });
-  };
+  // El motivo que se está corrigiendo, con el que se veía al empezar: si otra persona lo cambia
+  // mientras tanto, la base avisa. Null: nadie ha tocado el renglón.
+  const [motivo, setMotivo] = useState<MotivoEscrito | null>(null);
+  const renglonMotivo = p.motivo ?? motivo?.renglon ?? null;
+  const corregido = motivoQueSeManda(motivo, p.motivo);
   const clave = useRef(nuevaClave());
+  // La base ya dijo cómo está ahora: lo que se toque después es otro guardado, con eso como lo visto.
+  // Sin respuesta no se sabe si quedó: se repite el mismo, con su clave y lo que se vio.
+  const trasAviso = (choque: Choque | undefined) => {
+    if (!choque) return;
+    clave.current = nuevaClave();
+    router.refresh();
+    setMotivo((m) => motivoTrasAviso(m, choque));
+  };
   // Con su renglón a la vista, la ayuda no lo repite.
-  const motivoEnAyuda = p.motivo ? null : p.estadoMotivo;
+  const motivoEnAyuda = renglonMotivo ? null : p.estadoMotivo;
   const pasos = useCallback(
     (a: Respuestas) =>
       pasosActualizar(
@@ -619,17 +624,14 @@ export function EmbudoActualizar({
           unaPregunta
           arribaDeOpciones={
             <>
-              {p.motivo ? (
+              {renglonMotivo ? (
                 <CampoEmbudo
-                  etiqueta={["Motivo", p.motivo.quien].filter(Boolean).join(" · ")}
+                  etiqueta={["Motivo", renglonMotivo.quien].filter(Boolean).join(" · ")}
                   etiquetaVisible
-                  valor={motivo?.texto ?? p.motivo.texto}
-                  alCambiar={(texto) => {
-                    const visto = p.motivo?.visto ?? null;
-                    setMotivo((m) => ({ texto, visto: m?.visto ?? visto }));
-                  }}
+                  valor={motivo?.texto ?? renglonMotivo.texto}
+                  alCambiar={(texto) => setMotivo((m) => escribirMotivo(m, texto, renglonMotivo))}
                   crece
-                  maxLength={p.motivo.tope}
+                  maxLength={renglonMotivo.tope}
                   nombreCampo="motivo-estado"
                   style={{ fontSize: 17 }}
                 />
@@ -661,7 +663,7 @@ export function EmbudoActualizar({
                 clave.current,
                 corregido,
               ).catch(noSabemos);
-              if (!r.ok) ponerAlDia();
+              if (!r.ok) trasAviso("choque" in r ? r.choque : undefined);
               if (r.ok)
                 listo({
                   titulo: "Ya está en condiciones",
@@ -698,7 +700,7 @@ export function EmbudoActualizar({
               sinCirugia,
               corregido,
             ).catch(noSabemos);
-            if (!r.ok) ponerAlDia();
+            if (!r.ok) trasAviso("choque" in r ? r.choque : undefined);
             if (r.ok)
               listo({
                 titulo: `Actualizado · ${ETIQUETA_VALOR_ACTUALIZACION[v]}`,

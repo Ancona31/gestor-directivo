@@ -6,9 +6,11 @@
 --  · Se corrige el porqué: «Por petición del médico de base» y los demás inicios se conservan. En manejo conjunto se
 --    corrige el motivo de la marca, no el servicio.
 --  · «Ya puede irse» y «Empeoró» escriben su motivo automático solo si la persona no lo corrigió.
---  · Si otra persona ya lo cambió: PT409 con la pista conflicto_version y lo que dice ahora (1307).
+--  · Si otra persona ya lo cambió: PT409, pista dato_cambio, con lo que dice ahora (1307, 1367).
+--  · La clave repetida contesta «ya estaba» solo si se manda lo mismo y sigue como quedó (1367). Si no, se avisa.
 --  · app.texto_manejo_conjunto ya no pasa a minúscula la inicial de lo escrito («TEP» quedaba «tEP»).
 --  · La actualización anota el motivo de antes y el nuevo; «Deshacer» regresa el de antes.
+--    Si después alguien corrigió el motivo, no deshace nada y dice cómo está ahora.
 --
 -- Varias unidades: cada función toma el servicio de la sesión y busca en él.
 
@@ -16,11 +18,84 @@ alter table public.pendiente_actualizaciones
   add column motivo_de text,
   add column motivo_antes text,
   add column motivo_despues text,
+  add column motivo_enviado text,
   add constraint pendiente_actualizaciones_motivo check (
     motivo_de is null and motivo_antes is null and motivo_despues is null
     or motivo_de in ('estado', 'conjunto') and motivo_antes is distinct from motivo_despues);
 comment on column public.pendiente_actualizaciones.motivo_de is
   'Qué motivo corrigió esta actualización (1442): el del estado o el del manejo conjunto. Vacío: ninguno.';
+
+comment on column public.pendiente_actualizaciones.motivo_enviado is
+  'El motivo como lo mandó la persona (1442), para reconocer la misma petición repetida. Vacío: no tocó el renglón.';
+
+-- El motivo que ve la persona: en manejo conjunto, con quién y por qué; si no, el del estado.
+create function app.motivo_a_la_vista(p_estancia uuid) returns text
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.servicio_id();
+  v text;
+begin
+  select case when mc.id is null then e.estado_motivo else mc.servicio_conjunto || ': ' || mc.motivo end into v
+    from public.estancias e
+    left join public.manejos_conjuntos mc
+      on mc.estancia_id = e.id and mc.servicio_id = v_servicio and mc.concluido_en is null
+   where e.id = p_estancia and e.servicio_id = v_servicio;
+  return v;
+end $$;
+
+-- El aviso de siempre: qué dice ahora, en el texto y en el detalle (la pantalla lo toma como lo visto).
+create function app.motivo_choque(p_estancia uuid, p_antes text, p_despues text) returns void
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v text := app.motivo_a_la_vista(p_estancia);
+begin
+  raise exception '% Ahora %. %', p_antes, coalesce('el motivo dice «' || v || '»', 'no tiene motivo'), p_despues
+    using errcode = 'PT409', hint = 'dato_cambio',
+          detail = jsonb_build_object('datos', jsonb_build_array(jsonb_build_object('dato', 'motivo', 'ahora', v)))::text;
+end $$;
+
+-- La actualización que ya se guardó con esa clave; vacía si no hay. Avisa si ahora se manda otra cosa o si lo que
+-- guardó ya no está. Con el paciente ya apartado.
+create function app.actualizacion_repetida(p_clave uuid, p_estancia uuid, p_valor public.valor_actualizacion, p_nota text,
+                                           p_origen text, p_motivo text, p_en_condiciones boolean)
+returns public.pendiente_actualizaciones
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.servicio_id();
+  a public.pendiente_actualizaciones;
+  e public.estancias;
+  v_motivo text;
+begin
+  select * into a from public.pendiente_actualizaciones u where u.clave_idempotencia = p_clave and u.servicio_id = v_servicio;
+  if a.id is null then
+    return a;
+  end if;
+  if (a.estancia_id, a.valor, a.texto, a.origen, a.motivo_enviado)
+       is distinct from (p_estancia, p_valor, p_nota, p_origen, trim(p_motivo))
+     or p_en_condiciones is distinct from exists (
+          select from public.pendientes h where h.estancia_id = a.estancia_id and h.servicio_id = v_servicio
+             and h.tipo = 'en_condiciones' and h.datos ->> 'por_actualizacion' = a.id::text) then
+    perform app.motivo_choque(p_estancia, 'Lo que tocaste antes sí se guardó y esto es distinto.', 'Revísalo antes de cambiarlo');
+  end if;
+  select * into e from public.estancias where id = p_estancia and servicio_id = v_servicio;
+  if a.motivo_de = 'conjunto' then
+    select mc.motivo into v_motivo from public.manejos_conjuntos mc
+     where mc.estancia_id = e.id and mc.servicio_id = v_servicio and mc.concluido_en is null;
+  else
+    v_motivo := e.estado_motivo;
+  end if;
+  if a.anulada_en is not null
+     or a.motivo_de is not null and v_motivo is distinct from a.motivo_despues
+     or a.valor = 'puede_irse' and e.estado not in ('listo_para_alta', 'alta_demorada')
+     or a.valor = 'empeoro' and e.estado in ('prealta', 'listo_para_alta', 'alta_demorada') then
+    perform app.motivo_choque(p_estancia, 'Este paciente cambió mientras lo veías.', 'Revísalo antes de cambiarlo');
+  end if;
+  return a;
+end $$;
+revoke all on function app.motivo_a_la_vista(uuid) from public, anon, authenticated, service_role;
+revoke all on function app.motivo_choque(uuid, text, text) from public, anon, authenticated, service_role;
+revoke all on function app.actualizacion_repetida(uuid, uuid, public.valor_actualizacion, text, text, text, boolean)
+  from public, anon, authenticated, service_role;
 
 -- El motivo de la marca se corrige; el servicio y lo demás siguen fijos.
 create or replace function app.manejo_conjunto_fijo() returns trigger
@@ -86,9 +161,8 @@ begin
     raise exception 'De un toque solo se marca «Sigue igual»' using errcode = '22023';
   end if;
   if p_clave_idempotencia is not null then
-    select * into a from public.pendiente_actualizaciones
-     where clave_idempotencia = p_clave_idempotencia and servicio_id = v_servicio;
-    if found then
+    a := app.actualizacion_repetida(p_clave_idempotencia, e.id, p_valor, v_nota, v_origen, p_motivo, false);
+    if a.id is not null then
       return jsonb_build_object('actualizacion', to_jsonb(a), 'estado', e.estado, 'repetida', true);
     end if;
   end if;
@@ -141,9 +215,7 @@ begin
     if v_despues is not distinct from v_antes then
       v_de := null;
     elsif p_motivo_visto is distinct from v_visto then
-      raise exception 'Este paciente cambió mientras lo veías. Ahora %. Revísalo antes de cambiarlo',
-        coalesce('el motivo dice «' || v_visto || '»', 'no tiene motivo')
-        using errcode = 'PT409', hint = 'conflicto_version';
+      perform app.motivo_choque(e.id, 'Este paciente cambió mientras lo veías.', 'Revísalo antes de cambiarlo');
     elsif v_despues is null and v_de = 'estado' then
       -- Borrado: las reglas de siempre (0422). Si la opción escribe su propio motivo, queda ese.
       if v_cambia_estado then
@@ -157,10 +229,10 @@ begin
   end if;
   insert into public.pendiente_actualizaciones
     (unidad_id, servicio_id, pendiente_id, estancia_id, fecha_bitacora, valor, texto, clave_idempotencia,
-     creado_por, origen, motivo_de, motivo_antes, motivo_despues)
+     creado_por, origen, motivo_de, motivo_antes, motivo_despues, motivo_enviado)
   values (e.unidad_id, e.servicio_id, p.id, e.id, v_hoy, p_valor, v_nota,
           p_clave_idempotencia, app.personal_actual(), v_origen, v_de, case when v_de is not null then v_antes end,
-          case when v_de is not null then v_despues end)
+          case when v_de is not null then v_despues end, v_texto)
   returning * into a;
   if v_de = 'conjunto' then
     update public.manejos_conjuntos set motivo = v_despues where id = m.id and servicio_id = v_servicio;
@@ -209,6 +281,9 @@ declare
   v_actual public.estancia_estados;
   v_previo public.estancia_estados;
   m public.manejos_conjuntos;
+  -- El estado de ahora lo puso esta actualización.
+  v_puso_estado boolean;
+  v_dejo text;
 begin
   select u.estancia_id into v_estancia from public.pendiente_actualizaciones u
    where u.id = p_actualizacion and u.servicio_id = v_servicio;
@@ -230,30 +305,45 @@ begin
   if a.fecha_bitacora <> v_hoy or a.creado_en < now() - interval '10 minutes' then
     raise exception 'Ya pasó el tiempo para deshacerla' using errcode = 'P0001';
   end if;
+  select * into v_actual from public.estancia_estados
+   where estancia_id = e.id and servicio_id = v_servicio and hasta is null
+   order by secuencia desc limit 1;
+  select * into v_previo from public.estancia_estados
+   where estancia_id = e.id and servicio_id = v_servicio and secuencia < v_actual.secuencia
+   order by secuencia desc limit 1;
+  -- Mismos casos en que fn_actualizacion_diaria lo cambia.
+  v_puso_estado := coalesce(v_actual.desde = a.creado_en
+    and (a.valor = 'empeoro' and v_previo.estado in ('prealta', 'listo_para_alta', 'alta_demorada')
+         or a.valor = 'puede_irse' and v_previo.estado not in ('listo_para_alta', 'alta_demorada')), false);
+  select * into m from public.manejos_conjuntos
+   where estancia_id = e.id and servicio_id = v_servicio and concluido_en is null for update;
+  v_dejo := case when a.motivo_de = 'estado' then a.motivo_despues
+                 when a.valor = 'puede_irse' then 'Ya puede irse (actualización diaria)'
+                 else 'Empeoró (actualización diaria)' end;
+  -- Si después alguien corrigió el motivo, deshacer lo perdería: no se deshace nada y se dice. Corregir solo el motivo
+  -- no abre renglón en el historial de estados; por eso se compara con lo que esta actualización dejó.
+  if (v_puso_estado or a.motivo_de = 'estado' and v_actual.desde < a.creado_en) and e.estado_motivo is distinct from v_dejo
+     or m.id is not null and a.motivo_de = 'conjunto' and m.motivo is distinct from a.motivo_despues
+     or m.id is not null and v_puso_estado and exists (
+          select from public.pendiente_actualizaciones u
+           where u.estancia_id = e.id and u.servicio_id = v_servicio and u.secuencia > a.secuencia
+             and u.motivo_de = 'conjunto' and u.anulada_en is null) then
+    perform app.motivo_choque(e.id, 'No se deshizo: después se corrigió el motivo.', 'Si hace falta, actualízalo otra vez');
+  end if;
   update public.pendiente_actualizaciones
      set anulada_en = now(), anulada_por = app.personal_actual()
    where id = a.id and servicio_id = v_servicio
   returning * into a;
   -- 0422: si esa actualización cambió el estado («Ya puede irse», «Empeoró») y sigue así, vuelve
   -- al que tenía (con su motivo).
-  if a.valor in ('puede_irse', 'empeoro') then
-    select * into v_actual from public.estancia_estados
-     where estancia_id = e.id and servicio_id = v_servicio and hasta is null
-     order by secuencia desc limit 1;
-    if v_actual.desde = a.creado_en then
-      select * into v_previo from public.estancia_estados
-       where estancia_id = e.id and servicio_id = v_servicio and secuencia < v_actual.secuencia
-       order by secuencia desc limit 1;
-      if v_previo.id is not null then
-        update public.estancias
-           set estado = v_previo.estado, estado_manual = v_previo.manual, estado_motivo = v_previo.motivo
-         where id = e.id and servicio_id = v_servicio
-        returning * into e;
-      end if;
-    end if;
+  if v_puso_estado then
+    update public.estancias
+       set estado = v_previo.estado, estado_manual = v_previo.manual, estado_motivo = v_previo.motivo
+     where id = e.id and servicio_id = v_servicio
+    returning * into e;
   end if;
-  -- El motivo que corrigió ese toque (1442) regresa al de antes. Si después alguien lo volvió a cambiar, se queda el
-  -- suyo. Donde cambió el estado, ya regresó con él.
+  -- El motivo que corrigió ese toque (1442) regresa al de antes. Donde cambió el estado, ya regresó con él. Si después
+  -- cambió el estado o terminó el manejo conjunto, se queda como está.
   if a.motivo_de = 'conjunto' then
     update public.manejos_conjuntos set motivo = a.motivo_antes
      where estancia_id = e.id and servicio_id = v_servicio and concluido_en is null
@@ -279,6 +369,7 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 declare
   v_servicio uuid := app.exigir_captura();
   e public.estancias;
+  v_nota text := left(coalesce(nullif(trim(p_nota), ''), 'Ya está en condiciones de revalorar'), 1000);
   r jsonb;
   v_act uuid;
   n integer;
@@ -291,8 +382,7 @@ begin
   end if;
   e := app.censo_tomar_estancia(e.id);
   if p_clave is not null then
-    select u.id into v_act from public.pendiente_actualizaciones u
-     where u.servicio_id = v_servicio and u.clave_idempotencia = p_clave;
+    v_act := (app.actualizacion_repetida(p_clave, e.id, 'mejoro', v_nota, 'embudo', p_motivo, true)).id;
     if v_act is not null then
       return jsonb_build_object('actualizacion_id', v_act, 'cerrados', 0, 'repetida', true);
     end if;
@@ -304,8 +394,7 @@ begin
                     and h.estado = 'abierto') then
     raise exception 'No hay nada que esperar del paciente' using errcode = 'P0001';
   end if;
-  r := app.fn_actualizacion_diaria(e.id, 'mejoro',
-                                   coalesce(nullif(trim(p_nota), ''), 'Ya está en condiciones de revalorar'), p_clave,
+  r := app.fn_actualizacion_diaria(e.id, 'mejoro', v_nota, p_clave,
                                    p_motivo => p_motivo, p_motivo_visto => p_motivo_visto);
   v_act := (r #>> '{actualizacion,id}')::uuid;
   update public.pendientes h

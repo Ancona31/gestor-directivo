@@ -1137,6 +1137,9 @@ begin
     ('app.estado_vigente(public.estado_estancia, timestamptz, timestamptz, numeric, timestamptz)', '{authenticated,service_role}'),
     -- Nadie: las llaman funciones security definer o solo el dueño.
     ('app.fecha_bitacora(timestamptz)', '{}'),
+    ('app.motivo_a_la_vista(uuid)', '{}'),
+    ('app.motivo_choque(uuid, text, text)', '{}'),
+    ('app.actualizacion_repetida(uuid, uuid, public.valor_actualizacion, text, text, text, boolean)', '{}'),
     ('app.plantillas_mensaje()', '{}'),
     ('app.renderizar_mensaje(text, jsonb)', '{}'),
     ('app.valor_variable_valido(text, jsonb)', '{}'),

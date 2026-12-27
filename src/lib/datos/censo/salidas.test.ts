@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { altaDemoradaCaso, deshacerEgresoCaso, egresarCaso } from "./salidas";
+import { actualizarHoyCaso, altaDemoradaCaso, deshacerEgresoCaso, egresarCaso } from "./salidas";
 
 const ESTANCIA = "11111111-1111-4111-8111-111111111111";
 const CLAVE = "22222222-2222-4222-8222-222222222222";
 
-type Respuesta = { data: unknown; error: { code: string; message: string; hint?: string } | null };
+type Respuesta = {
+  data: unknown;
+  error: { code: string; message: string; hint?: string; details?: string } | null;
+};
 
 /** Cliente falso: anota cada función de la base que se llama y responde lo que se le diga. */
 function clienteFalso(
@@ -234,5 +237,39 @@ describe("«Deshacer» un egreso (1376)", () => {
     });
     expect(nada.respuesta.ok).toBe(false);
     expect(f.llamadas).toHaveLength(1);
+  });
+});
+
+describe("Actualizar hoy: el motivo corregido", () => {
+  const MOTIVO = { texto: "lo mío", visto: null };
+  const mandar = (f: ReturnType<typeof clienteFalso>) =>
+    actualizarHoyCaso(f.cliente, ESTANCIA, "sigue_igual", "", CLAVE, null, MOTIVO);
+
+  it("si otra persona lo cambió, la respuesta trae lo que dice ahora", async () => {
+    const f = clienteFalso({
+      fn_actualizacion_diaria: {
+        data: null,
+        error: {
+          code: "PT409",
+          message: "Este paciente cambió mientras lo veías.",
+          hint: "dato_cambio",
+          details: JSON.stringify({ datos: [{ dato: "motivo", ahora: "lo de otra" }] }),
+        },
+      },
+    });
+    const r = await mandar(f);
+    expect(f.llamadas[0].args).toMatchObject({ p_motivo: "lo mío" });
+    expect(r.respuesta).toMatchObject({
+      ok: false,
+      codigo: "regla",
+      choque: { tipo: "cambio", datos: [{ dato: "motivo", ahora: "lo de otra" }] },
+    });
+  });
+
+  it("si la base no contestó, no trae aviso: no se sabe qué hay", async () => {
+    const f = clienteFalso({
+      fn_actualizacion_diaria: { data: null, error: { code: "PGRST000", message: "sin conexión" } },
+    });
+    expect((await mandar(f)).respuesta).not.toHaveProperty("choque");
   });
 });

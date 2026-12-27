@@ -7,6 +7,7 @@
  * lo que alguien escribió nunca se parte ni se pierde. Puro, sin red.
  */
 import { ETIQUETA_ESTADO } from "./etiquetas";
+import type { Choque } from "@/lib/dominio/guardado";
 import { motivoManejoConjunto, type ManejoConjunto } from "./conjunto";
 
 /** Los inicios que escribe la app antes de los dos puntos. */
@@ -44,13 +45,16 @@ export interface MotivoPorCorregir {
   tope: number;
 }
 
-/** Lo que manda la app al corregirlo: el texto nuevo («» si se borró) y el que se veía. */
-export type MotivoCorregido = Pick<MotivoPorCorregir, "texto" | "visto">;
+/** Lo que manda la app al corregirlo: el texto nuevo («» si se borró) y el que se veía (null: no había). */
+export interface MotivoCorregido {
+  texto: string;
+  visto: string | null;
+}
 
 /** Lo que llega del navegador, si tiene la forma; el largo y lo demás los decide la base. */
 export function motivoCorregido(v: unknown): MotivoCorregido | undefined {
   const m = v as Partial<MotivoCorregido> | null | undefined;
-  return typeof m?.texto === "string" && typeof m.visto === "string"
+  return typeof m?.texto === "string" && (typeof m.visto === "string" || m.visto === null)
     ? { texto: m.texto.trim(), visto: m.visto }
     : undefined;
 }
@@ -78,6 +82,44 @@ export function motivoPorCorregir(p: {
   const m = INICIOS.exec(visto);
   const texto = m ? m[2] : visto;
   return { quien: m?.[1] ?? null, texto, visto, tope: 300 - (visto.length - texto.length) };
+}
+
+/** Lo que la persona lleva escrito en el renglón, con lo que vio al empezar. */
+export interface MotivoEscrito extends MotivoCorregido {
+  /** El renglón como estaba al empezar: sigue a la vista aunque el motivo se quite mientras tanto. */
+  renglon: MotivoPorCorregir;
+  /** Un aviso ya le enseñó el motivo de ahora: lo escrito se manda siempre. */
+  avisado?: boolean;
+}
+
+export const escribirMotivo = (
+  antes: MotivoEscrito | null,
+  texto: string,
+  renglon: MotivoPorCorregir,
+): MotivoEscrito => (antes ? { ...antes, texto } : { texto, visto: renglon.visto, renglon });
+
+/** Lo que se manda; null si el renglón quedó como estaba y así sigue. */
+export function motivoQueSeManda(
+  m: MotivoEscrito | null,
+  ahora: MotivoPorCorregir | null | undefined,
+): MotivoCorregido | null {
+  if (!m) return null;
+  const t = m.texto.trim();
+  const igual = t === m.renglon.texto.trim() && t === (ahora ?? m.renglon).texto.trim();
+  return igual && !m.avisado ? null : { texto: m.texto, visto: m.visto };
+}
+
+/**
+ * Tras no guardarse. Lo visto cambia solo si el aviso enseñó el motivo de ahora, y pasa a ser ese. Con cualquier otra
+ * falla (sin red, la sesión) sigue siendo lo que vio: si otra persona ya lo cambió, la base avisa.
+ */
+export function motivoTrasAviso(
+  m: MotivoEscrito | null,
+  choque: Choque | null | undefined,
+): MotivoEscrito | null {
+  const d = choque?.tipo === "cambio" && choque.datos.find((x) => x.dato === "motivo");
+  if (!m || !d) return m;
+  return { ...m, visto: typeof d.ahora === "string" ? d.ahora : null, avisado: true };
 }
 
 /**

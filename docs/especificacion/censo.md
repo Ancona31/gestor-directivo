@@ -68,7 +68,7 @@ Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para 
 
 **El estado a la vista** (Ángel, 26-dic): en la tarjeta del paciente, su chip de color, quién y debajo el motivo completo, nunca con «…». El mismo orden en «Sin actualizar hoy» del Resumen de piso y en la franja «Sigue» del pase. Una pieza (`componentes/censo/EstadoConMotivo.tsx`) y una regla que separa quién y motivo (`dominio/censo/motivo-del-estado.ts`); un inicio desconocido va entero. En «Sin actualizar hoy» cada paciente abre también «Actualizar hoy», el mismo flujo de la ficha; ahí el motivo sale escrito y se puede corregir (1442). Origen: `origen/estado-en-la-tarjeta.md`.
 
-Reversa natural: «Actualizar hoy» sigue para quien ya puede irse; «Empeoró» lo regresa a en evolución. Deshacer una actualización (10 min) devuelve el estado que tenía.
+Reversa natural: «Actualizar hoy» sigue para quien ya puede irse; «Empeoró» lo regresa a en evolución. Deshacer una actualización (10 min) devuelve el estado que tenía. Si después alguien corrigió el motivo, no se deshace y se dice (1442).
 
 **Candado de alta** (0421): con el protocolo prequirúrgico abierto y sin cirugía realizada, ningún camino entra a listo para alta, prealta o alta demorada sin elegir por qué se va sin operarse: «Manejo conservador (no se opera)», «Alta voluntaria» o «Traslado a otra unidad». Al elegir, los pendientes del protocolo se cierran como «ya no aplica» con ese motivo (quién y cuándo; se puede deshacer); alta voluntaria y traslado siguen al embudo de egreso con ese tipo. La base lo exige (disparador), no solo la pantalla. «Alta voluntaria» también está directa en «Más» de la ficha.
 

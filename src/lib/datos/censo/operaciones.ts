@@ -777,7 +777,7 @@ export async function yaEnCondiciones(
       p_nota: nota,
       p_clave: clave,
       p_motivo: motivo?.texto,
-      p_motivo_visto: motivo?.visto,
+      p_motivo_visto: motivo?.visto ?? undefined,
     }),
   )) as Record<string, unknown> | null;
   return {
@@ -1178,7 +1178,7 @@ export async function registrarActualizacionDiaria(
       p_clave_idempotencia: opciones.clave,
       p_origen: opciones.origen,
       p_motivo: opciones.motivo?.texto,
-      p_motivo_visto: opciones.motivo?.visto,
+      p_motivo_visto: opciones.motivo?.visto ?? undefined,
     }),
   )) as unknown as {
     actualizacion: ActualizacionDiaria;

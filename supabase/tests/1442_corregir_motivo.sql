@@ -7,13 +7,13 @@ create function pg_temp.k(n text) returns uuid language sql immutable as $$ sele
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 create function pg_temp.falla(q text) returns jsonb language plpgsql as $$
-declare s text; h text; m text;
+declare s text; h text; m text; d text;
 begin
   execute q;
   return '{}';
 exception when others then
-  get stacked diagnostics s = returned_sqlstate, h = pg_exception_hint, m = message_text;
-  return jsonb_build_object('codigo', s, 'pista', h, 'mensaje', m);
+  get stacked diagnostics s = returned_sqlstate, h = pg_exception_hint, m = message_text, d = pg_exception_detail;
+  return jsonb_build_object('codigo', s, 'pista', h, 'mensaje', m, 'detalle', d);
 end $$;
 
 -- ua: Ortopedia (Ana y Beto) y Cirugía (Dora). ub: Ortopedia (Carla).
@@ -48,12 +48,21 @@ begin
 end $$;
 create temp table e (n text primary key, id uuid);
 create function pg_temp.e(p text) returns uuid language sql as $$ select id from e where n = p $$;
+-- El estado es de antes: aquí todo pasa en la misma transacción, con la misma hora.
+create function pg_temp.antes(p text) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.estancia_estados set desde = desde - interval '1 hour', hasta = hasta - interval '1 hour' where estancia_id = pg_temp.e(p);
+  update public.estancias set estado_desde = estado_desde - interval '1 hour' where id = pg_temp.e(p);
+  set local session_replication_role = origin;
+end $$;
 create function pg_temp.ingresa(p text, i int, motivo text) returns void language plpgsql as $$
 begin
   insert into e select p, (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente Ficticio ' || p, 'urgencias',
     p_nss => '94420000' || to_char(i, 'FM00'), p_agregado => '1M2000OR', p_diagnostico_cie10 => 'T14.2',
     p_diagnostico_texto => 'Fractura de prueba', p_requiere_protocolo => false) ->> 'estancia_id')::uuid;
   perform app.fn_cambiar_estado(pg_temp.e(p), 'en_evolucion', motivo);
+  perform pg_temp.antes(p);
 end $$;
 create function pg_temp.motivo(p text) returns text language sql as
   $$ select estado_motivo from public.estancias where id = pg_temp.e(p) $$;
@@ -125,17 +134,19 @@ begin
   r := pg_temp.niega('base', 'sigue_igual', repeat('a', 290), largo);
   assert r ->> 'codigo' = '22023' and pg_temp.motivo('base') = largo, r::text;
 
+  perform pg_temp.antes('base');
   -- Beto lo cambia antes: a Ana se le avisa cómo quedó, y nada suyo se guarda.
   perform pg_temp.soy('beto');
   otro := pg_temp.hoy('base', 'sigue_igual', 'lo cambió Beto', largo);
   perform pg_temp.soy('ana');
   r := pg_temp.niega('base', 'mejoro', 'lo de Ana', largo);
-  assert r ->> 'codigo' = 'PT409' and r ->> 'pista' = 'conflicto_version' and r ->> 'mensaje' like '%lo cambió Beto%', r::text;
+  assert r ->> 'codigo' = 'PT409' and r ->> 'pista' = 'dato_cambio' and r ->> 'mensaje' like '%lo cambió Beto%', r::text;
   assert (select count(*) = 1 from public.pendiente_actualizaciones where estancia_id = pg_temp.e('base') and anulada_en is null), 'nada a medias';
-  -- Ana ya lo vio y lo cambia; Beto deshace lo suyo: el de Ana se queda.
+  -- Ana ya lo vio y lo cambia; Beto quiere deshacer lo suyo: el de Ana se queda y a Beto se le dice.
   perform pg_temp.hoy('base', 'mejoro', 'lo de Ana', 'Por petición del médico de base: lo cambió Beto');
   perform pg_temp.soy('beto');
-  perform app.fn_anular_actualizacion(otro);
+  r := pg_temp.falla(format('select app.fn_anular_actualizacion(%L)', otro));
+  assert r ->> 'codigo' = 'PT409' and r ->> 'mensaje' like 'No se deshizo%lo de Ana%', r::text;
   assert pg_temp.motivo('base') = 'Por petición del médico de base: lo de Ana', pg_temp.motivo('base');
 end $$;
 
@@ -175,12 +186,77 @@ begin
     ->> 'codigo' = 'P0001';
 end $$;
 
+-- La misma clave (se perdió la respuesta y se vuelve a tocar): «ya estaba» solo si se manda lo mismo y sigue como quedó.
+do $$
+declare
+  v uuid;
+  r jsonb;
+  c uuid := pg_temp.k('clave-repite');
+  otro text;
+begin
+  perform pg_temp.soy('ana');
+  perform pg_temp.ingresa('repite', 5, 'Manejo médico');
+  v := pg_temp.hoy('repite', 'sigue_igual', 'primero', 'Manejo médico', c);
+  assert pg_temp.hoy('repite', 'sigue_igual', 'primero', 'Manejo médico', c) = v, 'lo mismo: ya estaba';
+  foreach otro in array array[
+    $q$select pg_temp.hoy('repite', 'sigue_igual', 'segundo', 'Manejo médico', %L)$q$,
+    $q$select pg_temp.hoy('repite', 'sigue_igual', null, null, %L)$q$,
+    $q$select pg_temp.hoy('repite', 'mejoro', 'primero', 'Manejo médico', %L)$q$,
+    $q$select app.fn_actualizacion_diaria(pg_temp.e('repite'), 'sigue_igual', 'afebril', %L, 'embudo', 'primero', 'Manejo médico')$q$,
+    $q$select app.fn_actualizacion_diaria(pg_temp.e('igual'), 'sigue_igual', null, %L, 'embudo', 'primero', 'Manejo médico')$q$] loop
+    r := pg_temp.falla(format(otro, c));
+    assert r ->> 'codigo' = 'PT409' and r ->> 'pista' = 'dato_cambio' and r ->> 'mensaje' like 'Lo que tocaste antes sí se guardó%', otro || r::text;
+  end loop;
+  r := pg_temp.falla(format($q$select pg_temp.hoy('repite', 'sigue_igual', 'segundo', 'Manejo médico', %L)$q$, c));
+  assert (r ->> 'detalle')::jsonb = '{"datos": [{"dato": "motivo", "ahora": "primero"}]}', r::text;
+  assert pg_temp.motivo('repite') = 'primero', 'nada a medias';
+  -- Con lo que el aviso enseñó y otra clave, entra.
+  perform pg_temp.hoy('repite', 'sigue_igual', 'segundo', 'primero', pg_temp.k('clave-otra'));
+  assert pg_temp.motivo('repite') = 'segundo', pg_temp.motivo('repite');
+  -- Lo mismo, pero lo suyo ya no está: se dice.
+  r := pg_temp.falla(format($q$select pg_temp.hoy('repite', 'sigue_igual', 'primero', 'Manejo médico', %L)$q$, c));
+  assert r ->> 'codigo' = 'PT409' and r ->> 'mensaje' like 'Este paciente cambió%segundo%', r::text;
+  -- También si se deshizo.
+  v := pg_temp.hoy('repite', 'mejoro', null, null, pg_temp.k('clave-anulada'));
+  perform app.fn_anular_actualizacion(v);
+  r := pg_temp.falla(format($q$select pg_temp.hoy('repite', 'mejoro', null, null, %L)$q$, pg_temp.k('clave-anulada')));
+  assert r ->> 'codigo' = 'PT409', r::text;
+end $$;
+
+-- «Deshacer» no pierde el motivo que otra persona corrigió después.
+do $$
+declare
+  v uuid;
+  r jsonb;
+begin
+  perform pg_temp.soy('ana');
+  perform pg_temp.ingresa('deshace', 6, 'Manejo médico');
+  v := pg_temp.hoy('deshace', 'puede_irse');
+  perform pg_temp.soy('beto');
+  perform pg_temp.hoy('deshace', 'sigue_igual', 'lo de Beto', 'Ya puede irse (actualización diaria)');
+  perform pg_temp.soy('ana');
+  r := pg_temp.falla(format('select app.fn_anular_actualizacion(%L)', v));
+  assert r ->> 'codigo' = 'PT409' and r ->> 'mensaje' like 'No se deshizo%lo de Beto%', r::text;
+  assert (select estado = 'listo_para_alta' and estado_motivo = 'lo de Beto' from public.estancias where id = pg_temp.e('deshace')), pg_temp.motivo('deshace');
+  assert (select anulada_en is null from public.pendiente_actualizaciones where id = v), 'nada a medias';
+  -- En manejo conjunto, el motivo de la marca.
+  perform pg_temp.ingresa('deshace2', 7, 'Manejo médico');
+  perform app.fn_manejo_conjunto(pg_temp.e('deshace2'), 'Medicina Interna', 'Descontrol de azúcar');
+  v := pg_temp.hoy('deshace2', 'puede_irse');
+  perform pg_temp.soy('beto');
+  perform pg_temp.hoy('deshace2', 'sigue_igual', 'lo de Beto', 'Medicina Interna: Descontrol de azúcar');
+  perform pg_temp.soy('ana');
+  r := pg_temp.falla(format('select app.fn_anular_actualizacion(%L)', v));
+  assert r ->> 'codigo' = 'PT409' and r ->> 'mensaje' like 'No se deshizo%Medicina Interna: lo de Beto%', r::text;
+  assert pg_temp.marca('deshace2') = 'Medicina Interna: lo de Beto', pg_temp.marca('deshace2');
+end $$;
+
 -- La vecina (el otro servicio del hospital y el otro hospital) no lo ve ni lo toca, con la misma clave o sin ella.
 do $$
 declare
   n text;
   antes text := pg_temp.motivo('base');
-  a uuid := (select id from public.pendiente_actualizaciones where estancia_id = pg_temp.e('base') and anulada_en is null);
+  a uuid := (select id from public.pendiente_actualizaciones where estancia_id = pg_temp.e('base') order by secuencia desc limit 1);
 begin
   foreach n in array array['dora', 'carla'] loop
     perform pg_temp.soy(n);
@@ -228,6 +304,13 @@ begin
     assert r ->> 'cerrados' = '1' and r ->> 'repetida' = 'false' and pg_temp.fase('v-' || q) = 'revalorar', q || ': ' || r::text;
     assert pg_temp.motivo('v-' || q) = 'Manejo médico', pg_temp.motivo('v-' || q);
     assert app.fn_ya_en_condiciones(pg_temp.e('v-' || q), null, pg_temp.k('condiciones')) ->> 'actualizacion_id' = r ->> 'actualizacion_id', 'repetida: ' || q;
+    -- Con la misma clave, otro motivo, otra nota u otra opción no contestan «ya estaba».
+    assert pg_temp.falla(format('select app.fn_ya_en_condiciones(%L, null, %L, ''otro'', ''Manejo médico'')', pg_temp.e('v-' || q), pg_temp.k('condiciones')))
+      ->> 'codigo' = 'PT409', 'otro motivo: ' || q;
+    assert pg_temp.falla(format('select app.fn_ya_en_condiciones(%L, ''afebril'', %L)', pg_temp.e('v-' || q), pg_temp.k('condiciones')))
+      ->> 'codigo' = 'PT409', 'otra nota: ' || q;
+    assert pg_temp.falla(format('select app.fn_actualizacion_diaria(%L, ''mejoro'', ''Ya está en condiciones de revalorar'', %L)',
+      pg_temp.e('v-' || q), pg_temp.k('condiciones'))) ->> 'codigo' = 'PT409', 'otra opción: ' || q;
     assert pg_temp.falla(format('select app.fn_ya_en_condiciones(%L)', pg_temp.e('v-' || q))) ->> 'codigo' = 'P0001', 'ya no espera: ' || q;
     hechas := hechas || q;
     foreach otra in array quienes loop

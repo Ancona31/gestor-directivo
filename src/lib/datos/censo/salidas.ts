@@ -11,6 +11,7 @@
  */
 import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import type { Choque } from "@/lib/dominio/guardado";
 import {
   LUGARES_ESPERA,
   motivoCorregido,
@@ -88,7 +89,12 @@ import { sesionDeCaptura, type SesionDeCaptura } from "./sesion";
 
 export type { CodigoFalla };
 /** El resultado común (src/lib/datos/errores.ts) con el código grueso del piso. */
-export type RespuestaSalida<T = undefined> = Resultado<T, CodigoFalla>;
+export type RespuestaSalida<T = undefined> = Resultado<
+  T,
+  CodigoFalla,
+  /** Otra persona cambió antes el dato: qué hay ahora. */
+  { choque?: Choque }
+>;
 
 /**
  * Lo que devuelve un caso de uso: la respuesta tal cual va al navegador y si hay que pedir datos
@@ -135,7 +141,11 @@ export async function ejecutarSalida<T>(
       const codigo = codigoFalla(e);
       if (codigo === "sesion") return sinRefresco("sesion", SIN_SESION);
       if (codigo === "regla") {
-        return { respuesta: { ok: false, codigo: "regla", error: e.message }, refrescar: true };
+        const choque = e.choque ? { choque: e.choque } : {};
+        return {
+          respuesta: { ok: false, codigo: "regla", error: e.message, ...choque },
+          refrescar: true,
+        };
       }
       return sinRefresco(codigo, e.message);
     }
