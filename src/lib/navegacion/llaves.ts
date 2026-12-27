@@ -27,6 +27,8 @@ export const LLAVES = [
   { llave: "gd_sin_terminar", en: "sesion", de: "persona", escrito: true },
   // La colegiada ya abrió su mesa en esta visita.
   { llave: "colegiada:mesa-abierta", en: "sesion", de: "persona" },
+  // La entrada del paciente, sin cuenta: su sesión firmada, sin su nombre. Se va al cerrar la pestaña.
+  { llave: "argus:atencion", en: "sesion", de: "persona" },
   // El aviso «Reprogramar» de un paciente que ya cerró, con su motivo.
   { llave: "argus:reprogramar-cerrada:*", en: "local", de: "persona" },
 

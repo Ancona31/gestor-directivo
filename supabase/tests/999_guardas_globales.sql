@@ -485,6 +485,22 @@ begin
     ('app.fn_mensaje_de_turnos(text, jsonb, uuid)', '{authenticated}'),
     ('app.fn_enlace_de_la_tele(text, uuid, bytea, integer, uuid)', '{authenticated}'),
     ('app.tele_de_turnos(bytea, text)', '{service_role}'),
+    -- 1439: la entrada del paciente.
+    ('app.atencion_caso_atendido()', '{}'),
+    ('app.atencion_enlace_de(bytea)', '{}'),
+    ('app.atencion_persona_de(bytea, uuid)', '{}'),
+    ('app.atencion_cabe(text, integer, interval)', '{}'),
+    ('app.atencion_turno_para(public.turnos, uuid, public.motivo_turno)', '{}'),
+    ('app.atencion_caso_json(public.atencion_casos)', '{}'),
+    ('app.atencion_canal(bytea, text)', '{service_role}'),
+    ('app.atencion_canal_de_la_tele(bytea, integer, uuid, bytea)', '{service_role}'),
+    ('app.atencion_entrar(bytea, text, text, text, text)', '{service_role}'),
+    ('app.atencion_inicio(bytea, uuid)', '{service_role}'),
+    ('app.atencion_contacto(bytea, uuid, text, text)', '{service_role}'),
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '{service_role}'),
+    ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
+    ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
+    ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
     -- Archivos (0018)
     ('app.bucket_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.mimes_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
@@ -1564,6 +1580,22 @@ begin
     ('app.fn_autorizar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     -- 1422 · Acceso: autorizar a un residente con su grado, su guardia y su periodo.
     ('app.fn_autorizar_residente(uuid, text, uuid, date, date, jsonb)', '{authenticated}'),
+    -- 1434 · Acceso: el fin de la rotación y reactivarla.
+    ('app.cierre_de_rotacion(uuid)', '{}'),
+    ('app.cierre_de_periodo(uuid, date)', '{}'),
+    ('app.sin_empezar(uuid)', '{}'),
+    ('app.dentro_de_su_rotacion(uuid)', '{}'),
+    ('app.mi_primer_dia()', '{authenticated}'),
+    ('app.sigue_en_rotacion(uuid)', '{authenticated,service_role}'),
+    ('app.rotaciones_del_servicio()', '{authenticated}'),
+    ('app.rotacion_como_esta(residentes)', '{}'),
+    ('app.fn_reactivar_rotacion(uuid, date, date, uuid, jsonb, uuid)', '{authenticated}'),
+    -- 1436 · Acceso: el cambio de guardia desde las 07:00 siguientes.
+    ('app.fn_cambiar_guardia(uuid, uuid, jsonb, uuid, date)', '{authenticated}'),
+    -- 1437 · Acceso: el periodo completo de la rotación, desde la ficha.
+    ('app.suple_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.fn_cambiar_periodo(uuid, boolean, date, date, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_reactivacion(uuid, jsonb, uuid)', '{authenticated}'),
     ('app.fn_rechazar_solicitudes(uuid[], jsonb)', '{authenticated}'),
     ('app.mantener_registro_servicio(uuid)', '{}'),
     -- 1101 · Acceso: registro con enlace, la colegiada.
@@ -2279,6 +2311,7 @@ begin
     ('app.agenda_evento_sin_dia(eventos_servicio,date,jsonb)', '{}'),
     ('app.agenda_exigir_datos(jsonb,text[],boolean)', '{}'),
     ('app.agenda_guardia(uuid,date,jsonb,boolean)', '{}'),
+    ('app.agenda_entraron_despues(uuid,date,jsonb)', '{}'),
     ('app.agenda_poner_suplente_guardia(personal,date,uuid,jsonb,boolean)', '{}'),
     ('app.agenda_revisar_quitar(text,uuid,jsonb,jsonb,jsonb)', '{}'),
     ('app.agenda_soltar_suplentes(personal,date,date)', '{}'),

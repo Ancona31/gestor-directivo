@@ -47,6 +47,17 @@ const nextConfig: NextConfig = {
         destination: "/configuracion/personas/equipos",
         permanent: false,
       },
+      // Pedido 120: las guardias de los residentes viven en Personas y acceso › Residentes.
+      {
+        source: "/jefatura/guardias",
+        destination: "/configuracion/personas/residentes/guardias",
+        permanent: false,
+      },
+      {
+        source: "/configuracion/piso/guardias/residentes",
+        destination: "/configuracion/personas/residentes/guardias",
+        permanent: false,
+      },
       // Material de osteosíntesis vive en Configuración › Material.
       {
         source: "/jefatura/material/:seccion(proveedores|claves|sistemas)",
