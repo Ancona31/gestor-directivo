@@ -1,5 +1,5 @@
 -- El egreso y el «Deshacer» de verdad de Piso (1376), copiados tal cual con otro nombre y con la llamada a las piezas de
--- Quirófano (1485) donde irá: al final de cada uno, cuando el egreso o el regreso ya quedó guardado. No toca las de Piso.
+-- Quirófano (1424) donde irá: al final de cada uno, cuando el egreso o el regreso ya quedó guardado. No toca las de Piso.
 do $x$
 declare
   f record;

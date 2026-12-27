@@ -604,7 +604,7 @@ export interface AvisosAcceso {
   solicitudes: SolicitudBandeja[];
   /** Avisos que no son de acceso (alta de un paciente): en el tablero, nunca en Accesos. */
   otros: AvisoAcceso[];
-  /** Cirugías que quitó un egreso, y en qué quedaron si se deshizo (1485): también del tablero. */
+  /** Cirugías que quitó un egreso, y en qué quedaron si se deshizo (1424): también del tablero. */
   cirugias: AvisoAcceso[];
   /** Suspendidas de consulta externa que ya tienen sus estudios (1416): «Pide tu decisión». */
   completas: AvisoAcceso[];

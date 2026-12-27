@@ -1,4 +1,4 @@
--- 1485 · Egresar a un paciente con cirugía programada (maqueta aprobada por Ángel; docs/especificacion/quirofano.md).
+-- 1424 · Egresar a un paciente con cirugía programada (maqueta aprobada por Ángel; docs/especificacion/quirofano.md).
 -- «Está bien que cuente esa como suspendida, pero el espacio del quirófano se tiene que liberar para poder usarlo otra vez.»
 --
 -- Tres piezas internas que llama la función de egreso de Piso dentro de su mismo guardado (todo o nada):
@@ -127,35 +127,35 @@ begin
     -- 1. El internamiento primero (cirugia_para_cerrar: cerrar y suspender).
     ('app.cirugia_para_cerrar(uuid, uuid)', $a$begin
   select * into c$a$, $d$begin
-  perform app.apartar_internamiento(app.unidad_id(), 'cirugia', p_cirugia);  -- 1485
+  perform app.apartar_internamiento(app.unidad_id(), 'cirugia', p_cirugia);  -- 1424
   select * into c$d$),
     ('app.ms_tomar(jsonb, uuid, integer)', $a$begin
   select * into p$a$, $d$begin
-  perform app.apartar_internamiento((c ->> 'unidad')::uuid, 'programacion', p_programacion);  -- 1485
+  perform app.apartar_internamiento((c ->> 'unidad')::uuid, 'programacion', p_programacion);  -- 1424
   select * into p$d$),
     ('app.mesa_tomar(jsonb, uuid, integer)', $a$begin
   select * into p$a$, $d$begin
-  perform app.apartar_internamiento((c ->> 'unidad')::uuid, 'programacion', p_programacion);  -- 1485
+  perform app.apartar_internamiento((c ->> 'unidad')::uuid, 'programacion', p_programacion);  -- 1424
   select * into p$d$),
     ('app.fn_ms_programar(text, uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, jsonb, text, boolean, boolean, jsonb, uuid)',
      $a$  perform app.mesa_bloquear_turno(p_sala, p_fecha);$a$,
-     $d$  perform app.apartar_internamiento(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);  -- 1485
+     $d$  perform app.apartar_internamiento(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid);  -- 1424
   perform app.mesa_bloquear_turno(p_sala, p_fecha);$d$),
     ('app.fn_mesa_autorizar(uuid, boolean, text)', $a$  select * into s from public.colegiada_solicitudes_cambio x$a$,
-     $d$  perform app.apartar_internamiento(v_unidad, 'programacion', (  -- 1485
+     $d$  perform app.apartar_internamiento(v_unidad, 'programacion', (  -- 1424
     select x.programacion_id from public.colegiada_solicitudes_cambio x where x.id = p_solicitud and x.unidad_id = v_unidad
        and x.servicio_id = any (app.servicios_del_hospital(v_unidad))));
   select * into s from public.colegiada_solicitudes_cambio x$d$),
     ('app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)', $a$  select * into c from public.cirugias x$a$,
-     $d$  perform app.apartar_internamiento(app.unidad_id(), 'cirugia', p_cirugia);  -- 1485
+     $d$  perform app.apartar_internamiento(app.unidad_id(), 'cirugia', p_cirugia);  -- 1424
   select * into c from public.cirugias x$d$),
     ('app.fn_ms_reprogramar(uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, boolean, boolean)',
-     $a$  select * into x from public.cirugias y$a$, $d$  perform app.apartar_internamiento(v_unidad, 'cirugia', p_cirugia);  -- 1485
+     $a$  select * into x from public.cirugias y$a$, $d$  perform app.apartar_internamiento(v_unidad, 'cirugia', p_cirugia);  -- 1424
   select * into x from public.cirugias y$d$),
     -- 2. La suspendida de quien ya egresó no espera reprogramarse.
     ('app.cola_suspendidas()', $a$and s.resuelta_en is null and s.anulada_en is null and c.estado = 'suspendida'$a$,
      $d$and s.resuelta_en is null and s.anulada_en is null and c.estado = 'suspendida'
-       and coalesce(s.egreso_estancia_id, s.salida_estancia_id) is null  -- 1485$d$),
+       and coalesce(s.egreso_estancia_id, s.salida_estancia_id) is null  -- 1424$d$),
     ('app.tablero_servicio(date, date)', $a$'reprogramable', x.tipo = 'suspendida' and x.resuelta_en is null$a$,
      $d$'reprogramable', x.tipo = 'suspendida' and x.resuelta_en is null
                                                   and coalesce(x.egreso_estancia_id, x.salida_estancia_id) is null$d$),
@@ -181,7 +181,7 @@ begin
      $d$'en', s.registrada_en, 'tipo', s.tipo, 'texto', app.causa_con_grupo(s.causa)
                        || case when s.salida_estancia_id is not null then '. Dejó de esperar fecha: el paciente egresó' else '' end,$d$),
     ('app.mis_solicitudes()', $a$cx.estado, se.enviada_el,$a$,
-     $d$case when cx.estado = 'suspendida' and exists (  -- 1485
+     $d$case when cx.estado = 'suspendida' and exists (  -- 1424
                        select from public.cirugia_suspensiones s
                         where s.cirugia_id = cx.id and s.servicio_id = v_servicio and s.anulada_en is null and s.resuelta_en is null
                           and coalesce(s.egreso_estancia_id, s.salida_estancia_id) is not null)
@@ -195,7 +195,7 @@ begin
            when cx.estado = 'cancelada' then$d$),
     ('app.solicitudes_servicio_cierres(boolean)', $a$cx.servicio_id = v_servicio and cx.unidad_id = v_unidad
    where$a$, $d$cx.servicio_id = v_servicio and cx.unidad_id = v_unidad
-    -- 1485: su paciente ya egresó (una abierta por cirugía: cirugia_suspensiones_abierta).
+    -- 1424: su paciente ya egresó (una abierta por cirugía: cirugia_suspensiones_abierta).
     left join public.cirugia_suspensiones eg
       on eg.cirugia_id = cx.id and eg.servicio_id = v_servicio and eg.unidad_id = v_unidad and coalesce(eg.egreso_estancia_id, eg.salida_estancia_id) is not null
      and eg.anulada_en is null and eg.resuelta_en is null and cx.estado = 'suspendida'
@@ -209,7 +209,7 @@ begin
      $d$  if tg_op = 'UPDATE' and old.liberada_en is not null and new.liberada_en is null
      and (new.sala_id, new.fecha, new.inicio, new.fin) is not distinct from (old.sala_id, old.fecha, old.inicio, old.fin)
      and not exists (select from public.publicaciones_dia d where d.servicio_id = new.servicio_id and d.fecha = new.fecha
-                       and d.publicada_en > old.liberada_en) then  -- 1485
+                       and d.publicada_en > old.liberada_en) then  -- 1424
     return new;
   end if;
   if exists (select from public.publicaciones_dia d$d$),
@@ -219,7 +219,7 @@ begin
                               app.oficial_al_dia(e.unidad_id, l.fecha, l.contenido -> 'filas', null))$d$),
     ('app.programacion_enlace_huella(uuid, uuid, date[], date)', $a$order by l.fecha), '')$a$,
      $d$order by l.fecha), '')
-         -- 1485: la página abierta se relee cuando un egreso quita o regresa una.
+         -- 1424: la página abierta se relee cuando un egreso quita o regresa una.
          || coalesce((select ':' || md5(string_agg(s.id::text, ',' order by s.id)) from public.cirugia_suspensiones s
                         join public.programaciones_quirofano p
                           on p.id = s.programacion_id and p.servicio_id = s.servicio_id and p.unidad_id = s.unidad_id
@@ -230,7 +230,7 @@ begin
   loop
     def := pg_get_functiondef(x.f::regprocedure);
     if (length(def) - length(replace(def, x.antes, ''))) / length(x.antes) <> 1 then
-      raise exception '% cambió: revisa 1485', x.f;
+      raise exception '% cambió: revisa 1424', x.f;
     end if;
     execute replace(def, x.antes, x.despues);
   end loop;
@@ -245,13 +245,13 @@ declare
   def text;
 begin
   if cardinality(f) <> 1 then
-    raise exception 'app.fn_pedir_material: se esperaba una y hay %; revisa 1485', cardinality(f);
+    raise exception 'app.fn_pedir_material: se esperaba una y hay %; revisa 1424', cardinality(f);
   end if;
   def := pg_get_functiondef(f[1]);
   if (length(def) - length(replace(def, antes, ''))) / length(antes) <> 1 then
-    raise exception 'app.fn_pedir_material cambió: ya no aparta la cirugía como antes; revisa 1485';
+    raise exception 'app.fn_pedir_material cambió: ya no aparta la cirugía como antes; revisa 1424';
   end if;
-  execute replace(def, antes, E'  perform app.apartar_internamiento(v_unidad, ''cirugia'', p_cirugia);  -- 1485\n' || antes);
+  execute replace(def, antes, E'  perform app.apartar_internamiento(v_unidad, ''cirugia'', p_cirugia);  -- 1424\n' || antes);
 end $$;
 
 -- ── Lo común de las tres piezas ──────────────────────────────────────────────────────────────────

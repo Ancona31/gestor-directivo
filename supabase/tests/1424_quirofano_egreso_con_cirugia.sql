@@ -1,4 +1,4 @@
--- 1485 · Egresar a un paciente con cirugía programada, y deshacerlo. Dos hospitales y, en A, dos servicios: Ana (jefa) y Beto
+-- 1424 · Egresar a un paciente con cirugía programada, y deshacerlo. Dos hospitales y, en A, dos servicios: Ana (jefa) y Beto
 -- (suplente) de Ortopedia, Rosa (residente, sin jefatura), Dani (jefe de Cirugía) y Carla (jefa del hospital B). Piso todavía no
 -- llama estas piezas: pg_temp.egresa y pg_temp.deshace hacen su guardado (egreso_en y la pieza, juntos). Todo ficticio.
 --  1. Permisos y forma. 2. Leer. 3. Cada motivo. 4. Quitar y que otra persona programe ahí: nunca se quita a la otra.
