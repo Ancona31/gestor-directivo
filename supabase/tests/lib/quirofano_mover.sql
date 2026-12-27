@@ -1,4 +1,4 @@
--- Para las pruebas de mover sin pisarse (1451 y 1452); después de lib/quirofano_dos_personas.sql. En A, un segundo servicio
+-- Para las pruebas de mover sin pisarse (1452 y 1453); después de lib/quirofano_dos_personas.sql. En A, un segundo servicio
 -- de Argus, Cirugía General, con su jefe, Dani. pg_temp.v: lo que la pantalla sabe de una programación. Todo ficticio.
 insert into public.servicios (id, unidad_id, nombre, clave) values (pg_temp.k('sc'), pg_temp.k('ua'), 'Cirugía', 'qx-dos-c');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values (pg_temp.k('sc'), pg_temp.k('ua'));

@@ -1,4 +1,4 @@
--- 1452 · Apartar, mover, regresar a la cola, tiempo, subir y adelantar en la mesa sin pisarse, con dos hospitales y dos
+-- 1453 · Apartar, mover, regresar a la cola, tiempo, subir y adelantar en la mesa sin pisarse, con dos hospitales y dos
 -- servicios (lib/quirofano_mover.sql): Ana y Beto (Ortopedia) y Dora moderan; Dani es jefe de Cirugía General, sin moderar.
 -- Se compara el lugar, no la versión; lo de hoy se dice antes; quien modera sin ser jefe se compara igual; apagado, como antes.
 begin;

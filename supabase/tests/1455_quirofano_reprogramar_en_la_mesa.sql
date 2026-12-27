@@ -1,4 +1,4 @@
--- 1454 · «Reprogramar» desde la mesa de la colegiada, con dos hospitales y dos servicios (lib/quirofano_mover.sql): Ana
+-- 1455 · «Reprogramar» desde la mesa de la colegiada, con dos hospitales y dos servicios (lib/quirofano_mover.sql): Ana
 -- (Ortopedia) modera y es jefa; Dani es jefe de Cirugía General, sin moderar; Carla, la vecina. La cola de la mesa trae las
 -- suspendidas de la misma lista; de otro servicio, solo las subidas y sin la causa; apartarla la reprograma y deshacer la
 -- regresa a suspendida; quitarla de ese lugar, también, sin contar como otra suspensión ni avisar; si algo la detiene se dice
