@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lugarLibre, seEnciman, zonaDeToque, type Caja } from "./acomodo";
+import { fueraDelCentro, lugarLibre, seEnciman, zonaDeToque, type Caja } from "./acomodo";
 
 const caja = (left: number, top: number, ancho: number, alto: number): Caja => ({
   left,
@@ -53,6 +53,37 @@ describe("dónde va la burbuja de alergias", () => {
     expect([z.right - z.left, z.bottom - z.top]).toEqual([44, 44]);
     // Del otro lado, igual.
     expect(zonaDeToque(caja(176, 104, 18, 18), baja, [], 44, true).right).toBeLessThan(200);
+  });
+
+  it("también con la burbuja a media tarjeta, en cualquier punto del renglón", () => {
+    for (const alto of [44, 58, 74])
+      for (let x = 104; x <= 278; x += 0.5) {
+        const tarjeta = caja(100, 100, 200, alto);
+        for (const b of [caja(x, 103, 18, 18), caja(x, 97 + alto - 18, 18, 18)]) {
+          const z = zonaDeToque(b, tarjeta, [], 44, true);
+          const tapa =
+            z.left < 201 && 199 < z.right && z.top < 101 + alto / 2 && 99 + alto / 2 < z.bottom;
+          expect(tapa, `${alto} ${x}`).toBe(false);
+          expect(
+            z.left <= b.left && z.right >= b.right && z.top <= b.top && z.bottom >= b.bottom,
+          ).toBe(true);
+          expect(z.right - z.left).toBeGreaterThanOrEqual(44);
+        }
+      }
+  });
+
+  it("a media tarjeta se recorre a donde su zona de 44 cabe entera sin tapar el centro", () => {
+    const t = caja(100, 100, 200, 58);
+    const m = { ancho: 18, alto: 18 };
+    const p = fueraDelCentro({ left: 190, top: 104 }, m, t, [], 44);
+    expect(p).toEqual({ left: 204, top: 104 });
+    expect(zonaDeToque(caja(p.left, p.top, 18, 18), t, [], 44, true)).toEqual(
+      caja(204, 100, 44, 44),
+    );
+    // Sin lugar, o lejos del centro, se queda.
+    const texto = [caja(215, 104, 60, 18)];
+    expect(fueraDelCentro({ left: 190, top: 104 }, m, t, texto, 44).left).toBe(190);
+    expect(fueraDelCentro({ left: 120, top: 104 }, m, t, [], 44).left).toBe(120);
   });
 
   it("la zona de toque mide 44, dentro de su tarjeta y sin llegar al otro botón", () => {

@@ -97,6 +97,30 @@ export function lugarLibre(
   return preferido;
 }
 
+/** Aire entre la zona de toque y el centro de la tarjeta. */
+const aireDelCentro = (lado: number) => lado / 11;
+
+/**
+ * Si la burbuja cae justo a media tarjeta, su zona de toque taparía el centro, donde se toca para abrir la
+ * cirugía: se recorre lo mínimo a la derecha, en su mismo renglón, si ahí hay lugar.
+ */
+export function fueraDelCentro(
+  sitio: Punto,
+  medida: Medida,
+  caja: Caja,
+  ocupados: readonly Caja[],
+  lado: number,
+): Punto {
+  const mx = (caja.left + caja.right) / 2;
+  const aire = aireDelCentro(lado);
+  const aMedias = sitio.left < mx + aire && sitio.left + medida.ancho > mx - aire;
+  const alta = caja.bottom - caja.top >= 2 * lado;
+  if (!aMedias || alta || mx + aire + lado > caja.right) return sitio;
+  const otro = { left: mx + aire, top: sitio.top };
+  const c = cajaDe(otro, medida);
+  return ocupados.some((o) => seEnciman(c, o)) ? sitio : otro;
+}
+
 /**
  * La zona de toque: `lado` × `lado` alrededor de la burbuja, recorrida para no salirse de su tarjeta ni
  * taparle nada a otro botón.
@@ -127,15 +151,26 @@ export function zonaDeToque(
     return [inicio, inicio + lado];
   };
   let [left, right] = en(cx, limite.left, limite.right);
-  const [top, bottom] = en(cy, limite.top, limite.bottom);
+  let [top, bottom] = en(cy, limite.top, limite.bottom);
   const mx = (caja.left + caja.right) / 2;
   const my = (caja.top + caja.bottom) / 2;
-  if (centroLibre && left < mx && mx < right && top < my && my < bottom) {
-    const aire = lado / 11;
+  const aire = aireDelCentro(lado);
+  // El navegador redondea la orilla al píxel: rozar el centro también es taparlo.
+  const roce = aire / 4;
+  if (
+    centroLibre &&
+    left < mx + roce &&
+    mx - roce < right &&
+    top < my + roce &&
+    my - roce < bottom
+  ) {
     if (burbuja.left >= mx + aire && mx + aire + lado <= limite.right)
       [left, right] = [mx + aire, mx + aire + lado];
     else if (burbuja.right <= mx - aire && mx - aire - lado >= limite.left)
       [left, right] = [mx - aire - lado, mx - aire];
+    // A media tarjeta y sin lugar a los lados, se acorta. Abrir la cirugía va primero.
+    else if (burbuja.bottom <= my) bottom = Math.max(burbuja.bottom, my - aire);
+    else if (burbuja.top >= my) top = Math.min(burbuja.top, my + aire);
   }
   // Asomada, la burbuja misma también se toca.
   return {
