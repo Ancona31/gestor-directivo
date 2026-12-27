@@ -1,4 +1,4 @@
--- Agenda del servicio: «Deshacer» una ausencia o un evento (PR 3 del pedido 117). Número provisional.
+-- Agenda del servicio: «Deshacer» una ausencia o un evento (PR 3 del pedido 117).
 -- Quitar una ausencia suelta a los suplentes de guardia que ya no hacen falta. Ahora contesta qué había (la persona,
 -- los datos y esos suplentes) para que «Deshacer» lo regrese completo con app.fn_guardar_ausencia.
 

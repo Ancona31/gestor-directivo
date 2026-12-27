@@ -7,11 +7,13 @@ import { useReloj } from "@/componentes/RelojDelHospital";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import {
   CAPAS_CALENDARIO,
+  fechaValida,
   moverFecha,
   periodoDeVista,
   tituloPeriodo,
   TODAS_LAS_CAPAS,
   VISTAS_CALENDARIO,
+  vistaValida,
   type Calendario,
   type CapaCalendario,
   type Capas,
@@ -51,13 +53,24 @@ export function CalendarioServicio({
   const router = useRouter();
   const { hoy } = useReloj();
   const minuto = useMinutoDe(hoy);
-  const [vista, setVista] = useState(vistaInicial);
-  const [fecha, setFecha] = useState(fechaInicial);
+  const { poner, consulta } = useDireccionPropia();
+  const suVista = vistaValida(consulta.get("vista")) ?? vistaInicial;
+  const suFecha = fechaValida(consulta.get("fecha")) ?? fechaInicial;
+  const [vista, setVista] = useState(suVista);
+  const [fecha, setFecha] = useState(suFecha);
   const [capas, setCapas] = useState<Capas>(TODAS_LAS_CAPAS);
   const [elegido, setElegido] = useState<Elegido | null>(null);
   const ancla = useRef<HTMLElement | null>(null);
   const [leyendo, iniciar] = useTransition();
-  const { poner } = useDireccionPropia();
+  // Se ve lo que dice la dirección, también al volver con «atrás»: lo que leyó el servidor puede ser de otro
+  // día. Mientras se lee, manda lo último que se tocó.
+  const direccion = consulta.toString();
+  const [pedida, setPedida] = useState(direccion);
+  if (pedida !== direccion && !leyendo) {
+    setPedida(direccion);
+    setVista(suVista);
+    setFecha(suFecha);
+  }
   // Al hidratar no se sabe: se pintan las dos y el estilo enseña la que toca.
   const ancho = useConsultaMedia("(min-width: 768px)");
 
