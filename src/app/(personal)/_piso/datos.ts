@@ -43,6 +43,8 @@ export const capturaDeLaPeticion = cache(async () => {
 });
 
 export interface Quien {
+  /** Id interno (personal): con él la barra recuerda qué módulos dejó cerrados en este aparato. */
+  id: string;
   nombre: string;
   /** "Jefe de servicio", "Residente R2", "Médico de base". */
   rol: string;
@@ -70,6 +72,7 @@ export const leerQuien = cache(async (): Promise<Quien> => {
     .catch(() => null);
   if (captura.tipo === "jefe") {
     return {
+      id: captura.jefe.id,
       nombre: captura.jefe.nombre,
       rol: ROL.jefe,
       esJefe: true,
@@ -87,6 +90,7 @@ export const leerQuien = cache(async (): Promise<Quien> => {
     foto,
   ]);
   return {
+    id: captura.personalId!,
     foto: url,
     nombre: data?.nombre_completo ?? "Personal del servicio",
     rol: data

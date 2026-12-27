@@ -14,6 +14,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { Aviso, Boton } from "@/componentes/ui";
 import { IndicadorActividad } from "@/componentes/ui/Boton";
 import { alCambiarEnviosEnCamino, hayEnviosEnCamino } from "@/lib/navegacion/acciones";
+import { alCambiarLaRed, sinRed } from "@/lib/navegacion/sin-red";
 import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import { useActualizando } from "./actualizando";
 import { AntecedenteSinRenglon, useAntecedentesSinRenglon } from "./AntecedenteSinGuardar";
@@ -68,7 +69,9 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
   const enviando = useSyncExternalStore(alCambiarEnviosEnCamino, hayEnviosEnCamino, () => false);
   const tarda = useTras(GUARDANDO_TRAS_MS, enviando && !suyo);
   const seDice = useYaSeDice(tarda);
-  const actualizando = useTras(ACTUALIZANDO_TRAS_MS, useActualizando());
+  // Sin red ya lo dice la cápsula «Sin conexión» (AvisoSinRed.tsx).
+  const cortada = useSyncExternalStore(alCambiarLaRed, sinRed, () => false);
+  const actualizando = useTras(ACTUALIZANDO_TRAS_MS, useActualizando() && !cortada);
   const fallidos = useEnCamino().filter((x) => x.estado === "no-guardado" && !x.enHoja);
   const porGuardar = useAntecedentesSinRenglon();
   const [sinTerminar, setSinTerminar] = useState(false);

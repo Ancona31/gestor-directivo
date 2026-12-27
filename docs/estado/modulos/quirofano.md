@@ -37,7 +37,7 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
 ## Archivos y tablas que son suyos
 - **Pantallas** (`src/app`): `(personal)/{quirofano,colegiada,configuracion/quirofano}`, `(publico)/{programacion,dia,q}`, `api/quirofano`. Componentes: `src/componentes/quirofano`.
 - **Lógica** (`src/lib`): `{dominio,datos,servidor}/quirofano`, `datos/colegiada`, `servidor/privilegiado/{enlace-colegiada,enlace-del-dia,logos-colegiada,foto-acta}.ts`, `en-vivo/filtro-quirofano.ts`, `pdf/plantillas/quirofano`.
-- **Tablas** (confirmar con Base): `cirugias` (compartida con Piso), `cirugias_otros_servicios`, `cirugia_*`, `solicitudes_externa`, `programaciones_quirofano`, `programacion_cambios`, `cola_orden`, `publicaciones_dia`, `impresos_quirofano`, `quirofano_*`, `salas`, `sala_*`, `servicios_hospital`, `festivos`, `cat_cie9`, `colegiada_*`, `mesa_*`, `privado.oficial_enlaces`. `colegiada_miembros` y `moderadores_colegiada` nacen en Acceso.
+- **Tablas** (confirmar con Base): `cirugias` (compartida con Piso), `cirugias_otros_servicios`, `cirugia_*`, `solicitudes_externa`, `programaciones_quirofano`, `programacion_cambios`, `cola_orden`, `publicaciones_dia`, `impresos_quirofano`, `quirofano_*`, `salas`, `sala_*`, `servicios_hospital`, `festivos`, `cat_cie9`, `colegiada_*`, `mesa_*`, `privado.oficial_enlaces` (los de un día, ya no nacen) y `privado.programacion_enlaces`. `colegiada_miembros` y `moderadores_colegiada` nacen en Acceso.
 - **Tareas:** `colegiada_al_dia` (cada minuto) y `quirofano_sin_cierre` (cada 15). **Última migración:** 1334, de Quirófano. El número siguiente lo da el Project Manager al unir.
 - **Pruebas:** SQL desde la 850 y `concurrencia_*.sh`; e2e `quirofano-*`, `mesa-*`, `mi-servicio-*`.
 

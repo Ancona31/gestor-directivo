@@ -1,7 +1,14 @@
 "use client";
 
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { clases, Icono, Popover, useNavegar, type NombreIcono } from "@/componentes/ui";
+import {
+  clases,
+  Icono,
+  Popover,
+  useMarcoCubierto,
+  useNavegar,
+  type NombreIcono,
+} from "@/componentes/ui";
 import {
   BLOQUES,
   BLOQUES_PRONTO,
@@ -22,25 +29,25 @@ interface Opcion {
 }
 
 /**
- * Teléfono del jefe (como .blk-pill y .menu de navegacion-bloques.html): píldora de vidrio con el
- * bloque actual; al tocarla, un menú con Inicio, los bloques que existen, los que aún no (atenuados,
- * «pronto», sin navegar; decisión 29 del 2 dic) y Configuración. Las
- * pestañas de abajo cambian según el bloque. Teclado: flechas, Inicio/Fin y Escape.
+ * Teléfono: la píldora de módulos, con el ícono de dónde estás. Al tocarla, un menú con Inicio, los
+ * bloques que existen, los que aún no (atenuados, «pronto», sin navegar; decisión 29 del 2 dic) y
+ * Configuración. Teclado: flechas, Inicio/Fin y Escape.
+ *
+ * Hay una sola, en el layout del personal: fija contra la ventana, del mismo tamaño y en el mismo
+ * lugar en todas las pantallas (centrada a 30 px de la franja del sistema, como «‹ volver»), y fuera
+ * de lo que se anima al navegar. Solo ícono: así cabe igual junto a Día · Semana · Mes en 320 px; el
+ * nombre de la pantalla ya lo dice su título. Las pantallas le dejan `HuecoDePildora`.
  */
 export function PildoraBloque({
   activo,
-  compacta = false,
-  siglas,
   personal = false,
 }: {
   activo: string;
-  /** Solo el icono (y las siglas): para las barras que ya dicen dónde estás. */
-  compacta?: boolean;
-  siglas?: string;
   /** Sin jefatura: solo Piso y Quirófano. */
   personal?: boolean;
 }) {
   const vista = vistaDeRuta(activo);
+  const cubierta = useMarcoCubierto();
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -115,25 +122,12 @@ export function PildoraBloque({
         aria-controls={abierto ? id : undefined}
         aria-label={`Bloque: ${nombreVista(vista)}. Cambiar de bloque`}
         onClick={() => (abierto ? cerrar() : setAbierto(true))}
-        className={
-          compacta
-            ? "inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-relleno pr-1.5 pl-2.5 text-[0.875rem] font-bold text-acento active:scale-95"
-            : "vidrio vidrio-pestanas boton-resorte texto-sobre-vidrio relative inline-flex h-[34px] max-w-full items-center gap-1.5 rounded-full pr-2.5 pl-3 text-[0.875rem] font-semibold text-texto after:absolute after:-inset-[5px] after:content-['']"
-        }
+        inert={cubierta}
+        style={{ viewTransitionName: "barra-modulos" }}
+        className="vidrio vidrio-pestanas boton-resorte texto-sobre-vidrio fixed top-[calc(var(--zona-superior)+0.75rem)] left-[max(1rem,env(safe-area-inset-left))] z-20 inline-flex h-9 w-[3.125rem] items-center justify-center gap-0.5 rounded-full text-texto after:absolute after:-inset-1 after:content-[''] md:hidden"
       >
-        <Icono
-          nombre={iconoVista(vista)}
-          tamano={compacta ? 20 : 16}
-          className={compacta ? undefined : "text-sistema-azul"}
-        />
-        {compacta ? (
-          siglas ? (
-            <span>{siglas}</span>
-          ) : null
-        ) : (
-          <span className="truncate">{nombreVista(vista)}</span>
-        )}
-        <Icono nombre="chevron-abajo" tamano={14} className="text-texto-secundario" />
+        <Icono nombre={iconoVista(vista)} tamano={18} className="text-sistema-azul" />
+        <Icono nombre="chevron-abajo" tamano={12} grosor={2.4} className="text-texto-secundario" />
       </button>
       <Popover
         abierto={abierto}

@@ -28,7 +28,7 @@ Comprobado leyendo el código de `develop` (a99701e); no se corrió la app ni su
 - **Sin aviso si se cae la red:** 8 llamadas (`AltaContrato.tsx` 2, `SubirExcel.tsx` 6), anotadas en `sin-errores-mudos.test.ts:213`.
 - La base sugiere la equivalente de una clave sin contrato (`equivalentes_contratadas`), pero ninguna pantalla la usa. Jefatura tampoco puede marcar «Sin existencia» a mano, ni ocultar una clave.
 - La ficha de la clave no enseña proveedor, precio ni sistemas que la llevan; la especificación (§5) lo pide.
-- **Sin probar [doc]:** teléfono físico, Safari, vale en papel, un Excel real en la app y un proveedor real con su PIN. Ninguna prueba e2e entra a `/configuracion/material`.
+- **Sin probar [doc]:** teléfono físico, Safari, vale en papel, un Excel real en la app y un proveedor real con su PIN. La pantalla del Excel la prueba `e2e/material-excel-pantalla.spec.ts`.
 - **Documentos atrasados:** `material-de-osteosintesis.md` dice «Falta Piso» y migraciones hasta 1290; `agregar-pendiente.md:68` no recoge «Confirmar que llegó» (1295).
 
 ## Hora fija (para Base, fase 2)
