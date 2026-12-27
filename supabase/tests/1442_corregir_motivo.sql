@@ -196,4 +196,46 @@ begin
   end loop;
   assert pg_temp.motivo('base') = antes, 'lo de Ana no cambió';
 end $$;
+
+-- «Ya está en condiciones de revalorar» en los dos hospitales y en el otro servicio, con la misma clave: cada quien cierra
+-- solo la espera de su paciente, sin motivo o con el motivo corregido, y se deshace igual.
+create temp table hilo (n text primary key, m uuid);
+create function pg_temp.espera(p text) returns boolean language sql as
+  $$ select count(*) = 1 from public.pendientes where estancia_id = pg_temp.e(p) and tipo = 'en_condiciones' and estado = 'abierto' $$;
+create function pg_temp.fase(p text) returns text language sql as
+  $$ select x ->> 'fase' from jsonb_array_elements(app.hilos_de_valoracion() -> 'nodos') x
+      where x ->> 'pendiente_id' = (select m::text from hilo where n = p) $$;
+do $$
+declare
+  quienes text[] := array['ana', 'dora', 'carla'];
+  q text;
+  otra text;
+  r jsonb;
+  hechas text[] := '{}';
+begin
+  foreach q in array quienes loop
+    perform pg_temp.soy(q);
+    perform pg_temp.ingresa('v-' || q, 30 + array_position(quienes, q), 'Manejo médico');
+    insert into hilo select 'v-' || q, (app.crear_pendiente_manual(pg_temp.e('v-' || q), 'vpo', null, '{}'::jsonb)).id;
+    perform app.fn_pendiente_solicitar((select m from hilo where n = 'v-' || q));
+    perform app.fn_valoracion_no_apta((select m from hilo where n = 'v-' || q), 'Descontrol de azúcar', 'revalora',
+      p_pedidos => '[{"que":"esperar"}]');
+    assert pg_temp.espera('v-' || q) and pg_temp.fase('v-' || q) = 'espera', q || ': ' || pg_temp.fase('v-' || q);
+  end loop;
+  foreach q in array quienes loop
+    perform pg_temp.soy(q);
+    r := app.fn_ya_en_condiciones(pg_temp.e('v-' || q), null, pg_temp.k('condiciones'));
+    assert r ->> 'cerrados' = '1' and r ->> 'repetida' = 'false' and pg_temp.fase('v-' || q) = 'revalorar', q || ': ' || r::text;
+    assert pg_temp.motivo('v-' || q) = 'Manejo médico', pg_temp.motivo('v-' || q);
+    assert app.fn_ya_en_condiciones(pg_temp.e('v-' || q), null, pg_temp.k('condiciones')) ->> 'actualizacion_id' = r ->> 'actualizacion_id', 'repetida: ' || q;
+    assert pg_temp.falla(format('select app.fn_ya_en_condiciones(%L)', pg_temp.e('v-' || q))) ->> 'codigo' = 'P0001', 'ya no espera: ' || q;
+    hechas := hechas || q;
+    foreach otra in array quienes loop
+      assert pg_temp.espera('v-' || otra) = (otra <> all (hechas)), q || ' movió lo de ' || otra;
+    end loop;
+    assert app.fn_deshacer_en_condiciones((r ->> 'actualizacion_id')::uuid) ->> 'reabiertos' = '1' and pg_temp.fase('v-' || q) = 'espera', q;
+    r := app.fn_ya_en_condiciones(pg_temp.e('v-' || q), p_motivo => 'Compensado ' || q, p_motivo_visto => 'Manejo médico');
+    assert r ->> 'cerrados' = '1' and pg_temp.fase('v-' || q) = 'revalorar' and pg_temp.motivo('v-' || q) = 'Compensado ' || q, q || ': ' || r::text;
+  end loop;
+end $$;
 rollback;

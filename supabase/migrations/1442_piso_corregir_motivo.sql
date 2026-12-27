@@ -298,8 +298,8 @@ begin
     end if;
   end if;
   if not exists (select from public.pendientes h
-                   join public.valoracion_pedidos d on d.hijo_id = h.id and d.retirado_en is null
-                   join public.pendientes m on m.id = d.madre_id and m.estado = 'abierto'
+                   join public.valoracion_pedidos d on d.hijo_id = h.id and d.servicio_id = v_servicio and d.retirado_en is null
+                   join public.pendientes m on m.id = d.madre_id and m.servicio_id = v_servicio and m.estado = 'abierto'
                   where h.estancia_id = e.id and h.servicio_id = v_servicio and h.tipo = 'en_condiciones'
                     and h.estado = 'abierto') then
     raise exception 'No hay nada que esperar del paciente' using errcode = 'P0001';
@@ -313,12 +313,13 @@ begin
          cierre_nota = 'Ya está en condiciones de revalorar',
          datos = h.datos || jsonb_build_object('por_actualizacion', v_act)
    where h.estancia_id = e.id and h.servicio_id = v_servicio and h.tipo = 'en_condiciones' and h.estado = 'abierto'
-     and exists (select from public.valoracion_pedidos d join public.pendientes m on m.id = d.madre_id
-                  where d.hijo_id = h.id and d.retirado_en is null and m.estado = 'abierto');
+     and exists (select from public.valoracion_pedidos d
+                   join public.pendientes m on m.id = d.madre_id and m.servicio_id = v_servicio
+                  where d.hijo_id = h.id and d.servicio_id = v_servicio and d.retirado_en is null and m.estado = 'abierto');
   get diagnostics n = row_count;
   perform app.recalcular_estado(e.id);
   for x in select m.id from public.pendientes m
-            where m.estancia_id = e.id and m.estado = 'abierto' and m.tipo in ('vpo', 'vpa') loop
+            where m.estancia_id = e.id and m.servicio_id = v_servicio and m.estado = 'abierto' and m.tipo in ('vpo', 'vpa') loop
     perform app.hilo_anotar_pelota(x);
   end loop;
   return jsonb_build_object('actualizacion_id', v_act, 'cerrados', n, 'repetida', false);
