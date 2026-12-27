@@ -441,6 +441,10 @@ begin
     -- 1406 · Completar con foto y su «Deshacer», juntos.
     ('app.fn_cerrar_con_fotos(uuid, uuid[], text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_con_fotos(uuid, uuid)', '{authenticated}'),
+    -- 1443 · «No se imprimió»: regresa una solicitud, por su id.
+    ('app.fn_no_se_imprimio(uuid, uuid)', '{authenticated}'),
+    ('app.quien_cambio_tras_pedir(public.pendientes, timestamp with time zone)', '{}'),
+    ('app.solicitud_json(uuid)', '{}'),
     ('app.pendiente_deshecho(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo_json(public.pendientes)', '{}'),

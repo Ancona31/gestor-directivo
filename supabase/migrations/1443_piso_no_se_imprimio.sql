@@ -1,0 +1,294 @@
+-- 1443 · Piso: «No se imprimió» y «Dejar pendiente» (pedido 97). Mandar a imprimir da por pedida la solicitud, y el navegador
+-- no dice si la persona canceló. Se regresa ESA impresión, por su id: nunca la más reciente del pendiente. La regresa quien
+-- la imprimió o el jefe, sin los 10 minutos de «Deshacer», mientras nada haya cambiado después; si algo cambió, se dice qué
+-- y quién y no se toca nada. Queda en el historial con su nombre. La misma hoja, con su folio, se vuelve a marcar con
+-- app.fn_marcar_solicitud_impresa: no nace otra.
+
+-- El historial de un pendiente lee también las que se regresaron; los índices de antes solo traen las vigentes.
+create index pendiente_solicitudes_pendiente on public.pendiente_solicitudes (pendiente_id, creado_en);
+
+-- Lo primero que alguien le puso al pendiente después de pedirlo. Lo de quien regresa no estorba, salvo sus resultados: si ya
+-- hay resultados, la solicitud sí salió. {por, que}, o vacío.
+create function app.quien_cambio_tras_pedir(p public.pendientes, p_desde timestamptz) returns jsonb
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select jsonb_build_object('por', app.persona_breve(z.por, p.servicio_id), 'que', z.que)
+    from (
+      select l.capturado_por as por, l.creado_en as en, 'ya capturó resultados de esa solicitud' as que, true as siempre
+        from jsonb_each(case when jsonb_typeof(p.datos -> 'capturados') = 'object' then p.datos -> 'capturados' else '{}' end) k
+        join public.laboratorios l on l.id = (k.value ->> 'laboratorio_id')::uuid and l.servicio_id = p.servicio_id
+       where l.anulado_en is null
+      union all
+      select j.creado_por, a.subido_en, 'ya le puso una foto', false
+        from public.adjuntos j join public.archivos a on a.id = j.archivo_id and a.servicio_id = j.servicio_id
+       where j.servicio_id = p.servicio_id and j.pendiente_id = p.id and a.anulado_en is null and a.subido_en is not null
+      union all
+      select x.persona_id, x.creado_en, 'ya anotó por qué no se pudo', false from public.pendiente_aplazamientos x
+       where x.servicio_id = p.servicio_id and x.pendiente_id = p.id and x.clase = 'no_se_pudo'
+      union all
+      select x.persona_id, x.registrado_en, 'ya anotó por qué no se pudo', false
+        from public.prioridad_no_se_pudo x
+        join public.pendiente_prioridades q on q.id = x.prioridad_id and q.servicio_id = x.servicio_id
+       where x.servicio_id = p.servicio_id and q.pendiente_id = p.id
+      union all
+      select x.creado_por, x.creado_en, 'ya anotó que por eso no se programe', false from public.programar_detenciones x
+       where x.servicio_id = p.servicio_id and x.pendiente_id = p.id and x.terminada_en is null
+      union all
+      select x.asignada_por, x.asignada_en, 'ya lo asignó', false from public.pendiente_asignaciones x
+       where x.servicio_id = p.servicio_id and x.pendiente_id = p.id and x.retirada_en is null) z
+   where z.en > p_desde and (z.siempre or z.por is distinct from app.personal_actual())
+   order by z.en limit 1
+$$;
+
+create function app.fn_no_se_imprimio(p_solicitud uuid, p_clave uuid) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.exigir_captura();
+  v_yo uuid := app.personal_actual();
+  s public.pendiente_solicitudes;
+  v public.pendiente_solicitudes;
+  p public.pendientes;
+  r jsonb;
+  c jsonb;
+begin
+  perform app.exigir_quien_completa();
+  if p_clave is null then
+    raise exception 'Falta la clave' using errcode = '22023';
+  end if;
+  select * into s from public.pendiente_solicitudes x where x.id = p_solicitud and x.servicio_id = v_servicio;
+  if s.id is null then
+    raise exception 'Solicitud no encontrada' using errcode = 'P0002';
+  end if;
+  -- El orden de candados de siempre: estancia, pendiente, solicitud.
+  perform app.censo_tomar_estancia(s.estancia_id);
+  r := app.guardado_repetido(p_clave, 'no_se_imprimio', jsonb_build_object('solicitud', p_solicitud));
+  if r is not null then
+    return r || jsonb_build_object('repetida', true);
+  end if;
+  -- Si el pendiente se cerró y ese cierre se deshizo, la solicitud siguió en la fila nueva: es la misma impresión.
+  with recursive c as (
+    select x.id, 1 as n from public.pendiente_solicitudes x where x.id = p_solicitud and x.servicio_id = v_servicio
+    union all
+    select h.id, c.n + 1 from c join public.pendiente_solicitudes h on h.heredada_de = c.id and h.servicio_id = v_servicio
+     where c.n < 50)
+  select x.* into s from c join public.pendiente_solicitudes x on x.id = c.id and x.servicio_id = v_servicio
+   order by c.n desc limit 1;
+  select * into p from public.pendientes x where x.id = s.pendiente_id and x.servicio_id = v_servicio for update;
+  select * into s from public.pendiente_solicitudes x where x.id = s.id and x.servicio_id = v_servicio for update;
+
+  if s.registrada_por is distinct from v_yo and not app.es_jefe() then
+    raise exception 'Solo quien la imprimió o el jefe la regresa a «Falta pedir»' using errcode = '42501';
+  end if;
+  if p.estado <> 'abierto' then
+    perform app.rechazar_ya_hecho(case when p.cierre_decision = 'anulado' then 'anulado' when p.estado = 'cancelado' then 'no_aplica'
+                                       else 'cerrado' end, p.cerrado_por, p.cerrado_en, v_servicio);
+  end if;
+  if s.contestada_en is not null then
+    perform app.rechazar_por_cambio(app.persona_breve(s.contestada_por, v_servicio),
+                                    'ya capturó la respuesta de esa solicitud: se queda como está');
+  end if;
+  if s.deshecha_en is not null then
+    select * into v from public.pendiente_solicitudes x
+     where x.servicio_id = v_servicio and x.pendiente_id = p.id and x.deshecha_en is null and x.contestada_en is null;
+    if v.id is not null and v.registrada_por is distinct from v_yo then
+      perform app.rechazar_por_cambio(app.persona_breve(v.registrada_por, v_servicio), 'ya lo volvió a pedir: se queda como está');
+    elsif v.id is not null then
+      raise exception 'Esa impresión ya se regresó y después la volviste a pedir: se queda como está' using errcode = 'P0001';
+    elsif s.deshecha_por is distinct from v_yo then
+      perform app.rechazar_por_cambio(app.persona_breve(s.deshecha_por, v_servicio), 'ya la regresó a «Falta pedir»');
+    end if;
+  else
+    -- «Ya la entregué sin imprimir» conserva los 10 minutos: ahí no hay hoja que haya fallado.
+    if s.modo = 'sin_imprimir' and not app.es_jefe() and least(s.creado_en, s.desde) < now() - interval '10 minutes' then
+      raise exception 'Ya pasó el tiempo para deshacer' using errcode = 'P0001';
+    end if;
+    c := app.quien_cambio_tras_pedir(p, s.desde);
+    if c is not null then
+      perform app.rechazar_por_cambio(c -> 'por', (c ->> 'que') || ': se queda como está');
+    end if;
+    update public.pendiente_solicitudes set deshecha_en = now(), deshecha_por = v_yo
+     where id = s.id and servicio_id = v_servicio;
+    perform app.tomas_vuelven(app.pendiente_con_lo_deshecho(p), p.id, v_servicio, s.desde);
+  end if;
+  return app.guardado_listo(p_clave, jsonb_build_object(
+    'solicitud_id', s.id, 'pendiente_id', p.id, 'modo', s.modo, 'formato_emitido_id', s.formato_emitido_id, 'folio', s.folio))
+    || jsonb_build_object('repetida', false);
+end $$;
+comment on function app.fn_no_se_imprimio(uuid, uuid) is
+  'guardado: regresa solo la solicitud que nombra, con el renglón apartado; si algo cambió después, dice qué y quién';
+
+-- La hoja que salió cumple su pendiente. Si ese pendiente se cerró y se deshizo, cumple el que siguió abierto: así la misma
+-- hoja se puede volver a mandar después de «No se imprimió».
+create or replace function app.fn_marcar_solicitud_impresa(p_formato_emitido uuid, p_clave uuid default null) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.exigir_captura();
+  f public.formatos_emitidos;
+  p public.pendientes;
+  s public.pendiente_solicitudes;
+begin
+  perform app.exigir_quien_completa();
+  if p_clave is not null then
+    select * into s from public.pendiente_solicitudes x
+     where x.servicio_id = v_servicio and x.clave_idempotencia = p_clave;
+    if s.id is not null then
+      return jsonb_build_object('pendiente_id', s.pendiente_id, 'solicitud', to_jsonb(s), 'repetida', true);
+    end if;
+  end if;
+  select * into f from public.formatos_emitidos x
+   where x.id = p_formato_emitido and x.servicio_id = v_servicio;
+  if f.id is null then
+    raise exception 'Hoja no encontrada en este servicio' using errcode = 'P0002';
+  end if;
+  if f.pendiente_id is null or f.reimpresion_de is not null then
+    raise exception 'Esa hoja no es la solicitud de un pendiente' using errcode = '22023';
+  end if;
+  perform app.censo_tomar_estancia(f.estancia_id);
+  select * into p from public.pendientes x
+   where x.id = app.pendiente_de_ahora(f.pendiente_id, v_servicio) and x.servicio_id = v_servicio for update;
+  if p.id is null then
+    raise exception 'Pendiente no encontrado' using errcode = 'P0002';
+  end if;
+  if p.estado <> 'abierto' then
+    perform app.pendiente_ya_cerrado_por_mi(p);
+    raise exception 'Ese pendiente ya se cerró' using errcode = 'P0001';
+  end if;
+  if not app.pendiente_de_solicitud(p.tipo) or f.formato <> app.formato_de_primer_tiempo(p) then
+    raise exception 'Esa hoja no cumple la solicitud de su pendiente' using errcode = '22023';
+  end if;
+  if app.solicitud_ya_registrada_por_mi(p) then
+    s := app.registrar_solicitud(p, 'impresa', f.id, f.folio, null);
+    return jsonb_build_object('pendiente_id', p.id, 'solicitud', to_jsonb(s), 'repetida', true);
+  end if;
+  s := app.registrar_solicitud(p, 'impresa', f.id, f.folio, p_clave);
+  return jsonb_build_object('pendiente_id', p.id, 'solicitud', to_jsonb(s), 'repetida', false);
+end $$;
+
+-- Una solicitud para la pantalla. `regresa`: quien mira puede decir «No se imprimió» (la regla es la de app.fn_no_se_imprimio).
+create function app.solicitud_json(p_solicitud uuid) returns jsonb
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select jsonb_build_object(
+    'id', s.id, 'modo', s.modo, 'folio', s.folio,
+    'formato', (select f.formato from public.formatos_emitidos f where f.id = s.formato_emitido_id and f.servicio_id = s.servicio_id),
+    'formato_emitido_id', s.formato_emitido_id, 'desde', s.desde,
+    'regresa', s.modo = 'impresa' and app.puedo_completar() and (s.registrada_por = app.personal_actual() or app.es_jefe()),
+    'por', (select jsonb_build_object('id', m.id, 'nombre', m.nombre_completo, 'grado', re.grado)
+              from public.personal m
+              left join public.residentes re on re.personal_id = m.id and re.servicio_id = s.servicio_id
+             where m.id = s.registrada_por and m.servicio_id = s.servicio_id))
+    from public.pendiente_solicitudes s where s.id = p_solicitud and s.servicio_id = app.servicio_id()
+$$;
+
+-- Con la solicitud vigente de cada pendiente abierto va, en modo «regresada», la última que volvió a «Falta pedir» y nadie ha
+-- vuelto a pedir: su hoja ya tiene folio y es la que se vuelve a mandar. La pantalla de antes descarta ese modo.
+create or replace function app.solicitudes_de_pendientes() returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare v_servicio uuid := app.servicio_id();
+begin
+  if v_servicio is null then
+    raise exception 'Sin sesión del servicio' using errcode = '42501';
+  end if;
+  if coalesce(app.ambito(), '') not in ('jefe', 'personal') then
+    return '[]'::jsonb;
+  end if;
+  return coalesce((
+    select jsonb_agg(z.fila order by z.desde, z.id)
+      from (
+        select s.id, s.desde, app.solicitud_json(s.id) || jsonb_build_object(
+                 'pendiente_id', s.pendiente_id, 'estancia_id', s.estancia_id, 'registrada_en', s.creado_en) as fila
+          from public.pendiente_solicitudes s
+          join public.pendientes x on x.id = s.pendiente_id and x.servicio_id = v_servicio and x.estado = 'abierto'
+         where s.servicio_id = v_servicio and s.deshecha_en is null and s.contestada_en is null
+        union all
+        select u.id, u.deshecha_en, jsonb_build_object(
+                 'pendiente_id', u.pendiente_id, 'estancia_id', u.estancia_id, 'modo', 'regresada', 'folio', u.folio,
+                 'formato', f.formato, 'formato_emitido_id', u.formato_emitido_id, 'desde', u.deshecha_en,
+                 'por', jsonb_build_object('id', m.id, 'nombre', m.nombre_completo, 'grado', re.grado))
+          from (select distinct on (s.pendiente_id) s.*
+                  from public.pendiente_solicitudes s
+                  join public.pendientes x on x.id = s.pendiente_id and x.servicio_id = v_servicio and x.estado = 'abierto'
+                 where s.servicio_id = v_servicio
+                 order by s.pendiente_id, s.creado_en desc, s.id) u
+          join public.formatos_emitidos f on f.id = u.formato_emitido_id and f.servicio_id = v_servicio
+          left join public.personal m on m.id = u.deshecha_por and m.servicio_id = v_servicio
+          left join public.residentes re on re.personal_id = m.id and re.servicio_id = v_servicio
+         where u.modo = 'impresa' and u.deshecha_en is not null) z), '[]'::jsonb);
+end $$;
+
+create or replace function app.con_su_avance(p_lista jsonb) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := app.servicio_id();
+  v_ids uuid[];
+  v_estancias uuid[];
+  v_nodos jsonb := '[]'::jsonb;
+begin
+  if v_servicio is null or coalesce(app.ambito(), '') not in ('jefe', 'personal') then
+    raise exception 'Sin sesión del servicio' using errcode = '42501';
+  end if;
+  if jsonb_array_length(p_lista) = 0 then
+    return p_lista;
+  end if;
+  select array_agg((x ->> 'pendiente_id')::uuid) into v_ids from jsonb_array_elements(p_lista) x;
+  -- Solo los pacientes de la lista con una valoración abierta: sin ella no hay hilo.
+  select array_agg(distinct m.estancia_id) into v_estancias
+    from public.pendientes m
+   where m.servicio_id = v_servicio and m.estado = 'abierto' and m.tipo in ('vpo', 'vpa')
+     and m.estancia_id in (select y.estancia_id from public.pendientes y
+                            where y.id = any (v_ids) and y.servicio_id = v_servicio);
+  if v_estancias is not null then
+    v_nodos := app.hilos_nodos(v_estancias);
+  end if;
+  return (
+    select jsonb_agg(x.fila || jsonb_build_object(
+             'solicitud', (
+               select app.solicitud_json(s.id) from public.pendiente_solicitudes s
+                where s.servicio_id = v_servicio and s.pendiente_id = (x.fila ->> 'pendiente_id')::uuid
+                  and s.deshecha_en is null and s.contestada_en is null),
+             -- Uno; dos si lo pidieron la VPO y la VPA.
+             'hilos', coalesce((select jsonb_agg(n.nodo order by n.orden)
+                                  from jsonb_array_elements(v_nodos) with ordinality n(nodo, orden)
+                                 where n.nodo ->> 'pendiente_id' = x.fila ->> 'pendiente_id'), '[]'::jsonb))
+             order by x.orden)
+      from jsonb_array_elements(p_lista) with ordinality x(fila, orden));
+end $$;
+
+-- 1386, con las impresiones que se regresaron: quién y cuándo. No cuentan como otra solicitud.
+create or replace function app.pendiente_historial_json(p public.pendientes) returns jsonb
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select jsonb_build_object(
+    'id', p.id, 'tipo', p.tipo, 'descripcion', p.descripcion, 'estado', p.estado, 'origen', p.origen,
+    'cierre_decision', p.cierre_decision, 'cierre_nota', app.nota_vigente(p.estancia_id, p.tipo::text, p.cierre_decision::text, p.cierre_nota),
+    'creado_en', p.creado_en, 'cerrado_en', p.cerrado_en,
+    'nacio_en', p.nacio_en, 'nacio_de', p.nacio_de, 'proceso_desde', p.proceso_desde,
+    'creado_por', case when p.creado_por is not null then jsonb_build_object(
+      'id', p.creado_por,
+      'nombre', (select m.nombre_completo from public.personal m where m.id = p.creado_por and m.servicio_id = p.servicio_id)) end,
+    'cerrado_por', case when p.cerrado_por is not null then jsonb_build_object(
+      'id', p.cerrado_por,
+      'nombre', (select m.nombre_completo from public.personal m where m.id = p.cerrado_por and m.servicio_id = p.servicio_id)) end,
+    'resultado', app.resultado_de_pendiente(p),
+    'fotos', (select coalesce(jsonb_agg(app.adjunto_json(j, a) order by j.creado_en desc), '[]'::jsonb)
+                from public.adjuntos j join public.archivos a on a.id = j.archivo_id and a.servicio_id = j.servicio_id
+               where j.servicio_id = p.servicio_id and j.pendiente_id = any (case when p.tipo in ('rx_lesion', 'rx_control')
+                                                then app.cadena_de_estudio(p) else app.pendiente_con_lo_deshecho(p) end)
+                 and a.subido_en is not null))
+    || case when p.tipo in ('rx_lesion', 'rx_control')
+            then jsonb_build_object('momento', app.momento_de_estudio(p)) else '{}'::jsonb end
+    || case when p.datos ? 'deshecho'
+            then jsonb_build_object('deshecho', jsonb_build_object(
+              'por', (select jsonb_build_object('id', m.id, 'nombre', m.nombre_completo) from public.personal m
+                       where m.id = (p.datos #>> '{deshecho,por}')::uuid and m.servicio_id = p.servicio_id),
+              'en', p.datos #> '{deshecho,en}')) else '{}'::jsonb end
+    || case when app.pendiente_de_solicitud(p.tipo) then jsonb_strip_nulls(jsonb_build_object('regresadas', (
+         select jsonb_agg(jsonb_build_object('folio', s.folio, 'en', s.deshecha_en,
+                  'por', (select jsonb_build_object('id', m.id, 'nombre', m.nombre_completo) from public.personal m
+                           where m.id = s.deshecha_por and m.servicio_id = p.servicio_id)) order by s.deshecha_en)
+           from public.pendiente_solicitudes s
+          where s.servicio_id = p.servicio_id and s.pendiente_id = any (app.pendiente_con_lo_deshecho(p))
+            and s.modo = 'impresa' and s.deshecha_en is not null))) else '{}'::jsonb end
+$$;
+
+revoke all on function app.quien_cambio_tras_pedir(public.pendientes, timestamptz),
+  app.fn_no_se_imprimio(uuid, uuid), app.solicitud_json(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function app.fn_no_se_imprimio(uuid, uuid) to authenticated;

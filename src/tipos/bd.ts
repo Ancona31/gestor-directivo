@@ -2515,6 +2515,9 @@ export type Database = {
 "fn_ms_restaurar_sala":
 { Args: { "p_sala": string }; Returns: Json
                            },
+"fn_no_se_imprimio":
+{ Args: { "p_clave": string,"p_solicitud": string }; Returns: Json
+                           },
 "fn_nombrar_moderador":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: string
                            },
@@ -5114,6 +5117,9 @@ export type Database = {
 "puedo_completar":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"quien_cambio_tras_pedir":
+{ Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_desde": string }; Returns: Json
+                           },
 "quien_le_puso_algo":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: Json
                            },
@@ -5667,6 +5673,9 @@ export type Database = {
                            },
 "solicitud_como_esta":
 { Args: { "p_yo": string,"s": unknown }; Returns: Json
+                           },
+"solicitud_json":
+{ Args: { "p_solicitud": string }; Returns: Json
                            },
 "solicitud_vigente":
 { Args: { "p_pendiente": string }; Returns: Database["public"]['Tables']["pendiente_solicitudes"]['Row']
