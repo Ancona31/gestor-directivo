@@ -343,7 +343,7 @@ begin
   c := app.fn_registrar_compartido(pg_temp.k('doc'));
   assert c ->> 'archivo_id' = pg_temp.k('doc')::text;
   assert pg_temp.lecturas(pg_temp.k('doc'), 'compartir') = 1;
-  -- Imprimir (1400): con su propia acción, sin contar como compartido
+  -- Imprimir (1404): con su propia acción, sin contar como compartido
   c := app.fn_registrar_impreso(pg_temp.k('doc'));
   assert c ->> 'archivo_id' = pg_temp.k('doc')::text;
   assert pg_temp.lecturas(pg_temp.k('doc'), 'imprimir') = 1 and pg_temp.lecturas(pg_temp.k('doc'), 'compartir') = 1;

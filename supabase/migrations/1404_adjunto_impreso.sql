@@ -1,4 +1,4 @@
--- 1400 · Imprimir un documento del paciente queda en la bitácora como «imprimir», no como «compartir».
+-- 1404 · Imprimir un documento del paciente queda en la bitácora como «imprimir», no como «compartir».
 -- «compartir» sigue siendo la salida por el menú del teléfono, que ahí también es el camino para imprimir.
 --
 --  · app.fn_registrar_impreso(archivo): las mismas reglas que app.fn_registrar_compartido (0078). No imprime nada: solo

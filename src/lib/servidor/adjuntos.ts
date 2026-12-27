@@ -158,7 +158,7 @@ export function registrarAdjuntoCompartido(cliente: Cliente, archivoId: string) 
   return registrarSalida(cliente, "fn_registrar_compartido", archivoId);
 }
 
-/** Registra que el adjunto se mandó a imprimir (1400). También ANTES de abrir la ventana. */
+/** Registra que el adjunto se mandó a imprimir (1404). También ANTES de abrir la ventana. */
 export function registrarAdjuntoImpreso(cliente: Cliente, archivoId: string) {
   return registrarSalida(cliente, "fn_registrar_impreso", archivoId);
 }
