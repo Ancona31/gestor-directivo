@@ -464,3 +464,12 @@ Lo marcado «por Piso» lo respondió Ángel a la sesión de Piso, que nos trans
   proveedor este año» al elegir el sistema. Cambia lo aceptado el 22-dic («una pieza sin contrato solo
   avisa»). Sigue sin detener nada.
 - [Claude] La misma regla quitó «Sin proveedor» de cada opción en la tarjeta de la jefatura.
+
+## La misma clave con distinta terminación (27 de diciembre)
+
+- [Ángel, por el Project Manager] La misma clave del catálogo con terminación .01 y .02: «Son piezas distintas».
+- [Project Manager] Cada una con su precio y su terminación a la vista, también al pedir material y en la hoja de
+  consumo. Al volver a subir un contrato guardado, ni se duplican ni se pierde lo pedido. Donde ya se juntó alguna,
+  avisar que conviene subirlo de nuevo, sin cambiar nada solo.
+- [Claude] No elegir la terminación no impide pedir ni guardar lo usado: se dice que falta. Todas las terminaciones de
+  una clave las trae el mismo proveedor a la vez.

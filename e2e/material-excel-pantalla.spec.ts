@@ -70,7 +70,7 @@ async function preparar(page: Page) {
       `select coalesce(string_agg(claves || '/' || fuera, ',' order by creado_en), '')
          from public.importaciones_contrato where servicio_id = '${uuid(e.servicioId)}'`,
     );
-  return { claves, cargas };
+  return { e, claves, cargas };
 }
 
 async function subir(page: Page, ...hojas: Hoja[]) {
@@ -339,7 +339,9 @@ test("clave con terminación: se guarda completa; y se dice qué renglones no se
     ],
   });
   await expect(ejemplos(page).first()).toContainText(`${una}.00.01`);
-  await expect(ejemplos(page).first()).toContainText("«.00.01» se guarda, pero no se compara");
+  await expect(ejemplos(page).first()).toContainText(
+    "«.00.01» es su terminación: con otra, es otra pieza",
+  );
   await expect(page.getByText("Se saltaron 3 renglones: filas 2, 5 y 6.")).toBeVisible();
   await expect(page.getByText("Hay claves después de la fila 5")).toBeVisible();
   if (process.env.CAPTURA_113)
@@ -353,4 +355,128 @@ test("clave con terminación: se guarda completa; y se dice qué renglones no se
             from public.importacion_renglones r where r.clave_excel like '%.00.01' and r.importacion_id =
                  (select id from public.importaciones_contrato order by creado_en desc limit 1)`),
   ).toBe(`${una} ${una}.00.01,${dos} ${dos}.00.01`);
+});
+
+test("la misma clave con dos terminaciones: separadas en el contrato, al pedir y en lo usado", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const foto = async (nombre: string) => {
+    if (!process.env.CAPTURAS_TERMINACION) return;
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${process.env.CAPTURAS_TERMINACION}/${nombre}.png` });
+  };
+  const { e, cargas } = await preparar(page);
+  const PLACA = "060.725.6609";
+  const texto = psql(
+    `select regexp_replace(descripcion_completa, '\\s+', ' ', 'g') from public.claves_material_nacional where clave = '${PLACA}'`,
+  );
+  const contrato = () =>
+    psql(`select string_agg(clave || terminacion || '=' || coalesce(precio_unitario::integer::text, '-'), ' ' order by terminacion)
+            from public.contrato_claves where servicio_id = '${uuid(e.servicioId)}' and clave = '${PLACA}' and activo`);
+  const libro = (segunda: number): Hoja => ({
+    nombre: "Dos terminaciones",
+    filas: [
+      ["CLAVE", "DESCRIPCIÓN", "PRECIO UNITARIO"],
+      ["CADERA", null, null],
+      [`${PLACA}.00.01`, texto, 100],
+      [`${PLACA}.00.02`, texto, segunda],
+    ],
+  });
+  const subirYAplicar = async (segunda: number, cuantas: number) => {
+    await subir(page, libro(segunda));
+    await asiEstaBien(page).click();
+    await expect(page.getByText("Esta clave viene dos veces")).toHaveCount(0);
+    await expect(page.getByText("Todo decidido")).toBeVisible();
+    await foto(`1-cotejo-${cuantas}`);
+    await aplicar(page).click();
+    await expect
+      .poll(() => cargas().split(",").filter(Boolean).length, { timeout: 20_000 })
+      .toBe(cuantas);
+  };
+  expect(contrato()).toBe(`${PLACA}=-`);
+  await subirYAplicar(120, 1);
+  expect(contrato()).toBe(`${PLACA}.00.01=100 ${PLACA}.00.02=120`);
+  // Subirlo otra vez no las duplica.
+  await subirYAplicar(125, 2);
+  expect(contrato()).toBe(`${PLACA}.00.01=100 ${PLACA}.00.02=125`);
+
+  // En su grupo se ven las dos, cada una con su precio.
+  await page.goto("/configuracion/material/proveedores");
+  const empresa = page
+    .getByRole("list", { name: "Proveedores" })
+    .getByRole("button", { name: /Ortopédica Ejemplo del Norte/ });
+  await esperarHidratacion(empresa);
+  await empresa.click();
+  await page
+    .getByRole("button", { name: /^Cadera/ })
+    .first()
+    .click();
+  await expect(page.getByText(`${PLACA}.00.01`)).toBeVisible();
+  await expect(page.getByText(`${PLACA}.00.02`)).toBeVisible();
+  await page.getByText(`${PLACA}.00.02`).scrollIntoViewIfNeeded();
+  await foto("2-grupo");
+
+  // Se piden las dos.
+  psql(
+    `update public.cirugias set procedimiento_planeado_cie9 = '79.35' where id = '${uuid(e.cx.ana)}'`,
+  );
+  await page.goto(`/quirofano?vista=dia&fecha=${e.dia(0)}`);
+  await page.locator(`[data-ms-chip="${e.prog.ana}"]`).first().click({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Elegir material" }).click();
+  const panel = page.locator("dialog[open]").filter({ has: page.locator("[data-panel-material]") });
+  await panel.getByLabel("Buscar sistema").fill("DHS");
+  await panel.locator('[data-sistema="DHS"]').first().click();
+  const piezas = panel.locator(`[data-pieza="${PLACA}"]`);
+  await expect(piezas).toContainText("Falta elegir la terminación");
+  await foto("3-pedir-falta");
+  await piezas.getByRole("button", { name: ".00.01", exact: true }).click();
+  await piezas.getByRole("button", { name: "+ Otra terminación" }).click();
+  await piezas.nth(1).getByRole("button", { name: ".00.02", exact: true }).click();
+  await expect(piezas.nth(1)).toContainText(`${PLACA}.00.02`);
+  await foto("4-pedir");
+  await panel.getByRole("button", { name: "Guardar material" }).click();
+  await expect(page.getByRole("dialog", { name: "Material guardado" })).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(
+    psql(`select string_agg(r.clave || r.terminacion, ' ' order by r.terminacion) from public.solicitud_material_renglones r
+           where r.servicio_id = '${uuid(e.servicioId)}' and r.clave = '${PLACA}'`),
+  ).toBe(`${PLACA}.00.01 ${PLACA}.00.02`);
+  await page.getByRole("button", { name: "Imprimir solicitud" }).click();
+  await expect(page.getByRole("dialog", { name: "Solicitud de material" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await foto("5-vale");
+
+  // Lo usado: cada una es su pieza; cambiarla mueve lo anotado y el costo es el suyo.
+  psql(`update public.programaciones_quirofano
+           set inicio = now() - interval '3 hours', fin = now() - interval '1 hour',
+               fecha = app.hoy_de_la_unidad('${uuid(e.unidadId)}')
+         where id = '${uuid(e.prog.ana)}';
+        update public.cirugias set estado = 'realizada', entrada_quirofano = now() - interval '3 hours',
+               salida_quirofano = now() - interval '1 hour'
+         where id = '${uuid(e.cx.ana)}'`);
+  await page.goto(`/quirofano/cierre/${e.cx.ana}`);
+  const caja = page.locator(`[data-material-usado-de="${e.cx.ana}"]`);
+  const completar = caja.getByRole("button", { name: "Completarlo" });
+  await esperarHidratacion(completar);
+  await completar.click();
+  const hoja = page.getByRole("dialog", { name: "Material usado" }).last();
+  const usada = hoja.locator(`[data-clave="${PLACA}"]`).filter({ hasText: `${PLACA}.00.02` });
+  await usada.locator("input").fill("4");
+  await usada.locator("input").press("Enter");
+  await expect(usada.getByRole("button", { name: ".00.02", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await foto("6-usado");
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(caja).toContainText(`${PLACA}.00.02`, { timeout: 20_000 });
+  await foto("7-anotado");
+  expect(
+    psql(`select string_agg(r.terminacion || '=' || c.precio_unitario::integer, ' ') from public.material_usado_renglones r
+            join public.material_usado_costos c on c.renglon_id = r.id
+           where r.servicio_id = '${uuid(e.servicioId)}' and r.anulado_en is null`),
+  ).toBe(".00.02=125");
 });
