@@ -29,6 +29,9 @@ function transporte(): TransporteQuirofano {
  * datos, solo «algo cambió»). `alCambiar` vuelve a leer por el camino de siempre. No se mueve la
  * pantalla mientras se escribe o hay un diálogo abierto (el momento seguro de toda la app), ni
  * con la pestaña oculta: se aplica al volver.
+ *
+ * Al quedar conectada (y al reconectar) también se lee: lo que cambió entre pintar la página y ese
+ * momento no llega como aviso.
  */
 export function useEnVivoQuirofano(alCambiar: () => void): void {
   const actual = useRef(alCambiar);
@@ -65,6 +68,7 @@ export function useEnVivoQuirofano(alCambiar: () => void): void {
         alEstado: (vivo) => {
           if (sondeo) clearInterval(sondeo);
           sondeo = vivo ? null : setInterval(programar, SONDEO_MS);
+          if (vivo) programar();
         },
       },
       transporte,
