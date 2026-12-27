@@ -43,6 +43,7 @@ async function Contenido({
       key={editar?.id ?? "nueva"}
       servicio={datos.servicio}
       hoy={datos.hoy}
+      zona={datos.zona}
       cirujanoInicial={contexto.nombre}
       cirujanos={datos.pendientes.map((p) => p.cirujano)}
       anotadasHoy={datos.anotadasHoy}

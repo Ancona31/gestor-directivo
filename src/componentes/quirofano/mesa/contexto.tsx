@@ -38,6 +38,8 @@ export interface OpcionesEjecutar {
   exito?: string;
   /** El moderador confirma «Terminaría a las HH:MM»: se vuelve a llamar con `forzar`. */
   conForzar?: (forzar: boolean) => Promise<ResultadoMesa<object>>;
+  /** Dónde decir el rechazo, si hay una ficha encima: el aviso de la mesa quedaría detrás. */
+  alFallar?: (mensaje: string) => void;
 }
 
 export interface ContextoMesa {

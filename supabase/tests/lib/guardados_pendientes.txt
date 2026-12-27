@@ -16,9 +16,5 @@ piso traslado
 piso traslado-deshacer
 piso unidades-destino
 piso vigilar
-quirofano colegiada-cargo-correo
-quirofano colegiada-nombre
-quirofano compromiso
-quirofano junta-hora-limite
 quirofano mover-deshacer
 quirofano tiempo-y-mover

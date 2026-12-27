@@ -49,7 +49,7 @@ export function PanelModerador({ paso, alPaso }: { paso: number; alPaso(n: numbe
       <div className="mesa-panel" data-paso="1">
         <CabezaPanel titulo="Junta pasada" sub="Compromisos de la junta anterior" />
         <div className="mesa-pb mesa-scroll">
-          <PasoJuntaPasada lectura={m.lectura} />
+          <PasoJuntaPasada lectura={m.lectura} zona={m.zona} />
         </div>
       </div>
     );
