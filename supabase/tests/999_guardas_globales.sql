@@ -1666,13 +1666,21 @@ begin
     ('app.semaforo_espera(integer, integer)', '{}'),
     ('app.solicitud_externa_fija()', '{}'),  -- disparador
     ('app.externa_solicitante(uuid)', '{}'),
+    ('app.solicitud_externa_estudio_fijo()', '{}'),  -- disparador (1416)
+    ('app.suspension_quitar_aviso()', '{}'),  -- disparador (1416)
+    ('app.estancia_de_externa(uuid)', '{}'),
+    ('app.estudio_externa_desde(uuid, text)', '{}'),
+    ('app.faltan_de_externa(uuid)', '{}'),
+    ('app.pendientes_de_externa(uuid)', '{}'),
+    ('app.estudios_de_externa(uuid)', '{}'),
+    ('app.ve_solicitudes(boolean)', '{}'),
     ('app.vigencias_externa()', '{authenticated}'),
     ('app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer)', '{authenticated}'),
     ('app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
     -- Retirar la solicitud (QX, 0891): quien la mandó (sin fecha) o la jefatura.
     ('app.fn_retirar_externa(uuid, text, integer)', '{authenticated}'),
     -- La fecha del estudio nuevo (1264): solo quien la mandó, mientras no se opere.
-    ('app.fn_renovar_estudio_externa(uuid, text, date)', '{authenticated}'),
+    ('app.fn_renovar_estudios_externa(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_reservar_archivo_externa(uuid, text, text, bigint)', '{authenticated}'),
     ('app.archivos_de_solicitud_externa(uuid)', '{authenticated}'),
     ('app.cola_externa()', '{authenticated}'),
@@ -1680,10 +1688,10 @@ begin
     -- Concentrado de solicitudes de la jefatura (E4D, 0995).
     ('app.solicitudes_del_servicio(date, date)', '{authenticated}'),
     -- Las cerradas, por tramos de 3 meses (1298): internas sin grant; carga, «Ver más» y buscador.
-    ('app.solicitudes_servicio_detalle(date, date, uuid[])', '{}'),
-    ('app.solicitudes_servicio_cierres()', '{}'),
-    ('app.concentrado_solicitudes(integer)', '{authenticated}'),
-    ('app.concentrado_buscar(text, integer)', '{authenticated}'),
+    ('app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', '{}'),
+    ('app.solicitudes_servicio_cierres(boolean)', '{}'),
+    ('app.concentrado_solicitudes(integer, boolean)', '{authenticated}'),
+    ('app.concentrado_buscar(text, integer, boolean)', '{authenticated}'),
     -- 0930–0931 · Quirófano, publicar el día y sus impresos (Q3A): internas sin grant; publicar,
     -- emitir y leer con la sesión.
     ('app.candado_publicar(uuid, date)', '{}'),
@@ -1735,7 +1743,7 @@ begin
     ('app.quirofano_cumplir_pendiente_cierre(public.cirugias, uuid, text)', '{}'),
     ('app.cierre_de_cirugia(uuid)', '{authenticated}'),
     ('app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)', '{authenticated}'),
-    ('app.fn_suspender(uuid, text, text, text, text, text, uuid)', '{authenticated}'),
+    ('app.fn_suspender(uuid, text, text, text, text, text, uuid, text[])', '{authenticated}'),
     ('app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)', '{authenticated}'),
     ('app.cola_suspendidas()', '{authenticated}'),
     ('app.sin_cierre_registrado()', '{authenticated}'),
