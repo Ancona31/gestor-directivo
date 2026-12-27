@@ -3,7 +3,7 @@
 --  · La cola de la mesa trae también las suspendidas por reprogramar, de la misma lista de «Mi servicio» (app.suspendidas_de).
 --    Quien modera ve las de otro servicio solo si su jefe las subió, como las demás, y sin la causa.
 --  · Apartar una suspendida la reprograma: es la misma cirugía, y su suspensión queda resuelta con el lugar nuevo.
---    Deshacerlo la regresa a suspendida.
+--    Quitarle ese lugar, aquí o en «Mi servicio», la regresa a suspendida: la misma suspensión, sin contarla de nuevo.
 --  · Si algo la detiene, sale con lo que falta y no se aparta.
 --  · app.cola_suspendidas dice si estaba en una sala de la colegiada: ahí se reprograma en la mesa.
 
@@ -214,26 +214,34 @@ begin
   return s;
 end $$;
 
--- Se deshace «Reprogramar» (ya sin su lugar): tiene que ser la última suspensión de esta cirugía, y ya resuelta.
-create function app.suspension_regresar(p public.programaciones_quirofano, p_suspension uuid) returns void
+-- Al quitarle el lugar con el que se reprogramó, vuelve a estar suspendida: es la misma suspensión, con su fecha y su causa.
+-- La que quitó un egreso solo la regresa deshacer el egreso (1424).
+create function app.suspension_regresar(p public.programaciones_quirofano) returns void
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   s public.cirugia_suspensiones;
 begin
-  if p_suspension is null then
+  -- La que se resolvió con este lugar: si después hubo otra, este lugar ya se había soltado.
+  select * into s from public.cirugia_suspensiones x
+   where x.unidad_id = p.unidad_id and x.cirugia_id = p.cirugia_id and x.reprogramada_en_id = p.id and x.tipo = 'suspendida'
+     and x.resuelta_en is not null and x.anulada_en is null and coalesce(x.egreso_estancia_id, x.salida_estancia_id) is null
+     for update;
+  if s.id is null then
     return;
   end if;
-  select * into s from public.cirugia_suspensiones x
-   where x.unidad_id = p.unidad_id and x.servicio_id = p.servicio_id and x.cirugia_id = p.cirugia_id and x.tipo = 'suspendida'
-     and x.anulada_en is null
-   order by x.registrada_en desc, x.id limit 1 for update;
-  if s.id is distinct from p_suspension or s.resuelta_en is null or s.reprogramada_en_id is distinct from p.id or s.egreso_estancia_id is not null then
+  update public.cirugias set estado = 'suspendida' where unidad_id = p.unidad_id and id = p.cirugia_id;
+  perform set_config('app.suspension_regresa', s.id::text, true);
+  update public.cirugia_suspensiones set resuelta_en = null, reprogramada_en_id = null where unidad_id = p.unidad_id and id = s.id;
+  perform set_config('app.suspension_regresa', '', true);
+end $$;
+
+-- Al deshacer «Reprogramar», la que regresó tiene que ser esa.
+create function app.suspension_exigir(p_abierta uuid, p_deshacer jsonb) returns void
+language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
+begin
+  if p_deshacer ->> 'suspension_id' is not null and p_abierta is distinct from (p_deshacer ->> 'suspension_id')::uuid then
     raise exception 'Esa suspensión ya no es la última de la cirugía' using errcode = 'P0001', hint = 'estado';
   end if;
-  update public.cirugias set estado = 'suspendida' where servicio_id = p.servicio_id and id = p.cirugia_id;
-  perform set_config('app.suspension_regresa', s.id::text, true);
-  update public.cirugia_suspensiones set resuelta_en = null, reprogramada_en_id = null where servicio_id = p.servicio_id and id = s.id;
-  perform set_config('app.suspension_regresa', '', true);
 end $$;
 
 -- Igual que en la 1565, y con las suspendidas.
@@ -444,7 +452,110 @@ begin
 end
 $$;
 
--- Igual que en la 1565, y al deshacer «Reprogramar» regresa a suspendida.
+-- Todo lo que quita un lugar pasa por aquí: Mi servicio, la mesa, y lo que se autoriza o no.
+create or replace function app.mesa_liberar_interno(
+  p_unidad uuid, antes public.programaciones_quirofano, p_quien uuid, p_motivo text, p_deshacer boolean default false)
+returns public.programaciones_quirofano
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  p public.programaciones_quirofano;
+  c public.cirugias;
+begin
+  perform set_config('app.mesa_escribe', '1', true);
+  if antes.cirugia_otro_id is not null then
+    update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'cancelada'
+     where id = antes.id and unidad_id = p_unidad returning * into p;
+    update public.cirugias_otros_servicios
+       set cancelada_en = now(), cancelada_motivo = coalesce(left(p_motivo, 300), 'Se liberó en la mesa de la colegiada')
+     where id = antes.cirugia_otro_id and unidad_id = p_unidad;
+    update public.solicitudes_material set anulada_en = now()
+     where unidad_id = p_unidad and cirugia_otro_id = antes.cirugia_otro_id and anulada_en is null;
+    update public.colegiada_pendientes
+       set estado = 'pendiente', programacion_id = null, programada_en = null, programada_por = null
+     where unidad_id = p_unidad and programacion_id = antes.id;
+  else
+    update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'desprogramada'
+     where id = antes.id and unidad_id = p_unidad returning * into p;
+    begin
+      update public.cirugias set estado = 'en_cola', programacion_actual_id = null
+       where id = antes.cirugia_id returning * into c;
+      update public.solicitudes_material
+         set estado = 'solicitado', confirmada_por = null, confirmada_en = null, confirmada_via = null, opcion_confirmada = null
+       where servicio_id = c.servicio_id and cirugia_id = c.id and anulada_en is null and estado = 'confirmado'
+         and not (p_deshacer and coalesce(confirmada_en < antes.programada_en, false));
+      if c.estancia_id is not null then
+        perform app.soltar_programado(c.estancia_id);
+      end if;
+    exception when foreign_key_violation then
+      perform app.colegiada_otro_servicio(antes);
+      raise;
+    end;
+  end if;
+  update public.mesa_bloqueos set liberado_en = now()
+   where unidad_id = p_unidad and programacion_id = antes.id and liberado_en is null;
+  insert into public.programacion_cambios (unidad_id, servicio_id, programacion_id, tipo, antes, despues, motivo, lote, por)
+  values (p_unidad, p.servicio_id, p.id, case when p.cirugia_otro_id is not null then 'cancelada' else 'desprogramada' end,
+          app.programacion_foto(antes), null, left(p_motivo, 300), gen_random_uuid(), p_quien);
+  if p.cirugia_id is not null then
+    perform app.suspension_regresar(p);  -- 1567
+  end if;
+  return p;
+end
+$$;
+
+-- Igual que en la 1564; quien regresa la suspensión es app.mesa_liberar_interno.
+create or replace function app.fn_ms_desprogramar(
+  p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null,
+  p_deshacer jsonb default null)
+returns jsonb
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  c jsonb := app.ms_contexto();
+  v_unidad uuid := (c ->> 'unidad')::uuid;
+  v_quien uuid := (c ->> 'personal_id')::uuid;
+  p public.programaciones_quirofano;
+  antes public.programaciones_quirofano;
+  s public.cirugia_suspensiones;
+  v_visto jsonb := app.lugar_visto(p_visto);
+  v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
+  v_deshacer jsonb := app.deshacer_visto(p_deshacer, v_protegido);
+  v_repetido jsonb;
+begin
+  perform app.ms_exigir_programar(c);
+  v_repetido := app.guardado_repetido(p_clave, 'ms_desprogramar', jsonb_build_array(p_programacion, p_visto, p_deshacer));
+  if v_repetido is not null then
+    perform app.programacion_repetida(v_unidad, p_programacion, p_visto, v_repetido);
+    return v_repetido;
+  end if;
+  perform app.programacion_formar(v_unidad, p_programacion);
+  p := app.ms_tomar(c, p_programacion, case when not v_protegido then p_version end);
+  antes := p;
+  if p.fecha <= app.hoy_de_la_unidad(v_unidad) then
+    raise exception 'Solo se desprograma de mañana en adelante' using errcode = 'P0001', hint = 'hoy';
+  end if;
+  if v_protegido then
+    perform app.revisar_guardado('quirofano', 'public.programaciones_quirofano', p.id, v_visto, app.lugar_ahora(p, v_visto),
+      '{"lugar": null}',
+      '{"lugar": ["sala_id", "fecha", "turno", "espacio", "turno_completo"]}');
+  end if;
+  perform app.mesa_diferir();
+  -- El cuerpo de «Desprogramar» (0902) es el de la mesa para una de Argus (1152).
+  p := app.mesa_liberar_interno(v_unidad, p, v_quien, null, v_deshacer is not null);
+  perform app.mesa_recalcular(v_unidad, p.sala_id, p.fecha, p.turno, v_quien);
+  perform app.mesa_terminar();
+  -- 1567: si se le quitó el lugar con el que se reprogramó, volvió a suspendida.
+  s := app.suspension_abierta(v_unidad, 'cirugia', p.cirugia_id);
+  perform app.suspension_exigir(s.id, v_deshacer);
+  return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'cirugia_id', p.cirugia_id, 'liberada', true,
+                            'cambio', true, 'antes', app.programacion_vista(antes), 'suspendida', s.id is not null,
+                            'version', p.version,
+                            'estado_paciente', (select e.estado from public.cirugias x
+                                                  join public.estancias e on e.servicio_id = x.servicio_id and e.id = x.estancia_id
+                                                 where x.servicio_id = p.servicio_id and x.id = p.cirugia_id)));
+end
+$$;
+
+-- Igual que en la 1565, y dice si volvió a suspendida.
 create or replace function app.fn_mesa_liberar(
   p_programacion uuid, p_version integer default null, p_visto jsonb default null, p_clave uuid default null,
   p_deshacer jsonb default null) returns jsonb
@@ -461,6 +572,7 @@ declare
   v_protegido boolean := p_visto is not null and app.guardados_protegidos('quirofano');
   v_deshacer jsonb := app.deshacer_visto(p_deshacer, v_protegido);
   v_repetido jsonb;
+  v_suspendida uuid;
 begin
   v_repetido := app.guardado_repetido(p_clave, 'mesa_liberar', jsonb_build_array(p_programacion, p_visto, p_deshacer));
   if v_repetido is not null then
@@ -496,17 +608,21 @@ begin
   end if;
   perform app.mesa_diferir();
   p := app.mesa_liberar_interno(v_unidad, p, v_quien, null, v_deshacer is not null);
-  perform app.suspension_regresar(p, (p_deshacer ->> 'suspension_id')::uuid);  -- 1567: se deshace «Reprogramar», con o sin protección
+  v_suspendida := (app.suspension_abierta(v_unidad, 'cirugia', p.cirugia_id)).id;  -- 1567
+  perform app.suspension_exigir(v_suspendida, p_deshacer);
   perform app.mesa_recalcular(v_unidad, p.sala_id, p.fecha, p.turno, v_quien);
   perform app.mesa_terminar();
   perform app.mesa_registrar(v_unidad, (lu ->> 'ciclo_id')::uuid,
                              case when lu ->> 'origen' = 'extemporaneo' then 'extemporaneo_moderador' else 'liberado' end,
                              p.id, null, p.servicio_hospital_id, null, 'liberar', v_quien);
   return app.guardado_listo(p_clave, jsonb_build_object('programacion_id', p.id, 'liberada', true, 'por_autorizar', false,
-    'protegido', v_protegido, 'cambio', true, 'antes', app.programacion_vista(antes), 'ref', app.mesa_ref_de(antes)));
+    'suspendida', v_suspendida is not null, 'protegido', v_protegido, 'cambio', true, 'antes', app.programacion_vista(antes),
+    -- Suspendida, volver a apartarla es reprogramar esa cirugía, no la estancia.
+    'ref', case when v_suspendida is null then app.mesa_ref_de(antes)
+                else jsonb_build_object('tipo', 'cirugia', 'id', antes.cirugia_id) end));
 end
 $$;
 
 revoke all on function app.suspendidas_de(uuid, uuid), app.mesa_item_suspendida(uuid, jsonb, boolean, boolean),
   app.suspension_abierta(uuid, text, uuid), app.suspension_resolver(uuid, text, uuid),
-  app.suspension_regresar(public.programaciones_quirofano, uuid) from public, anon, authenticated, service_role;
+  app.suspension_regresar(public.programaciones_quirofano), app.suspension_exigir(uuid, jsonb) from public, anon, authenticated, service_role;

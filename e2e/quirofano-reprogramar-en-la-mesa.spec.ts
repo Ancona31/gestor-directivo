@@ -1,6 +1,7 @@
 import { expect as esperar, test, type Page } from "@playwright/test";
 import {
   capturar,
+  chip,
   clienteJefe,
   entrarJefe,
   sembrarMiServicio,
@@ -12,7 +13,7 @@ import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supaba
 
 /**
  * «Reprogramar» una suspendida desde la mesa de la colegiada (1567), en computadora y a 390 px: se llega con ella tomada,
- * se pone con un toque y deja de estar suspendida; «Deshacer» la regresa como estaba. Si algo la detiene no se toma y se
+ * se pone con un toque y deja de estar suspendida; quitarla de ese lugar, en la mesa o en Mi servicio, la regresa como estaba. Si algo la detiene no se toma y se
  * dice qué; si ya no está por programar, también. Datos ficticios; todo es de la semana que viene.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -92,11 +93,58 @@ for (const [equipo, viewport] of [
         psql(`select count(*) from public.cirugia_suspensiones
                where cirugia_id = '${e.cx.rosa}' and resuelta_en is null`);
       expect(abiertas()).toBe("0");
-      // En la computadora la mesa no tiene «Deshacer»: hasta aquí llega.
-      if (!tel) return;
-      await page.locator("[data-deshacer]").click();
+      if (tel) await page.locator("[data-deshacer]").click();
+      else {
+        // En la computadora la mesa no tiene «Deshacer»: lo hace «Liberar».
+        await page.getByText("R.M.K.").filter({ visible: true }).first().click();
+        await page.getByRole("button", { name: "Liberar espacio" }).click();
+        await page
+          .getByRole("alertdialog")
+          .getByRole("button", { name: "Liberar", exact: true })
+          .click();
+      }
       await expect.poll(() => estado(e.cx.rosa)).toBe(antes);
       expect(abiertas()).toBe("1");
+    });
+
+    test("en Mi servicio, quitarle la fecha la regresa a Suspendidas y «Deshacer» la recoloca", async ({
+      page,
+    }) => {
+      const e = await sembrar();
+      // Con su diagnóstico del catálogo: sin él, al volver a ponerla se pide primero.
+      psql(`update public.cirugias set diagnostico_cie10 = 'S42.2' where id = '${e.cx.rosa}'`);
+      const suspensiones = () =>
+        psql(`select string_agg(id || '|' || causa || '|' || registrada_en || '|' || (resuelta_en is null), ',')
+                from public.cirugia_suspensiones where cirugia_id = '${e.cx.rosa}'`);
+      const antes = suspensiones();
+      const { data, error } = await (
+        await clienteJefe(e.j)
+      )
+        .schema("app")
+        .rpc("fn_ms_reprogramar", {
+          p_cirugia: e.cx.rosa,
+          p_sala: e.sala1,
+          p_fecha: e.dia(1),
+          p_turno: "vespertino",
+          p_espacio: 1,
+          p_festivo_ok: true,
+        } as never);
+      expect(error).toBeNull();
+      const id = (data as unknown as { programacion_id: string }).programacion_id;
+      await entrarJefe(page, e.j);
+      await page.goto(`/quirofano?vista=dia&fecha=${e.dia(1)}`);
+      await chip(page, id).click();
+      if (tel) {
+        await page.getByRole("button", { name: "A la cola: desprogramar" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Desprogramar" }).click();
+      } else await page.locator("[data-ms-desprogramar]").click();
+      await expect(page.getByText(/volvió a «Suspendidas»/i).first()).toBeVisible();
+      await expect.poll(() => estado(e.cx.rosa)).toBe("suspendida|0");
+      expect(suspensiones()).toBe(antes);
+      await capturar(page, `reprogramar-quitada-${equipo}`);
+      await page.locator("[data-ms-deshacer]").filter({ visible: true }).click();
+      await expect.poll(() => estado(e.cx.rosa)).toBe("programada|1");
+      expect(suspensiones()).not.toBe(antes);
     });
 
     test("en la cola dice que está suspendida, y se puede tomar de ahí", async ({ page }) => {

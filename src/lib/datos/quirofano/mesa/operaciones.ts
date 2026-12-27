@@ -224,7 +224,17 @@ export async function mover(
 export async function liberar(
   cliente: ClienteSupabase,
   d: { programacionId: string; version?: number } & ConDeshacer,
-): Promise<ResultadoMesa<{ liberada: boolean; porAutorizar: boolean; reemplazo: Reemplazo }>> {
+): Promise<
+  ResultadoMesa<{
+    liberada: boolean;
+    porAutorizar: boolean;
+    /** Volvió a suspendida: se le quitó el lugar con el que se reprogramó (1567). */
+    suspendida: boolean;
+    /** Si volvió a suspendida, con qué se vuelve a apartar: esa cirugía, no su estancia. */
+    ref: RefCirugia | null;
+    reemplazo: Reemplazo;
+  }>
+> {
   if (!esId(d?.programacionId) || !vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_liberar", {
     p_programacion: d.programacionId,
@@ -232,12 +242,19 @@ export async function liberar(
     ...deshacerBd(d),
   });
   if (error) return fallo(error);
-  const x = (data ?? {}) as { liberada?: boolean; por_autorizar?: boolean };
+  const x = (data ?? {}) as {
+    liberada?: boolean;
+    por_autorizar?: boolean;
+    suspendida?: boolean;
+    ref?: RefCirugia | null;
+  };
   return {
     ok: true,
     avisos: [],
     liberada: x.liberada === true,
     porAutorizar: x.por_autorizar === true,
+    suspendida: x.suspendida === true,
+    ref: x.ref ?? null,
     reemplazo: leerReemplazo(data),
   };
 }

@@ -510,7 +510,7 @@ export function MesaTelefono({
                 {
                   tipo: "liberar",
                   programacionId: c.programacionId,
-                  ref: c.ref,
+                  ref: r.suspendida && r.ref ? r.ref : c.ref,
                   desde,
                   duracionMin: c.duracionMin,
                   nombre,
@@ -521,7 +521,11 @@ export function MesaTelefono({
         const puede = !!paso;
         if (paso) setPila((p) => apilarPaso(p, paso));
         avisar({
-          titulo: r.porAutorizar ? "Queda por autorizar" : "Volvió a la cola",
+          titulo: r.porAutorizar
+            ? "Queda por autorizar"
+            : r.suspendida
+              ? "Volvió a la cola, suspendida"
+              : "Volvió a la cola",
           tono: r.porAutorizar ? "naranja" : "verde",
           deshacer: puede,
         });

@@ -1865,7 +1865,7 @@ export type Database = {
       } },
 "fn_autorizar_residente":
 { Args: { "p_fin"?: string,"p_grado": string,"p_guardia"?: string,"p_id": string,"p_inicio"?: string,"p_visto"?: Json }; Returns: number
-                             },
+                           },
 "fn_autorizar_solicitudes":
 { Args: { "p_ids": (string)[],"p_visto"?: Json }; Returns: number
                            },
@@ -6100,8 +6100,11 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"suspension_exigir":
+{ Args: { "p_abierta": string,"p_deshacer": Json }; Returns: undefined
+                           },
 "suspension_regresar":
-{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_suspension": string }; Returns: undefined
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: undefined
                            },
 "suspension_resolver":
 { Args: { "p_ref_id": string,"p_ref_tipo": string,"p_unidad": string }; Returns: Database["public"]['Tables']["cirugia_suspensiones"]['Row']
