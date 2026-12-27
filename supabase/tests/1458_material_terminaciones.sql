@@ -119,6 +119,7 @@ begin
     'se duplicó o cambió de renglón';
 
   assert (select count(*) from app.claves_contratadas_material()) = 2, 'quién la trae sigue siendo por clave';
+  assert (select claves from app.empresas_proveedoras() where contrato_id = pg_temp.id_contrato('a')) = 3, 'la lista cuenta cada pieza';
 
   -- El contrato que sigue se arma con el mismo grupo y conserva las terminaciones.
   p := (select jsonb_agg((y ->> 'clave') || (y ->> 'terminacion') order by y ->> 'clave', y ->> 'terminacion') from app.grupos_material_disponibles() g cross join jsonb_array_elements(to_jsonb(g) -> 'claves') y);

@@ -407,6 +407,7 @@ test("la misma clave con dos terminaciones: separadas en el contrato, al pedir y
     .getByRole("list", { name: "Proveedores" })
     .getByRole("button", { name: /Ortopédica Ejemplo del Norte/ });
   await esperarHidratacion(empresa);
+  await expect(empresa).toContainText("10 claves");
   await empresa.click();
   await page
     .getByRole("button", { name: /^Cadera/ })
@@ -443,10 +444,11 @@ test("la misma clave con dos terminaciones: separadas en el contrato, al pedir y
     psql(`select string_agg(r.clave || r.terminacion, ' ' order by r.terminacion) from public.solicitud_material_renglones r
            where r.servicio_id = '${uuid(e.servicioId)}' and r.clave = '${PLACA}'`),
   ).toBe(`${PLACA}.00.01 ${PLACA}.00.02`);
-  await page.getByRole("button", { name: "Imprimir solicitud" }).click();
+  await page.getByRole("button", { name: "Imprimir solicitud" }).last().click();
   await expect(page.getByRole("dialog", { name: "Solicitud de material" })).toBeVisible({
     timeout: 20_000,
   });
+  await expect(page.getByText("Generando la vista previa")).toHaveCount(0, { timeout: 30_000 });
   await foto("5-vale");
 
   // Lo usado: cada una es su pieza; cambiarla mueve lo anotado y el costo es el suyo.
@@ -470,6 +472,8 @@ test("la misma clave con dos terminaciones: separadas en el contrato, al pedir y
     "aria-pressed",
     "true",
   );
+  // Las terminaciones van abajo, en su renglón: el nombre conserva su ancho.
+  expect((await usada.locator(".mto-us-d").boundingBox())!.width).toBeGreaterThan(150);
   await foto("6-usado");
   await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(caja).toContainText(`${PLACA}.00.02`, { timeout: 20_000 });

@@ -256,6 +256,17 @@ begin
                       'juntadas', app.terminaciones_juntadas(j.servicio_id, c.id),
                       'extensiones',$v$]
   ]);
+  -- La lista cuenta cada pieza, como la ficha y el grupo.
+  execute pg_temp.parchar('app.empresas_proveedoras()', array[
+    ['select x.contrato_id from app.contratos_de_claves_en', 'select x.contrato_id, x.contrato_clave_id, x.en_extension from app.contratos_de_claves_en'],
+    ['from hoy h where h.contrato_id = a.id)',
+     $v$from hoy h
+                        join public.contrato_claves y on y.id = h.contrato_clave_id and y.servicio_id = j.servicio_id
+                        join public.contrato_claves k on k.servicio_id = j.servicio_id and k.contrato_id = y.contrato_id and k.clave = y.clave
+                         and k.activo and case when h.en_extension then k.vigente_hasta >= y.vigente_hasta
+                                               else k.vigente_desde <= v_hoy and v_hoy < k.vigente_hasta end
+                       where h.contrato_id = a.id)$v$]
+  ]);
 end $$;
 
 create function app.terminaciones_juntadas(p_servicio uuid, p_contrato uuid) returns integer

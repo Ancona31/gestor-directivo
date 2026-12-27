@@ -298,6 +298,17 @@ export function fichaEmpresaDe(f: Record<string, unknown>): FichaEmpresa {
   };
 }
 
+/** Las terminaciones de una clave, seguidas, donde va la primera. */
+function juntas(claves: Record<string, unknown>[]): Record<string, unknown>[] {
+  const lugar = new Map<unknown, number>();
+  claves.forEach((k, i) => lugar.has(k.clave) || lugar.set(k.clave, i));
+  return [...claves].sort(
+    (a, b) =>
+      lugar.get(a.clave)! - lugar.get(b.clave)! ||
+      texto(a.terminacion).localeCompare(texto(b.terminacion)),
+  );
+}
+
 export function grupoContratoDe(f: Record<string, unknown>): GrupoContrato {
   return {
     id: texto(f.id),
@@ -310,7 +321,7 @@ export function grupoContratoDe(f: Record<string, unknown>): GrupoContrato {
     empresaId: texto(f.empresa_id),
     empresa: texto(f.empresa),
     otrosGrupos: objetos(f.otros_grupos).map((g) => ({ id: texto(g.id), nombre: texto(g.nombre) })),
-    claves: objetos(f.claves).map((k) => ({
+    claves: juntas(objetos(f.claves)).map((k) => ({
       id: texto(k.id),
       clave: texto(k.clave),
       terminacion: texto(k.terminacion),
