@@ -652,7 +652,9 @@ begin
   with base as (
     select se.id as solicitud_id, cx.id as cirugia_id, cx.version, pa.id as paciente_id,
            pa.nombre_completo as paciente, se.edad::integer as edad, pa.nss, pa.agregado,
-           cx.estado as estado_cirugia, se.declarado_por as medico_id, pm.nombre_completo as medico,
+           -- 1490: a quien la mandó, una fecha solo propuesta le sigue diciendo «en cola».
+           case when p_mias and cx.estado = 'programada' and p.id is null then 'en_cola' else cx.estado end as estado_cirugia,
+           se.declarado_por as medico_id, pm.nombre_completo as medico,
            se.declarado_por = v_yo as mia, cx.cirujano_id, pc.nombre_completo as cirujano,
            se.enviada_el, se.declarado_en as enviada_en, se.retirada_en, se.retirada_por, se.retiro_motivo,
            cx.diagnostico_cie10, cx.diagnostico_texto, cx.procedimiento_planeado_cie9, cx.procedimiento_planeado_id,
