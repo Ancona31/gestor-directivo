@@ -250,7 +250,7 @@ export function FormularioCierre({
     if (vistoUsado) setVistoUsado(congelar({ ...vistoUsado, opcion: ahora.valor.opcionId }));
     return vigente.opcion
       ? `El pedido cambió: ahora es ${vigente.opcion.nombre}. Lo que anotaste sigue aquí; toca Reintentar para guardarlo.`
-      : "El pedido cambió y esa opción ya no está. Lo que anotaste sigue aquí; toca Reintentar para guardarlo.";
+      : "El pedido cambió y esa opción ya no está. Lo que anotaste sigue aquí: toca Reintentar para guardarlo y, después, Cambiar para elegir la opción.";
   }
   const lista = faltan(e);
   const falta = e.realizada === null ? "" : textoFaltas(faltanEnCorto(e));

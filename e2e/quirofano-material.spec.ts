@@ -270,30 +270,30 @@ test("de pedir a volver a cerrar: proveedor, cambio de día, longitudes, anular"
   await expect(caja).not.toHaveAttribute("data-falta");
 });
 
-for (const abierta of [false, true])
-  test(`anulado el cierre, se pide otro material ${abierta ? "con el cierre abierto" : "antes de abrirlo"}: al cerrar no se pierde lo anotado`, async ({
-    page,
-  }) => {
+for (const [caso, abierta, dos] of [
+  ["se pide otro material antes de abrirlo", false, false],
+  ["se pide otro material con el cierre abierto", true, false],
+  ["se piden dos opciones con el cierre abierto", true, true],
+] as const)
+  test(`anulado el cierre, ${caso}: al cerrar no se pierde lo anotado`, async ({ page }) => {
     const [placa, tornillo] = ["060.725.6609", "060.899.1808"];
     const e = await sembrarMiServicio();
     const cx = e.cx.ana;
     const jefe = await clienteJefe(e.j);
-    const pedir = async (claves: string[], version: number | null) => {
+    const pedir = async (opciones: string[][], version: number | null) => {
       const { error } = await jefe.schema("app").rpc("fn_pedir_material", {
         p_cirugia: cx,
         p_estancia: null,
-        p_opciones: [
-          {
-            sistema_id: null,
-            renglones: claves.map((clave) => ({ tipo: "pieza", clave, cantidad: 1 })),
-          },
-        ],
+        p_opciones: opciones.map((claves) => ({
+          sistema_id: null,
+          renglones: claves.map((clave) => ({ tipo: "pieza", clave, cantidad: 1 })),
+        })),
         p_observaciones: null,
         p_version: version,
       } as never);
       expect(error).toBeNull();
     };
-    await pedir([placa, tornillo], null);
+    await pedir([[placa, tornillo]], null);
     psql(`update public.programaciones_quirofano
              set inicio = now() - interval '3 hours', fin = now() - interval '1 hour',
                  fecha = app.hoy_de_la_unidad('${e.unidadId}')
@@ -326,7 +326,7 @@ for (const abierta of [false, true])
       await anotar(tornillo, "44");
     }
     await pedir(
-      [tornillo],
+      dos ? [[tornillo], [placa]] : [[tornillo]],
       Number(
         psql(`select version from public.solicitudes_material
                where cirugia_id = '${cx}' and anulada_en is null`),
@@ -339,12 +339,35 @@ for (const abierta of [false, true])
     await page.locator(".cz-guardar").click();
     if (abierta) {
       const falta = page.getByRole("alert").filter({ hasText: "Falta guardar el material usado" });
-      await expect(falta).toContainText("El pedido cambió: ahora es", { timeout: 20_000 });
+      await expect(falta).toContainText(
+        dos ? "Cambiar para elegir la opción" : "El pedido cambió: ahora es",
+        { timeout: 20_000 },
+      );
       await falta.getByRole("button", { name: "Reintentar" }).click();
       await expect(falta).toHaveCount(0, { timeout: 20_000 });
     }
     await expect(caja).toContainText("36 mm ×2, 44 mm ×1", { timeout: 20_000 });
     await expect(caja).toContainText("4 orif. ×1");
+    if (dos) {
+      // No se adivina: queda sin opción hasta que alguien la elija, y elegirla no quita lo anotado.
+      const sinOpcion = () =>
+        psql(`select opcion_id is null from public.material_usado where cirugia_id = '${cx}'`);
+      expect(sinOpcion()).toBe("t");
+      // Al guardar, la pantalla pasa sola a la página del cierre.
+      await expect(page.locator("[data-anular-cierre]")).toBeVisible({ timeout: 20_000 });
+      await caja.getByRole("button", { name: "Cambiar" }).click();
+      const hoja = page.getByRole("dialog");
+      const opciones = hoja.getByRole("group", { name: "¿Cuál se usó?" }).getByRole("button");
+      await expect(opciones).toHaveCount(3);
+      for (const o of await opciones.all())
+        await expect(o).toHaveAttribute("aria-pressed", "false");
+      await opciones.first().click();
+      await hoja.getByRole("button", { name: "Guardar" }).click();
+      await expect(hoja).toHaveCount(0, { timeout: 20_000 });
+      expect(sinOpcion()).toBe("f");
+      await expect(caja).toContainText("36 mm ×2, 44 mm ×1");
+      await expect(caja).toContainText("4 orif. ×1");
+    }
     expect(
       psql(`select o.anulada_en is null from public.material_usado u
               join public.solicitud_material_opciones o on o.id = u.opcion_id
