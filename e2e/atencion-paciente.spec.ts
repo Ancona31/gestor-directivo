@@ -247,58 +247,51 @@ test("Incapacidad: hace su comprobante, se abre con su código y el jefe cambia 
   await Promise.all([calle.close(), farmacia.close()]);
 });
 
-test("Queja: queda con folio, pide otro médico y solo la ve el jefe", async ({ page, browser }) => {
+test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve el jefe y la descarta", async ({
+  page,
+  browser,
+}) => {
   test.setTimeout(150_000);
   const { calle, tel, fija, conQr, medicos } = await conTele(page, browser);
+  // Desde su casa se le dice dónde se hace, y no se toca.
   await entrarPaciente(tel, fija, "María Girasol Nube");
-  await tel.getByRole("button", { name: /^Tuve un problema con mi médico/ }).click();
-  await tel.getByLabel(/Teléfono/).fill("5500000014");
-  await tel.getByRole("button", { name: "Seguir" }).click();
-  await tel.getByLabel("¿Con qué médico?").selectOption({ label: medicos[0] });
-  await tel.getByLabel("Cuéntenos qué pasó").fill("No me explicó por qué cambió mi fecha");
-  await tel.getByRole("button", { name: "Enviar" }).click();
-  await expect(tel.getByText(/^\d{4}-1-\w{4}$/)).toBeVisible();
-  const folio = (await tel.getByText(/^\d{4}-1-\w{4}$/).textContent())!;
+  await expect(tel.getByText("Se hace en el hospital, con el QR")).toBeVisible();
+  await expect(tel.getByRole("button", { name: /^Tuve un problema con mi médico/ })).toHaveCount(0);
 
-  // Desde su casa no hay turno: le dice cuándo venir.
-  await tel.getByRole("button", { name: /^Hablar con el jefe/ }).click();
-  await expect(tel.getByRole("heading", { name: "Venga a hablar con el jefe" })).toBeVisible();
-  await tel.getByRole("button", { name: "Atrás" }).click();
-
-  await tel.getByRole("button", { name: /^Cambiar de médico tratante/ }).click();
-  await expect(tel.getByText(`Ahora lo atiende ${medicos[0]}.`)).toBeVisible();
-  await tel.getByLabel("Escríbalo con sus palabras").fill("Quiero otra opinión");
-  await tel.getByRole("button", { name: "Hacer mi solicitud" }).click();
-  const hoja = tel.getByRole("article", { name: "Solicitud de cambio de médico tratante" });
-  await expect(hoja).toContainText("Quiero otra opinión");
-  // La hoja pasa por otras manos: su folio va sin lo último.
-  await expect(hoja).toContainText(folio.slice(0, -5));
-  await expect(hoja).not.toContainText(folio);
-  await expect(hoja).not.toContainText("No me explicó");
-  await tel.getByRole("button", { name: "Terminar" }).click();
-
-  // Con el QR de la sala. Al volver a entrar nada dice que tiene una queja: la ve con su folio.
   const sala = await calle.newPage();
   await entrarPaciente(sala, conQr, "María Girasol Nube");
-  await expect(sala.getByText(folio)).toHaveCount(0);
-  await sala.getByRole("button", { name: "Ver mi queja" }).click();
-  await sala.getByLabel("Folio").fill("0000");
-  await sala.getByRole("button", { name: "Ver mi queja" }).click();
-  await expect(sala.getByText("No encontramos una queja con ese folio")).toBeVisible();
-  await sala.getByLabel("Folio").fill(folio.slice(-4).toLowerCase());
-  await sala.getByRole("button", { name: "Ver mi queja" }).click();
-  await expect(sala.getByText(folio)).toBeVisible();
+  await sala.getByRole("button", { name: /^Tuve un problema con mi médico/ }).click();
+  await sala.getByLabel(/Teléfono/).fill("5500000014");
+  await sala.getByRole("button", { name: "Seguir" }).click();
+  await sala.getByLabel("¿Con qué médico?").selectOption({ label: medicos[0] });
+  await sala.getByLabel("Cuéntenos qué pasó").fill("No me explicó por qué cambió mi fecha");
+  await sala.getByRole("button", { name: "Enviar" }).click();
+  await expect(sala.getByRole("heading", { name: "Sentimos mucho lo que le pasó" })).toBeVisible();
+  await expect(sala.getByText(/folio/i)).toHaveCount(0);
+
   await sala.getByRole("button", { name: /^Cambiar de médico tratante/ }).click();
-  await expect(
-    sala.getByRole("article", { name: "Solicitud de cambio de médico tratante" }),
-  ).toContainText("Quiero otra opinión");
+  await expect(sala.getByText(`Ahora lo atiende ${medicos[0]}.`)).toBeVisible();
+  await sala.getByLabel("Escríbalo con sus palabras").fill("Quiero otra opinión");
+  await sala.getByRole("button", { name: "Hacer mi solicitud" }).click();
+  const hoja = sala.getByRole("article", { name: "Solicitud de cambio de médico tratante" });
+  await expect(hoja).toContainText("Quiero otra opinión");
+  await expect(hoja).toContainText(/\d{4}-1/);
+  await expect(hoja).not.toContainText("No me explicó");
   await sala.getByRole("button", { name: "Terminar" }).click();
 
-  // Otra queja, y de ahí su turno.
+  // En otra pestaña, el mismo día: ya no recibe otra.
+  const otra = await calle.newPage();
+  await entrarPaciente(otra, conQr, "María Girasol Nube");
+  await otra.getByRole("button", { name: /^Tuve un problema con mi médico/ }).click();
+  await otra.getByLabel("¿Con qué médico?").selectOption({ label: medicos[0] });
+  await otra.getByLabel("Cuéntenos qué pasó").fill("Hoy no me recibió");
+  await otra.getByRole("button", { name: "Enviar" }).click();
+  await expect(otra.getByText("Hoy ya recibimos una queja suya")).toBeVisible();
+
+  // Sin turno no está en Pacientes. Con él, sí, y no se contesta por escrito.
+  await page.goto("/administrativo/atencion");
+  await expect(page.getByText("Nadie por atender")).toBeVisible();
   await sala.getByRole("button", { name: /^Tuve un problema con mi médico/ }).click();
-  await sala.getByLabel("¿Con qué médico?").selectOption({ label: medicos[0] });
-  await sala.getByLabel("Cuéntenos qué pasó").fill("Hoy no me recibió");
-  await sala.getByRole("button", { name: "Enviar" }).click();
   await sala.getByRole("button", { name: /^Hablar con el jefe/ }).click();
   await expect(sala.getByText("Es el siguiente")).toBeVisible();
 
@@ -306,18 +299,28 @@ test("Queja: queda con folio, pide otro médico y solo la ve el jefe", async ({ 
   await page.getByRole("button", { name: "Quejas 1" }).click();
   await page.getByRole("button", { name: /María Girasol Nube/ }).click();
   await expect(page.getByText(`Queja con ${medicos[0]}`, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Que pase" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Contestar" })).toHaveCount(0);
   await page.getByText("Quejas", { exact: true }).click({ force: true });
   await expect(page.getByText(/^quejas en \d{4}/)).toBeVisible();
   // Las primeras son de hoy: no hay meses antes ni después.
   await expect(page.getByRole("button", { name: "Mes anterior" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Mes siguiente" })).toBeDisabled();
   await page.getByRole("button", { name: /pide cambiar de médico/ }).click();
-  const queja = page.getByRole("dialog", { name: `Queja ${folio}` });
+  const queja = page.getByRole("dialog", { name: /^Queja \d{4}-1$/ });
   await expect(queja.getByText("No me explicó por qué cambió mi fecha")).toBeVisible();
   await expect(queja.getByText("Quiero otra opinión")).toBeVisible();
   await queja.getByRole("button", { name: "Ver solicitud" }).click();
   const vista = page.getByRole("dialog", { name: "Solicitud de cambio de médico" });
   await expect(vista.locator("canvas, img").first()).toBeVisible({ timeout: 30_000 });
+  await vista.getByRole("button", { name: "Cerrar" }).click();
+
+  // Descartar, de un toque, y deshacer.
+  await queja.getByRole("button", { name: "Descartar" }).click();
+  await expect(page.getByText("Queja descartada.")).toBeVisible();
+  await expect(page.getByText(/^Sin quejas en/)).toBeVisible();
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(page.getByRole("button", { name: /pide cambiar de médico/ })).toBeVisible();
   await calle.close();
 });
 

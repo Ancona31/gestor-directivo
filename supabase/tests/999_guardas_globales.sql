@@ -504,15 +504,14 @@ begin
     ('app.atencion_identidad(uuid)', '{}'),
     ('app.atencion_documento(bytea, text)', '{service_role}'),
     ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
-    -- 1448: Quejas y cambio de médico.
-    ('app.atencion_queja(bytea, uuid, uuid, text)', '{service_role}'),
+    -- 1455: Quejas y cambio de médico.
+    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
-    ('app.atencion_ver_queja(bytea, uuid, text)', '{service_role}'),
     ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),
-    ('app.atencion_clave_de_folio()', '{}'),
     ('app.atencion_quejas_del_mes(date)', '{authenticated}'),
-    -- 1449: «Mi fecha de cirugía». La comprueba y la contesta la base; Quirófano solo lee cuáles ya vieron.
+    ('app.fn_descartar_queja(uuid, boolean, jsonb, uuid)', '{authenticated}'),
+    -- 1456: «Mi fecha de cirugía». La comprueba y la contesta la base; Quirófano solo lee cuáles ya vieron.
     ('app.atencion_pacientes_de(public.atencion_personas)', '{}'),
     ('app.atencion_cirugia_de(public.atencion_personas, uuid)', '{}'),
     ('app.atencion_defuncion(uuid, uuid[])', '{}'),
@@ -520,16 +519,18 @@ begin
     ('app.atencion_vio_fecha(bytea, uuid)', '{service_role}'),
     ('app.atencion_quiere_fecha(bytea, uuid)', '{service_role}'),
     ('app.fechas_vistas(uuid[])', '{authenticated}'),
-    -- 1626: «Mi paciente está en piso».
+    -- 1458: «Mi paciente está en piso».
     ('app.atencion_en_piso(public.atencion_personas)', '{}'),
     ('app.atencion_decir_piso(public.atencion_personas)', '{}'),
     ('app.atencion_grupo_de(text)', '{}'),
     ('app.atencion_turno_piso(bytea, uuid)', '{service_role}'),
-    -- 1625: Suspendidos.
+    -- 1457: Suspendidos.
     ('app.atencion_cuantos_entraron(public.cirugias)', '{}'),
     ('app.atencion_persona_suspendida(public.cirugias)', '{}'),
     ('app.atencion_dicho_al_suspendido(public.cirugias, uuid)', '{}'),
     ('app.atencion_suspendida_fallecio(public.cirugias, public.atencion_personas)', '{}'),
+    ('app.atencion_fallecio(public.atencion_personas)', '{}'),
+    ('app.atencion_tomar_turno(public.atencion_personas, public.motivo_turno)', '{}'),
     ('app.atencion_suspendidas()', '{authenticated}'),
     ('app.fn_contestar_suspendida(uuid, uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),

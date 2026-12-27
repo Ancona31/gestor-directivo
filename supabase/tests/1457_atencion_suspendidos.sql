@@ -1,4 +1,4 @@
--- 1625 · «Suspendidos»: cómo va cada uno, a quién se le puede escribir y que lo escrito le llegue solo a él.
+-- 1457 · «Suspendidos»: cómo va cada uno, a quién se le puede escribir y que lo escrito le llegue solo a él.
 -- Con dos hospitales (a y b) y otro servicio del «a» (e), con la misma paciente en los tres.
 begin;
 \ir lib/dos_hospitales.sql
@@ -163,10 +163,78 @@ begin
   set local session_replication_role = origin;
   x := app.atencion_suspendidas() -> 0;
   assert x -> 'cirugia' = 'null' and x -> 'persona' = 'null' and x -> 'telefono' is null, x::text;
-  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"otro": true}', 'no se le escribe';
+  assert app.fn_contestar_suspendida(pg_temp.id_de('a'), (select id from visto where que = 'a'), 'Venga mañana', 'Le llamamos hoy') = '{"cerrado": true}', 'no se le escribe';
 end $$;
 reset role;
 rollback to defuncion;
+
+-- ── Falleció: su página no enseña lo de antes, no se le escribe ni saca turno; si se corrige, todo vuelve ──
+savepoint cerrada;
+set local session_replication_role = replica;
+update public.configuracion_servicio set turnos_atencion = '{"dias": [1, 2, 3, 4, 5, 6, 7], "abre": "00:00", "cierra": "24:00", "cupo": 20}';
+delete from public.turnos;
+delete from public.turnos_jornadas;
+set local session_replication_role = origin;
+create function pg_temp.escribe(h text) returns jsonb language sql as $$
+  select app.atencion_escribir(pg_temp.canal(h), id, 'otro', 'Quiero hablar con el jefe', true) from visto where que = h $$;
+create function pg_temp.egresa(tipo text) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.estancias set unidad_id = pg_temp.id_de('a'), servicio_id = pg_temp.id_de('a'), paciente_id = pg_temp.id_de('a'), invalidada_en = null, egreso_en = now(), egreso_tipo = tipo::public.tipo_egreso
+   where id = pg_temp.id_de('a');
+  set local session_replication_role = origin;
+end $$;
+do $$ begin assert pg_temp.escribe('a') -> 'turno' = '1' and pg_temp.escribe('b') -> 'turno' = '1'; end $$;
+insert into visto select 'caso ' || h, c.id from unnest(array['a', 'b']) h join public.atencion_casos c on c.servicio_id = pg_temp.id_de(h) and c.motivo = 'otro';
+do $$
+declare x jsonb := pg_temp.de('a');
+begin
+  assert x -> 'turno' ->> 'numero' = '1' and x -> 'respuesta' ->> 'texto' = 'Le llamamos hoy' and x -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 'general' is null, x::text;
+  perform pg_temp.egresa('defuncion');
+end $$;
+do $$
+declare x jsonb := pg_temp.de('a');
+begin
+  assert x -> 'turno' = 'null' and x -> 'respuesta' = 'null' and x -> 'cirugia' = 'null' and x -> 'general' = 'true' and x ->> 'nombre' is not null, x::text;
+  x := pg_temp.de('b');
+  assert x -> 'turno' ->> 'numero' = '1' and x -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 'general' is null, 'la del otro hospital sigue igual';
+  assert pg_temp.error_de('select pg_temp.escribe(''a'')') = '22023', 'ni un asunto nuevo, que el jefe no podría contestar';
+  assert app.atencion_turno_incapacidad(pg_temp.canal('a'), (select id from visto where que = 'a'), 'pago') = '{"estado": "listo", "turno": null}';
+  assert pg_temp.error_de(format('select app.atencion_quiere_fecha(%L, %L)', pg_temp.canal('a'), (select id from visto where que = 'a'))) = '22023';
+end $$;
+do $$ begin assert (select count(*) = 1 from public.turnos where servicio_id = pg_temp.id_de('a')); end $$;
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$
+begin
+  assert app.fn_contestar_caso((select id from visto where que = 'caso a'), 'Venga mañana') = '{"cerrado": true}';
+  assert (select c -> 'caso' -> 'cerrado' = 'true' from jsonb_array_elements(app.atencion_del_dia() -> 'turnos') c) and app.atencion_del_dia() -> 'casa' = '[]';
+  assert pg_temp.error_de(format('select app.fn_contestar_caso(%L, ''Venga mañana'')', (select id from visto where que = 'caso b'))) = 'P0002', 'la del otro hospital';
+end $$;
+reset role;
+savepoint ayer;
+update public.atencion_casos set turno_id = null where motivo = 'otro';
+set local role authenticated;
+do $$ begin assert app.atencion_del_dia() -> 'casa' = '[]', 'lo que ya no se puede contestar no se queda en la lista'; end $$;
+reset role;
+select pg_temp.egresa('alta');
+set local role authenticated;
+do $$ begin assert jsonb_array_length(app.atencion_del_dia() -> 'casa') = 1, 'corregido, vuelve'; end $$;
+reset role;
+rollback to ayer;
+do $$ begin assert (select count(*) = 1 and min(respuesta) = 'Le llamamos hoy' from public.atencion_casos where respondido_en is not null); end $$;
+-- Era un error de captura.
+select pg_temp.egresa('alta');
+do $$
+declare x jsonb := pg_temp.de('a');
+begin
+  assert x -> 'turno' ->> 'numero' = '1' and x -> 'respuesta' ->> 'texto' = 'Le llamamos hoy' and x -> 'cirugia' ->> 'estado' = 'suspendida' and x -> 'general' is null, x::text;
+end $$;
+select pg_temp.entrar('a', 'jefe');
+set local role authenticated;
+do $$ begin assert app.fn_contestar_caso((select id from visto where que = 'caso a'), 'Venga mañana') = '{"listo": true}'; end $$;
+reset role;
+rollback to cerrada;
 
 -- ── Ni el vecino ni quien no es jefe ──────────────────────────────────────────
 select pg_temp.entrar('b', 'jefe');

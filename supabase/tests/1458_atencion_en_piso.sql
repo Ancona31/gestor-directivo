@@ -1,4 +1,4 @@
--- 1626 · «Mi paciente está en piso»: quién lo ve, qué dice y qué no, y su turno con el jefe.
+-- 1458 · «Mi paciente está en piso»: quién lo ve, qué dice y qué no, y su turno con el jefe.
 -- Con dos hospitales (a y b) y otro servicio del «a» (e), con la misma paciente en los tres: internada solo en el «a» y en el «b».
 begin;
 \ir lib/dos_hospitales.sql

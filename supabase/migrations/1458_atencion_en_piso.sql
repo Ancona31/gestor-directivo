@@ -1,4 +1,4 @@
--- 1626 · Atención a pacientes, 7 de 8: «Mi paciente está en piso» (docs/especificacion/atencion-a-pacientes.md §3.3).
+-- 1458 · Atención a pacientes, 7 de 8: «Mi paciente está en piso» (docs/especificacion/atencion-a-pacientes.md §3.3).
 --
 -- Sale solo de lo ya capturado en Piso; nadie escribe nada extra. Al familiar le llega una lista de lo permitido: qué ya está y
 -- qué falta (lab, rx, val, mat), la fecha probable y la hora del último cambio. Ni la cama, ni la operación, ni el médico.
@@ -221,7 +221,7 @@ begin
   end;
   insert into public.atencion_casos as c (unidad_id, servicio_id, persona_id, motivo, turno_id)
   values (p.unidad_id, p.servicio_id, p.id, 'piso', app.atencion_turno_para(t, p.id, 'piso'))
-  on conflict (servicio_id, persona_id, motivo, queja_id) where atendido_en is null and respondido_en is null
+  on conflict (servicio_id, persona_id, motivo) where atendido_en is null and respondido_en is null
   do update set turno_id = excluded.turno_id, escrito_en = now();
   return jsonb_build_object('estado', 'listo', 'turno', t.numero);
 end $$;

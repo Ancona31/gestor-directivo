@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
 import { diaCompleto } from "@/lib/dominio/atencion";
-import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
+import { SIN_INFORMACION, type InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import { Atras, Cuidado, Final, Informes, LoSuyo, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
 import type { Pedir } from "./usePaciente";
 
@@ -38,10 +38,7 @@ export function Fecha({
     return (
       <>
         {atras}
-        <Solo
-          titulo="Mi fecha de cirugía"
-          texto="No encontramos información con esos datos. Revíselos o pregunte en jefatura."
-        />
+        <Solo titulo="Mi fecha de cirugía" texto={SIN_INFORMACION} />
       </>
     );
 

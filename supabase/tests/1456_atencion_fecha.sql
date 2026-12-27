@@ -1,4 +1,4 @@
--- 1449 · «Mi fecha de cirugía»: quién la ve, qué dice en cada paso, «Quiero mi fecha» una vez al día y el ojito de Quirófano.
+-- 1456 · «Mi fecha de cirugía»: quién la ve, qué dice en cada paso, «Quiero mi fecha» una vez al día y el ojito de Quirófano.
 -- Con dos hospitales (a y b) y otro servicio del «a» (e), con la misma paciente en los tres: en el «e» la registró el «a».
 begin;
 \ir lib/dos_hospitales.sql

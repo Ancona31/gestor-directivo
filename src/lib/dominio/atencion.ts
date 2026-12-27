@@ -132,6 +132,8 @@ export interface Caso {
   suspension: Suspension | null;
   /** Cuántas veces la pidió, si busca su fecha. */
   veces: number;
+  /** Falleció: ya no se le contesta. */
+  cerrado: boolean;
   /** Sus visitas anteriores, primero la última. `acuerdo` null: habló con el jefe y no quedó nada escrito. */
   antes: { en: string; motivo: MotivoTurno; acuerdo: string | null }[];
 }
@@ -303,6 +305,7 @@ function leerCaso(c: Objeto, hoy: string, direccion: DireccionDeHoja): Caso {
       : null,
     suspension: null,
     veces: Number(c.veces) || 1,
+    cerrado: c.cerrado === true,
     antes: lista(c.antes).map((a) => ({
       en: String(a.en),
       motivo: a.motivo as MotivoTurno,
@@ -403,7 +406,7 @@ export function leerQuejas(datos: unknown, direccion: DireccionDeHoja = () => nu
     primera: siHay(o.primera),
     mes: lista(o.mes).map((q) => ({
       id: String(q.id),
-      folio: folioDeQueja({ ...q, anio: o.anio }),
+      folio: folioDeQueja(Number(o.anio), Number(q.numero)),
       fecha: String(q.fecha),
       medico: String(q.medico),
       medicoId: String(q.medico_id),
@@ -563,6 +566,14 @@ export interface EnlaceDeLaTele {
 export interface EnlaceDelPaciente extends EnlaceDeLaTele {
   hospital: string;
   servicio: string;
+}
+
+/** El jefe quita una queja o la regresa. */
+export interface DescartarQueja {
+  queja: string;
+  nuevo: { descartada: boolean };
+  visto: Visto<{ descartada: boolean }>;
+  clave: string;
 }
 
 // ── Contestar a un paciente ───────────────────────────────────────────────────
