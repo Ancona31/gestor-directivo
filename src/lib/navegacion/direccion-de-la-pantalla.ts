@@ -37,7 +37,7 @@ export function anotarNavegacion(url: string, tipo: string) {
   salida = regreso ? null : { de: window.location.href, en: Date.now() };
   if (regreso) return;
   armadas.add(href);
-  olvidarPropia(href);
+  olvidarPropia(href, tipo === "replace");
 }
 
 /**
