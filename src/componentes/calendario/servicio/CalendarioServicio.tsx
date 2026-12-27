@@ -1,0 +1,209 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Boton, ControlSegmentado, Icono } from "@/componentes/ui";
+import { useReloj } from "@/componentes/RelojDelHospital";
+import {
+  CAPAS_CALENDARIO,
+  moverFecha,
+  periodoDeVista,
+  tituloPeriodo,
+  TODAS_LAS_CAPAS,
+  VISTAS_CALENDARIO,
+  type Calendario,
+  type Capas,
+  type VistaCalendario,
+} from "@/lib/dominio/agenda-calendario";
+import { useConsultaMedia } from "../useConsultaMedia";
+import { claveDe, ProveedorCalendario, type Elegido } from "./contexto";
+import { Detalle } from "./Detalle";
+import { DiaTelefono, MesTelefono, SemanaTelefono } from "./Listas";
+import { MesAncho } from "./MesAncho";
+import { DiaAncho, SemanaAncha } from "./PorHora";
+import "./calendario-servicio.css";
+
+/** Relativa: la misma pantalla con otra vista u otro día. */
+const rutaDe = (vista: VistaCalendario, fecha: string) => `?vista=${vista}&fecha=${fecha}`;
+
+/**
+ * El Calendario del servicio (Administrativo): Día, Semana y Mes, con sus capas. Solo enseña. Se lee
+ * de mes en mes: dentro del mes leído todo cambia en el acto; al pasar a otro, se ven sus días de una
+ * vez y lo suyo llega enseguida.
+ */
+export function CalendarioServicio({
+  calendario,
+  esJefe,
+  vistaInicial,
+  fechaInicial,
+}: {
+  calendario: Calendario;
+  esJefe: boolean;
+  vistaInicial: VistaCalendario;
+  fechaInicial: string;
+}) {
+  const router = useRouter();
+  const { hoy } = useReloj();
+  const [vista, setVista] = useState(vistaInicial);
+  const [fecha, setFecha] = useState(fechaInicial);
+  const [capas, setCapas] = useState<Capas>(TODAS_LAS_CAPAS);
+  const [elegido, setElegido] = useState<Elegido | null>(null);
+  const ancla = useRef<HTMLElement | null>(null);
+  const [leyendo, iniciar] = useTransition();
+  // Al hidratar no se sabe: se pintan las dos y el estilo enseña la que toca.
+  const ancho = useConsultaMedia("(min-width: 768px)");
+
+  const { desde: leidoDesde, hasta: leidoHasta } = calendario.agenda;
+  const estaLeido = useCallback(
+    (v: VistaCalendario, f: string) => {
+      const p = periodoDeVista(v, f);
+      return p.desde >= leidoDesde && p.hasta <= leidoHasta;
+    },
+    [leidoDesde, leidoHasta],
+  );
+  const leido = estaLeido(vista, fecha);
+
+  const leer = useCallback(
+    (v: VistaCalendario, f: string) =>
+      iniciar(() => router.replace(rutaDe(v, f), { scroll: false })),
+    [router],
+  );
+  // Red: lo que se está viendo siempre acaba por leerse, aunque una lectura anterior llegue después.
+  useEffect(() => {
+    if (!leido && !leyendo) leer(vista, fecha);
+  }, [leido, leyendo, leer, vista, fecha]);
+
+  const ir = useCallback(
+    (v: VistaCalendario, f: string) => {
+      setElegido(null);
+      setVista(v);
+      setFecha(f);
+      if (estaLeido(v, f)) window.history.replaceState(null, "", rutaDe(v, f));
+      else leer(v, f);
+    },
+    [estaLeido, leer],
+  );
+
+  const abierto = elegido && claveDe(elegido);
+  const valor = useMemo(
+    () => ({
+      calendario,
+      capas,
+      mirada: { esJefe, hoy },
+      leido,
+      abierto,
+      abrir: (e: Elegido, boton: HTMLElement) => {
+        ancla.current = boton;
+        setElegido((antes) => (antes && claveDe(antes) === claveDe(e) ? null : e));
+      },
+      verDia: (dia: string) => ir("dia", dia),
+    }),
+    [calendario, capas, esJefe, hoy, leido, abierto, ir],
+  );
+
+  return (
+    <ProveedorCalendario valor={valor}>
+      <div className="ca-pantalla" data-calendario-servicio="">
+        <header>
+          <div className="ca-enc">
+            <h1>Calendario</h1>
+            <div className="ca-nav">
+              <button
+                type="button"
+                className="ca-flecha"
+                aria-label="Anterior"
+                onClick={() => ir(vista, moverFecha(vista, fecha, -1))}
+              >
+                <Icono nombre="chevron-derecha" tamano={18} grosor={2.4} className="rotate-180" />
+              </button>
+              <Boton variante="secundario" tamano="compacto" onClick={() => ir(vista, hoy)}>
+                Hoy
+              </Boton>
+              <button
+                type="button"
+                className="ca-flecha"
+                aria-label="Siguiente"
+                onClick={() => ir(vista, moverFecha(vista, fecha, 1))}
+              >
+                <Icono nombre="chevron-derecha" tamano={18} grosor={2.4} />
+              </button>
+            </div>
+            <p className="ca-periodo" aria-live="polite">
+              {tituloPeriodo(vista, fecha)}
+            </p>
+            <div className="ca-vistas">
+              <ControlSegmentado
+                etiqueta="Vista"
+                opciones={VISTAS_CALENDARIO}
+                valor={vista}
+                alCambiar={(v) => ir(v as VistaCalendario, fecha)}
+                anchoCompleto
+              />
+            </div>
+          </div>
+          <div className="ca-capas" role="group" aria-label="Capas">
+            {CAPAS_CALENDARIO.map((c) => (
+              <button
+                key={c.clave}
+                type="button"
+                className="ca-capa"
+                style={{ "--c": `var(--color-sistema-${c.color})` } as React.CSSProperties}
+                aria-pressed={capas[c.clave]}
+                onClick={() => setCapas((x) => ({ ...x, [c.clave]: !x[c.clave] }))}
+              >
+                <Icono nombre={c.icono} tamano={15} grosor={2.2} />
+                {c.etiqueta}
+              </button>
+            ))}
+          </div>
+        </header>
+        {calendario.quirofano ? null : (
+          <p
+            role="status"
+            className="mb-2.5 flex flex-wrap items-center gap-2 rounded-[13px] bg-naranja-suave px-3 py-2 text-[0.875rem] font-medium text-naranja-texto"
+          >
+            <Icono nombre="atencion" tamano={17} />
+            No se pudieron leer las cirugías ni los festivos.
+            <button
+              type="button"
+              className="min-h-8 font-semibold underline max-md:min-h-toque"
+              onClick={() => iniciar(() => router.refresh())}
+            >
+              Reintentar
+            </button>
+          </p>
+        )}
+        <div className="ca-contenido" aria-busy={!leido}>
+          {ancho === false ? null : (
+            <div className={ancho === null ? "max-md:hidden" : undefined}>
+              {vista === "mes" ? (
+                <MesAncho fecha={fecha} />
+              ) : vista === "semana" ? (
+                <SemanaAncha fecha={fecha} />
+              ) : (
+                <DiaAncho fecha={fecha} />
+              )}
+            </div>
+          )}
+          {ancho === true ? null : (
+            <div className={ancho === null ? "md:hidden" : undefined}>
+              {vista === "mes" ? (
+                <MesTelefono fecha={fecha} alElegir={(dia) => ir("mes", dia)} />
+              ) : vista === "semana" ? (
+                <SemanaTelefono fecha={fecha} />
+              ) : (
+                <DiaTelefono fecha={fecha} />
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      <Detalle
+        elegido={elegido}
+        ancla={ancla}
+        telefono={ancho === false}
+        alCerrar={() => setElegido(null)}
+      />
+    </ProveedorCalendario>
+  );
+}

@@ -244,7 +244,7 @@ test.describe("teléfono 390", () => {
       );
       // El selector de bloques solo le da Piso y Quirófano, y por ahí regresa.
       await page.getByRole("button", { name: /Bloque: Quirófano/ }).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["Piso", "Quirófano"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["Piso", "Quirófano", "Administrativo"]);
       await page.getByRole("menuitem", { name: "Piso" }).click();
       await expect(page).toHaveURL(/\/hoy$/);
     }

@@ -51,7 +51,7 @@
   white-space: nowrap;
 }
 .ca-vistas {
-  width: 232px;
+  width: 264px;
   margin-left: auto;
 }
 .ca-capas {
@@ -313,11 +313,13 @@
 .ca-letra[aria-expanded="true"] {
   box-shadow: 0 0 0 2px var(--color-acento);
 }
-.ca-renglones .ca-ev {
+.ca-renglones {
+  position: relative;
+}
+.ca-renglon {
   position: absolute;
-  left: 3px;
-  right: 3px;
-  width: auto;
+  right: 0;
+  left: 0;
 }
 .ca-barras {
   position: absolute;
