@@ -70,7 +70,17 @@ RELEVO 27-dic-2026 (trigésima octava parte, 16:20 UTC)
 
 **118** (`docs/especificacion/atencion-a-pacientes.md`), en orden y cada PR sobre la rama del anterior:
 - Las decisiones de Ángel que faltaban para el 368, el 373 y las partes 6 y 7 ya llegaron (PM, 14:41, por mensaje; no se detallan aquí).
-- **368** (4): **lo pasó Acceso** (`d30dd951b`, `wt-a4` y `claude/atencion-revision-4`, sin subir al PR); 1448. Cada queja es su propio caso, con su respuesta y su turno: el jefe ve un renglón por queja (dicho al PM). La hoja de cambio de médico y su QR llevan el folio sin lo último. Pasa todo, con build y `probar-vaciar.sh`. **Falta el sí de Ángel a las capturas**; después, traer `develop`, base `develop`, descripción al día y subir una vez.
+- **368** (4), migración 1448: Acceso pasó `d30dd951b`, pero **Ángel no aprobó «Ver mi queja» (PM, 16:11). En curso en `wt-a4`:**
+  1. Quitar «Ver mi queja», pedir el folio, sus intentos y las cuatro letras al azar. Tampoco regresa «Mi cambio de médico» al inicio.
+  2. Al paciente no se le enseña el folio: el cierre queda con la disculpa y sus dos salidas. El folio (2026-118) sigue para el jefe, el total del año y la hoja del TAOD.
+  3. El jefe ya no contesta una queja por escrito; lo demás, igual.
+  4. La queja solo se manda con el QR del día; desde la dirección fija, la opción lo explica en un renglón. **Lo decide la base, con el día del hospital:** ni la dirección de ayer ni una página abierta desde ayer mandan una queja; se le dice que escanee el código de hoy. Con prueba. Decirle al PM si ya pasaba así o se corrigió (se corrigió: el sello diario ya servía para el turno, no para la queja).
+  5. Una queja por paciente al día.
+  6. Las quejas, en su propia parte y no en «Pacientes»; si sacó turno, sale ahí por su turno.
+  7. «Descartar», de un toque y con «Deshacer»: no cuenta en el año ni contra el médico; no se borra de la base.
+  8. La hoja de cambio de médico se abre al terminar, para guardarla o imprimirla; su QR de 30 días sigue igual.
+  - Diseño elegido: la queja no crea caso; solo su turno lo crea, como Incapacidad. Por eso el índice de caso abierto vuelve a ser el de la 1439, y la 1449 y la 1626 vuelven a su `on conflict` de tres columnas. El 373 no depende de nada de lo que se quita.
+  - Después: Acceso ve solo lo que cambie; al PM, **una sola página de capturas** (cierre, la opción desde casa y «Descartar») para Ángel. No se une sin su sí. Luego bajarlo a la 5, la 6 y la 7.
 - **373** (5): lo pasó Acceso; ya trae la 368 nueva (`40d0a0987`, `wt-a5` y `claude/atencion-revision`), 1449. Pasan 1449, 1448, 1440, 1439, 1432, 999, 690 y 1486. Sube después del 368.
 - **Corrida completa 52096615047 (parte 5): lo rojo de Atención ya está corregido en local, desde la parte 2 hasta la 6, sin subir a sus PR.** La prueba del navegador tocaba «Tele» antes de que se viera la pantalla; la ficha se dibujaba dos veces, una oculta; `bd.ts` no era igual a lo que genera el CI (`atencion_turno_para`, `atencion_enlace_de`, `atencion_pacientes_de` y el orden alfabético); la fecha sembrada de `atencion_fechas_vistas` va en la zona de su hospital (1486 pasa a las 00:10 y a las 23:50 del 31-dic). Las partes 2 y 3 lo suben junto con `develop`. `atras-al-dia` también salió roja y no toca nada de esto.
 - «Falta verla pasar» se quita de los cinco PR cuando `atencion-paciente` pase en una completa; `atencion-turnos` ya pasó.
@@ -91,7 +101,7 @@ RELEVO 27-dic-2026 (trigésima octava parte, 16:20 UTC)
 - «Mi fecha de cirugía», si está internado, usa la misma lista y la misma cirugía.
 - Falta ver correr su prueba de navegador.
 
-**Parte 8 (anuncios de la tele): PR 384** (`claude/atencion-8-anuncios`, `wt-a8`), base `develop`, 1455, suscrito. La pasó Acceso. Falta que termine su CI; al salir en verde, avisar al PM en un renglón. No depende de las partes 4 a 7.
+**Parte 8 (anuncios de la tele): PR 384** (`claude/atencion-8-anuncios`, `wt-a8`), base `develop`, 1455, en verde y avisado al PM; espera que lo unan. La pasó Acceso. No depende de las partes 4 a 7.
 - 1455: tabla `atencion_anuncios`, `configuracion_servicio.anuncio_del_dia`, almacén privado `anuncios`, `app.fn_anuncio` y `app.fn_anuncio_del_dia`. Lo que dice (dibujo, letras e imagen) choca junto; si sale y si se borró, cada uno por su lado. Hasta 20 por servicio.
 - La imagen se sube por `api/atencion/anuncio` y se vuelve a hacer en JPG (`lib/servidor/anuncios.ts`); la sube solo el servidor (`privilegiado/imagen-de-anuncio.ts`), que de paso borra las que nadie usa, con un día de margen. El jefe solo lee la de un anuncio vigente; la tele la pide en `api/atencion/tele/imagen` con su token en el cuerpo. La ruta viene en `tele_de_turnos`, pero no sale del servidor.
 - Un PNG se manda sin comprimir: el lienzo del navegador deja negro lo transparente.
