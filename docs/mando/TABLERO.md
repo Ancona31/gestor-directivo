@@ -183,7 +183,7 @@ La última en `develop` es la 1446; la 1417, la 1423, la 1435 y la 1449 no se us
 | 1462 | 1462 | Piso | Suplente de fuera en Piso; revisa Administrativo; después del 380 |
 | 1463 | 1463 | Piso | El «No apto» que podría quedar tapado, primero de los 18 casos; detrás de la 1459 |
 | 1464 | 1464 | Base | PR 389, separación entre hospitales; revisa Acceso; después del 385 |
-| 1465 | 1465 | Acceso | Suplente de fuera que queda como médico de base; revisa Administrativo; falta el sí de Ángel a las capturas |
+| 1465 | 1465 | Acceso | Suplente de fuera que queda como médico de base; aprobado por Ángel; revisa Administrativo |
 | 1466 | 1466 | Material | Separación entre hospitales, su parte; revisa Base |
 | 1467 | 1467 | Administrativo | Separación entre hospitales, su parte; revisa Base |
 | 1448 | 1448 | Administrativo | PR 384, anuncios de la tele (118, 8 de 8); lo pasa Acceso; hoy trae 1455 y se renumera en su turno, después del 346 |
