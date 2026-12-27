@@ -81,10 +81,12 @@ export function ParteQuejas({
 
   /** Un toque la quita; «Deshacer» la regresa. */
   const descartar = (queja: string) => {
-    const poner = async (descartada: boolean): Promise<Resultado> => {
+    const envio = (descartada: boolean) => {
       const cambio = { nuevo: { descartada }, visto: congelar({ descartada: !descartada }) };
-      const r = await descartarQueja({ queja, ...cambio, clave: clave([queja, cambio]) });
-      // Contestó: volver a tocar es otro cambio, aunque sea el mismo.
+      return { queja, ...cambio, clave: clave([queja, cambio]) };
+    };
+    const contesto = (r: Resultado) => {
+      // Volver a tocar es otro cambio, aunque sea el mismo.
       soltarClave();
       // El mes de hoy llega solo; otro, se vuelve a leer.
       if (r.ok && otro) void irA(otro.desde);
@@ -92,8 +94,11 @@ export function ParteQuejas({
     };
     setAbierta(null);
     guardarCambio(
-      () => poner(true),
-      () => ({ mensaje: "Queja descartada.", deshacer: () => poner(false) }),
+      async () => contesto(await descartarQueja(envio(true))),
+      () => ({
+        mensaje: "Queja descartada.",
+        deshacer: async () => contesto(await descartarQueja(envio(false))),
+      }),
       // El aviso con «Deshacer» sale arriba: si la lista ya iba abajo, regresa.
       () => {
         if (raiz.current && raiz.current.getBoundingClientRect().top < 160)
