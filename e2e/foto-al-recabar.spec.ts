@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
-import { perderLaSiguienteRespuesta } from "./apoyo/red";
+import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   clienteAnonimo,
@@ -734,3 +734,161 @@ for (const t of ["tel", "pc"] as Tam[])
     await captura(page, `5-la-foto-en-la-ficha-${ancho}`);
     await page.context().close();
   });
+
+/**
+ * La lista se queda como está hasta soltarla: cada acción contesta lo suyo sin la pantalla releída que viene con ella
+ * (`t`), y nada llega en vivo. Así pasa un momento con la red lenta. `sinId`: la base no dijo cuál quedó abierto.
+ */
+async function conLaListaDeAntes(page: Page, sinId = false) {
+  let soltar = () => {};
+  const suelta = new Promise<void>((ok) => (soltar = ok));
+  let detenida = true;
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    if (!detenida) return ruta.fallback();
+    if (r.method() === "GET" && r.headers()["rsc"]) {
+      await suelta;
+      return ruta.fallback();
+    }
+    if (!esAccion(r)) return ruta.fallback();
+    const respuesta = await ruta.fetch().catch(() => null);
+    if (!respuesta) return ruta.abort().catch(() => {});
+    const headers = respuesta.headers();
+    delete headers["x-action-revalidated"];
+    const body = (await respuesta.text()).replace(/^0:(\{.*\})$/m, (_, fila: string) => {
+      return `0:${JSON.stringify({ ...JSON.parse(fila), t: undefined })}`;
+    });
+    return ruta.fulfill({
+      status: respuesta.status(),
+      headers,
+      body: sinId ? body.replace(/"pendienteId":"[^"]+"/g, '"pendienteId":null') : body,
+    });
+  });
+  return () => {
+    detenida = false;
+    soltar();
+  };
+}
+const sinEnVivo = (page: Page) => page.context().routeWebSocket(/\/realtime\//, () => undefined);
+async function sinFoto(page: Page, boton: Locator, cual: Cual) {
+  await boton.click();
+  await hoja(page, cual).getByRole("button", { name: "Ya está, sin foto" }).click();
+}
+const deshacerEn = (page: Page) =>
+  aviso(page, "Hecho").getByRole("button", { name: "Deshacer", exact: true });
+const elNuevo = (id: string) =>
+  psql(`select id from public.pendientes where anterior_id = '${id}'`);
+
+for (const seCae of [false, true])
+  test(`recién deshecho, con la lista de antes: «Foto» se guarda una vez y lo deja hecho${seCae ? ", también si se reintenta el cierre" : ""}`, async ({
+    browser,
+  }) => {
+    const s = await sembrar(seCae ? "F-25" : "F-20", ["torax"]);
+    const id = s.ids.torax;
+    const page = await entrar(browser, s.j, "tel");
+    await sinEnVivo(page);
+    await aPendientes(page);
+    await conLaListaDeAntes(page);
+    await sinFoto(page, circulo(page, id), "torax");
+    await deshacerEn(page).click();
+    await expect(aviso(page, "Se deshizo")).toBeVisible();
+    // El renglón vuelve en el acto, todavía con el id de antes.
+    await enLista(page, id).locator("[data-abrir-pendiente]").first().click();
+    const espera = page.waitForEvent("filechooser");
+    await page.locator("[data-panel-pendiente] [data-foto]:visible").click();
+    await (await espera).setFiles(await archivo(page));
+    if (seCae) {
+      // El cierre lleva el pendiente, su foto y su clave: se guarda y su respuesta se pierde.
+      const cierre = new RegExp(`^\\["${elNuevo(id)}","[0-9a-f-]{36}","[0-9a-f-]{36}"\\]$`);
+      let perdida = false;
+      await page.route("**/*", async (ruta) => {
+        const r = ruta.request();
+        if (perdida || !esAccion(r) || !cierre.test(r.postData() ?? "")) return ruta.fallback();
+        perdida = true;
+        await ruta.fetch().catch(() => null);
+        await ruta.abort().catch(() => {});
+      });
+    }
+    await guardarLaElegida(page, "torax");
+    if (seCae) {
+      await expect(noSabemos(page)).toBeVisible({ timeout: 25_000 });
+      await noSabemos(page).getByRole("button", { name: "Reintentar" }).click();
+    }
+    await expect(aviso(page, "Hecho con foto")).toBeVisible({ timeout: 25_000 });
+    expect(quedo(id, s.e)).toBe("resuelto,resuelto · 1");
+    expect(psql(`select pendiente_id from public.adjuntos where estancia_id = '${s.e}'`)).toBe(
+      elNuevo(id),
+    );
+    await page.context().close();
+  });
+
+test("recién deshecho, con su tarjeta abierta: llega la lectura y sigue abierta", async ({
+  browser,
+}) => {
+  const s = await sembrar("F-21", ["torax"]);
+  const id = s.ids.torax;
+  const page = await entrar(browser, s.j, "tel");
+  await sinEnVivo(page);
+  await aPendientes(page);
+  const soltar = await conLaListaDeAntes(page);
+  await sinFoto(page, circulo(page, id), "torax");
+  await deshacerEn(page).click();
+  await expect(aviso(page, "Se deshizo")).toBeVisible();
+  await enLista(page, id).locator("[data-abrir-pendiente]").first().click();
+  await expect(page.locator("[data-panel-pendiente]:visible")).toHaveCount(1);
+  soltar();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator(`[data-vigente="${elNuevo(id)}"]`)).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.locator("[data-panel-pendiente]:visible")).toHaveCount(1);
+  await page.context().close();
+});
+
+for (const donde of ["Pendientes", "el pase"] as const)
+  test(`recién deshecho, con la lista de antes, en ${donde}: el círculo lo completa otra vez`, async ({
+    browser,
+  }) => {
+    const s = await sembrar(donde === "el pase" ? "F-22" : "F-23", ["torax"]);
+    const id = s.ids.torax;
+    const page = await entrar(browser, s.j, "pc");
+    await sinEnVivo(page);
+    let boton = circulo(page, id);
+    if (donde === "el pase") {
+      await page.goto(`/hoy/pase?paciente=${s.e}&filtro=todos`);
+      boton = page.locator(
+        `[data-tarjeta-pase][data-actual]:visible [data-renglon-pase="${id}"] [data-renglon-accion]`,
+      );
+      await esperarHidratacion(boton);
+    } else await aPendientes(page);
+    await conLaListaDeAntes(page);
+    await sinFoto(page, boton, "torax");
+    await deshacerEn(page).click();
+    await expect(aviso(page, "Se deshizo")).toBeVisible();
+    await sinFoto(page, boton, "torax");
+    await expect(deshacerEn(page)).toBeVisible();
+    expect(cadena(id)).toBe("resuelto,resuelto");
+    await page.context().close();
+  });
+
+test("recién deshecho y sin saber cuál quedó abierto: no actúa con el de antes, y con la lectura sí", async ({
+  browser,
+}) => {
+  const s = await sembrar("F-24", ["torax"]);
+  const id = s.ids.torax;
+  const page = await entrar(browser, s.j, "tel");
+  await sinEnVivo(page);
+  await aPendientes(page);
+  const soltar = await conLaListaDeAntes(page, true);
+  await sinFoto(page, circulo(page, id), "torax");
+  await deshacerEn(page).click();
+  await expect(aviso(page, "Se deshizo")).toBeVisible();
+  await circulo(page, id).click();
+  await expect(aviso(page, "Se está poniendo al día")).toBeVisible();
+  await expect(hoja(page, "torax")).toHaveCount(0);
+  expect(cadena(id)).toBe("resuelto,abierto");
+  // Ese toque pidió la lectura: al llegar, ya se puede completar.
+  soltar();
+  await expect(enLista(page, elNuevo(id))).toBeVisible();
+  await sinFoto(page, circulo(page, elNuevo(id)), "torax");
+  await expect.poll(() => cadena(id)).toBe("resuelto,resuelto");
+  await page.context().close();
+});

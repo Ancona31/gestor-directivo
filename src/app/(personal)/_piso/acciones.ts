@@ -184,10 +184,9 @@ export async function completarIngresoAccion(
 export async function deshacerPendienteAccion(
   pendienteId: string,
   clave?: string,
-): Promise<Resultado> {
+): Promise<Resultado<{ pendienteId: string | null }>> {
   return conCaptura(async (c) => {
-    await deshacerPendiente(c, pendienteId, clave);
-    return undefined;
+    return { pendienteId: await deshacerPendiente(c, pendienteId, clave) };
   });
 }
 
@@ -198,7 +197,7 @@ export async function deshacerPendienteAccion(
 export async function deshacerHechoAccion(
   pendienteId: string,
   clave?: string,
-): Promise<Resultado<{ fotoSeQueda: boolean }>> {
+): Promise<Resultado<{ fotoSeQueda: boolean; pendienteId: string | null }>> {
   return conCaptura((c) => deshacerHechoConFotos(c, pendienteId, clave), true, true);
 }
 

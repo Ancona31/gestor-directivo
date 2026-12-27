@@ -995,6 +995,10 @@ export async function resolverPendiente(
   };
 }
 
+/** Lo deshecho sigue en otra fila (lo cerrado no se reabre): cuál es. */
+const elQueSigueAbierto = (r: unknown): string | null =>
+  (r as { pendiente?: { id?: string } | null } | null)?.pendiente?.id ?? null;
+
 /**
  * "Deshacer" tras resolver con un toque (0070): abre uno nuevo igual, encadenado al que se cerró
  * (lo cerrado no se reabre), y cancela el "¿ya se tomaron?" que haya abierto ese cierre. Solo
@@ -1005,12 +1009,13 @@ export async function deshacerPendiente(
   cliente: ClienteSupabase,
   pendienteId: string,
   clave?: string,
-): Promise<void> {
-  await llamar(
+): Promise<string | null> {
+  const r = await llamar(
     cliente,
     "fn_deshacer_pendiente",
     sinVacios({ p_pendiente: pendienteId, p_clave: clave }),
   );
+  return elQueSigueAbierto(r);
 }
 
 /**
@@ -1020,12 +1025,13 @@ export async function deshacerHecho(
   cliente: ClienteSupabase,
   pendienteId: string,
   clave?: string,
-): Promise<void> {
-  await llamar(
+): Promise<string | null> {
+  const r = await llamar(
     cliente,
     "fn_deshacer_hecho",
     sinVacios({ p_pendiente: pendienteId, p_clave: clave }),
   );
+  return elQueSigueAbierto(r);
 }
 
 /** «Deshacer» de asignar (1386): regresa a quien lo tenía, si nadie lo cambió después de `quedo`. */

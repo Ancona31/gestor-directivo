@@ -27,8 +27,12 @@ describe("la app se publicó antes que la 1406", () => {
     const { cliente, llamadas } = base({
       fn_deshacer_con_fotos: NO_EXISTE,
       fotos_guardadas: { data: 1 },
+      fn_deshacer_hecho: { data: { pendiente: { id: "nuevo" } } },
     });
-    expect(await deshacerHechoConFotos(cliente, "p", "k")).toEqual({ fotoSeQueda: true });
+    expect(await deshacerHechoConFotos(cliente, "p", "k")).toEqual({
+      fotoSeQueda: true,
+      pendienteId: "nuevo",
+    });
     expect(llamadas).toEqual(["fn_deshacer_con_fotos", "fotos_guardadas", "fn_deshacer_hecho"]);
   });
 });
@@ -39,4 +43,23 @@ it("si la base no contestó no se prueba otro camino, y el error no lleva texto 
   expect(sinRespuestaDeLaBase(e)).toBe(true);
   expect((e as Error).message).toBe("No hubo respuesta. Revisa la conexión y vuelve a intentarlo.");
   expect(llamadas).toEqual(["fn_deshacer_con_fotos"]);
+});
+
+describe("deshacer con su foto dice cuál quedó abierto", () => {
+  const conFila = (fila: { data: unknown; error?: unknown }) => {
+    const { cliente } = base({ fn_deshacer_con_fotos: { data: { se_queda: false } } });
+    const consulta = { select: () => consulta, eq: () => consulta, limit: async () => fila };
+    return { ...cliente, from: () => consulta } as unknown as ClienteSupabase;
+  };
+  it("el que siguió al de antes", async () => {
+    const cliente = conFila({ data: [{ id: "nuevo" }] });
+    expect(await deshacerHechoConFotos(cliente, "p")).toEqual({
+      fotoSeQueda: false,
+      pendienteId: "nuevo",
+    });
+  });
+  it("si no se pudo leer, ya se deshizo: no falla y dice que no se sabe", async () => {
+    const cliente = conFila({ data: null, error: { message: "TypeError: fetch failed" } });
+    expect((await deshacerHechoConFotos(cliente, "p")).pendienteId).toBeNull();
+  });
 });
