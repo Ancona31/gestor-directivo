@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 27-dic-2026 | «Conserva su lugar»: al retirar o anular un ingreso hecho por error, la cirugía que ya venía de consulta externa conserva fecha, sala y material. La que se pidió dentro de ese ingreso se cancela. Todo egreso de verdad sigue cancelando la cirugía | Piso y Quirófano |
 | 27-dic-2026 | «Aprobar pantalla»: en «Suspendidos», elegir a quién se le escribe cuando entró más de una persona (https://claude.ai/artifact/TRN23H6hKZLp4dvkU8HzQu) | Administrativo |
 | 27-dic-2026 | «Aprobar pantallas»: «Mi fecha de cirugía», ya con una sola queja al día (https://claude.ai/artifact/KFRfaQqZ93iNYZEmug45HX) | Administrativo y Acceso |
 | 27-dic-2026 | Seguridad: «si la vamos a crear pero recuerda la regla **primero se entrega todo lo que esta en curso y ya despues con la lista de todo lo pendiente asignamos prioridades y vemos cuales se pueden iniciar a la par**». La sesión que blinda la app contra ataques se crea entonces, no antes | PM y todas las sesiones |
