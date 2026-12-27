@@ -22,6 +22,7 @@ import { porSinSesion } from "@/lib/acceso/sin-sesion";
 import { destinoDeLaColegiada, esRutaColegiada, RUTA_COLEGIADA } from "@/lib/acceso/colegiada";
 import { esRutaProgramacionPublica } from "@/lib/dominio/quirofano/acta-colegiada";
 import { esRutaTele } from "@/lib/dominio/atencion";
+import { esRutaPaciente } from "@/lib/dominio/atencion-paciente";
 import { esRutaDiaPublico } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { destinoDelProveedor, esRutaProveedor } from "@/lib/acceso/proveedor";
 import { clienteConCookies, type CookieAEscribir } from "@/lib/datos/cookies";
@@ -91,7 +92,8 @@ export async function proxy(request: NextRequest) {
     esRutaSinRastro(request.nextUrl.pathname) ||
     esRutaProgramacionPublica(request.nextUrl.pathname) ||
     esRutaDiaPublico(request.nextUrl.pathname) ||
-    esRutaTele(request.nextUrl.pathname)
+    esRutaTele(request.nextUrl.pathname) ||
+    esRutaPaciente(request.nextUrl.pathname)
   )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
@@ -99,7 +101,8 @@ export async function proxy(request: NextRequest) {
   if (
     esRutaDiaPublico(request.nextUrl.pathname) ||
     esRutaProgramacionPublica(request.nextUrl.pathname) ||
-    esRutaTele(request.nextUrl.pathname)
+    esRutaTele(request.nextUrl.pathname) ||
+    esRutaPaciente(request.nextUrl.pathname)
   )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_MARCO))
       respuesta.headers.set(nombre, valor);
