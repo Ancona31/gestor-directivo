@@ -56,9 +56,18 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (decimosexta parte)
+RELEVO 27-dic-2026 (decimoséptima parte)
 **Orden del PM (27-dic, 06:23 UTC): 331 → 337 → 343, sin atrasarlos; mientras esperan pruebas, construir el 118 en otra rama; el detalle de guardia del 120, después del 331.**
 
+**0. Lo último (06:50 UTC).** Ya avisé al PM que el 331 (`b76f2617c`, 1420) tiene en verde las rápidas; `develop` avanzó al 348 y entra sin choques. Falta ver, en la corrida completa 52069194944, mis dos pruebas (captura y dirección al volver) y la 1403 de las 07:05, y avisarle. Comparar con 52068415537 de `develop`.
+**118: especificación final y reparto en ocho PR, aceptados por el PM en ese orden** (`docs/especificacion/atencion-a-pacientes.md`, rama `claude/atencion-1-base`, desde `develop`). Construyendo el **PR 1, turnos y tele**; todavía sin código. Lo que voy a hacer:
+   - Migración 1620: motivos nuevos (`incapacidad`, `piso`, `suspendida`; `conflicto` es Queja); `turnos_jornadas.cupo` para el límite de un solo día (0 = sin turnos; `app.tomar_turno` usa ese y, si no hay, el del horario); mensaje del jefe cuando se acaban, junto al horario; llamar al siguiente o a otro y cerrar al anterior en un solo paso, con lo visto y clave contra repetidos; lectura del día para el jefe; dirección fija de la tele con su huella, igual que 1415 pero en tabla propia y solo de la jefatura; lectura pública solo para el servidor.
+   - `turnos` y `turnos_jornadas` avisan en vivo: sumarlas a `app.en_vivo_version`, a la lista de la prueba 690, a los permisos de la 999 y a los casos de la 1486; prueba propia con dos hospitales.
+   - Pantalla `/administrativo/atencion`, solo del jefe y su suplente (`src/lib/navegacion/bloques.ts` es de Base: avisarle). La hoja «Horario de turnos» guarda con lo que ya existe (`guardarAjustesDelServicio`); los días de la semana siguen en Configuración. «Agregar turno» se muda aquí desde `/jefatura/turnos`.
+   - Mensaje de fábrica: «Regrese mañana desde las 8:00.», y si mañana no se atiende, el día que sigue.
+   - Pasar a alguien fuera de orden lo pidió Ángel, pero la maqueta no lo enseña: un botón en su caso; decirlo en el PR.
+   - **Del PM:** «Abrir en la tele» da una dirección fija que se puede cambiar; al cambiarla, la anterior deja de enseñar. En la pantalla, una línea que explique cómo ponerla en la tele. La tele enseña solo número, nombre e inicial, y lo del día. El turno sale **solo** con el QR del día: desde la dirección fija se consulta y se escribe, pero no se saca turno, tampoco con la de ayer (PR 2).
+   - El QR del paciente no aparece en la tele hasta el PR 2, porque antes no abre nada.
 **1. PR 331** (`claude/agenda-3-capturar`, `b76f2617c`): trae `develop` hasta el 335 y su migración es la **1420**. Corrida rápida del PR y corrida completa (lanzada a mano) en marcha. Comparar con la corrida completa de `develop`, 52068415537 (`1f2b23764`). Las cinco fallas de la corrida anterior (52055820522):
    - `administrativo-captura` y `administrativo-direccion-al-volver`: eran errores de mis pruebas («Guardar» está en el pie de la hoja; el radio va oculto bajo su letrero). Corregidas, sin ver pasar todavía.
    - `1403` a las 07:05: la rama no traía el 341. Ya lo trae.
