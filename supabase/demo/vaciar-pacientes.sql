@@ -163,7 +163,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.mesa_registro', 'vaciar', 'registro de la mesa (acta y programación oficial): cirugías (Quirófano, 1150)'),
   ('public.mesa_liberaciones', 'vaciar', 'programación oficial liberada: la copia de cada día lleva pacientes (1245)'),
   ('privado.oficial_enlaces', 'vaciar', 'enlaces públicos de la programación oficial del día: abren pacientes (1334)'),
-  ('privado.programacion_enlaces', 'vaciar', 'la dirección pública de la programación: abre pacientes (1394)'),
+  ('privado.programacion_enlaces', 'vaciar', 'las direcciones públicas de la programación y de la colegiada: abren pacientes (1394, 1415)'),
   ('public.mesa_anestesiologos', 'vaciar', 'anestesiólogo por sala y turno o de una cirugía de la programación (1245)'),
   ('public.cirugias_otros_servicios', 'vaciar', 'cirugías de otros servicios del hospital: pacientes (Quirófano, 0900)'),
   ('public.solicitudes_externa', 'vaciar', 'solicitudes de cirugía de consulta externa con su protocolo (Quirófano, 0890)'),

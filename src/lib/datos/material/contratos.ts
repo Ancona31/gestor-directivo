@@ -417,14 +417,23 @@ export async function ensayarGrupos(
   return lectura({ ok: true, valor: r.pedidos });
 }
 
-/** Agrega claves (sin precio) a un grupo; devuelve el grupo como quedó. */
+const YA_NO_ESTA =
+  "No quedó en este grupo: la quitaron de este contrato o está en otro de sus grupos.";
+
+/**
+ * Agrega claves (sin precio) a un grupo; devuelve el grupo como quedó. `clave`: una por intento. Si se repite y otra persona
+ * ya las quitó, la base lo rechaza y dice quién; en un intento nuevo, las regresa (1412). Al releer se ve lo que la base da por
+ * bueno sin ponerlo en este grupo: la que ya está en otro del mismo contrato.
+ */
 export async function agregarClavesAGrupo(
   cliente: ClienteSupabase,
   grupoId: unknown,
   claves: unknown,
+  clave: unknown,
 ): Promise<Salida<GrupoContrato | null>> {
   if (!esId(grupoId) || !Array.isArray(claves) || claves.length === 0 || claves.length > 50)
     return mal(DATOS);
+  if (!esId(clave)) return mal(DATOS);
   const lista = claves.map((c) => formatearClave(c));
   if (lista.some((c) => c === null)) return mal(DATOS);
   const actual = await grupo(cliente, grupoId);
@@ -435,9 +444,16 @@ export async function agregarClavesAGrupo(
     p_contrato: g.contratoId,
     p_grupos: [{ nombre: g.nombre, claves: lista, pasar: false }] as never,
     p_version: g.contratoVersion,
+    p_clave: clave,
   });
   if (error) return fallo(error, mensajeDeErrorContratos(error));
-  return escrito(await grupo(cliente, grupoId));
+  const quedo = await grupo(cliente, grupoId);
+  const estan = new Set(
+    quedo.ok ? quedo.valor?.claves.filter((k) => !k.quitada).map((k) => k.clave) : [],
+  );
+  if (quedo.ok && lista.some((c) => c !== null && !estan.has(c)))
+    return escrito({ ok: false, error: YA_NO_ESTA, viejo: true });
+  return escrito(quedo);
 }
 
 /** Quitar un grupo del contrato (sus claves dejan de estar; nada se borra). Avisa si trae claves que no se vieron. */

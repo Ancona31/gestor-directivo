@@ -61,8 +61,7 @@ import {
 import { crearInstalacionSuplente, entrarComoJefe } from "./jefatura";
 import * as passkeys from "./passkeys";
 import { comprobarCodigosParaModerador } from "./privilegiado/codigos-colegiada";
-import { enlacePublicoAccion } from "./quirofano/acta-colegiada";
-import { agregarPersonasAccion } from "./quirofano/personas-colegiada";
+import { agregarPersonasAccion, quitarPersonaAccion } from "./quirofano/personas-colegiada";
 import { prehashEnPiso, prehashPropio } from "./privilegiado/pimienta";
 import { sellarCodigo } from "./privilegiado/sello-codigo";
 
@@ -159,9 +158,9 @@ const casos: [string, "anonima" | "cuenta", () => Promise<unknown>, RegExp][] = 
     /Solo el moderador de la colegiada/,
   ],
   [
-    "colegiada: enlace público",
+    "colegiada: quitar y cambiar el enlace",
     "cuenta",
-    () => enlacePublicoAccion(ID, "crear"),
+    () => quitarPersonaAccion(ID, { id: ID, movimiento: 0 }),
     /Solo el moderador de la colegiada/,
   ],
   ["mandar un código", "cuenta", () => mandarCodigoAlta(ID, false), /Tu sesión terminó/],

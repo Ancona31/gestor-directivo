@@ -5,7 +5,7 @@
  * red, sin React. Solo la jefatura ve esto (hay precios).
  */
 import { codigoDeSqlstate } from "@/lib/datos/errores";
-import type { Choque } from "@/lib/dominio/guardado";
+import { quienLoCambio, quienYCuando, type Choque } from "@/lib/dominio/guardado";
 import { comparable } from "./claves";
 import type { CambioProveedor } from "./cambios";
 import type { CargaExcel } from "./cotejo";
@@ -699,12 +699,15 @@ export function contratoParaGuardar(c: DatosContrato) {
 export function mensajeDeErrorContratos(error: {
   code?: string | null;
   message?: string | null;
+  hint?: string | null;
+  details?: string | null;
 }): string {
+  const cambio = quienLoCambio(error);
   switch (codigoDeSqlstate(error.code)) {
     case "sin_permiso":
       return "Solo el jefe del servicio o su suplente cambian los contratos. Si lo eres, vuelve a entrar.";
     case "conflicto_version":
-      return "Alguien cambió esto al mismo tiempo. Se recargó: revisa y vuelve a intentarlo.";
+      return `Alguien cambió esto al mismo tiempo${cambio ? ` (${quienYCuando(cambio)})` : ""}. Se recargó: revisa y vuelve a intentarlo.`;
     case "dato_invalido":
       return error.message ? `${error.message.replace(/\.$/, "")}.` : "Revisa los datos.";
     default:

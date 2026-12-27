@@ -92,6 +92,8 @@ export function GrupoDelContrato({
   });
   const [agregando, setAgregando] = useState(false);
   const [texto, setTexto] = useState("");
+  // Agregar no pisa nada: solo la clave, para que repetirlo por mala señal no vuelva a poner lo que otra persona quitó.
+  const deAgregar = useVisto(id, {});
   const { guardar, ocupado, avisos } = useCambios();
   const dosValores = useDosValores("en_contrato", { guardar, ocupado }, releer);
 
@@ -259,9 +261,19 @@ export function GrupoDelContrato({
   }
 
   function agregar(clave: string, nombre: string) {
-    guardar(
-      () => agregarClavesAGrupo(grupo.id, [clave]).catch(siFallaLaAccion(SIN_CONEXION)),
+    guardar<GrupoContrato | null>(
+      () =>
+        agregarClavesAGrupo(grupo.id, [clave], deAgregar.clave(loQueSeManda(clave, null)))
+          .catch(siFallaLaAccion(SIN_CONEXION))
+          .then((r) => {
+            if (esViejo(r)) {
+              deAgregar.guardado({});
+              releer();
+            }
+            return r;
+          }),
       (nuevo) => {
+        deAgregar.guardado({});
         setCambio(true);
         setG(nuevo);
         return { mensaje: `${nombre} quedó en el grupo, sin precio todavía.` };

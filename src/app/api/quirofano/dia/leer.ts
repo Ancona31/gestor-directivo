@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { NextResponse, type NextRequest } from "next/server";
-import { AvisoDelDia } from "@/app/(publico)/dia/[token]/AvisoDelDia";
+import { AvisoPublico } from "@/app/(publico)/_publico/AvisoPublico";
 import { DiaPublicado, INICIO } from "@/app/(publico)/dia/[token]/DiaPublicado";
 import { CABECERAS_SIN_MARCO, CABECERAS_SIN_RASTRO } from "@/lib/acceso/canje";
 import {
@@ -16,7 +16,7 @@ async function dibujar(programacion: ProgramacionDelDia, token: string): Promise
   return renderToStaticMarkup(
     programacion.estado === "publicada"
       ? createElement(DiaPublicado, { datos: programacion, token, vista: INICIO })
-      : createElement(AvisoDelDia, { estado: programacion.estado }),
+      : createElement(AvisoPublico, { clase: "dp-vacio", estado: programacion.estado }),
   );
 }
 

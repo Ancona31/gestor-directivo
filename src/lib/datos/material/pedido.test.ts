@@ -7,6 +7,7 @@ import {
   leerEstadosPorId,
   leerParaElPanel,
   marcarValeImpreso,
+  quitarValeImpreso,
   noRequiere,
   pedirMaterialDeSolicitud,
 } from "./pedido";
@@ -41,15 +42,68 @@ describe("el pedido que se armó en la solicitud de consulta externa", () => {
     );
   });
 
-  it("si ya quedó completo (se perdió la respuesta, u otro lo terminó), no lo pisa", async () => {
-    const { c, rpc } = cliente({
-      estado: "solicitado",
-      solicitud_id: ID,
-      version: 3,
-      opciones: [{ id: ID, orden: 1, nombre: "DHS", estado: "pendiente" }],
-    });
+  const COMO_SE_MANDO = {
+    estado: "solicitado",
+    solicitud_id: ID,
+    version: 3,
+    nombre: "Material a medida",
+    solicitada_por: "Dra. Luna Ficticia",
+    opciones: [{ id: ID, orden: 1, renglones: [{ tipo: "juego", juego_id: ID }] }],
+  };
+  it("si ya quedó como se mandó (se perdió la respuesta), contesta que quedó sin pedirlo otra vez", async () => {
+    const { c, rpc } = cliente(COMO_SE_MANDO);
     expect((await pedirMaterialDeSolicitud(c, ID, CARGA, ID)).resultado.ok).toBe(true);
     expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("si otra persona dejó otro pedido, no lo toca y no dice que quedó el mío", async () => {
+    const otraPieza = { tipo: "pieza", clave: "060.725.6609", cantidad: 1 };
+    const { c, rpc } = cliente({
+      ...COMO_SE_MANDO,
+      nombre: "DCS",
+      opciones: [{ id: ID, orden: 1, renglones: [otraPieza] }],
+    });
+    const { resultado } = await pedirMaterialDeSolicitud(c, ID, CARGA, ID);
+    expect(resultado).toEqual({
+      ok: false,
+      viejo: true,
+      error:
+        "Después, Dra. Luna Ficticia dejó otro pedido para esta cirugía («DCS») y es el que vale. El que armaste aquí no está guardado. Si hace falta, lo cambia la jefatura.",
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("si solo cambiaron las observaciones, lo dice sin culpar a quien eligió el material", async () => {
+    const { c } = cliente({
+      ...COMO_SE_MANDO,
+      observaciones: "Traer motor",
+      puede_cambiar: true,
+    });
+    const { resultado } = await completarPedido(c, CIRUGIA, CARGA, ID);
+    if (resultado.ok) throw new Error("dijo que quedó");
+    expect(resultado.error).toContain("con otras observaciones: «Traer motor»");
+    expect(resultado.error).toContain("cámbialo en la cirugía");
+    expect(resultado.error).not.toContain("Luna");
+  });
+
+  it("si otra persona lo completa justo antes de guardar, también lo dice", async () => {
+    let lecturas = 0;
+    const rpc = vi.fn(async (fn: string) =>
+      fn !== "pedido_material"
+        ? { data: null, error: { code: "P0001", hint: "solo_jefatura", message: "Ya se pidió" } }
+        : lecturas++
+          ? { data: { ...COMO_SE_MANDO, observaciones: "Traer motor" }, error: null }
+          : {
+              data: { estado: "solicitado", en_texto: true, version: 1, opciones: [] },
+              error: null,
+            },
+    );
+    const c = { schema: () => ({ rpc }) } as unknown as ClienteSupabase;
+    expect((await completarPedido(c, CIRUGIA, CARGA, ID)).resultado).toMatchObject({
+      ok: false,
+      viejo: true,
+      error: expect.stringContaining("no están guardadas"),
+    });
   });
 
   it("si la base lo rechaza, dice por qué", async () => {
@@ -80,7 +134,7 @@ describe("el pedido que se armó en el formulario de urgencia", () => {
       estado: "solicitado",
       solicitud_id: ID,
       version: 2,
-      opciones: [{ id: ID, orden: 1, nombre: "DHS", estado: "pendiente" }],
+      opciones: [{ id: ID, orden: 1, renglones: [{ tipo: "juego", juego_id: ID }] }],
     });
     expect((await completarPedido(otra.c, CIRUGIA, CARGA, ID)).resultado.ok).toBe(true);
     expect(otra.rpc).not.toHaveBeenCalledWith("fn_pedir_material", expect.anything());
@@ -121,15 +175,34 @@ describe("«No requiere» y el vale impreso", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
   it("marcar el vale no refresca la ficha (su hoja sigue abierta)", async () => {
-    const { c, rpc } = con(null);
-    expect(await marcarValeImpreso(c, { cirugiaId: CIRUGIA })).toEqual({
-      resultado: { ok: true, valor: undefined },
+    const rpc = vi.fn(async () => ({
+      data: { folio: 5, impreso_en: "2026-12-27T01:00:00Z", impresion: ID },
+      error: null,
+    }));
+    const c = { schema: () => ({ rpc }) } as never;
+    expect(await marcarValeImpreso(c, { cirugiaId: CIRUGIA }, ID)).toEqual({
+      resultado: { ok: true, valor: { impreso: true, impresion: ID } },
       refrescar: false,
     });
     expect(rpc).toHaveBeenCalledWith("fn_marcar_vale_impreso", {
       p_cirugia: CIRUGIA,
       p_estancia: null,
+      p_clave: ID,
     });
+  });
+  it("quitar una impresión dice cómo quedó, o que ya no estaba", async () => {
+    const responde = (data: unknown) =>
+      ({ schema: () => ({ rpc: async () => ({ data, error: null }) }) }) as never;
+    const valor = async (data: unknown) => (await quitarValeImpreso(responde(data), ID)).resultado;
+    expect(await valor({ quitada: true, impreso_en: null, impresion: null })).toEqual({
+      ok: true,
+      valor: { impreso: false, impresion: null },
+    });
+    expect(
+      await valor({ quitada: true, impreso_en: "2026-12-27T01:00:00Z", impresion: CIRUGIA }),
+    ).toEqual({ ok: true, valor: { impreso: true, impresion: CIRUGIA } });
+    expect(await valor({ quitada: false })).toEqual({ ok: true, valor: null });
+    expect((await quitarValeImpreso(responde(null), "x")).resultado.ok).toBe(false);
   });
 });
 

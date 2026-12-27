@@ -8,13 +8,19 @@ export function ValeDeMaterial({
   ruta,
   paciente,
   disparador,
+  abrirAlMontar,
+  imprimirAlAbrir,
   alImprimir,
 }: {
   /** `rutaDelVale(destino)`. */
   ruta: string;
   paciente: string;
   /** El botón que la abre: «Imprimir solicitud» en todas las pantallas. */
-  disparador: ReactNode;
+  disparador?: ReactNode;
+  /** Sin botón: se abre al montarse. */
+  abrirAlMontar?: boolean;
+  /** Y con ella lista, abre la impresión (en computadora). */
+  imprimirAlAbrir?: boolean;
   /** Salió: se compartió o se abrió el diálogo de impresión. */
   alImprimir?: () => void;
 }) {
@@ -29,6 +35,8 @@ export function ValeDeMaterial({
       archivo="vale-material.pdf"
       errorGenerico="No se pudo generar la solicitud. Vuelve a intentarlo."
       disparador={disparador}
+      abrirAlMontar={abrirAlMontar}
+      imprimirAlAbrir={imprimirAlAbrir}
       alImprimir={alImprimir}
     />
   );

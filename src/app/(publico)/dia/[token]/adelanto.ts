@@ -10,7 +10,7 @@
  * Con el enlace apagado, o si no llegó respuesta, lo dice con las mismas palabras que la página: sin su
  * programa, el bloque de espera no se quedaría puesto.
  */
-import { AVISOS_DEL_DIA } from "./AvisoDelDia";
+import { AVISOS_PUBLICOS } from "../../_publico/AvisoPublico";
 
 /** La primera lectura; la página se la anuncia al navegador para que la pida desde el principio. */
 export const RUTA_ADELANTO = "/api/quirofano/dia/";
@@ -37,10 +37,10 @@ declare global {
 
 const SIN_PROGRAMA_MS = 15_000;
 const sinConexion = (texto: string) =>
-  `<div class="dp-vacio" role="status"><h1>${AVISOS_DEL_DIA.sin_red.titulo}</h1>` +
+  `<div class="dp-vacio" role="status"><h1>${AVISOS_PUBLICOS.sin_red.titulo}</h1>` +
   `<p>${texto}</p><a class="dp-boton" href="">Reintentar</a></div>`;
 const NO_CARGO = sinConexion("La página no terminó de cargar.");
-const SIN_RESPUESTA = sinConexion(AVISOS_DEL_DIA.sin_red.texto);
+const SIN_RESPUESTA = sinConexion(AVISOS_PUBLICOS.sin_red.texto);
 
 /** Texto fijo: el token sale de la dirección, no se escribe aquí. */
 export const GUION_ADELANTO = `(function () {

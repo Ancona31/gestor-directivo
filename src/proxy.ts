@@ -93,8 +93,11 @@ export async function proxy(request: NextRequest) {
   )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_RASTRO))
       respuesta.headers.set(nombre, valor);
-  // La de la programación solo se abre como página, nunca dentro de otra.
-  if (esRutaDiaPublico(request.nextUrl.pathname))
+  // Solo se abren como página, nunca dentro de otra.
+  if (
+    esRutaDiaPublico(request.nextUrl.pathname) ||
+    esRutaProgramacionPublica(request.nextUrl.pathname)
+  )
     for (const [nombre, valor] of Object.entries(CABECERAS_SIN_MARCO))
       respuesta.headers.set(nombre, valor);
   return respuesta;
