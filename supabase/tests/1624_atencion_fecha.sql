@@ -32,7 +32,7 @@ delete from public.cirugia_suspensiones;
 delete from public.solicitud_externa_estudios;
 delete from privado.atencion_enlaces;
 -- De consulta externa, con sus estudios al corriente y en espera.
-update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA', nss = '1234567890', agregado = '1F1990OR', curp = null, fecha_nacimiento = null
+update public.pacientes set nombre_completo = 'GAVIOTA LUNA MARÍA', nss = '1234567890', agregado = '1F1990OR', curp = null, fecha_nacimiento = '1990-01-01'
  where id = any (array[pg_temp.id_de('a'), pg_temp.id_de('b')]);
 update public.cirugias set paciente_id = pg_temp.id_de('a') where id = pg_temp.id_de('e');
 update public.cirugias set estado = 'en_cola', programacion_actual_id = null, origen = 'externa', estancia_id = null, requiere_material = false, prioridad_solicitada = false;
@@ -63,6 +63,12 @@ begin
     assert pg_temp.error_de(format('select pg_temp.quiere(%L)', q)) = '22023', q;
   end loop;
   assert pg_temp.va('a') = '{"estado": "espera", "fecha": null, "faltan": [], "pidio": false}', pg_temp.va('a')::text;
+  -- Sin CURP ni fecha de nacimiento en el expediente, nada; con otra fecha, tampoco.
+  update public.pacientes set fecha_nacimiento = null where id = pg_temp.id_de('a');
+  assert pg_temp.va('a') = 'null' and pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023', 'sin CURP ni nacimiento';
+  update public.pacientes set fecha_nacimiento = '1990-01-02' where id = pg_temp.id_de('a');
+  assert pg_temp.va('a') = 'null', 'otra fecha de nacimiento';
+  update public.pacientes set fecha_nacimiento = '1990-01-01' where id = pg_temp.id_de('a');
   -- Con su CURP en el expediente, manda la CURP.
   update public.pacientes set curp = pg_temp.curp('XAAX900101MYNXXX1') where id = pg_temp.id_de('a');
   assert pg_temp.va('a') = 'null';
