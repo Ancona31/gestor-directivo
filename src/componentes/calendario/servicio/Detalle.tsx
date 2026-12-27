@@ -215,7 +215,7 @@ function Pie({
     }
     case "festivo": {
       const nombre = quirofano?.festivos[e.dia];
-      if (nombre)
+      if (nombre && captura.puedeFestivos)
         botones.push(
           boton("Quitar", "peligro-tintado", () => captura.quitarFestivo(e.dia, nombre)),
         );

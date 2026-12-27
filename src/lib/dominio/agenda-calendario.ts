@@ -41,6 +41,8 @@ export interface CirugiaCalendario {
   inicio: number;
   duracion: number;
   sala: string;
+  /** Falso: está en una sala de la colegiada y se cambia en la mesa. */
+  salaPropia: boolean;
   estado: "programada" | "propuesta" | "realizada";
   cirujanoId: string | null;
   cirujano: string;

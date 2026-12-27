@@ -40,6 +40,7 @@ export function CalendarioServicio({
   calendario,
   avisos,
   esJefe,
+  puedeFestivos = false,
   vistaInicial,
   fechaInicial,
 }: {
@@ -47,6 +48,8 @@ export function CalendarioServicio({
   /** Lo que el jefe tiene por resolver; nulo si no se pudo leer. */
   avisos: AvisoAgenda[] | null;
   esJefe: boolean;
+  /** Los festivos son de todo el hospital: solo quien configura Quirófano. */
+  puedeFestivos?: boolean;
   vistaInicial: VistaCalendario;
   fechaInicial: string;
 }) {
@@ -100,7 +103,7 @@ export function CalendarioServicio({
     const p = periodoDeVista(vista, fecha);
     if (dia < p.desde || dia > p.hasta) ir(vista, dia);
   };
-  const { captura, elementos } = useCaptura({ calendario, hoy, irA });
+  const { captura, elementos } = useCaptura({ calendario, hoy, puedeFestivos, irA });
 
   const abierto = elegido && claveDe(elegido);
   const valor = useMemo(

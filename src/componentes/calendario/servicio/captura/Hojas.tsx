@@ -92,7 +92,7 @@ function HojaAlta({
     >
       {edita ? null : (
         <div className="ca-clases" role="group" aria-label="Qué agregar">
-          {CLASES.map((c) => (
+          {CLASES.filter((c) => c.clase !== "festivo" || t.puedeFestivos).map((c) => (
             <button
               key={c.clase}
               type="button"

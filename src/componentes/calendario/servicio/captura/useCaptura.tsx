@@ -40,6 +40,7 @@ import { datosDeEvento } from "./useFormEvento";
 /** Lo que el jefe puede hacer desde el calendario. */
 export interface Captura {
   guardando: boolean;
+  puedeFestivos: boolean;
   agregar: (inicio: InicioAlta) => void;
   cambiarAusencia: (a: AusenciaAgenda) => void;
   quitarAusencia: (a: AusenciaAgenda) => void;
@@ -69,10 +70,12 @@ const datosDe = (a: AusenciaAgenda): DatosAusenciaAgenda => ({
 export function useCaptura({
   calendario,
   hoy,
+  puedeFestivos,
   irA,
 }: {
   calendario: Calendario;
   hoy: string;
+  puedeFestivos: boolean;
   irA: (dia: string, capa: CapaCalendario) => void;
 }): { captura: Captura; elementos: ReactNode } {
   const { guardarEnAgenda, guardando, aviso, tarjeta } = useCambiosAgenda();
@@ -165,6 +168,7 @@ export function useCaptura({
 
   const captura: Captura = {
     guardando,
+    puedeFestivos,
     agregar: (inicio) => abrir({ tipo: "alta", ...inicio }),
     cambiarAusencia: (ausencia) => abrir({ tipo: "ausencia", ausencia }),
     ponerSuplente: (ausencia) => abrir({ tipo: "suplente", ausencia }),
@@ -315,6 +319,7 @@ export function useCaptura({
   const t: Taller = {
     calendario,
     hoy,
+    puedeFestivos,
     guardarEnAgenda,
     guardando,
     aviso,

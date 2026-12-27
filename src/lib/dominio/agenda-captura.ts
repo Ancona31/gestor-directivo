@@ -440,6 +440,8 @@ export interface CirugiaPorMover {
   turno: Turno | null;
   completo: boolean;
   duracionMin: number;
+  /** La hora de ahora en el hospital: hoy no se ofrece un turno que ya empezó. */
+  minuto: number;
 }
 
 const TURNOS: Turno[] = ["matutino", "vespertino", "nocturno"];
@@ -453,9 +455,12 @@ export function lugarLibre(
   const orden = (t: { salaId: string; turno: Turno }) =>
     (t.turno === (c.turno ?? "matutino") ? 0 : 10 + TURNOS.indexOf(t.turno)) +
     (t.salaId === c.salaId ? 0 : 1);
-  const turnos = lectura.turnos
-    .filter((t) => t.fecha === fecha)
+  const delDia = lectura.turnos.filter((t) => t.fecha === fecha);
+  const turnos = delDia
+    .filter((t) => fecha !== lectura.hoy || t.horario.P > c.minuto)
     .sort((a, b) => orden(a) - orden(b));
+  if (delDia.some((t) => t.abierto) && !turnos.some((t) => t.abierto))
+    return { motivo: "Los turnos de hoy ya empezaron. Elige otro día." };
   let motivo: string | null = null;
   for (const t of turnos) {
     const destinos = destinosDeTurno(

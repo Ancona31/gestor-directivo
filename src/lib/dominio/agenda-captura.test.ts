@@ -10,6 +10,7 @@ import {
   guardiasPegadas,
   guardiasSuyas,
   juntarLeido,
+  lugarLibre,
   mesesDe,
   operaAEsaHora,
   cirugiasPorOperar,
@@ -21,6 +22,8 @@ import {
   type PersonaCaptura,
 } from "./agenda-captura";
 import { sumarDias } from "./quirofano/dia";
+import type { Turno } from "./quirofano/mesa/tipos";
+import type { LecturaMiServicio } from "./quirofano/mi-servicio/tipos";
 
 const HOY = "2026-12-26";
 const persona = (id: string, grado: string | null, nombre = `Persona ${id}`): PersonaCaptura => ({
@@ -115,7 +118,12 @@ describe("días hábiles", () => {
 });
 
 describe("a quién elegir", () => {
-  const para = { personas: PERSONAS, recientes: ["b2", "ya-no-esta"], vacaciones: [], quirofano: {} };
+  const para = {
+    personas: PERSONAS,
+    recientes: ["b2", "ya-no-esta"],
+    vacaciones: [],
+    quirofano: {},
+  };
   it("por grupos, los residentes del grado más alto al menor; al escribir, sin acentos", () => {
     const g = personasParaElegir(para, "");
     expect(g.map((x) => x.titulo)).toEqual(["Recientes", "Médicos de base", "Residentes"]);
@@ -232,6 +240,7 @@ describe("cirugías del ausente", () => {
     inicio,
     duracion: 120,
     sala: "Sala 1",
+    salaPropia: true,
     estado: estado as "programada",
     cirujanoId,
     cirujano: "",
@@ -259,5 +268,51 @@ describe("cirugías del ausente", () => {
     expect(suyas.map((c) => c.id)).toEqual(["1", "2"]);
     expect(operaAEsaHora(l, "b2", suyas[0])).toBe(true);
     expect(operaAEsaHora(l, "b2", { ...suyas[0], dia: "2026-12-29" })).toBe(false);
+  });
+});
+
+describe("cambiar una cirugía de día", () => {
+  const turno = (fecha: string, turno: Turno, P: number) =>
+    ({
+      salaId: "s1",
+      fecha,
+      turno,
+      abierto: true,
+      permitidos: null,
+      horario: { papel0: P - 30, papel1: P + 390, P, F: P + 360, S: P + 180, L: 360 },
+      espacios: [1, 2].map((espacio) => ({
+        espacio,
+        extra: false,
+        cirugia: null,
+        prestamo: null,
+        bloqueo: null,
+        inicioMin: null,
+        finMin: null,
+      })),
+    }) as unknown as LecturaMiServicio["turnos"][number];
+  const semana = {
+    hoy: "2026-12-28",
+    reglas: { espaciosPorTurno: 2, extraSiSobranMin: 90, tiempoSalaMin: 120 },
+    turnos: ["2026-12-28", "2026-12-29"].flatMap((d) => [
+      turno(d, "matutino", 480),
+      turno(d, "vespertino", 900),
+    ]),
+  } as unknown as LecturaMiServicio;
+  const a = (fecha: string, minuto: number) => {
+    const r = lugarLibre(semana, fecha, {
+      programacionId: "p1",
+      salaId: "s1",
+      turno: "matutino",
+      completo: false,
+      duracionMin: 120,
+      minuto,
+    });
+    return "lugar" in r ? r.lugar.turno : r.motivo;
+  };
+  it("hoy no se pone en un turno que ya empezó", () => {
+    expect(a("2026-12-28", 420)).toBe("matutino");
+    expect(a("2026-12-28", 780)).toBe("vespertino");
+    expect(a("2026-12-28", 1000)).toBe("Los turnos de hoy ya empezaron. Elige otro día.");
+    expect(a("2026-12-29", 1000)).toBe("matutino");
   });
 });

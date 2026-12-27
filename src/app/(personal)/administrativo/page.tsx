@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { CalendarioServicio } from "@/componentes/calendario/servicio/CalendarioServicio";
 import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { clasesBoton, EstadoVacio, Icono, Pantalla } from "@/componentes/ui";
+import { puedeCambiarFestivos } from "@/lib/datos/agenda-captura";
 import { leerCalendario } from "@/lib/datos/agenda-calendario";
 import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
 import { fechaValida, periodoDeLectura, vistaValida } from "@/lib/dominio/agenda-calendario";
@@ -51,9 +52,10 @@ async function Contenido({
   const periodo = fecha && periodoDeLectura(fecha);
   // Lo que falta por resolver no depende del mes que se ve.
   const ventana = hoy && quien.esJefe && ventanaDeAvisos(hoy);
-  const [calendario, porResolver] = await Promise.all([
+  const [calendario, porResolver, puedeFestivos] = await Promise.all([
     periodo && leerCalendario(cliente, periodo.desde, periodo.hasta),
     ventana && leerCalendario(cliente, ventana.desde, ventana.hasta).catch(() => null),
+    quien.esJefe && puedeCambiarFestivos(cliente),
   ]);
   if (!calendario || !fecha || !hoy || !zona)
     return (
@@ -89,6 +91,7 @@ async function Contenido({
           calendario={calendario}
           avisos={avisos || null}
           esJefe={quien.esJefe}
+          puedeFestivos={puedeFestivos}
           vistaInicial={vistaValida(busqueda.vista) ?? "mes"}
           fechaInicial={fecha}
         />

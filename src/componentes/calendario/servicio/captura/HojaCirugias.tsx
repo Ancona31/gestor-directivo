@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   cambiarCirugiaDeDia,
   pasarCirugia,
   regresarCirugiaDeDia,
 } from "@/app/(personal)/administrativo/acciones";
-import { Boton, clases, Icono } from "@/componentes/ui";
+import { Boton, clases, clasesBoton, Icono } from "@/componentes/ui";
 import {
   conDia,
   textoCirugias,
@@ -24,6 +25,7 @@ import {
   type Leido,
   type ParaCapturar,
 } from "@/lib/dominio/agenda-captura";
+import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import { congelar } from "@/lib/dominio/guardado";
 import { diaSemana, inicioDeMes, mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { HojaCaptura, MesChico, Nota, notaDeAusencia, Opciones } from "./partes";
@@ -124,8 +126,8 @@ export function HojaCirugias({
       accion: cambiarCirugiaDeDia,
       args: () => [c.id, dia, { dia: c.dia }, !!nombre],
       repetible: false,
-      alGuardar: ({ hora, sala, version, antes }) => {
-        const mensaje = `Pasó al ${conDia(dia)}, ${hora}, ${sala}`;
+      alGuardar: ({ hora, sala, version, antes, avisos }) => {
+        const mensaje = [`Pasó al ${conDia(dia)}, ${hora}, ${sala}`, ...avisos].join(" · ");
         resuelta(c.id, mensaje);
         return {
           mensaje,
@@ -136,9 +138,13 @@ export function HojaCirugias({
                   accion: regresarCirugiaDeDia,
                   args: () => [c.id, { version, antes }],
                   repetible: false,
-                  alGuardar: () => {
+                  alGuardar: (r) => {
                     deshecha(c.id);
-                    return { mensaje: `La cirugía volvió al ${conDia(c.dia)}` };
+                    // El material que volvió a «Solicitado» no se confirma solo al deshacer.
+                    const dichos = new Set([...avisos, ...r.avisos]);
+                    return {
+                      mensaje: [`La cirugía volvió al ${conDia(c.dia)}`, ...dichos].join(" · "),
+                    };
                   },
                 })
             : undefined,
@@ -262,35 +268,47 @@ function Tarjeta({
         </b>
         <small>{[c.procedimiento, c.referencia].filter(Boolean).join(" · ")}</small>
       </div>
-      <div className="acc">
-        {puede ? (
+      {c.salaPropia ? (
+        <div className="acc">
+          {puede ? (
+            <Boton
+              variante="secundario"
+              className="toda"
+              disabled={ocupado}
+              onClick={() => alPasar(puede)}
+            >
+              <span>
+                Pasar a {puede.nombre} (suplente)
+                {operaAEsaHora(leido, puede.id, c) ? <small>Opera a esa hora</small> : null}
+              </span>
+            </Boton>
+          ) : null}
           <Boton
-            variante="secundario"
-            className="toda"
-            disabled={ocupado}
-            onClick={() => alPasar(puede)}
+            variante="gris"
+            aria-expanded={abierta?.modo === "otro"}
+            onClick={() => alAbrir("otro")}
           >
-            <span>
-              Pasar a {puede.nombre} (suplente)
-              {operaAEsaHora(leido, puede.id, c) ? <small>Opera a esa hora</small> : null}
-            </span>
+            Otro cirujano
           </Boton>
-        ) : null}
-        <Boton
-          variante="gris"
-          aria-expanded={abierta?.modo === "otro"}
-          onClick={() => alAbrir("otro")}
-        >
-          Otro cirujano
-        </Boton>
-        <Boton
-          variante="gris"
-          aria-expanded={abierta?.modo === "dia"}
-          onClick={() => alAbrir("dia")}
-        >
-          Cambiar de día
-        </Boton>
-      </div>
+          <Boton
+            variante="gris"
+            aria-expanded={abierta?.modo === "dia"}
+            onClick={() => alAbrir("dia")}
+          >
+            Cambiar de día
+          </Boton>
+        </div>
+      ) : (
+        <>
+          <p className="ca-leve">Está en la colegiada: se cambia en la mesa.</p>
+          <Link
+            href={`${RUTA_QUIROFANO_COLEGIADA}?vista=dia&dia=${c.dia}`}
+            className={clasesBoton({ variante: "secundario" })}
+          >
+            Abrir la mesa
+          </Link>
+        </>
+      )}
       {abierta?.modo === "otro" && para ? (
         <Opciones
           etiqueta="Otro cirujano"
