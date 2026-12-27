@@ -149,7 +149,7 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await page.getByRole("button", { name: "Cambiar", exact: true }).click();
   await expect(suya).not.toContainText(fija);
   await vuelve.goto(fija);
-  await expect(vuelve.getByLabel("Nombre completo")).toHaveCount(0);
+  await expect(vuelve.getByText("Esta dirección no abre")).toBeVisible();
   await entrarPaciente(vuelve, new URL((await suya.textContent())!).pathname, "María Girasol Nube");
   await expect(vuelve.getByText(/Pase a consulta con su médico/)).toBeVisible();
   await Promise.all([calle.close(), casa.close()]);
