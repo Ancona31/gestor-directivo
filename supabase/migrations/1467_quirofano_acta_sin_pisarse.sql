@@ -7,7 +7,7 @@
 --  · Foto: se compara con la que se veía ({"foto": null} o {"foto": {"subida_en": …}}).
 --    Se compara antes de subir y al ponerla; la que se elige y no se pone se da de baja.
 --  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió,
---    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1463).
+--    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1425).
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
 --
 -- Varias unidades: el acta se busca en la unidad de quien modera antes de comparar.
@@ -148,4 +148,4 @@ comment on function app.fn_enlace_envio_automatico(boolean) is
   'guardado: encendido o apagado; si otra persona ya lo cambió, quedó como se quería y repetirlo deja lo mismo';
 
 comment on function app.fn_quitar_foto_acta(uuid, jsonb, uuid) is
-  'guardado: lo compara app.quirofano_revisar (1463), también al repetir';
+  'guardado: lo compara app.quirofano_revisar (1425), también al repetir';

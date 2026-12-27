@@ -9,7 +9,7 @@
 --    de quien lo revisó) y la versión de la fila deja de rechazar lo que no chocaba.
 --  · Quitar un compromiso se compara entero («compromiso»): si alguien lo corrigió, no se quita sin verlo.
 --  · p_clave: repetir contesta lo mismo sin guardar otra vez, si lo que dejó sigue ahí; si otra persona ya lo cambió,
---    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1463).
+--    choca, también con el interruptor apagado y sin p_visto (app.quirofano_revisar, 1425).
 --    Al anotar uno nuevo sigue mandando la clave que ya tenía el renglón.
 --  · Sin p_visto o con el interruptor apagado, todo se guarda como antes.
 --
