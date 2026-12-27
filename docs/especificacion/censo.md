@@ -231,6 +231,7 @@ Lo mismo fuera del pase:
   - Si lo elegido cambió sin que la persona lo tocara, el siguiente Enter, Espacio o toque no actúa hasta que ella elija: en teléfono e iPad, «Seguir con la 302»; en computadora, un renglón o las flechas.
   - Su propio «Hecho» guardado sí avanza solo, igual que «Más tarde» y «No se pudo». Cuenta como propio lo que consta en la base, no lo que se tocó.
 - **En la lista de Pendientes y en el pase,** un pendiente que vuelve porque no se guardó recupera el foco del teclado, y los demás no reciben toques por 0.45 s.
+- **En las listas** (modo pendientes, Pendientes, Censo y las del Resumen de piso, también «Sin actualizar hoy»), el renglón que cambió de lugar con datos nuevos no recibe toques por 0.6 s: el que ya venía era para otro.
 - **En la ficha del que egresó** se puede leer, plegar y copiar. «¿Para cuándo?» y «Diagnóstico», si ya estaban abiertas, lo dicen y no guardan; lo escrito sigue a la vista.
 - **Pendientes en teléfono:** quien entra o sale espera a que la tarjeta se detenga; al deslizar no se salta a nadie.
 - **Pendientes en iPad:** si la cama que se ve se queda sin pendientes por otra persona, el panel lo dice y no pasa a otra cama.

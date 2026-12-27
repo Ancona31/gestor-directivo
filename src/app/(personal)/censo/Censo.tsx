@@ -111,6 +111,7 @@ import { MarcaFuera } from "../_piso/FueraDeUnidad";
 import { MarcaConjunto } from "../_piso/ManejoConjunto";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { TarjetaPaciente } from "../_piso/TarjetaPaciente";
+import { SinToquesDePaso } from "../_piso/recien-movido";
 import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
 import { FranjaAsignados, MarcaParaTi, useAbrirAsignado, useAsignados } from "../_piso/Asignados";
 import { marcaParaTi } from "@/lib/dominio/asignados";
@@ -1068,26 +1069,30 @@ function Contenido({
             ) : grupos.length === 0 ? (
               vacio
             ) : (
-              grupos.map((g) => (
-                <Lista
-                  key={g.clave}
-                  titulo={
-                    <span
-                      className={g.clave === "graves" ? "font-semibold text-rojo-texto" : undefined}
-                    >
-                      {g.titulo} · {g.filas.length}
-                    </span>
-                  }
-                >
-                  {g.filas.map((p) => (
-                    <FilaPaciente
-                      key={p.estancia_id}
-                      p={p}
-                      alAbrir={() => setActiva(p.estancia_id)}
-                    />
-                  ))}
-                </Lista>
-              ))
+              <SinToquesDePaso datos={censo}>
+                {grupos.map((g) => (
+                  <Lista
+                    key={g.clave}
+                    titulo={
+                      <span
+                        className={
+                          g.clave === "graves" ? "font-semibold text-rojo-texto" : undefined
+                        }
+                      >
+                        {g.titulo} · {g.filas.length}
+                      </span>
+                    }
+                  >
+                    {g.filas.map((p) => (
+                      <FilaPaciente
+                        key={p.estancia_id}
+                        p={p}
+                        alAbrir={() => setActiva(p.estancia_id)}
+                      />
+                    ))}
+                  </Lista>
+                ))}
+              </SinToquesDePaso>
             )}
           </div>
         </Pantalla>
@@ -1270,51 +1275,53 @@ function Contenido({
               alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
             />
           ) : (
-            <TablaDatos
-              key={vc.pestana}
-              titulo="Pacientes del censo (datos de prueba)"
-              columnas={columnasVista}
-              filas={visibles}
-              claveFila={(p) => p.estancia_id}
-              ocultas={ocultas}
-              densidad={densidad}
-              seleccion={seleccion}
-              alCambiarSeleccion={setSeleccion}
-              activa={activa}
-              alActivar={abrirEnEscritorio}
-              textoFila={textoCopia}
-              encabezadoCopia={ENCABEZADO_COPIA}
-              alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
-              etiquetaFila={etiquetaFila}
-              orden={ordenTabla}
-              alCambiarOrden={
-                enMiVista
-                  ? (o) =>
-                      ordenarFilasVista(
-                        o && esFiltrable(o.clave)
-                          ? { clave: o.clave, direccion: o.direccion }
-                          : null,
-                      )
-                  : setOrdenOficial
-              }
-              colapsadas={colapsadas}
-              alAlternarColapso={alternarColapso}
-              accionEncabezado={
-                enMiVista
-                  ? (col) =>
-                      esFiltrable(col.clave) ? (
-                        <BotonFiltroColumna
-                          titulo={col.titulo}
-                          {...menuFiltro(col.clave)}
-                          alColapsar={() => alternarColapso(col.clave)}
-                        />
-                      ) : null
-                  : undefined
-              }
-              alMoverColumna={esJefe || enMiVista ? moverColumna : undefined}
-              altoMaximo="calc(100dvh - 9.5rem)"
-              vacio={vacio}
-            />
+            <SinToquesDePaso datos={censo}>
+              <TablaDatos
+                key={vc.pestana}
+                titulo="Pacientes del censo (datos de prueba)"
+                columnas={columnasVista}
+                filas={visibles}
+                claveFila={(p) => p.estancia_id}
+                ocultas={ocultas}
+                densidad={densidad}
+                seleccion={seleccion}
+                alCambiarSeleccion={setSeleccion}
+                activa={activa}
+                alActivar={abrirEnEscritorio}
+                textoFila={textoCopia}
+                encabezadoCopia={ENCABEZADO_COPIA}
+                alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
+                etiquetaFila={etiquetaFila}
+                orden={ordenTabla}
+                alCambiarOrden={
+                  enMiVista
+                    ? (o) =>
+                        ordenarFilasVista(
+                          o && esFiltrable(o.clave)
+                            ? { clave: o.clave, direccion: o.direccion }
+                            : null,
+                        )
+                    : setOrdenOficial
+                }
+                colapsadas={colapsadas}
+                alAlternarColapso={alternarColapso}
+                accionEncabezado={
+                  enMiVista
+                    ? (col) =>
+                        esFiltrable(col.clave) ? (
+                          <BotonFiltroColumna
+                            titulo={col.titulo}
+                            {...menuFiltro(col.clave)}
+                            alColapsar={() => alternarColapso(col.clave)}
+                          />
+                        ) : null
+                    : undefined
+                }
+                alMoverColumna={esJefe || enMiVista ? moverColumna : undefined}
+                altoMaximo="calc(100dvh - 9.5rem)"
+                vacio={vacio}
+              />
+            </SinToquesDePaso>
           )}
 
           <div className="flex h-5 items-center gap-x-4 overflow-hidden px-2 text-leyenda whitespace-nowrap text-texto-secundario">

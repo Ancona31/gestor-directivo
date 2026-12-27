@@ -155,6 +155,7 @@ import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { textoDiagnostico } from "../_piso/Ficha";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
 import { BotonSigueIgual } from "../_piso/SigueIgual";
+import { SinToquesDePaso } from "../_piso/recien-movido";
 import { TarjetaPaciente, type ListaTarjeta } from "../_piso/TarjetaPaciente";
 import { cuentaLista, tituloListaPendientes } from "../_piso/formato";
 import {
@@ -3215,7 +3216,11 @@ function Contenido({
             : undefined
         }
       >
-        {def ? <ListaModal def={def} porId={porId} alAbrir={abrirFicha} /> : null}
+        {def ? (
+          <SinToquesDePaso datos={censo}>
+            <ListaModal def={def} porId={porId} alAbrir={abrirFicha} />
+          </SinToquesDePaso>
+        ) : null}
       </Modal>
 
       <TarjetaPaciente

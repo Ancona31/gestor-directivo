@@ -1,5 +1,6 @@
 "use client";
 
+import { useRecienMovidos } from "./recien-movido";
 import {
   useCallback,
   useEffect,
@@ -42,6 +43,8 @@ export function useSeAsienta(
   pedidos: readonly { id: string; estado: string; estanciaId?: string }[],
   /** ¿Lo cerró quien mira? */
   mio: (id: string) => boolean,
+  /** Lo leído: si con lo nuevo un renglón cambió de lugar, el toque que ya venía no es para él. */
+  datos: unknown,
 ): {
   enSuLugar: ReadonlySet<string>;
   /** Van en la raíz de la lista. */
@@ -196,13 +199,18 @@ export function useSeAsienta(
       e.preventDefault();
     if (foco.current) foco.current.teclado = true;
   }, []);
-  const onClickCapture = useCallback((e: MouseEvent) => {
-    const { ids, hasta } = movidos.current;
-    if (performance.now() > hasta) return;
-    const r = (e.target as HTMLElement).closest<HTMLElement>("[data-vigente]");
-    if (!r || !ids.has(r.dataset.vigente!)) return;
-    e.preventDefault();
-    e.stopPropagation();
-  }, []);
+  const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li");
+  const onClickCapture = useCallback(
+    (e: MouseEvent) => {
+      alMoverseConDatos(e);
+      const { ids, hasta } = movidos.current;
+      if (performance.now() > hasta) return;
+      const r = (e.target as HTMLElement).closest<HTMLElement>("[data-vigente]");
+      if (!r || !ids.has(r.dataset.vigente!)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    [alMoverseConDatos],
+  );
   return { enSuLugar, props: { onClickCapture, onFocusCapture, onKeyDownCapture } };
 }

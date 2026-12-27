@@ -8,6 +8,7 @@ import {
   sinAviso,
   type Escenario,
 } from "./apoyo/otro-paciente";
+import { modoCompartir, simularCompartir, simularImpresora } from "./apoyo/impresion";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { clienteAnonimo, haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -29,8 +30,14 @@ type Aparato = (typeof APARATOS)[number][1];
 const ZONA = (v: Aparato) => (v === COMPUTADORA ? "[data-caja=mio]" : "[data-modo-telefono] main");
 const PRINCIPAL = "[data-hacer], [data-empezar], [data-voy-yo], [data-seguir-con]";
 
-async function modoEn(browser: Browser, e: Escenario, viewport: Aparato) {
+async function modoEn(
+  browser: Browser,
+  e: Escenario,
+  viewport: Aparato,
+  guiones: (() => void)[] = [],
+) {
   const page = await comoResidente(browser, e, viewport);
+  for (const g of guiones) await page.addInitScript(g);
   await page.goto("/pendientes?vista=modo");
   const zona = page.locator(ZONA(viewport));
   const boton = zona.locator(PRINCIPAL).first();
@@ -43,8 +50,13 @@ async function modoEn(browser: Browser, e: Escenario, viewport: Aparato) {
 type Modo = Awaited<ReturnType<typeof modoEn>>;
 
 /** Con la tanda de los tres empezada, en la 301. */
-async function enTanda(browser: Browser, e: Escenario, viewport: Aparato) {
-  const m = await modoEn(browser, e, viewport);
+async function enTanda(
+  browser: Browser,
+  e: Escenario,
+  viewport: Aparato,
+  guiones: (() => void)[] = [],
+) {
+  const m = await modoEn(browser, e, viewport, guiones);
   // Si ya los llevaba, entra directo a ellos.
   const empezar = m.zona.locator("[data-empezar]");
   if (await empezar.isVisible()) await empezar.click();
@@ -82,7 +94,10 @@ async function alCambiar(
       const w = window as unknown as { __actuo?: boolean };
       w.__actuo = false;
       const actuar = () => {
-        if (que === "toque") (document.elementFromPoint(x, y) as HTMLElement | null)?.click();
+        if (que === "toque")
+          document
+            .elementFromPoint(x, y)
+            ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
         else {
           (document.activeElement as HTMLElement | null)?.blur();
           document.body.dispatchEvent(
@@ -131,6 +146,22 @@ async function queFalle(page: Page, pendiente: string, falla: Falla) {
       await page.unroute("**/pendientes**");
     },
   };
+}
+
+/** Todo lo que se mande falla (o solo lo de `ruta`); el latido, que no guarda nada, no cuenta. */
+async function fallaTodo(page: Page, falla: Falla, ruta: string | null = null) {
+  let cayo = () => {};
+  const listo = new Promise<void>((r) => (cayo = r));
+  await page.route("**/*", async (x) => {
+    const p = x.request();
+    if (p.method() !== "POST" || /^\["(telefono|computadora)"\]$/.test(p.postData() ?? ""))
+      return x.fallback();
+    if (ruta && new URL(p.url()).pathname !== ruta) return x.fallback();
+    if (falla === "error 500") await x.fulfill({ status: 500, body: "x" });
+    else await x.abort("failed");
+    cayo();
+  });
+  return () => listo;
 }
 
 const deOtros = (e: Escenario) => [e.huella(1), e.huella(2)];
@@ -262,6 +293,106 @@ for (const [aparato, viewport] of APARATOS)
         }
         await page.context().close();
       });
+
+    test("«Deshacer» sin red: el que se veía no se toma ni se hace con el toque que ya venía", async ({
+      browser,
+    }) => {
+      const e = await escenario("solicitar_ambulancia");
+      const m = await enTanda(browser, e, viewport);
+      const { page } = m;
+      const medida = await m.boton.boundingBox();
+      await actuar(m);
+      await expect.poll(() => e.estado(0)).toBe("resuelto");
+      await page.waitForTimeout(800);
+      const antes = deOtros(e);
+      const cae = await fallaTodo(page, "sin red");
+      await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+      await cae();
+      // El toque que ya venía, en cuanto se supo que no se deshizo.
+      await page.waitForTimeout(100);
+      await page.evaluate(
+        ([x, y]) =>
+          document
+            .elementFromPoint(x, y)
+            ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })),
+        [medida!.x + medida!.width / 2, medida!.y + medida!.height / 2] as const,
+      );
+      await page.waitForTimeout(1_500);
+      expect([e.estado(0), ...deOtros(e)]).toEqual(["resuelto", ...antes]);
+      await page.unroute("**/*");
+      // Sigue en el que toca, y solo ese recibe.
+      const seguir = m.zona.locator("[data-seguir-con]");
+      if (await seguir.isVisible()) await seguir.click();
+      await page.waitForTimeout(600);
+      await actuar(m);
+      await expect.poll(() => e.estado(1)).toBe("resuelto");
+      expect(e.estado(2)).toBe("abierto");
+      await page.context().close();
+    });
+
+    for (const [accion, pedido] of [
+      ["Imprimir solicitud", false],
+      ["Capturar resultados", true],
+    ] as const)
+      for (const falla of ["sin red", "error 500"] as const)
+        test(`«${accion}» ${falla}: sigue en la 301; si la egresan, no cae en la 302`, async ({
+          browser,
+        }) => {
+          const e = await escenario("actualizar_labs", undefined, "ABC", pedido);
+          await e.tomarTodos();
+          const m = await enTanda(browser, e, viewport, [
+            simularImpresora,
+            ...(viewport === TELEFONO ? [simularCompartir] : []),
+          ]);
+          const { page } = m;
+          const propio = e.huella(0);
+          const antes = deOtros(e);
+          await actuar(m);
+          const hoja = page.getByRole("dialog");
+          await expect(hoja).toBeVisible();
+          let cae: () => Promise<void>;
+          if (pedido) {
+            await hoja.getByRole("radio", { name: "Hoy", exact: true }).click();
+            for (const [k, v] of Object.entries({ hb: "11.2", tp: "12.5", glucosa: "98" }))
+              await hoja.locator(`input[data-bateria-campo="${k}"]`).fill(v);
+            cae = await fallaTodo(page, falla);
+            await hoja.getByRole("button", { name: "Guardar" }).click();
+          } else {
+            await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(
+              "aria-busy",
+              "true",
+              { timeout: 45_000 },
+            );
+            await expect(hoja.locator("[data-imprimir-formato]")).toBeEnabled();
+            // Sin red no sale la hoja; con error 500, sale y lo que falla es marcarla.
+            cae = await fallaTodo(page, falla, falla === "sin red" ? null : "/pendientes");
+            if (viewport === TELEFONO) await modoCompartir(page, "resolver");
+            await hoja.locator("[data-imprimir-formato]").click();
+            const segundo = hoja.locator("[data-compartir-formato]");
+            await expect(async () => {
+              if (await segundo.isVisible()) await segundo.click();
+              await expect(hoja.getByRole("alert")).toBeVisible({ timeout: 500 });
+            }).toPass({ timeout: 45_000 });
+          }
+          await cae();
+          await page.waitForTimeout(1_000);
+          expect([e.huella(0), ...deOtros(e)]).toEqual([propio, ...antes]);
+          await page.unroute("**/*");
+          await page.keyboard.press("Escape");
+          const descartar = page.getByRole("button", { name: /^(Descartar|Cerrar sin guardar)/ });
+          if (await descartar.isVisible()) await descartar.click();
+          await expect(hoja).toHaveCount(0);
+          await expect(m.zona.locator("[data-tarea], [data-paso][aria-current]")).toContainText(
+            "301",
+          );
+          await page.waitForTimeout(600);
+          const actuo = await alCambiar(m, "301", 200);
+          await e.egresar(0);
+          await actuo();
+          expect(deOtros(e)).toEqual(antes);
+          await expect(hoja).toHaveCount(0);
+          await page.context().close();
+        });
 
     // La propuesta: dos urgentes que no se juntan, de un paciente cada una.
     for (const [caso, que, ms] of [
@@ -400,3 +531,42 @@ test("«No se pudo» y «Más tarde» guardados pasan solos al que sigue, sin to
   ).toBe("mas_tarde");
   await m.page.context().close();
 });
+
+// El cursor ya está en el «Empezar» de un renglón y otra persona se lleva uno: sube el que sigue.
+for (const cual of ["la propuesta de arriba", "ese mismo renglón"] as const)
+  for (const ms of [0, 100, 200, 400])
+    test(`computadora, «Lo que sigue»: se llevan ${cual}; el clic a los ${ms} ms no toma la de otro`, async ({
+      browser,
+    }) => {
+      const e = await escenario(["solicitar_ambulancia", "transfundir", "curacion"]);
+      await e.actualizados();
+      const { page, zona } = await modoEn(browser, e, COMPUTADORA);
+      const renglon = page.locator("[data-caja=sigue] li[data-tanda]").first();
+      const titulo = (await renglon.locator("b").textContent())!;
+      const arriba = /30[123]/.exec((await zona.locator("[data-propuesta]").textContent())!)![0];
+      const m = {
+        page,
+        boton: renglon.getByRole("button", { name: "Empezar" }),
+        viewport: COMPUTADORA,
+      };
+      const TITULO = {
+        solicitar_ambulancia: /ambulancia/i,
+        transfundir: /transfu/i,
+        curacion: /curaci/i,
+      };
+      const suyo = Object.values(TITULO).findIndex((r) => r.test(titulo));
+      const n = cual === "ese mismo renglón" ? suyo : Number(arriba[2]) - 1;
+      const actuo = await alCambiar(m, titulo, ms, "toque", {
+        zona: "[data-caja=sigue] li[data-tanda]:first-child",
+      });
+      await e.egresar(n);
+      await actuo();
+      await expect(page).toHaveURL(/\/pendientes\?vista=modo$/);
+      for (const x of [0, 1, 2].filter((x) => x !== n)) expect(e.huella(x)).toBe("abierto|0|0");
+      // Pasado el momento, el clic a propósito sí la toma.
+      await renglon.getByRole("button", { name: "Empezar" }).click();
+      await expect
+        .poll(() => [0, 1, 2].filter((x) => x !== n && e.huella(x) === "abierto|0|1").length)
+        .toBe(1);
+      await page.context().close();
+    });

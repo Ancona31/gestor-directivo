@@ -66,6 +66,13 @@ export async function escenario(
       p_medio: "propios_medios",
       p_pendientes: "no_aplican",
     });
+  /** Otra persona le agrega un pendiente. */
+  const agregar = (n: number, t: string, descripcion?: string) =>
+    pedir(otra, "fn_crear_pendiente", {
+      p_estancia: pacientes[n].id,
+      p_tipo: t,
+      ...(descripcion ? { p_descripcion: descripcion } : {}),
+    });
   const resolver = (n: number) =>
     pedir(otra, "fn_resolver_pendiente", { p_pendiente: pacientes[n].pendiente });
   /** Quien mira ya los llevaba en una tanda. */
@@ -74,6 +81,11 @@ export async function escenario(
       p_pendientes: pacientes.map((p) => p.pendiente),
       p_tanda: randomUUID(),
     });
+  /** Ya actualizados hoy: el modo solo propone sus pendientes. */
+  const actualizados = async () => {
+    for (const p of pacientes)
+      await pedir(d, "fn_actualizacion_diaria", { p_estancia: p.id, p_valor: "sigue_igual" });
+  };
   const estado = (n: number) =>
     psql(`select estado from public.pendientes where id = '${pacientes[n].pendiente}'`);
   /** Su estado, cuántas veces se dejó para más tarde y cuántas lo tomó alguien. */
@@ -85,7 +97,18 @@ export async function escenario(
   const agregados = (n: number) =>
     psql(`select coalesce(string_agg(descripcion, ','), '') from public.pendientes
            where estancia_id = '${pacientes[n].id}' and estado = 'abierto' and id <> '${pacientes[n].pendiente}'`);
-  return { j, pacientes, egresar, resolver, tomarTodos, estado, huella, agregados };
+  return {
+    j,
+    pacientes,
+    egresar,
+    agregar,
+    resolver,
+    tomarTodos,
+    actualizados,
+    estado,
+    huella,
+    agregados,
+  };
 }
 export type Escenario = Awaited<ReturnType<typeof escenario>>;
 

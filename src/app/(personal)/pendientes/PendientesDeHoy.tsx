@@ -143,7 +143,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
     [lectura, piso],
   );
   const raiz = useRef<HTMLDivElement>(null);
-  const { enSuLugar, props: asentada } = useSeAsienta(raiz, pedidos, piso.oculto);
+  const { enSuLugar, props: asentada } = useSeAsienta(raiz, pedidos, piso.oculto, lectura);
   const disposicion: Disposicion = disp?.disposicion ?? "celular";
   const conBusqueda = disposicion !== "celular";
   const armada = useMemo(

@@ -28,6 +28,7 @@ import {
   tomarPrioritarioAccion,
   versionPrioritariosAccion,
 } from "./acciones-prioritarios";
+import { useRecorrida } from "./recien-movido";
 import { useLlegando } from "./AlInstante";
 import { useDeshacerALaVista } from "./deshacer-a-la-vista";
 import { usePiso } from "./contexto";
@@ -60,6 +61,8 @@ export function useAccionesPrioritario(
   alAbrirFicha?: (estanciaId: string, pendienteId?: string) => void,
   /** Desde la ficha: lo hecho sale en su barra «Sigue» (con «Imprimir» si aplica), como el renglón. */
   enFicha = false,
+  /** ¿Lo que se toca es lo que la persona veía? Si acaba de cambiar solo, ninguna acción se hace. */
+  puede: () => boolean = () => true,
 ) {
   const piso = usePiso();
   const router = useRouter();
@@ -67,6 +70,7 @@ export function useAccionesPrioritario(
   const [noSePudo, setNoSePudo] = useState<Prioritario | null>(null);
 
   function tomar(p: Prioritario) {
+    if (!puede()) return;
     iniciar(async () => {
       const r = await tomarPrioritarioAccion(p.id).catch(siFallaLaAccion(() => null));
       if (!r) {
@@ -99,6 +103,7 @@ export function useAccionesPrioritario(
 
   /** «Hecho» por el camino de siempre: su embudo, su hoja de respuesta o el toque normal. */
   function hecho(p: Prioritario) {
+    if (!puede()) return;
     // Su embudo o, «Cerrar la cirugía», el cierre de Quirófano (p1: no se palomea).
     const embudo = destinoDePendiente(p, p.estanciaId);
     if (embudo) {
@@ -152,7 +157,10 @@ export function useAccionesPrioritario(
     />
   );
 
-  return { tomar, hecho, pedirNoSePudo: setNoSePudo, ocupado, hoja, oculto: piso.oculto };
+  const pedirNoSePudo = (p: Prioritario) => {
+    if (puede()) setNoSePudo(p);
+  };
+  return { tomar, hecho, pedirNoSePudo, ocupado, hoja, oculto: piso.oculto };
 }
 
 export function BotonesPrioritario({
@@ -398,8 +406,14 @@ function FranjaEntregaPedida({
   );
 }
 
-function FranjaCola({ lectura, ahora, alAbrirFicha, soloLectura = false }: PropsFranja) {
-  const acciones = useAccionesPrioritario(alAbrirFicha);
+function FranjaCola({ lectura, ahora, alAbrirFicha: abrir, soloLectura = false }: PropsFranja) {
+  const recorrida = useRecorrida(
+    [lectura.entregaPedida?.pedidaEn, ...lectura.activos.map((p) => p.pendienteId)].join(),
+  );
+  const alAbrirFicha: PropsFranja["alAbrirFicha"] = (...a) => {
+    if (!recorrida()) abrir(...a);
+  };
+  const acciones = useAccionesPrioritario(alAbrirFicha, false, () => !recorrida());
   const [abierta, setAbierta] = useState(false);
   const idCola = useId();
   const visibles = {
@@ -485,6 +499,7 @@ function FranjaCola({ lectura, ahora, alAbrirFicha, soloLectura = false }: Props
     // La franja ES la tarjeta «Ahora» (escalón 1): un solo botón relleno en la pantalla.
     return (
       <section
+        key={p.id}
         data-ahora="prioritario"
         data-franja-prioritarios="tarjeta"
         aria-label="Prioritarios del jefe"

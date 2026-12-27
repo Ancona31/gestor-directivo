@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import {
   COMPUTADORA,
   IPAD,
@@ -289,3 +289,138 @@ for (const [quien, n] of [
     await expect(page.locator("[data-tarjeta-cama]").nth(1)).toBeInViewport({ ratio: 0.8 });
     await page.context().close();
   });
+
+/** El dedo o el cursor quietos en `punto`: el toque cae `ms` después de que `cambio` llega a la pantalla. */
+async function tocaAlCambiar(page: Page, sel: string, punto: [number, number], ms: number) {
+  await page.evaluate(
+    ([sel, [x, y], ms]) => {
+      const w = window as unknown as { __toco?: boolean };
+      w.__toco = false;
+      const ver = () =>
+        [...document.querySelectorAll<HTMLElement>(sel)]
+          .filter((n) => n.offsetParent)
+          .map((n) => n.textContent)
+          .join("|");
+      const antes = ver();
+      const mirar = () => {
+        if (ver() === antes) return void requestAnimationFrame(mirar);
+        setTimeout(() => {
+          document
+            .elementFromPoint(x, y)
+            ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+          w.__toco = true;
+        }, ms);
+      };
+      requestAnimationFrame(mirar);
+    },
+    [sel, punto, ms] as const,
+  );
+  return async () => {
+    await page.waitForFunction(
+      () => (window as unknown as { __toco?: boolean }).__toco,
+      null,
+      EN_VIVO,
+    );
+    await page.waitForTimeout(1_500);
+  };
+}
+const centro = async (l: Locator): Promise<[number, number]> => {
+  const c = (await l.boundingBox())!;
+  return [c.x + c.width / 2, c.y + c.height / 2];
+};
+
+for (const [aparato, viewport] of [
+  ["computadora", COMPUTADORA],
+  ["iPad", IPAD],
+  ["teléfono", TELEFONO],
+] as const)
+  for (const ms of [0, 400])
+    test(`Pendientes por tipo en ${aparato}: otra persona agrega uno en medio; el toque a los ${ms} ms no lo completa`, async ({
+      browser,
+    }) => {
+      const e = await escenario(["otro", "solicitar_ambulancia", "otro"], "Avisar al familiar");
+      const page = await aPendientes(browser, e, viewport);
+      // El control encima su texto al botón: se toca donde está.
+      await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+      const fila = page.locator(`[data-vigente="${e.pacientes[2].pendiente}"]`);
+      const circulo = fila.locator("[data-circulo]");
+      await expect(circulo).toBeVisible();
+      await page.waitForTimeout(800);
+      const toco = await tocaAlCambiar(page, "[data-vigente]", await centro(circulo), ms);
+      await e.agregar(1, "otro", "Avisar al familiar");
+      await toco();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(e.agregados(1)).toBe("Avisar al familiar");
+      expect(e.estado(2)).toBe("abierto");
+      // Pasado el momento, sí.
+      await circulo.click();
+      await expect.poll(() => e.estado(2)).toBe("resuelto");
+      expect(e.agregados(1)).toBe("Avisar al familiar");
+      await page.context().close();
+    });
+
+for (const [aparato, viewport] of [
+  ["computadora", COMPUTADORA],
+  ["teléfono", TELEFONO],
+] as const) {
+  for (const ms of [0, 200, 400])
+    test(`Censo en ${aparato}: egresan al de arriba; el toque a los ${ms} ms no abre la ficha de otro`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar");
+      const page = await comoResidente(browser, e, viewport);
+      await page.goto("/censo");
+      const nombre = page
+        .getByText(e.pacientes[1].nombre, { exact: true })
+        .filter({ visible: true });
+      await expect(nombre.first()).toBeVisible();
+      await page.waitForTimeout(2_500);
+      await sinAviso(page);
+      const toco = await tocaAlCambiar(page, "tr, li", await centro(nombre.first()), ms);
+      await e.egresar(0);
+      await toco();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page).toHaveURL(/\/censo$/);
+      await nombre.first().click();
+      await expect(page.getByRole("dialog").first()).toContainText(e.pacientes[1].nombre);
+      await page.context().close();
+    });
+
+  for (const ms of [0, 200, 400])
+    test(`«Sin actualizar hoy» en ${aparato}: se quita el que se marcó; el toque a los ${ms} ms no dice «Sigue igual» de otro`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar");
+      // En evolución desde antes de esta guardia (sin disparadores: la base repone la hora).
+      psql(`set session_replication_role = replica;
+            update public.estancias set estado = 'en_evolucion', ingreso_en = now() - interval '3 days',
+                   estado_desde = now() - interval '2 days'
+             where id in (${e.pacientes.map((p) => `'${p.id}'`).join()})`);
+      const page = await comoResidente(browser, e, viewport);
+      await page.goto("/hoy");
+      await sinAviso(page);
+      const abrir = page.getByRole("button", { name: /3 sin actualizar hoy/ }).first();
+      await esperarHidratacion(abrir);
+      await abrir.click();
+      const lista = page.getByRole("dialog");
+      const botones = lista.getByRole("button", { name: /^Sigue igual: / });
+      await expect(botones).toHaveCount(3);
+      await page.waitForTimeout(800);
+      const actualizados = () =>
+        psql(`select count(*) from public.pendiente_actualizaciones
+               where estancia_id in (${e.pacientes.map((p) => `'${p.id}'`).join()})`);
+      // El del primero se guarda y su renglón se quita: los de abajo suben bajo el dedo.
+      const toco = await tocaAlCambiar(
+        page,
+        "dialog[open] li:nth-child(2)",
+        await centro(botones.nth(1)),
+        ms,
+      );
+      await botones.first().click();
+      await toco();
+      expect(actualizados()).toBe("1");
+      await botones.first().click();
+      await expect.poll(actualizados).toBe("2");
+      await page.context().close();
+    });
+}

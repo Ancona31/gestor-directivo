@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   escogido,
   primerElegido,
@@ -42,16 +42,4 @@ export function useElegido(ahora: readonly Objetivo[], quien: QuienMira, de: str
     },
     listo: () => !elegido.suelto && performance.now() - desde.current >= RECIEN_MOVIDO_MS,
   };
-}
-
-/** Una lista de botones que se recorre sola: el toque que ya venía a un renglón no cae en otro. */
-export function useRecorrida(ids: string): () => boolean {
-  const antes = useRef(ids);
-  const desde = useRef(Number.NEGATIVE_INFINITY);
-  useLayoutEffect(() => {
-    if (antes.current === ids) return;
-    antes.current = ids;
-    desde.current = performance.now();
-  }, [ids]);
-  return useCallback(() => performance.now() - desde.current < RECIEN_MOVIDO_MS, []);
 }
