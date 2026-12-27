@@ -80,7 +80,8 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-RELEVO 27-dic-2026 (03:15 UTC)
+RELEVO 27-dic-2026 (03:42 UTC)
+- **Rojo de `develop` en 1a8fa038, entregado al Project Manager:** `1288_material_usado.sql:341` busca «1500» en un texto con uuid al azar (1 de cada 1,600 corridas). Prueba inestable de Material, ya avisada; no tiene que ver con las cuatro copias. La 822 de Acceso tiene la misma debilidad (1 de cada 5,000), también avisada.
 - **Orden de Ángel, por el Project Manager (27-dic, 00:57 UTC):** el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina. Orden: 317, 303, 314, leer la corrida de las 01:30 de Mérida y después terminar y probar la rama `ci-lentas-a-la-vez`, con su PR (la revisa Base). Luego, lo que estaba en pausa: la propuesta para `develop`, la medición de Material y adaptar `gentio.mjs`. Avisar solo si algo me detiene.
 - **Regla de Ángel (26-dic):** la web en teléfono se queda solo funcional; el pulido va en las apps nativas. Al revisar, lo visual o de velocidad en teléfono se anota y no detiene un PR; sí lo detiene lo que impida usarla, pierda información o actúe sobre otro paciente. El 115 se revisa completo, también en teléfono.
 - **299 (4821ffd2), entregada: pasa**, con dos medias y cuatro menores de teléfono, ya con Acceso. Sin revisar: iPhone real, girar.
