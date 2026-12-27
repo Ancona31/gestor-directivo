@@ -418,3 +418,4 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **PR 338 de Piso:** contestado «pasa» en `01fad7331` (240 de SQL, 36 de navegador). Copia y base borradas.
 - **Recordatorio** de 320, 326 y 332: 07:36 UTC; va 1 vacío.
 - **Prueba 1288 inestable** (aviso de Rendimiento, `develop` en rojo en `1a8fa038`): un uuid al azar traía «1500» y se tomaba por precio. Corregida en la rama del 320, commit local sin subir; sale con ese PR. Al pedir que se una, decirle a Quirófano que es lo único nuevo además de `develop`.
+- **PR 335 de Quirófano:** contestado «pasa» en `9d3ecfd64` (falta que ellos corran el caso con archivo, que aquí no se puede). Copia y bases borradas.
