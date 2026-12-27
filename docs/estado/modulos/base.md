@@ -86,7 +86,15 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 27-dic, 21:50 UTC (manda sobre lo de abajo)
+## AHORA: 27-dic, 22:20 UTC (manda sobre lo de abajo)
+- **385** (8f6575183, con la **1460**, CI en verde): subido a las 22:05 UTC, antes de leer que el PM lo quería en local; ya se le dijo. **No subir nada más ahí hasta que avise** (entra después de los números menores); entonces ponerlo al día una sola vez. Acceso lo vuelve a ver: la 1460 ya no reescribe `canjear_enlace` ni `estado_de_sesion`, les agrega la regla.
+- **Trampa:** varias migraciones (1434, 1440, 1446, 1447, 1450, 1451, 1454) modifican funciones con `pg_get_functiondef`; una posterior que escriba la función completa borra esas reglas sin avisar. Agregar, no reescribir.
+- **399** (02e822c20): página de capturas y textos enviada al PM, él se la enseña a Ángel: https://claude.ai/artifact/UR6eXXWudkfgnc3SpGs518 . Falta el dictamen de Rendimiento y el sí de Ángel.
+- **«En vivo» caído con servidor lento: no empezarlo** (PM, 21:41); espera a que todas entreguen lo que está en curso.
+- **Después del 385:** 389 (1464; ajustar la 1487), revisiones de separación de Quirófano y Piso, pedido 125. El 126 solo cuando avise el PM.
+- **Base de navegador (56322):** al día hasta la 1455, más la 1611 vieja.
+
+## Antes: 27-dic, 21:50 UTC
 - **376 unido.** **395 y 393: pasan** (dictámenes enviados).
 - **PR 399** (02e822c20, `base/mi-servicio-menores`, carpeta `scratchpad/menores`): cuatro menores del 376, regla del conector MCP en `CLAUDE.md`, la prueba de «Mi servicio» y `bd-local.sh`. CI en verde. Lo revisa Rendimiento; no se une sin el visto bueno de Ángel a la captura (`scratchpad/mi-servicio-antes-despues.png`, ya enviada).
 - **En curso: 385** (carpeta `persona`). Ya entraron 370, 371 y 378: traer `develop`, renombrar 1611 a **1460** (migración, prueba, menciones), pasar las pruebas SQL nuevas a `lib/computadora_del_piso.sql`, correr todo el SQL, subir y avisar al PM. Después, 389.
