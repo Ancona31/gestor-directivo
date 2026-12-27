@@ -18,7 +18,7 @@ export const metadata: Metadata = {
  */
 export default function Pagina({ params }: PageProps<"/atencion/[token]">) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))]">
+    <main className="[&_label]:text-subencabezado [&_:is(input,textarea):not([aria-invalid])]:bg-superficie [&_:is(input,textarea):not([aria-invalid],:focus)]:shadow-tarjeta mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))]">
       <noscript>
         <p>Active JavaScript en su navegador y vuelva a abrir esta página.</p>
       </noscript>

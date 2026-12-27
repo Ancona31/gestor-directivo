@@ -89,14 +89,14 @@
   display: flex;
   align-items: center;
   gap: 1.8em;
-  padding: 1.6em 3em 2em;
+  padding: 1.2em 3em 1.4em;
   border-top: 1px solid var(--color-separador);
 }
 /* Siempre negro sobre blanco: así lo lee cualquier teléfono. */
 .tele-qr svg {
   flex: none;
-  width: 11em;
-  height: 11em;
+  width: 12em;
+  height: 12em;
   border-radius: 1.2em;
   fill: #000;
   background: #fff;

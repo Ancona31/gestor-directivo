@@ -71,6 +71,8 @@ export async function qrDelDia(tele: string, hoy: string, origen: string): Promi
   const { id } = data as { id: string };
   return trazoQR(
     `${origen.replace(/\/+$/, "")}${RUTA_PACIENTE}/${firma(claves[0], PREFIJO + id)}?t=${selloDelDia(claves[0], id, hoy)}`,
+    // Menos cuadros y más grandes: se lee desde más lejos.
+    "L",
   );
 }
 

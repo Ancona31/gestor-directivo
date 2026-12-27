@@ -28,7 +28,10 @@ export function Paciente({ token }: { token: string }) {
 
   const entro = lo?.estado === "abierta" && lo.inicio !== null;
   // Cada pantalla empieza arriba.
-  useEffect(() => window.scrollTo(0, 0), [paso, entro]);
+  useEffect(() => {
+    // Sin regresarlo: en los navegadores nuevos contesta una promesa, y un efecto no la acepta.
+    window.scrollTo(0, 0);
+  }, [paso, entro]);
 
   if (!lo)
     return sinRed ? (
