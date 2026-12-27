@@ -274,6 +274,7 @@ test("en el histórico y su PDF solo se ve; al egresado ya no se le pasa", async
   const historico = page.getByRole("dialog", { name: "Histórico de laboratorios" });
   await expect(renglon(historico, id)).toContainText("Troponina 0.8 ng/mL");
   await expect(historico.getByRole("button", { name: /^Pasar a laboratorios/ })).toHaveCount(0);
+  await renglon(historico, id).scrollIntoViewIfNeeded();
   await foto(page, "historico");
   const pdf = await page.request.get(
     `/api/laboratorios/historico/impreso?estancia=${c.estanciaId}`,
