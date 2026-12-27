@@ -242,8 +242,13 @@ export type Database = {
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
                            },
 "atencion_enlace_de":
-{ Args: { "p_canal": string }; Returns: Record<string, unknown>
-                           },
+{ Args: { "p_canal": string }; Returns: unknown
+                          SetofOptions: {
+        from: "*"
+        to: "atencion_enlaces"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "atencion_entrar":
 { Args: { "p_canal": string,"p_curp": string,"p_ip": string,"p_nombre": string,"p_nss": string }; Returns: Json
                            },
@@ -257,7 +262,7 @@ export type Database = {
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },
 "atencion_pacientes_de":
-{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: (string)[]
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: string[]
                            },
 "atencion_persona_de":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Database["public"]['Tables']["atencion_personas"]['Row']
@@ -284,6 +289,9 @@ export type Database = {
                            },
 "atencion_quejas_del_mes":
 { Args: { "p_mes"?: string }; Returns: Json
+                           },
+"atencion_turno_para":
+{ Args: { "p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"t": Omit<Database["public"]['Tables']["turnos"]['Row'], Database["public"]['Tables']["turnos"]['ComputedFields']> }; Returns: string
                            },
 "atencion_turno_queja":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
