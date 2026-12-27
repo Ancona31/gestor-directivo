@@ -101,6 +101,13 @@ begin
   end loop;
 end $$;
 set local session_replication_role = origin;
+-- 1400: vacío, pero con una semana de la colegiada abierta, tampoco; cerrada, sí.
+do $$
+begin
+  assert exists (select from public.colegiada_ciclos where unidad_id = pg_temp.id_de('a') and cerrada_en is null), 'falta una semana abierta en «a»';
+  assert pg_temp.cambiar('a', 'America/Tijuana') = '23514 unidades_zona_fija zona_fija', 'con una semana abierta';
+  update public.colegiada_ciclos set cerrada_en = now(), cerrada_por = pg_temp.id_de('a') where unidad_id = pg_temp.id_de('a') and cerrada_en is null;
+end $$;
 do $$
 begin
   assert pg_temp.cambiar('a', 'America/Tijuana') = 'cambiada' and pg_temp.cambiar('a', 'America/Cancun') = 'cambiada', 'las veces que haga falta';
@@ -116,5 +123,16 @@ set local role service_role;
 do $$
 begin
   assert pg_temp.cambiar('a', 'America/Merida') = 'cambiada', 'con la clave de servicio también se corrige';
+end $$;
+
+-- ── Quien guarda con la hora la lee ya apartada (1400): si la están corrigiendo, espera y toma la nueva ──
+do $$
+declare v text;
+begin
+  select string_agg(x.nombre, ', ') into v
+    from (values ('fn_ingresar_paciente', 'app.zona_horaria_servicio('), ('colegiada_abrir_interna', 'app.colegiada_horario(')) x (nombre, lee)
+   where not exists (select from pg_proc p where p.proname = x.nombre and p.pronamespace = 'app'::regnamespace
+                        and strpos(p.prosrc, 'for key share') between 1 and strpos(p.prosrc, x.lee));
+  assert v is null, 'Leen la hora sin apartar antes la unidad: ' || v;
 end $$;
 rollback;

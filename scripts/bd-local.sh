@@ -19,7 +19,12 @@ reiniciar() {
   sql -d "$BD" -f "$RAIZ/supabase/local/sustituto_auth.sql"
   for archivo in "$RAIZ"/supabase/migrations/*.sql; do
     echo "→ $(basename "$archivo")"
-    sql -d "$BD" -f "$archivo"
+    # «discard all» no corre dentro de una transacción: si el archivo dejó una abierta (un «begin» sin su «commit»),
+    # aquí falla. Sin esto se deshacía todo al cerrar y la migración salía en verde.
+    sql -d "$BD" -f "$archivo" -c "discard all" || {
+      echo "✗ $(basename "$archivo"): falló, o dejó una transacción sin terminar (falta «commit»)." >&2
+      return 1
+    }
   done
 }
 
