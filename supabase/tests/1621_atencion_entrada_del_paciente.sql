@@ -136,12 +136,20 @@ begin
   assert r -> 'turnos' = '[]' and r -> 'casa' = '[]';
   perform app.fn_respuestas_de_atencion('["Venga el lunes."]', '{"respuestas": null}');
   assert app.atencion_del_dia() -> 'respuestas' = '["Venga el lunes."]';
-  assert pg_temp.error_de($q$select app.fn_respuestas_de_atencion('["Mía."]', '{"respuestas": null}')$q$) not in ('bien', '22023'), 'ya no es lo que se veía';
+  assert pg_temp.error_de($q$select app.fn_respuestas_de_atencion('["Mía."]', '{}')$q$) = '22023', 'falta lo que se veía';
   assert pg_temp.error_de($q$select app.fn_respuestas_de_atencion('["a"]')$q$) = '22023';
   assert pg_temp.error_de('select app.atencion_inicio(''\x00'', gen_random_uuid())') = '42501', 'lo público solo lo llama el servidor';
   assert pg_temp.error_de('insert into public.atencion_casos default values') = '42501';
 end $$;
 reset role;
+-- Con la protección encendida, dos equipos no se pisan las respuestas.
+do $$
+begin
+  perform app.proteger_guardados(pg_temp.id_de('a'), 'acceso', true);
+  perform pg_temp.entrar('a', 'jefe');
+  assert pg_temp.error_de($q$select app.fn_respuestas_de_atencion('["Mía."]', '{"respuestas": null}')$q$) = 'PT409', 'ya no es lo que se veía';
+  assert app.atencion_del_dia() -> 'respuestas' = '["Venga el lunes."]';
+end $$;
 do $$
 declare
   k bytea := pg_temp.canal('a');
@@ -206,4 +214,5 @@ begin
   assert r = '{"estado": "espera"}', 'el freno: ' || r;
   assert pg_temp.entra('a', 'María Gaviota Luna', '1234567890', pg_temp.curp('A'), '10.7.7.7') = (select id from visto where que = 'maria');
 end $$;
+do $$ begin raise notice '1621: entrada del paciente ✓'; end $$;
 rollback;
