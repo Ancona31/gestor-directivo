@@ -56,25 +56,29 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (vigésima sexta parte, 10:35 UTC)
-**Orden del PM: 343, sin atrasarlo; 120 abierto; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
+RELEVO 27-dic-2026 (vigésima séptima parte, 11:00 UTC)
+**Orden del PM: 343 y 120, sin atrasarlos; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
 
-**331 (1420) y 337: unidos.** Del 337, avisar al PM solo si `administrativo-captura` sale mal en la completa 52089842355.
+**331 (1420) y 337: unidos.** `administrativo-captura` pasó en la completa del 337 (corre en la parte 1).
 - Al unir, los PR entran aplastados. Para no pelear conflictos: unir primero la punta de la rama del PR, comprobar que da lo mismo que lo unido, y luego `git merge -s ours` del commit aplastado.
 - Antes de decir que una prueba e2e pasa, comprobar en qué parte corre con `npx playwright test --list --shard=n/4`.
 
-**343** (`claude/agenda-5-suplente-fuera`): al día con `develop` y cuentas de la 1487 ajustadas; 4,916 pruebas en verde. Falta el número final de la 1562, que lo da el PM, y su corrida.
+**343** (`claude/agenda-5-suplente-fuera`): al día con `develop`. El PM da el número cuando Ángel apruebe las capturas; mientras, sigue la 1562. Acceso revisa solo lo nuevo desde `d4fa3ed78`.
 
-**120: PR 369** (`claude/agenda-6-entro-a-la-guardia`), quien entró después a una guardia pasada, en azul. Migración provisional 1650; el PM da el número.
+**120: PR 369** (`claude/agenda-6-entro-a-la-guardia`, `541dd4619`), ya con la **1435**: entra después del 360 (1434). Revisa Piso. Traer `develop` una sola vez, cuando el PM avise.
 
-**118** (`docs/especificacion/atencion-a-pacientes.md`), en orden y cada PR sobre la rama del anterior; todas traen ya el 331:
-- **356** (parte 1), `b440bca45`: aprobado por Acceso en `53e8592f5`. Al cerrar el día la tele deja de enseñar turnos; mientras el jefe atienda a alguien, siguen (PM). Lleva la **1432**: cuando el PM avise (después del 347, 1431), traer `develop` una sola vez y renombrar la 1620.
-- **366** (2), `911699402`, revisa Acceso. Lleva la dirección para el paciente, junto a la de la tele: copiar, imprimir su QR y cambiarla. El renglón de privacidad está previsto en `AVISO_DE_PRIVACIDAD` (`atencion-paciente.ts`), nulo: el texto lo decide Ángel; no inventarlo.
-- **367** (3), `3c8c8ec7b`, y **368** (4), `3399f148a`: revisan Acceso y Quirófano, ya avisados. Falta `probar-vaciar.sh` en la 4.
-- Corrida completa de las cuatro: 52091367169, sobre la 4 (`fc38dc38c`; su `verificar` falló y ya está corregido en las cuatro ramas). Ver pasar `atencion-paciente` y `atencion-turnos`, y entonces quitar el «Falta verla pasar» de los cuatro PR.
-- **Parte 5** (Mi fecha, «Buscan fecha», ojito), `claude/atencion-5-fecha`, `1b1209493`: escrita y mirada; 1620 a 1624, 999, 1486, 1487 y 690 pasan. Falta: e2e «Mi fecha» en `e2e/atencion-paciente.spec.ts` (espera, «Quiero mi fecha», «Buscan fecha 1» y «Programar», con fecha, «Fecha probable»), vitest completo, compilar, `probar-vaciar.sh` y abrir el PR (Acceso y Quirófano). Decir en el PR los grupos 20 y 3a de la 1487; la regla de coincidencia, solo por mensaje.
+**118** (`docs/especificacion/atencion-a-pacientes.md`), en orden y cada PR sobre la rama del anterior:
+- **356** (1), `b440bca45`: aprobado por Acceso, CI en verde. Lleva la **1432**: cuando el PM avise (después del 347, 1431), traer `develop` una sola vez y renombrar la 1620. Al cerrar el día la tele deja de enseñar turnos; mientras el jefe atienda a alguien, siguen (PM).
+- **366** (2), `d2c0ff6f8`. El renglón de privacidad está previsto en `AVISO_DE_PRIVACIDAD` (`atencion-paciente.ts`), nulo: el texto lo decide Ángel; no inventarlo.
+- **367** (3), `76e2eaebe`, y **368** (4), `c3b0ddffd`. Corregido lo que encontraron Quirófano y Acceso, ya avisados; falta que lo vuelvan a ver.
+- **373** (5: Mi fecha, «Buscan fecha», ojito), `30497257d`: revisan Acceso y Quirófano. La regla de coincidencia, solo por mensaje.
+- El PM tiene tres preguntas mías sobre el 366 y el 368. Dos no se escriben aquí; la otra: ver las quejas de otros meses, porque la maqueta aprobada enseña solo el mes en curso.
+- Un turno enseña un solo asunto: si la persona ya tenía turno por otra cosa, el caso nuevo queda en la lista del jefe (`app.atencion_turno_para`, 1621).
+- **Corrida completa de las cinco partes: 52096615047.** Al ver pasar `atencion-paciente` y `atencion-turnos`, quitar «Falta verla pasar» de los cinco PR. La anterior, 52091367169, falló en `verificar` y en la 1309, ya corregidas.
 - **Ojito:** va en `FranjaColegiada`. En `ChipMs`, `FichaMs`, `telefono/Vistas` y `telefono/Hojas` se pone cuando entre el 342, con `fueraDelCentro` del 359.
 - Después, partes 6 (suspendidos y Reprogramar), 7 (piso) y 8 (anuncios de la tele).
+
+El CI corre `1309_guardados_revisados.sh`: toda función nueva que guarda del jefe lleva «guardado: …» en su comentario. Antes de subir: `BD_LOCAL=<base> node scripts/verificar-guardados.mjs --bd`. Una acción de servidor no se pasa como propiedad a otro componente: `sin-errores-mudos.test.ts` lo rechaza.
 
 Al traer una parte a la siguiente chocan siempre `Atencion.tsx` y `999_guardas_globales.sql`: van las dos listas juntas.
 
