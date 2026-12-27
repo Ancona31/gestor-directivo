@@ -710,7 +710,8 @@ function ElegirGrupos({
         Crear un grupo
       </Boton>
       <p className="px-1 text-pie text-texto-secundario">
-        Un grupo, y cada una de sus claves, solo puede estar con un proveedor a la vez.
+        Un grupo, y cada una de sus claves con todas sus terminaciones, solo puede estar con un
+        proveedor a la vez.
       </p>
       {pie(disponibles ?? [])}
 
@@ -774,6 +775,10 @@ function Choque({
   const d = porGrupo ?? grupo?.duenos[0] ?? null;
   const empresas = [...new Set(grupo?.duenos.map((x) => x.empresa) ?? [])];
   const claves = grupo?.duenos.filter((x) => x.tipo === "clave").length ?? 0;
+  // El grupo es de uno y alguna de sus claves de otro: también pasan, y se dice.
+  const deOtros = porGrupo
+    ? (grupo?.duenos ?? []).filter((x) => x.tipo === "clave" && x.empresa !== porGrupo.empresa)
+    : [];
   return (
     <Hoja
       abierto={grupo !== null}
@@ -809,7 +814,11 @@ function Choque({
             </div>
           </Grupo>
           <p className="text-pie text-texto-secundario">
-            Un grupo, y cada una de sus claves, solo puede estar con un proveedor a la vez.
+            Un grupo, y cada una de sus claves con todas sus terminaciones, solo puede estar con un
+            proveedor a la vez.
+            {deOtros.length
+              ? ` ${plural(deOtros.length, "clave", "claves")} de este grupo ${deOtros.length === 1 ? "la trae" : "las trae"} ${[...new Set(deOtros.map((x) => x.empresa))].join(" y ")}: también ${deOtros.length === 1 ? "pasa" : "pasan"}.`
+              : null}
           </p>
           <Grupo>
             <button

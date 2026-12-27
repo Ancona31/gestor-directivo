@@ -1,6 +1,6 @@
 /**
  * La terminación de una clave («060.725.5338.00.01» → «.00.01»). La misma clave del catálogo con distinta terminación son
- * piezas distintas (migración 1458): cada una con su renglón y su precio en el contrato, y en el pedido y en lo usado.
+ * piezas distintas (migración 1422): cada una con su renglón y su precio en el contrato, y en el pedido y en lo usado.
  */
 export interface Terminacion {
   terminacion: string;

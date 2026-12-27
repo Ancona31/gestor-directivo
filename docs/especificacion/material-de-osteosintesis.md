@@ -91,10 +91,11 @@ evidencia de que la cirugía hace falta.
    Dice cuántos renglones con algo escrito se saltó y en qué filas (títulos, notas, totales); si después de los
    totales quedan claves, avisa aparte. Una clave con terminación (060.725.5338.00.01) se compara con la parte del
    catálogo y se ve en los ejemplos. **La misma clave con otra terminación es otra pieza** (Ángel, 27 dic; migración
-   1458): cada una con su renglón y su precio en el contrato, y se distinguen al pedir, en el vale, con el proveedor
+   1422): cada una con su renglón y su precio en el contrato, y se distinguen al pedir, en el vale, con el proveedor
    y en lo usado. Volver a subir un contrato no las duplica ni cambia lo pedido; el renglón guardado sin terminación
    toma la primera del Excel. Si un contrato de antes juntó varias, su ficha dice que conviene volver a subirlo; nada
-   cambia solo. Todas las terminaciones de una clave las trae el mismo proveedor a la vez.
+   cambia solo. Todas las terminaciones de una clave las trae el mismo proveedor a la vez: si el contrato de otro
+   trae una distinta, se detiene, dice cuál dejaría de traerse y la jefatura elige pasarla o dejarla.
    Al pedir: si el contrato trae una sola, se pone sola; si trae varias, se elige con un toque, y no elegir no impide
    pedir. En lo usado, sin elegir entre varias queda como lo que falta, y el precio no se inventa: tampoco se toma el de
    otra terminación ni el de una que ese día ya se había quitado. Si el contrato trae la clave sola además de otras, la

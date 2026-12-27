@@ -11,6 +11,7 @@ import {
   pedidoDe,
   piezaRepetida,
 } from "./pedido";
+import { elementoDe, terminacionesDelDueno } from "./cotejo";
 import { grupoDisponibleDe } from "./contratos";
 import {
   claveCompleta,
@@ -42,7 +43,7 @@ const filas = [
 ];
 const t = terminacionesDe(filas);
 
-describe("terminaciones de una clave (1458)", () => {
+describe("terminaciones de una clave (1422)", () => {
   it.each([
     ["060.725.5338.00.01", ".00.01"],
     ["060 · 725", ""],
@@ -190,5 +191,18 @@ describe("terminaciones de una clave (1458)", () => {
     const g = grupoDisponibleDe({ nombre: "Placas", claves: filas });
     expect(g.claves.map((c) => c.clave)).toEqual([DOS, UNA]);
     expect(g.completas).toEqual([`${DOS}.00.01`, `${DOS}.00.02`, `${UNA}.01`]);
+  });
+
+  it("al pasar una clave de otro proveedor se dice cuál terminación deja de traerse", () => {
+    const de = (terminaciones: string[], trae: string[]) =>
+      terminacionesDelDueno(
+        elementoDe({ dueno: { empresa: "Empresa A", grupo: "G", terminaciones, trae } }).dueno!,
+      );
+    expect(de([""], [""])).toBe("");
+    expect(de([".00.01"], [".00.02"])).toContain(
+      "Empresa A trae .00.01; este Excel, .00.02. Todas",
+    );
+    expect(de([".00.01"], [".00.02"])).toContain("deja de traerla y nadie traerá .00.01.");
+    expect(de([".00.01"], [".00.01", ".00.02"])).toContain("Empresa A deja de traerla. ");
   });
 });

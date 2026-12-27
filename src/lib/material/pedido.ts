@@ -46,7 +46,7 @@ export interface EstadoEnLista {
 export interface RenglonPedido {
   tipo: "pieza" | "juego";
   clave: string | null;
-  /** «.00.01»; vacío: no se eligió o la clave no lleva (1458). */
+  /** «.00.01»; vacío: no se eligió o la clave no lleva (1422). */
   terminacion: string;
   juegoId: string | null;
   /** Ya con su medida: «Clavillo de Kirschner liso 2.0 mm». */

@@ -1,4 +1,4 @@
--- 1458 · Material: la misma clave del catálogo con distinta terminación (.00.01 y .00.02) son piezas distintas (Ángel,
+-- 1422 · Material: la misma clave del catálogo con distinta terminación (.00.01 y .00.02) son piezas distintas (Ángel,
 -- 27 dic). Cada una se guarda aparte en el contrato, con su precio, y su terminación viaja en el pedido y en lo usado.
 -- Todas las terminaciones de una clave son del mismo contrato a la vez: quién trae una clave sigue siendo por clave.
 -- Lo ya guardado no cambia solo. Al volver a subir su Excel, el renglón que no la tenía toma la primera y conserva su id.
@@ -10,7 +10,7 @@ declare
 begin
   foreach cambio slice 1 in array p_cambios loop
     if (length(def) - length(replace(def, cambio[1], ''))) / length(cambio[1]) <> 1 then
-      raise exception '% cambió: revisa 1458 (%)', p_funcion, cambio[1];
+      raise exception '% cambió: revisa 1422 (%)', p_funcion, cambio[1];
     end if;
     def := replace(def, cambio[1], cambio[2]);
   end loop;
@@ -26,7 +26,7 @@ language sql immutable set search_path = pg_catalog, pg_temp as $$
            '\s*[-._/ ]\s*'), '.'), '')
 $$;
 revoke all on function app.terminacion_de_clave(text) from public;
-comment on function app.terminacion_de_clave(text) is 'La terminación de una clave escrita («.00.01»), o vacío. Interna (1458).';
+comment on function app.terminacion_de_clave(text) is 'La terminación de una clave escrita («.00.01»), o vacío. Interna (1422).';
 
 alter table public.contrato_claves
   add column terminacion text not null default '' check (terminacion ~ '^(\.\d{2}){0,2}$'),
@@ -66,7 +66,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke all on function app.renglones_de_clave(uuid, uuid, text, boolean) from public, anon, authenticated;
 comment on function app.renglones_de_clave(uuid, uuid, text, boolean) is
-  'Los renglones de un contrato a los que se refiere una clave escrita, con o sin terminación. Interna (1458).';
+  'Los renglones de un contrato a los que se refiere una clave escrita, con o sin terminación. Interna (1422).';
 
 -- Los renglones del mismo contrato y la misma clave que valen el mismo día que uno de app.contratos_de_claves_en.
 create function app.renglones_hermanos(p_servicio uuid, p_renglon uuid, p_dia date, p_extension boolean)
@@ -83,10 +83,10 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke all on function app.renglones_hermanos(uuid, uuid, date, boolean) from public, anon, authenticated;
 comment on function app.renglones_hermanos(uuid, uuid, date, boolean) is
-  'Las terminaciones de una clave que valen un día en el contrato que la trae. Interna (1458).';
-comment on column public.contrato_claves.terminacion is 'Lo que la clave del contrato trae después de la del catálogo («.00.01»); vacío, nada (1458).';
-comment on column public.solicitud_material_renglones.terminacion is 'La terminación que se pidió; vacío, no se eligió o la clave no lleva (1458).';
-comment on column public.material_usado_renglones.terminacion is 'La terminación que se usó; vacío, no se sabe o la clave no lleva (1458).';
+  'Las terminaciones de una clave que valen un día en el contrato que la trae. Interna (1422).';
+comment on column public.contrato_claves.terminacion is 'Lo que la clave del contrato trae después de la del catálogo («.00.01»); vacío, nada (1422).';
+comment on column public.solicitud_material_renglones.terminacion is 'La terminación que se pidió; vacío, no se eligió o la clave no lleva (1422).';
+comment on column public.material_usado_renglones.terminacion is 'La terminación que se usó; vacío, no se sabe o la clave no lleva (1422).';
 
 -- ── 2. El Excel ─────────────────────────────────────────────────────────────────────────────────
 do $$
@@ -128,6 +128,24 @@ begin
     [$v$p.k = r.k and not p.fuera and p.orden < r.orden$v$,
      $v$p.k = r.k and p.terminacion = r.terminacion and not p.fuera and p.orden < r.orden$v$],
     [$v$where q.k = r.k and not q.fuera$v$, $v$where q.k = r.k and q.terminacion = r.terminacion and not q.fuera$v$],
+    -- La clave que ya trae otro se decide viendo cuáles terminaciones dejaría de traer y cuáles trae este Excel. También la que
+    -- no viene del grupo que se pasa: antes pasaba con él sin decirse.
+    [$v$                            'grupo', (select og.nombre from public.contrato_grupos og
+                                       where og.id = x.grupo_id and og.servicio_id = v_servicio))$v$,
+     $v$                            'grupo', (select og.nombre from public.contrato_grupos og
+                                       where og.id = x.grupo_id and og.servicio_id = v_servicio),
+                            'terminaciones', (select jsonb_agg(o.terminacion order by o.terminacion) from public.contrato_claves o
+                                               where o.servicio_id = v_servicio and o.contrato_id = x.contrato_id and o.clave = x.clave and o.activo
+                                                 and daterange(o.vigente_desde, o.vigente_hasta, '[)') && daterange(c.vigente_desde, c.vigente_hasta + 1, '[)')),
+                            'trae', (select jsonb_agg(distinct y.terminacion) from pg_temp.cotejo_excel y where y.k = x.clave and not y.fuera))$v$],
+    [$v$                     where not y.fuera and y.k is not null and g.dueno is null), '{}')) x$v$,
+     $v$                     where not y.fuera and y.k is not null), '{}')) x$v$],
+    [$v$                  where y.k = x.clave and not y.fuera and g.dueno is null
+$v$, $v$                  where y.k = x.clave and not y.fuera
+                    and (g.dueno is null or g.dueno ->> 'contrato_id' <> x.contrato_id::text
+                         or not exists (select from public.contrato_grupos og where og.id = x.grupo_id and og.servicio_id = v_servicio
+                                           and og.nombre_comparable = g.comp))
+$v$],
     -- «Es otra clave»: la terminación era de la que venía escrita.
     [$v$               else r.clave end,
          fuera =$v$,
@@ -138,7 +156,7 @@ begin
 
   execute pg_temp.parchar('app.fn_aplicar_excel_material(uuid, integer, uuid, jsonb, jsonb, jsonb, jsonb)', array[
     [$v$  -- 1387: el precio que alguien puso después del cotejo no se pisa sin verlo.$v$,
-     $v$  -- 1458: en qué renglón guardado cae cada uno. El activo de su misma terminación; si no hay y la clave tiene un solo renglón
+     $v$  -- 1422: en qué renglón guardado cae cada uno. El activo de su misma terminación; si no hay y la clave tiene un solo renglón
   -- activo que no la dice (o el Excel no la dice), ese: no se duplica y conserva su id. Si no, el apagado de su terminación.
   -- Un Excel sin terminación sobre una clave con varias no toca ninguna: entra en su propio renglón.
   update pg_temp.cotejo_excel r
@@ -175,7 +193,7 @@ begin
     [$v$'registro_sanitario', k.registro_sanitario, 'orden', k.orden) as x$v$,
      $v$'registro_sanitario', k.registro_sanitario, 'orden', k.orden, 'terminacion', k.terminacion) as x$v$],
     [$v$  -- Grupos y claves (en el orden del Excel)$v$,
-     $v$  -- 1458: si esa terminación ya la tenía un renglón apagado, se la intercambian; el apagado no se lleva los datos de la otra.
+     $v$  -- 1422: si esa terminación ya la tenía un renglón apagado, se la intercambian; el apagado no se lleva los datos de la otra.
   update public.contrato_claves k
      set terminacion = w.nueva, actualizado_por = j.id,
          precio_unitario = case when w.sigue then k.precio_unitario end, cantidad_maxima = case when w.sigue then k.cantidad_maxima end,
@@ -239,6 +257,9 @@ begin
         raise exception 'La clave % está dos veces en el grupo', v_clave using$v$,
      $v$      if v_clave || v_terminada = any (v_terminadas) then
         raise exception 'La clave % está dos veces en el grupo', v_clave || v_terminada using$v$],
+    [$v$                        ch.clave, ch.nombre, ch.empresa, ch.numero) end$v$,
+     $v$                        (select k.clave || k.terminacion from public.contrato_claves k where k.id = ch.fila_id and k.servicio_id = v_servicio),
+                        ch.nombre, ch.empresa, ch.numero) end$v$],
     [$v$      v_claves := v_claves || v_clave;$v$,
      $v$      v_claves := v_claves || v_clave;
       v_terminadas := v_terminadas || (v_clave || v_terminada);$v$],
@@ -252,7 +273,7 @@ begin
     [$v$    foreach v_clave in array v_claves loop
       select * into v_fila from public.contrato_claves k
        where k.servicio_id = v_servicio and k.contrato_id = c.id and k.clave = v_clave;$v$,
-     $v$    -- 1458: sin terminación, las que el contrato ya tenga de esa clave. El Excel siempre dice cuál.
+     $v$    -- 1422: sin terminación, las que el contrato ya tenga de esa clave. El Excel siempre dice cuál.
     v_terminadas := array(
       select coalesce(k.clave || k.terminacion, z.t) from unnest(v_terminadas) with ordinality z (t, o)
         left join lateral app.renglones_de_clave(v_servicio, c.id, z.t, coalesce(e -> 'exactas' = 'true', false)
@@ -359,7 +380,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke all on function app.terminaciones_juntadas(uuid, uuid) from public, anon, authenticated;
 comment on function app.terminaciones_juntadas(uuid, uuid) is
-  'Cuántas claves de un contrato se guardaron en un renglón aunque su Excel traía varias terminaciones. Interna (1458).';
+  'Cuántas claves de un contrato se guardaron en un renglón aunque su Excel traía varias terminaciones. Interna (1422).';
 
 -- ── 4. Pedir ────────────────────────────────────────────────────────────────────────────────────
 do $$
@@ -418,7 +439,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
    order by k.clave, k.terminacion
 $$;
 revoke all on function app.terminaciones_de(uuid, date) from public, anon, authenticated;
-comment on function app.terminaciones_de(uuid, date) is 'Las terminaciones contratadas de cada clave en un día. Interna (1458).';
+comment on function app.terminaciones_de(uuid, date) is 'Las terminaciones contratadas de cada clave en un día. Interna (1422).';
 
 create function app.terminaciones_material(p_dia date default null)
 returns table (clave text, terminacion text, descripcion text)
@@ -433,7 +454,7 @@ end $$;
 revoke all on function app.terminaciones_material(date) from public, anon, authenticated;
 grant execute on function app.terminaciones_material(date) to authenticated;
 comment on function app.terminaciones_material(date) is
-  'Material: las terminaciones contratadas de cada clave ese día, con lo que dice de cada una el Excel. Sin precio ni proveedor (1458).';
+  'Material: las terminaciones contratadas de cada clave ese día, con lo que dice de cada una el Excel. Sin precio ni proveedor (1422).';
 
 -- El concentrado del proveedor, por terminación.
 drop function app.concentrado_material_proveedor(date);

@@ -23,7 +23,7 @@ export interface MedidaUsada {
 
 export interface PiezaParaUsar {
   clave: string;
-  /** «.00.01»; vacío: no se dice o la clave no lleva (1458). */
+  /** «.00.01»; vacío: no se dice o la clave no lleva (1422). */
   terminacion: string;
   nombre: string;
   medida: string | null;

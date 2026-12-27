@@ -1,14 +1,14 @@
--- 1458 · La misma clave con distinta terminación son piezas distintas: cada una con su renglón y su precio en el contrato, y
+-- 1422 · La misma clave con distinta terminación son piezas distintas: cada una con su renglón y su precio en el contrato, y
 -- su terminación en el pedido y en lo usado. Empresa, contrato y precios inventados; las claves son del catálogo público.
 -- 1. Un contrato de antes, con las dos juntas, lo avisa y no cambia solo; al volver a subir su Excel quedan separadas, el
 --    renglón de antes conserva su id, lo pedido sigue igual, y subirlo otra vez no duplica. Deshacer lo regresa.
 -- 2. Se pide y se usa cada una; el precio es el suyo, y sin elegir no se inventa.
 -- 3. La vecina, con lo mismo, no ve ni cambia nada de A.
 -- 4. Agregar o repetir un grupo con terminaciones, quitar una y volver a ponerla; el precio de otra terminación o de una ya
---    quitada no se toma; el Excel con la clave sola sobre una separada; deshacer y subir otra; y la sola junto a otra.
+--    quitada no se toma; con otro proveedor, nada cambia sin decidirlo; el Excel con la clave sola sobre una separada; deshacer y subir otra; y la sola junto a otra.
 begin;
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1458-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1422-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', pg_temp.k('sesion-' || n)), true) $$;
@@ -39,7 +39,7 @@ begin
     perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
     hoy := app.hoy_del_servicio(pg_temp.k('s' || h));
     select * into x from app.fn_agregar_contrato_material(null, '{"nombre": "Empresa Ficticia"}', jsonb_build_object(
-      'numero', 'LP-1458', 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
+      'numero', 'LP-1422', 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
       '[{"nombre": "Grupo uno", "claves": ["060.725.1642", "060.725.1741"]}]');
     v_e := (app.fn_ingresar_paciente(p_diagnostico_cie10 => 'T14.2', p_clave_idempotencia => gen_random_uuid(),
       p_nombre_completo => 'Paciente ' || h, p_via_ingreso => 'urgencias', p_nss => '910000000' || case h when 'a' then '1' else '2' end,
@@ -127,11 +127,11 @@ begin
   p := (select jsonb_agg((y ->> 'clave') || (y ->> 'terminacion') order by y ->> 'clave', y ->> 'terminacion') from app.grupos_material_disponibles() g cross join jsonb_array_elements(to_jsonb(g) -> 'claves') y);
   assert p = '["060.725.1642.00.01", "060.725.1642.00.02", "060.725.1741"]', p::text;
   perform app.fn_agregar_contrato_material((select empresa_id from public.contratos_material where id = pg_temp.id_contrato('a')), null,
-    jsonb_build_object('numero', 'LP-1458-B', 'anio', extract(year from current_date)::integer + 1,
+    jsonb_build_object('numero', 'LP-1422-B', 'anio', extract(year from current_date)::integer + 1,
                        'vigente_desde', app.hoy_del_servicio(pg_temp.k('sa')) + 101, 'vigente_hasta', app.hoy_del_servicio(pg_temp.k('sa')) + 400),
     jsonb_build_array(jsonb_build_object('nombre', 'Grupo uno', 'claves', p)));
   assert (select string_agg(k.clave || k.terminacion, ' ' order by k.clave, k.terminacion) from public.contrato_claves k
-            join public.contratos_material c on c.id = k.contrato_id where c.numero = 'LP-1458-B')
+            join public.contratos_material c on c.id = k.contrato_id where c.numero = 'LP-1422-B')
          = '060.725.1642.00.01 060.725.1642.00.02 060.725.1741', 'el contrato que sigue';
 
   -- La misma clave y la misma terminación, con otro precio, sí está repetida.
@@ -213,7 +213,7 @@ create function pg_temp.nuevo(h text, clave uuid, variadic claves text[]) return
 declare x record; hoy date := app.hoy_del_servicio(pg_temp.k('sa'));
 begin
   select * into x from app.fn_agregar_contrato_material((select empresa_id from public.contratos_material where id = pg_temp.id_contrato('a')), null,
-    jsonb_build_object('numero', 'LP-1458-' || h, 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
+    jsonb_build_object('numero', 'LP-1422-' || h, 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 100, 'vigente_hasta', hoy + 100),
     pg_temp.grupo(h, variadic claves), clave);
   insert into ids (h, contrato) values (h, x.contrato_id) on conflict do nothing;
   return x.contrato_id;
@@ -227,6 +227,9 @@ create function pg_temp.quitar(h text, completa text) returns integer language s
 create function pg_temp.vigentes(h text) returns text language sql as $$
   select string_agg(clave || terminacion || '=' || coalesce(precio_unitario::integer::text, '-'), ' ' order by clave, terminacion)
     from public.contrato_claves where contrato_id = pg_temp.id_contrato(h) and activo and pasa_en is null $$;
+create function pg_temp.fechas(h text) returns text language sql as $$
+  select string_agg(k.id || k.terminacion || k.activo || coalesce(k.precio_unitario::text, '-') || coalesce(k.pasa_en::text, '-') || k.vigente_hasta, ' ' order by k.id)
+    from public.contrato_claves k where contrato_id = pg_temp.id_contrato(h) $$;
 -- Lo que cuesta y lo que falta al anotar una pieza usada.
 create function pg_temp.costo(clave text, t text) returns text language plpgsql as $$
 declare u jsonb; cir uuid := (select cirugia from ids where ids.h = 'a');
@@ -243,7 +246,7 @@ do $$
 declare
   hoy constant date := app.hoy_del_servicio(pg_temp.k('sa'));
   vecina constant text := pg_temp.vecina();
-  l text[]; llave uuid := gen_random_uuid(); llave2 uuid := gen_random_uuid(); v integer; ids_antes text; carga uuid;
+  l text[]; llave uuid := gen_random_uuid(); llave2 uuid := gen_random_uuid(); v integer; ids_antes text; carga uuid; foto text;
 begin
   perform pg_temp.soy('ana');
   -- Claves del catálogo que nadie trae.
@@ -323,6 +326,38 @@ begin
   perform app.fn_deshacer_excel_material(carga, (select version from public.importaciones_contrato where id = carga));
   assert ids_antes = (select string_agg(id || terminacion || activo || coalesce(precio_unitario::text, '-'), ' ' order by id)
                         from public.contrato_claves where contrato_id = pg_temp.id_contrato('f')), 'deshacer no la dejó igual';
+
+  -- 4e. Otro proveedor trae otra terminación: nada cambia de proveedor ni de precio sin verlo y decidirlo.
+  l := array(select n.clave from public.claves_material_nacional n
+              where n.clave like '060.725.%' and not exists (select from public.contrato_claves k where k.clave = n.clave) order by n.clave limit 4);
+  perform pg_temp.nuevo('g', null, l[1] || '.00.01', l[2]);
+  perform pg_temp.subir('g', pg_temp.excel('g', l[1] || '.00.01=100'));
+  insert into ids (h, contrato) select 'otro', x.contrato_id from app.fn_agregar_contrato_material(null, '{"nombre": "Otra Ficticia"}',
+    jsonb_build_object('numero', 'LP-1422-O', 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 10, 'vigente_hasta', hoy + 100),
+    pg_temp.grupo('otro', l[3])) x;
+  foto := pg_temp.fechas('g');
+  -- A mano y con el Excel: se detiene y se dice cuál trae el otro.
+  assert pg_temp.error_de(format('select app.fn_agregar_grupos_contrato(%L, pg_temp.grupo(''otro'', %L), %s)', pg_temp.id_contrato('otro'),
+                                 l[1] || '.00.02', pg_temp.version_de('otro'))) = '22023';
+  assert (select dueno -> 'terminaciones' = '[".00.01"]' and dueno -> 'trae' = '[".00.02"]' and pendiente
+            from app.cotejo_excel_material(pg_temp.id_contrato('otro'), pg_temp.excel('otro', l[1] || '.00.02=120'), '{}') where tipo = 'clave'), 'no lo dice';
+  assert pg_temp.error_de(format('select pg_temp.subir(''otro'', pg_temp.excel(''otro'', %L))', l[1] || '.00.02=120')) = '22023', 'pasó sin decidir';
+  assert foto = pg_temp.fechas('g'), 'cambió sin decidir';
+  -- «Dejarla donde está»: sigue igual con el otro.
+  perform pg_temp.subir('otro', pg_temp.excel('otro', l[1] || '.00.02=120 ' || l[3] || '=5'), jsonb_build_object('k:' || l[1], '{"decision": "dejar"}'::jsonb));
+  assert foto = pg_temp.fechas('g') and pg_temp.vigentes('otro') = l[3] || '=5', pg_temp.vigentes('otro');
+  -- Aunque se pase el grupo de un tercero, esta clave se pregunta aparte.
+  insert into ids (h, contrato) select 'tres', x.contrato_id from app.fn_agregar_contrato_material(null, '{"nombre": "Tercera Ficticia"}',
+    jsonb_build_object('numero', 'LP-1422-T', 'anio', extract(year from hoy)::integer, 'vigente_desde', hoy - 10, 'vigente_hasta', hoy + 100),
+    pg_temp.grupo('tres', l[4])) x;
+  assert (select count(*) from app.cotejo_excel_material(pg_temp.id_contrato('otro'),
+            replace(pg_temp.excel('otro', l[1] || '.00.02=120')::text, 'Excel otro', 'Grupo tres')::jsonb, '{"g:grupo tres": {"decision": "pasar"}}')
+           where tipo = 'clave' and pendiente) = 1, 'pasó con el grupo sin decirse';
+  -- «Pasarla»: el otro deja de traer la suya desde la fecha del contrato, y conserva su precio para lo de antes.
+  perform pg_temp.subir('otro', pg_temp.excel('otro', l[1] || '.00.02=120'), jsonb_build_object('k:' || l[1], '{"decision": "pasar"}'::jsonb));
+  assert (select pasa_en = hoy - 10 and precio_unitario = 100 from public.contrato_claves
+           where contrato_id = pg_temp.id_contrato('g') and terminacion = '.00.01');
+  assert pg_temp.costo(l[1], '.00.01') = '- falta' and pg_temp.costo(l[1], '.00.02') = '120', pg_temp.costo(l[1], '.00.01');
 
   assert vecina = pg_temp.vecina(), 'lo de A cambió algo de la vecina (4)';
   -- La vecina no agrega ni repite nada en un contrato de A.

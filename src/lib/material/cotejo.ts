@@ -58,6 +58,9 @@ export interface ElementoCotejo {
     anio: number;
     desdeCambio: string;
     grupo: string | null;
+    /** De una clave: las terminaciones que hoy trae y las que trae este Excel (vacía: la clave sola). */
+    terminaciones?: string[];
+    trae?: string[];
   } | null;
   filas: number | null;
   decision: Decision | null;
@@ -200,6 +203,24 @@ function decisionDe(v: unknown): Decision | null {
   return d;
 }
 
+/** Qué terminaciones deja de traer el otro proveedor si se pasa la clave: van todas juntas. Vacío si no lleva ninguna. */
+export function terminacionesDelDueno(d: NonNullable<ElementoCotejo["dueno"]>): string {
+  const suyas = d.terminaciones ?? [];
+  const trae = d.trae ?? [];
+  if (![...suyas, ...trae].some(Boolean)) return "";
+  const lista = (l: string[]) =>
+    l
+      .map((t) => t || "la clave sin terminación")
+      .join(", ")
+      .replace(/, ([^,]*)$/, " y $1");
+  const pierde = suyas.filter((t) => !trae.includes(t));
+  return (
+    `${d.empresa} trae ${lista(suyas)}; este Excel, ${lista(trae)}. ` +
+    "Todas las terminaciones de una clave van con un solo proveedor: si la pasas, " +
+    `${d.empresa} deja de traerla${pierde.length ? ` y nadie traerá ${lista(pierde)}` : ""}. `
+  );
+}
+
 export function elementoDe(f: Record<string, unknown>): ElementoCotejo {
   const cat = objeto(f.catalogo);
   const sug = objeto(f.sugerencia);
@@ -249,6 +270,10 @@ export function elementoDe(f: Record<string, unknown>): ElementoCotejo {
           anio: numeroONulo(due.anio) ?? 0,
           desdeCambio: texto(due.desde_cambio),
           grupo: textoONulo(due.grupo),
+          ...(Array.isArray(due.terminaciones)
+            ? { terminaciones: due.terminaciones.map(texto) }
+            : {}),
+          ...(Array.isArray(due.trae) ? { trae: due.trae.map(texto) } : {}),
         }
       : null,
     filas: numeroONulo(f.filas),

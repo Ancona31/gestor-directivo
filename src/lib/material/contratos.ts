@@ -73,7 +73,7 @@ export interface ContratoDeEmpresa {
   /** Desde cuándo está desactivado (null = activo). */
   desactivadoEn: string | null;
   version: number;
-  /** Claves guardadas en un renglón aunque su Excel traía varias terminaciones: conviene subirlo otra vez (1458). */
+  /** Claves guardadas en un renglón aunque su Excel traía varias terminaciones: conviene subirlo otra vez (1422). */
   juntadas: number;
   extensiones: ExtensionContrato[];
   grupos: GrupoResumen[];
@@ -117,7 +117,7 @@ export interface ClaveDeGrupo {
   /** Id de la fila (contrato_claves). */
   id: string;
   clave: string;
-  /** «.00.01»; vacío si no lleva. Con otra es otra pieza, con su precio (1458). */
+  /** «.00.01»; vacío si no lleva. Con otra es otra pieza, con su precio (1422). */
   terminacion: string;
   nombreCorto: string;
   precio: number | null;
@@ -156,7 +156,7 @@ export interface DuenoDeGrupo {
 export interface GrupoDisponible {
   nombre: string;
   claves: ClaveDeJuego[];
-  /** Las mismas con su terminación, una por renglón: con ellas se arma otro contrato (1458). */
+  /** Las mismas con su terminación, una por renglón: con ellas se arma otro contrato (1422). */
   completas: string[];
   deEmpresa: string;
   enContrato: boolean;
