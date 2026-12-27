@@ -104,7 +104,7 @@ declare
     -- 1432: los turnos de la jefatura.
     'turnos', 'turnos_jornadas',
     -- 1621: lo que piden los pacientes.
-    'atencion_casos', 'atencion_personas', 'atencion_comprobantes',
+    'atencion_casos', 'atencion_personas', 'atencion_comprobantes', 'atencion_anuncios',
     -- 0700: la confirmación de una subida (archivos) avisa a los pacientes que la adjuntan.
     'archivos'];
   v_faltan text[];

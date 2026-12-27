@@ -33,6 +33,7 @@ import { useCambios } from "../../jefatura/_componentes/useCambios";
 import { llamarTurno } from "./acciones";
 import { AgregarTurno } from "./AgregarTurno";
 import { Contestar } from "./Contestar";
+import type { AnuncioAbierto } from "./EditarAnuncio";
 import { HorarioDeTurnos } from "./HorarioDeTurnos";
 import { ParteTele } from "./ParteTele";
 import { ParteTextos } from "./ParteTextos";
@@ -59,6 +60,7 @@ export function Atencion({
   const [elegido, setElegido] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [contesta, setContesta] = useState<Caso | null>(null);
+  const [anuncio, setAnuncio] = useState<AnuncioAbierto | null>(null);
   const cambios = useCambios();
   const { guardar: guardarCambio, ocupado, avisos } = cambios;
   const { clave, soltarClave } = useVisto("pasar", SIN_DATOS);
@@ -126,6 +128,15 @@ export function Atencion({
                 Agregar turno
               </Boton>
             </>
+          ) : parte === "tele" ? (
+            <Boton
+              variante="tintado"
+              tamano="compacto"
+              icono="mas"
+              onClick={() => setAnuncio({ id: crypto.randomUUID(), era: null })}
+            >
+              Nuevo anuncio
+            </Boton>
           ) : null}
           <ControlSegmentado
             etiqueta="Parte"
@@ -139,7 +150,14 @@ export function Atencion({
           <SiguesAqui key={conUsted.id} turno={conUsted} minutos={atencion.avisoMin} />
         ) : null}
         {parte === "tele" ? (
-          <ParteTele atencion={atencion} tele={tele} paciente={paciente} cambios={cambios} />
+          <ParteTele
+            atencion={atencion}
+            tele={tele}
+            paciente={paciente}
+            cambios={cambios}
+            anuncio={anuncio}
+            setAnuncio={setAnuncio}
+          />
         ) : parte === "textos" ? (
           <ParteTextos guardados={atencion.textos} cambios={cambios} />
         ) : abiertos.length === 0 ? (

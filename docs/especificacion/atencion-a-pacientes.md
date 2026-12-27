@@ -111,6 +111,9 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 - Al cerrar la jefatura el día deja de enseñar turnos y nombres: quedan los anuncios y el horario. Cierra cuando pasó su hora y el jefe ya no tiene a nadie. (PM)
 - Al otro, anuncios que cambian solos, con «gráficos discretos» y «un poquito de color»; «algo que no sea solo texto plano». El jefe los escribe, los prende o apaga, o sube una imagen. Ningún anuncio lleva pacientes. (Á)
 - Un anuncio del sistema, que no se borra: «Quedan 6 de 20 turnos» o «Ya no hay turnos hoy», con el mensaje del jefe. (Á)
+- Cambian cada 7 segundos, con marcas de cuántos son. Sin ninguno sale «Jefatura del servicio»; con el del sistema apagado y sin turnos, «Por hoy ya no hay turnos» y el mensaje van junto al QR. (Á, maqueta)
+- En Jefe → Tele, cada uno se ve como sale: se cambia, se borra (con Deshacer) o se apaga. Cinco dibujos para escoger, hasta 60 letras y una segunda línea de 80, o una imagen, que va sola. Hasta 20. (Á, maqueta; el tope, propuesta)
+- Las imágenes se guardan en un almacén privado, vueltas a hacer en JPG y sin datos de la cámara; la tele las pide con su dirección y solo recibe las que enseña hoy. (1627)
 
 ## 7. Se quitó: no se construye
 El documento anterior de la queja, que se imprimía y firmaba; la tablet; el turno desde casa o para otro día; la lista de espera; el chat; prometer respuesta o resultado; estados «resuelto, pendiente o canalizado», hora estimada y estadística de espera; «incapacidad original» en cualquier parte.
