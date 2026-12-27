@@ -253,7 +253,7 @@ export type Database = {
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: number
                            },
 "atencion_defuncion":
-{ Args: { "p_pacientes": string[],"p_unidad": string }; Returns: boolean
+{ Args: { "p_pacientes": (string)[],"p_unidad": string }; Returns: boolean
                            },
 "atencion_del_dia":
 { Args: Record<PropertyKey, never>; Returns: Json
