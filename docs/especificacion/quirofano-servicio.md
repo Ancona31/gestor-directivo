@@ -148,7 +148,7 @@ Formulario corto, lista de ajustes:
 - **Código al programar (Ángel, 18-dic: «Pedirlo al programar»; 1138).** Si a la cirugía de un
   paciente de Piso le falta el código CIE-9 de la operación (o la estancia no tiene CIE-10), la hoja
   lo pide arriba, antes de la fecha, con su complemento obligatorio; el texto de Piso es la búsqueda
-  inicial y se ofrece al complemento con un toque. Sin ellos no se programa (lo impone la base). Si
+  inicial y, al elegir el código, ya queda en el complemento (26-dic; quirofano.md). Sin ellos no se programa (lo impone la base). Si
   no falta nada, la hoja es la de siempre. Lo programado antes sin código no se inventa: el jefe lo
   ve en «N sin código» y lo completa ahí; no impide moverlo ni publicar.
 - Sala propia: queda programada. Sala colegiada o hueco disponible de otro servicio: entra como

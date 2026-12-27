@@ -99,7 +99,7 @@ declare
     'valoracion_pedidos', 'valoracion_vueltas', 'valoracion_pelotas', 'valoracion_decisiones',
     'camas', 'configuracion_servicio', 'entregas_guardia', 'acuses_entrega', 'entregas_pedidas',
     'guardia_asignaciones', 'prioridad_no_se_pudo', 'pacientes', 'camas_por_aclarar',
-    -- 1560: la agenda del servicio.
+    -- 1409: la agenda del servicio.
     'ausentismos', 'suplencias_guardia', 'eventos_servicio', 'fechas_sin_vacaciones', 'reglas_residentes', 'decisiones_r1',
     -- 0700: la confirmación de una subida (archivos) avisa a los pacientes que la adjuntan.
     'archivos'];

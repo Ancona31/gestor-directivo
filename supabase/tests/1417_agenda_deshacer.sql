@@ -1,4 +1,4 @@
--- Pruebas de 1561: quitar una ausencia contesta lo que hace falta para regresarla completa. Dos hospitales.
+-- Pruebas de 1417: quitar una ausencia contesta lo que hace falta para regresarla completa. Dos hospitales.
 begin;
 \ir lib/dos_hospitales.sql
 

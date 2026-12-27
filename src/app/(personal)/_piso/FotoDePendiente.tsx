@@ -63,7 +63,9 @@ export interface ObjetivoFoto {
   texto?: string;
   /** Nombre del paciente, para los avisos. */
   paciente?: string;
-  /** Al guardarla, el pendiente queda hecho (el círculo de lo que pide foto). */
+  /** Cómo se llama lo que se fotografía («TAC de tobillo»): la hoja y el aviso lo dicen así. */
+  nombre?: string;
+  /** Al guardarla, el pendiente queda hecho (el círculo de lo que pide foto, y las imágenes). */
   completar?: boolean;
 }
 
@@ -72,7 +74,7 @@ export type OrigenFoto = "camara" | "galeria";
 
 export interface ControlFotoPendiente {
   /** Abre la cámara o la galería (debe llamarse dentro del toque: el navegador lo exige). */
-  tomar: (o: ObjetivoFoto, origen?: OrigenFoto) => void;
+  tomar: (o: ObjetivoFoto, origen?: OrigenFoto, alElegir?: () => void) => void;
 }
 
 /**
@@ -185,8 +187,11 @@ export const FotoDePendiente = forwardRef<
   );
 
   useImperativeHandle(ref, () => ({
-    tomar: (o, origen = "camara") => {
-      const elegir = (fotos: File[]) => setCaptura({ objetivo: o, fotos });
+    tomar: (o, origen = "camara", alElegir) => {
+      const elegir = (fotos: File[]) => {
+        setCaptura({ objetivo: o, fotos });
+        alElegir?.();
+      };
       if (origen === "camara") abrirCamara((f) => elegir([f]));
       // La radiografía es un estudio: una foto a la vez. Lo demás, varias juntas en un PDF.
       else abrirGaleria(elegir, !esEstudioDe(o.tipo));
@@ -214,6 +219,7 @@ export const FotoDePendiente = forwardRef<
         alSubir={(archivoId) => alGuardar(objetivo, archivoId)}
         archivoInicial={foto}
         pendiente={{ id: objetivo.pendienteId, tipo }}
+        titulo={objetivo.nombre ?? ETIQUETA_PENDIENTE[tipo]}
       />
     );
   }
@@ -249,7 +255,7 @@ function GuardarFoto({
   const varias = fotos.length > 1;
   // Una foto sigue en el paso de recorte hasta "Usar así"; varias de la galería van directo.
   const [foto, setFoto] = useState<File | null>(varias ? null : fotos[0]);
-  const titulo = tituloFotoPendiente(objetivo.tipo, objetivo.texto);
+  const titulo = tituloFotoPendiente(objetivo.tipo, objetivo.nombre ?? objetivo.texto);
   const empezada = useRef(false);
 
   async function guardar(recortadas?: Blob | readonly Blob[]) {
