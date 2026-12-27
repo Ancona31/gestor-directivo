@@ -383,6 +383,7 @@ test("«Regresó» eligiendo cama, si ya le dieron una: regresa a esa", async ({
   await opcion(page, /803/).click();
   const t = tarjeta(page, "Ya le dieron cama");
   await expect(renglon(t, "ahora")).toContainText("802", { timeout: 20_000 });
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Regresa a la 802" }).click();
   await expect(resultado(page)).toHaveText("Regresó a la unidad", { timeout: 20_000 });
   expect(await estancia(estanciaId)).toMatchObject({ cama: "802" });
