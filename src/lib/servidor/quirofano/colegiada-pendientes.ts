@@ -7,6 +7,8 @@ import type {
   LugarColegiado,
   ResultadoColegiada,
 } from "@/lib/datos/quirofano/colegiada-tablero-operaciones";
+import type { VistoYClave } from "@/lib/datos/quirofano/colegiada-enlace";
+import type { PendienteVista } from "@/lib/dominio/quirofano/choque-pendiente";
 import type { MisPendientes } from "@/lib/dominio/quirofano/colegiada/pendientes";
 
 /**
@@ -35,19 +37,24 @@ export async function editarPendienteAccion(
   id: string,
   datos: DatosPendiente,
   versionActual?: number | null,
+  x: VistoYClave<Partial<PendienteVista>> = {},
 ): Promise<ResultadoColegiada> {
-  return casos.editarPendiente(await clienteServidor(), id, datos, versionActual);
+  return casos.editarPendiente(await clienteServidor(), id, datos, versionActual, x);
 }
 
 export async function quitarPendienteAccion(
   id: string,
   versionActual?: number | null,
-): Promise<ResultadoColegiada> {
-  return casos.quitarPendiente(await clienteServidor(), id, versionActual);
+  x: VistoYClave<{ cirugia: PendienteVista }> = {},
+): Promise<ResultadoColegiada<{ version: number }>> {
+  return casos.quitarPendiente(await clienteServidor(), id, versionActual, x);
 }
 
-export async function restaurarPendienteAccion(id: string): Promise<ResultadoColegiada> {
-  return casos.restaurarPendiente(await clienteServidor(), id);
+export async function restaurarPendienteAccion(
+  id: string,
+  x: VistoYClave<{ quitada: number }> = {},
+): Promise<ResultadoColegiada> {
+  return casos.restaurarPendiente(await clienteServidor(), id, x);
 }
 
 export async function programarPendienteAccion(d: {
