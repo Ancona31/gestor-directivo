@@ -6,14 +6,7 @@
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/historial-censos";
 import { RUTA_ANTERIORES, RUTA_COLEGIADAS_ANTERIORES } from "@/lib/navegacion/bloques";
-import {
-  DIAS_SEMANA,
-  DIAS_SEMANA_CORTOS,
-  diaSemana,
-  fechaDe,
-  mayuscula,
-  MESES,
-} from "./dia";
+import { DIAS_SEMANA, DIAS_SEMANA_CORTOS, diaSemana, fechaDe, mayuscula, MESES } from "./dia";
 
 /** Cuándo se tomó (instantes) y con qué hora de pared se lee. */
 export interface TomaDeCopia {

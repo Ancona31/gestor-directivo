@@ -438,8 +438,8 @@ export function RejillaColegiada(props: PropsCalendarioColegiada) {
     : lectura.dias.map((f) => ({
         clave: f,
         titulo: `${cortoDia(f)} ${Number(f.slice(8))}`,
-        sub: f === hoy ? "hoy" : undefined,
-        hoy: f === hoy,
+        sub: f === hoy && !copia ? "hoy" : undefined,
+        hoy: f === hoy && !copia,
         etiqueta: `Abrir ${nombreDia(f).toLowerCase()} ${Number(f.slice(8))}`,
         alTocar: copia
           ? undefined

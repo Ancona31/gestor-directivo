@@ -145,7 +145,7 @@ export function Rejilla({ dias, grande }: { dias: string[]; grande: boolean }) {
     const c0 = c;
     const libres = libresDelDia(m, fecha);
     const jornada = esFinDeSemana(fecha) ? "Jornada acumulada" : "Entre semana";
-    const hoy = fecha === m.hoy;
+    const hoy = !m.copia && fecha === m.hoy;
     if (!grande) {
       celdas.push(
         <div

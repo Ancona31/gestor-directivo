@@ -28,19 +28,19 @@ export function CabeceraCopia({
   siguiente,
 }: CaminosDeCopia & { titulo: string; copia: TomaDeCopia }) {
   return (
-    <header className="qc-cab" data-copia-cabecera="">
-      <EnlaceTransicion href={volver.href} transicion="volver" className="qc-volver">
+    <header className="cop-cab" data-copia-cabecera="">
+      <EnlaceTransicion href={volver.href} transicion="volver" className="cop-volver">
         <Icono nombre="chevron-derecha" tamano={18} grosor={2.4} className="rotate-180" />
         {volver.texto}
       </EnlaceTransicion>
       <h1>{titulo}</h1>
-      <p className="qc-guardada" data-copia-guardada="">
+      <p className="cop-guardada" data-copia-guardada="">
         <Icono nombre="candado" tamano={16} />
-        <span className="qc-largo">{textoGuardada(copia)} · Copia de solo lectura</span>
-        <span className="qc-corto">{textoGuardadaCorto(copia)} · Solo lectura</span>
+        <span className="cop-largo">{textoGuardada(copia)} · Copia de solo lectura</span>
+        <span className="cop-corto">{textoGuardadaCorto(copia)} · Solo lectura</span>
       </p>
       {anterior || siguiente ? (
-        <nav className="qc-vecinas" aria-label="Otras copias">
+        <nav className="cop-vecinas" aria-label="Otras copias">
           {anterior ? (
             <EnlaceTransicion
               href={anterior.href}
@@ -55,7 +55,7 @@ export function CabeceraCopia({
             <EnlaceTransicion
               href={siguiente.href}
               transicion="avanzar"
-              className="qc-siguiente"
+              className="cop-siguiente"
               aria-label={`Siguiente: ${siguiente.texto}`}
               data-copia-siguiente=""
             >
