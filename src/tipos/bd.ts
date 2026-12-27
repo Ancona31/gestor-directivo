@@ -837,6 +837,9 @@ export type Database = {
 "colegiada_cambios_posteriores":
 { Args: { "p_ciclo": string,"p_desde": string,"p_hasta": string,"p_unidad": string }; Returns: Json
                            },
+"colegiada_canales_de":
+{ Args: { "p_envio": string }; Returns: (string)[]
+                           },
 "colegiada_ciclo_json":
 { Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']>,"p_ahora": string,"p_grupo": string,"p_moderador": boolean,"p_pausada": boolean,"p_servicio": string }; Returns: Json
                            },
@@ -915,11 +918,20 @@ export type Database = {
         isOneToOne: false
         isSetofReturn: true
       } },
+"colegiada_envio_de":
+{ Args: { "p_canales": (string)[] }; Returns: string
+                           },
 "colegiada_exigir":
 { Args: { "p_unidad": string }; Returns: string
                            },
 "colegiada_ficha_de_registro":
 { Args: { "p_cargo": string,"p_personal": string,"p_servicio_hospital_id": string,"p_unidad": string }; Returns: string
+                           },
+"colegiada_foto_del_visto":
+{ Args: { "p_visto": Json }; Returns: Json
+                           },
+"colegiada_foto_vista":
+{ Args: { "a": Omit<Database["public"]['Tables']["colegiada_actas"]['Row'], Database["public"]['Tables']["colegiada_actas"]['ComputedFields']> }; Returns: Json
                            },
 "colegiada_generar_acta":
 { Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']> }; Returns: string
@@ -937,6 +949,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"colegiada_junta_vista":
+{ Args: { "j": Omit<Database["public"]['Tables']["colegiada_juntas"]['Row'], Database["public"]['Tables']["colegiada_juntas"]['ComputedFields']> }; Returns: Json
+                           },
 "colegiada_labs_de":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
@@ -963,6 +978,9 @@ export type Database = {
 "colegiada_numero_acta":
 { Args: { "p_junta_en": string,"p_unidad": string }; Returns: string
                            },
+"colegiada_otro_servicio":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: undefined
+                           },
 "colegiada_pausada":
 { Args: { "p_unidad": string }; Returns: boolean
                            },
@@ -983,6 +1001,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"colegiada_pendiente_vista":
+{ Args: { "x": Omit<Database["public"]['Tables']["colegiada_pendientes"]['Row'], Database["public"]['Tables']["colegiada_pendientes"]['ComputedFields']> }; Returns: Json
+                           },
 "colegiada_pendientes_de_todos":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1857,7 +1878,7 @@ export type Database = {
 { Args: { "p_persona": string }; Returns: number
                            },
 "fn_anular_compromiso":
-{ Args: { "p_compromiso": string,"p_version"?: number }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_compromiso": string,"p_version"?: number,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_anular_excepcion":
 { Args: { "p_excepcion": string }; Returns: undefined
@@ -2204,6 +2225,9 @@ export type Database = {
 "fn_desbloquear_piso":
 { Args: { "persona": string,"pin_v1"?: string,"prehash"?: string }; Returns: Record<string, unknown>
                            },
+"fn_descartar_foto_acta":
+{ Args: { "p_acta": string,"p_archivo": string }; Returns: undefined
+                           },
 "fn_descartar_queja":
 { Args: { "p_clave"?: string,"p_descartada": boolean,"p_queja": string,"p_visto"?: Json }; Returns: Json
                            },
@@ -2327,7 +2351,7 @@ export type Database = {
 { Args: { "p_clave": string,"p_guardado"?: string,"p_nombre_corto": string,"p_oculta": boolean,"p_otros_nombres": (string)[],"p_version": number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_editar_pendiente":
-{ Args: { "p_datos": Json,"p_pendiente": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_pendiente": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_editar_persona":
 { Args: { "p_campo": string,"p_clave"?: string,"p_persona": string,"p_valor": string,"p_visto"?: Json }; Returns: Json
@@ -2421,7 +2445,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_datos": Json,"p_guardias"?: Json,"p_id": string,"p_persona": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_guardar_compromiso":
-{ Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_guardar_contrato_material":
 { Args: { "p_anio": number,"p_clave"?: string,"p_desde": string,"p_hasta": string,"p_id": string,"p_monto_maximo": number,"p_monto_minimo": number,"p_numero": string,"p_partida": string,"p_version": number,"p_visto"?: Json }; Returns: number
@@ -2451,7 +2475,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_claves": (string)[],"p_id": string,"p_nombre": string,"p_version": number,"p_visto"?: Json }; Returns: string
                            },
 "fn_guardar_junta":
-{ Args: { "p_datos": Json,"p_junta": string,"p_version"?: number }; Returns: string
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_junta": string,"p_version"?: number,"p_visto"?: Json }; Returns: string
                            },
 "fn_guardar_material_usado":
 { Args: { "p_cirugia": string,"p_clave"?: string,"p_datos": Json,"p_version"?: number,"p_visto"?: Json }; Returns: Json
@@ -2460,7 +2484,7 @@ export type Database = {
 { Args: { "p_archivo": string,"p_contenido": string }; Returns: undefined
                            },
 "fn_guardar_persona_colegiada":
-{ Args: { "p_datos": Json,"p_personal": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_datos": Json,"p_personal": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_guardar_pestana_censo":
 { Args: { "p_pestana": string }; Returns: string
@@ -2645,7 +2669,7 @@ export type Database = {
 { Args: { "p_duracion_min": number,"p_forzar"?: boolean,"p_programacion": string,"p_version": number }; Returns: Json
                            },
 "fn_mesa_guardar_compromiso":
-{ Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_compromiso": string,"p_datos": Json,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mesa_guardar_dias_sala":
 { Args: { "p_abiertos": Json,"p_clave"?: string,"p_sala": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
@@ -2743,7 +2767,7 @@ export type Database = {
 { Args: { "p_inicio": string,"p_motivo"?: string,"p_programacion": string,"p_sala": string,"p_version"?: number }; Returns: Json
                            },
 "fn_mover_junta":
-{ Args: { "p_ciclo": string,"p_junta_en": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_ciclo": string,"p_clave"?: string,"p_junta_en": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_mover_programacion":
 { Args: { "p_inicio": string,"p_programacion": string,"p_sala": string,"p_version"?: number }; Returns: Json
@@ -2860,7 +2884,7 @@ export type Database = {
 { Args: { "p_estancia": string }; Returns: Json
                            },
 "fn_poner_foto_acta":
-{ Args: { "p_acta": string,"p_archivo": string }; Returns: Json
+{ Args: { "p_acta": string,"p_archivo": string,"p_clave"?: string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_poner_precio_contrato":
 { Args: { "p_clave"?: string,"p_fila": string,"p_precio": number,"p_version": number,"p_visto"?: Json }; Returns: number
@@ -2946,7 +2970,7 @@ export type Database = {
 { Args: { "p_persona": string }; Returns: boolean
                            },
 "fn_quitar_foto_acta":
-{ Args: { "p_acta": string }; Returns: undefined
+{ Args: { "p_acta": string,"p_clave"?: string,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_quitar_grupo_contrato":
 { Args: { "p_clave"?: string,"p_grupo": string,"p_version": number,"p_visto"?: Json }; Returns: number
@@ -2955,7 +2979,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "fn_quitar_junta":
-{ Args: { "p_junta": string,"p_version"?: number }; Returns: undefined
+{ Args: { "p_clave"?: string,"p_junta": string,"p_version"?: number,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_quitar_logo":
 { Args: { "p_ranura": string }; Returns: Json
@@ -2967,7 +2991,7 @@ export type Database = {
 { Args: { "p_enlace"?: string,"p_hash"?: string,"p_id": string,"p_movimiento"?: number,"p_version"?: number,"p_visto"?: string }; Returns: Json
                            },
 "fn_quitar_pendiente":
-{ Args: { "p_pendiente": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_pendiente": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_quitar_persona_colegiada":
 { Args: { "p_hash"?: string,"p_id"?: string,"p_movimiento"?: number,"p_personal": string,"p_version"?: number,"p_visto"?: string }; Returns: Json
@@ -3105,7 +3129,7 @@ export type Database = {
             }[]
                            },
 "fn_reservar_foto_acta":
-{ Args: { "p_acta": string,"p_bytes": number,"p_mime": string }; Returns: Json
+{ Args: { "p_acta": string,"p_bytes": number,"p_mime": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_reservar_hoja_laboratorio":
 { Args: { "p_bateria": string,"p_bytes": number,"p_paginas"?: number }; Returns: Json
@@ -3132,7 +3156,7 @@ export type Database = {
 { Args: { "persona": string }; Returns: undefined
                            },
 "fn_restaurar_pendiente":
-{ Args: { "p_pendiente": string }; Returns: Json
+{ Args: { "p_clave"?: string,"p_pendiente": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_restaurar_rangos_lab":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -3160,7 +3184,7 @@ export type Database = {
 { Args: { "p_codigo": string,"p_equipo": string }; Returns: boolean
                            },
 "fn_revisar_compromiso":
-{ Args: { "p_compromiso": string,"p_estado": string,"p_version"?: number }; Returns: Json
+{ Args: { "p_clave"?: string,"p_compromiso": string,"p_estado": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
 "fn_revocar_enlace_persona":
 { Args: { "persona": string }; Returns: number

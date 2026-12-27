@@ -61,6 +61,12 @@ function estadoGuardado(f: Ficha): CambioClave {
 const vistoDe = (c: CambioClave): Visto<VistoClave> =>
   congelar({ nombre_corto: c.nombreCorto, otros_nombres: c.otrosNombres, oculta: c.oculta });
 
+const nombreDe = (f: Ficha): NombreSinGuardar & { texto: string } => ({
+  nombre_corto: estadoGuardado(f).nombreCorto,
+  version: f.version,
+  texto: f.nombreCorto,
+});
+
 /** Un guardado que chocó: qué hay, qué se quería y cómo repetirlo si se elige lo propio. */
 interface Pendiente {
   choque: Choque;
@@ -117,14 +123,25 @@ export function FichaClave({
    */
   const [sinGuardar, setSinGuardar] = useState<NombreSinGuardar | null>(null);
   const enPantalla = useAlMomento(borrador);
-  // Al llegar otra clave u otra versión, el campo parte de lo guardado.
-  const [deFicha, setDeFicha] = useState(`${ficha.clave}:${ficha.version}:${ficha.nombreCorto}`);
-  const llave = `${ficha.clave}:${ficha.version}:${ficha.nombreCorto}`;
-  if (llave !== deFicha) {
-    setDeFicha(llave);
+  // Al llegar otra versión, el campo enseña el nombre de ahora; lo que se estaba escribiendo se queda, sin guardar.
+  const [deFicha, setDeFicha] = useState(ficha);
+  if (
+    ficha.clave !== deFicha.clave ||
+    ficha.version !== deFicha.version ||
+    ficha.nombreCorto !== deFicha.nombreCorto
+  ) {
+    setDeFicha(ficha);
     if (!sinGuardar) {
-      setBorrador(ficha.nombreCorto);
-      setErrorNombre(null);
+      const visto = nombreDe(deFicha);
+      const queda =
+        borrador.trim() === visto.texto
+          ? null
+          : nombreAlReleer({ escrito: borrador, mandado: null, visto, ahora: nombreDe(ficha) });
+      setSinGuardar(queda);
+      if (!queda) {
+        setBorrador(ficha.nombreCorto);
+        setErrorNombre(null);
+      }
     }
   }
   const [deClave, setDeClave] = useState(ficha.clave);
@@ -156,11 +173,6 @@ export function FichaClave({
           : `${ficha.nombreCortoFabrica} (de fábrica)`
         : String(valor ?? "");
 
-  const nombreDe = (f: Ficha): NombreSinGuardar & { texto: string } => ({
-    nombre_corto: estadoGuardado(f).nombreCorto,
-    version: f.version,
-    texto: f.nombreCorto,
-  });
   /** Una ficha más nueva: el campo enseña el nombre de ahora, salvo lo que se escribió mientras llegaba. */
   function ponerAlDia(
     f: Ficha,
