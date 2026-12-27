@@ -33,6 +33,7 @@ import {
   FILTROS,
   MOTIVOS,
   resumenDeTurnos,
+  telefonoLegible,
   type Atencion as DatosDeAtencion,
   type Caso,
   type EnlaceDeLaTele,
@@ -107,7 +108,7 @@ export function Atencion({
       hoy={hoy}
       ocupado={ocupado}
       alPasar={() => pasar(a.id)}
-      alContestar={() => setContesta(a.caso)}
+      alContestar={setContesta}
     />
   );
 
@@ -401,7 +402,7 @@ const tituloDe = ({ turno, caso }: Abierto) =>
 
 /** Quién es, a qué viene y cómo localizarlo. Que pase alguien aunque no siga se decide aquí. */
 function Ficha({
-  abierto: { turno: t, caso: c },
+  abierto,
   hoy,
   ocupado,
   alPasar,
@@ -411,9 +412,14 @@ function Ficha({
   hoy: string;
   ocupado: boolean;
   alPasar: () => void;
-  alContestar: () => void;
+  alContestar: (caso: Caso) => void;
 }) {
   const zona = useZona();
+  const [elegida, setElegida] = useState<string | null>(null);
+  const { turno: t } = abierto;
+  const entradas = abierto.caso?.suspension?.entradas ?? [];
+  // Si entró más de una persona con sus datos, la que eligió el jefe.
+  const c = entradas.find((e) => e.persona === elegida)?.caso ?? abierto.caso;
   const s = c?.suspension ?? null;
   const programar = s ? c?.id : c?.motivo === "fecha_cirugia" ? c.cirugia?.id : null;
   return (
@@ -443,6 +449,22 @@ function Ficha({
         {t?.fueraDeCupo ? <Insignia tono="naranja">Fuera de cupo</Insignia> : null}
       </div>
       {c ? <Detalle caso={c} /> : null}
+      {entradas.length ? (
+        <Lista
+          titulo="¿A quién le escribe?"
+          pie="Entró más de una persona con sus datos. Búscalo en su expediente."
+        >
+          {entradas.map((e) => (
+            <FilaLista
+              key={e.persona}
+              titulo={e.nombre}
+              detalle={`${telefonoLegible(e.caso.telefono ?? "")} · entró ${cuandoFue(fechaEn(new Date(e.entro), zona), hoy)}`}
+              seleccionada={e.persona === elegida}
+              onClick={() => setElegida(e.persona)}
+            />
+          ))}
+        </Lista>
+      ) : null}
       {c?.queja?.solicitud ? <VerSolicitud token={c.queja.solicitud} /> : null}
       {t?.llamado && !c ? null : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
@@ -463,7 +485,7 @@ function Ficha({
           ) : null}
           {/* Ni una queja ni a quien falleció se le contesta por escrito. */}
           {c && !c.queja && !c.cerrado && (!s || s.persona) ? (
-            <Boton variante={t || programar ? "gris" : "tintado"} onClick={alContestar}>
+            <Boton variante={t || programar ? "gris" : "tintado"} onClick={() => alContestar(c)}>
               Contestar
             </Boton>
           ) : null}
@@ -516,7 +538,10 @@ function Detalle({ caso: c }: { caso: Caso }) {
         {c.motivo === "fecha_cirugia" ? (
           <Dato nombre="Pidió su fecha">{enVeces(c.veces)}</Dato>
         ) : null}
-        <Telefono numero={c.telefono} antes={c.telefonoAntes} otro={c.telefonoOtro} />
+        {/* Sin saber a quién se le escribe, ningún teléfono. */}
+        {c.suspension?.entradas.length ? null : (
+          <Telefono numero={c.telefono} antes={c.telefonoAntes} otro={c.telefonoOtro} />
+        )}
         {c.correo ? <Dato nombre="Correo">{c.correo}</Dato> : null}
       </dl>
       {c.antes.length ? (
