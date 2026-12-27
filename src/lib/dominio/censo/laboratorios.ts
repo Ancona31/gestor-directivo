@@ -12,6 +12,8 @@ import { instanteDePared } from "../corte-guardia";
 import { fechaEnZona } from "../fechas";
 import { claveDeNombre } from "../historico-labs";
 import { ahoraDelServidor } from "../reloj";
+import { estudioSeguro } from "./estudios-pendiente";
+import { estudiosEnValor } from "./lectura-de-laboratorios";
 
 export interface LabPersonalizado {
   id: string;
@@ -90,7 +92,8 @@ export function esLaboratorioClasico(nombre: string): boolean {
  */
 export function esLaboratorioFijo(nombre: string, valor?: string | null): boolean {
   if (esLaboratorioClasico(nombre)) return true;
-  if (claveDeNombre(nombre) === null) return false;
+  // También los clásicos con otro nombre («Glucosa central»): fuera de su renglón no avisan (pedido 98).
+  if (estudioSeguro(nombre) === null && claveDeNombre(nombre) === null) return false;
   const v = textoCorto(valor ?? "");
   return valor === undefined || valor === null || !v || valorNumerico(v) !== null;
 }
@@ -118,6 +121,8 @@ export function problemaLaboratorio(
   if (entrada.corrige ? esLaboratorioClasico(nombre) : esLaboratorioFijo(nombre, valor))
     return `${nombre} ya tiene su renglón: captúralo en la batería de laboratorios`;
   if (!valor || valor.length > LARGO_VALOR_LAB) return "El valor va de 1 a 40 caracteres";
+  if (estudiosEnValor(valor).length)
+    return `«${valor}» va en «Capturar laboratorios», en su renglón: ahí sí avisa`;
   if (unidad && unidad.length > LARGO_UNIDAD_LAB) return "La unidad va hasta 20 caracteres";
   const tomado = entrada.tomadoEn ?? ahora;
   if (tomado.getTime() > ahora.getTime() + 5 * 60_000)
