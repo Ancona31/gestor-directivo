@@ -97,13 +97,14 @@ export interface TeleNueva {
 }
 
 /** La base guarda solo la huella; la dirección la arma privilegiado/enlace-de-la-tele.ts. */
-export function enlaceDeLaTeleEnLaBase(
+export function enlaceEnLaBase(
   cliente: ClienteSupabase,
+  funcion: "fn_enlace_de_la_tele" | "fn_enlace_del_paciente",
   accion: AccionTele,
   visto: string | null,
   nueva?: TeleNueva,
 ) {
-  return cliente.schema("app").rpc("fn_enlace_de_la_tele", {
+  return cliente.schema("app").rpc(funcion, {
     p_accion: accion,
     p_visto: visto ?? undefined,
     ...(nueva ? { p_id: nueva.id, p_hash: nueva.hash, p_version: nueva.version } : {}),

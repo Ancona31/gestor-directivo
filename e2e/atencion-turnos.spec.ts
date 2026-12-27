@@ -48,8 +48,8 @@ test("el jefe agrega, llama y termina; la tele lo enseña y al cambiar su direcc
 
   // La tele, en otro aparato y sin cuenta.
   await page.getByText("Tele", { exact: true }).click({ force: true });
-  await page.getByRole("button", { name: "Crear la dirección" }).click();
-  const direccion = page.locator("[data-direccion-tele]");
+  await page.getByRole("button", { name: "Crear la dirección" }).first().click();
+  const direccion = page.locator("[data-direccion=tele]");
   await expect(direccion).toContainText("/tele/");
   const vieja = new URL((await direccion.textContent())!.trim()).pathname;
   const sala = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
@@ -74,7 +74,7 @@ test("el jefe agrega, llama y termina; la tele lo enseña y al cambiar su direcc
 
   // Otra dirección: la anterior deja de enseñar y la nueva sí enseña.
   await page.getByText("Tele", { exact: true }).click({ force: true });
-  await page.getByRole("button", { name: "Cambiar dirección" }).click();
+  await page.getByRole("button", { name: "Cambiar dirección" }).first().click();
   await page.getByRole("button", { name: "Cambiar", exact: true }).click();
   await expect(direccion).not.toContainText(vieja);
   const nueva = new URL((await direccion.textContent())!.trim()).pathname;

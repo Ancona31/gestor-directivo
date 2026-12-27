@@ -51,8 +51,8 @@ async function conTele(page: Page, browser: Browser) {
   await entrarJefe(page, j);
   await page.goto("/administrativo/atencion");
   await page.getByText("Tele", { exact: true }).click({ force: true });
-  await page.getByRole("button", { name: "Crear la dirección" }).click();
-  const direccion = page.locator("[data-direccion-tele]");
+  await page.getByRole("button", { name: "Crear la dirección" }).first().click();
+  const direccion = page.locator("[data-direccion=tele]");
   await expect(direccion).toContainText("/tele/");
   const url = new URL((await direccion.textContent())!.trim());
 
@@ -73,7 +73,7 @@ async function conTele(page: Page, browser: Browser) {
   const conQr = `${fija}?t=${firma(`argus:atencion-dia:${canal}:${hoy}`).slice(0, 22)}`;
   const trazo = await tel.locator(".tele-qr path").getAttribute("d");
   expect(trazo).toBe(trazoQR(`${url.origin}${conQr}`, "L").d);
-  return { calle, tel, fija, conQr, medicos: j.medicos };
+  return { calle, tel, origen: url.origin, fija, conQr, medicos: j.medicos };
 }
 
 test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
@@ -81,7 +81,7 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
-  const { calle, tel, fija, conQr } = await conTele(page, browser);
+  const { calle, tel, origen, fija, conQr } = await conTele(page, browser);
 
   // En el hospital: deja su teléfono una vez y saca su turno.
   await entrarPaciente(tel, conQr, "María Girasol Nube");
@@ -143,6 +143,23 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await entrarPaciente(ajeno, fija, "Iván Costa Peña");
   await expect(ajeno.locator("body")).not.toContainText("Pase a consulta");
   await expect(ajeno.locator("body")).not.toContainText("0014");
+
+  // El jefe copia esa misma dirección, la imprime sin el sello del día y la cambia: la anterior deja de abrir.
+  await page.getByText("Tele", { exact: true }).click({ force: true });
+  const suya = page.locator("[data-direccion=paciente]");
+  await expect(suya).toHaveText(`${origen}${fija}`);
+  const hojaImpresa = page.locator("[data-hoja-del-paciente]");
+  await expect(hojaImpresa).toBeHidden();
+  await page.emulateMedia({ media: "print" });
+  await expect(hojaImpresa.getByText("Con este código no se saca turno.")).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+  await page.getByRole("button", { name: "Cambiar dirección" }).last().click();
+  await page.getByRole("button", { name: "Cambiar", exact: true }).click();
+  await expect(suya).not.toContainText(fija);
+  await vuelve.goto(fija);
+  await expect(vuelve.getByText("Esta dirección no abre")).toBeVisible();
+  await entrarPaciente(vuelve, new URL((await suya.textContent())!).pathname, "María Girasol Nube");
+  await expect(vuelve.getByText(/Pase a consulta con su médico/)).toBeVisible();
   await Promise.all([calle.close(), casa.close()]);
 });
 
