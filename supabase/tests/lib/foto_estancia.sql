@@ -120,7 +120,7 @@ begin
     join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.de
     join pg_attribute b on b.attrelid = c.confrelid and b.attnum = k.a_col and b.attname = 'id'
    where c.contype = 'f' and c.confrelid = 'public.pendientes'::regclass
-     and c.conrelid <> all (array['public.pendientes', 'public.pendiente_resultados', 'public.pendiente_resultados_agregados']::regclass[]) -- el resultado es de lo ya cerrado
+     and c.conrelid <> all (array['public.pendientes', 'public.pendiente_resultados', 'public.pendiente_resultados_agregados', 'public.laboratorios_del_texto']::regclass[]) -- el resultado es de lo ya cerrado
      and not exists (select from hilera h join public.pendientes p on p.id::text = h.fila ->> a.attname and p.estado = 'abierto'
                       where h.tabla = c.conrelid::regclass::text);
   -- 3. Los tipos de pendiente: uno abierto de cada uno.

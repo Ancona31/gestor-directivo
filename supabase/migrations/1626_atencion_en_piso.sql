@@ -187,8 +187,8 @@ begin
     (' STABLE SECURITY DEFINER', ' VOLATILE SECURITY DEFINER'),
     ('  v jsonb;', E'  v jsonb;\n  v_piso jsonb;'),
     ('  v := app.turnos_del_servicio(p.servicio_id);', E'  v := app.turnos_del_servicio(p.servicio_id);\n  if p.telefono is not null then\n    v_piso := app.atencion_decir_piso(p);\n  end if;'),
-    ($x$'queja', (select$x$, $x$'piso', v_piso,
-    'queja', (select$x$),
+    ($x$'comprobantes', (select$x$, $x$'piso', v_piso,
+    'comprobantes', (select$x$),
     ($x$'faltan', x -> 'faltan', 'pidio'$x$, $x$'faltan', case when v_piso is null then x -> 'faltan' else coalesce(v_piso -> 'faltan', '[]') end, 'pidio'$x$)) t(antes, ahora)
   loop
     if length(v) - length(replace(v, r.antes, '')) <> length(r.antes) then
@@ -221,7 +221,7 @@ begin
   end;
   insert into public.atencion_casos as c (unidad_id, servicio_id, persona_id, motivo, turno_id)
   values (p.unidad_id, p.servicio_id, p.id, 'piso', app.atencion_turno_para(t, p.id, 'piso'))
-  on conflict (servicio_id, persona_id, motivo) where atendido_en is null and respondido_en is null
+  on conflict (servicio_id, persona_id, motivo, queja_id) where atendido_en is null and respondido_en is null
   do update set turno_id = excluded.turno_id, escrito_en = now();
   return jsonb_build_object('estado', 'listo', 'turno', t.numero);
 end $$;

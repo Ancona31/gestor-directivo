@@ -1,7 +1,51 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  darPin,
+  idDe,
+  PIN_DE_PRUEBA,
+  psql,
+  sembrarPersonas,
+  type PersonaSembrada,
+} from "./supabase";
 
 /**
- * «Agregar personas» con un renglón por persona (maqueta acceso-telegram.html, sección 1A): llena
+ * Personas del servicio que todavía no entran (las que el jefe dio de alta antes de que cada quien se
+ * registrara con el enlace): sin PIN y sin código. Los demás del servicio se quedan con PIN, para que
+ * solo falten ellas. Devuelve sus ids.
+ */
+export async function sembrarSinEntrar(
+  servicioId: string,
+  personas: (PersonaSembrada & { telefono?: string })[],
+): Promise<Map<string, string>> {
+  const unidad = psql(`select unidad_id from public.servicios where id = '${servicioId}'`);
+  const antes = psql(`select coalesce(string_agg(p.id::text, ','), '') from public.personal p
+                       where p.servicio_id = '${servicioId}' and p.tipo in ('medico_base', 'residente')
+                         and not exists (select from privado.pines k where k.personal_id = p.id)`);
+  for (const id of antes.split(",").filter(Boolean)) darPin(id, PIN_DE_PRUEBA);
+  const ids = sembrarPersonas(unidad, servicioId, personas);
+  for (const { nombre, telefono } of personas)
+    if (telefono) ponerTelefono(await idDe(servicioId, nombre), telefono);
+  return ids;
+}
+
+export function ponerTelefono(personaId: string, telefono: string) {
+  psql(`insert into privado.telefonos_personal (personal_id, unidad_id, servicio_id, telefono, actualizado_por)
+        select p.id, p.unidad_id, p.servicio_id, '${telefono}',
+               (select j.id from public.personal j where j.servicio_id = p.servicio_id and j.tipo = 'jefe' limit 1)
+          from public.personal p where p.id = '${personaId}'`);
+}
+
+/** «Entregar códigos a los N que faltan», con su confirmación. */
+export async function entregarCodigos(page: Page) {
+  await page.locator("[data-entregar-faltantes]").click();
+  await page
+    .getByRole("alertdialog", { name: /^¿Entregar (un código nuevo|códigos nuevos)\?$/ })
+    .getByRole("button", { name: "Entregar", exact: true })
+    .click();
+}
+
+/**
+ * «Agregar personas» (la colegiada y los proveedores) con un renglón por persona (maqueta acceso-telegram.html, sección 1A): llena
  * nombre y teléfono de cada renglón (agregando renglones con «Agregar otra persona»). Teléfonos
  * ficticios (999 555 01xx); el proveedor de Telegram de las pruebas es el simulador.
  */
@@ -53,7 +97,7 @@ export async function compartirCodigoDe(page: Page, hoja: Locator, nombre: strin
   }).toPass({ timeout: 15_000 });
 }
 
-/** Espera la pantalla de resultado de «Agregar personas». */
+/** Espera la pantalla de resultado de «Agregar personas» o de «Entregar códigos». */
 export async function esperarResultado(page: Page, titulo: RegExp | string) {
   const hoja = page.getByRole("dialog", { name: "Códigos", exact: true });
   await expect(hoja.getByRole("heading", { name: titulo })).toBeVisible();

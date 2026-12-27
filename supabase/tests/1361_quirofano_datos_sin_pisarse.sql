@@ -2,7 +2,7 @@
 -- cambian la misma cirugía; en B, Carla (jefa), la vecina, no ve ni toca nada, tampoco por el aviso de choque.
 -- 1. Interruptor apagado: como antes (los tres datos se reemplazan y la versión cuenta), con visto o sin él.
 -- 2. Encendido: datos distintos se guardan los dos; el mismo choca y dice qué hay, quién y cuándo, sin guardar nada.
--- 3. La clave: repetir contesta lo mismo sin guardar otra vez. 4. La vecina. 5. Lo que no se acepta.
+-- 3. La clave: repetir contesta lo mismo sin guardar otra vez, o choca si otro ya lo cambió. 4. La vecina. 5. Lo que no se acepta.
 -- Ninguna prueba depende de la hora del día.
 begin;
 

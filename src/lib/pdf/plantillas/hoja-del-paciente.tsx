@@ -19,7 +19,7 @@ const NEGRO = "#000000";
 const RAYA = `0.9 solid ${NEGRO}`;
 
 /**
- * La hoja que hace el paciente (1622), en carta: la misma de su teléfono (componentes/atencion/hoja.css), para descargarla.
+ * La hoja que hace el paciente (1440), en carta: la misma de su teléfono (componentes/atencion/hoja.css), para descargarla.
  * `logos`: data URI, o null si no hay o no se pudo leer.
  */
 export function HojaDelPaciente({

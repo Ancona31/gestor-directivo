@@ -9,6 +9,7 @@ import {
   TIPOS_EVENTO_AGENDA,
   type Agenda,
   type AusenciaAgenda,
+  type DecisionR1,
   type EventoAgenda,
   type FechasSinVacaciones,
   type GuardiaAgenda,
@@ -147,6 +148,9 @@ const mesCorto = (fecha: string) => MESES[Number(fecha.slice(5, 7)) - 1].slice(0
 const numero = (fecha: string) => Number(fecha.slice(8, 10));
 /** «21 dic». */
 export const diaYMes = (fecha: string) => `${numero(fecha)} ${mesCorto(fecha)}`;
+
+/** En una guardia que ya pasó, de quien llegó después. */
+export const entroALaGuardia = (desde: string) => `Entró a la guardia el ${diaYMes(desde)}`;
 /** «lun 21 dic». */
 export const conDia = (fecha: string) =>
   `${DIAS_SEMANA_CORTOS[diaSemana(fecha)]} ${diaYMes(fecha)}`;
@@ -289,6 +293,8 @@ export interface DiaCalendario {
   cirugias: CirugiaCalendario[];
   ausencias: AusenciaAgenda[];
   sinVacaciones: FechasSinVacaciones[];
+  /** El recordatorio de los R1 (15 de febrero), solo para el jefe; `decision` nula, falta decidir. */
+  r1: { anio: number; decision: DecisionR1 | null } | null;
 }
 
 /** ¿El cirujano está ausente ese día y aún no se opera? */
@@ -325,6 +331,10 @@ export function diaDelCalendario(
           .sort((a, b) => Number(esResidente(a)) - Number(esResidente(b)))
       : [],
     sinVacaciones: capas.ausencias ? agenda.sin_vacaciones.filter((f) => toca(f, dia)) : [],
+    r1:
+      mirada.esJefe && g?.guardia && dia.endsWith("-02-15")
+        ? { anio: Number(dia.slice(0, 4)), decision: agenda.r1?.[dia.slice(0, 4)] ?? null }
+        : null,
   };
 }
 
@@ -337,7 +347,8 @@ export const diaVacio = (d: DiaCalendario): boolean =>
   !d.alertas.length &&
   !d.cirugias.length &&
   !d.ausencias.length &&
-  !d.sinVacaciones.length;
+  !d.sinVacaciones.length &&
+  !d.r1;
 
 // ── Barras de varios días ───────────────────────────────────────────────────────────────────────
 

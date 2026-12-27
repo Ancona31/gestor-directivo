@@ -39,7 +39,7 @@ async function entrar(token: string, sello: string | null) {
 }
 const conTurno = () => llamadas("atencion_escribir").at(-1).p_con_turno;
 
-describe("la entrada del paciente (1621)", () => {
+describe("la entrada del paciente (1439)", () => {
   beforeEach(() => {
     base = { id: CANAL, hoy: HOY };
     direcciones.length = 0;
@@ -58,7 +58,8 @@ describe("la entrada del paciente (1621)", () => {
         atencion_turno_incapacidad: { estado: "listo", turno: 4 },
         atencion_turno_queja: { estado: "listo", turno: 5 },
         atencion_comprobante: { estado: "listo" },
-        atencion_queja: { estado: "listo" },
+        atencion_queja: { estado: "listo", id: OTRO },
+        atencion_su_queja: { id: OTRO, anio: 2026, numero: 7, clave: "K7QX", medico: "Dr. P" },
         atencion_cambio_de_medico: { estado: "listo" },
       }[nombre],
     }));
@@ -199,33 +200,63 @@ describe("la entrada del paciente (1621)", () => {
     expect(llamadas("atencion_comprobante")).toHaveLength(3);
   });
 
-  it("Queja: desde cualquier lado; su turno solo con el QR, y el cambio es de la que dice la base", async () => {
+  it("Queja: desde cualquier lado; su turno, solo con el QR, y el cambio es de la que mandó", async () => {
     const { token, sello } = await delQr(CANAL, HOY);
     const { sesion: casa } = await entrar(token, null);
     const queja = { que: "queja", token, medico: OTRO, texto: "No me explicó" } as const;
-    expect((await pedir({ ...queja, sesion: casa })).hecho).toBe(true);
+    const enCasa = await pedir({ ...queja, sesion: casa });
+    expect(enCasa.hecho).toBe(true);
+    expect(enCasa.lo).toMatchObject({ inicio: { queja: { folio: "2026-7-K7QX" } } });
     expect(llamadas("atencion_queja")[0]).toMatchObject({ p_persona: PERSONA, p_medico: OTRO });
     await pedir({ ...queja, sesion: null });
     expect(llamadas("atencion_queja")).toHaveLength(1);
-    await pedir({ que: "turno", token, sesion: casa, opcion: "queja" });
+    await pedir({ que: "turno", token, sesion: enCasa.sesion, opcion: "queja" });
     expect(llamadas("atencion_turno_queja")).toHaveLength(0);
-    const { sesion } = await entrar(token, sello);
-    await pedir({ que: "turno", token, sesion, opcion: "queja" });
-    expect(llamadas("atencion_turno_queja")).toHaveLength(1);
-    expect(llamadas("atencion_turno_incapacidad")).toHaveLength(0);
 
-    const cambio = { que: "cambio", token, sesion, texto: "Quiero otra opinión" } as const;
-    await pedir(cambio);
-    expect(llamadas("atencion_cambio_de_medico")).toHaveLength(0);
-    const deBase = rpc.getMockImplementation()!;
-    rpc.mockImplementation(async (nombre: string) => {
-      const r = await deBase(nombre);
-      return nombre === "atencion_inicio" ? { ...r, data: { ...r.data, queja: { id: OTRO } } } : r;
-    });
-    expect((await pedir(cambio)).hecho).toBe(true);
+    const cambio = { que: "cambio", token, texto: "Quiero otra opinión" } as const;
+    const { sesion: sala } = await entrar(token, sello);
+    await pedir({ ...cambio, sesion: sala });
+    await pedir({ que: "turno", token, sesion: sala, opcion: "queja" });
+    expect(llamadas("atencion_cambio_de_medico").concat(llamadas("atencion_turno_queja"))).toEqual(
+      [],
+    );
+    const { sesion } = await pedir({ ...queja, sesion: sala });
+    await pedir({ que: "turno", token, sesion, opcion: "queja" });
+    expect(llamadas("atencion_turno_queja")).toMatchObject([{ p_queja: OTRO }]);
+    expect(llamadas("atencion_turno_incapacidad")).toHaveLength(0);
+    expect((await pedir({ ...cambio, sesion })).hecho).toBe(true);
     const [c] = llamadas("atencion_cambio_de_medico");
     expect(c).toMatchObject({ p_persona: PERSONA, p_queja: OTRO });
     expect(c.p_hash).toMatch(/^\\x[0-9a-f]{64}$/);
+  });
+
+  it("Ver mi queja: nada sale al entrar, solo al dar su folio, y no pasa a otros datos", async () => {
+    const { token } = await delQr(CANAL, HOY);
+    const suya = (r: Awaited<ReturnType<typeof pedir>>) =>
+      r.lo.estado === "abierta" ? r.lo.inicio?.queja : undefined;
+    const entrada = await entrar(token, null);
+    expect(suya(entrada)).toBeNull();
+    expect(llamadas("atencion_su_queja")).toHaveLength(0);
+    const deBase = rpc.getMockImplementation()!;
+    const con = (data: object) =>
+      rpc.mockImplementation(async (n: string) =>
+        n === "atencion_ver_queja" ? { data, error: null } : deBase(n),
+      );
+    const ver = (sesion: string | null) => pedir({ que: "verQueja", token, sesion, folio: "K7QX" });
+    con({ estado: "no" });
+    const no = await ver(entrada.sesion);
+    expect([no.error, suya(no)]).toEqual([expect.stringContaining("ese folio"), null]);
+    con({ estado: "espera" });
+    expect((await ver(entrada.sesion)).error).toContain("cinco intentos");
+    con({ estado: "listo", id: OTRO });
+    const si = await ver(entrada.sesion);
+    expect([si.hecho, suya(si)?.folio]).toEqual([true, "2026-7-K7QX"]);
+    // Sigue en esa pestaña, hasta que entre con otros datos.
+    expect(suya(await pedir({ que: "abrir", token, sesion: si.sesion, sello: null }))).toBeTruthy();
+    expect(suya(await pedir({ que: "entrar", token, sesion: si.sesion, datos }))).toBeNull();
+    const veces = llamadas("atencion_ver_queja").length;
+    await ver(null);
+    expect(llamadas("atencion_ver_queja")).toHaveLength(veces);
   });
 
   it("una dirección con otra forma no llega a la base; sin la clave del servidor no hay QR", async () => {

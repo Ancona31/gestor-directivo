@@ -14,7 +14,7 @@ import { digitoVerificadorCurp } from "../src/lib/dominio/curp";
 import { trazoQR } from "../src/lib/pdf/trazo-qr";
 
 /**
- * La entrada del paciente (1621, 118): con el QR de la tele saca turno; con la dirección fija escribe y lee lo que le contestó
+ * La entrada del paciente (1439, 118): con el QR de la tele saca turno; con la dirección fija escribe y lee lo que le contestó
  * el jefe, pero no saca turno. Nadie lee lo de otro.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -39,6 +39,13 @@ async function entrarPaciente(page: Page, ruta: string, nombre: string) {
   await page.getByLabel("Nombre completo").fill(nombre);
   await page.getByLabel("Número de afiliación").fill("0000 00 0014");
   await page.getByLabel("CURP").fill(CURP);
+  // Se abre ahí mismo y se cierra, sin perder lo escrito ni estorbar para entrar.
+  const aviso = page.getByText("Dar sus datos es voluntario.");
+  await expect(aviso).toBeHidden();
+  await page.getByText("Aviso de privacidad", { exact: true }).click();
+  await expect(aviso).toBeVisible();
+  await page.getByText("Aviso de privacidad", { exact: true }).click();
+  await expect(aviso).toBeHidden();
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "¿Qué necesita?" })).toBeVisible();
 }
@@ -250,8 +257,8 @@ test("Queja: queda con folio, pide otro médico y solo la ve el jefe", async ({ 
   await tel.getByLabel("¿Con qué médico?").selectOption({ label: medicos[0] });
   await tel.getByLabel("Cuéntenos qué pasó").fill("No me explicó por qué cambió mi fecha");
   await tel.getByRole("button", { name: "Enviar" }).click();
-  await expect(tel.getByText(/^\d{4}-1$/)).toBeVisible();
-  const folio = (await tel.getByText(/^\d{4}-1$/).textContent())!;
+  await expect(tel.getByText(/^\d{4}-1-\w{4}$/)).toBeVisible();
+  const folio = (await tel.getByText(/^\d{4}-1-\w{4}$/).textContent())!;
 
   // Desde su casa no hay turno: le dice cuándo venir.
   await tel.getByRole("button", { name: /^Hablar con el jefe/ }).click();
@@ -264,14 +271,30 @@ test("Queja: queda con folio, pide otro médico y solo la ve el jefe", async ({ 
   await tel.getByRole("button", { name: "Hacer mi solicitud" }).click();
   const hoja = tel.getByRole("article", { name: "Solicitud de cambio de médico tratante" });
   await expect(hoja).toContainText("Quiero otra opinión");
-  await expect(hoja).toContainText(folio);
+  // La hoja pasa por otras manos: su folio va sin lo último.
+  await expect(hoja).toContainText(folio.slice(0, -5));
+  await expect(hoja).not.toContainText(folio);
   await expect(hoja).not.toContainText("No me explicó");
   await tel.getByRole("button", { name: "Terminar" }).click();
-  await expect(tel.getByRole("button", { name: "Mi cambio de médico" })).toBeVisible();
 
-  // Con el QR de la sala, otra queja y de ahí su turno.
+  // Con el QR de la sala. Al volver a entrar nada dice que tiene una queja: la ve con su folio.
   const sala = await calle.newPage();
   await entrarPaciente(sala, conQr, "María Girasol Nube");
+  await expect(sala.getByText(folio)).toHaveCount(0);
+  await sala.getByRole("button", { name: "Ver mi queja" }).click();
+  await sala.getByLabel("Folio").fill("0000");
+  await sala.getByRole("button", { name: "Ver mi queja" }).click();
+  await expect(sala.getByText("No encontramos una queja con ese folio")).toBeVisible();
+  await sala.getByLabel("Folio").fill(folio.slice(-4).toLowerCase());
+  await sala.getByRole("button", { name: "Ver mi queja" }).click();
+  await expect(sala.getByText(folio)).toBeVisible();
+  await sala.getByRole("button", { name: /^Cambiar de médico tratante/ }).click();
+  await expect(
+    sala.getByRole("article", { name: "Solicitud de cambio de médico tratante" }),
+  ).toContainText("Quiero otra opinión");
+  await sala.getByRole("button", { name: "Terminar" }).click();
+
+  // Otra queja, y de ahí su turno.
   await sala.getByRole("button", { name: /^Tuve un problema con mi médico/ }).click();
   await sala.getByLabel("¿Con qué médico?").selectOption({ label: medicos[0] });
   await sala.getByLabel("Cuéntenos qué pasó").fill("Hoy no me recibió");

@@ -18,8 +18,19 @@ import {
 import { Fecha } from "./Fecha";
 import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
 import { Piso } from "./Piso";
-import { Cambio, Folio, Queja, Solicitud, Venga } from "./Queja";
-import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
+import { Cambio, Folio, PedirFolio, Queja, Solicitud, Venga } from "./Queja";
+import {
+  Atras,
+  Ayuda,
+  Contesto,
+  enfocar,
+  Final,
+  Opcion,
+  Solo,
+  Tarjeta,
+  Titulo,
+  useEnvio,
+} from "./piezas";
 import { usePaciente, type Pedir } from "./usePaciente";
 
 const PREGUNTAR_MS = 10_000;
@@ -34,6 +45,7 @@ type Paso =
   | "incapacidad"
   | "opcion"
   | "queja"
+  | "pedirFolio"
   | "folio"
   | "venga"
   | "cambio"
@@ -168,6 +180,8 @@ export function Paciente({ token }: { token: string }) {
           alEnviar={ir("folio")}
         />
       );
+    case "pedirFolio":
+      return <PedirFolio pedir={pedir} alVolver={ir("inicio")} alVer={ir("folio")} />;
     case "folio":
       if (!inicio.queja) break;
       return (
@@ -179,7 +193,7 @@ export function Paciente({ token }: { token: string }) {
           alHablar={
             inicio.turno ? ir("turno") : inicio.haySuTurno ? () => sacarTurno("queja") : ir("venga")
           }
-          alCambiar={ir(inicio.queja.cambio && inicio.cambio ? "solicitud" : "cambio")}
+          alCambiar={ir(inicio.queja.solicitud ? "solicitud" : "cambio")}
           alTerminar={ir("inicio")}
         />
       );
@@ -203,8 +217,14 @@ export function Paciente({ token }: { token: string }) {
         />
       );
     case "solicitud":
-      if (!inicio.cambio) break;
-      return <Solicitud token={inicio.cambio} alTerminar={ir("inicio")} />;
+      if (!inicio.queja?.solicitud) break;
+      return (
+        <Solicitud
+          token={inicio.queja.solicitud}
+          folio={inicio.queja.folio}
+          alTerminar={ir("inicio")}
+        />
+      );
     case "fecha":
       return (
         <Fecha
@@ -259,7 +279,7 @@ export function Paciente({ token }: { token: string }) {
       alVerIncapacidad={ir("incapacidad")}
       alDecirProblema={conTelefono("queja")}
       alVerFecha={conTelefono("fecha")}
-      alVerCambio={ir("solicitud")}
+      alVerQueja={ir(inicio.queja ? "folio" : "pedirFolio")}
       alVerComprobante={verOpcion}
       alCambiarTelefono={() => {
         setSigue(null);
@@ -301,7 +321,6 @@ function Datos({ pedir, alEntrar }: { pedir: Pedir; alEntrar: () => void }) {
       <div>
         <Titulo>Datos del paciente</Titulo>
         <Ayuda>Si usted es un familiar, ponga los datos del paciente.</Ayuda>
-        {AVISO_DE_PRIVACIDAD ? <Ayuda>{AVISO_DE_PRIVACIDAD}</Ayuda> : null}
       </div>
       <Campo
         etiqueta="Nombre completo"
@@ -316,6 +335,22 @@ function Datos({ pedir, alEntrar }: { pedir: Pedir; alEntrar: () => void }) {
         maxLength={30}
       />
       <Campo etiqueta="CURP" {...campo("curp")} autoCapitalize="characters" maxLength={24} />
+      <details className="group text-subencabezado text-texto-secundario">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+          Aviso de privacidad
+          <Icono
+            nombre="chevron-derecha"
+            tamano={14}
+            grosor={2.6}
+            className="text-texto-terciario transition-transform group-open:rotate-90 motion-reduce:transition-none"
+          />
+        </summary>
+        <div className="flex flex-col gap-3 pb-2">
+          {AVISO_DE_PRIVACIDAD.map((parrafo) => (
+            <p key={parrafo}>{parrafo}</p>
+          ))}
+        </div>
+      </details>
       {aviso}
       <Final>
         <Boton type="submit" tamano="grande" ancho="completo" cargando={enviando}>
@@ -356,17 +391,15 @@ const MiFecha = ({ onClick }: { onClick: () => void }) => (
   />
 );
 
-const dia = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
-
 function Inicio({
-  inicio: { nombre, respuesta, turno, telefono, comprobantes, cambio },
+  inicio: { nombre, respuesta, turno, telefono, comprobantes },
   alVerTurno,
   alPedir,
   alVerPiso,
   alVerIncapacidad,
   alDecirProblema,
   alVerFecha,
-  alVerCambio,
+  alVerQueja,
   alVerComprobante,
   alCambiarTelefono,
 }: {
@@ -377,7 +410,7 @@ function Inicio({
   alVerIncapacidad: () => void;
   alDecirProblema: () => void;
   alVerFecha: () => void;
-  alVerCambio: () => void;
+  alVerQueja: () => void;
   alVerComprobante: (o: OpcionDeIncapacidad) => void;
   alCambiarTelefono: () => void;
 }) {
@@ -392,16 +425,7 @@ function Inicio({
           <Titulo>¿Qué necesita?</Titulo>
         </div>
       </div>
-      {respuesta ? (
-        <section className="esquina-continua flex flex-col gap-1 rounded-grupo bg-acento-solido px-5 py-4 text-sobre-acento">
-          <h2 className="text-subencabezado font-semibold">
-            {`Jefatura le contestó · ${dia.format(new Date(respuesta.en))}`}
-          </h2>
-          <p className="text-titulo-3 font-medium whitespace-pre-line [overflow-wrap:anywhere]">
-            {respuesta.texto}
-          </p>
-        </section>
-      ) : null}
+      {respuesta ? <Contesto respuesta={respuesta} /> : null}
       {turno ? (
         <Boton tamano="grande" ancho="completo" onClick={alVerTurno}>
           {`Ver mi turno: ${turno.numero}`}
@@ -424,17 +448,15 @@ function Inicio({
         detalle="Quiero hablar con el jefe"
         onClick={alPedir}
       />
-      {cambio ? (
-        <Boton
-          variante="gris"
-          tamano="grande"
-          ancho="completo"
-          icono="documento"
-          onClick={alVerCambio}
-        >
-          Mi cambio de médico
-        </Boton>
-      ) : null}
+      <Boton
+        variante="gris"
+        tamano="grande"
+        ancho="completo"
+        icono="portapapeles"
+        onClick={alVerQueja}
+      >
+        Ver mi queja
+      </Boton>
       {comprobantes.map((c) => (
         <Boton
           key={c.tipo}

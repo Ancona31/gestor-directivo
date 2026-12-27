@@ -17,7 +17,7 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - **Lo público** (entrada, página del paciente, documentos con QR y tele) cumple lo acordado por mensaje con el PM sobre identidad, contacto e intentos repetidos. Aquí solo va la regla: el detalle se pregunta al PM y no se escribe en el repositorio.
 - Nada de otro servicio ni de otro hospital. El servicio, el hospital y los logos nunca van escritos fijos.
 - Nada se manda solo ni se conecta con sistemas del IMSS.
-- Las quejas y el conteo por médico **solo los ve el jefe**. (Á)
+- Las quejas y el conteo por médico **solo los ve el jefe**, o quien lo suple: todas. (Á)
 
 ## 3. El paciente, en su teléfono
 
@@ -25,7 +25,7 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - Pide nombre completo, número de afiliación y CURP **del paciente**, aunque lo llene un familiar. Sin dirección. (Á)
 - Dos formas de llegar: con el **QR de la tele**, que cambia cada día y es lo único que deja sacar turno; o desde casa, con la **dirección fija**, para todo lo demás. (Á)
 - La dirección fija se copia, se imprime con su QR y se cambia en la parte Tele del jefe; al cambiarla, la anterior deja de abrir. La hoja dice que con ese código no se saca turno, para no confundirla con el QR del día. (PM)
-- Antes de pedir los datos va previsto un renglón de privacidad. No sale nada hasta tener el texto que decida Ángel.
+- Debajo de los datos, el renglón «Aviso de privacidad» abre ahí mismo el texto y se cierra con otro toque. Sin casillas ni pasos de más; el texto es fijo. (Á)
 - Inicio, «¿Qué necesita?», con cinco opciones: *Mi paciente está en piso*, *Incapacidad*, *Tuve un problema con mi médico*, *Mi fecha de cirugía* y *Otro asunto*. (Á)
 - En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono.
 
@@ -58,8 +58,9 @@ Los textos de *a dónde ir*, *qué llevar* y las indicaciones se cambian en Jefe
 En las tres últimas va con su médico tratante en los días y el horario de su consulta, y pregunta los días a la asistente médica. Sale un **comprobante** que se descarga o imprime, y se puede corregir. (Á)
 
 ### 3.5 Tuve un problema con mi médico
-- Elige al médico y cuenta qué pasó. Queda registrada con folio que empieza cada año (2026-118). No cuenta como queja nada de Incapacidad. (Á)
+- Elige al médico y cuenta qué pasó. Queda registrada con folio que empieza cada año y termina en cuatro letras o números al azar (2026-118-K7QX). No cuenta como queja nada de Incapacidad. (Á)
 - Después de enviarla: «Sentimos mucho lo que le pasó. Gracias por decírnoslo. Todos los días nos esforzamos por darle un mejor servicio. Su queja quedó registrada con el folio …». (Á)
+- Al volver, la ve en «Ver mi queja», en el inicio, con su folio: ahí están su documento y lo que le contestó jefatura. Antes de darlo, nada dice si hay una. (PM)
 - Aviso: «Si el problema está relacionado con la expedición de incapacidades, le recomendamos sacar turno con el jefe». (Á)
 - Dos salidas: (Á)
   - **Hablar con el jefe:** turno, si queda para hoy. Si no, o si está en su casa, que venga en el horario de jefatura y lo saque allá.
@@ -83,7 +84,7 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 - QR pequeño: abre **solo ese documento**, con dirección imposible de adivinar, y vence a los 30 días. (Á el QR; PM el plazo)
 - Quien no tenga impresora lo imprime en el módulo de TAOD con ese QR. (Á)
 
-**Solicitud de cambio de médico tratante** («esta bien el documento»), con el mismo folio de la queja:
+**Solicitud de cambio de médico tratante** («esta bien el documento»), con el folio de la queja sin sus cuatro últimas letras o números, porque la hoja pasa por otras manos (PM):
 > Yo, [nombre], con número de afiliación […], paciente del servicio de [servicio], deseo cambiar de médico tratante para recibir una segunda opinión. Actualmente me atiende: [médico]. Motivo: […]
 > **Para el Técnico de Atención y Orientación al Derechohabiente (TAOD).** El servicio de [servicio] solicita su apoyo para dar seguimiento a la queja de este paciente y resolver su cambio de médico tratante. Favor de acompañarlo con el asistente médico del servicio para que se le asigne una cita de primera vez prioritaria, lo antes posible, con otro médico según disponibilidad.
 
@@ -141,4 +142,4 @@ Cada uno sirve por sí solo, con sus pruebas de dos hospitales.
 | 7 | Mi paciente está en piso | Acceso, Piso |
 | 8 | Anuncios de la tele, con plantillas e imagen | Acceso |
 
-Migraciones provisionales, de la 1620 a la 1659. El número final lo da el PM al unir.
+Migraciones provisionales, de la 1432 a la 1659. El número final lo da el PM al unir.

@@ -26,7 +26,7 @@ import type { SuspendidaBd } from "./quirofano/cierre";
 import { guardarConfiguracion } from "./jefatura/configuracion";
 
 /**
- * Atención a pacientes, del lado del jefe (1620; docs/especificacion/atencion-a-pacientes.md §5): los turnos de hoy, llamar y
+ * Atención a pacientes, del lado del jefe (1432; docs/especificacion/atencion-a-pacientes.md §5): los turnos de hoy, llamar y
  * cerrar, el horario y la dirección de la tele. El servicio sale siempre de la sesión.
  */
 

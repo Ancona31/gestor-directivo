@@ -150,8 +150,13 @@ describe("la hoja", () => {
     expect(folioDeComprobante(2027, 1234)).toBe("INC-2027-1234");
   });
 
-  it("la solicitud de cambio lleva el folio de su queja y por qué, sin la queja", () => {
-    const h = abrir({ tipo: "cambio", numero: 118, detalle: "Quiero otra opinión.", queja: "x" });
+  it("la solicitud de cambio lleva el folio de su queja sin lo último y por qué, sin la queja", () => {
+    const h = abrir({
+      tipo: "cambio",
+      numero: 118,
+      detalle: "Quiero otra opinión.",
+      queja: "x",
+    });
     expect(h).toMatchObject({
       titulo: "Solicitud de cambio de médico tratante",
       folio: "2026-118",

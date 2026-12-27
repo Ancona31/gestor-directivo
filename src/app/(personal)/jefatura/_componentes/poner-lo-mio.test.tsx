@@ -21,7 +21,7 @@ const { m, guardado } = vi.hoisted(() => {
   return { m, guardado };
 });
 vi.mock("../acciones", () => ({
-  asignarGuardia: guardado,
+  cambiarGuardia: guardado,
   cambiarRotacion: guardado,
   guardarDatoDePersona: guardado,
   guardarAjustesDelServicio: guardado,
@@ -72,7 +72,7 @@ function ficha() {
     g = useGuardadosDePersona({
       cambios: { guardar: ((a: () => unknown) => a()) as never, limpiar: () => {} },
       guardias: [],
-      anio: 2026,
+      hoy: "2026-12-27",
       cerrarPregunta: () => {},
     });
     return null;

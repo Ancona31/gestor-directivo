@@ -80,7 +80,6 @@ describe("lo que lee el paciente", () => {
       textos: TEXTOS_DE_FABRICA,
       comprobantes: [],
       queja: null,
-      cambio: null,
       cirugia: null,
       piso: null,
       horario: "De 8:00 a 11:00",
@@ -88,15 +87,28 @@ describe("lo que lee el paciente", () => {
     expect(leerInicio(null, true, ninguna)).toBeNull();
   });
 
-  it("su última queja con su folio, y la dirección de su solicitud", () => {
-    const suya = { id: "q", anio: 2026, numero: 7, medico: "Dr. Prueba", cambio: true, texto: "x" };
-    const i = leerInicio(
-      { ...base, config: null, queja: suya, cambio: { id: "q", version_clave: 2 } },
-      true,
-      (id, version) => `${id}${version}`,
-    )!;
-    expect(i.queja).toEqual({ folio: "2026-7", medico: "Dr. Prueba", cambio: true });
-    expect([i.cambio, i.horario]).toEqual(["q2", null]);
+  it("su queja, solo la que se le da aparte: con su folio y la dirección de su solicitud", () => {
+    const suya = {
+      ...{ id: "q", anio: 2026, numero: 7, clave: "K7QX", medico: "Dr. Prueba", cambio: true },
+      ...{
+        version_clave: 2,
+        respuesta: { texto: "Ya hablé con él.", en: "2026-12-28" },
+        texto: "x",
+      },
+    };
+    const direccion = (id: string, version: number) => `${id}${version}`;
+    const leida = leerInicio({ ...base, config: null }, true, direccion, suya)!;
+    expect(leida.queja).toEqual({
+      folio: "2026-7-K7QX",
+      medico: "Dr. Prueba",
+      cambio: true,
+      solicitud: "q2",
+      respuesta: { texto: "Ya hablé con él.", en: "2026-12-28" },
+    });
+    expect(leida.horario).toBeNull();
+    const vencida = leerInicio(base, true, direccion, { ...suya, version_clave: null })!;
+    expect(vencida.queja?.solicitud).toBeNull();
+    expect(leerInicio({ ...base, queja: suya }, true, direccion)!.queja).toBeNull();
   });
 
   it("en qué paso va su cirugía: el día y lo que le falta, nada más", () => {

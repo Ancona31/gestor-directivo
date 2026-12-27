@@ -103,7 +103,7 @@ async function pendiente(navegador: Browser, ancho: number, tema: Tema) {
   await jefe.goto("/hoy/entrega");
   await hastaElFinal(jefe);
   await foto(jefe, `${s}-3-lectura-jefe`);
-  await jefe.goto("/jefatura/guardias");
+  await jefe.goto("/configuracion/personas/residentes/guardias");
   const fila = jefe.getByRole("button", { name: /Arranque en Argus/ });
   await fila.waitFor();
   await fila.evaluate((n) => n.scrollIntoView({ block: "center" }));

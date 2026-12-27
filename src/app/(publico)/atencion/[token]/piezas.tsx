@@ -25,6 +25,18 @@ export const Tarjeta = ({ children, fuerte }: { children: ReactNode; fuerte?: bo
   </div>
 );
 
+const dia = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
+export const Contesto = ({ respuesta: r }: { respuesta: { texto: string; en: string } }) => (
+  <section className="esquina-continua flex flex-col gap-1 rounded-grupo bg-acento-solido px-5 py-4 text-sobre-acento">
+    <h2 className="text-subencabezado font-semibold">
+      {`Jefatura le contestó · ${dia.format(new Date(r.en))}`}
+    </h2>
+    <p className="text-titulo-3 font-medium whitespace-pre-line [overflow-wrap:anywhere]">
+      {r.texto}
+    </p>
+  </section>
+);
+
 export function Atras({ alVolver }: { alVolver: () => void }) {
   return (
     <button
