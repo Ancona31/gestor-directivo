@@ -36,7 +36,12 @@ async function porcentajes(page: Page): Promise<number[]> {
   for (let i = 0; i < 200; i++) {
     const barra = page.getByRole("progressbar").first();
     if (!(await barra.isVisible().catch(() => false))) break;
-    const v = Number(await barra.getAttribute("aria-valuenow").catch(() => null));
+    // Con plazo: si la barra se quita justo aquí, sin él la lectura espera hasta agotar la prueba.
+    const leido = await barra
+      .getAttribute("aria-valuenow", { timeout: 1_000 })
+      .catch(() => undefined);
+    if (leido === undefined) continue;
+    const v = Number(leido);
     if (Number.isFinite(v)) vistos.push(v);
     await page.waitForTimeout(300);
   }

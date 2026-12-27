@@ -49,7 +49,7 @@ export function Esqueleto({
     );
   }
   return (
-    <span role="status" className={clases("block", className)}>
+    <span role="status" data-esqueleto="" className={clases("block", className)}>
       <span className="sr-only">{etiqueta}</span>
       <span aria-hidden="true">{contenido}</span>
     </span>

@@ -3,8 +3,7 @@
 import { useLayoutEffect, useState } from "react";
 import { useConsultaMedia } from "@/componentes/calendario/useConsultaMedia";
 import { clases, Icono } from "@/componentes/ui";
-import { useCarril } from "@/componentes/ui/useCarril";
-import { indiceTrasCambio } from "@/lib/dominio/pase/en-vivo";
+import { useCarril, useLugarEnLista } from "@/componentes/ui/useCarril";
 import { lugarDelPaciente } from "@/lib/dominio/pendientes-de-hoy";
 import type { GrupoDeVista } from "@/lib/dominio/pendientes-vista";
 import { CabeceraGrupo, CuerpoGrupo, EnlaceFicha } from "./GrupoPendientes";
@@ -19,20 +18,14 @@ const ALTO_MINIMO = 360;
  * «Cama 302 · 2 de 7» con flechas y los puntos (verde: cama completa).
  */
 export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
-  const [indice, setIndice] = useState(0);
   const [alto, setAlto] = useState<number | null>(null);
-  const i = Math.max(0, Math.min(indice, grupos.length - 1));
 
   // Datos frescos con otras camas: se sigue en la MISMA cama, no en el mismo lugar de la lista.
-  const camas = grupos.map((g) => g.clave);
-  const lista = camas.join(" ");
-  const [vistas, setVistas] = useState({ camas, lista });
-  if (vistas.lista !== lista) {
-    setVistas({ camas, lista });
-    setIndice(
-      Math.max(0, Math.min(indiceTrasCambio(vistas.camas, camas, indice), camas.length - 1)),
-    );
-  }
+  const { indice, lista, setIndice } = useLugarEnLista(
+    grupos.map((g) => g.clave),
+    () => 0,
+  );
+  const i = Math.max(0, Math.min(indice, grupos.length - 1));
   const { carril, irA: llevarA } = useCarril({
     activo: true,
     lista,
