@@ -56,20 +56,32 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (cuadragésima parte, 17:05 UTC). Este estado se sube a `claude/administrativo-relevo`, sin PR, para no repetir el CI del 343
+RELEVO 27-dic-2026 (cuadragésima primera parte, 17:15 UTC). Este estado se sube a `claude/administrativo-relevo`, sin PR, para no repetir el CI del 343
 **Orden del PM: 343 y 120, sin atrasarlos; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
 
 **Reglas nuevas del PM (10:45):** no lanzar corridas completas a mano (solo Rendimiento, sobre `develop`) ni cancelar las que hay. Cada parte del 118 se sube a su PR **una sola vez**, cuando ya la pasaron sus revisores. Mientras, lo corregido va en ramas sin PR y sin CI: `claude/atencion-revision` es la punta de la parte 5 y trae las anteriores; `claude/atencion-revision-6`, la de la 6; `claude/atencion-revision-7`, la de la 7. El PM está de acuerdo.
 
 **Números finales del PM (16:26):** 343 → 1446; 384 (parte 8) → 1448; 380 → 1450; 368 → 1455; 373 → 1456; **parte 6 → 1457; parte 7 → 1458**. Orden: 343, 346 de Quirófano, 384, 380, los de Quirófano (1451 a 1454), 368, 373, 6 y 7. El 384 se renumera cuando traiga `develop` en su turno, no antes. Unidos: 369, 356, 366, 367 y 363.
 
-**343** (`claude/agenda-5-suplente-fuera`): **subido** en `6e3cbe8e0`, con `develop` y el 363; aprobado por Ángel, el PM y Acceso. Todo pasa en local. Falta el CI en verde y avisar al PM en un renglón. A quien entró como suplente de fuera no se le puede dar de alta después como médico de base (matrícula repetida; dicho al PM).
+**343: unido** (1446). Sigue el 346 de Quirófano (1447); luego el 384 y el 380: el PM avisa para subir cada uno. Los dos, al día en local.
+
+**Pedido del PM (17:01) sobre el 384, urgente:** Ángel prueba la tele y pidió, literal: «la tele debe mostrar los espacios y turnos disponibles, a manera de anuncio, esta sera una plantilla obligatoria que tendra el sistema con opcion de desactivar o activar». Hay que contestarle **renglón por renglón, comprobado**: (1) ¿el de turnos se prende y se apaga?; (2) apagado, ¿la tele queda bien, también sin otro anuncio?; (3) ¿crear, editar, plantillas, imagen y prender o apagar, completos?; (4) ¿qué dice si ese día no se atiende, si no ha abierto o si ya cerró? Y mandarle **una página de capturas** de la parte Tele del jefe y de la tele, para Ángel. Dejar el 384 listo para subir justo después del 346.
+- **Hecho** en `wt-a8` y `claude/atencion-revision-8` (sin subir al PR): 1448, `develop` con el 343 y el punto 4 corregido (`sinTurnosHoy`, `porQueSinTurno` y `anuncioDelDia` en `lib/dominio/atencion.ts`): «Hoy hay 20 turnos» antes de abrir, «Hoy no hay turnos», «La hora de turnos ya pasó» y «Ya no hay turnos hoy» solo si se acabaron. La página del paciente dice lo mismo. (1) sí, ya estaba; la especificación §6 ya lo dice. (2) apagado y sin otro sale «Jefatura del servicio» y el porqué va junto al QR.
+- **Falta:** probar en el navegador, las capturas y su página, contestar al PM, build, unitarias, guardados y repetir 1486 y 1487 (tardaron por la carga).
+
+**Pedido de Base (17:00), llega por mensaje y el detalle no va en GitHub:** agregar una llave de servicio en una tabla de Administrativo. Va con la siguiente migración o en un PR propio; pedir número al PM y avisar a Base con el sha.
+
+**Aquí sí corre Docker, y con eso las pruebas de navegador de verdad:**
+1. `dockerd > $SP/dockerd.log 2>&1 &`
+2. En un worktree con la rama (`$SP/wt-e2e`, con `cp -al` de `node_modules`): `SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io npm run supabase:local` (el registro de fábrica rechaza por límite).
+3. `npm run build` y `npx playwright test e2e/<prueba> --trace off`. Al cambiar de rama: `npm run supabase:local -- reiniciar` y otra vez el build.
+4. También sirve para los tipos: `scripts/supabase-local.sh tipos-verificar`.
 
 **Aviso de privacidad:** hecho dentro del 368 con el texto que aprobó Ángel (`AVISO_DE_PRIVACIDAD`, no se cambia ni se le agrega). Ya lo vio Acceso.
 
 **118** (`docs/especificacion/atencion-a-pacientes.md`), en orden y cada PR sobre la rama del anterior:
 - Las decisiones de Ángel que faltaban para el 368, el 373 y las partes 6 y 7 ya llegaron (PM, 14:41, por mensaje; no se detallan aquí).
-- **368** (4), migración **1455**: `af30c4d10` en `wt-a4` y `claude/atencion-revision-4`, con los cambios de Ángel (16:11). Capturas ya mandadas al PM. **No se une sin el sí de Ángel.** Con su sí: base `develop`, traer `develop`, descripción al día y subir una vez a `claude/atencion-4-quejas`.
+- **368** (4), migración **1455**: **Ángel ya lo aprobó** («Aprobar quejas», 16:57). `8805a2cfe` en `wt-a4` y `claude/atencion-revision-4`, con `develop` hasta el 363. Entra en su turno, antes del 373. Acceso está revisando `af30c4d10`. Pasan 1455, 999, 690, 1300, 1409, 1420, 1432, 1436, 1437, 1439, 1440, 1486, 1487, guardados, vaciar, tipos, `verificar` y build. **Falta:** su prueba de navegador, `Queja: solo con el QR de hoy…`, pasa hasta la línea 295 de `e2e/atencion-paciente.spec.ts`: espera `quejas en 2026` y la pantalla ya no lo dice así; ver `ParteQuejas.tsx`, corregir la prueba y seguir. Las otras tres (turnos, entrada, Incapacidad) pasan. Al subir: base `develop`, descripción al día y una sola vez a `claude/atencion-4-quejas`.
   - La queja no crea caso; solo su turno lo crea. El servidor pasa a la base de qué día es el QR (`p_dia`) y la base lo compara con el día del hospital. «Una al día» es por afiliación y CURP, y cuenta la descartada. `app.fn_descartar_queja` descarta y deshace.
   - Trampa de la prueba: en un mismo `assert`, una consulta no ve lo que acaba de guardar una función; van separados.
 - **373** (5), **1456**: `029500692` en `wt-a5` y `claude/atencion-revision`, con la 368 nueva. La pasó Acceso. Sube después del 368.
@@ -85,7 +97,7 @@ RELEVO 27-dic-2026 (cuadragésima parte, 17:05 UTC). Este estado se sube a `clau
 - De sala de la colegiada: lo hace Quirófano (`colegiada` en `app.cola_suspendidas`, la cola de la mesa y `programar` en `/quirofano/colegiada`). Cuando entre, usar `colegiada === true` → `/quirofano/colegiada?programar=<cirugía>`; antes no.
 - Pasan 1620 a 1625, 690, 999, 1486, 1487, guardados, unitarias, lint, tipos, capas y build; visto en 1280, 820 y 390. La prueba del navegador se amplió y falta verla correr.
 
-**Parte 7 («Mi paciente está en piso»), 1458:** `5a89d5a73` en `wt-a7` y `claude/atencion-revision-7`, sobre la 6 nueva. La pasaron Acceso y Piso. Pasan 1458, 1457, 1456, 1455, 999, 690, 1300, 1432, 1439 y 1440; corren unitarias, guardados, 1486 y 1487; falta el build.
+**Parte 7 («Mi paciente está en piso»), 1458:** `5a89d5a73` en `wt-a7` y `claude/atencion-revision-7`, sobre la 6 nueva. La pasaron Acceso y Piso. Pasan 1458, 1457, 1456, 1455, 999, 690, 1300, 1432, 1439 y 1440; también unitarias (5,106), guardados, 1486 y build.
 - Menor de Acceso, que no detiene: lo último enseñado (`atencion_piso_dicho`) se queda si el familiar no vuelve a abrir la página después del alta; la tarea diaria puede quitarlo.
 - 1458: `app.atencion_en_piso` lee las reglas de Piso (`protocolo_juicio`, `protocolo_propuesto_de`, `material_destino`, `material_estado_de`), nunca una copia. Lo decidido por el PM está en la especificación §3.3.
 - Regla del PM: «ya está» solo con un resultado o una valoración de verdad; lo de «No aplica» o por excepción del jefe no sale en ninguna lista.
@@ -93,8 +105,8 @@ RELEVO 27-dic-2026 (cuadragésima parte, 17:05 UTC). Este estado se sube a `clau
 - «Mi fecha de cirugía», si está internado, usa la misma lista y la misma cirugía.
 - Falta ver correr su prueba de navegador.
 
-**Parte 8 (anuncios de la tele): PR 384** (`claude/atencion-8-anuncios`, `wt-a8`), base `develop`, hoy 1455 (será 1448), en verde y avisado al PM; espera que lo unan. La pasó Acceso. No depende de las partes 4 a 7.
-- 1455: tabla `atencion_anuncios`, `configuracion_servicio.anuncio_del_dia`, almacén privado `anuncios`, `app.fn_anuncio` y `app.fn_anuncio_del_dia`. Lo que dice (dibujo, letras e imagen) choca junto; si sale y si se borró, cada uno por su lado. Hasta 20 por servicio.
+**Parte 8 (anuncios de la tele): PR 384** (`claude/atencion-8-anuncios`), migración **1448**; ver arriba el pedido del PM. No depende de las partes 4 a 7.
+- 1448: tabla `atencion_anuncios`, `configuracion_servicio.anuncio_del_dia`, almacén privado `anuncios`, `app.fn_anuncio` y `app.fn_anuncio_del_dia`. Lo que dice (dibujo, letras e imagen) choca junto; si sale y si se borró, cada uno por su lado. Hasta 20 por servicio.
 - La imagen se sube por `api/atencion/anuncio` y se vuelve a hacer en JPG (`lib/servidor/anuncios.ts`); la sube solo el servidor (`privilegiado/imagen-de-anuncio.ts`), que de paso borra las que nadie usa, con un día de margen. El jefe solo lee la de un anuncio vigente; la tele la pide en `api/atencion/tele/imagen` con su token en el cuerpo. La ruta viene en `tele_de_turnos`, pero no sale del servidor.
 - Un PNG se manda sin comprimir: el lienzo del navegador deja negro lo transparente.
 - El aviso «Por hoy ya no hay turnos» va al lado del QR y no encima: encima tapaba a quien sigue.
