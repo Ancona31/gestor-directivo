@@ -83,11 +83,12 @@ function sanar(leida: string) {
   }, 0);
 }
 
-/** Empieza una navegación (no «atrás») a `url`: esa página se leerá con su dirección. */
-export function olvidarPropia(url: string) {
+/** Empieza una navegación (no «atrás») a `url`: esa página se leerá con su dirección. `reemplaza`: sin parada nueva. */
+export function olvidarPropia(url: string, reemplaza = false) {
   leidaCon.delete(normal(url));
-  // Releer la misma (al volver con «atrás») no es ir a otra.
-  if (normal(url) !== enLaBarra()) sinAtender = new URL(url, window.location.href).searchParams;
+  // Releer la misma (al volver con «atrás») no es ir a otra; tocar su enlace, sí.
+  if (!reemplaza || normal(url) !== enLaBarra())
+    sinAtender = new URL(url, window.location.href).searchParams;
   sanando = null;
   volviendo = false;
   if (puesta?.deNext === normal(url)) fijar(null);
