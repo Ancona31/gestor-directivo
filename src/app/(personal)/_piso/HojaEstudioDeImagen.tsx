@@ -216,8 +216,10 @@ export function HojaEstudioDeImagen({
           <>
             {yaTiene ? <YaTieneFoto cuantas={yaTiene} /> : null}
             <p className="text-pie text-texto-secundario">
-              Una sola proyección es válida; la otra se puede agregar después sin que quede
-              pendiente.{salidas?.p.exigeFoto && !yaTiene ? ` ${PIDE_FOTO}` : ""}
+              {tipoPedido(destino?.nombre) === "rx"
+                ? "Una sola proyección es válida; la otra se puede agregar después sin que quede pendiente."
+                : ""}
+              {salidas?.p.exigeFoto && !yaTiene ? ` ${PIDE_FOTO}` : ""}
             </p>
             {destino ? (
               <RanurasDeEstudio
