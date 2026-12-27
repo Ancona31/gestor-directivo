@@ -69,12 +69,12 @@ begin
             from public.atencion_quejas), 'cada servicio cuenta las suyas';
   assert (select count(*) = 2 and bool_and(queja_id is not null and turno_id is null) from public.atencion_casos where motivo = 'conflicto' and servicio_id = pg_temp.id_de('a'));
 
-  -- Otra más: queda la nueva en su caso, y las dos en la cuenta.
+  -- Otra más: cada una con su caso, y las dos en la cuenta.
   r := app.atencion_queja(k, m, d, 'Tampoco hoy');
   assert r ->> 'estado' = 'listo', r::text;
   q := (r ->> 'id')::uuid;
   assert (select count(*) from public.atencion_quejas where persona_id = m) = 2;
-  assert (select count(*) = 1 and min(texto) = 'Tampoco hoy' from public.atencion_casos where persona_id = m);
+  assert (select array_agg(c.texto order by c.texto) = '{No me recibió,Tampoco hoy}' and count(distinct c.queja_id) = 2 from public.atencion_casos c where persona_id = m);
 
   -- Lo que lee el paciente.
   r := app.atencion_inicio(k, m);
@@ -109,7 +109,7 @@ begin
   r := app.atencion_su_queja(k, m, q);
   assert r -> 'cambio' = 'true' and r -> 'version_clave' = '1', r::text;
   r := app.atencion_documento(x, '10.0.0.1');
-  assert (select array_agg(y order by y) from jsonb_object_keys(r -> 'documento') y) = '{a,agregado,anio,clave,de,detalle,empresa,fecha,medico,nss,numero,paciente,tipo,vence}', r::text;
+  assert (select array_agg(y order by y) from jsonb_object_keys(r -> 'documento') y) = '{a,agregado,anio,de,detalle,empresa,fecha,medico,nss,numero,paciente,tipo,vence}', r::text;
   assert r -> 'documento' ->> 'tipo' = 'cambio' and r -> 'documento' ->> 'detalle' = 'Quiero otra opinión' and r -> 'documento' ->> 'numero' = '3'
      and r::text not like '%Tampoco hoy%', 'la solicitud no enseña la queja: ' || r;
   assert app.atencion_documento(sha256('otra'), '10.0.0.1') = '{"estado": "no_disponible"}';
@@ -118,7 +118,10 @@ begin
   assert pg_temp.error_de(format('select app.atencion_turno_queja(%L, %L, %L)', k, h, q)) = '22023', 'por la queja de otro, no';
   assert app.atencion_turno_queja(k, m, q) ->> 'turno' = '1' and app.atencion_turno_queja(k, m, q) ->> 'turno' = '1';
   assert app.atencion_turno_queja(k, h, (select id from public.atencion_quejas where persona_id = h)) = '{"estado": "listo", "turno": null}';
-  assert (select count(*) = 1 and bool_and(turno_id is not null) from public.atencion_casos where persona_id = m);
+  assert (select array_agg(c.queja_id) = array[q] from public.atencion_casos c where persona_id = m and turno_id is not null);
+  -- Otra queja con ese turno: es el mismo, y queda sin él en la lista del jefe.
+  assert app.atencion_turno_queja(k, m, (select id from public.atencion_quejas where persona_id = m and id <> q)) ->> 'turno' = '1';
+  assert (select count(*) = 2 and array_agg(c.queja_id) filter (where c.turno_id is not null) = array[q] from public.atencion_casos c where persona_id = m);
 
   -- El folio empieza cada año.
   update public.atencion_quejas set anio = anio + 1 where servicio_id = pg_temp.id_de('b');
@@ -135,7 +138,7 @@ declare
   c jsonb := r -> 'turnos' -> 0 -> 'caso';
 begin
   assert c ->> 'motivo' = 'conflicto' and c -> 'queja' ->> 'medico' is not null and c -> 'queja' -> 'cambio' = 'true' and c -> 'queja' ->> 'version_clave' = '1', c::text;
-  assert jsonb_array_length(r -> 'casa') = 1 and r -> 'casa' -> 0 -> 'queja' -> 'cambio' = 'false';
+  assert jsonb_array_length(r -> 'casa') = 2 and r -> 'casa' -> 0 -> 'queja' -> 'cambio' = 'false' and r -> 'casa' -> 1 -> 'queja' -> 'cambio' = 'false';
   assert r -> 'quejas' ->> 'total' = '3' and jsonb_array_length(r -> 'quejas' -> 'mes') = 3 and r -> 'quejas' -> 'mes' -> 0 ->> 'motivo' = 'Quiero otra opinión', r::text;
   assert (select count(*) from public.atencion_quejas) = 3;
   assert pg_temp.error_de('insert into public.atencion_quejas default values') = '42501';
@@ -189,6 +192,8 @@ declare
   m uuid := (select id from visto where que = 'maria');
   q uuid := (select id from public.atencion_quejas where persona_id = m order by numero desc limit 1);
   v_turno text := app.atencion_turno_incapacidad(k, m, 'pago') ->> 'turno';
+  v1 uuid;
+  v2 uuid;
   r jsonb;
 begin
   assert v_turno is not null and app.atencion_turno_queja(k, m, q) ->> 'turno' = v_turno and app.atencion_turno_queja(k, m, q) ->> 'turno' = v_turno;
@@ -201,5 +206,21 @@ begin
   update public.atencion_casos set respuesta = 'Ya hablé con él', respondido_en = now(), respondido_por = (select id from public.personal where servicio_id = pg_temp.id_de('a') limit 1)
    where persona_id = m and motivo = 'conflicto';
   assert app.atencion_inicio(k, m) -> 'respuesta' = 'null' and app.atencion_su_queja(k, m, q) -> 'respuesta' ->> 'texto' = 'Ya hablé con él';
+  -- Con dos, cada folio enseña solo lo suyo, se contesten en el orden que sea; y con la primera contestada, se puede volver a pedir turno por ella.
+  v1 := (app.atencion_queja(k, m, pg_temp.medico('a'), 'La primera') ->> 'id')::uuid;
+  v2 := (app.atencion_queja(k, m, pg_temp.medico('a'), 'La segunda') ->> 'id')::uuid;
+  update public.atencion_casos set respuesta = 'A la segunda', respondido_en = now(), respondido_por = (select id from public.personal where servicio_id = pg_temp.id_de('a') limit 1)
+   where queja_id = v2;
+  assert app.atencion_su_queja(k, m, v1) -> 'respuesta' = 'null' and app.atencion_su_queja(k, m, v2) -> 'respuesta' ->> 'texto' = 'A la segunda'
+     and app.atencion_su_queja(k, m, q) -> 'respuesta' ->> 'texto' = 'Ya hablé con él', 'la de otra queja, no';
+  update public.atencion_casos set respuesta = 'A la primera', respondido_en = now() + interval '1 day', respondido_por = (select id from public.personal where servicio_id = pg_temp.id_de('a') limit 1)
+   where queja_id = v1;
+  assert app.atencion_su_queja(k, m, v1) -> 'respuesta' ->> 'texto' = 'A la primera' and app.atencion_su_queja(k, m, v2) -> 'respuesta' ->> 'texto' = 'A la segunda';
+  assert app.atencion_turno_queja(k, m, v1) ->> 'turno' = v_turno and app.atencion_su_queja(k, m, v1) -> 'respuesta' ->> 'texto' = 'A la primera';
+  -- De lo demás sigue uno abierto por motivo, y los intentos no guardan de quién son.
+  assert app.atencion_turno_incapacidad(k, m, 'st2') ->> 'turno' = v_turno and app.atencion_escribir(k, m, 'otro', 'Una duda', false) ->> 'estado' = 'listo'
+     and app.atencion_escribir(k, m, 'otro', 'Otra duda', false) ->> 'estado' = 'listo';
+  assert (select count(*) filter (where motivo = 'otro') = 1 and count(*) filter (where motivo = 'incapacidad') = 1 from public.atencion_casos where persona_id = m);
+  assert not exists (select from privado.limites_intentos where clave like 'atencion:%' and clave !~ '^atencion:[0-9a-f]{64}$');
 end $$;
 rollback;

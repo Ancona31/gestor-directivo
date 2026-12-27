@@ -39,6 +39,13 @@ async function entrarPaciente(page: Page, ruta: string, nombre: string) {
   await page.getByLabel("Nombre completo").fill(nombre);
   await page.getByLabel("Número de afiliación").fill("0000 00 0014");
   await page.getByLabel("CURP").fill(CURP);
+  // Se abre ahí mismo y se cierra, sin perder lo escrito ni estorbar para entrar.
+  const aviso = page.getByText("Dar sus datos es voluntario.");
+  await expect(aviso).toBeHidden();
+  await page.getByText("Aviso de privacidad", { exact: true }).click();
+  await expect(aviso).toBeVisible();
+  await page.getByText("Aviso de privacidad", { exact: true }).click();
+  await expect(aviso).toBeHidden();
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "¿Qué necesita?" })).toBeVisible();
 }
@@ -264,7 +271,9 @@ test("Queja: queda con folio, pide otro médico y solo la ve el jefe", async ({ 
   await tel.getByRole("button", { name: "Hacer mi solicitud" }).click();
   const hoja = tel.getByRole("article", { name: "Solicitud de cambio de médico tratante" });
   await expect(hoja).toContainText("Quiero otra opinión");
-  await expect(hoja).toContainText(folio);
+  // La hoja pasa por otras manos: su folio va sin lo último.
+  await expect(hoja).toContainText(folio.slice(0, -5));
+  await expect(hoja).not.toContainText(folio);
   await expect(hoja).not.toContainText("No me explicó");
   await tel.getByRole("button", { name: "Terminar" }).click();
 
