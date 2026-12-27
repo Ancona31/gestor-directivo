@@ -14,7 +14,7 @@ import {
 } from "./atencion-incapacidad";
 import type { DatosDelServicio } from "./configuracion";
 import type { Visto } from "./guardado";
-import { sumarDias } from "./guardias";
+import { diasEntre, sumarDias } from "./guardias";
 import { MESES } from "./historial-censos";
 import { DIAS_SEMANA } from "./plantilla";
 import { errorConfigTurnos, leerConfigTurnos, type ConfigTurnos } from "./turnos";
@@ -41,6 +41,7 @@ export const aQueViene = (motivo: MotivoTurno, caso: Caso | null) =>
 
 /** Los filtros de la lista del jefe, en su orden. Cada motivo cae en uno. */
 export const FILTROS = [
+  { valor: "fecha_cirugia", etiqueta: "Buscan fecha" },
   { valor: "incapacidad", etiqueta: "Incapacidad" },
   { valor: "conflicto", etiqueta: "Quejas" },
   { valor: "otro", etiqueta: "Otros" },
@@ -49,6 +50,19 @@ export const FILTROS = [
 export type Filtro = "todos" | (typeof FILTROS)[number]["valor"];
 export const filtroDe = (motivo: MotivoTurno): Filtro =>
   FILTROS.find((f) => f.valor === motivo)?.valor ?? "otro";
+
+/** Lo que puede faltarle para operarse, como lo leen el paciente y el jefe. */
+export const FALTAS = {
+  lab: "Estudios de laboratorio",
+  rx: "Radiografías",
+  val: "Valoración antes de la cirugía",
+  mat: "Material para la cirugía",
+} as const;
+export type Falta = keyof typeof FALTAS;
+export const leerFaltas = (x: unknown): Falta[] =>
+  (Object.keys(FALTAS) as Falta[]).filter((f) => Array.isArray(x) && x.includes(f));
+/** `pasada`: su día ya pasó y Quirófano todavía no la cierra ni la mueve. */
+export type EstadoDeCirugia = "con_fecha" | "pasada" | "suspendida" | "espera";
 
 /** Los que elige el jefe al agregar un turno. */
 export const MOTIVOS_AL_AGREGAR = ["otro", "incapacidad", "piso"] as const;
@@ -104,7 +118,23 @@ export interface Caso {
   telefono: string | null;
   /** El de antes, si lo cambió. */
   telefonoAntes: string | null;
+  /** Uno distinto, que dejaron desde otro aparato con esos mismos datos. */
+  telefonoOtro: string | null;
   correo: string | null;
+  /** La que está por operarse; null, no se sabe de ninguna. */
+  cirugia: {
+    /** Con lo que se programa en Quirófano: la cirugía o, internado sin ella, la estancia; null, ya está puesta. */
+    id: string | null;
+    estado: EstadoDeCirugia;
+    /** Cuándo, si ya tiene fecha. */
+    inicio: string | null;
+    faltan: Falta[];
+    /** Los días que lleva esperando. */
+    dias: number;
+    medico: string | null;
+  } | null;
+  /** Cuántas veces la pidió, si busca su fecha. */
+  veces: number;
   /** Sus visitas anteriores, primero la última. `acuerdo` null: habló con el jefe y no quedó nada escrito. */
   antes: { en: string; motivo: MotivoTurno; acuerdo: string | null }[];
 }
@@ -248,7 +278,8 @@ export function porMedico(quejas: Queja[]): { id: string; medico: string; cuanta
   );
 }
 
-function leerCaso(c: Objeto, direccion: DireccionDeHoja): Caso {
+function leerCaso(c: Objeto, hoy: string, direccion: DireccionDeHoja): Caso {
+  const [cx] = lista([c.cirugia].filter(Boolean));
   const [q] = lista([c.queja].filter(Boolean));
   return {
     id: String(c.id),
@@ -270,7 +301,19 @@ function leerCaso(c: Objeto, direccion: DireccionDeHoja): Caso {
     afiliacion: afiliacionLegible(String(c.nss), c.agregado),
     telefono: siHay(c.telefono),
     telefonoAntes: siHay(c.telefono_antes),
+    telefonoOtro: siHay(c.telefono_otro),
     correo: siHay(c.correo),
+    cirugia: cx
+      ? {
+          id: siHay(cx.id),
+          estado: cx.estado as EstadoDeCirugia,
+          inicio: siHay(cx.inicio),
+          faltan: leerFaltas(cx.faltan),
+          dias: Math.max(0, diasEntre(String(cx.desde), hoy)),
+          medico: siHay(cx.medico),
+        }
+      : null,
+    veces: Number(c.veces) || 1,
     antes: lista(c.antes).map((a) => ({
       en: String(a.en),
       motivo: a.motivo as MotivoTurno,
@@ -289,6 +332,7 @@ const leerAnuncio = (a: Objeto): Anuncio => ({
 /** Lo que contesta app.atencion_del_dia. */
 export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => null): Atencion {
   const o = objeto(datos);
+  const hoy = String(o.hoy);
   return {
     ...leerTurnosDeHoy(o),
     dias: objeto(o.dias) as Record<string, number>,
@@ -301,9 +345,9 @@ export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => 
       fueraDeCupo: t.fuera_de_cupo === true,
       tomado: String(t.tomado_en),
       llamado: siHay(t.llamado_en),
-      caso: t.caso ? leerCaso(objeto(t.caso), direccion) : null,
+      caso: t.caso ? leerCaso(objeto(t.caso), hoy, direccion) : null,
     })),
-    casa: lista(o.casa).map((c) => leerCaso(c, direccion)),
+    casa: lista(o.casa).map((c) => leerCaso(c, hoy, direccion)),
     respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
     textos: leerTextosGuardados(o.textos),
     delDiaSale: o.anuncio_del_dia !== false,
@@ -368,6 +412,22 @@ const diaDeLaSemana = (fecha: string) => new Date(`${fecha}T00:00:00Z`).getUTCDa
 
 /** «las 8:00», «la 1:00». */
 const aLas = (hora: string) => `${hora.startsWith("01") ? "la" : "las"} ${horaCorta(hora)}`;
+
+/** «Martes 12 de enero». */
+export const diaCompleto = (fecha: string) =>
+  `${DIAS_SEMANA[diaDeLaSemana(fecha) - 1].nombre} ${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}`;
+
+/** «180 días · está listo · la pidió 2 veces». */
+export const esperaDe = ({ cirugia: x, veces }: Caso) =>
+  [
+    x && enDias(x.dias),
+    x && (x.faltan.length ? "le falta algo" : "está listo"),
+    `la pidió ${enVeces(veces)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+export const enDias = (n: number) => (n === 1 ? "1 día" : `${n} días`);
+export const enVeces = (n: number) => (n === 1 ? "1 vez" : `${n} veces`);
 
 /** «Regrese mañana desde las 8:00.»; si mañana no se atiende, el día que sigue. */
 export function mensajeDeFabrica({ config, hoy, cerrados }: TurnosDeHoy): string {
