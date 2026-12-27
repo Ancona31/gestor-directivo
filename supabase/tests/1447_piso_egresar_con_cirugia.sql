@@ -1,4 +1,4 @@
--- 1446 · Egresar a quien tiene cirugía programada, con las funciones que llama la pantalla de Piso. Dos hospitales (A: Ana, jefa, y
+-- 1447 · Egresar a quien tiene cirugía programada, con las funciones que llama la pantalla de Piso. Dos hospitales (A: Ana, jefa, y
 -- Beto, suplente; B: Carla, la vecina). Todo ficticio.
 --  1. Permisos y lectura. 2. La prueba clave: egresar, programar a otra en ese lugar y deshacer. 3. Cada motivo, y qué egreso es.
 --  4. Lo que no se guarda: sin motivo, cambió mientras tanto, por cerrar. Todo o nada. 5. En ambulancia. 6. Repetido.

@@ -432,6 +432,7 @@ async function pantallaDelEmbudo(
             noSePudo: d?.hijo ? { que: textoEsperaHilo(d.hijo), nota: d.hijo.nota } : null,
             noCandidato: d?.sobre === "no_candidato" ? { quien: d.quien, motivo: d.motivo } : null,
           }}
+          decisionId={modo === "decidir" || modo === "no_se_pudo" ? (d?.decisionId ?? null) : null}
           motivoPrevio={modo === "no_apto" ? valoracion.motivo : null}
         />
       );
@@ -532,7 +533,7 @@ async function pantallaDelEmbudo(
         camaActual: f.cama,
         yaSeFue,
       };
-      // Con cirugía programada, la alerta dice el día y pide el motivo (1446); sin ella, nada cambia.
+      // Con cirugía programada, la alerta dice el día y pide el motivo (1447); sin ella, nada cambia.
       return cirugias.length ? (
         <EgresoConCirugia p={p} contexto={contexto} cirugias={cirugias} />
       ) : (

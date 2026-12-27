@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Egresar a quien tiene cirugía programada (1446, maqueta aprobada docs/maquetas/egresar-con-cirugia): la alerta dice el día y pide
+ * Egresar a quien tiene cirugía programada (1447, maqueta aprobada docs/maquetas/egresar-con-cirugia): la alerta dice el día y pide
  * el motivo; con él, la hoja «Egreso» dice qué se cancela y se confirma. Lo que falte (unidad, servicio, pendientes) se pregunta en
  * medio, en el embudo de siempre. Cancelar no cambia nada: la base quita la cirugía en el mismo guardado del egreso, y no antes.
  */
@@ -42,6 +42,7 @@ import {
 import { fechaLarga } from "@/lib/dominio/quirofano/dia";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { noSabemos } from "@/lib/navegacion/acciones";
+import type { LoVistoDelEmbudo } from "@/lib/dominio/censo/lo-visto";
 import { YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
 import {
   aGuardado,
@@ -67,6 +68,7 @@ import {
   textoHoraEgreso,
   textoRespuesta,
   type ContextoEgreso,
+  type OpcionPaso,
   type Respuestas,
 } from "./flujo-salidas";
 
@@ -119,9 +121,15 @@ export function EgresoConCirugia({
     <ConHecho
       estanciaId={p.estanciaId}
       render={(listo, salir) => {
-        const alGuardar = async (a: Respuestas): Promise<ResultadoGuardado> => {
+        const alGuardar = async (
+          a: Respuestas,
+          _: OpcionPaso | null,
+          loVisto: LoVistoDelEmbudo | null,
+        ): Promise<ResultadoGuardado> => {
           const plan = planConCirugia(a, ctx, cirugias);
-          const r = await egresarAccion(p.estanciaId, plan, clave.current).catch(noSabemos);
+          const r = await egresarAccion(p.estanciaId, plan, clave.current, loVisto).catch(
+            noSabemos,
+          );
           if (!r.ok) {
             // Lo que cambió (su cirugía, un pendiente, un prioritario) se vuelve a leer para enseñarlo.
             if (r.codigo === "regla" && !r.error.startsWith(YA_ESTABA_EGRESADO)) router.refresh();

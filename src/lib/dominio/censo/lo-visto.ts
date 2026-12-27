@@ -6,6 +6,7 @@ import type { Choque, Visto } from "@/lib/dominio/guardado";
 import { ETIQUETA_ESTADO } from "./etiquetas";
 import { textoEsperaCama } from "./espera";
 import type { LugarEspera } from "./espera";
+import type { DecisionTomada } from "./hilo";
 import type { EstadoEstancia, ValorActualizacion } from "./tipos";
 
 /** La cama es un solo dato: cuál, y si es de otro servicio. */
@@ -131,7 +132,48 @@ export interface Vigente {
   hoy: { id: string; valor: ValorActualizacion | null; texto: string | null } | null;
   /** Lo último que contestaron de la valoración que se está contestando. */
   valoracion: { id: string; quien: string; respuesta: string; motivo: string | null } | null;
+  /** Lo que se decide de sus valoraciones, la última decidida al final. Solo se lee al contestar una. */
+  decisiones: readonly DecisionVista[] | null;
 }
+export interface DecisionVista {
+  id: string;
+  tipo: "vpo" | "vpa";
+  /** null: sin decidir. «jefe»: se le pasó a la jefatura. */
+  decision: DecisionTomada | "jefe" | null;
+}
+
+/** De eso, lo que enseña un embudo: va con su guardado, y la base no guarda si otra persona cambió algo (1446). */
+export type LoVistoDelEmbudo = Visto<Partial<Vigente>>;
+
+/** Los nombres que puede traer: los de `Vigente` que la base compara. */
+const COMPARA: readonly (keyof Vigente)[] = ["cama", "estado", "pendientes", "hoy", "valoracion"];
+const soloId = (x: unknown): { id: string } | null => {
+  const id = texto(objeto(x).id);
+  return id ? { id } : null;
+};
+
+/**
+ * Lo que llega del navegador, con la forma que conoce la base; undefined si no viene nada (una versión anterior): se guarda sin
+ * comparar. De la actualización y de la respuesta basta cuál es.
+ */
+export function vistoDelEmbudoValido(x: unknown): Record<string, unknown> | undefined {
+  const o = objeto(x);
+  const v: Record<string, unknown> = {};
+  for (const d of COMPARA) {
+    if (o[d] === undefined) continue;
+    if (d === "cama") Object.assign(v, camaVistaValida(o));
+    else if (d === "estado") Object.assign(v, estadoVistoValido(o));
+    else if (d === "pendientes") {
+      if (Array.isArray(o[d])) v[d] = o[d].filter((p) => typeof p === "string");
+    } else v[d] = soloId(o[d]);
+  }
+  return Object.keys(v).length ? v : undefined;
+}
+
+/** ¿No se guardó porque cambió algo de lo que enseña el embudo? El motivo corregido y el egreso se dicen aparte. */
+export const cambioLoVisto = (c: Choque | null | undefined): boolean =>
+  c?.tipo === "cambio" &&
+  c.datos.some((d) => ([...COMPARA, "decisiones"] as readonly string[]).includes(d.dato));
 
 /** Lo que se guardó con el borrador; null si no trae todo (uno de antes). */
 export function vigenteValido(x: unknown): Vigente | null {
@@ -148,5 +190,6 @@ export function vigenteValido(x: unknown): Vigente | null {
     pendientes: o.pendientes.filter((p) => typeof p === "string"),
     hoy: o.hoy as Vigente["hoy"],
     valoracion: o.valoracion as Vigente["valoracion"],
+    decisiones: (o.decisiones ?? null) as Vigente["decisiones"],
   };
 }

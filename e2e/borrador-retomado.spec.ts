@@ -406,3 +406,115 @@ test("egreso: «Ya no aplican» no se lleva un pendiente que otra persona agreg�
   await toca(page, "Ya no aplican");
   await expect.poll(() => estancia(d.id, "egreso_tipo"), T).toBe("alta");
 });
+
+/** VPO con dos estudios que no se pudieron: se decide uno a la vez. */
+async function dosQueNoSePudieron() {
+  const d = await armar({ protocolo: true });
+  const vpo = abierto(d.id, "vpo");
+  await d.otra("fn_pendiente_solicitar", { p_pendiente: vpo });
+  await d.otra("fn_valoracion_no_apta", {
+    p_pendiente: vpo,
+    p_motivo: "Cardiopatía por estudiar",
+    p_siguiente: "revalora",
+    p_pedidos: [
+      { que: "estudio", estudio: "eco" },
+      { que: "estudio", estudio: "especial", texto: "Gammagrama", formato: "referencia" },
+    ],
+  });
+  const hijo = (n: number) =>
+    psql(
+      `select hijo_id from public.valoracion_pedidos where estancia_id = '${d.id}' order by hijo_id limit 1 offset ${n}`,
+    );
+  for (const n of [0, 1])
+    await d.otra("fn_decidir_pendiente", {
+      p_pendiente: hijo(n),
+      p_decision: "no_aplica",
+      p_nota: "No se pudo hacer",
+    });
+  return {
+    d,
+    ruta: `/censo/${d.id}/valoracion?pendiente=${vpo}&modo=no_se_pudo`,
+    /** Desde otro equipo, el primero ya se decide. */
+    decidir: () =>
+      d.otra("fn_decidir_no_se_pudo", { p_pendiente: vpo, p_decision: "revalorar_asi" }),
+    otrasUnidades: () =>
+      psql(
+        `select count(*) from public.pendientes where estancia_id = '${d.id}' and tipo = 'otra_unidad'`,
+      ),
+    decididas: () =>
+      psql(
+        `select coalesce(string_agg(coalesce(decision, '-'), ',' order by orden), '') from public.valoracion_decisiones where estancia_id = '${d.id}'`,
+      ),
+  };
+}
+
+for (const recarga of [true, false])
+  test(`lo contestado para un estudio que no se pudo nunca pasa al siguiente (${recarga ? "retomado" : "con la pantalla abierta"})`, async ({
+    page,
+  }) => {
+    const x = await dosQueNoSePudieron();
+    await entrarComoResidente(page, x.d.s);
+    await page.goto(x.ruta);
+    await esperarHidratacion(pantalla(page).getByRole("button").first());
+    const primera = await pregunta(page).innerText();
+    expect(primera).toMatch(/^No se pudo: /);
+    await toca(page, /^Pedirlo de otra forma/);
+    await expect(pregunta(page)).toHaveText("Revisa y confirma");
+    await page.waitForTimeout(500);
+    await x.decidir();
+    if (recarga) await page.reload();
+    else await page.locator("#f-confirm").click();
+    // Se dice, y se pregunta por el que sigue, sin contestar.
+    await expect(pregunta(page)).toHaveText(/^No se pudo: /, T);
+    expect(await pregunta(page).innerText()).not.toBe(primera);
+    await expect(aviso(page, "decisiones")).toContainText("Se pide la revaloración así", T);
+    await expect(paso(page).locator("[data-era-para]")).toContainText(
+      "No se guardó lo que contestaste",
+    );
+    await expect(paso(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+    await expect(page.locator("#f-confirm").filter({ visible: true })).toHaveCount(0);
+    expect(x.otrasUnidades()).toBe("0");
+    expect(x.decididas()).toBe("revalorar_asi,-");
+    // Lo del segundo se contesta y se guarda como siempre.
+    await page.waitForTimeout(1_300);
+    await toca(page, /^Pedirlo de otra forma/);
+    await expect(pregunta(page)).toHaveText("Revisa y confirma");
+    await page.locator("#f-confirm").click();
+    await expect.poll(x.decididas, T).toBe("revalorar_asi,otra_forma");
+    expect(x.otrasUnidades()).toBe("1");
+  });
+
+test("lo contestado de una interconsulta no aparece al abrir otra del mismo paciente", async ({
+  page,
+}) => {
+  const d = await armar({ protocolo: true });
+  const vpo = abierto(d.id, "vpo");
+  await d.otra("fn_pendiente_solicitar", { p_pendiente: vpo });
+  await d.otra("fn_valoracion_no_apta", {
+    p_pendiente: vpo,
+    p_motivo: "Tos en estudio",
+    p_siguiente: "revalora",
+    p_pedidos: [
+      { que: "interconsulta", texto: "Neumología", valora: true },
+      { que: "interconsulta", texto: "Nefrología", valora: true },
+    ],
+  });
+  const de = (servicio: string) =>
+    psql(
+      `select id from public.pendientes where estancia_id = '${d.id}' and tipo = 'interconsulta' and descripcion ilike '%${servicio}%'`,
+    );
+  const [neumo, nefro] = [de("Neumología"), de("Nefrología")];
+  for (const p of [neumo, nefro]) await d.otra("fn_pendiente_solicitar", { p_pendiente: p });
+  await entrarComoResidente(page, d.s);
+  await page.goto(`/censo/${d.id}/valoracion?pendiente=${neumo}`);
+  await expect(pregunta(page)).toHaveText("¿Qué contestó Neumología?", T);
+  await esperarHidratacion(pantalla(page).getByRole("button").first());
+  await toca(page, /^Pidió algo y vuelve a valorar/);
+  await expect(pregunta(page)).not.toHaveText("¿Qué contestó Neumología?");
+  await page.waitForTimeout(500);
+  await page.goto(`/censo/${d.id}/valoracion?pendiente=${nefro}`);
+  await esperarHidratacion(pantalla(page).getByRole("button").first());
+  await page.waitForTimeout(500);
+  await expect(pregunta(page)).toHaveText("¿Qué contestó Nefrología?");
+  await expect(paso(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+});

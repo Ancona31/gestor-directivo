@@ -1,4 +1,4 @@
--- 1446 · Piso: egresar a quien tiene cirugía programada (docs/especificacion/egresar-con-cirugia.md, pedido 2026-12-26-72).
+-- 1447 · Piso: egresar a quien tiene cirugía programada (docs/especificacion/egresar-con-cirugia.md, pedido 2026-12-26-72).
 -- Ángel, 26-dic: «si un paciente programado se egresa por alguna cuestión, que se quite la cirugía».
 --
 --  · app.cirugias_para_egreso: qué cirugía tiene, para la alerta (lo mismo que app.egreso_cirugias, 1424, que es interna).
@@ -36,7 +36,7 @@ begin
   end if;
   return app.egreso_cirugias(p_estancia);
 end $$;
-comment on function app.cirugias_para_egreso(uuid) is 'Las cirugías abiertas de quien se va a egresar, para la alerta (1446)';
+comment on function app.cirugias_para_egreso(uuid) is 'Las cirugías abiertas de quien se va a egresar, para la alerta (1447)';
 revoke all on function app.cirugias_para_egreso(uuid) from public, anon, authenticated, service_role;
 grant execute on function app.cirugias_para_egreso(uuid) to authenticated;
 
@@ -94,7 +94,7 @@ begin
     from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = p_nombre;
   for i in 1 .. array_length(p_cambios, 1) loop
     if (length(d) - length(replace(d, p_cambios[i][1], ''))) / length(p_cambios[i][1]) <> 1 then
-      raise exception '1446: app.% cambió; revisa dónde entra la cirugía: %', p_nombre, p_cambios[i][1];
+      raise exception '1447: app.% cambió; revisa dónde entra la cirugía: %', p_nombre, p_cambios[i][1];
     end if;
     d := replace(d, p_cambios[i][1], p_cambios[i][2]);
   end loop;
@@ -114,11 +114,11 @@ select pg_temp.cambiar('fn_egresar_censo', array[
   [E'  v_antes public.estancia_egresos_deshechos;\n',
    E'  v_antes public.estancia_egresos_deshechos;\n  v_motivo_cirugia text;\n  v_quirofano jsonb;\n'],
   [E'  -- 0670 · El egreso cierra todo, también la VPA sin resultado',
-   E'  -- 1446 · Su cirugía programada: la que se veía, y con motivo.\n'
+   E'  -- 1447 · Su cirugía programada: la que se veía, y con motivo.\n'
    || E'  v_motivo_cirugia := app.egreso_motivo_cirugia(e, p_tipo, p_cirugia);\n\n'
    || E'  -- 0670 · El egreso cierra todo, también la VPA sin resultado'],
   [E'  return jsonb_build_object(''estancia_id'', e.id, ''egresado'', true, ''repetido'', false, ''estado'', e.estado,\n',
-   E'  -- 1446 · Y se quita, en este mismo guardado; en todo egreso, que también saca de «Suspendidas».\n'
+   E'  -- 1447 · Y se quita, en este mismo guardado; en todo egreso, que también saca de «Suspendidas».\n'
    || E'  v_quirofano := app.egreso_quitar_cirugias(e.id, v_motivo_cirugia, case when v_motivo_cirugia = ''otra'' then p_cirugia ->> ''detalle'' end);\n'
    || E'  if v_motivo_cirugia is not null then\n'
    || E'    perform app.egreso_revisar_vistas(v_quirofano -> ''quitadas'', p_cirugia);\n'
@@ -136,7 +136,7 @@ select pg_temp.cambiar('fn_deshacer_egreso', array[
   [E')\n RETURNS estancias', E')\n RETURNS jsonb'],
   [E'      return v_e;\n', E'      return jsonb_build_object(''estancia_id'', v_e.id, ''cama'', v_e.cama);\n'],
   [E'  return v_e;\nend $function$',
-   E'  -- 1446 · Al final, con el paciente ya en el censo: su cirugía, si su lugar sigue libre.\n'
+   E'  -- 1447 · Al final, con el paciente ya en el censo: su cirugía, si su lugar sigue libre.\n'
    || E'  return jsonb_build_object(''estancia_id'', v_e.id, ''cama'', v_e.cama, ''quirofano'', app.egreso_regresar_cirugias(v_e.id));\nend $function$']],
   'fn_regresar_al_censo');
 

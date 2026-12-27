@@ -21,6 +21,7 @@ import {
   esperaVistaValida,
   estadoVistoValido,
   graveVistoValido,
+  vistoDelEmbudoValido,
 } from "@/lib/dominio/censo";
 import type {
   EsperaCama,
@@ -229,6 +230,7 @@ async function aplicarOperacion(
   cirugiaId?: string,
   /** La del guardado: cada pendiente lleva la suya, para no repetirlo si se reintenta (1419). */
   clave?: string,
+  visto?: unknown,
 ) {
   switch (op.tipo) {
     case "salida":
@@ -259,6 +261,7 @@ async function aplicarOperacion(
         motivo: m,
         conserva: op.conserva !== false,
         cama: texto(op.cama, 20)?.toUpperCase(),
+        visto: vistoDelEmbudoValido(visto),
       });
     }
     case "tercer_nivel": {
@@ -336,6 +339,8 @@ export async function egresarCaso(
   /** Una por envío, la misma al reintentar (1376). */
   clave: string,
   opciones?: OpcionesSalida,
+  /** Lo que enseñaba el embudo: si otra persona lo cambió, no se guarda (1446). */
+  visto?: unknown,
 ): Promise<
   ResultadoSalida<{
     egresado: boolean;
@@ -375,6 +380,7 @@ export async function egresarCaso(
         plan.sinCirugia && esMotivoSinCirugia(plan.sinCirugia) ? plan.sinCirugia : undefined,
       cirugia: cirugiaDelPlanValida(plan.cirugia),
       clave: UUID.test(clave) ? clave : undefined,
+      visto: vistoDelEmbudoValido(visto),
     });
     return {
       egresado: r.egresado,
@@ -404,7 +410,7 @@ export interface EgresoQueSeDeshace {
 
 /**
  * «Deshacer» un egreso (1376). Contesta la cama con la que volvió (null si la suya ya la ocupa otro o no tenía) y qué pasó con la
- * cirugía que había quitado (1446).
+ * cirugía que había quitado (1447).
  */
 export async function deshacerEgresoCaso(
   cliente: ClienteSupabase,
@@ -484,6 +490,7 @@ export async function actualizarHoyCaso(
   sinCirugia: MotivoSinCirugia | null = null,
   motivo: MotivoCorregido | null = null,
   opciones?: OpcionesSalida,
+  visto?: unknown,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   if (!VALORES.includes(valor)) return falla("Elige cómo sigue.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
@@ -493,6 +500,7 @@ export async function actualizarHoyCaso(
         clave: UUID.test(clave) ? clave : undefined,
         origen: "embudo",
         motivo: motivoCorregido(motivo),
+        visto: vistoDelEmbudoValido(visto),
       }),
     );
     return { estado: r.estado, actualizacionId: r.actualizacion.id };
@@ -638,10 +646,11 @@ export async function otroServicioCaso(
   estanciaId: string,
   op: OperacionSalida,
   opciones?: OpcionesSalida,
+  visto?: unknown,
 ): Promise<ResultadoSalida<{ cambioId: string; camaLiberada: string | null }>> {
   if (op.tipo !== "otro_servicio") return falla("Falta el servicio.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    const r = await aplicarOperacion(c, estanciaId, op);
+    const r = await aplicarOperacion(c, estanciaId, op, undefined, undefined, visto);
     const cambio = r as { cambioId: string; camaLiberada: string | null };
     return { cambioId: cambio.cambioId, camaLiberada: cambio.camaLiberada };
   });

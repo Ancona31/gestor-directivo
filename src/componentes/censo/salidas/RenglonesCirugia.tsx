@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { FilaLista, Icono, Lista, clases } from "@/componentes/ui";
 import type { RenglonCirugia } from "@/lib/dominio/censo/egreso-con-cirugia";
 
-/** La cirugía, su sala y su material: lo que se cancela (en rojo), lo que se canceló o lo que regresó (1446). */
+/** La cirugía, su sala y su material: lo que se cancela (en rojo), lo que se canceló o lo que regresó (1447). */
 export function RenglonesCirugia({
   titulo,
   renglones,

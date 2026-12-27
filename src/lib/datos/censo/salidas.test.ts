@@ -7,6 +7,7 @@ import {
   cambiarCamaCaso,
   deshacerEgresoCaso,
   egresarCaso,
+  otroServicioCaso,
   guardarSalidaCaso,
   tercerNivelCaso,
   volverAEstadoCaso,
@@ -116,7 +117,7 @@ describe("egreso: se va sin operarse, clave y reintento", () => {
   });
 });
 
-describe("egreso con cirugía programada (1446)", () => {
+describe("egreso con cirugía programada (1447)", () => {
   const VISTA = {
     id: "22222222-2222-4222-8222-222222222222",
     sala: "Sala 2",
@@ -266,7 +267,7 @@ describe("«Deshacer» un egreso (1376)", () => {
     expect(r.respuesta).toEqual({ ok: true, valor: { cama: null, cirugias: [] } });
   });
 
-  it("dice qué pasó con la cirugía que el egreso había quitado (1446)", async () => {
+  it("dice qué pasó con la cirugía que el egreso había quitado (1447)", async () => {
     const cirugia = { que: "Clavo", sala: "Sala 2", fecha: "2027-01-08", hora: "08:00" };
     const f = clienteFalso({
       fn_regresar_al_censo: {
@@ -508,5 +509,59 @@ describe("estado y grave con lo que se veía (1419)", () => {
     const clave = (f.llamadas[2].args as { p_clave: string }).p_clave;
     expect(clave).toMatch(/^22222222-2222-4222-8222-2222222222/);
     expect(clave).not.toBe(CLAVE);
+  });
+});
+
+describe("egreso, otro servicio y actualizar llevan lo que se veía (1446)", () => {
+  const VISTO = {
+    cama: { cama: "S7", ajena: false },
+    estado: { estado: "en_evolucion", motivo: null },
+    pendientes: ["a"],
+  };
+  const CAMBIO = {
+    data: null,
+    error: {
+      code: "PT409",
+      message: "Alguien lo cambió",
+      hint: "dato_cambio",
+      details: JSON.stringify({ datos: [{ dato: "pendientes", ahora: "Curación" }] }),
+    },
+  };
+  const casos = {
+    fn_egresar_censo: (c: ClienteSupabase, v?: unknown) =>
+      egresarCaso(c, ESTANCIA, PLAN, CLAVE, undefined, v),
+    fn_egresar_cambio_servicio: (c: ClienteSupabase, v?: unknown) =>
+      egresarCaso(
+        c,
+        ESTANCIA,
+        { tipo: "cambio_servicio", destino: "Medicina interna" },
+        CLAVE,
+        undefined,
+        v,
+      ),
+    fn_pasa_a_otro_servicio: (c: ClienteSupabase, v?: unknown) =>
+      otroServicioCaso(
+        c,
+        ESTANCIA,
+        { tipo: "otro_servicio", servicio: "Medicina interna", motivo: "Neumonía", conserva: true },
+        undefined,
+        v,
+      ),
+    fn_actualizacion_diaria: (c: ClienteSupabase, v?: unknown) =>
+      actualizarHoyCaso(c, ESTANCIA, "sigue_igual", "", CLAVE, null, null, undefined, v),
+  };
+  it.each(Object.entries(casos))("%s", async (nombre, guardar) => {
+    const f = clienteFalso({ [nombre]: CAMBIO });
+    const r = await guardar(f.cliente, VISTO);
+    expect(f.llamadas).toHaveLength(1);
+    expect(f.llamadas[0]).toMatchObject({ nombre, args: { p_visto: VISTO } });
+    expect(r).toMatchObject({
+      refrescar: true,
+      respuesta: { ok: false, codigo: "regla", choque: { datos: [{ dato: "pendientes" }] } },
+    });
+    // Una versión anterior no lo manda: ni la llave va.
+    const vieja = clienteFalso({ [nombre]: CAMBIO });
+    await guardar(vieja.cliente);
+    expect(vieja.llamadas[0].args).not.toHaveProperty("p_visto");
   });
 });

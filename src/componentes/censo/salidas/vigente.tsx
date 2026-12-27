@@ -12,13 +12,16 @@ import {
   ETIQUETA_VALOR_ACTUALIZACION,
   escribirDatoDeCama,
   vigenteValido,
+  type DecisionVista,
+  type LoVistoDelEmbudo,
   type Vigente,
 } from "@/lib/dominio/censo";
+import { congelar } from "@/lib/dominio/guardado";
 import { FallaDeLectura, leerApi } from "@/lib/navegacion/leer-api";
 import { releer } from "@/lib/navegacion/direccion-de-la-pantalla";
 
 export type DatoVigente = keyof Vigente;
-/** Lo que la base no compara: lo revisa el embudo justo antes de guardar. */
+/** Lo que se revisa justo antes de guardar, si el embudo no dice otra cosa. */
 const TODO_LO_QUE_CUENTA: readonly DatoVigente[] = ["cama", "estado", "pendientes"];
 
 interface DelPaciente {
@@ -47,12 +50,22 @@ const YA_CAMBIO: Record<DatoVigente, string> = {
   pendientes: "Cambiaron sus pendientes",
   hoy: "Ya lo actualizaron",
   valoracion: "Ya contestaron esta valoración",
+  decisiones: "Ya se decidió",
 };
 const RESPUESTA: Record<string, string> = {
   no_apto: "No apta",
   sin_pendientes: "Por su parte se puede operar",
   pidio_y_vuelve: "Pidió algo y vuelve a valorar",
   pidio_y_no_vuelve: "Pidió algo más y ya no vuelve",
+};
+
+const DECISION: Record<NonNullable<DecisionVista["decision"]>, string> = {
+  se_va_sin_operarse: "Se va sin operarse",
+  otra_opinion: "Otra opinión",
+  se_opera_con_riesgo: "Se opera aceptando el riesgo",
+  otra_forma: "Se pide de otra forma",
+  revalorar_asi: "Se pide la revaloración así",
+  jefe: "Lo decide el jefe",
 };
 
 function decirAhora(d: DatoVigente, v: Vigente): string {
@@ -65,6 +78,12 @@ function decirAhora(d: DatoVigente, v: Vigente): string {
     return x
       ? `Ahora: ${[x.quien, RESPUESTA[x.respuesta], x.motivo].filter(Boolean).join(" · ")}`
       : "Ahora: sin respuesta";
+  }
+  if (d === "decisiones") {
+    const x = v.decisiones?.findLast((y) => y.decision);
+    return x?.decision
+      ? `Ahora: ${x.tipo.toUpperCase()} · ${DECISION[x.decision]}`
+      : "Ahora: sin decidir";
   }
   if (d !== "pendientes") return `Ahora: ${escribirDatoDeCama(d, v[d])}`;
   const n = v.pendientes.length;
@@ -263,6 +282,17 @@ export function useVigente({
       if (!sinVer) return null;
       ponerAlDia();
       return sinVer === "no_se_sabe" ? SIN_SABER : CAMBIO_AL_ELEGIR;
+    },
+    /** Tras `revisar`, lo que se vio de lo que revisa: va con el guardado. null: no se sabe. */
+    loQueSeVio: (): LoVistoDelEmbudo | null => {
+      const v = memoria.loVisto();
+      return v && congelar(Object.fromEntries(revisados.map((d) => [d, v[d]])));
+    },
+    /** La base no guardó: cambió algo de lo que se veía. Se enseña lo de ahora y con eso se vuelve a tocar. */
+    cambioAlGuardar: (): string => {
+      memoria.seRechazo();
+      ponerAlDia();
+      return CAMBIO_AL_ELEGIR;
     },
     seRechazo: memoria.seRechazo,
   };
