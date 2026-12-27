@@ -223,11 +223,17 @@ export type Database = {
 "atencion_caso_json":
 { Args: { "c": Omit<Database["public"]['Tables']["atencion_casos"]['Row'], Database["public"]['Tables']["atencion_casos"]['ComputedFields']> }; Returns: Json
                            },
+"atencion_comprobante":
+{ Args: { "p_a": string,"p_canal": string,"p_de": string,"p_detalle": string,"p_empresa": string,"p_hash": string,"p_id": string,"p_medico": string,"p_persona": string,"p_tipo": string,"p_version": number }; Returns: Json
+                           },
 "atencion_contacto":
 { Args: { "p_canal": string,"p_correo": string,"p_persona": string,"p_telefono": string }; Returns: Json
                            },
 "atencion_del_dia":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"atencion_documento":
+{ Args: { "p_hash": string,"p_ip": string }; Returns: Json
                            },
 "atencion_enlace_de":
 { Args: { "p_canal": string }; Returns: Record<string, unknown>
@@ -237,6 +243,9 @@ export type Database = {
                            },
 "atencion_escribir":
 { Args: { "p_canal": string,"p_con_turno": boolean,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"p_texto": string }; Returns: Json
+                           },
+"atencion_identidad":
+{ Args: { "p_servicio": string }; Returns: Json
                            },
 "atencion_inicio":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
@@ -249,6 +258,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"atencion_turno_incapacidad":
+{ Args: { "p_canal": string,"p_opcion": string,"p_persona": string }; Returns: Json
+                           },
 "ausentes":
 { Args: { "p_desde": string,"p_hasta": string }; Returns: {
               "desde": string,"hasta": string,"motivo": string,"nombre": string,"personal_id": string,"tipo_personal": string
@@ -3077,6 +3089,9 @@ export type Database = {
                            },
 "fn_suspender":
 { Args: { "p_causa": string,"p_cirugia": string,"p_clave"?: string,"p_detalle"?: string,"p_faltan"?: (string)[],"p_que_falta"?: string,"p_tipo": string,"p_via"?: string }; Returns: Json
+                           },
+"fn_textos_de_incapacidad":
+{ Args: { "p_clave"?: string,"p_nuevo": Json,"p_visto"?: Json }; Returns: Json
                            },
 "fn_todavia_no_en_condiciones":
 { Args: { "p_pedidos": Json,"p_pendiente": string }; Returns: Json
@@ -6657,14 +6672,14 @@ isOneToOne: false
                   ]
                 },"atencion_casos": {
                   Row: {
-                    "actualizado_en": string,"atendido_en": string | null,"creado_en": string,"escrito_en": string,"id": string,"motivo": Database["public"]['Enums']["motivo_turno"],"persona_id": string,"respondido_en": string | null,"respondido_por": string | null,"respuesta": string | null,"servicio_id": string,"texto": string,"turno_id": string | null,"unidad_id": string
+                    "actualizado_en": string,"atendido_en": string | null,"creado_en": string,"escrito_en": string,"id": string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion": string | null,"persona_id": string,"respondido_en": string | null,"respondido_por": string | null,"respuesta": string | null,"servicio_id": string,"texto": string | null,"turno_id": string | null,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo": Database["public"]['Enums']["motivo_turno"],"persona_id": string,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id": string,"texto": string,"turno_id"?: string | null,"unidad_id": string
+                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo": Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id": string,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id": string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id": string
                   }
                   Update: {
-                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo"?: Database["public"]['Enums']["motivo_turno"],"persona_id"?: string,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id"?: string,"texto"?: string,"turno_id"?: string | null,"unidad_id"?: string
+                    "actualizado_en"?: string,"atendido_en"?: string | null,"creado_en"?: string,"escrito_en"?: string,"id"?: string,"motivo"?: Database["public"]['Enums']["motivo_turno"],"opcion"?: string | null,"persona_id"?: string,"respondido_en"?: string | null,"respondido_por"?: string | null,"respuesta"?: string | null,"servicio_id"?: string,"texto"?: string | null,"turno_id"?: string | null,"unidad_id"?: string
                   }
                   Relationships: [
                     {
@@ -6699,6 +6714,50 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "atencion_casos_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"atencion_comprobantes": {
+                  Row: {
+                    "a": string | null,"actualizado_en": string,"anio": number,"creado_en": string,"de": string | null,"detalle": string | null,"empresa": string | null,"fecha": string,"id": string,"medico_id": string,"numero": number,"persona_id": string,"servicio_id": string,"tipo": string,"token_hash": string,"unidad_id": string,"vence": string,"version_clave": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "a"?: string | null,"actualizado_en"?: string,"anio": number,"creado_en"?: string,"de"?: string | null,"detalle"?: string | null,"empresa"?: string | null,"fecha": string,"id": string,"medico_id": string,"numero": number,"persona_id": string,"servicio_id": string,"tipo": string,"token_hash": string,"unidad_id": string,"vence": string,"version_clave": number
+                  }
+                  Update: {
+                    "a"?: string | null,"actualizado_en"?: string,"anio"?: number,"creado_en"?: string,"de"?: string | null,"detalle"?: string | null,"empresa"?: string | null,"fecha"?: string,"id"?: string,"medico_id"?: string,"numero"?: number,"persona_id"?: string,"servicio_id"?: string,"tipo"?: string,"token_hash"?: string,"unidad_id"?: string,"vence"?: string,"version_clave"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "atencion_comprobantes_medico_id_unidad_id_fkey"
+      columns: ["medico_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "atencion_comprobantes_persona_id_servicio_id_fkey"
+      columns: ["persona_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "atencion_personas"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "atencion_comprobantes_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "atencion_comprobantes_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "atencion_comprobantes_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
@@ -8377,14 +8436,14 @@ isOneToOne: false
                   ]
                 },"configuracion_servicio": {
                   Row: {
-                    "actualizado_en": string,"atencion_respuestas": Json | null,"banderas": NonNullable<Json>,"camas_censables": number | null,"membrete": NonNullable<Json>,"quirofano": NonNullable<Json>,"servicio_id": string,"turnos_atencion": NonNullable<Json>,"turnos_mensaje": string | null,"umbrales": NonNullable<Json>,"unidad_id": string,"version": number
+                    "actualizado_en": string,"atencion_respuestas": Json | null,"atencion_textos": Json | null,"banderas": NonNullable<Json>,"camas_censables": number | null,"membrete": NonNullable<Json>,"quirofano": NonNullable<Json>,"servicio_id": string,"turnos_atencion": NonNullable<Json>,"turnos_mensaje": string | null,"umbrales": NonNullable<Json>,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"atencion_respuestas"?: Json | null,"banderas"?: NonNullable<Json>,"camas_censables"?: number | null,"membrete"?: NonNullable<Json>,"quirofano"?: NonNullable<Json>,"servicio_id": string,"turnos_atencion"?: NonNullable<Json>,"turnos_mensaje"?: string | null,"umbrales"?: NonNullable<Json>,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"atencion_respuestas"?: Json | null,"atencion_textos"?: Json | null,"banderas"?: NonNullable<Json>,"camas_censables"?: number | null,"membrete"?: NonNullable<Json>,"quirofano"?: NonNullable<Json>,"servicio_id": string,"turnos_atencion"?: NonNullable<Json>,"turnos_mensaje"?: string | null,"umbrales"?: NonNullable<Json>,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"atencion_respuestas"?: Json | null,"banderas"?: NonNullable<Json>,"camas_censables"?: number | null,"membrete"?: NonNullable<Json>,"quirofano"?: NonNullable<Json>,"servicio_id"?: string,"turnos_atencion"?: NonNullable<Json>,"turnos_mensaje"?: string | null,"umbrales"?: NonNullable<Json>,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"atencion_respuestas"?: Json | null,"atencion_textos"?: Json | null,"banderas"?: NonNullable<Json>,"camas_censables"?: number | null,"membrete"?: NonNullable<Json>,"quirofano"?: NonNullable<Json>,"servicio_id"?: string,"turnos_atencion"?: NonNullable<Json>,"turnos_mensaje"?: string | null,"umbrales"?: NonNullable<Json>,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

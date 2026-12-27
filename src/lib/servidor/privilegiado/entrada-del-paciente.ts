@@ -11,10 +11,12 @@ import {
   type PeticionDelPaciente,
   type RespuestaAlPaciente,
 } from "@/lib/dominio/atencion-paciente";
-import type { TrazoQR } from "@/lib/dominio/atencion";
+import { lista, objeto, type TrazoQR } from "@/lib/dominio/atencion";
+import { errorDelComprobante } from "@/lib/dominio/atencion-incapacidad";
 import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
 import { trazoQR } from "@/lib/pdf/trazo-qr";
 import { clientePrivilegiado } from "./cliente";
+import { direccionDelDocumento, direccionNueva } from "./documento-del-paciente";
 import { hashDeToken } from "./enlace-colegiada";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
 
@@ -137,7 +139,7 @@ export async function atenderAlPaciente(
       ? await app.rpc("atencion_inicio", { p_canal, p_persona: persona })
       : { data: null, error: null };
     if (r.error) throw new Error("No se pudo leer su información.");
-    const inicio = leerInicio(r.data, conQr);
+    const inicio = leerInicio(r.data, conQr, direccionDelDocumento);
     return {
       sesion: firmar(canal.id, { persona: inicio ? persona : null, dia }),
       lo: { estado: "abierta", hospital: canal.hospital, servicio: canal.servicio, inicio },
@@ -184,6 +186,49 @@ export async function atenderAlPaciente(
       }),
       "Revise su teléfono y su correo.",
     );
+  }
+  if (p.que === "turno") {
+    // Sin el QR de hoy no hay turno; la pantalla ya lo dice.
+    if (!conQr) return responder();
+    return segun(
+      await app.rpc("atencion_turno_incapacidad", {
+        p_canal,
+        p_persona: persona,
+        p_opcion: p.opcion,
+      }),
+      "Ponga primero su teléfono.",
+    );
+  }
+  if (p.que === "comprobante") {
+    const mal = errorDelComprobante(p.tipo, p.datos);
+    if (mal) return responder({ error: mal.texto });
+    const suyo = async () => {
+      const { data, error: e } = await app.rpc("atencion_inicio", { p_canal, p_persona: persona! });
+      if (e) throw new Error("No se pudo leer su información.");
+      return lista(objeto(data).comprobantes).find((c) => c.tipo === p.tipo);
+    };
+    const guardarCon = (id: string) => {
+      const nueva = direccionNueva(id);
+      return app.rpc("atencion_comprobante", {
+        p_canal,
+        p_persona: persona!,
+        p_tipo: p.tipo,
+        p_medico: p.datos.medico,
+        p_detalle: p.datos.detalle,
+        p_empresa: p.datos.empresa,
+        // Sin fecha va nulo; los tipos generados no lo dicen.
+        p_de: (p.datos.de || null) as string,
+        p_a: (p.datos.a || null) as string,
+        p_id: id,
+        p_hash: nueva.hash,
+        p_version: nueva.version,
+      });
+    };
+    let r = await guardarCon(String((await suyo())?.id ?? randomUUID()));
+    // Lo mandó dos veces a la vez y ya quedó el otro: se corrige ese.
+    if ((r.data as { estado?: string } | null)?.estado === "otro")
+      r = await guardarCon(String((await suyo())?.id));
+    return segun(r, "Revise lo que escribió.");
   }
   const largo = p.texto.trim().length;
   if (largo < 3 || largo > LARGO_TEXTO) return responder({ error: "Escriba qué necesita." });

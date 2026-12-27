@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Aviso, Boton, Campo, Icono, IconoRecuadro } from "@/componentes/ui";
+import { useEffect, useState, type FormEvent } from "react";
+import { Boton, Campo, Icono } from "@/componentes/ui";
+import { DE_LA_HOJA, type Opcion as OpcionDeIncapacidad } from "@/lib/dominio/atencion-incapacidad";
 import {
   antesDeUsted,
   errorDeCorreo,
@@ -13,18 +14,23 @@ import {
   type DatosDelPaciente,
   type InicioDelPaciente,
 } from "@/lib/dominio/atencion-paciente";
+import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
+import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
 import { usePaciente, type Pedir } from "./usePaciente";
 
 const PREGUNTAR_MS = 10_000;
 
-type Paso = "inicio" | "contacto" | "escribe" | "enviado" | "turno";
+type Paso =
+  "inicio" | "contacto" | "antes" | "escribe" | "enviado" | "turno" | "incapacidad" | "opcion";
 
 /** Lo del paciente: una cosa por pantalla, con letra grande. El orden y los textos son los de la maqueta aprobada. */
 export function Paciente({ token }: { token: string }) {
   const { lo, sinRed, pedir, abrir } = usePaciente(token);
   const [paso, setPaso] = useState<Paso>("inicio");
   /** Dejó su teléfono en camino a otra cosa. */
-  const [sigue, setSigue] = useState(false);
+  const [sigue, setSigue] = useState<"escribe" | "sacar" | null>(null);
+  const [opcion, setOpcion] = useState<OpcionDeIncapacidad>("pago");
+  const { enviando, enviar, aviso } = useEnvio(pedir);
 
   const entro = lo?.estado === "abierta" && lo.inicio !== null;
   // Cada pantalla empieza arriba.
@@ -51,15 +57,70 @@ export function Paciente({ token }: { token: string }) {
 
   const inicio = lo.inicio;
   const ir = (p: Paso) => () => setPaso(p);
+  const verOpcion = (o: OpcionDeIncapacidad) => {
+    setOpcion(o);
+    setPaso("opcion");
+  };
+  /** Si se acabaron mientras tanto, se queda donde estaba, que ya dice por qué. */
+  const sacarTurno = () => {
+    setPaso("opcion");
+    void enviar({ que: "turno", opcion }, ({ lo: queda }) => {
+      if (queda?.estado === "abierta" && queda.inicio?.turno) setPaso("turno");
+    });
+  };
+  /** Lo primero que pide atención, deja su teléfono. */
+  const conTelefono = (a: "escribe" | "sacar") => () => {
+    setSigue(a);
+    if (!inicio.telefono) setPaso("contacto");
+    else if (a === "sacar") sacarTurno();
+    else setPaso(a);
+  };
   switch (paso) {
     case "contacto":
       return (
         <Contacto
           pedir={pedir}
           nuevo={inicio.telefono !== null}
-          sigue={sigue}
-          alVolver={ir("inicio")}
-          alGuardar={ir(sigue ? "escribe" : "inicio")}
+          sigue={sigue !== null}
+          alVolver={ir(sigue === "sacar" ? "opcion" : "inicio")}
+          alGuardar={sigue === "sacar" ? sacarTurno : ir(sigue ?? "inicio")}
+        />
+      );
+    case "antes":
+      return (
+        <>
+          <Atras alVolver={ir("inicio")} />
+          <div>
+            <Titulo>Antes, vea si es uno de estos</Titulo>
+            <Ayuda>Aquí se resuelve más rápido.</Ayuda>
+          </div>
+          <Incapacidad onClick={ir("incapacidad")} />
+          <Final>
+            <Boton
+              variante="gris"
+              tamano="grande"
+              ancho="completo"
+              onClick={conTelefono("escribe")}
+            >
+              No, es otra cosa
+            </Boton>
+          </Final>
+        </>
+      );
+    case "incapacidad":
+      return <QuePaso alVolver={ir("inicio")} alElegir={verOpcion} />;
+    case "opcion":
+      return (
+        <DeSuIncapacidad
+          key={opcion}
+          opcion={opcion}
+          inicio={inicio}
+          pedir={pedir}
+          alVolver={ir("incapacidad")}
+          alVerTurno={ir("turno")}
+          alSacarTurno={conTelefono("sacar")}
+          sacando={enviando}
+          aviso={aviso}
         />
       );
     case "escribe":
@@ -67,7 +128,7 @@ export function Paciente({ token }: { token: string }) {
         <Escribe
           pedir={pedir}
           inicio={inicio}
-          alVolver={ir("inicio")}
+          alVolver={ir("antes")}
           alEnviar={(conTurno) => setPaso(conTurno ? "turno" : "enviado")}
         />
       );
@@ -94,104 +155,17 @@ export function Paciente({ token }: { token: string }) {
         <Inicio
           inicio={inicio}
           alVerTurno={ir("turno")}
-          alPedir={() => {
-            setSigue(true);
-            setPaso(inicio.telefono ? "escribe" : "contacto");
-          }}
+          alPedir={ir("antes")}
+          alVerIncapacidad={ir("incapacidad")}
+          alVerComprobante={verOpcion}
           alCambiarTelefono={() => {
-            setSigue(false);
+            setSigue(null);
             setPaso("contacto");
           }}
         />
       );
   }
 }
-
-// ── Piezas ────────────────────────────────────────────────────────────────────
-
-const Titulo = ({ children }: { children: ReactNode }) => (
-  <h1 className="text-titulo-1 font-bold text-balance">{children}</h1>
-);
-const Ayuda = ({ children }: { children: ReactNode }) => (
-  <p className="mt-1.5 text-cuerpo text-texto-secundario">{children}</p>
-);
-/** Lo que se toca para seguir, siempre abajo. */
-const Final = ({ children }: { children: ReactNode }) => (
-  <div className="mt-auto flex flex-col gap-3">{children}</div>
-);
-const Tarjeta = ({ children, fuerte }: { children: ReactNode; fuerte?: boolean }) => (
-  <div
-    className={`esquina-continua flex flex-col gap-1.5 rounded-grupo px-5 py-6 text-center ${
-      fuerte ? "bg-acento-solido text-sobre-acento" : "bg-superficie"
-    }`}
-  >
-    {children}
-  </div>
-);
-
-function Atras({ alVolver }: { alVolver: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={alVolver}
-      className="-mt-3 -mb-3 -ml-1.5 flex min-h-toque items-center gap-0.5 self-start text-cuerpo font-medium text-acento active:opacity-50"
-    >
-      <Icono nombre="chevron-derecha" tamano={21} grosor={2.4} className="rotate-180" />
-      Atrás
-    </button>
-  );
-}
-
-function Solo({
-  titulo,
-  texto,
-  children,
-}: {
-  titulo: string;
-  texto: string;
-  children?: ReactNode;
-}) {
-  return (
-    <>
-      <div className="my-auto text-center" role="status">
-        <Titulo>{titulo}</Titulo>
-        <Ayuda>{texto}</Ayuda>
-      </div>
-      {children}
-    </>
-  );
-}
-
-/** Manda, y dice qué pasó sin borrar lo escrito. */
-function useEnvio(pedir: Pedir) {
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function enviar(
-    p: Parameters<Pedir>[0],
-    alTerminar: (r: Awaited<ReturnType<Pedir>>) => void,
-  ) {
-    if (enviando) return;
-    setEnviando(true);
-    setError(null);
-    const r = await pedir(p);
-    setEnviando(false);
-    setError(r.error);
-    if (!r.error) alTerminar(r);
-  }
-  return {
-    enviando,
-    enviar,
-    aviso: error ? (
-      <Aviso tono="error" anunciar="urgente">
-        {error}
-      </Aviso>
-    ) : null,
-  };
-}
-
-/** Lleva al primer campo que falta. */
-const enfocar = (forma: HTMLFormElement, campo: string) =>
-  forma.querySelector<HTMLElement>(`[name="${campo}"]`)?.focus();
 
 // ── Pantallas ─────────────────────────────────────────────────────────────────
 
@@ -249,17 +223,31 @@ function Datos({ pedir, alEntrar }: { pedir: Pedir; alEntrar: () => void }) {
   );
 }
 
+const Incapacidad = ({ onClick }: { onClick: () => void }) => (
+  <Opcion
+    icono="documento"
+    color="turquesa"
+    titulo="Incapacidad"
+    detalle="A dónde ir y su comprobante"
+    onClick={onClick}
+  />
+);
+
 const dia = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" });
 
 function Inicio({
-  inicio: { nombre, respuesta, turno, telefono },
+  inicio: { nombre, respuesta, turno, telefono, comprobantes },
   alVerTurno,
   alPedir,
+  alVerIncapacidad,
+  alVerComprobante,
   alCambiarTelefono,
 }: {
   inicio: InicioDelPaciente;
   alVerTurno: () => void;
   alPedir: () => void;
+  alVerIncapacidad: () => void;
+  alVerComprobante: (o: OpcionDeIncapacidad) => void;
   alCambiarTelefono: () => void;
 }) {
   return (
@@ -288,20 +276,26 @@ function Inicio({
           {`Ver mi turno: ${turno.numero}`}
         </Boton>
       ) : null}
-      <button
-        type="button"
+      <Incapacidad onClick={alVerIncapacidad} />
+      <Opcion
+        icono="personas"
+        color="indigo"
+        titulo="Otro asunto"
+        detalle="Quiero hablar con el jefe"
         onClick={alPedir}
-        className="boton-resorte esquina-continua flex min-h-20 items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left"
-      >
-        <IconoRecuadro icono="personas" color="indigo" className="size-11! rounded-[13px]!" />
-        <span className="flex-1 text-titulo-3 font-semibold">
-          Otro asunto
-          <small className="block text-subencabezado font-normal text-texto-secundario">
-            Quiero hablar con el jefe
-          </small>
-        </span>
-        <Icono nombre="chevron-derecha" tamano={18} className="text-texto-cuaternario" />
-      </button>
+      />
+      {comprobantes.map((c) => (
+        <Boton
+          key={c.tipo}
+          variante="gris"
+          tamano="grande"
+          ancho="completo"
+          icono="documento"
+          onClick={() => alVerComprobante(c.tipo)}
+        >
+          {DE_LA_HOJA[c.tipo].boton}
+        </Boton>
+      ))}
       {telefono ? (
         <button
           type="button"

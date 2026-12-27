@@ -4,6 +4,13 @@
  */
 import type { NombresDeDatos } from "@/lib/acceso/guardado-datos";
 import type { Database } from "@/tipos/bd";
+import {
+  esOpcion,
+  leerTextosGuardados,
+  LO_FIJO,
+  type Opcion,
+  type TextoDeOpcion,
+} from "./atencion-incapacidad";
 import type { DatosDelServicio } from "./configuracion";
 import type { Visto } from "./guardado";
 import { sumarDias } from "./guardias";
@@ -23,6 +30,20 @@ export const MOTIVOS: Record<MotivoTurno, string> = {
   conflicto: "Queja",
   duda: "Pregunta",
 };
+/** A qué viene, con lo más que se sabe: «Mi incapacidad tiene un error». */
+export const aQueViene = (motivo: MotivoTurno, caso: Caso | null) =>
+  caso?.opcion ? LO_FIJO[caso.opcion].titulo : MOTIVOS[motivo];
+
+/** Los filtros de la lista del jefe, en su orden. Cada motivo cae en uno. */
+export const FILTROS = [
+  { valor: "incapacidad", etiqueta: "Incapacidad" },
+  { valor: "otro", etiqueta: "Otros" },
+  { valor: "piso", etiqueta: "En piso" },
+] as const;
+export type Filtro = "todos" | (typeof FILTROS)[number]["valor"];
+export const filtroDe = (motivo: MotivoTurno): Filtro =>
+  motivo === "incapacidad" || motivo === "piso" ? motivo : "otro";
+
 /** Los que elige el jefe al agregar un turno. */
 export const MOTIVOS_AL_AGREGAR = ["otro", "incapacidad", "piso"] as const;
 
@@ -55,7 +76,11 @@ export interface TurnoAfuera {
 export interface Caso {
   id: string;
   motivo: MotivoTurno;
-  texto: string;
+  /** Lo que escribió; de Incapacidad, nada: dice su opción. */
+  texto: string | null;
+  opcion: Opcion | null;
+  /** A quién dirigió su comprobante, si hizo uno. */
+  medico: string | null;
   escrito: string;
   /** Lo que ya se le contestó. */
   respuesta: string | null;
@@ -81,6 +106,8 @@ export interface Atencion extends TurnosDeHoy {
   casa: Caso[];
   /** Las respuestas ya escritas del jefe; null, las de fábrica. */
   respuestas: string[] | null;
+  /** Lo que cambió de Incapacidad; cada opción null, la de fábrica. */
+  textos: Record<Opcion, TextoDeOpcion | null>;
 }
 
 export interface EnLaTele {
@@ -131,7 +158,7 @@ export function leerTurnosDeHoy(o: Objeto): TurnosDeHoy {
 }
 
 /** «0000 00 0014 0F0000OR», como viene en la cartilla. */
-const afiliacionLegible = (nss: string, agregado: unknown) =>
+export const afiliacionLegible = (nss: string, agregado: unknown) =>
   [nss.slice(0, 4), nss.slice(4, 6), nss.slice(6), agregado].filter(Boolean).join(" ");
 
 /** «55 0000 0014». */
@@ -143,7 +170,9 @@ function leerCaso(c: Objeto): Caso {
   return {
     id: String(c.id),
     motivo: c.motivo as MotivoTurno,
-    texto: String(c.texto),
+    texto: siHay(c.texto),
+    opcion: esOpcion(c.opcion) ? c.opcion : null,
+    medico: siHay(c.medico),
     escrito: String(c.escrito_en),
     respuesta: siHay(c.respuesta),
     nombre: String(c.nombre),
@@ -179,6 +208,7 @@ export function leerAtencion(datos: unknown): Atencion {
     })),
     casa: lista(o.casa).map(leerCaso),
     respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
+    textos: leerTextosGuardados(o.textos),
   };
 }
 
