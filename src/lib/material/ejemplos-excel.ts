@@ -4,6 +4,7 @@ import {
   letraDeColumna,
   partesDeClave,
   rellenarCombinadas,
+  terminacionDe,
   textoCelda,
   type Lectura,
   type LibroLeido,
@@ -21,6 +22,8 @@ export interface EjemploExcel {
   trozos: { texto: string; agregado: boolean }[] | null;
   /** Cuántos ceros se agregaron. */
   ceros: number;
+  /** Lo que traía además de la clave del catálogo («.00.01»): se guarda y no se compara. */
+  terminacion: string | null;
 }
 
 const EJEMPLOS = 3;
@@ -39,7 +42,7 @@ function trozosDe(partes: readonly string[]): NonNullable<EjemploExcel["trozos"]
 
 /**
  * Hasta tres renglones que sirvan para comprobar, en el orden del archivo: si hay, uno al que se le
- * agregaron ceros, y los demás de grupos distintos. Los que no traen clave válida, solo si no hay otros.
+ * agregaron ceros y uno con terminación, y los demás de grupos distintos. Los que no traen clave válida, solo si no hay otros.
  */
 export function ejemplosDeLectura(
   libro: LibroLeido,
@@ -62,6 +65,8 @@ export function ejemplosDeLectura(
   const elegidos: RenglonExcel[] = [];
   const conCeros = orden.find((r) => cerosDe(r) > 0);
   if (conCeros) elegidos.push(conCeros);
+  const conTerminacion = orden.find((r) => r.clave && terminacionDe(filas[r.fila - 1], clave));
+  if (conTerminacion && conTerminacion !== conCeros) elegidos.push(conTerminacion);
   const poner = (sirve: (r: RenglonExcel) => boolean) => {
     for (const r of orden) {
       if (elegidos.length >= EJEMPLOS) return;
@@ -83,6 +88,7 @@ export function ejemplosDeLectura(
         })),
         trozos: partes ? trozosDe(partes) : null,
         ceros: cerosDe(r),
+        terminacion: r.clave ? terminacionDe(filas[r.fila - 1], clave) : null,
       };
     });
 }

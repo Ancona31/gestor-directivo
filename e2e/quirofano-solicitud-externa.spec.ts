@@ -78,11 +78,16 @@ async function elegirCie(page: Page, catalogo: "CIE-10" | "CIE-9", texto: string
   await expect(page.getByRole("combobox", { name: new RegExp(`código ${catalogo}`) })).toHaveCount(
     0,
   );
-  // 1136: el complemento es obligatorio; si no se ofreció nada, se escribe uno.
+  // 1136: el complemento es obligatorio; lo escrito ya está puesto
   const complemento = page
     .locator(`[data-buscador-cie="${catalogo === "CIE-10" ? "cie10" : "cie9"}"]`)
     .getByLabel("Complemento");
-  if (!(await complemento.inputValue()).trim()) await complemento.fill(`${texto} de prueba`);
+  // (con los acentos del nombre del código).
+  await expect
+    .poll(async () =>
+      (await complemento.inputValue()).normalize("NFD").replace(/\p{Diacritic}/gu, ""),
+    )
+    .toBe(texto[0]!.toUpperCase() + texto.slice(1));
 }
 
 async function eleccion(page: Page, grupo: string, opcion: string) {
@@ -136,8 +141,13 @@ async function llenarHastaMaterial(page: Page, nss: string, nombre: string) {
   await page.locator('[data-campo="nombre"]').fill(nombre);
   await irAPaso(page, 1);
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
-  await eleccion(page, "¿De qué lado?", "Derecho");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
+  // Ya no se pregunta el lado (Ángel, 26-dic): se avisa bajo la operación y lo pone un toque.
+  await expect(page.getByText("¿De qué lado?")).toHaveCount(0);
+  await page.locator('[data-buscador-cie="cie9"] [data-poner-lado="derecho"]').click();
+  await expect(page.locator('[data-buscador-cie="cie9"]').getByLabel("Complemento")).toHaveValue(
+    /derech[oa]$/,
+  );
   await eleccion(page, "¿Requiere material de osteosíntesis?", "Sí");
 }
 

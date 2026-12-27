@@ -4,17 +4,14 @@
  * «Lo que se ve en la bitácora es literalmente el complemento»: gonartrosis grado 4 derecha, no el
  * nombre del catálogo. El código (CIE-10 del diagnóstico, CIE-9 de la operación) es para la
  * estadística; el buscador solo sirve para encontrarlo. Por eso el complemento es OBLIGATORIO al
- * capturar, y no puede ser solo el nombre oficial del código (eso no es complemento).
+ * capturar. Desde el 26-dic (Ángel) puede ser igual al nombre del código: si así lo dice el médico,
+ * así se queda. (El diagnóstico del ingreso de Piso conserva su propia regla en censo/ingreso.ts.)
  *
  * Común a Quirófano y Piso: los TEXTOS de la etiqueta y de la nota, y los mensajes. La regla de
  * validación es la de Piso (censo/diagnostico.ts), que se usa tal cual; la base aplica la misma
  * (app.exigir_complemento, migración 1136) con los mismos mensajes.
  */
-import {
-  complementoDeCodigoValido,
-  complementoValido,
-  repiteDescripcionOficial,
-} from "./censo/diagnostico";
+import { complementoValido } from "./censo/diagnostico";
 
 /** Qué catálogo acompaña el complemento: CIE-10 (diagnóstico) o CIE-9 (operación). */
 export type CatalogoComplemento = "cie10" | "cie9";
@@ -63,34 +60,26 @@ const COMO: Record<CatalogoComplemento, string> = {
 
 /**
  * Por qué el complemento no sirve, o null si sirve. La regla es la de Piso, sin duplicarla
- * (src/lib/dominio/censo/diagnostico.ts: `complementoValido` —3 a 300 letras— y
- * `repiteDescripcionOficial`), y la misma que aplica la base (app.exigir_complemento).
+ * (src/lib/dominio/censo/diagnostico.ts: `complementoValido`, de 3 a 300 letras), y la misma que
+ * aplica la base (app.exigir_complemento).
  */
 export function errorComplemento(
   catalogo: CatalogoComplemento,
   texto: string | null | undefined,
-  nombresOficiales: readonly (string | null | undefined)[] = [],
 ): string | null {
-  if (
-    complementoDeCodigoValido(texto, null) &&
-    !nombresOficiales.some((n) => repiteDescripcionOficial(texto, n))
-  )
-    return null;
+  if (complementoValido(texto)) return null;
   const t = (texto ?? "").trim().replace(/\s+/g, " ");
   if (!t)
     return `Falta el complemento ${QUE[catalogo]}: escríbelo como lo dices tú (${COMO[catalogo]}); es lo que verán todos`;
-  if (!complementoValido(t))
-    return t.length < 3
-      ? `El complemento ${QUE[catalogo]} es muy corto: escribe al menos 3 letras (${COMO[catalogo]})`
-      : `El complemento ${QUE[catalogo]} es muy largo: 300 letras como máximo`;
-  return `El complemento ${QUE[catalogo]} no puede ser solo el nombre del código: escríbelo con tus palabras (${COMO[catalogo]})`;
+  return t.length < 3
+    ? `El complemento ${QUE[catalogo]} es muy corto: escribe al menos 3 letras (${COMO[catalogo]})`
+    : `El complemento ${QUE[catalogo]} es muy largo: 300 letras como máximo`;
 }
 
 /** ¿El complemento sirve? */
 export function complementoCompleto(
   catalogo: CatalogoComplemento,
   texto: string | null | undefined,
-  nombresOficiales: readonly (string | null | undefined)[] = [],
 ): boolean {
-  return errorComplemento(catalogo, texto, nombresOficiales) === null;
+  return errorComplemento(catalogo, texto) === null;
 }

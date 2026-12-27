@@ -4,7 +4,9 @@ import { Icono } from "@/componentes/ui";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { nombreCorto } from "@/lib/dominio/quirofano/mi-servicio/chip";
 import type { CirugiaMs, TurnoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { etiquetaAlergias } from "@/lib/dominio/quirofano/alergias";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
+import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { PalabrasEnteras } from "../PalabrasEnteras";
 import { estiloServicio } from "../mesa/Espacio";
 import { useMiServicio } from "./contexto";
@@ -111,6 +113,7 @@ export function ChipMs({
   const pista = [
     nombre,
     edad,
+    etiquetaAlergias(c.alergias),
     horas,
     duracionCorta(c.duracionMin),
     c.guardando ? "guardando" : ESTADO[c.estadoChip],
@@ -143,6 +146,7 @@ export function ChipMs({
         <span className="ms-chip-h">
           {hhmm(c.inicioMin)}
           <span className="ms-chip-fin">–{hhmm(c.finMin - 1)}</span>
+          <BurbujaAlergias alergias={c.alergias} lugar="hora" />
         </span>
         {c.guardando ? (
           <span className="ms-tag">Guardando</span>
@@ -199,7 +203,14 @@ export function ChipMs({
 /** Una suspendida o cancelada (hoy o antes): atenuada junto a su turno; no ocupa ni suma. */
 export function NoRealizadaMs({ cirugia: c }: { cirugia: CirugiaMs }) {
   const m = useMiServicio();
-  const texto = `${c.estadoChip === "cancelada" ? "Cancelada" : "Suspendida"} · ${c.paciente.nombre ?? c.paciente.iniciales} · ${textoHoras(c.inicioMin, c.finMin)}`;
+  const texto = [
+    c.estadoChip === "cancelada" ? "Cancelada" : "Suspendida",
+    c.paciente.nombre ?? c.paciente.iniciales,
+    etiquetaAlergias(c.alergias),
+    textoHoras(c.inicioMin, c.finMin),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <button
       type="button"

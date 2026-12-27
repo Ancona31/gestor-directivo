@@ -12,6 +12,7 @@ import {
   sumarDias,
   tituloMes,
 } from "@/lib/dominio/quirofano/dia";
+import { etiquetaAlergias } from "@/lib/dominio/quirofano/alergias";
 import { hhmm } from "@/lib/dominio/quirofano/mesa/cadena";
 import { senalDeBloqueo } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import { rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
@@ -147,6 +148,8 @@ function useTarjetas({
   const compromisos = useContext(ContextoCompromisos);
   return (c: CirugiaMesa, t: TurnoMesa | null, conSala = false): TarjetaCal => {
     const s = servicioDe(lectura, c.servicioHospitalId);
+    // Lo de quien modera se proyecta en la junta: ahí no salen (sí en su detalle).
+    const alergias = lectura.rol === "moderador" ? undefined : c.alergias;
     const color = colorDe({ color: s?.color ?? 0, opera: s?.opera ?? true });
     const avisos = avisosNaranjas(c);
     const n = compromisos?.porCirugia.get(c.programacionId) ?? 0;
@@ -164,6 +167,7 @@ function useTarjetas({
       hora: conSala ? `${hhmm(c.inicioMin)} · ${sala}` : hhmm(c.inicioMin),
       siglas: s?.abreviatura ?? "?",
       titulo: quienEs(c.paciente),
+      alergias,
       cirugia: c.complemento || c.codigo || "Sin complemento",
       candado: propia,
       aspecto: c.porAutorizar || c.estado === "por_autorizar" ? "rayada" : "normal",
@@ -185,6 +189,7 @@ function useTarjetas({
       etiqueta: [
         s?.nombre ?? "Servicio",
         quienEs(c.paciente),
+        etiquetaAlergias(alergias),
         c.complemento,
         horasDe(c),
         textoEstado(c),
