@@ -1,4 +1,4 @@
--- 1457 · Material: «No se imprimió» y «Dejar sin imprimir» en la solicitud de material (pedido 105).
+-- 1414 · Material: «No se imprimió» y «Dejar sin imprimir» en la solicitud de material (pedido 105).
 --
 -- El navegador no dice si la hoja salió o si se canceló: se anota como impresa y se ofrece quitarlo.
 -- Quitarlo solo borra ESA impresión: si había otra antes, queda la anterior. No reabre el pendiente ni toca
@@ -20,7 +20,7 @@ alter table public.solicitud_material_pedidos
   add column impresiones jsonb not null default '[]'
     constraint solicitud_material_pedidos_impresiones check (jsonb_typeof(impresiones) = 'array');
 comment on column public.solicitud_material_pedidos.impresiones is
-  'Las impresiones vigentes de la solicitud, en orden: [{id, en, por}] (1457). La última es la de impreso_en e impreso_por.';
+  'Las impresiones vigentes de la solicitud, en orden: [{id, en, por}] (1414). La última es la de impreso_en e impreso_por.';
 
 -- Las de antes. El pedido anulado ya no cambia (1283) ni se puede quitar: se queda como estaba.
 update public.solicitud_material_pedidos
@@ -70,7 +70,7 @@ end $$;
 revoke all on function app.fn_marcar_vale_impreso(uuid, uuid, uuid) from public, anon, authenticated, service_role;
 grant execute on function app.fn_marcar_vale_impreso(uuid, uuid, uuid) to authenticated;
 comment on function app.fn_marcar_vale_impreso(uuid, uuid, uuid) is
-  'guardado: solo agrega una impresión, con su clave; no cambia nada de otra persona. El vale de material salió (1291, 1457): queda cuándo y quién en su pedido, y en la nota del pendiente de Piso.';
+  'guardado: solo agrega una impresión, con su clave; no cambia nada de otra persona. El vale de material salió (1291, 1414): queda cuándo y quién en su pedido, y en la nota del pendiente de Piso.';
 
 create function app.fn_quitar_vale_impreso(p_clave uuid) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -116,7 +116,7 @@ end $$;
 revoke all on function app.fn_quitar_vale_impreso(uuid) from public, anon, authenticated, service_role;
 grant execute on function app.fn_quitar_vale_impreso(uuid) to authenticated;
 comment on function app.fn_quitar_vale_impreso(uuid) is
-  'guardado: quita solo una impresión propia, por su clave; no cambia nada de otra persona. «No se imprimió» y «Dejar sin imprimir» de la solicitud de material (1457). No reabre el pendiente ni toca el material.';
+  'guardado: quita solo una impresión propia, por su clave; no cambia nada de otra persona. «No se imprimió» y «Dejar sin imprimir» de la solicitud de material (1414). No reabre el pendiente ni toca el material.';
 
 do $$
 declare
@@ -125,7 +125,7 @@ declare
   def text := pg_get_functiondef(f);
 begin
   if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
-    raise exception 'app.pedido_material cambió: revisa 1457';
+    raise exception 'app.pedido_material cambió: revisa 1414';
   end if;
   execute replace(def, viejo, viejo || $v$ 'impresion', app.material_impresion_mia(p),$v$);
 end $$;

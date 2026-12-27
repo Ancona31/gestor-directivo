@@ -118,7 +118,7 @@ export interface PedidoMaterial {
   folio: number | null;
   /** El vale ya se imprimió. */
   impreso: boolean;
-  /** La última impresión, si es de quien mira y de hace menos de 10 minutos: la puede quitar (1457). */
+  /** La última impresión, si es de quien mira y de hace menos de 10 minutos: la puede quitar (1414). */
   impresion: string | null;
   observaciones: string | null;
   dia: string | null;

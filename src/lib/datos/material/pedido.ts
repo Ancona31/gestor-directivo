@@ -221,7 +221,7 @@ export async function marcarValeImpreso(
 
 /**
  * No se imprimió: quita solo esa impresión y dice cómo queda (la anterior, si la había). null: ya no estaba; hay que
- * volver a leer el pedido. No reabre el pendiente ni toca el material (1457).
+ * volver a leer el pedido. No reabre el pendiente ni toca el material (1414).
  */
 export async function quitarValeImpreso(
   cliente: ClienteSupabase,

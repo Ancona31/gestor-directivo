@@ -187,7 +187,7 @@ excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
   blanco para llenarse a mano.
 - **Guardar y luego imprimir,** en toda la app: «Guardar material» y, ya guardado, «Imprimir solicitud», sin
   obligar. Nada se abre solo.
-- **«No se imprimió» y «Dejar sin imprimir»** (Ángel, 26-dic; 1457): el navegador no dice si la hoja salió, así
+- **«No se imprimió» y «Dejar sin imprimir»** (Ángel, 26-dic; 1414): el navegador no dice si la hoja salió, así
   que queda como impresa y se ofrece corregirlo, en el aviso y, por 10 minutos, en la tarjeta. La primera quita
   solo esa impresión y abre otra vez la impresión; la segunda solo la quita. Si había otra impresión, queda la
   anterior; la de otra persona no se quita. No reabren el pendiente ni tocan el material. Si no se pudo guardar, se dice.
