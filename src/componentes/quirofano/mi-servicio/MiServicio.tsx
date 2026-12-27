@@ -267,6 +267,12 @@ function MiServicioEscritorio({
       setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, deshacer, deQuien })),
     [],
   );
+  const numeroAviso = aviso?.n;
+  /** Solo ese: «Revisar» ya puso otro en su lugar. Estable: si cambiara en cada repintado, su tiempo volvería a empezar. */
+  const cerrarAviso = useCallback(
+    () => setAviso((a) => (a?.n === numeroAviso ? null : a)),
+    [numeroAviso],
+  );
   const { carga, vigilado, camino, deMemoria, ir, releer, vueltas } = useCargaMs(
     deLaPagina,
     avisar,
@@ -1399,8 +1405,7 @@ function MiServicioEscritorio({
         <Notificacion
           key={aviso?.n ?? 0}
           visible={!!aviso}
-          // Solo este: «Revisar» ya puso otro en su lugar.
-          alCerrar={() => setAviso((a) => (a?.n === aviso?.n ? null : a))}
+          alCerrar={cerrarAviso}
           titulo={aviso?.texto ?? ""}
           deQuien={aviso?.deQuien}
           icono="info"

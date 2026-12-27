@@ -307,6 +307,12 @@ export function MiServicioTelefono({
     (a: Omit<Aviso, "n">) => setAviso((v) => ({ ...a, n: (v?.n ?? 0) + 1 })),
     [],
   );
+  const numeroAviso = aviso?.n;
+  /** Solo ese: «Revisar» ya puso otro en su lugar. Estable: si cambiara en cada repintado, su tiempo volvería a empezar. */
+  const cerrarAviso = useCallback(
+    () => setAviso((a) => (a?.n === numeroAviso ? null : a)),
+    [numeroAviso],
+  );
 
   const fallo = useCallback(
     (
@@ -1827,8 +1833,7 @@ export function MiServicioTelefono({
     <Notificacion
       key={aviso?.n}
       visible={!!aviso}
-      // Solo este: «Revisar» ya puso otro en su lugar.
-      alCerrar={() => setAviso((a) => (a?.n === aviso?.n ? null : a))}
+      alCerrar={cerrarAviso}
       titulo={aviso?.titulo ?? ""}
       mensaje={aviso?.mensaje}
       deQuien={aviso?.deQuien}

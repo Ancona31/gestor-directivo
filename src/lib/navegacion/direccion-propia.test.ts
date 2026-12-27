@@ -122,6 +122,19 @@ describe("la dirección que pone la pantalla sin avisarle a Next", () => {
     expect(yaSeQuito("tomar", "a1")).toBe(true);
   });
 
+  it("si mientras cargaba se tocó otro enlace, la primera ya no se atiende al llegar", () => {
+    olvidarPropia("/mesa?tomar=A1");
+    olvidarPropia("/mesa");
+    // Next alcanza a pintar la primera antes que la segunda.
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    olvidarPropia("/mesa?tomar=B2");
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    estarEn("/mesa?tomar=B2");
+    expect(yaSeQuito("tomar", "b2")).toBe(false);
+  });
+
   it("avisa a quien la oye, hasta que deja de oír", () => {
     const f = vi.fn();
     const soltar = oirPuesta(f);

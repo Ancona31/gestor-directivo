@@ -98,12 +98,14 @@ export const laPusoUnaPantalla = (url: string) => leidaCon.has(normal(url));
 /**
  * Un dato de la dirección que se atiende una sola vez (`?programar=`): ¿ya se atendió? Sí, si se volvió con «atrás», o
  * si la pantalla ya lo quitó de la barra: Next conserva la dirección que leyó, que sí lo traía, y la escribe otra vez
- * en cada lectura. Un toque nuevo al enlace, aunque sea el mismo, no se ha atendido. Tampoco el del último enlace, si se
- * salió antes de que cargara y se vuelve a él sin tocar otro.
+ * en cada lectura. También si mientras cargaba se tocó otro enlace: vale el último. Un toque nuevo al enlace, aunque sea
+ * el mismo, no se ha atendido. Tampoco el del último enlace, si se salió antes de que cargara y se vuelve a él sin tocar otro.
  */
 export function yaSeQuito(dato: string, valor: string): boolean {
   if (typeof window === "undefined") return false;
-  if (volviendo && sinAtender?.get(dato)?.toLowerCase() !== valor.toLowerCase()) return true;
+  // Sin haber tocado ningún enlace se abrió con esa dirección: se atiende.
+  if ((volviendo || sinAtender) && sinAtender?.get(dato)?.toLowerCase() !== valor.toLowerCase())
+    return true;
   if (!puesta) return false;
   if (![puesta.propia, puesta.deNext].includes(enLaBarra())) return false;
   const de = (url: string) => new URL(url, window.location.href).searchParams.get(dato);

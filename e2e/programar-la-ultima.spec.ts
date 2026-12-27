@@ -446,6 +446,48 @@ for (const [equipo, viewport] of [
       await expect(toma(page)).toHaveCount(0);
     });
 
+    test("si mientras cargaba se tocó «Mi servicio», no queda tomada", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await page.waitForTimeout(1_500);
+      // Las dos tardan: Next alcanza a pintar la primera antes que «Mi servicio».
+      await page.route(/\/quirofano(\?.*)?$/, async (ruta) => {
+        const respuesta = await ruta.fetch();
+        await new Promise((r) => setTimeout(r, 3_000));
+        await ruta.fulfill({ response: respuesta }).catch(() => undefined);
+      });
+      await ir(page, `/quirofano?programar=${e.cx.maria}`);
+      await page.waitForTimeout(300);
+      await ir(page, "/quirofano");
+      await expect(page.locator("[data-ms]").filter({ visible: true }).first()).toBeVisible(T);
+      await page.waitForTimeout(6_000);
+      await expect(toma(page)).toHaveCount(0);
+      // Elegirla otra vez sí la toma.
+      await ir(page, `/quirofano?programar=${e.cx.maria}`);
+      await tomada(page, "maria");
+    });
+
+    test("el aviso de «Deshacer» se quita solo aunque se siga usando la pantalla", async ({
+      page,
+    }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await ir(page, `/quirofano?programar=${e.cx.maria}`);
+      await tomada(page, "maria");
+      await ponerla(page);
+      const aviso = page.locator("[popover]:popover-open").filter({ hasText: "Deshacer" });
+      await expect(aviso).toHaveCount(1, T);
+      // Cambiar de día repinta la pantalla.
+      for (let n = 0; n < 9; n++) {
+        const paso = n % 2 ? /anterior$/ : /siguiente$/;
+        await page.getByRole("button", { name: paso }).filter({ visible: true }).first().click();
+        await page.waitForTimeout(1_000);
+      }
+      await expect(aviso).toHaveCount(0, { timeout: 100 });
+    });
+
     test("mover a un festivo y que llegue otra: no pregunta, y dice de quién era", async ({
       page,
     }) => {
