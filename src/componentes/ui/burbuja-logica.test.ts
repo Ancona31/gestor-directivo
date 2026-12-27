@@ -85,6 +85,19 @@ describe("burbuja de los íconos (punto 32 del 2 dic)", () => {
     expect(junto).toMatchObject({ lado: "abajo", top: 122 });
   });
 
+  it("sobre una tarjeta abre hacia arriba del ícono y, si no cabe, como siempre", () => {
+    const tarjeta = caja(100, 300, 200, 80);
+    const medida = { ancho: 200, alto: 60 };
+    const icono = caja(180, 310, 18, 18);
+    expect(posicionarBurbuja(icono, tarjeta, medida, VENTANA, { haciaArriba: true })).toMatchObject(
+      { lado: "arriba", top: 310 - 6 - 60 },
+    );
+    const alTope = caja(100, 20, 200, 80);
+    expect(
+      posicionarBurbuja(caja(180, 30, 18, 18), alTope, medida, VENTANA, { haciaArriba: true }),
+    ).toMatchObject({ lado: "abajo", top: 106 });
+  });
+
   it("si el ícono sale de la vista al desplazar, no se queda huérfana", () => {
     expect(anclaVisible(caja(10, 10, 16, 16), VENTANA)).toBe(true);
     expect(anclaVisible(caja(10, -40, 16, 16), VENTANA)).toBe(false);
