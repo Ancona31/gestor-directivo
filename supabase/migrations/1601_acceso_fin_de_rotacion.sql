@@ -43,25 +43,29 @@ create trigger tocar before update on public.rotaciones_residente for each row e
 call auditoria.activar('public.rotaciones_residente', '{version}');
 
 -- ── 2. Hasta cuándo entra ─────────────────────────────────────────────────────
+-- En plpgsql: corren en cada lectura de quien entrega, y así su plan se guarda.
 create function app.cierre_de_periodo(p_persona uuid, p_fin date, out cierra_en timestamptz, out de_guardia boolean)
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select case when g.si then app.limite_entrega(r.servicio_id, p_fin + 1)
-              else (p_fin + 1)::timestamp at time zone coalesce(app.zona_horaria_servicio(r.servicio_id), 'UTC') end,
-         g.si
-    from public.residentes r
-   cross join lateral (
-     -- De guardia: la suya cubre ese día y no está ausente, o ese día suple a alguien.
-     select exists (select from app.guardia_del_dia(r.servicio_id, p_fin) d
-                     join public.guardia_asignaciones a on a.guardia_id = d.guardia_id and a.servicio_id = r.servicio_id
-                      and a.residente_id = r.personal_id and a.anulado_en is null
-                      and a.desde <= p_fin and (a.hasta is null or a.hasta >= p_fin)
-                    where not exists (select from public.ausentismos x
-                                       where x.personal_id = r.personal_id and x.servicio_id = r.servicio_id and x.anulado_en is null
-                                         and p_fin between x.desde and x.hasta and p_fin <> all (x.cubre_dias)))
-         or exists (select from public.suplencias_guardia s
-                     where s.servicio_id = r.servicio_id and s.dia = p_fin and s.residente_id = r.personal_id) as si) g
-   where r.personal_id = p_persona and p_fin is not null
-$$;
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_servicio uuid := (select r.servicio_id from public.residentes r where r.personal_id = p_persona);
+begin
+  if v_servicio is null or p_fin is null then
+    return;
+  end if;
+  -- De guardia: la suya cubre ese día y no está ausente, o ese día suple a alguien.
+  de_guardia :=
+    exists (select from app.guardia_del_dia(v_servicio, p_fin) d
+              join public.guardia_asignaciones a on a.guardia_id = d.guardia_id and a.servicio_id = v_servicio
+               and a.residente_id = p_persona and a.anulado_en is null
+               and a.desde <= p_fin and (a.hasta is null or a.hasta >= p_fin)
+             where not exists (select from public.ausentismos x
+                                where x.personal_id = p_persona and x.servicio_id = v_servicio and x.anulado_en is null
+                                  and p_fin between x.desde and x.hasta and p_fin <> all (x.cubre_dias)))
+    or exists (select from public.suplencias_guardia s
+                where s.servicio_id = v_servicio and s.dia = p_fin and s.residente_id = p_persona);
+  cierra_en := case when de_guardia then app.limite_entrega(v_servicio, p_fin + 1)
+                    else (p_fin + 1)::timestamp at time zone coalesce(app.zona_horaria_servicio(v_servicio), 'UTC') end;
+end $$;
 revoke all on function app.cierre_de_periodo(uuid, date) from public, anon, authenticated, service_role;
 
 create function app.cierre_de_rotacion(p_persona uuid, out cierra_en timestamptz, out de_guardia boolean)
@@ -74,38 +78,56 @@ revoke all on function app.cierre_de_rotacion(uuid) from public, anon, authentic
 
 -- El último día en que entra, para compararlo con el de hoy: el de su rotación o, mientras entrega su última guardia, hoy.
 create or replace function app.fin_de_acceso(persona uuid) returns date
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select case when r.fin_rotacion = app.hoy_del_servicio(r.servicio_id) - 1
-                   and now() < (app.cierre_de_rotacion(r.personal_id)).cierra_en
-              then r.fin_rotacion + 1 else r.fin_rotacion end
-    from public.residentes r where r.personal_id = persona
-$$;
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  r public.residentes;
+begin
+  select * into r from public.residentes x where x.personal_id = persona;
+  if r.fin_rotacion = app.hoy_del_servicio(r.servicio_id) - 1
+     and now() < (app.cierre_de_periodo(persona, r.fin_rotacion)).cierra_en then
+    return r.fin_rotacion + 1;
+  end if;
+  return r.fin_rotacion;
+end $$;
 
 -- Antes de su primer día. No si aún entrega la última guardia de su periodo anterior (ya reactivado).
 create function app.sin_empezar(persona uuid) returns boolean
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce((select r.inicio_rotacion > h.hoy
-                          and not exists (select from public.rotaciones_residente x
-                                           where x.residente_id = r.personal_id and x.servicio_id = r.servicio_id
-                                             and x.anulado_en is null and x.fin = h.hoy - 1
-                                             and now() < (app.cierre_de_periodo(r.personal_id, x.fin)).cierra_en)
-                     from public.residentes r cross join lateral (select app.hoy_del_servicio(r.servicio_id) as hoy) h
-                    where r.personal_id = persona), false)
-$$;
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  r public.residentes;
+  v_hoy date;
+begin
+  select * into r from public.residentes x where x.personal_id = persona;
+  if r.inicio_rotacion is null then
+    return false;
+  end if;
+  v_hoy := app.hoy_del_servicio(r.servicio_id);
+  if r.inicio_rotacion <= v_hoy then
+    return false;
+  end if;
+  return not exists (select from public.rotaciones_residente x
+                      where x.residente_id = persona and x.servicio_id = r.servicio_id and x.anulado_en is null and x.fin = v_hoy - 1
+                        and now() < (app.cierre_de_periodo(persona, x.fin)).cierra_en);
+end $$;
 revoke all on function app.sin_empezar(uuid) from public, anon, authenticated, service_role;
 
 -- ¿Hoy entra? Ya empezó y no ha terminado. Quien no rota, siempre. Las guardias solo se miran fuera de sus fechas.
 create function app.dentro_de_su_rotacion(persona uuid) returns boolean
-language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce((
-    select case when r.inicio_rotacion is null and r.fin_rotacion is null then true
-                when h.hoy between coalesce(r.inicio_rotacion, h.hoy) and coalesce(r.fin_rotacion, h.hoy) then true
-                else not app.sin_empezar(r.personal_id) and coalesce(app.fin_de_acceso(r.personal_id) >= h.hoy, true) end
-      from public.residentes r
-      left join lateral (select app.hoy_del_servicio(r.servicio_id) as hoy
-                          where r.inicio_rotacion is not null or r.fin_rotacion is not null) h on true
-     where r.personal_id = persona), true)
-$$;
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  r public.residentes;
+  v_hoy date;
+begin
+  select * into r from public.residentes x where x.personal_id = persona;
+  if r.inicio_rotacion is null and r.fin_rotacion is null then
+    return true;
+  end if;
+  v_hoy := app.hoy_del_servicio(r.servicio_id);
+  if coalesce(r.inicio_rotacion > v_hoy, false) then
+    return not app.sin_empezar(persona);
+  end if;
+  return r.fin_rotacion is null or r.fin_rotacion >= v_hoy or app.fin_de_acceso(persona) >= v_hoy;
+end $$;
 revoke all on function app.dentro_de_su_rotacion(uuid) from public, anon, authenticated, service_role;
 
 -- La misma regla para toda sesión con nombre, sin importar cómo se abrió: fuera de su rotación no abre nada, y la que ya
