@@ -13,7 +13,7 @@
 --   app.atencion_documento(p_hash bytea, p_ip text) (1622) abre también la solicitud, con tipo «cambio».
 --   app.atencion_inicio (1621) agrega `queja`, la última, y `cambio`, su solicitud vigente.
 -- [jefatura]:
---   app.atencion_del_dia() (1620) agrega `quejas`: {anio, total, mes: […]}. El caso agrega `queja` y su médico.
+--   app.atencion_del_dia() (1620) agrega `quejas`, lo de app.atencion_quejas_del_mes(mes): {anio, desde, primera, total, mes: […]}. El caso agrega `queja` y su médico.
 
 create table public.atencion_quejas (
   id uuid primary key default gen_random_uuid(),
@@ -190,6 +190,29 @@ begin
                    where p.id = c.persona_id and p.servicio_id = c.servicio_id and m.id = c.medico_id and m.unidad_id = c.unidad_id));
 end $$;
 
+-- ── Las quejas, para el jefe ──────────────────────────────────────────────────
+create function app.atencion_quejas_del_mes(p_mes date default null) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  j public.personal := app.jefatura_de_la_sesion();
+  v_hoy date := (now() at time zone app.zona_horaria_servicio(j.servicio_id))::date;
+  v_mes date := date_trunc('month', greatest(least(coalesce(p_mes, v_hoy), v_hoy), '2026-01-01'))::date;
+  v_anio integer := extract(year from v_mes);
+begin
+  return jsonb_build_object('anio', v_anio, 'desde', v_mes,
+    'primera', (select min(q.fecha) from public.atencion_quejas q where q.servicio_id = j.servicio_id),
+    'total', (select count(*) from public.atencion_quejas q where q.servicio_id = j.servicio_id and q.anio = v_anio),
+    'mes', (select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'numero', q.numero, 'fecha', q.fecha, 'texto', q.texto,
+                     'medico', m.nombre_completo, 'medico_id', q.medico_id, 'motivo', q.cambio_motivo,
+                     'version_clave', case when q.cambio_vence >= v_hoy then q.version_clave end,
+                     'nombre', p.nombre, 'nss', p.nss, 'agregado', p.agregado, 'telefono', p.telefono) order by q.numero desc), '[]')
+              from public.atencion_quejas q
+              join public.atencion_personas p on p.id = q.persona_id and p.servicio_id = q.servicio_id
+              join public.personal m on m.id = q.medico_id and m.unidad_id = q.unidad_id
+             where q.servicio_id = j.servicio_id and q.fecha >= v_mes and q.fecha < (v_mes + interval '1 month')::date));
+end $$;
+comment on function app.atencion_quejas_del_mes(date) is '[jefatura] Las quejas de un mes de su servicio (sin mes, o con uno que no llega, el de hoy) y cuántas van en ese año.';
+
 -- ── Lo que se le agrega a lo que ya leen el paciente y el jefe (1621, 1622) ───
 do $$
 declare
@@ -209,16 +232,7 @@ begin
                       from public.atencion_quejas q join public.personal m on m.id = q.medico_id and m.unidad_id = q.unidad_id
                      where q.id = c.queja_id and q.servicio_id = c.servicio_id),
            $x$),
-    ('app.atencion_del_dia()', $x$'dias', (select$x$, $x$'quejas', jsonb_build_object('anio', left(v ->> 'hoy', 4)::integer,
-      'total', (select count(*) from public.atencion_quejas q where q.servicio_id = j.servicio_id and q.anio = left(v ->> 'hoy', 4)::integer),
-      'mes', (select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'numero', q.numero, 'fecha', q.fecha, 'texto', q.texto,
-                       'medico', m.nombre_completo, 'medico_id', q.medico_id, 'motivo', q.cambio_motivo,
-                       'version_clave', case when q.cambio_vence >= (v ->> 'hoy')::date then q.version_clave end,
-                       'nombre', p.nombre, 'nss', p.nss, 'agregado', p.agregado, 'telefono', p.telefono) order by q.numero desc), '[]')
-                from public.atencion_quejas q
-                join public.atencion_personas p on p.id = q.persona_id and p.servicio_id = q.servicio_id
-                join public.personal m on m.id = q.medico_id and m.unidad_id = q.unidad_id
-               where q.servicio_id = j.servicio_id and q.fecha >= date_trunc('month', (v ->> 'hoy')::date))),
+    ('app.atencion_del_dia()', $x$'dias', (select$x$, $x$'quejas', app.atencion_quejas_del_mes(),
     $x$)) t(firma, antes_de, mas)
   loop
     v := pg_get_functiondef(f.firma::regprocedure);
@@ -230,6 +244,8 @@ begin
 end $$;
 
 -- ── Permisos ──────────────────────────────────────────────────────────────────
+revoke all on function app.atencion_quejas_del_mes(date) from public, anon, authenticated, service_role;
+grant execute on function app.atencion_quejas_del_mes(date) to authenticated;
 revoke all on function app.atencion_queja(bytea, uuid, uuid, text), app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer),
   app.atencion_turno_queja(bytea, uuid) from public, anon, authenticated, service_role;
 grant execute on function app.atencion_queja(bytea, uuid, uuid, text), app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer),

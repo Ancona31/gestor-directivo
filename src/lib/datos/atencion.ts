@@ -1,10 +1,12 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   leerAtencion as leer,
+  leerQuejas,
   type AccionTele,
   type Atencion,
   type DireccionDeHoja,
   type ParteDelHorario,
+  type Quejas,
 } from "@/lib/dominio/atencion";
 import type { TextosGuardados } from "@/lib/dominio/atencion-incapacidad";
 import type { Visto } from "@/lib/dominio/guardado";
@@ -34,6 +36,19 @@ export async function leerAtencion(
   const { data, error } = await cliente.schema("app").rpc("atencion_del_dia");
   if (error) throw new Error(`No se pudieron leer los turnos: ${error.message}`);
   return leer(data, direccion);
+}
+
+/** Las quejas de otro mes; `mes`, cualquiera de sus días. */
+export async function quejasDelMes(
+  { cliente }: SesionJefe,
+  mes: string,
+  direccion: DireccionDeHoja,
+): Promise<Salida<Quejas>> {
+  const { data, error } = await cliente.schema("app").rpc("atencion_quejas_del_mes", {
+    p_mes: mes,
+  });
+  if (error) return mal("No se pudieron leer las quejas de ese mes. Vuelve a intentarlo.");
+  return { resultado: { ok: true, valor: leerQuejas(data, direccion) }, refrescar: false };
 }
 
 /** Cierra al que está con el jefe (`visto`; null, nadie) y llama a `turno` o, sin él, al que sigue. */

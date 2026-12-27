@@ -123,7 +123,11 @@ export interface Quejas {
   anio: number;
   /** Las del año. */
   total: number;
-  /** Las de este mes, primero la última. */
+  /** El primer día del mes que traen. */
+  desde: string;
+  /** Cuándo fue la primera del servicio; null, no hay ninguna. */
+  primera: string | null;
+  /** Las de ese mes, primero la última. */
   mes: Queja[];
 }
 export interface Queja {
@@ -248,7 +252,6 @@ function leerCaso(c: Objeto, direccion: DireccionDeHoja): Caso {
 /** Lo que contesta app.atencion_del_dia. */
 export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => null): Atencion {
   const o = objeto(datos);
-  const quejas = objeto(o.quejas);
   return {
     ...leerTurnosDeHoy(o),
     dias: objeto(o.dias) as Record<string, number>,
@@ -266,23 +269,31 @@ export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => 
     casa: lista(o.casa).map((c) => leerCaso(c, direccion)),
     respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
     textos: leerTextosGuardados(o.textos),
-    quejas: {
-      anio: Number(quejas.anio),
-      total: Number(quejas.total) || 0,
-      mes: lista(quejas.mes).map((q) => ({
-        id: String(q.id),
-        folio: folioDeQueja(Number(quejas.anio), Number(q.numero)),
-        fecha: String(q.fecha),
-        medico: String(q.medico),
-        medicoId: String(q.medico_id),
-        texto: String(q.texto),
-        motivo: siHay(q.motivo),
-        solicitud: solicitudDe(q, direccion),
-        nombre: String(q.nombre),
-        afiliacion: afiliacionLegible(String(q.nss), q.agregado),
-        telefono: siHay(q.telefono),
-      })),
-    },
+    quejas: leerQuejas(o.quejas, direccion),
+  };
+}
+
+/** Lo que contesta app.atencion_quejas_del_mes. */
+export function leerQuejas(datos: unknown, direccion: DireccionDeHoja = () => null): Quejas {
+  const o = objeto(datos);
+  return {
+    anio: Number(o.anio),
+    total: Number(o.total) || 0,
+    desde: String(o.desde),
+    primera: siHay(o.primera),
+    mes: lista(o.mes).map((q) => ({
+      id: String(q.id),
+      folio: folioDeQueja(Number(o.anio), Number(q.numero)),
+      fecha: String(q.fecha),
+      medico: String(q.medico),
+      medicoId: String(q.medico_id),
+      texto: String(q.texto),
+      motivo: siHay(q.motivo),
+      solicitud: solicitudDe(q, direccion),
+      nombre: String(q.nombre),
+      afiliacion: afiliacionLegible(String(q.nss), q.agregado),
+      telefono: siHay(q.telefono),
+    })),
   };
 }
 

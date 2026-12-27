@@ -102,7 +102,7 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 - **Reprogramar:** abre lo que ya existe en Quirófano (`/quirofano?programar=<cirugía>`) con el paciente elegido y un botón temporal, «Regresar a Atención a pacientes», que se quita al programar o salir. De sala de la colegiada, abre la mesa. Si algo lo detiene, dice por qué. No hay otra forma de programar. (Á)
 - **Turnos:** horario, límite por día y el límite de un solo día. Solo el jefe agrega un turno fuera de cupo, y queda marcado; así entra también quien no trae teléfono. Sin tablet. (Á; PM)
 - Si lleva 20 minutos con el mismo paciente, la pantalla avisa «¿sigues aquí?» sin sonido. (Á el aviso; PM el tiempo)
-- **Quejas:** cuántas van en el año, por médico y una por una. (Á)
+- **Quejas:** cuántas van en el año, por médico y una por una. (Á) Se puede pasar a los meses anteriores; el total es el del año del mes que se mira.
 - **Textos:** los de Incapacidad.
 - **Quirófano, ojito** junto al nombre si el paciente ya vio esa fecha; al tocarlo, cuándo. Al mover la cirugía se apaga solo, sin preguntar nada. (Á)
 

@@ -267,6 +267,9 @@ export type Database = {
 "atencion_turno_incapacidad":
 { Args: { "p_canal": string,"p_opcion": string,"p_persona": string }; Returns: Json
                            },
+"atencion_quejas_del_mes":
+{ Args: { "p_mes"?: string }; Returns: Json
+                           },
 "atencion_turno_queja":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },
