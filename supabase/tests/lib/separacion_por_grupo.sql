@@ -2,9 +2,9 @@
 -- No se calcula a mano: si cambia, la prueba enseña el renglón nuevo.
 create temp table esperado_grupo (grupo text primary key, sin_servicio int not null, sin_nada int not null, huella text not null) on commit drop;
 insert into esperado_grupo values
-  ('00', 46, 36, 'db6954'),
+  ('00', 42, 32, '69ef1d'),
   ('01', 36, 24, 'f21e70'),
-  ('02', 67, 19, '05d558'),
+  ('02', 69, 19, 'ce561d'),
   ('03', 30, 14, '53b022'),
   ('04', 34, 24, '7fbf7e'),
   ('05', 38, 10, '458f42'),

@@ -1420,6 +1420,9 @@ export type Database = {
 "estancia_para_ligar":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_salida": string }; Returns: string
                            },
+"estudio_de_nombre":
+{ Args: { "p": string }; Returns: string
+                           },
 "estudio_etiqueta":
 { Args: { "p_clave": string }; Returns: string
                            },
@@ -1445,6 +1448,9 @@ export type Database = {
                            },
 "estudios_faltantes":
 { Args: { "p_datos": Json }; Returns: (string)[]
+                           },
+"estudios_parecidos":
+{ Args: { "p": string }; Returns: (string)[]
                            },
 "estudios_resumen":
 { Args: { "p_datos": Json }; Returns: string
@@ -3468,11 +3474,35 @@ export type Database = {
               "activo": boolean,"claves": Json,"id": string,"nombre": string,"sistemas": number,"version": number
             }[]
                            },
+"lab_canonico":
+{ Args: { "p": string }; Returns: string
+                           },
+"lab_capilar_en":
+{ Args: { "p": string }; Returns: number
+                           },
 "lab_clave_de_nombre":
 { Args: { "p": string }; Returns: string
                            },
 "lab_dias_restantes":
 { Args: { "p_ahora": string,"p_dias": number,"p_tomado_en": string }; Returns: number
+                           },
+"lab_es_capilar":
+{ Args: { "p": string }; Returns: boolean
+                           },
+"lab_especial_completo":
+{ Args: { "p_datos": Json }; Returns: boolean
+                           },
+"lab_especial_con_otros":
+{ Args: { "b": Omit<Database["public"]['Tables']["baterias_laboratorio"]['Row'], Database["public"]['Tables']["baterias_laboratorio"]['ComputedFields']>,"p_de": Json,"p_pendiente": string }; Returns: undefined
+                           },
+"lab_especial_resumen":
+{ Args: { "p_datos": Json }; Returns: string
+                           },
+"lab_frase":
+{ Args: { "n": string }; Returns: (string)[]
+                           },
+"lab_leer":
+{ Args: { "p": string }; Returns: Json
                            },
 "lab_limite":
 { Args: { "p_clave": string,"p_unidad_pcr": string }; Returns: unknown
@@ -3486,6 +3516,9 @@ export type Database = {
 "lab_otro_nuevo_valido":
 { Args: { "p_nombre": string,"p_valor": string }; Returns: undefined
                            },
+"lab_pedido_completo":
+{ Args: { "p_datos": Json,"p_descripcion": string }; Returns: Json
+                           },
 "lab_pendiente_falta":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: (string)[]
                            },
@@ -3498,8 +3531,26 @@ export type Database = {
 "lab_personalizado_validar":
 { Args: { "p_ingreso": string,"p_nombre": string,"p_tomado_en": string,"p_unidad": string,"p_valor": string }; Returns: undefined
                            },
+"lab_piezas":
+{ Args: { "p": string }; Returns: (string)[]
+                           },
+"lab_responde_a":
+{ Args: { "p_nombre": string,"p_pedido": string }; Returns: boolean
+                           },
+"lab_sin_relleno":
+{ Args: { "p": string }; Returns: string
+                           },
+"lab_sin_unidades":
+{ Args: { "p": string }; Returns: string
+                           },
+"lab_solo_de_sangre":
+{ Args: { "p": string }; Returns: string
+                           },
 "lab_unidad_de":
 { Args: { "p_clave": string,"p_unidad": string }; Returns: string
+                           },
+"lab_valor_nombra":
+{ Args: { "p": string }; Returns: (string)[]
                            },
 "laboratorios_personalizados_de":
 { Args: { "p_estancia": string,"p_incluir_anulados"?: boolean }; Returns: Json
@@ -5392,6 +5443,9 @@ export type Database = {
                            },
 "rango_lab_valido":
 { Args: { "p_clave": string,"p_unidad_pcr": string,"r": Json }; Returns: boolean
+                           },
+"raros_faltantes":
+{ Args: { "p_datos": Json }; Returns: (string)[]
                            },
 "recalcular_estado":
 { Args: { "estancia": string }; Returns: Database["public"]['Enums']["estado_estancia"]
