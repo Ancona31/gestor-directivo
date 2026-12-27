@@ -86,6 +86,8 @@ RELEVO 27-dic-2026 (tarde; manda sobre lo de 12:15 que sigue abajo)
 - **No lanzar otra completa** hasta que el Project Manager avise que entraron el 364 y el 339; comprobar antes que `config.toml` ya tenga 54321 y 54322.
 - **364 (9ebc65e68), entregada: pasa, ya unido** (también el 381). La lectura extra al guardar cuesta una ida y vuelta: 497 contra 346 ms con red de 150 ms. Para otra completa solo falta el 339 y el aviso del Project Manager.
 - **376 (Base), en prueba** con `a333601eb5979fb6a` sobre 13eaa2836 (rama `base/menor-programar-afinar-respaldo`, sin subir al PR). Base espera el resto junto. En 9325f3397 la grave quedó cerrada, 32 de 32. Después sigue Material (`r-material/PAUSA.md`).
+- **Pedido del Project Manager (27-dic, 16:58 UTC), después del 376 y del 339:** medir los guardados de Material con la protección encendida y apagada, contra la meta de la fase 1, en la base local. Es lo que falta para encenderla en Material. Juntarlo con lo que estaba en `r-material/PAUSA.md`.
+- **Completa:** la pido yo en cuanto el Project Manager avise; faltan el 339, el 386 de Acceso (solo pruebas) y dos pruebas de Piso.
 - **333, 359, 362, 365, 375, 377 y 379:** unidos.
 
 RELEVO 27-dic-2026 (12:15 UTC)
