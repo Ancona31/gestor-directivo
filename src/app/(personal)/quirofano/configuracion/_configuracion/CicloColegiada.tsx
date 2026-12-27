@@ -290,7 +290,11 @@ export function CicloColegiada({
                     </Valor>
                   </label>
                   {puede && !varias && !conSiete && ofrece === j.id ? (
-                    <div className="cq-fila qc-ofrece" role="group" aria-label="Días que reparte">
+                    <div
+                      className="cq-fila qc-ofrece"
+                      role="group"
+                      aria-label="Cambiar lo que reparte"
+                    >
                       <span className="cq-k">
                         ¿Que reparta {siete.texto.toLowerCase()}?
                         <small>Los siete días que siguen a la junta</small>
