@@ -746,13 +746,12 @@ test("si otra persona ya anuló los números, «Deshacer» no dice «Se deshizo�
   await page.context().close();
 });
 
-test("recabar algo sin números ni foto: el círculo lo completa directo; su nota queda en la tarjeta", async ({
+test("recabar la firma o los donadores: el círculo lo completa directo; su nota queda en la tarjeta", async ({
   browser,
 }) => {
   const p = await piso({
-    ecg: { tipo: "ecg", pedido: true },
+    donadores: { tipo: "donadores", pedido: true },
     firma: { tipo: "consentimiento", pedido: true },
-    placa: { tipo: "rx_torax", pedido: true },
   });
   const page = await comoPersona(browser, p, p.j.residente);
   const firma = renglon(page, "Recabar firma del consentimiento");
@@ -764,16 +763,15 @@ test("recabar algo sin números ni foto: el círculo lo completa directo; su not
   await expect.poll(() => cadena(p.ids.firma)).toBe("resuelto,abierto");
   // Deshecho, sigue por recabar: no pide imprimir otra vez.
   await expect(firma.first()).toBeVisible();
-  const placa = renglon(page, "Recabar tele de tórax");
-  await circulo(placa).click();
-  await expect.poll(() => cadena(p.ids.placa)).toBe("resuelto");
   // La nota, opcional, en la tarjeta abierta.
-  const ecg = renglon(page, "Recabar electrocardiograma");
-  await abrir(ecg);
-  await ecg.locator('[data-evidencia="recabar"]').click();
+  await abrir(firma);
+  await firma.locator('[data-evidencia="recabar"]').click();
   await expect(page.locator("[data-hoja-cierre]")).toBeVisible();
   await page.keyboard.press("Escape");
-  expect(cadena(p.ids.ecg)).toBe("abierto");
+  expect(cadena(p.ids.firma)).toBe("resuelto,abierto");
+  await circulo(page.locator(`[data-vigente="${p.ids.donadores}"]`)).click();
+  await expect.poll(() => cadena(p.ids.donadores)).toBe("resuelto");
+  await expect(page.locator("[data-ranuras], [data-hoja-una-foto]")).toHaveCount(0);
   await page.context().close();
 });
 

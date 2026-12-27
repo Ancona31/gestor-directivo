@@ -4,6 +4,7 @@
  * filtra, se cuenta y se agrupa lo que llegó. Sin Next ni React.
  */
 import { abrevTurno, jornadaDe, rotuloTurno, TURNOS } from "./horario";
+import type { AlergiasQx } from "../alergias";
 import type { Turno } from "./tipos";
 
 export type EstadoLista =
@@ -44,6 +45,8 @@ export interface CirugiaLista {
   estado: EstadoLista;
   /** Por qué se suspendió, o qué se pide después del cierre. */
   nota: string | null;
+  /** Solo en la lista de un servicio (no en la de quien modera). */
+  alergias?: AlergiasQx;
 }
 
 export interface LecturaCirugias {

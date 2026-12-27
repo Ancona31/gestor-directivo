@@ -279,12 +279,16 @@ test.describe("se cierran capturando laboratorios", () => {
 // revalorar) y ahora lo dice en naranja (CicloPendiente).
 
 // ── «Ya está», transfusión y pendiente simple ─────────────────────────────────
-const YA_ESTA: { tipo: string; descripcion?: string; boton?: string }[] = [
+// Una imagen abre su hoja de fotos (Ángel, 26 dic): aquí, su salida sin foto; lo demás, en foto-al-recabar.spec.ts.
+const IMAGENES: { tipo: string; descripcion?: string }[] = [
   { tipo: "rx_lesion" },
   { tipo: "rx_torax" },
   { tipo: "rx_control", descripcion: "Radiografía de control de cadera" },
   { tipo: "ecg" },
   { tipo: "estudio_gabinete", descripcion: "Ecocardiograma" },
+];
+
+const YA_ESTA: { tipo: string; descripcion?: string; boton?: string }[] = [
   { tipo: "interconsulta", descripcion: "Cardiología" },
   { tipo: "otra_unidad", descripcion: "UMAE de prueba" },
   { tipo: "hoja_quirurgica" },
@@ -305,6 +309,19 @@ test.describe("se cierran con «Ya está»", () => {
       await hoja.locator("[data-cerrar-ciclo]").click();
       await expect(hoja).toBeHidden({ timeout: 20_000 });
       await expect.poll(() => estado(c.pendienteId), { timeout: 15_000 }).toMatch(/^resuelto/);
+      await page.waitForTimeout(9_000);
+      await expect(mio.locator("[data-hacer]")).toHaveCount(0);
+    });
+
+  for (const t of IMAGENES)
+    test(`${t.tipo}: «Ya está, sin foto»`, async ({ browser }) => {
+      const c = await caso(t.tipo, { descripcion: t.descripcion });
+      const page = await entrar(browser, c);
+      const mio = await abrirDesdeElModo(page, "Tomar foto");
+      const hoja = page.getByRole("dialog");
+      await hoja.getByRole("button", { name: "Ya está, sin foto" }).click();
+      await expect(hoja).toBeHidden({ timeout: 20_000 });
+      await expect.poll(() => estado(c.pendienteId), { timeout: 15_000 }).toBe("resuelto");
       await page.waitForTimeout(9_000);
       await expect(mio.locator("[data-hacer]")).toHaveCount(0);
     });
