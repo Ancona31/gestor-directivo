@@ -72,6 +72,28 @@ describe("dónde va la burbuja de alergias", () => {
       }
   });
 
+  it("en cualquier punto de la tarjeta, con texto o botón a la derecha: solo lo tapa la burbuja misma", () => {
+    for (const alto of [44, 58, 88, 120])
+      for (const libreHasta of [215, 230, 300])
+        for (let y = 102; y <= 80 + alto; y += 1)
+          for (let x = 102; x <= libreHasta - 18; x += 1) {
+            const tarjeta = caja(100, 100, 200, alto);
+            const otro = libreHasta < 300 ? [caja(libreHasta, 100, 300 - libreHasta, alto)] : [];
+            const p = fueraDelCentro(
+              { left: x, top: y },
+              { ancho: 18, alto: 18 },
+              tarjeta,
+              otro,
+              44,
+            );
+            const b = caja(p.left, p.top, 18, 18);
+            const z = zonaDeToque(b, tarjeta, otro, 44, true);
+            const tapa = (c: Caja) =>
+              c.left < 200 && 200 < c.right && c.top < 100 + alto / 2 && 100 + alto / 2 < c.bottom;
+            expect(tapa(z) && !tapa(b), `${alto} ${libreHasta} ${x} ${y}`).toBe(false);
+          }
+  });
+
   it("a media tarjeta se recorre a donde su zona de 44 cabe entera sin tapar el centro", () => {
     const t = caja(100, 100, 200, 58);
     const m = { ancho: 18, alto: 18 };

@@ -114,8 +114,11 @@ export function fueraDelCentro(
   const mx = (caja.left + caja.right) / 2;
   const aire = aireDelCentro(lado);
   const aMedias = sitio.left < mx + aire && sitio.left + medida.ancho > mx - aire;
-  const alta = caja.bottom - caja.top >= 2 * lado;
-  if (!aMedias || alta || mx + aire + lado > caja.right) return sitio;
+  // En una tarjeta alta, la zona de un renglón de arriba o de abajo ni llega al centro.
+  const lejos =
+    Math.abs(sitio.top + medida.alto / 2 - (caja.top + caja.bottom) / 2) >= lado / 2 + aire &&
+    caja.bottom - caja.top >= 2 * lado;
+  if (!aMedias || lejos || mx + aire + lado > caja.right) return sitio;
   const otro = { left: mx + aire, top: sitio.top };
   const c = cajaDe(otro, medida);
   return ocupados.some((o) => seEnciman(c, o)) ? sitio : otro;
@@ -171,6 +174,9 @@ export function zonaDeToque(
     // A media tarjeta y sin lugar a los lados, se acorta. Abrir la cirugía va primero.
     else if (burbuja.bottom <= my) bottom = Math.max(burbuja.bottom, my - aire);
     else if (burbuja.top >= my) top = Math.min(burbuja.top, my + aire);
+    // A medio alto, de un lado del centro.
+    else if (burbuja.left >= mx) left = Math.min(burbuja.left, mx + aire);
+    else if (burbuja.right <= mx) right = Math.max(burbuja.right, mx - aire);
   }
   // Asomada, la burbuja misma también se toca.
   return {
