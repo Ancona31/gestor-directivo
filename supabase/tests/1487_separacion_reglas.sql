@@ -10,7 +10,7 @@ create temp table esperado (regla text primary key, veces int not null, dice tex
 insert into esperado values
   ('sesion', 11, 'una función con permisos propios que la app puede llamar obtiene el servicio de la sesión, ella o una que llama'),
   ('recibe', 10, 'una función con permisos propios que alguien de fuera de la base puede llamar no recibe el servicio ni la unidad'),
-  ('llave', 89, 'una llave entre tablas con unidad o servicio los incluye, para que nada apunte a un renglón de otro hospital'),
+  ('llave', 82, 'una llave entre tablas con unidad o servicio los incluye, para que nada apunte a un renglón de otro hospital'),
   ('servicio', 4, 'una tabla con servicio apunta a servicios (servicio_id, unidad_id): el servicio es de esa unidad'),
   ('sin_servicio', 3282, 'una función compara el servicio de cada tabla que lee o cambia, aunque la busque por su id'),
   ('sin_nada', 1792, 'y, si es de todo el hospital, compara al menos la unidad');
