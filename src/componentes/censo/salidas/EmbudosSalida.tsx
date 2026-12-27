@@ -283,6 +283,8 @@ function useVistoDelEmbudo<T extends object>(
     clave,
     enBorrador: {
       valor: visto,
+      ahora,
+      alDia: () => void guardado(ahora),
       retomar: (x: unknown) => {
         const v = valido(x);
         if (v) guardado(v);
@@ -913,6 +915,7 @@ export function EmbudoGrave({
       render={(listo, salir) => (
         <EmbudoPasos
           borrador={borrador}
+          avisa={["cama", "grave"]}
           titulo={() => (motivoActual ? "Motivo de gravedad" : "Marcar grave")}
           resuelto={<Resuelto p={p} />}
           iconoResuelto="atencion"
@@ -1001,8 +1004,8 @@ export function EmbudoCama({
 }) {
   const router = useRouter();
   const v = useCamaVista(p);
-  // Todo lo que se pregunta y se dice es con la cama que se veía al abrir.
-  const { cama: antes, ajena } = v.visto.cama;
+  // «Ahora» es la que tiene ahora; al guardar se compara con la que se vio (`v.visto`).
+  const { ajena } = v.visto.cama;
   // Lo elegido para una cama de aquí no se retoma si ya está en otro servicio, ni al revés.
   const borrador = useBorradorSalida(
     p,
@@ -1010,7 +1013,7 @@ export function EmbudoCama({
     "Cambio de cama",
   );
   const ahora = [
-    antes ?? (ajena ? "sin cama" : "espera cama"),
+    p.cama ?? (p.camaAjena ? "sin cama" : "espera cama"),
     p.comparteCama ? `la comparte con ${p.comparteCama}` : null,
   ]
     .filter(Boolean)

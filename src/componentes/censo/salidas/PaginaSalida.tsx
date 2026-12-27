@@ -59,6 +59,7 @@ import { EmbudoIniciarProtocolo } from "./EmbudoIniciarProtocolo";
 import { EmbudoProgramar } from "./EmbudoProgramar";
 import { EmbudoValoracion } from "./EmbudoValoracion";
 import { EmbudoFuera, EmbudoRegreso } from "./EmbudosFuera";
+import { ProveedorVigente } from "./vigente";
 import { camaApartadaDe } from "./camas-apartadas";
 import {
   cuando,
@@ -339,9 +340,20 @@ async function Cuerpo(props: PropsCuerpo) {
   } catch {
     return <SinRespuestaDelServidor />;
   }
+  const f = censo.pacientes.find((x) => x.estancia_id === props.estancia);
+  const ahora = f
+    ? {
+        cama: { cama: f.cama, ajena: camaAjena(f) },
+        estado: { estado: f.estado, motivo: f.estado_motivo ?? null },
+        grave: { grave: f.grave === true, motivo: f.grave_motivo ?? null },
+        pendientes: f.pendientes.map((x) => x.id),
+      }
+    : null;
   return (
     <ProveedorReloj instante={censo.generadoEn} zona={censo.zonaHoraria}>
-      {await pantallaDelEmbudo(props, censo, cliente, captura)}
+      <ProveedorVigente ahora={ahora}>
+        {await pantallaDelEmbudo(props, censo, cliente, captura)}
+      </ProveedorVigente>
     </ProveedorReloj>
   );
 }

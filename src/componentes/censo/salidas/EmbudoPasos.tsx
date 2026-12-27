@@ -62,6 +62,7 @@ import {
 } from "./flujo-salidas";
 import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
+import { useVigente, type DatoVigente } from "./vigente";
 
 /** Otra persona cambió antes lo mismo (1419): qué se pregunta y qué hace cada botón. */
 export interface ChoqueDelEmbudo extends Omit<PreguntaDeChoque, "elegir"> {
@@ -118,7 +119,15 @@ export interface PropsEmbudoPasos {
    * Lo que la persona vio al abrir (`useVisto`). Va en el borrador: las respuestas que se retoman se comparan con lo que
    * se veía al contestarlas, no con lo que haya al volver.
    */
-  visto?: { valor: object; retomar: (guardado: unknown) => void };
+  visto?: {
+    valor: object;
+    /** Lo mismo, como está ahora; con `alDia` pasa a ser lo visto. */
+    ahora: object;
+    alDia: () => void;
+    retomar: (guardado: unknown) => void;
+  };
+  /** De qué se avisa si cambió desde que se abrió; sin ella, de la cama y de lo que compara (vigente.tsx). */
+  avisa?: readonly DatoVigente[];
 }
 
 type Guardar = (f: () => Promise<ResultadoGuardado>) => Promise<ResultadoGuardado>;
@@ -155,6 +164,7 @@ export function EmbudoPasos({
   alSalir,
   borrador,
   visto,
+  avisa,
 }: PropsEmbudoPasos) {
   const ruta = usePathname();
   const [a, setA] = useState<Respuestas>(inicial);
@@ -237,6 +247,13 @@ export function EmbudoPasos({
     window.addEventListener("pagehide", alIrse);
     return () => window.removeEventListener("pagehide", alIrse);
   }, [borrador, hayAlgo, a, flujo, loVisto, ruta]);
+  const vigente = useVigente({
+    contestando: hayAlgo || esperando || enviando || choque !== null,
+    avisa,
+    visto,
+  });
+  /** Mientras se guarda, y ya guardado, no se avisa de lo que cambió: puede ser lo propio. */
+  const [avisosFijos, setAvisosFijos] = useState<typeof vigente.cambios | null>(null);
   const olvidarBorrador = () => {
     terminado.current = true;
     if (borrador) quitarBorrador(borrador.espacio, borrador.id);
@@ -295,10 +312,18 @@ export function EmbudoPasos({
     enviandoRef.current = true;
     setEnviando(true);
     setError(null);
+    setAvisosFijos(vigente.cambios);
+    let guardado = false;
     try {
-      const r = await hacer();
+      const no = await vigente.revisar();
+      const r: ResultadoGuardado = no ? { ok: false, codigo: "dato", error: no } : await hacer();
+      guardado = r.ok;
       if (r.ok) olvidarBorrador();
-      else if (!r.choque && !aparte) setError({ codigo: r.codigo, texto: r.error });
+      else {
+        // La base ya dijo por qué no, y la pantalla se pone al día: con eso se vuelve a elegir.
+        if (!no && r.codigo === "regla") vigente.seRechazo();
+        if (!r.choque && !aparte) setError({ codigo: r.codigo, texto: r.error });
+      }
       setChoque(r.ok ? null : (r.choque ?? null));
       return r;
     } catch {
@@ -308,6 +333,7 @@ export function EmbudoPasos({
     } finally {
       enviandoRef.current = false;
       setEnviando(false);
+      if (!guardado) setAvisosFijos(null);
     }
   }
 
@@ -693,6 +719,13 @@ export function EmbudoPasos({
         }}
         ocupado={enviando}
       >
+        {(avisosFijos ?? vigente.cambios).map((x) => (
+          <div key={x.dato} data-cambio={x.dato} className="mb-3">
+            <Aviso tono="atencion" titulo={x.titulo} anunciar="cortes">
+              {x.ahora}
+            </Aviso>
+          </div>
+        ))}
         {contenido}
       </EmbudoGuiado>
       <TarjetaDeChoque
