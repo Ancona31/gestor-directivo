@@ -264,6 +264,9 @@ export type Database = {
 "atencion_escribir":
 { Args: { "p_canal": string,"p_con_turno": boolean,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"p_texto": string }; Returns: Json
                            },
+"atencion_grupo_de":
+{ Args: { "p_clave": string }; Returns: string
+                           },
 "atencion_identidad":
 { Args: { "p_servicio": string }; Returns: Json
                            },
