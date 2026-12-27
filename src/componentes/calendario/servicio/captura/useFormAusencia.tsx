@@ -44,6 +44,7 @@ import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/domini
 import { TIPOS_AUSENCIA, type TipoAusencia } from "@/lib/dominio/plantilla";
 import { inicioDeMes, mayuscula, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
+  DE_FUERA,
   Extremos,
   Grupo,
   MesChico,
@@ -52,6 +53,7 @@ import {
   opcionesDeSuplente,
   RenglonGuardia,
 } from "./partes";
+import { CamposDeFuera, useDeFuera } from "./DeFuera";
 import type { InicioAlta, Taller } from "./taller";
 import type { Lecturas } from "./useLeido";
 
@@ -107,6 +109,8 @@ export function useFormAusencia({
     mes: edita?.desde ?? inicio.dia,
   });
   const [suplente, setSuplente] = useState(edita?.suplente?.id ?? null);
+  /** Con `suplente` en «De fuera del servicio», lo que se escribe de esa persona. */
+  const fuera = useDeFuera();
   const [cubre, setCubre] = useState<string[]>(edita?.cubre ?? []);
   const [guardias, setGuardias] = useState<SuplentesDeGuardia>({});
   /** Quién suplía cada día al elegir a otro. */
@@ -183,13 +187,14 @@ export function useFormAusencia({
     };
 
   const residente = esResidente(persona);
+  const deFuera = suplente === DE_FUERA && !residente;
   const b: BorradorAusencia = {
     edita: edita?.id ?? null,
     persona,
     tipo,
     desde,
     hasta,
-    suplente,
+    suplente: deFuera ? null : suplente,
     cubre,
     guardias,
   };
@@ -235,9 +240,13 @@ export function useFormAusencia({
 
   // ── Guardar ──
   const quien = persona;
-  const escribir = escribirAusencia(personas);
-  function guardar() {
+  const escribir = escribirAusencia([
+    ...personas,
+    { id: DE_FUERA, nombre: fuera.escrito.nombre.trim() },
+  ]);
+  function guardar(misma?: string) {
     const { datos, guardias: puse } = datosDelBorrador(leido, personas, b);
+    const alta = deFuera ? { fuera: { ...fuera.escrito, misma } } : {};
     const antesG: SuplentesDeGuardia = losMismos(puse, habia) as SuplentesDeGuardia;
     const luego = () => {
       if (cirugias.length) t.abrir({ tipo: "cirugias", persona: quien, fechas: { desde, hasta } });
@@ -254,17 +263,19 @@ export function useFormAusencia({
       return guardarEnAgenda({
         nombre: "Guardar la ausencia",
         accion: crearAusencia,
-        args: (clave) => [quien.id, datos, clave, puse, { guardias: antesG }],
+        args: (clave) => [quien.id, { ...datos, ...alta }, clave, puse, { guardias: antesG }],
         alFallar,
-        alGuardar: ({ id }) => {
+        alConfirmar: fuera.preguntar,
+        alGuardar: ({ id, suplente: deAlta }) => {
           luego();
+          const quedo = deAlta ? { ...datos, suplente: deAlta } : datos;
           return {
             mensaje: "Ausencia guardada",
             deshacer: () =>
               guardarEnAgenda({
                 nombre: "Deshacer la ausencia",
                 accion: deshacerAusenciaNueva,
-                args: (clave) => [id, { visto: congelar(datos), clave }, { puse, habia: antesG }],
+                args: (clave) => [id, { visto: congelar(quedo), clave }, { puse, habia: antesG }],
                 alGuardar: () => {
                   t.cerrar();
                   return { mensaje: "Se quitó la ausencia" };
@@ -278,18 +289,19 @@ export function useFormAusencia({
     const sueltos = suplentesQueSeSueltan(leido, personas, b, edita);
     const intentar = (visto: Visto<DatosAusenciaAgenda>) => {
       const nuevos = loTocado<DatosAusenciaAgenda>(visto, datos);
-      if (!Object.keys(nuevos).length && !Object.keys(puse).length) return t.cerrar();
+      if (!deFuera && !Object.keys(nuevos).length && !Object.keys(puse).length) return t.cerrar();
       guardarEnAgenda({
         nombre: "Cambiar la ausencia",
         accion: cambiarAusencia,
         args: (clave) => [
           id,
           quien.id,
-          nuevos,
+          { ...nuevos, ...alta },
           { visto: congelar({ ...visto, guardias: antesG }), clave },
           puse,
         ],
         alFallar,
+        alConfirmar: fuera.preguntar,
         alChocar: (choque) =>
           chocoUnaGuardia(choque)
             ? null
@@ -298,14 +310,15 @@ export function useFormAusencia({
                 titulo: "La ausencia ya cambió",
                 descripcion: quien.nombre,
                 escribir,
-                tuyo: enPalabras(nuevos, escribir),
+                tuyo: enPalabras(deFuera ? { ...nuevos, suplente: DE_FUERA } : nuevos, escribir),
                 textoDejar: "Dejar lo de ahora",
                 textoPoner: "Poner lo mío",
                 alDejar: t.cerrar,
                 alPoner: () => intentar(vistoTrasChoque(visto, choque)),
               },
-        alGuardar: () => {
+        alGuardar: ({ suplente: deAlta }) => {
           luego();
+          const puestos = deAlta ? { ...nuevos, suplente: deAlta } : nuevos;
           const quedo = {
             ...puse,
             ...Object.fromEntries(Object.keys(sueltos).map((d) => [d, null])),
@@ -319,8 +332,8 @@ export function useFormAusencia({
                 args: (clave) => [
                   id,
                   quien.id,
-                  losMismos<DatosAusenciaAgenda>(nuevos, visto),
-                  { visto: congelar({ ...nuevos, guardias: quedo }), clave },
+                  losMismos<DatosAusenciaAgenda>(puestos, visto),
+                  { visto: congelar({ ...puestos, guardias: quedo }), clave },
                   { ...antesG, ...sueltos },
                 ],
                 alGuardar: () => {
@@ -384,8 +397,8 @@ export function useFormAusencia({
         <Boton
           ancho="completo"
           cargando={t.guardando}
-          disabled={!!encima || (!listo && !fallo)}
-          onClick={guardar}
+          disabled={!!encima || (!listo && !fallo) || (deFuera && (!fuera.listo || !!fuera.yaEs))}
+          onClick={() => guardar()}
         >
           Guardar
         </Boton>
@@ -522,10 +535,13 @@ export function useFormAusencia({
           <Grupo titulo="Suplente, consulta y quirófano">
             <Opciones
               etiqueta="Suplente"
-              opciones={opcionesDeSuplente(para, leido, persona.id, b)}
+              opciones={opcionesDeSuplente(para, leido, persona.id, b, edita?.suplente?.id)}
               valor={suplente ?? ""}
               alElegir={(v) => setSuplente(v || null)}
             />
+            {deFuera ? (
+              <CamposDeFuera fuera={fuera} fechas={b} ocupado={t.guardando} alConfirmar={guardar} />
+            ) : null}
           </Grupo>
         ) : null}
       </>

@@ -20,7 +20,7 @@ import { paredEn } from "@/lib/dominio/fechas";
 import { lunesDe } from "@/lib/dominio/quirofano/dia";
 import { festivosDeFabrica } from "@/lib/dominio/quirofano/festivos";
 import type { LugarMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
-import { ponerSuplenteDeGuardia, quitarAusencia } from "./agenda";
+import { leerDeFuera, ponerSuplenteDeGuardia, quitarAusencia } from "./agenda";
 import { leerCalendario } from "./agenda-calendario";
 import type { ClienteSupabase } from "./cookies";
 import {
@@ -37,7 +37,7 @@ const RECIENTES = 4;
 /** Las personas del servicio, a quién se le puso ausencia hace poco y las vacaciones para contar periodos. */
 export async function leerParaCapturar({ cliente }: SesionJefe): Promise<ParaCapturar | null> {
   const desde = `${new Date().getUTCFullYear() - 1}-01-01`;
-  const [personal, residentes, ultimas, vacaciones, dias] = await Promise.all([
+  const [personal, residentes, ultimas, vacaciones, dias, deFuera] = await Promise.all([
     cliente
       .from("personal")
       .select("id, nombre_completo, tipo")
@@ -62,8 +62,10 @@ export async function leerParaCapturar({ cliente }: SesionJefe): Promise<ParaCap
       .select("personal_id, dia_semana")
       .is("anulado_en", null)
       .eq("actividad", "quirofano"),
+    leerDeFuera(cliente),
   ]);
-  if (personal.error || residentes.error || ultimas.error || vacaciones.error) return null;
+  if (personal.error || residentes.error || ultimas.error || vacaciones.error || !deFuera)
+    return null;
   // Los días de quirófano solo son una marca en el calendario pequeño.
   const quirofano: Record<string, number[]> = {};
   for (const d of dias.data ?? []) (quirofano[d.personal_id] ??= []).push(d.dia_semana);
@@ -74,6 +76,7 @@ export async function leerParaCapturar({ cliente }: SesionJefe): Promise<ParaCap
       nombre: p.nombre_completo,
       tipo: p.tipo as AusenciaAgenda["persona"]["tipo"],
       grado: grados.get(p.id) ?? null,
+      deFuera: deFuera.includes(p.id),
     })),
     recientes: [...new Set(ultimas.data.map((a) => a.personal_id))].slice(0, RECIENTES),
     vacaciones: vacaciones.data.map((a) => ({ id: a.id, persona: a.personal_id, desde: a.desde })),

@@ -2,15 +2,17 @@
  * Avisos de la agenda para el jefe (fase 11): qué falta resolver de hoy al fin de la siguiente
  * quincena, y el recordatorio de los R1. Puro: sin React ni red. Solo avisa: no decide ni guarda nada.
  */
-import type { AusenciaAgenda, DecisionR1 } from "./agenda";
+import type { AusenciaAgenda, DecisionR1, PersonaAgenda } from "./agenda";
 import {
   cirugiasDelAusente,
+  conMedicoSinAcceso,
   diaYMes,
   juntar,
   nombreBreve,
   sinSuplente,
   textoCirugias,
   type Calendario,
+  type CirugiaCalendario,
   type Mirada,
 } from "./agenda-calendario";
 import { inicioDeMes, sumarDias, sumarMeses } from "./quirofano/dia";
@@ -61,6 +63,7 @@ export type AvisoAgenda = {
   texto: string;
 } & (
   | { tipo: "cirugias" | "sin-suplente"; ausencia: AusenciaAgenda }
+  | { tipo: "sin-acceso"; persona: PersonaAgenda; hasta: string }
   | { tipo: "guardias"; dias: string[] }
   | { tipo: "r1"; anio: number }
 );
@@ -73,6 +76,11 @@ function textoDias(dias: readonly string[]): string {
     dias.map((d, i) => (mismoMes && i < dias.length - 1 ? `${Number(d.slice(8))}` : diaYMes(d))),
   )}`;
 }
+
+const tieneCirugias = (cirugias: readonly CirugiaCalendario[], dias: readonly string[]) =>
+  `tiene ${cirugias.length === 1 ? "cirugía" : textoCirugias(cirugias.length)} ${textoDias(dias)}`;
+
+const deCirugias = (a: AvisoAgenda) => Number(a.tipo === "cirugias" || a.tipo === "sin-acceso");
 
 /** Lo que el jefe tiene por resolver: primero las cirugías de un ausente y luego por fecha. */
 export function avisosDeLaAgenda(c: Calendario, mirada: Mirada): AvisoAgenda[] {
@@ -93,9 +101,7 @@ export function avisosDeLaAgenda(c: Calendario, mirada: Mirada): AvisoAgenda[] {
         clave: `cirugias-${id}`,
         dia: dias[0],
         ausencia,
-        texto: `${nombre} está ausente y tiene ${
-          cirugias.length === 1 ? "cirugía" : textoCirugias(cirugias.length)
-        } ${textoDias(dias)}`,
+        texto: `${nombre} está ausente y ${tieneCirugias(cirugias, dias)}`,
       });
     }
     if (sinSuplente(ausencia, mirada))
@@ -111,6 +117,24 @@ export function avisosDeLaAgenda(c: Calendario, mirada: Mirada): AvisoAgenda[] {
               ? `La siguiente quincena sale ${nombre}, sin suplente`
               : `${nombre} sale el ${diaYMes(desde)}, sin suplente`,
       });
+  }
+
+  // Suplentes de fuera con cirugías en días que no entran.
+  const sinAcceso = new Map<string, CirugiaCalendario[]>();
+  for (const x of c.quirofano?.cirugias ?? [])
+    if (x.cirujanoId && conMedicoSinAcceso(x, c, mirada))
+      sinAcceso.set(x.cirujanoId, [...(sinAcceso.get(x.cirujanoId) ?? []), x]);
+  for (const [id, cirugias] of sinAcceso) {
+    const dias = [...new Set(cirugias.map((x) => x.dia))].sort();
+    const nombre = cirugias[0].cirujano ?? "El suplente";
+    avisos.push({
+      tipo: "sin-acceso",
+      clave: `sin-acceso-${id}`,
+      dia: dias[0],
+      hasta: dias[dias.length - 1],
+      persona: { id, nombre },
+      texto: `${nombreBreve(nombre)} ya no tiene acceso y ${tieneCirugias(cirugias, dias)}`,
+    });
   }
 
   const cortas = agenda.guardias
@@ -138,8 +162,5 @@ export function avisosDeLaAgenda(c: Calendario, mirada: Mirada): AvisoAgenda[] {
   )
     avisos.push({ tipo: "r1", clave: "r1", dia: diaDeR1(anio), anio, texto: textoR1(null) });
 
-  return avisos.sort(
-    (a, b) =>
-      Number(b.tipo === "cirugias") - Number(a.tipo === "cirugias") || a.dia.localeCompare(b.dia),
-  );
+  return avisos.sort((a, b) => deCirugias(b) - deCirugias(a) || a.dia.localeCompare(b.dia));
 }
