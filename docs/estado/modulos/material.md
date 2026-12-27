@@ -491,3 +491,4 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **Corrida 52081115105, terminada:** `material-relectura` pasó 12 de 12 en GitHub. Lo que falló ahí no es de Material: `atras-al-dia` 72, `ficha-secciones-plegables` 410, `mi-servicio-celular` 109 (430) y ocho casos de `pase-no-cambia-de-paciente`, que se quedan 3 minutos esperando. Decirlo a Rendimiento y al PM, y actualizar el texto del 365.
 - **Recordatorio** único: 10:45 UTC (`trig_014grmQhj6g1mMk6srciD3PA`).
 - **Después, sin prisa:** `app.fn_marcar_material` y `viejo` en `completarPedido`; preguntar al PM antes de abrir ese PR.
+- **10:05 UTC:** página de capturas del 344 lista y enlace enviado al PM: https://claude.ai/artifact/5tsxSvKCXU9akVxE884Xf8. La prueba temporal y el montaje `cap344` ya se borraron. Texto del 365 al día y pruebas ajenas en rojo dichas al PM. Falta: `verificar` del 365 y el «pasa» de Rendimiento.
