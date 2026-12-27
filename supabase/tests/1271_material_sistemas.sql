@@ -255,9 +255,9 @@ do $$ begin assert (select count(*) from app.sistemas_material()) = 141; end $$;
 select pg_temp.como(pg_temp.u('d6'));
 do $$
 begin
-  assert app.ambito() = 'quirofano';
-  assert (select count(*) from app.sistema_material((select dhs from ids))) = 1;
-  assert (select count(*) from app.juegos_material()) = 12;
+  assert app.ambito() is null, 'un equipo sin persona (1611)';
+  assert (select count(*) from public.sistemas_material) = 0;
+  assert pg_temp.error_de('select * from app.juegos_material()') = '42501';
 end $$;
 -- Proveedor, colegiada, kiosko, cuenta sin jefatura y sin sesión: 0 filas y 42501.
 select pg_temp.como(pg_temp.u('d2'));
@@ -285,7 +285,7 @@ end $$;
 select pg_temp.como(pg_temp.u('d8'));
 do $$
 begin
-  assert app.ambito() = 'kiosko';
+  assert app.ambito() is null, 'otro equipo sin persona (1611)';
   assert (select count(*) from public.sistemas_material) = 0;
   assert pg_temp.error_de('select * from app.juegos_material()') = '42501';
 end $$;

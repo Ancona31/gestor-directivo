@@ -48,14 +48,14 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    '00000000-0000-0000-0000-0000000000b1', 'jefe', 'Jefe Prueba A', '00000000-0000-0000-0000-0000000000f1'),
   ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000a2',
    '00000000-0000-0000-0000-0000000000b2', 'jefe', 'Jefe Prueba B', '00000000-0000-0000-0000-0000000000f2');
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash) values
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, para_piso) values
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000b1',
-   '00000000-0000-0000-0000-0000000000a1', 'personal', sha256('prueba-030'::bytea));
-insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id) values
+   '00000000-0000-0000-0000-0000000000a1', 'personal', sha256('prueba-030'::bytea), true);
+insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, compartida, origen) values
   ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000b1',
-   '00000000-0000-0000-0000-0000000000a1', 'personal', '00000000-0000-0000-0000-0000000000e1'),
+   '00000000-0000-0000-0000-0000000000a1', 'personal', '00000000-0000-0000-0000-0000000000e1', true, 'piso'),
   ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b1',
-   '00000000-0000-0000-0000-0000000000a1', 'personal', '00000000-0000-0000-0000-0000000000e1');
+   '00000000-0000-0000-0000-0000000000a1', 'personal', '00000000-0000-0000-0000-0000000000e1', true, 'piso');
 
 -- Las ayudas de pg_temp para los roles suplantados (0015 quita EXECUTE por omisión)
 grant execute on all functions in schema pg_temp to public;
@@ -194,8 +194,11 @@ insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
         '00000000-0000-0000-0000-000000000101', 'vacaciones',
         app.fecha_merida(now()) - 1, app.fecha_merida(now()) + 10);
+reset role;
+select pg_temp.entrar_al_piso((select id from public.personal where nombre_completo = 'Residente Prueba'),
+                              '00000000-0000-0000-0000-0000000000d1');
+set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select pg_temp.entrar_al_piso((select id from public.personal where nombre_completo = 'Residente Prueba'));
 do $$
 declare
   previsto text;
@@ -247,8 +250,11 @@ select pg_temp.debe_fallar(
   $q$select app.fn_ordenar_rol(array['00000000-0000-0000-0000-000000000102']::uuid[])$q$, 'inactivo en el rol');
 
 -- ── Cerrar los dispositivos de una persona ─────────────────────────────────────
+reset role;
+select pg_temp.entrar_al_piso((select id from public.personal where nombre_completo = 'Residente Prueba'),
+                              '00000000-0000-0000-0000-0000000000d2');
+set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
-select pg_temp.entrar_al_piso((select id from public.personal where nombre_completo = 'Residente Prueba'));
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 do $$
 begin

@@ -1,6 +1,7 @@
 -- Pruebas del acceso sin login y de la RLS base. Cada bloque falla con excepción si algo no cumple.
 -- Identidades: set local role authenticated + request.jwt.claim.sub = <uuid>.
 begin;
+\ir lib/computadora_del_piso.sql
 
 create or replace function pg_temp.debe_fallar(consulta text, motivo text) returns void
 language plpgsql as $$
@@ -96,21 +97,21 @@ end $$;
 grant execute on all functions in schema pg_temp to public;
 set local role service_role;
 insert into tokens values
-  ('a_personal',  app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal')),
-  ('a_quirofano', app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'quirofano')),
-  ('a_kiosko',    app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'kiosko')),
-  ('a_pantalla',  app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'pantalla')),
-  ('b_personal',  app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'personal'));
+  ('a_personal',  app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1')),
+  ('a_quirofano', pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'quirofano')),
+  ('a_kiosko',    pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'kiosko')),
+  ('a_pantalla',  pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'pantalla')),
+  ('b_personal',  app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b2'));
 
 select app.canjear_enlace((select valor from tokens where nombre = 'a_personal'),
   '00000000-0000-0000-0000-0000000000d1', 'Navegador de prueba', '10.0.0.1');
 select app.canjear_enlace((select valor from tokens where nombre = 'b_personal'),
   '00000000-0000-0000-0000-0000000000d2', 'Navegador de prueba', '10.0.0.2');
-select app.canjear_enlace((select valor from tokens where nombre = 'a_kiosko'),
+select pg_temp.abrir_sin_persona((select valor from tokens where nombre = 'a_kiosko'),
   '00000000-0000-0000-0000-0000000000d3', 'Tablet', '10.0.0.3');
-select app.canjear_enlace((select valor from tokens where nombre = 'a_pantalla'),
+select pg_temp.abrir_sin_persona((select valor from tokens where nombre = 'a_pantalla'),
   '00000000-0000-0000-0000-0000000000d4', 'Tele', '10.0.0.4');
-select app.canjear_enlace((select valor from tokens where nombre = 'a_quirofano'),
+select pg_temp.abrir_sin_persona((select valor from tokens where nombre = 'a_quirofano'),
   '00000000-0000-0000-0000-0000000000d5', 'PC de sala', '10.0.0.5');
 -- d6 y d7 usarán el enlace personal de A hasta que se regenere
 select app.canjear_enlace((select valor from tokens where nombre = 'a_personal'),
@@ -165,13 +166,13 @@ declare
   vacio text;
 begin
   insert into tokens values
-    ('b_quirofano_viejo', app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'quirofano'));
+    ('b_residente_viejo', app.crear_enlace_persona('00000000-0000-0000-0000-0000000000e4'));
   insert into tokens values
-    ('b_quirofano', app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'quirofano'));
+    ('b_residente', app.crear_enlace_persona('00000000-0000-0000-0000-0000000000e4'));
 
   revocado := pg_temp.error_de(format(
     'select app.canjear_enlace(%L, %L, null, null)',
-    (select valor from tokens where nombre = 'b_quirofano_viejo'), '00000000-0000-0000-0000-0000000000d8'));
+    (select valor from tokens where nombre = 'b_residente_viejo'), '00000000-0000-0000-0000-0000000000d8'));
   inexistente := pg_temp.error_de(format(
     'select app.canjear_enlace(%L, %L, null, null)',
     'token-que-no-existe-aaaaaaaaaaaaaaaaaaaaaaaaaa', '00000000-0000-0000-0000-0000000000d8'));
@@ -182,17 +183,17 @@ begin
 end $$;
 -- Un usuario que no es anónimo (el jefe) no puede canjear enlaces
 select pg_temp.debe_fallar(format('select app.canjear_enlace(%L, %L, null, null)',
-  (select valor from tokens where nombre = 'b_quirofano'), '00000000-0000-0000-0000-0000000000f1'),
+  (select valor from tokens where nombre = 'b_residente'), '00000000-0000-0000-0000-0000000000f1'),
   'canje con usuario no anónimo');
 reset role;
 
 do $$
 begin
   assert not exists (
-    select from privado.enlaces_acceso where revocado_en is null
-     group by servicio_id, ambito having count(*) > 1), 'un enlace vigente por servicio y ámbito';
+    select from privado.enlaces_acceso where revocado_en is null and para_piso
+     group by servicio_id having count(*) > 1), 'un enlace del piso vigente por servicio';
   assert (select count(*) from privado.enlaces_acceso
-           where servicio_id = '00000000-0000-0000-0000-0000000000b2' and ambito = 'quirofano') = 2;
+           where personal_id = '00000000-0000-0000-0000-0000000000e4') = 2;
 end $$;
 
 -- ── Sin sesión no se lee nada ──────────────────────────────────────────────────
@@ -232,6 +233,10 @@ reset role;
 -- ── Dispositivo personal del servicio A (d1) ───────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+do $$ begin
+  assert (select count(*) from public.personal) = 0 and app.servicio_id() is null, 'sin que nadie entre, no lee';
+end $$;
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 do $$
 begin
   assert app.ambito() = 'personal';
@@ -289,7 +294,7 @@ select pg_temp.debe_fallar($q$select * from privado.enlaces_acceso$q$, 'privado.
 select pg_temp.debe_fallar($q$select * from privado.tokens_recurso$q$, 'privado.tokens_recurso');
 select pg_temp.debe_fallar($q$select * from privado.limites_intentos$q$, 'privado.limites_intentos');
 select pg_temp.debe_fallar(
-  $q$select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal')$q$,
+  $q$select app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1')$q$,
   'authenticated no crea enlaces');
 select pg_temp.debe_fallar(
   $q$select app.canjear_enlace('x', '00000000-0000-0000-0000-0000000000d1', null, null)$q$,
@@ -300,14 +305,14 @@ select pg_temp.debe_fallar(
 select pg_temp.debe_fallar($q$select app.registrar_intento('x', 1, '1 minute')$q$,
   'authenticated no toca límites');
 
--- declarar_personal: solo personal activo del mismo servicio
+-- Entra solo personal activo del mismo servicio
 select pg_temp.debe_fallar(
-  $q$select app.declarar_personal('00000000-0000-0000-0000-0000000000e4')$q$,
-  'declarar personal de otro servicio');
+  $q$select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e4')$q$,
+  'entra personal de otro servicio');
 select pg_temp.debe_fallar(
-  $q$select app.declarar_personal('00000000-0000-0000-0000-0000000000e2')$q$,
-  'declarar personal inactivo');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
+  $q$select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e2')$q$,
+  'entra personal inactivo');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 do $$
 begin
   assert app.personal_declarado() = '00000000-0000-0000-0000-0000000000e1', 'nombre declarado';
@@ -333,6 +338,7 @@ end $$;
 
 -- ── Dispositivo del servicio B (d2): no ve nada de A ───────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e4');
 do $$
 begin
   assert app.servicio_id() = '00000000-0000-0000-0000-0000000000b2';
@@ -347,21 +353,21 @@ begin
        = array['00000000-0000-0000-0000-0000000000d2'::uuid];
 end $$;
 select pg_temp.debe_fallar(
-  $q$select app.declarar_personal('00000000-0000-0000-0000-0000000000e1')$q$,
+  $q$select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1')$q$,
   'B declara personal de A');
 
--- ── Kiosko (d3) y pantalla (d4): no leen personal, configuración ni organización ─
+-- ── Equipos sin persona: kiosko (d3), pantalla (d4) y quirófano (d5) no leen ni escriben (1611) ─
 select pg_temp.como('00000000-0000-0000-0000-0000000000d3');
 do $$
 begin
-  assert app.ambito() = 'kiosko';
+  assert app.ambito() is null and (app.sesion()).id is null and app.servicio_id() is null;
   assert (select count(*) from public.personal) = 0, 'kiosko: personal';
   assert (select count(*) from public.personal_lista) = 0, 'kiosko: lista';
   assert (select count(*) from public.configuracion_servicio) = 0, 'kiosko: configuración';
   assert (select count(*) from public.configuracion_historial) = 0, 'kiosko: historial';
   assert (select count(*) from public.servicios) = 0, 'kiosko: servicios';
   assert (select count(*) from public.unidades) = 0, 'kiosko: unidades';
-  assert (select count(*) from public.sesiones_dispositivo) = 1, 'kiosko: su propia sesión';
+  assert (select count(*) from public.sesiones_dispositivo) = 0, 'kiosko: ni su sesión';
   assert pg_temp.filas($q$update public.configuracion_servicio set camas_censables = 9$q$) = 0;
 end $$;
 select pg_temp.debe_fallar(
@@ -372,22 +378,21 @@ select pg_temp.debe_fallar($q$select * from app.personal_telegram()$q$, 'kiosko 
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
 do $$
 begin
-  assert app.ambito() = 'pantalla';
+  assert app.ambito() is null and (app.sesion()).id is null and app.servicio_id() is null;
   assert (select count(*) from public.personal) = 0, 'pantalla: personal';
   assert (select count(*) from public.personal_lista) = 0, 'pantalla: lista';
   assert (select count(*) from public.configuracion_servicio) = 0, 'pantalla: configuración';
   assert (select count(*) from public.servicios) = 0, 'pantalla: servicios';
   assert (select count(*) from public.unidades) = 0, 'pantalla: unidades';
-  assert (select count(*) from public.sesiones_dispositivo) = 1, 'pantalla: su propia sesión';
+  assert (select count(*) from public.sesiones_dispositivo) = 0, 'pantalla: ni su sesión';
 end $$;
 
--- ── Quirófano (d5): lee personal activo y configuración, no escribe ────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000000d5');
 do $$
 begin
-  assert app.ambito() = 'quirofano';
-  assert (select count(*) from public.personal) = 3;
-  assert (select count(*) from public.configuracion_servicio) = 1;
+  assert app.ambito() is null and (app.sesion()).id is null and app.servicio_id() is null;
+  assert (select count(*) from public.personal) = 0;
+  assert (select count(*) from public.configuracion_servicio) = 0;
   assert pg_temp.filas($q$update public.personal set activo = false$q$) = 0;
   assert pg_temp.error_de($q$select app.fn_baja_persona('00000000-0000-0000-0000-0000000000e1')$q$) like '42501:%';
 end $$;
@@ -539,12 +544,13 @@ reset role;
 -- ── Regenerar el enlace personal de A revoca TODAS sus sesiones ────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d6');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 do $$ begin assert (select count(*) from public.personal) = 4, 'd6 con acceso antes de regenerar'; end $$;
 reset role;
 
 set local role service_role;
 insert into tokens values
-  ('a_personal_nuevo', app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal'));
+  ('a_personal_nuevo', app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1'));
 select pg_temp.debe_fallar(format('select app.canjear_enlace(%L, %L, null, null)',
   (select valor from tokens where nombre = 'a_personal'), '00000000-0000-0000-0000-0000000000d8'),
   'el token viejo ya no sirve');
@@ -568,8 +574,6 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d6');
 do $$ begin assert (select count(*) from public.personal) = 0, 'd6 sin acceso tras regenerar'; end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d7');
 do $$ begin assert (select count(*) from public.personal) = 0, 'd7 sin acceso tras regenerar'; end $$;
-select pg_temp.como('00000000-0000-0000-0000-0000000000d3');
-do $$ begin assert app.ambito() = 'kiosko', 'el kiosko sigue vigente'; end $$;
 reset role;
 
 -- El token nuevo sí sirve
@@ -579,6 +583,7 @@ select app.canjear_enlace((select valor from tokens where nombre = 'a_personal_n
 reset role;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d8');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 do $$ begin assert (select count(*) from public.personal) = 4, 'd8 entra con el enlace nuevo (3 + alta del jefe)'; end $$;
 reset role;
 

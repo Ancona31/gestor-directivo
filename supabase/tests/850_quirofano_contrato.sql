@@ -247,9 +247,8 @@ select pg_temp.como(pg_temp.u('db'));
 select pg_temp.anotar('proveedor');
 select pg_temp.como(pg_temp.u('d9'));
 select pg_temp.anotar('kiosko');
--- El kiosko y el proveedor SÍ tienen sesión vigente (y el kiosko, app.unidad_id()): la regla es la
--- que los deja fuera, no la falta de sesión.
-do $$ begin assert app.ambito() = 'kiosko' and app.unidad_id() = pg_temp.u('a1'); end $$;
+-- El kiosko, sin persona, no tiene sesión (1611). El proveedor SÍ la tiene: a él lo deja fuera la regla, no la falta de sesión.
+do $$ begin assert app.ambito() is null and app.unidad_id() is null; end $$;
 select pg_temp.como(pg_temp.u('db'));
 do $$ begin assert app.ambito() = 'proveedor'; end $$;
 select pg_temp.como(null);

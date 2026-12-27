@@ -76,9 +76,9 @@ begin
   set local session_replication_role = replica;
   foreach v_ambito in array array['colegiada', 'proveedor'] loop
     n := case v_ambito when 'colegiada' then 5 else 6 end;
-    insert into public.sesiones_dispositivo (id, unidad_id, servicio_id, ambito, enlace_id)
+    insert into public.sesiones_dispositivo (id, unidad_id, servicio_id, ambito, personal_declarado_id, nombre_fijo, origen)
     select ('00000000-0000-0000-0000-0000001304d' || n)::uuid, s.unidad_id, s.servicio_id,
-           v_ambito::public.ambito_acceso, s.enlace_id
+           v_ambito::public.ambito_acceso, '00000000-0000-0000-0000-0000001304c1', true, 'pin'
       from public.sesiones_dispositivo s where s.id = '00000000-0000-0000-0000-0000001304d4';
   end loop;
   set local session_replication_role = origin;

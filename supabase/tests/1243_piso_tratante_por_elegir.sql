@@ -66,7 +66,7 @@ select pg_temp.u('d' || right(p.id::text, 2)), p.servicio_id, p.unidad_id,
        case p.tipo when 'proveedor' then 'proveedor' else 'personal' end::public.ambito_acceso, p.id, true, false, 'pin', true
   from public.personal p
  where p.id in (pg_temp.u('c01'), pg_temp.u('c04'), pg_temp.u('c05'), pg_temp.u('c06'), pg_temp.u('c11'), pg_temp.u('c14'));
--- d07: enlace de solo lectura de quirófano. d08: enlace de grupo sin nombre elegido.
+-- d07: equipo de quirófano sin persona (1611). d08: la computadora del piso sin que entre nadie.
 create temp table tok as select pg_temp.enlace_sin_persona(pg_temp.u('bb1'), 'quirofano') as q,
                                 app.crear_enlace_piso(pg_temp.u('bb1')) as p;
 select (pg_temp.abrir_sin_persona((select q from tok), pg_temp.u('d07'), null, null)).id;
@@ -218,12 +218,11 @@ begin
     t := pg_temp.error_de(pg_temp.elegir(x, pg_temp.u('c01')));
     assert t = 'P0002: Estancia activa no encontrada', m || ': ' || t;
   end loop;
-  -- Proveedor y quirófano (solo lectura), sin nombre elegido y sin sesión.
+  -- Proveedor, equipo sin persona, el piso sin que entre nadie y sin sesión.
   foreach m in array array['d06', 'd07', 'd08', null] loop
     perform pg_temp.como(pg_temp.u(m));
     t := pg_temp.error_de(pg_temp.elegir(b, pg_temp.u('c01')));
-    assert t = case when m = 'd08' then '42501: Elige tu nombre antes de capturar: lo que guardes queda a tu nombre'
-                    else '42501: Sin sesión con permiso de captura' end, coalesce(m, 'sin sesión') || ': ' || t;
+    assert t = '42501: Sin sesión con permiso de captura', coalesce(m, 'sin sesión') || ': ' || t;
   end loop;
   assert (select count(*) from public.estancias) = 0, 'sin sesión no ve ninguna';
   -- La vecina: no la ve ni la toca, con su médico ni con el de A.

@@ -163,7 +163,7 @@ begin
   assert app.guardado_quien(pg_temp.k('p-moderador-a')) is null, 'el vecino no sabe quién es';
 end $$;
 
--- 5. Sin permiso: moderación retirada, suplencia terminada, kiosko, pantalla, el piso sin nombre y nadie.
+-- 5. Sin permiso: moderación retirada, suplencia terminada, equipos sin persona (1611) y nadie.
 do $$
 declare x text; f jsonb;
 begin
@@ -172,7 +172,7 @@ begin
   foreach x in array array['moderador-a', 'suplente-a', 'kiosko', 'pantalla', 'nadie', 'sin-nombre'] loop
     perform pg_temp.soy(x);
     f := pg_temp.falla('select app.guardado_ambito()');
-    assert f ->> 'codigo' = '42501' and (f ->> 'pista' = 'sin_nombre') = (x = 'sin-nombre'), format('%s: %s', x, f);
+    assert f ->> 'codigo' = '42501' and f ->> 'pista' = '', format('%s: %s', x, f);
   end loop;
   perform pg_temp.soy('moderador-b');
   assert (app.guardado_ambito()).servicio_id = pg_temp.k('sb'), 'el moderador de B sigue';

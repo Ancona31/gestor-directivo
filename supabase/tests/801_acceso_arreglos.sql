@@ -161,11 +161,6 @@ begin
   assert app.estado_de_sesion(pg_temp.s(pg_temp.u('d3'))) = 'vigente';
   assert (pg_temp.s(pg_temp.u('d3'))).personal_declarado_id = pg_temp.u('c1');
 end $$;
--- El dispositivo de quirófano de A elige a c1.
-set local role authenticated;
-select pg_temp.como(pg_temp.u('d4'));
-select pg_temp.entrar_al_piso(pg_temp.u('c1'));
-reset role;
 
 -- ── 2. Revocar la sesión anterior: solo del mismo servicio ─────────────────────
 set local role service_role;
@@ -226,8 +221,8 @@ select pg_temp.como(pg_temp.u('f1'));
 do $$
 begin
   assert pg_temp.error_de(format('select app.fn_cerrar_equipos_de(%L)', pg_temp.u('c8'))) = '42501', 'persona vecina';
-  -- d5 (teléfono), d3 (piso) y d4 (quirófano): tres equipos.
-  assert app.fn_cerrar_equipos_de(pg_temp.u('c1')) = 3, 'tres equipos de c1';
+  -- d5 (teléfono) y d3 (piso): dos equipos.
+  assert app.fn_cerrar_equipos_de(pg_temp.u('c1')) = 2, 'dos equipos de c1';
   assert app.fn_cerrar_equipos_de(pg_temp.u('c1')) = 0, 'idempotente';
 end $$;
 reset role;
@@ -237,8 +232,7 @@ begin
   assert (pg_temp.s(pg_temp.u('d3'))).revocada_en is null, 'el piso no se revoca';
   assert (pg_temp.s(pg_temp.u('d3'))).personal_declarado_id is null, 'el piso queda sin nombre';
   assert app.estado_de_sesion(pg_temp.s(pg_temp.u('d3'))) = 'bloqueada', 'el piso queda bloqueado';
-  assert (pg_temp.s(pg_temp.u('d4'))).revocada_en is null and (pg_temp.s(pg_temp.u('d4'))).personal_declarado_id is null,
-    'el de quirófano pierde el nombre';
+  assert app.estado_de_sesion(pg_temp.s(pg_temp.u('d4'))) = 'cerrada', 'un equipo sin persona (1611) no abre';
   assert (pg_temp.s(pg_temp.u('da'))).revocada_en is null and (pg_temp.s(pg_temp.u('d7'))).revocada_en is null,
     'nada de las vecinas';
   assert exists (select from public.eventos_acceso

@@ -77,6 +77,10 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enl
   ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000b1',
    '00000000-0000-0000-0000-0000000000a1', 'personal', '00000000-0000-0000-0000-0000000000e2');
 
+-- La toma del turno del paciente, como la hace el servidor (app.tomar_turno, sin permiso para la app).
+create function pg_temp.turno(nss text, curp text, nombre text, motivo public.motivo_turno, canal public.canal_turno)
+returns public.turnos language sql security definer set search_path = pg_catalog, public as $$
+  select app.tomar_turno('00000000-0000-0000-0000-0000000000b1', nss, curp, nombre, motivo, canal, false) $$;
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 
@@ -85,11 +89,11 @@ create temp table c (curp text);
 insert into c select 'PEPE800101HYNRRR0' || app.digito_verificador_curp('PEPE800101HYNRRR0');
 grant select on c to authenticated;
 
--- ── Sin configurar: el kiosko no toma turnos; el jefe sí (marcado) ─────────────
+-- ── Sin configurar: el paciente no toma turno; el jefe sí (marcado) ─────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 begin
-  assert pg_temp.error_de(format($q$select app.fn_tomar_turno('1234567890', %L, 'Paciente Uno', 'duda', 'tablet')$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.turno('1234567890', %L, 'Paciente Uno', 'duda', 'tablet')$q$,
            (select curp from c))) = 'GT001', 'sin configuración = fuera de horario';
 end $$;
 
@@ -102,33 +106,31 @@ begin
     'configuración inválida rechazada';
 end $$;
 
--- ── Kiosko: numeración, doble envío, cupo ──────────────────────────────────────
+-- ── Paciente: numeración, doble envío, cupo ──────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 declare
   n1 integer; n2 integer; n3 integer;
 begin
-  select numero into n1 from app.fn_tomar_turno('1234567890', (select curp from c), 'Paciente Uno', 'fecha_cirugia', 'qr');
-  select numero into n2 from app.fn_tomar_turno('12345678903', (select curp from c), 'Paciente Uno', 'fecha_cirugia', 'qr');
+  select numero into n1 from pg_temp.turno('1234567890', (select curp from c), 'Paciente Uno', 'fecha_cirugia', 'qr');
+  select numero into n2 from pg_temp.turno('12345678903', (select curp from c), 'Paciente Uno', 'fecha_cirugia', 'qr');
   assert n1 = 1 and n2 = 1, format('doble envío devuelve el mismo número (%s, %s)', n1, n2);
-  select numero into n3 from app.fn_tomar_turno('2234567890', (select curp from c), 'Paciente Dos', 'conflicto', 'tablet');
+  select numero into n3 from pg_temp.turno('2234567890', (select curp from c), 'Paciente Dos', 'conflicto', 'tablet');
   assert n3 = 2, 'segundo turno: 2';
-  assert pg_temp.error_de(format($q$select app.fn_tomar_turno('3234567890', %L, 'Paciente Tres', 'otro', 'qr')$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.turno('3234567890', %L, 'Paciente Tres', 'otro', 'qr')$q$,
            (select curp from c))) = 'GT002', 'cupo lleno';
-  assert pg_temp.error_de(format($q$select app.fn_tomar_turno('', %L, 'Sin Afiliación', 'otro', 'qr')$q$,
-           (select curp from c))) = '22023', 'sin afiliación';
-  assert pg_temp.error_de($q$select app.fn_tomar_turno('4234567890', 'NO-ES-CURP', 'Curp Mala', 'otro', 'qr')$q$) = '22023',
+  assert pg_temp.error_de($q$select pg_temp.turno('4234567890', 'NO-ES-CURP', 'Curp Mala', 'otro', 'qr')$q$) = '22023',
     'CURP inválida';
-  assert pg_temp.error_de(format($q$select app.fn_tomar_turno('4234567890', %L, 'Canal', 'otro', 'jefe')$q$,
-           (select curp from c))) = '22023', 'el kiosko no usa el canal del jefe';
-  -- El kiosko no ve los turnos ni puede insertarlos
+  -- Un equipo sin persona (1611) no toma turnos por su cuenta, ni los ve ni puede insertarlos
+  assert pg_temp.error_de(format($q$select app.fn_tomar_turno('4234567890', %L, 'Sin Persona', 'otro', 'tablet')$q$,
+           (select curp from c))) = '42501', 'equipo sin persona';
   assert (select count(*) from public.turnos) = 0, 'kiosko no lee turnos';
   assert pg_temp.error_de($q$insert into public.turnos (unidad_id, servicio_id, jornada_id, numero, nombre, motivo, canal)
            values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
                    gen_random_uuid(), 99, 'Directo', 'otro', 'qr')$q$) = '42501', 'insert directo';
 end $$;
 
--- Un dispositivo de personal no es un kiosko
+-- Un dispositivo de personal tampoco
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
 do $$
 begin
@@ -153,7 +155,7 @@ begin
   assert pg_temp.error_de($q$delete from public.turnos$q$) = '42501', 'sin delete';
 end $$;
 
--- Fuera de horario (hoy no es día de atención): el kiosko no, el jefe sí y marcado
+-- Fuera de horario (hoy no es día de atención): el paciente no, el jefe sí y marcado
 update public.configuracion_servicio
    set turnos_atencion = jsonb_build_object('dias', jsonb_build_array(
          case extract(isodow from app.fecha_merida(now()))::integer when 1 then 2 else 1 end),
@@ -162,7 +164,7 @@ update public.configuracion_servicio
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 begin
-  assert pg_temp.error_de(format($q$select app.fn_tomar_turno('6234567890', %L, 'Paciente Seis', 'duda', 'qr')$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.turno('6234567890', %L, 'Paciente Seis', 'duda', 'qr')$q$,
            (select curp from c))) = 'GT001', 'día sin atención';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
@@ -184,7 +186,7 @@ reset role;
 do $$
 begin
   assert exists (select from auditoria.cambios where tabla = 'public.turnos' and operacion = 'I' and ambito = 'jefe');
-  assert exists (select from auditoria.cambios where tabla = 'public.turnos' and operacion = 'I' and ambito = 'kiosko');
+  assert exists (select from auditoria.cambios where tabla = 'public.turnos' and operacion = 'I' and ambito = 'sistema');
   -- Mover el contador no deja fila de bitácora
   assert not exists (select from auditoria.cambios where tabla = 'public.turnos_jornadas' and operacion = 'U');
 end $$;

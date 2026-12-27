@@ -303,6 +303,10 @@ declare
 begin
   for n in 1..8 loop
     perform pg_temp.como(('00000000-0000-0000-0000-000000018' || (600 + n))::uuid);
+    if n = 7 then  -- el rotante vencido no entró
+      assert pg_temp.error_de('select app.estado_entrega()') like '42501:%', 'nadie ha entrado';
+      continue;
+    end if;
     e := app.estado_entrega();
     esperado := n in (1, 2, 3);
     assert (e ->> 'puedo_cerrar')::boolean = esperado, format('puedo_cerrar de c%s: %s', n, e);

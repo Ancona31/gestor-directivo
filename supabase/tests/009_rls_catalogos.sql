@@ -251,7 +251,8 @@ begin
     'también por la función';
   perform app.fn_guardias_iniciar(array['A']);
   perform app.fn_alta_residente('Residente Nuevo', 'R1', (select id from public.guardias where nombre = 'A'));
-  assert (select count(*) from public.personal) = 2;
+  assert (select string_agg(nombre_completo, ', ' order by nombre_completo) from public.personal)
+         = 'Jefe Prueba A2, Residente De Turno, Residente Nuevo';
 end $$;
 select pg_temp.debe_fallar(
   $q$insert into public.cat_procedimientos (unidad_id, servicio_id, nombre, region_anatomica, complejidad)

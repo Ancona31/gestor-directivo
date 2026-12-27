@@ -694,6 +694,7 @@ end $$;
 
 -- Unidad A: primero lo del servicio (con su código), luego el catálogo global.
 select pg_temp.como('00000000-0000-0000-0000-0000000880d1');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 declare ms numeric;
 begin
@@ -716,6 +717,7 @@ end $$;
 
 -- Unidad B: solo el catálogo global; nada del servicio de A, ni con su texto ni con su código.
 select pg_temp.como('00000000-0000-0000-0000-0000000880d2');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 begin
   assert app.servicio_id() = '00000000-0000-0000-0000-0000000880b2';

@@ -202,8 +202,9 @@ do $$ begin assert (select count(*) from public.claves_material_nacional) = 548;
 select pg_temp.como(pg_temp.u('d6'));
 do $$
 begin
-  assert app.ambito() = 'quirofano';
-  assert (select count(*) from app.clave_material('0608991808')) = 1;
+  assert app.ambito() is null, 'un equipo sin persona (1611)';
+  assert (select count(*) from public.claves_material_nacional) = 0;
+  assert pg_temp.error_de('select * from app.clave_material(''0608991808'')') = '42501';
 end $$;
 -- Proveedor, colegiada, kiosko y médico de base con cuenta sin jefatura: 0 filas y 42501.
 select pg_temp.como(pg_temp.u('d2'));
@@ -230,7 +231,7 @@ end $$;
 select pg_temp.como(pg_temp.u('d8'));
 do $$
 begin
-  assert app.ambito() = 'kiosko';
+  assert app.ambito() is null, 'otro equipo sin persona (1611)';
   assert (select count(*) from public.claves_material_nacional) = 0;
   assert pg_temp.error_de('select * from app.buscar_claves_material(''tornillo'')') = '42501';
 end $$;

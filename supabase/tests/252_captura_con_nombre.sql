@@ -128,7 +128,7 @@ begin
   foreach quien in array array['00000000-0000-0000-0000-0000000252d1', '00000000-0000-0000-0000-0000000252d3']::uuid[] loop
     perform pg_temp.como(quien);
     assert app.servicio_id() is null and app.personal_declarado() is null, 'nadie ha entrado';
-    assert pg_temp.error_de('select app.censo_del_dia()') like '42501:%', 'no lee el censo';
+    assert jsonb_array_length(app.censo_del_dia() -> 'pacientes') = 0, 'no lee el censo';
     foreach consulta in array array[
       format($q$select app.fn_espera_cama(%L, 'Pasillo')$q$, a2),
       format($q$select app.fn_sale_de_unidad(%L, 'HGZ', 'estudio', null, null, null, true)$q$, a1),

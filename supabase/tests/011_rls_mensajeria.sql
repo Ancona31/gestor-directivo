@@ -267,13 +267,13 @@ begin
   assert (select array_agg(clave_dedupe) from public.notificaciones) = array['n3'], 'sigue al nombre declarado';
 end $$;
 
--- ── Personal sin declarar (d6), quirófano (d5), kiosko (d3), pantalla (d4): nada ─
+-- ── La computadora del piso sin que entre nadie (d6), quirófano (d5), kiosko (d3), pantalla (d4): nada ─
 select pg_temp.como('00000000-0000-0000-0000-0000000000d6');
 do $$ begin assert (select count(*) from public.notificaciones) = 0, 'sin nombre declarado'; end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d5');
 do $$
 begin
-  assert app.personal_declarado() = '00000000-0000-0000-0000-0000000000e1';
+  assert app.personal_declarado() is null;
   assert (select count(*) from public.notificaciones) = 0, 'quirófano no lee notificaciones';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d3');

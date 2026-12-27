@@ -37,6 +37,12 @@ $$;
 -- Lo que depende del instante de la lectura (no del servicio) se quita para comparar.
 create or replace function pg_temp.sin_instante(c jsonb) returns jsonb
 language sql as $$ select c - 'generado_en' $$;
+-- Sin lo que es de quien lee (qué puede hacer y qué es suyo): la copia no es de nadie; el papel lo lee una persona (1611).
+create or replace function pg_temp.sin_lector(c jsonb) returns jsonb
+language sql as $$
+  select regexp_replace((c #- '{prioritarios,avisos}')::text,
+    '"(puede_anular|puede_no_aplica|yo|soy_residente|entrega_pedida|para_mi|lo_tengo|puedo_actuar)": (null|true|false|"[^"]*")',
+    '"\1": null', 'g')::jsonb $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
 -- Unidad A (…a1/b1, Mérida): jefe (e1, auth f1), Res Uno (c1/d1).
@@ -122,11 +128,7 @@ begin
   perform app.fn_prioridad_marcar(v_p);
 end $$;
 
--- Lo que lee una sesión del piso de A sin persona (el papel), para comparar con la copia: la del
--- residente, sin su nombre declarado (solo en la prueba).
-reset role;
-update public.sesiones_dispositivo set personal_declarado_id = null where id = '00000000-0000-0000-0000-0000000680d1';
-set local role authenticated;
+-- Lo que lee la computadora del piso de A (el papel), para comparar con la copia.
 select pg_temp.como('00000000-0000-0000-0000-0000000680d1');
 insert into lectura values ('a', jsonb_build_object(
   'censo', pg_temp.sin_instante(app.censo_del_dia()),
@@ -186,9 +188,10 @@ begin
   assert a.pacientes = 2 and b.pacientes = 1, format('%s y %s', a.pacientes, b.pacientes);
   assert a.forma = 1;
   -- La copia ES la lectura del papel de su servicio (mismas funciones, sin copiar su lógica).
-  assert pg_temp.sin_instante(a.contenido -> 'censo') = l -> 'censo',
+  assert pg_temp.sin_lector(pg_temp.sin_instante(a.contenido -> 'censo')) = pg_temp.sin_lector(l -> 'censo'),
     'el censo congelado de A es el que lee el piso de A';
-  assert (a.contenido - 'censo') = (l - 'censo'), 'asignaciones, prioritarios, hilos, altas y guardia, iguales';
+  assert pg_temp.sin_lector(a.contenido - 'censo') = pg_temp.sin_lector(l - 'censo'),
+    'asignaciones, prioritarios, hilos, altas y guardia, iguales';
   assert a.contenido -> 'censo' -> 'servicio' ->> 'nombre' = 'Ortopedia A';
   assert a.contenido -> 'censo' ->> 'zona_horaria' = 'America/Merida';
   assert b.contenido -> 'censo' ->> 'zona_horaria' = 'America/Mexico_City';

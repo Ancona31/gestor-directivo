@@ -91,7 +91,7 @@ declare
 begin
   for r in select * from (values
       ('cuenta', 'f7', null), ('como', 'dc', 'colegiada'), ('como', 'dd', 'colegiada'),
-      ('cuenta', 'f1', 'jefe'), ('como', 'd6', 'personal'), ('como', 'd8', 'quirofano'))
+      ('cuenta', 'f1', 'jefe'), ('como', 'd6', 'personal'))
       v (via, quien, ambito) loop
     if r.via = 'cuenta' then perform pg_temp.cuenta(pg_temp.u(r.quien)); else perform pg_temp.como(pg_temp.u(r.quien)); end if;
     assert app.ambito() is not distinct from r.ambito, r.quien || ' ' || coalesce(app.ambito(), 'nulo');
@@ -107,12 +107,12 @@ begin
   assert app.ve_colegiada();
 end $$;
 
--- ── 2. No la leen: sin sesión, kiosko, proveedor ──────────────────────────────────
+-- ── 2. No la leen: sin sesión, un equipo sin persona (1611), proveedor ──────────────────────────────────
 do $$
 declare
   r record;
 begin
-  for r in select * from (values ('d7'), ('db'), (null)) v (quien) loop
+  for r in select * from (values ('d7'), ('d8'), ('db'), (null)) v (quien) loop
     perform pg_temp.como(pg_temp.u(r.quien));
     assert (select count(*) from public.cat_cie9) = 0, coalesce(r.quien, 'sin sesión');
     assert not exists (select from app.buscar_cie9('79.35', 5)), coalesce(r.quien, 'sin sesión');

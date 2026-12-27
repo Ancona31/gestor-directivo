@@ -67,6 +67,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R1');
 
 -- Dispositivos: d1 personal A · d2 personal B · d3 kiosko A
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000000e7', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'medico_base', 'Base Prueba A7');
 create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d1',
   'Navegador del canje', '10.0.0.1')).id;
@@ -100,12 +102,13 @@ begin
   assert c.operacion = 'I' and c.despues ->> 'navegador' = 'Navegador del canje';
 end $$;
 
--- ── En la computadora del piso (d1) entra alguien: sesión, ámbito y navegador ─
+-- ── La computadora del piso (d1) pasa de e7 a e1: sesión, ámbito y navegador ─
 -- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
 -- las ayudas de esta prueba se abren a los roles que la prueba suplanta.
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e7');
 select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 reset role;
 do $$
@@ -119,7 +122,7 @@ begin
   assert c.ambito = 'personal';
   assert c.navegador = 'Navegador del canje' and c.ip = '10.0.0.1' and c.contexto_origen = 'sesion',
     'navegador e IP del canje';
-  assert c.antes -> 'personal_declarado_id' = 'null'::jsonb
+  assert c.antes ->> 'personal_declarado_id' = '00000000-0000-0000-0000-0000000000e7'
      and c.despues ->> 'personal_declarado_id' = '00000000-0000-0000-0000-0000000000e1';
   assert c.antes ? 'id' and c.despues ? 'id', 'la llave siempre va';
 end $$;
@@ -279,6 +282,7 @@ select pg_temp.debe_fallar(
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 select app.registrar_lectura('snapshot', '00000000-0000-0000-0000-00000000bb02', 'reimprimir');
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.entrar_alguien_al_piso();
 select app.registrar_lectura('snapshot', '00000000-0000-0000-0000-00000000bb03', 'exportar');
 select pg_temp.como(null);
 select pg_temp.debe_fallar(

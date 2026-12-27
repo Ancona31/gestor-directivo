@@ -622,7 +622,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
 do $$
 begin
-  assert pg_temp.error_de('select app.censo_del_dia()') like '42501:%', 'el equipo sin persona no ve el censo';
+  assert jsonb_array_length(app.censo_del_dia() -> 'pacientes') = 0, 'el equipo sin persona no ve el censo';
   assert (select count(*) from public.laboratorios) = 0 and (select count(*) from public.valoraciones) = 0;
   assert (select count(*) from public.pendientes) = 0 and (select count(*) from public.pendiente_actualizaciones) = 0;
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'curacion')$q$, pg_temp.k('joven')))
@@ -630,6 +630,7 @@ begin
 end $$;
 -- Otro servicio: nada de A
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 declare c jsonb := app.censo_del_dia();
 begin
