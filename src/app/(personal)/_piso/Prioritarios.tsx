@@ -63,6 +63,14 @@ export function useAccionesPrioritario(
   enFicha = false,
   /** ¿Lo que se toca es lo que la persona veía? Si acaba de cambiar solo, ninguna acción se hace. */
   puede: () => boolean = () => true,
+  /** Para saber que se hizo desde esta pantalla (`pendientera/propio.ts`). */
+  {
+    alTocar,
+    alGuardar,
+  }: Record<"alTocar" | "alGuardar", ((p: Prioritario) => void) | undefined> = {
+    alTocar: undefined,
+    alGuardar: undefined,
+  },
 ) {
   const piso = usePiso();
   const router = useRouter();
@@ -71,6 +79,7 @@ export function useAccionesPrioritario(
 
   function tomar(p: Prioritario) {
     if (!puede()) return;
+    alTocar?.(p);
     iniciar(async () => {
       const r = await tomarPrioritarioAccion(p.id).catch(siFallaLaAccion(() => null));
       if (!r) {
@@ -83,6 +92,7 @@ export function useAccionesPrioritario(
         return;
       }
       if (!piso.revisar(r)) return;
+      if (r.valor.tomada) alGuardar?.(p);
       piso.avisar(
         r.valor.tomada
           ? {
@@ -104,6 +114,7 @@ export function useAccionesPrioritario(
   /** «Hecho» por el camino de siempre: su embudo, su hoja de respuesta o el toque normal. */
   function hecho(p: Prioritario) {
     if (!puede()) return;
+    alTocar?.(p);
     // Su embudo o, «Cerrar la cirugía», el cierre de Quirófano (p1: no se palomea).
     const embudo = destinoDePendiente(p, p.estanciaId);
     if (embudo) {
@@ -144,6 +155,7 @@ export function useAccionesPrioritario(
               return listo(r.error);
             }
             setNoSePudo(null);
+            alGuardar?.(p);
             piso.avisar({
               titulo: "Le avisamos al jefe",
               mensaje: "Sigue fijo hasta que él decida qué hacer.",
@@ -158,7 +170,9 @@ export function useAccionesPrioritario(
   );
 
   const pedirNoSePudo = (p: Prioritario) => {
-    if (puede()) setNoSePudo(p);
+    if (!puede()) return;
+    alTocar?.(p);
+    setNoSePudo(p);
   };
   return { tomar, hecho, pedirNoSePudo, ocupado, hoja, oculto: piso.oculto };
 }
@@ -406,9 +420,15 @@ function FranjaEntregaPedida({
   );
 }
 
+/** «Voy yo» pasa a «Hecho» en el mismo punto, quizá desde otro aparato: ese toque tampoco cuenta. */
+const botonDe = (p: Prioritario) => (p.loTengo ? ":mio" : "");
+
 function FranjaCola({ lectura, ahora, alAbrirFicha: abrir, soloLectura = false }: PropsFranja) {
   const recorrida = useRecorrida(
-    [lectura.entregaPedida?.pedidaEn, ...lectura.activos.map((p) => p.pendienteId)].join(),
+    [
+      lectura.entregaPedida?.pedidaEn,
+      ...lectura.activos.map((p) => `${p.pendienteId}${botonDe(p)}`),
+    ].join(),
   );
   const alAbrirFicha: PropsFranja["alAbrirFicha"] = (...a) => {
     if (!recorrida()) abrir(...a);
@@ -586,7 +606,8 @@ export function BloquePrioritarioFicha({
   /** Acciones del jefe (quitar prioridad). */
   extremo?: (p: Prioritario) => ReactNode;
 }) {
-  const acciones = useAccionesPrioritario(undefined, true);
+  const recorrida = useRecorrida(prioritarios.map((p) => `${p.pendienteId}${botonDe(p)}`).join());
+  const acciones = useAccionesPrioritario(undefined, true, () => !recorrida());
   const visibles = prioritarios.filter((p) => !acciones.oculto(p.pendienteId));
   if (visibles.length === 0) return null;
   return (

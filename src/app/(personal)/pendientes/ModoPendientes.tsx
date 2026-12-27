@@ -50,7 +50,13 @@ import {
   TituloDeGrupo,
 } from "../_piso/AjustesDelPendiente";
 import type { Objetivo, QuienMira } from "@/lib/dominio/pendientera/elegido";
-import { actosPropios } from "@/lib/dominio/pendientera/propio";
+import {
+  actosPropios,
+  loQueConsta,
+  type Consta,
+  type EstaPantalla,
+  type Intento,
+} from "@/lib/dominio/pendientera/propio";
 import { useElegido } from "./usar-elegido";
 import { esDeImagen, umbralEsperaCama } from "@/lib/dominio/censo";
 import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
@@ -185,6 +191,10 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const [noAhora, setNoAhora] = useState<{ tareas: Tarea[]; titulo: string } | null>(null);
   /** Pasos (egresar…) que dije «No ahora» en esta visita: no se guardan (no son pendientes). */
   const [saltados, setSaltados] = useState<ReadonlySet<string>>(() => new Set());
+  // Lo que se tocó en esta pantalla (`propio.ts`): con el mismo enlace puede haber otra abierta.
+  const [tandas, setTandas] = useState<ReadonlySet<string>>(() => new Set());
+  const [intentos, setIntentos] = useState<ReadonlyMap<string, Intento>>(() => new Map());
+  const [guardados, setGuardados] = useState<readonly string[]>([]);
   const ahora = estado?.generadoEn ?? censo.generadoEn;
 
   // Sondeo: latido (dice desde dónde trabajo) y versión; si cambió algo, datos frescos.
@@ -224,16 +234,38 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const propuesta = cola[0] ?? null;
   const enCurso = pantalla?.enCurso?.actual ? pantalla.enCurso : null;
 
-  // Lo que hizo quien mira (`propio.ts`): dice si lo que se fue de la vista se fue por él.
+  // Lo que hizo quien mira en esta pantalla (`propio.ts`): dice si lo que se fue de la vista se fue por él.
   const mias = (estado?.tomas ?? []).filter((t) => t.persona.id === estado?.yo);
+  const consta = (id: string): Consta[] => {
+    const p = prioritarios.activos.find((x) => x.pendienteId === id);
+    const [tengo, no] = [p?.loTengo ? p.loTiene?.desde : null, p?.noSePudo];
+    return [
+      ...loQueConsta(id, estado),
+      ...(tengo ? [{ en: tengo, acto: `tomado:${tengo}` }] : []),
+      ...(no && no.por?.id === estado?.yo ? [{ en: no.en, acto: `no_se_pudo:${no.en}` }] : []),
+    ];
+  };
+  const vecesGuardado = (id: string) => guardados.filter((x) => x === id).length + piso.pedidos(id);
+  const aqui: EstaPantalla = {
+    oculto: piso.oculto,
+    saltados,
+    tandas,
+    intentos,
+    guardados: vecesGuardado,
+  };
+  const intentar = (ids: string[]) =>
+    setIntentos(
+      new Map([
+        ...intentos,
+        ...ids.map((id): [string, Intento] => [
+          id,
+          { previos: consta(id).map((c) => c.acto), guardados: vecesGuardado(id) },
+        ]),
+      ]),
+    );
+  const seGuardo = (ids: string[]) => setGuardados((x) => [...x, ...ids]);
   const quien: QuienMira = {
-    actosDe: (id) => {
-      const no = prioritarios.activos.find((p) => p.pendienteId === id)?.noSePudo;
-      return [
-        ...actosPropios(id, estado, piso.oculto, saltados),
-        ...(no && no.por?.id === estado?.yo ? [`no_se_pudo:${no.en}`] : []),
-      ];
-    },
+    actosDe: (id) => actosPropios(id, estado, aqui, consta(id)),
     ultimaToma: mias.reduce((m, t) => (t.tomadaEn > m ? t.tomadaEn : m), ""),
   };
   const objetivo = (clave: string, xs: { id: string; estanciaId: string }[]): Objetivo => ({
@@ -252,9 +284,13 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const unaVez = useElegido(
     interrumpe
       ? [
-          objetivo(interrumpe.p.pendienteId, [
-            { id: interrumpe.p.pendienteId, estanciaId: interrumpe.p.estanciaId },
-          ]),
+          {
+            ...objetivo(interrumpe.p.pendienteId, [
+              { id: interrumpe.p.pendienteId, estanciaId: interrumpe.p.estanciaId },
+            ]),
+            // «Voy yo» cambia su botón por «Hecho».
+            tomadoEn: interrumpe.p.loTengo ? (interrumpe.p.loTiene?.desde ?? null) : null,
+          },
         ]
       : enCurso?.actual
         ? [deTareas(enCurso.actual.id, [enCurso.actual])]
@@ -269,6 +305,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       router.push(`/censo?paciente=${estanciaId}${pendienteId ? `&pendiente=${pendienteId}` : ""}`),
     false,
     unaVez.listo,
+    { alTocar: (p) => intentar([p.pendienteId]), alGuardar: (p) => seGuardo([p.pendienteId]) },
   );
   const abiertos = (enCurso?.pasos ?? []).filter(
     (p) => (p.estado === "actual" || p.estado === "pendiente") && p.tarea,
@@ -324,7 +361,10 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       iniciar,
       {
         nombre: "Empezar",
-        accion: tomarTandaAccion,
+        accion: (pendientes: string[], tanda: string) => {
+          setTandas((x) => new Set(x).add(tanda));
+          return tomarTandaAccion(pendientes, tanda);
+        },
         args: (clave) => [ids, clave],
         repetible: true,
       },
@@ -350,6 +390,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       return;
     }
     const p = t.pendiente!;
+    intentar([p.id]);
     piso.resolver(
       p.id,
       p.texto,
@@ -364,6 +405,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       setSaltados(new Set([...saltados, ...tareas.map((x) => x.id)]));
       return;
     }
+    intentar(pendientes.map((x) => x.id));
     setNoAhora({ tareas: pendientes, titulo });
   }
 
@@ -473,6 +515,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       <HojaNoAhora
         abierta={noAhora}
         alCerrar={() => setNoAhora(null)}
+        alGuardar={seGuardo}
         siguiente={tanda?.siguiente ?? null}
       />
       <HojaTodos
@@ -1031,10 +1074,12 @@ const MOTIVOS = Object.entries(MOTIVO_TEXTO) as [MotivoNoSePudoModo, string][];
 function HojaNoAhora({
   abierta,
   alCerrar,
+  alGuardar,
   siguiente,
 }: {
   abierta: { tareas: Tarea[]; titulo: string } | null;
   alCerrar: () => void;
+  alGuardar: (ids: string[]) => void;
   siguiente: Tarea | null;
 }) {
   const piso = usePiso();
@@ -1076,6 +1121,7 @@ function HojaNoAhora({
       if (r.sesionVencida) piso.revisar(r);
       return setError(r.error);
     }
+    alGuardar(datos.pendientes);
     alCerrar();
     piso.avisar({
       titulo: clase === "mas_tarde" ? "Vuelve a salir en una hora" : "Anotado con tu nombre",

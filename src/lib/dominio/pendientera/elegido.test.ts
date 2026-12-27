@@ -149,3 +149,51 @@ describe("siguienteElegido", () => {
     expect(que(recorrer([[t("A", "B")]], [[t("A")]]))).toBe("tanda:t");
   });
 });
+
+describe("la misma persona con dos aparatos", () => {
+  /** Lo tomó con el mismo enlace, pero no en esta pantalla. */
+  const enOtro = (clave: string, en = "11", paciente = clave): Objetivo => ({
+    clave,
+    pacientes: [paciente],
+    actos: { [clave]: [] },
+    tomadoEn: en,
+  });
+  const sinActos = (ultimaToma = "11") => ({ actosDe: () => [], ultimaToma });
+
+  it("empieza la 302 en el otro con la propuesta de la 301 aquí: suelto", () => {
+    expect(que(recorrer([[pa]], [[enOtro("302")], sinActos()]))).toBe("suelto");
+  });
+  it("empieza la misma 301: cambia «Empezar» por «Hecho», así que también", () => {
+    expect(que(recorrer([[pa]], [[enOtro("301")], sinActos()]))).toBe("suelto");
+    const voyYo = { ...pa, tomadoEn: null };
+    expect(que(recorrer([[voyYo]], [[{ ...voyYo, tomadoEn: "11" }], sinActos()]))).toBe("suelto");
+  });
+  it("hace la 301 en el otro: aquí no pasa sola a la 302", () => {
+    const s = recorrer([[a, b]], [[b], nadie]);
+    expect(que(s)).toBe("suelto");
+    expect(que(escogido(s, [b], 0))).toBe("302");
+  });
+  it("si aquí ya se hizo la 301 y en el otro empiezan la 302 propuesta: suelto", () => {
+    const hecho = quien(["301"]);
+    expect(que(recorrer([[a]], [[pb], hecho], [[enOtro("302")], quien(["301"], "11")]))).toBe(
+      "suelto",
+    );
+  });
+  it("al entrar con una tanda del otro aparato, se sigue en ella sin escoger", () => {
+    const [x, y] = [enOtro("301"), enOtro("302")];
+    const hecho = { actosDe: (id: string) => (id === "301" ? ["hecho"] : []), ultimaToma: "11" };
+    expect(que(recorrer([[x, y], sinActos()], [[y], hecho]))).toBe("302");
+  });
+  it("si la lectura llega antes que la respuesta de lo que se tocó aquí, no pide escoger", () => {
+    const hecho = quien(["301"]);
+    expect(que(recorrer([[a, b]], [[b], nadie]))).toBe("suelto");
+    const e = recorrer([[a, b]], [[b], nadie], [[b], hecho]);
+    expect(e).toMatchObject({ clave: "302", suelto: false, como: "propio", perdido: null });
+    // Y si no se guardó, vuelve.
+    expect(que(siguienteElegido(e, [a, b], nadie))).toBe("301");
+    // Con otro cambio ajeno en medio, sí.
+    expect(que(recorrer([[a, b, c]], [[b, c], nadie], [[c], nadie], [[c], hecho]))).toBe("suelto");
+    // Al corriente no hay nada elegido.
+    expect(que(recorrer([[a]], [[], nadie], [[], hecho]))).toBe("suelto");
+  });
+});

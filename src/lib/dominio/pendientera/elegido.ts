@@ -8,14 +8,16 @@ import { loHizoQuienMira, type Actos } from "./propio";
  *    lo elegido es otra vez ese mismo pendiente.
  *  · Si lo elegido cambió sin que lo tocara (otra persona lo cerró, egresó, entró un prioritario), queda
  *    suelto: nada actúa sobre otro paciente hasta que la persona lo escoja.
- *  · Su propio «Hecho», «No ahora» o «Empezar» sí pasa al que sigue, sin toques de más.
+ *  · Su propio «Hecho», «No ahora» o «Empezar» sí pasa al que sigue, sin toques de más. Propio es lo que
+ *    tocó en esta pantalla (`propio.ts`): lo que hizo con el mismo enlace en otro aparato es cambio ajeno,
+ *    también si solo cambia el botón («Empezar» por «Hecho») del mismo paciente.
  *
  * Va por id, nunca por lugar. Puro.
  */
 export interface Objetivo {
   clave: string;
   pacientes: readonly string[];
-  /** Lo que quien mira ya tenía hecho en cada uno de sus pendientes. */
+  /** Lo que quien mira ya había hecho aquí con cada uno de sus pendientes. */
   actos: Actos;
   /** Desde cuándo lo lleva quien mira. */
   tomadoEn?: string | null;
@@ -31,22 +33,38 @@ export interface Elegido extends Objetivo {
   habia: readonly string[];
   /** Los que quien mira dio por hechos desde aquí: pueden volver. */
   dados: readonly Objetivo[];
+  /** El que se fue sin saberse que era suyo: si después consta que sí, no hay que escoger. */
+  perdido: Objetivo | null;
   ultimaToma: string;
 }
 export interface QuienMira {
   actosDe: (pendienteId: string) => readonly string[];
-  /** Lo último que tomó con «Empezar». */
+  /** Lo último que tomó con «Empezar», en cualquier aparato. */
   ultimaToma: string;
 }
 
-const NADA = { clave: "", pacientes: [], actos: {}, lugar: 0, suelto: true, como: "solo" } as const;
+const NADA = {
+  clave: "",
+  pacientes: [],
+  actos: {},
+  lugar: 0,
+  suelto: true,
+  como: "solo",
+  perdido: null,
+} as const;
 const iguales = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const situar = (
   ahora: readonly Objetivo[],
   n: number,
-  resto: Pick<Elegido, "suelto" | "como" | "dados" | "ultimaToma">,
-): Elegido => ({ ...ahora[n], lugar: n, habia: ahora.map((o) => o.clave), ...resto });
+  resto: Pick<Elegido, "suelto" | "como" | "dados" | "ultimaToma"> & Partial<Elegido>,
+): Elegido => ({
+  ...ahora[n],
+  lugar: n,
+  habia: ahora.map((o) => o.clave),
+  perdido: null,
+  ...resto,
+});
 
 /** Al entrar. */
 export function primerElegido(ahora: readonly Objetivo[], { ultimaToma }: QuienMira): Elegido {
@@ -65,13 +83,36 @@ const esElMismo = (a: Objetivo, b: Objetivo) =>
   a.clave === b.clave ||
   (!!a.tomadoEn && a.tomadoEn === b.tomadoEn && iguales(a.pacientes, b.pacientes));
 
+const soloObjetivo = ({ clave, pacientes, actos, tomadoEn }: Objetivo): Objetivo => ({
+  clave,
+  pacientes,
+  actos,
+  tomadoEn,
+});
+/** Lo empezó en esta pantalla. */
+const tomadoAqui = (o: Objetivo) =>
+  Object.values(o.actos).some((actos) => actos.includes(`tomado:${o.tomadoEn}`));
+
 /** Con la lista de ahora. Devuelve el mismo objeto si nada cambió. */
 export function siguienteElegido(
-  antes: Elegido,
+  previo: Elegido,
   ahora: readonly Objetivo[],
   quien: QuienMira,
 ): Elegido {
   const { ultimaToma } = quien;
+  // La lectura llegó antes que la respuesta de lo que se tocó aquí: sí era suyo.
+  const antes: Elegido =
+    previo.perdido && loHizoQuienMira(previo.perdido.actos, quien.actosDe)
+      ? {
+          ...previo,
+          suelto: !previo.clave,
+          como: "propio",
+          dados: [...previo.dados, previo.perdido],
+          perdido: null,
+        }
+      : previo;
+  const tomadoEnOtraPantalla = (o: Objetivo) =>
+    !!o.tomadoEn && o.tomadoEn !== antes.tomadoEn && !tomadoAqui(o);
   const deLosMismos = (o: Objetivo) => o.pacientes.every((p) => antes.pacientes.includes(p));
 
   const vuelve = ahora.findIndex(
@@ -87,29 +128,41 @@ export function siguienteElegido(
 
   const n = ahora.findIndex((o) => o.clave === antes.clave);
   if (n >= 0) {
+    const ajeno = tomadoEnOtraPantalla(ahora[n]);
     const sigue = situar(ahora, n, {
-      suelto: antes.suelto || !deLosMismos(ahora[n]),
+      suelto: antes.suelto || !deLosMismos(ahora[n]) || ajeno,
       como: antes.como,
       dados: antes.dados,
+      perdido: ajeno && !antes.suelto ? soloObjetivo(antes) : antes.perdido,
       ultimaToma,
     });
-    return iguales(sigue, antes) ? antes : sigue;
+    return iguales(sigue, previo) ? previo : sigue;
   }
 
   const mio = loHizoQuienMira(antes.actos, quien.actosDe);
-  const { clave, pacientes, actos, tomadoEn } = antes;
-  const dados = mio ? [...antes.dados, { clave, pacientes, actos, tomadoEn }] : antes.dados;
+  const dados = mio ? [...antes.dados, soloObjetivo(antes)] : antes.dados;
+  // Si ya estaba suelto por otro, esperar a que escoja.
+  const perdido = mio || antes.suelto ? null : soloObjetivo(antes);
   if (!ahora.length) {
     // Al corriente: lo que llegue después llega solo.
-    const nada: Elegido = { ...NADA, habia: [], dados, ultimaToma };
-    return iguales(nada, antes) ? antes : nada;
+    const nada: Elegido = {
+      ...NADA,
+      habia: [],
+      dados,
+      perdido: antes.clave ? perdido : antes.perdido,
+      ultimaToma,
+    };
+    return iguales(nada, previo) ? previo : nada;
   }
   const lugar = Math.min(antes.lugar, ahora.length - 1);
-  const recienTomado = (ahora[lugar].tomadoEn ?? "") > antes.ultimaToma;
+  const o = ahora[lugar];
+  const recienTomado = (o.tomadoEn ?? "") > antes.ultimaToma && tomadoAqui(o);
   return situar(ahora, lugar, {
-    suelto: !recienTomado && (antes.suelto || !(mio || deLosMismos(ahora[lugar]))),
+    suelto:
+      !recienTomado && (antes.suelto || !(mio || (deLosMismos(o) && !tomadoEnOtraPantalla(o)))),
     como: mio || recienTomado ? "propio" : "solo",
     dados,
+    perdido: recienTomado ? null : perdido,
     ultimaToma,
   });
 }

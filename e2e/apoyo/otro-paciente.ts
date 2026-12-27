@@ -124,9 +124,13 @@ export async function contexto(browser: Browser, viewport: { width: number; heig
   page.setDefaultTimeout(15_000);
   return page;
 }
+/** Uno nuevo cerraría la sesión del aparato que ya entró con el anterior. */
+const enlaces = new WeakMap<Escenario, Promise<string>>();
 export async function comoResidente(browser: Browser, e: Escenario, viewport = COMPUTADORA) {
   const page = await contexto(browser, viewport);
-  await page.goto(`/e/${await crearEnlacePersona(e.j.servicioId, e.j.residente)}`);
+  const enlace = enlaces.get(e) ?? crearEnlacePersona(e.j.servicioId, e.j.residente);
+  enlaces.set(e, enlace);
+  await page.goto(`/e/${await enlace}`);
   await expect(page).toHaveURL(/\/(hoy|inicio)$/, { timeout: 20_000 });
   return page;
 }

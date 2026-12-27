@@ -164,6 +164,17 @@ async function fallaTodo(page: Page, falla: Falla, ruta: string | null = null) {
   return () => listo;
 }
 
+/** El jefe los marca como prioritarios. */
+async function priorizar(e: Escenario) {
+  const c = clienteAnonimo();
+  const s = await c.auth.signInWithPassword({ email: e.j.correo, password: e.j.contrasena });
+  if (s.error) throw new Error(s.error.message);
+  for (const p of e.pacientes) {
+    const r = await c.schema("app").rpc("fn_prioridad_marcar", { p_pendiente: p.pendiente });
+    if (r.error) throw new Error(r.error.message);
+  }
+}
+
 const deOtros = (e: Escenario) => [e.huella(1), e.huella(2)];
 /** Cambió sola: el siguiente toque no actúa; tras escogerlo, sí, y solo en ese. */
 async function escogerYHacer(m: Modo, e: Escenario) {
@@ -446,13 +457,7 @@ for (const [aparato, viewport] of APARATOS)
       browser,
     }) => {
       const e = await escenario("solicitar_ambulancia", undefined, "AB");
-      const c = clienteAnonimo();
-      const s = await c.auth.signInWithPassword({ email: e.j.correo, password: e.j.contrasena });
-      if (s.error) throw new Error(s.error.message);
-      for (const p of e.pacientes) {
-        const r = await c.schema("app").rpc("fn_prioridad_marcar", { p_pendiente: p.pendiente });
-        if (r.error) throw new Error(r.error.message);
-      }
+      await priorizar(e);
       const page = await comoResidente(browser, e, viewport);
       await page.goto("/pendientes?vista=modo");
       // En computadora son renglones de la franja de arriba; en lo demás, uno a la vez.
@@ -570,3 +575,114 @@ for (const cual of ["la propuesta de arriba", "ese mismo renglón"] as const)
         .toBe(1);
       await page.context().close();
     });
+
+/**
+ * La misma persona con dos aparatos y el mismo enlace: lo que hace en el otro no lo escogió en esta
+ * pantalla. A los 1500 ms ya no protege ninguna espera, solo la regla.
+ */
+const EN_OTRO_APARATO = [0, 100, 200, 400, 1_500];
+/** El otro aparato: siempre una computadora, ya en el modo. */
+const otroAparato = (browser: Browser, e: Escenario) => modoEn(browser, e, COMPUTADORA);
+
+for (const [aparato, viewport] of APARATOS)
+  test.describe(`dos aparatos, ${aparato}`, () => {
+    for (const ms of EN_OTRO_APARATO) {
+      test(`en el otro empieza la que sigue; lo que iba a «Empezar» a los ${ms} ms no hace esa`, async ({
+        browser,
+      }) => {
+        const e = await escenario(["solicitar_ambulancia", "transfundir"], undefined, "AB");
+        await e.actualizados();
+        const m = await modoEn(browser, e, viewport);
+        const texto = (await m.zona.locator("[data-propuesta]").textContent())!;
+        const cama = /30[12]/.exec(texto)![0];
+        const n = Number(cama[2]) - 1;
+        const dos = await otroAparato(browser, e);
+        const actuo = await alCambiar(m, cama, ms);
+        await dos.page
+          .locator("[data-caja=sigue] li[data-tanda]")
+          .first()
+          .getByRole("button", { name: "Empezar" })
+          .click();
+        await expect.poll(() => e.huella(1 - n)).toBe("abierto|0|1");
+        await actuo();
+        await expect(m.page.getByRole("dialog")).toHaveCount(0);
+        expect([e.huella(n), e.huella(1 - n)]).toEqual(["abierto|0|0", "abierto|0|1"]);
+        // Al escogerla, sí.
+        if (viewport === COMPUTADORA) await m.page.keyboard.press("ArrowDown");
+        else await m.zona.locator("[data-seguir-con]").click();
+        await m.page.waitForTimeout(600);
+        await actuar(m);
+        // La ambulancia se da por hecha con el toque; transfundir abre su hoja.
+        await expect
+          .poll(
+            async () =>
+              e.estado(1 - n) === "resuelto" || (await m.page.getByRole("dialog").count()) > 0,
+          )
+          .toBe(true);
+        expect(e.huella(n)).toBe("abierto|0|0");
+        for (const x of [m, dos]) await x.page.context().close();
+      });
+
+      test(`en el otro hace la 301; lo que iba a su «Hecho» a los ${ms} ms no hace la 302`, async ({
+        browser,
+      }) => {
+        const e = await escenario("solicitar_ambulancia");
+        await e.tomarTodos();
+        const m = await enTanda(browser, e, viewport);
+        const dos = await enTanda(browser, e, COMPUTADORA);
+        const antes = deOtros(e);
+        const actuo = await alCambiar(m, "301", ms);
+        await actuar(dos);
+        await expect.poll(() => e.estado(0)).toBe("resuelto");
+        await actuo();
+        expect(deOtros(e)).toEqual(antes);
+        await escogerYHacer(m, e);
+        for (const x of [m, dos]) await x.page.context().close();
+      });
+    }
+
+    for (const ms of [200, 1_500])
+      test(`en el otro empieza la misma; lo que iba a «Empezar» a los ${ms} ms no la da por hecha`, async ({
+        browser,
+      }) => {
+        const e = await escenario("solicitar_ambulancia", undefined, "A");
+        await e.actualizados();
+        const m = await modoEn(browser, e, viewport);
+        const dos = await otroAparato(browser, e);
+        const actuo = await alCambiar(m, "Empezar", ms);
+        await dos.zona.locator("[data-empezar]").click();
+        await actuo();
+        expect(e.huella(0)).toBe("abierto|0|1");
+        for (const x of [m, dos]) await x.page.context().close();
+      });
+
+    // En computadora está en la franja de arriba, que espera 0.6 s; en lo demás, hasta que se escoja.
+    for (const ms of viewport === COMPUTADORA ? [0, 400] : [0, 400, 1_500])
+      test(`prioritario: en el otro toca «Voy yo»; el toque a los ${ms} ms no lo da por hecho`, async ({
+        browser,
+      }) => {
+        const e = await escenario("solicitar_ambulancia", undefined, "A");
+        await priorizar(e);
+        const enModo = async (v: Aparato) => {
+          const page = await comoResidente(browser, e, v);
+          await page.goto("/pendientes?vista=modo");
+          const zona =
+            v === COMPUTADORA
+              ? "[data-modo-escritorio] [data-franja-prioritarios]"
+              : "[data-modo-prioritario]";
+          const boton = page.locator(`${zona} [data-voy-yo]:visible`).first();
+          await esperarHidratacion(boton);
+          await page.waitForTimeout(800);
+          await sinAviso(page);
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          return { page, boton, viewport: v, zona };
+        };
+        const m = await enModo(viewport);
+        const dos = await enModo(COMPUTADORA);
+        const actuo = await alCambiar(m, "Voy yo", ms, "toque", { zona: m.zona });
+        await dos.boton.click();
+        await actuo();
+        expect(e.estado(0)).toBe("abierto");
+        for (const x of [m, dos]) await x.page.context().close();
+      });
+  });

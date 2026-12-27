@@ -198,6 +198,8 @@ export type RolPiso = "jefe" | "medico_base" | "residente" | null;
 interface ValorPiso {
   /** Pendientes resueltos con un toque que aún no desaparecen del servidor (optimista). */
   oculto: (pendienteId: string) => boolean;
+  /** Cuántas veces se pidió (imprimir su solicitud o entregarla sin imprimir) desde esta pantalla. */
+  pedidos: (pendienteId: string) => number;
   /**
    * Resolver con un toque. Con `de` (tipo y estancia), si es VPO, VPA o ECG el aviso ofrece
    * además "Foto" (opcional; no bloquea nada).
@@ -426,6 +428,7 @@ export function ProveedorPiso({
   const router = useRouter();
   const [, iniciar] = useTransition();
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(() => new Set());
+  const [pedidosAqui, setPedidosAqui] = useState<readonly string[]>([]);
   const [tareas, setTareas] = useState<TareasOptimistas>(() => new Map());
   const toques = useRef(0);
   const [aviso, setAviso] = useState<AvisoPiso | null>(null);
@@ -1232,6 +1235,7 @@ export function ProveedorPiso({
   const valor = useMemo<ValorPiso>(
     () => ({
       oculto: (id) => ocultos.has(id),
+      pedidos: (id) => pedidosAqui.filter((x) => x === id).length,
       resolver,
       asignar: (id, texto, de, o) => resolver(id, texto, de, { ...o, asignar: true }),
       rol: rolEfectivo,
@@ -1268,6 +1272,7 @@ export function ProveedorPiso({
     }),
     [
       ocultos,
+      pedidosAqui,
       resolver,
       rolEfectivo,
       contestar,
@@ -1474,6 +1479,7 @@ export function ProveedorPiso({
             return r.error;
           }
           setSolicitud(null);
+          setPedidosAqui((s) => [...s, pendienteId]);
           avisarConDeshacer(
             "Entregada sin imprimir",
             ["Sin hoja de Argus · ahora a recabar", x.paciente].filter(Boolean).join(" · "),
@@ -1490,6 +1496,7 @@ export function ProveedorPiso({
           );
           // Imprimir cumplió el primer tiempo (0401): el pendiente pasa a «recabar».
           if (ciclo && pendienteId) {
+            setPedidosAqui((s) => [...s, pendienteId]);
             iniciar(() => router.refresh());
             avisarConDeshacer(
               "Solicitud impresa",
