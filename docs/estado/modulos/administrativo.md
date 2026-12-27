@@ -56,44 +56,38 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (trigésima novena parte, 16:32 UTC)
+RELEVO 27-dic-2026 (cuadragésima parte, 17:05 UTC). Este estado se sube a `claude/administrativo-relevo`, sin PR, para no repetir el CI del 343
 **Orden del PM: 343 y 120, sin atrasarlos; mientras, el 118.** Avisar solo al terminar un PR, al detenerse o si hace falta una decisión.
 
 **Reglas nuevas del PM (10:45):** no lanzar corridas completas a mano (solo Rendimiento, sobre `develop`) ni cancelar las que hay. Cada parte del 118 se sube a su PR **una sola vez**, cuando ya la pasaron sus revisores. Mientras, lo corregido va en ramas sin PR y sin CI: `claude/atencion-revision` es la punta de la parte 5 y trae las anteriores; `claude/atencion-revision-6`, la de la 6; `claude/atencion-revision-7`, la de la 7. El PM está de acuerdo.
 
-**Números finales del PM (cambiaron, 16:12):** 343 → 1446; **384 (parte 8) → 1448**; 380 → 1450; **368 → 1455; 373 → 1456**. Las partes 6 y 7 piden número al estar listas. Orden: 363 de Quirófano, 343, 346 de Quirófano, 384, 380, los de Quirófano (1451 a 1454), 368 y 373. El 384 se renumera cuando traiga `develop` en su turno, no antes. Donde abajo diga 1448 y 1449 de las partes 4 y 5, son los números viejos.
-- **369 (1438), 356 (1432), 366 (1439) y 367 (1440): unidos.** Sigue el 363 de Quirófano (1441 a 1445) y luego el 343; el PM avisa.
+**Números finales del PM (16:26):** 343 → 1446; 384 (parte 8) → 1448; 380 → 1450; 368 → 1455; 373 → 1456; **parte 6 → 1457; parte 7 → 1458**. Orden: 343, 346 de Quirófano, 384, 380, los de Quirófano (1451 a 1454), 368, 373, 6 y 7. El 384 se renumera cuando traiga `develop` en su turno, no antes. Unidos: 369, 356, 366, 367 y 363.
 
-**343** (`claude/agenda-5-suplente-fuera`): aprobado por Ángel, el PM y Acceso. **Listo en local** (repo principal, sin subir): `develop` con el 367 y la migración **1446**; pasan 1446, 1409, 1434, 1437, 1438, 1440, 999, 690, guardados, tipos y `verificar`. Falta: unitarias, 1486 y 1487 al subirlo. Subir cuando el PM avise. La rama del PR solo trae este estado: al subir, unir las dos. Aparte, dicho al PM: a quien entró como suplente de fuera no se le puede dar de alta después como médico de base (matrícula repetida).
+**343** (`claude/agenda-5-suplente-fuera`): **subido** en `6e3cbe8e0`, con `develop` y el 363; aprobado por Ángel, el PM y Acceso. Todo pasa en local. Falta el CI en verde y avisar al PM en un renglón. A quien entró como suplente de fuera no se le puede dar de alta después como médico de base (matrícula repetida; dicho al PM).
 
 **Aviso de privacidad:** hecho dentro del 368 con el texto que aprobó Ángel (`AVISO_DE_PRIVACIDAD`, no se cambia ni se le agrega). Ya lo vio Acceso.
 
 **118** (`docs/especificacion/atencion-a-pacientes.md`), en orden y cada PR sobre la rama del anterior:
 - Las decisiones de Ángel que faltaban para el 368, el 373 y las partes 6 y 7 ya llegaron (PM, 14:41, por mensaje; no se detallan aquí).
-- **368** (4), migración **1455**. Ángel no aprobó «Ver mi queja» (PM, 16:11): sus cambios **ya están hechos** en `wt-a4` y `claude/atencion-revision-4`; la especificación §3.5, §4 y §5 dice cómo quedó. **Falta:**
-  1. Terminar la verificación (1487, 1420, 1436, guardados, unitarias, vaciar y build). El build usa `$SP/vista`: copiar antes `src` de nuevo, porque trae una pantalla de muestra que nunca se sube.
-  2. Mandar a Acceso solo lo que cambió.
-  3. **Una sola página de capturas** al PM para Ángel: el cierre, la opción desde casa y «Descartar» (`$SP/z1.png`, `z2.png`, `z3t.png`, `z4t.png`; se rehacen con `$SP/fotoz.js`). Decirle ahí: el sello diario ya servía para el turno, pero no para la queja, y se corrigió; y el 373 no depende de lo que se quitó. **No se une sin el sí de Ángel.**
-  4. Con su sí: base `develop`, descripción al día y subir una vez a `claude/atencion-4-quejas`.
-  5. Bajarlo a la 5, la 6 y la 7: renumerar 1448 → 1455 y 1449 → 1456, y regresar su `on conflict` a tres columnas (sin `queja_id`).
-  - Cómo quedó: la queja no crea caso; solo su turno lo crea, como Incapacidad. El servidor pasa a la base de qué día es el QR (`p_dia`) y la base lo compara con el día del hospital. «Una al día» es por afiliación y CURP, y cuenta la descartada. `app.fn_descartar_queja` descarta y deshace.
+- **368** (4), migración **1455**: `af30c4d10` en `wt-a4` y `claude/atencion-revision-4`, con los cambios de Ángel (16:11). Capturas ya mandadas al PM. **No se une sin el sí de Ángel.** Con su sí: base `develop`, traer `develop`, descripción al día y subir una vez a `claude/atencion-4-quejas`.
+  - La queja no crea caso; solo su turno lo crea. El servidor pasa a la base de qué día es el QR (`p_dia`) y la base lo compara con el día del hospital. «Una al día» es por afiliación y CURP, y cuenta la descartada. `app.fn_descartar_queja` descarta y deshace.
   - Trampa de la prueba: en un mismo `assert`, una consulta no ve lo que acaba de guardar una función; van separados.
-- **373** (5): lo pasó Acceso; ya trae la 368 nueva (`40d0a0987`, `wt-a5` y `claude/atencion-revision`), 1449. Sube después del 368 y necesita lo del punto 5 de arriba.
+- **373** (5), **1456**: `029500692` en `wt-a5` y `claude/atencion-revision`, con la 368 nueva. La pasó Acceso. Sube después del 368.
 - **Corrida completa 52096615047 (parte 5): lo rojo de Atención ya está corregido en local, desde la parte 2 hasta la 6, sin subir a sus PR.** La prueba del navegador tocaba «Tele» antes de que se viera la pantalla; la ficha se dibujaba dos veces, una oculta; `bd.ts` no era igual a lo que genera el CI (`atencion_turno_para`, `atencion_enlace_de`, `atencion_pacientes_de` y el orden alfabético); la fecha sembrada de `atencion_fechas_vistas` va en la zona de su hospital (1486 pasa a las 00:10 y a las 23:50 del 31-dic). Las partes 2 y 3 lo suben junto con `develop`. `atras-al-dia` también salió roja y no toca nada de esto.
 - «Falta verla pasar» se quita de los cinco PR cuando `atencion-paciente` pase en una completa; `atencion-turnos` ya pasó.
 - **Ojito:** va en `FranjaColegiada`. En `ChipMs`, `FichaMs`, `telefono/Vistas` y `telefono/Hojas`, cuando entre el 342, con `fueraDelCentro` del 359.
 
-**Parte 6 (Suspendidos y Reprogramar):** `8fd6f7ce3` en `wt-a6` y `claude/atencion-revision-6`, con la 368 y la 373 nuevas. **La pasó Acceso** (16:13, junto con la 5 y la 7); falta Piso (mandada 16:15). Pasan 1625, 1449, 1448, 999, 690, 1486 y 1487. Al pasar, pedir número al PM y abrir su PR una sola vez, cuando suba el 373, sobre su rama.
+**Parte 6 (Suspendidos y Reprogramar), 1457:** `ea3ad6a9f` en `wt-a6` y `claude/atencion-revision-6`. La pasaron Acceso y Piso. **Lo nuevo, decidido por el PM: si el paciente falleció,** su página solo contesta lo general y no se le escribe; está en la especificación §3.1 y lo cumple la base (`app.atencion_fallecio`, `app.atencion_tomar_turno`). **Mandado a Acceso a las 17:00; falta que lo pase.** Abrir su PR una sola vez, cuando suba el 373, sobre su rama.
 - Lo corregido: se le contesta a quien vio el jefe (`p_persona`); el caso guarda `cirugia_id`; «Antes» ya sale; el nombre vale en cualquier orden (1621, parte 2, bajado a todas); si falla la lista de Quirófano, la página da error. Dos frases nuevas para el jefe, avisadas al PM.
-- 1625: `app.atencion_suspendidas()` agrega a la lista de Quirófano (`app.cola_suspendidas`) cómo va cada una, el contacto y lo que se le ha dicho; `app.fn_contestar_suspendida` le escribe. «Contestar» solo sale si el paciente ya entró a la página y dejó su teléfono.
+- 1457: `app.atencion_suspendidas()` agrega a la lista de Quirófano (`app.cola_suspendidas`) cómo va cada una, el contacto y lo que se le ha dicho; `app.fn_contestar_suspendida` le escribe. «Contestar» solo sale si el paciente ya entró a la página y dejó su teléfono.
 - «Reprogramar» y «Programar» abren `/quirofano?programar=<id>&regreso=<id>`. Mi servicio quita `programar` de la dirección; por eso `regreso` lleva el id. `RegresoAtencion.tsx` va en `quirofano/page.tsx` y se quita cuando el paciente ya no está en la cola.
 - Acordado con Quirófano: no tocar `MiServicio.tsx` ni `MiServicioTelefono.tsx`. En el teléfono, el botón no se quita solo hasta que ellos agreguen su aviso «ya se programó», después del 370.
 - De sala de la colegiada: lo hace Quirófano (`colegiada` en `app.cola_suspendidas`, la cola de la mesa y `programar` en `/quirofano/colegiada`). Cuando entre, usar `colegiada === true` → `/quirofano/colegiada?programar=<cirugía>`; antes no.
 - Pasan 1620 a 1625, 690, 999, 1486, 1487, guardados, unitarias, lint, tipos, capas y build; visto en 1280, 820 y 390. La prueba del navegador se amplió y falta verla correr.
 
-**Parte 7 («Mi paciente está en piso»):** `08dd62cca` en `wt-a7` y `claude/atencion-revision-7`, con la 6 nueva. **La pasó Acceso** (16:13, junto con la 5 y la 7); falta Piso (mandada 16:15). Pasan 1626, 1625, 1449, 1448, 1440, 1439, 1432, 690, 999, 1486, 1487, guardados, tipos y unitarias (5,075). El build corre en `$SP/build7.txt`. Al pasar, pedir número.
+**Parte 7 («Mi paciente está en piso»), 1458:** `5a89d5a73` en `wt-a7` y `claude/atencion-revision-7`, sobre la 6 nueva. La pasaron Acceso y Piso. Pasan 1458, 1457, 1456, 1455, 999, 690, 1300, 1432, 1439 y 1440; corren unitarias, guardados, 1486 y 1487; falta el build.
 - Menor de Acceso, que no detiene: lo último enseñado (`atencion_piso_dicho`) se queda si el familiar no vuelve a abrir la página después del alta; la tarea diaria puede quitarlo.
-- 1626: `app.atencion_en_piso` lee las reglas de Piso (`protocolo_juicio`, `protocolo_propuesto_de`, `material_destino`, `material_estado_de`), nunca una copia. Lo decidido por el PM está en la especificación §3.3.
+- 1458: `app.atencion_en_piso` lee las reglas de Piso (`protocolo_juicio`, `protocolo_propuesto_de`, `material_destino`, `material_estado_de`), nunca una copia. Lo decidido por el PM está en la especificación §3.3.
 - Regla del PM: «ya está» solo con un resultado o una valoración de verdad; lo de «No aplica» o por excepción del jefe no sale en ninguna lista.
 - La hora nunca retrocede y solo cambia si cambió lo que ve: `privado.atencion_piso_dicho` guarda lo último enseñado a cada persona (`app.atencion_decir_piso`). Está en `privado` para no avisarle al jefe en cada consulta. Por eso `app.atencion_inicio` es volátil. Ahora guarda también la estancia: en otra estancia se empieza de nuevo, y al salir de piso se borra. Si no se puede guardar, la página contesta igual.
 - «Mi fecha de cirugía», si está internado, usa la misma lista y la misma cirugía.
