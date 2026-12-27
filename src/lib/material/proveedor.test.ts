@@ -4,6 +4,7 @@ import {
   alternarTodo,
   avisosDeSolicitud,
   cambioAlgo,
+  canceladasDe,
   choqueDeRespuesta,
   concentradoDe,
   firmaDe,
@@ -19,6 +20,7 @@ import {
   rangoDeSemana,
   respuestaDe,
   sinTocar,
+  textoDeCancelada,
   solicitudesDe,
   tieneTodo,
 } from "./proveedor";
@@ -285,5 +287,35 @@ describe("dos personas de la misma empresa", () => {
     });
     expect(nada).toMatchObject({ renglones: {}, nota: undefined });
     expect(marcasConLoSuyo(s, nada)).toEqual(marcasDe(s));
+  });
+});
+
+describe("cirugías canceladas", () => {
+  const fila = {
+    solicitud_id: "s1",
+    paciente: "Ficticio Uno",
+    fecha: "2026-06-17",
+    turno: "vespertino",
+    urgencia: false,
+    motivo: "no debe pasar",
+  };
+  it("solo pasa cuál era; sin fecha no se avisa", () => {
+    expect(canceladasDe([fila, { ...fila, fecha: null }])).toEqual([
+      {
+        id: "s1",
+        paciente: "Ficticio Uno",
+        fecha: "2026-06-17",
+        turno: "vespertino",
+        urgencia: false,
+      },
+    ]);
+    expect(canceladasDe(null)).toEqual([]);
+  });
+  it.each([
+    [{}, "Se canceló la cirugía del miércoles 17 de junio, turno vespertino."],
+    [{ turno: null }, "Se canceló la cirugía del miércoles 17 de junio."],
+    [{ urgencia: true }, "Se canceló la urgencia del miércoles 17 de junio."],
+  ])("%o → %s", (x, esperado) => {
+    expect(textoDeCancelada(canceladasDe([{ ...fila, ...x }])[0]!)).toBe(esperado);
   });
 });
