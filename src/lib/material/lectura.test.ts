@@ -67,9 +67,10 @@ describe("lecturas del catálogo de claves", () => {
       { categoria: "Placas", claves: 65, orden: 1 },
       { categoria: "Otra cosa", claves: 9 },
     ]);
-    expect(c).toHaveLength(14);
-    expect(c[0]).toEqual({ categoria: "Placas", claves: 65 });
-    expect(c[5]).toEqual({ categoria: "Columna", claves: 72 });
-    expect(c[1].claves).toBe(0);
+    expect(c).toHaveLength(15);
+    expect(c[0]).toEqual({ categoria: "Propias del servicio", claves: 0 });
+    expect(c[1]).toEqual({ categoria: "Placas", claves: 65 });
+    expect(c[6]).toEqual({ categoria: "Columna", claves: 72 });
+    expect(c[2].claves).toBe(0);
   });
 });

@@ -6,6 +6,7 @@ import type { Resultado } from "@/lib/datos/material/comun";
 import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { SIN_CONEXION } from "./fuentes";
+import { InsigniaPropia } from "./InsigniaPropia";
 
 const ESPERA_MS = 220;
 
@@ -94,7 +95,7 @@ export function CampoBuscar({
 }
 
 /** «Agregar del catálogo»: busca por nombre o clave y un toque agrega. */
-export function BuscadorDePiezas<T extends { clave: string }>({
+export function BuscadorDePiezas<T extends { clave: string; propia?: boolean }>({
   buscar,
   nombre,
   ya,
@@ -139,6 +140,7 @@ export function BuscadorDePiezas<T extends { clave: string }>({
                 <span className="mto-cr">
                   <b>{nombre(p)}</b>
                   <small>{p.clave}</small>
+                  {p.propia ? <InsigniaPropia /> : null}
                 </span>
                 <i className="mto-mas">
                   <Icono nombre="mas" tamano={15} grosor={2.4} />
@@ -147,7 +149,8 @@ export function BuscadorDePiezas<T extends { clave: string }>({
             ))
           ) : (
             <p className="mto-vacio mx-2">
-              {b.error ?? "No está en el catálogo. Prueba con otro nombre."}
+              {b.error ??
+                "Sin resultados. Prueba con otra palabra. Si no está, la jefatura la puede agregar al catálogo."}
             </p>
           )}
         </div>

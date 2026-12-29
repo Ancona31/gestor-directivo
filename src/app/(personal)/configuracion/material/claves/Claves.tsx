@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import {
   Aviso,
+  Boton,
   clases,
   EstadoVacio,
   Esqueleto,
@@ -13,15 +14,24 @@ import {
   Pantalla,
   PantallaEmpujada,
 } from "@/componentes/ui";
-import { contarClaves, formatearClave, type CategoriaMaterial } from "@/lib/material/claves";
+import { InsigniaPropia } from "@/componentes/material/InsigniaPropia";
+import {
+  CATEGORIA_PROPIA,
+  claveDeMaterial,
+  contarClaves,
+  type CategoriaMaterial,
+} from "@/lib/material/claves";
 import type {
   CategoriaConConteo,
   FichaClave as Ficha,
   ResultadoClave,
 } from "@/lib/material/lectura";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { fichaDeClave } from "../acciones";
+import { useCambios } from "../../../jefatura/_componentes/useCambios";
+import { agregarClavePropia, deshacerClavePropia, fichaDeClave } from "../acciones";
 import { FichaClave } from "./FichaClave";
+import { FichaPropia } from "./FichaPropia";
+import { HojaClavePropia, type ClavePorAgregar } from "./HojaClavePropia";
 import { useBusquedaClaves } from "./useBusquedaClaves";
 import { PestanasMaterial } from "../_comun/PestanasMaterial";
 
@@ -42,13 +52,18 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
   const [verMas, setVerMas] = useState(0);
   const [recarga, setRecarga] = useState(0);
   const [abierta, setAbierta] = useState<string | null>(() =>
-    formatearClave(parametros.get("clave")),
+    claveDeMaterial(parametros.get("clave")),
   );
   const [ficha, setFicha] = useState<{ clave: string; ficha: Ficha | null; error: string | null }>({
     clave: "",
     ficha: null,
     error: null,
   });
+  /** La hoja «Clave personalizada», con lo que ya se había escrito en el buscador. */
+  const [hoja, setHoja] = useState<{ clave: string; descripcion: string } | null>(null);
+  const [rechazos, setRechazos] = useState(0);
+  const [nota, setNota] = useState<string | null>(null);
+  const altas = useCambios();
   const busqueda = useBusquedaClaves(consulta, consulta.trim() ? null : categoria, recarga);
 
   // La ficha de la clave abierta (y de nuevo si se pide otra).
@@ -70,7 +85,50 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
     };
   }, [abierta]);
 
+  /** Lo que toca la persona: lo que se decía de la anterior ya no va. */
   function abrir(clave: string | null) {
+    altas.limpiar();
+    setNota(null);
+    poner(clave);
+  }
+
+  function agregarDesde(texto: string) {
+    altas.limpiar();
+    setNota(null);
+    const t = texto.trim();
+    const pareceClave = /\d{3}/.test(t) && !/\s/.test(t);
+    setHoja(pareceClave ? { clave: t, descripcion: "" } : { clave: "", descripcion: t });
+  }
+
+  function agregar(c: ClavePorAgregar) {
+    altas.guardar(
+      () => agregarClavePropia(c.clave, c.descripcion, c.vistas, c.guardado),
+      ({ clave }) => {
+        setHoja(null);
+        setConsulta("");
+        setCategoria(CATEGORIA_PROPIA);
+        setVerMas(0);
+        setRecarga((n) => n + 1);
+        poner(clave);
+        return {
+          mensaje: `Agregada: ${clave}. Ya la pueden pedir.`,
+          deshacer: async () => {
+            const r = await deshacerClavePropia(clave);
+            if (r.ok) {
+              poner(null);
+              setRecarga((n) => n + 1);
+            }
+            return r;
+          },
+        };
+      },
+      (ok) => {
+        if (!ok) setRechazos((n) => n + 1);
+      },
+    );
+  }
+
+  function poner(clave: string | null) {
     setAbierta(clave);
     const url = new URL(window.location.href);
     if (clave) url.searchParams.set("clave", clave);
@@ -132,11 +190,18 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
             <div className="px-1" role="status">
               <Esqueleto forma="linea" lineas={4} etiqueta="Buscando claves" />
             </div>
+          ) : resultados?.length === 0 && !textoActivo && categoria === CATEGORIA_PROPIA ? (
+            <p className="px-1 text-subencabezado text-texto-secundario">Todavía no hay ninguna.</p>
           ) : resultados && resultados.length === 0 ? (
             <EstadoVacio
               icono="lupa"
               titulo="Sin resultados"
               descripcion="Prueba con otra palabra, la medida o la clave."
+              accion={
+                <Boton variante="tintado" onClick={() => agregarDesde(consulta)}>
+                  Agregar clave personalizada
+                </Boton>
+              }
             />
           ) : resultados ? (
             <Lista
@@ -193,8 +258,20 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
     </div>
   );
 
+  const avisos = hoja ? null : nota ? (
+    <Aviso tono="info" anunciar="cortes">
+      {nota}
+    </Aviso>
+  ) : (
+    altas.avisos
+  );
+
   const detalle = !abierta ? null : fichaVigente?.ficha ? (
-    <FichaClave ficha={fichaVigente.ficha} alCambiar={cambio} alAbrir={abrir} />
+    fichaVigente.ficha.categoria === CATEGORIA_PROPIA ? (
+      <FichaPropia key={abierta} ficha={fichaVigente.ficha} alCambiar={cambio} />
+    ) : (
+      <FichaClave ficha={fichaVigente.ficha} alCambiar={cambio} alAbrir={abrir} />
+    )
   ) : fichaVigente?.error ? (
     <Aviso tono="error" titulo="No se pudo abrir la clave">
       {fichaVigente.error}
@@ -211,11 +288,16 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
       <Pantalla
         titulo="Catálogo de claves"
         ancho="amplio"
+        acciones={<Boton onClick={() => agregarDesde("")}>Agregar clave personalizada</Boton>}
         encabezado={<PestanasMaterial actual="claves" />}
       >
         <div className="lg:grid lg:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
           <div className="min-w-0 pb-8">{lista}</div>
-          <section aria-label="Ficha de la clave" className="hidden min-w-0 lg:block">
+          <section
+            aria-label="Ficha de la clave"
+            className="hidden min-w-0 lg:flex lg:flex-col lg:gap-4"
+          >
+            {avisos}
             {detalle ?? (
               <EstadoVacio
                 icono="etiqueta"
@@ -233,8 +315,32 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
         titulo={fichaVigente?.ficha?.nombreCorto ?? ""}
         volverEtiqueta={regreso}
       >
-        <div className="mx-auto max-w-2xl px-4 pt-2">{detalle}</div>
+        <div className="mx-auto flex max-w-2xl flex-col gap-4 px-4 pt-2">
+          {avisos}
+          {detalle}
+        </div>
       </PantallaEmpujada>
+
+      {hoja ? (
+        <HojaClavePropia
+          inicial={hoja}
+          alCerrar={() => {
+            altas.limpiar();
+            setHoja(null);
+          }}
+          alAgregar={agregar}
+          alUsar={(clave) => {
+            setHoja(null);
+            setConsulta("");
+            setCategoria(null);
+            abrir(clave);
+            setNota("No se agregó nada: es la que ya existe.");
+          }}
+          ocupado={altas.ocupado}
+          error={altas.error}
+          recarga={rechazos}
+        />
+      ) : null}
     </>
   );
 }
@@ -252,7 +358,7 @@ function FilaResultado({
     <FilaLista
       onClick={alAbrir}
       seleccionada={abierta}
-      etiqueta={`${r.nombreCorto}, clave ${r.clave}${r.porRevisar ? ", por revisar" : ""}`}
+      etiqueta={`${r.nombreCorto}, clave ${r.clave}${r.porRevisar ? ", por revisar" : ""}${r.categoria === CATEGORIA_PROPIA ? ", propia del servicio" : ""}`}
       titulo={<span className="line-clamp-2">{r.nombreCorto}</span>}
       detalle={
         <span className="tabular-nums">
@@ -260,6 +366,11 @@ function FilaResultado({
           {r.porRevisar ? <span className="text-naranja-texto"> · por revisar</span> : null}
           {r.excluida ? <span className="text-rojo-texto"> · excluida</span> : null}
           {r.oculta ? " · oculta" : null}
+          {r.categoria === CATEGORIA_PROPIA ? (
+            <span className="mt-1 flex">
+              <InsigniaPropia />
+            </span>
+          ) : null}
         </span>
       }
     />

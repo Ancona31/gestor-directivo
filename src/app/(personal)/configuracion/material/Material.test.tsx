@@ -15,6 +15,9 @@ vi.mock("./acciones", () => ({
   fichaDeClave: vi.fn(async () => ({ ok: false, error: "no" })),
   guardarClave: vi.fn(),
   marcarEquivalencia: vi.fn(),
+  clavesParecidas: vi.fn(async () => ({ ok: true, valor: [] })),
+  agregarClavePropia: vi.fn(),
+  deshacerClavePropia: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -48,6 +51,7 @@ const ficha: Ficha = {
   version: 0,
   equivalentes: [],
   distintas: [],
+  propia: null,
 };
 const nada = () => {};
 
