@@ -71,22 +71,33 @@ async function tomada(page: Page, quien: string) {
   await expect(toma(page)).toContainText(NOMBRES[quien][0]);
   await expect.poll(() => enLaBarra(page)).toBe(false);
 }
-/** Toca el primer lugar libre de los días que siguen. */
+/** Toca el primer lugar libre de mañana en adelante: lo programado para hoy no se puede deshacer. */
 async function ponerla(page: Page) {
-  const libre = page.locator('[data-ms-libre][data-ms-destino="ok"]').filter({ visible: true });
-  for (let n = 0; n < 9 && !(await libre.count()); n++) {
+  const hoy = new Date().toISOString().slice(0, 10); // en UTC: nunca antes que el del hospital
+  const libres = page.locator('[data-ms-libre][data-ms-destino="ok"]').filter({ visible: true });
+  /** Sala, día, turno y espacio del primero que sirve. */
+  const primero = async () => {
+    const lugares = await libres.evaluateAll((x) => x.map((l) => l.getAttribute("data-ms-libre")!));
+    return lugares.find((l) => l.split("|")[1] > hoy);
+  };
+  let lugar = await primero();
+  for (let n = 0; n < 9 && !lugar; n++) {
     await page
       .getByRole("button", { name: /siguiente$/ })
       .filter({ visible: true })
       .first()
       .click();
     await page.waitForTimeout(1_200);
+    lugar = await primero();
     // En el teléfono se ve un día: el que se toca.
     const martes = page.getByRole("button", { name: /^Mar .* libres/ }).filter({ visible: true });
-    if (await martes.count()) await martes.click();
+    if (lugar || !(await martes.count())) continue;
+    await martes.click();
     await page.waitForTimeout(300);
+    lugar = await primero();
   }
-  await libre.first().click();
+  expect(lugar, "ningún lugar libre de mañana en adelante").toBeTruthy();
+  await page.locator(`[data-ms-libre='${lugar}']`).filter({ visible: true }).first().click();
 }
 
 /** Elige el código que faltaba y toca «Programar» (o «Guardar y seguir»); su respuesta espera hasta `soltar` (o se corta sin salir). */
