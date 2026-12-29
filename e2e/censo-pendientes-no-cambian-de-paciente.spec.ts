@@ -724,12 +724,15 @@ for (const [aparato, viewport, quien, ms, tarda] of [
       requestAnimationFrame(mirar);
     }, ms);
     let subio = 0;
-    if (tarda)
+    if (tarda) {
+      // «1 foto» pasa el nombre a otra línea, como con los largos: el renglón también crece por arriba.
+      await page.addStyleTag({ content: "[data-cuantas-fotos] { width: 70% }" });
       await page.route("**/storage/v1/object/upload/**", async (ruta) => {
         await page.waitForTimeout(tarda);
         subio += 1;
         await ruta.continue();
       });
+    }
     const primero = quien.startsWith("otra persona,");
     if (primero) await agregarFoto(page, id);
     await agregarFoto(quien === "quien mira" ? page : dos, id);

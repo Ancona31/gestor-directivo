@@ -39,9 +39,6 @@ const medir = (raiz: HTMLElement | null, renglon: string): Lugares =>
   new Map(
     [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])].map((r) => [r, cajaDe(r)] as const),
   );
-/** El alto del renglón sin contar el detalle que se abre dentro. */
-const sinDetalle = (r: HTMLElement) =>
-  r.offsetHeight - (r.querySelector<HTMLElement>("[data-panel-pendiente]")?.offsetHeight ?? 0);
 /** El punto del clic, en las medidas de `cajaDe`. */
 function puntoEn(e: MouseEvent, r: HTMLElement): readonly [number, number] {
   const [visto, [x, y]] = [r.getBoundingClientRect(), cajaDe(r)];
@@ -78,8 +75,8 @@ export function useRecienMovidos(
   const cambios = useRef<
     { movidos: Set<Element>; suyo: Element | null; habia: Lugares; hasta: number }[]
   >([]);
-  /** El último que tocó quien mira, y cuánto mide sin su detalle abierto. */
-  const tocado = useRef<{ r: HTMLElement; cerrado: number } | null>(null);
+  /** El último que tocó quien mira. */
+  const tocado = useRef<HTMLElement | null>(null);
   // Lo que se abre o crece dentro de un renglón recorre a los demás sin que esto se vuelva a pintar.
   const crece = useRef<ResizeObserver | null>(null);
   useEffect(() => {
@@ -113,14 +110,10 @@ export function useRecienMovidos(
     };
     const renglones = [...donde.keys()];
     if (renglones.every((n) => igual(n, 0, 2) && igual(n, 2, 4))) return;
-    // El que la persona tiene abierto y creció por dentro con la foto que ella tomó; con la de otra persona, frena.
+    // El que la persona tiene abierto y creció con la foto que ella tomó (también si «1 foto» pasa su nombre a otra
+    // línea); con la de otra persona, frena.
     const t = tocado.current;
-    const suyo =
-      t &&
-      mio?.conMiFoto.has(t.r.dataset.vigente ?? "") &&
-      Math.abs(sinDetalle(t.r) - t.cerrado) < CASI_NADA_PX
-        ? t.r
-        : null;
+    const suyo = mio?.conMiFoto.has(t?.dataset.vigente ?? "") ? t : null;
     const ahora = performance.now();
     cambios.current = [
       ...cambios.current.filter((c) => ahora < c.hasta),
@@ -138,8 +131,7 @@ export function useRecienMovidos(
       const vigentes = cambios.current.filter((c) => ahora < c.hasta);
       const r = (e.target as HTMLElement).closest<HTMLElement>(renglon);
       if (!r) return;
-      const entero = r.closest<HTMLElement>("[data-vigente]") ?? r;
-      tocado.current = { r: entero, cerrado: sinDetalle(entero) };
+      tocado.current = r.closest<HTMLElement>("[data-vigente]") ?? r;
       if (!vigentes.length || regreso(r.dataset.vigente)) return;
       const punto = puntoEn(e, r);
       const deOtro = vigentes.some(({ movidos, suyo, habia }) => {
