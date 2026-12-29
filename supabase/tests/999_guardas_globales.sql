@@ -2021,10 +2021,10 @@ begin
     ('app.fn_resolver_cambio(uuid, boolean, text, text, integer)', '{}'),
     ('app.colegiada_cirugia_vista(public.programaciones_quirofano, boolean, uuid, uuid, uuid)', '{}'),
     ('app.colegiada_labs_de(public.cirugias, public.estancias)', '{}'),
-    ('app.tablero_colegiado(date, date)', '{authenticated}'),
+    ('app.tablero_colegiado(date, date)', '{}'),
     ('app.colegiada_compromiso_json(public.colegiada_compromisos)', '{}'),
     ('app.colegiada_lugar_json(uuid, uuid, timestamptz)', '{}'),
-    ('app.panel_colegiada(uuid)', '{authenticated}'),
+    ('app.panel_colegiada(uuid)', '{}'),
     -- 0990–0993 · Quirófano, personas, acta y enlace de la colegiada (E4C): internas sin grant; las
     -- de la sesión, authenticated (moderador o quien ve la colegiada, lo decide la base); la página
     -- pública, SOLO service_role (privilegiado/enlace-colegiada.ts, tras validar el token).

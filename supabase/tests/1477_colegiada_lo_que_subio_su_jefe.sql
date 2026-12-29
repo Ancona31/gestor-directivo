@@ -1,4 +1,4 @@
--- 1575 · Un médico de la colegiada ve y toca solo lo que su jefe ya subió; quien modera, los requisitos de lo subido o de lo suyo.
+-- 1477 · Un médico de la colegiada ve y toca solo lo que su jefe ya subió; quien modera, los requisitos de lo subido o de lo suyo.
 -- Con dos hospitales y dos servicios de Argus en A (lib/quirofano_mover.sql): Ana (Ortopedia) modera y es jefa; Dani es jefe de
 -- Cirugía General. De la colegiada: Lía (médica) y Nora (asistente), de Cirugía General; Uri, de Urología, que no está en Argus; y
 -- Gil, de Cirugía General en la vecina. Todo ficticio.
@@ -24,13 +24,13 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   select pg_temp.k(n), pg_temp.k('s' || h), pg_temp.k('u' || h), 'colegiada', pg_temp.k('p-' || n), true, false, 'pin', true
     from (values ('lia', 'a'), ('nora', 'a'), ('uri', 'a'), ('gil', 'b')) x (n, h);
 
--- De Cirugía General: «sube» (subida) y «guarda» (no), en la cola; «sube-l» y «guarda-l», con lugar; «guarda-s», suspendida. De
--- Urología, una pendiente, «uro». De Ortopedia, «mia», que Ana no ha subido.
+-- De Cirugía General: «sube» (subida) y «guarda» (no), en la cola; con lugar en la mesa, «sube-l» y «pone-l», que su jefe puso sin
+-- subirla; «guarda-l», programada en su sala propia; «guarda-s», suspendida. De Urología, una pendiente, «uro». De Ortopedia, «mia», que Ana no ha subido.
 insert into t values ('mia', pg_temp.externa('a', 1, '47.09', 'De prueba'));
 do $$
 declare v_pa uuid; v_cx uuid; u uuid := pg_temp.k('ua'); s uuid := pg_temp.k('sc'); n text; i integer := 0;
 begin
-  foreach n in array array['sube', 'guarda', 'sube-l', 'guarda-l', 'guarda-s'] loop
+  foreach n in array array['sube', 'guarda', 'sube-l', 'guarda-l', 'guarda-s', 'pone-l'] loop
     i := i + 1;
     insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo)
       values (u, s, '980157500' || i, '1M1990OR', 'Paciente ' || n) returning id into v_pa;
@@ -118,6 +118,10 @@ create function pg_temp.saca() returns void language sql security definer as $$
   update public.programaciones_quirofano set espacio = null where id in (pg_temp.prog('guarda-l'), pg_temp.prog('sube')) $$;
 create function pg_temp.propone(c text) returns void language sql security definer as
   $$ update public.programaciones_quirofano set aceptacion = 'pendiente' where id = pg_temp.prog(c) $$;
+create function pg_temp.en_su_sala(c text) returns void language sql security definer as
+  $$ update public.programaciones_quirofano set origen = 'mi_servicio', ciclo_id = null where id = pg_temp.prog(c) $$;
+create function pg_temp.la_mueven(c text, si boolean) returns void language sql security definer as $$
+  update public.programaciones_quirofano set ciclo_id = case when si then pg_temp.k('ciclo-a') end where id = pg_temp.prog(c) $$;
 grant execute on all functions in schema pg_temp to public;
 
 set local role authenticated;
@@ -132,23 +136,26 @@ begin
   execute replace(pg_temp.sube('piso-sube', true), '''cirugia''', '''estancia''');
   execute pg_temp.pon('sube-l', 1);
   execute pg_temp.pon('guarda-l', 2);
+  perform pg_temp.en_su_sala('guarda-l');
+  execute pg_temp.pon('pone-l', 3);
   execute pg_temp.pon('guarda-s', 1, 'vespertino');
   perform app.fn_suspender(pg_temp.t('guarda-s'), 'suspendida', 'falta_insumos', 'Detalle ficticio', 'Conseguir la placa');
-  assert pg_temp.cola() = 'guarda,guarda-s,piso,piso-sube,sube' and pg_temp.lista() = 'guarda-l,guarda-s,sube-l' and pg_temp.semana() = 'guarda-l,sube-l',
+  assert pg_temp.cola() = 'guarda,guarda-s,piso,piso-sube,sube' and pg_temp.lista() = 'guarda-l,guarda-s,pone-l,sube-l'
+     and pg_temp.semana() = 'guarda-l,pone-l,sube-l',
     format('dani %s / %s / %s', pg_temp.cola(), pg_temp.lista(), pg_temp.semana());
 
   -- ── Lo que ve ──
   perform pg_temp.soy('lia');
-  assert pg_temp.cola() = 'piso-sube,sube' and pg_temp.lista() = 'sube-l' and pg_temp.semana() = 'sube-l',
+  assert pg_temp.cola() = 'piso-sube,sube' and pg_temp.lista() = 'pone-l,sube-l' and pg_temp.semana() = 'pone-l,sube-l',
     format('lia %s / %s / %s', pg_temp.cola(), pg_temp.lista(), pg_temp.semana());
   perform pg_temp.soy('nora');
-  assert pg_temp.semana() = 'sube-l' and pg_temp.falla('select app.mesa_cola(null)') ->> 'codigo' = '42501', 'nora ' || pg_temp.semana();
+  assert pg_temp.semana() = 'pone-l,sube-l' and pg_temp.falla('select app.mesa_cola(null)') ->> 'codigo' = '42501', 'nora ' || pg_temp.semana();
   perform pg_temp.soy('uri');
   assert pg_temp.cola() = 'uro' and pg_temp.lista() = '' and pg_temp.semana() = '', 'uri ' || pg_temp.cola();
   perform pg_temp.soy('gil');
   assert pg_temp.cola() = '' and pg_temp.lista() = '' and pg_temp.semana() = '', 'la vecina ve algo';
   perform pg_temp.soy('ana');
-  assert pg_temp.cola() = 'Externa Ficticia 1,piso-sube,sube,uro' and pg_temp.semana() = 'guarda-l,sube-l', format('ana %s / %s', pg_temp.cola(), pg_temp.semana());
+  assert pg_temp.cola() = 'Externa Ficticia 1,piso-sube,sube,uro' and pg_temp.semana() = 'guarda-l,pone-l,sube-l', format('ana %s / %s', pg_temp.cola(), pg_temp.semana());
 
   -- ── Lo que toca ──
   -- Lo que no se ha subido no existe para Lía, ni para la vecina ni para Uri; y nada cambia.
@@ -177,6 +184,25 @@ begin
   execute pg_temp.dura('sube-l', 45);
   execute pg_temp.pon('sube', 1, 'vespertino');
   assert pg_temp.min(pg_temp.prog('sube-l')) = 45 and pg_temp.prog('sube') is not null, 'lo subido';
+  -- La que su jefe puso en la mesa sin subirla: la maneja igual, pero no la sube. La de su sala propia, solo si pasa a la mesa.
+  execute pg_temp.requisitos('pone-l');
+  execute pg_temp.dura('pone-l', 45);
+  perform app.fn_mesa_mover(pg_temp.prog('pone-l'), null, pg_temp.t('sala-a'), pg_temp.dia('ua'), 'vespertino', 2::smallint);
+  assert pg_temp.no_la_ve(pg_temp.sube('pone-l', true)) and pg_temp.min(pg_temp.prog('pone-l')) = 45 and pg_temp.datos('pone-l') like '1|%|f|f',
+    'colocada: ' || pg_temp.datos('pone-l');
+  perform pg_temp.la_mueven('guarda-l', true);
+  assert pg_temp.lista() = 'guarda-l,pone-l,sube,sube-l', 'pasó a la mesa: ' || pg_temp.lista();
+  perform pg_temp.la_mueven('guarda-l', false);
+  perform pg_temp.soy('gil');
+  assert pg_temp.no_la_ve(pg_temp.requisitos('pone-l')) and pg_temp.lista() = '', 'la vecina, la colocada';
+  -- Su jefe la quita de la mesa sin haberla subido: se oculta otra vez.
+  perform pg_temp.soy('dani');
+  perform app.fn_mesa_liberar(pg_temp.prog('pone-l'), null, null, null, null);
+  assert pg_temp.cola() like '%pone-l%', 'regresa a su cola';
+  perform pg_temp.soy('lia');
+  assert pg_temp.lista() = 'sube,sube-l' and pg_temp.cola() not like '%pone-l%' and pg_temp.semana() = 'sube,sube-l'
+     and pg_temp.no_la_ve(pg_temp.requisitos('pone-l')) and pg_temp.no_la_ve(pg_temp.completa('pone-l'))
+     and pg_temp.no_la_ve(pg_temp.pon('pone-l', 2, 'vespertino')), 'la quitó de la mesa: ' || pg_temp.lista();
   -- Uri, de un servicio que no está en Argus, igual que antes: su pendiente es suya; lo de otro, no.
   perform pg_temp.soy('uri');
   execute format('select app.fn_mesa_requisitos(''pendiente'', %L, ''{"vpo": true, "vpa": true, "labs": true}'')', pg_temp.t('uro'));
@@ -231,13 +257,17 @@ begin
   perform pg_temp.soy('carla');
   assert pg_temp.no_la_ve(pg_temp.requisitos('sube-l')) and pg_temp.no_la_ve(pg_temp.adelanta('sube-l')), 'la vecina que modera';
 
-  -- El jefe la quita de la colegiada: deja de estar para Lía.
+  -- El jefe la quita de la colegiada: con lugar en la mesa sigue a la vista; sin él, deja de estar para Lía.
   perform pg_temp.soy('dani');
   execute pg_temp.sube('sube-l', false);
   perform pg_temp.soy('lia');
-  assert pg_temp.semana() = 'sube' and pg_temp.falla(pg_temp.dura('sube-l', 50)) ->> 'codigo' = '42501', 'la quitó: ' || pg_temp.semana();
+  assert pg_temp.semana() = 'sube,sube-l', 'con lugar: ' || pg_temp.semana();
   perform pg_temp.saca();
   assert pg_temp.fuera() = 'Paciente sube,sin nombre', pg_temp.fuera();
+  perform pg_temp.soy('dani');
+  perform app.fn_mesa_liberar(pg_temp.prog('sube-l'), null, null, null, null);
+  perform pg_temp.soy('lia');
+  assert pg_temp.cola() = 'piso-sube' and pg_temp.no_la_ve(pg_temp.requisitos('sube-l')), 'la quitó: ' || pg_temp.cola();
 end $$;
 reset role;
 
@@ -249,7 +279,7 @@ begin
      and app.mesa_es_suyo('{}', null, null) is false and app.mesa_subida(pg_temp.k('ub'), 'cirugia', pg_temp.t('sube')) is false
      and app.mesa_subida(pg_temp.k('ua'), 'cirugia', null) is false and app.mesa_subida(pg_temp.k('ua'), null, null) is false, 'vacío';
   assert not exists (select from pg_proc p where p.pronamespace = 'app'::regnamespace
-                       and p.proname in ('mesa_de_su_servicio', 'mesa_es_suyo', 'mesa_subida', 'mesa_la_toca', 'mesa_ve')
+                       and p.proname in ('mesa_de_su_servicio', 'mesa_es_suyo', 'mesa_subida', 'mesa_la_toca', 'mesa_ve', 'tablero_colegiado', 'panel_colegiada')
                        and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), 'permiso';
 end $$;
 rollback;

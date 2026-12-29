@@ -21,6 +21,10 @@
 -- Ninguna prueba depende de la hora del día: las fechas salen del lunes de la unidad y las fases se
 -- arman alrededor de now().
 begin;
+-- Desde la 1477 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
+create function pg_temp.tablero(p_desde date, p_hasta date) returns jsonb language sql security definer as
+  $$ select app.tablero_colegiado(p_desde, p_hasta) $$;
+create function pg_temp.panel(p uuid) returns jsonb language sql security definer as $$ select app.panel_colegiada(p) $$;
 \ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -331,7 +335,7 @@ begin
       ('cuenta', 'f7', true, false), ('como', 'dc', false, false), ('como', 'de', false, false))
       v (via, quien, moderador, listos) loop
     if r.via = 'cuenta' then perform pg_temp.cuenta(pg_temp.u(r.quien)); else perform pg_temp.como(pg_temp.u(r.quien)); end if;
-    t := app.tablero_colegiado(l, l + 6);
+    t := pg_temp.tablero(l, l + 6);
     assert (t ->> 'estrenado')::boolean, r.quien || ' ' || t::text;
     assert (t -> 'sesion' ->> 'moderador')::boolean = r.moderador, r.quien || ' ' || (t -> 'sesion')::text;
     assert (t -> 'sesion' ->> 'listos')::boolean = r.listos, r.quien || ' ' || (t -> 'sesion')::text;
@@ -344,22 +348,22 @@ begin
   end loop;
   -- El médico de la colegiada opera Urología; la asistente no opera nada.
   perform pg_temp.como(pg_temp.u('dc'));
-  assert (app.tablero_colegiado(l, l + 6) -> 'sesion' ->> 'servicio_hospital_id')::uuid = pg_temp.sh('a1', 'URO');
+  assert (pg_temp.tablero(l, l + 6) -> 'sesion' ->> 'servicio_hospital_id')::uuid = pg_temp.sh('a1', 'URO');
   perform pg_temp.como(pg_temp.u('de'));
-  assert app.tablero_colegiado(l, l + 6) -> 'sesion' -> 'servicio_hospital_id' = 'null'::jsonb;
+  assert pg_temp.tablero(l, l + 6) -> 'sesion' -> 'servicio_hospital_id' = 'null'::jsonb;
   -- No ven la colegiada: médico de base y residente del servicio, médico de base del inquilino,
   -- proveedor, sin sesión.
   for r in select * from (values ('d5'), ('d6'), ('d9'), ('db')) v (quien) loop
     perform pg_temp.como(pg_temp.u(r.quien));
-    assert pg_temp.error_de(format('select app.tablero_colegiado(%L, %L)', l, l + 6)) like '42501:%', r.quien;
-    assert pg_temp.error_de(format('select app.panel_colegiada(%L)', pg_temp.u('a8'))) like '42501:%', r.quien;
+    assert pg_temp.error_de(format('select pg_temp.tablero(%L, %L)', l, l + 6)) like '42501:%', r.quien;
+    assert pg_temp.error_de(format('select pg_temp.panel(%L)', pg_temp.u('a8'))) like '42501:%', r.quien;
     assert (select count(*) from public.colegiada_compromisos) = 0, r.quien;
   end loop;
   perform pg_temp.como(null);
-  assert pg_temp.error_de(format('select app.tablero_colegiado(%L, %L)', l, l + 6)) like '42501:%';
+  assert pg_temp.error_de(format('select pg_temp.tablero(%L, %L)', l, l + 6)) like '42501:%';
   -- Rango: a lo más 31 días.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de(format('select app.tablero_colegiado(%L, %L)', l, l + 40)) like '22023:%';
+  assert pg_temp.error_de(format('select pg_temp.tablero(%L, %L)', l, l + 40)) like '22023:%';
   -- La operación del formulario corto: el buscador de siempre (app.buscar_cie9) abre la CIE-9
   -- completa también al moderador sin servicio y a la gente de la colegiada; sin sesión, nada.
   -- La app además lee cat_cie9 directo (el tipo de cada código, para dejar solo cirugías): 1120.
@@ -451,7 +455,7 @@ begin
   assert (pg_temp.prog(pg_temp.k('pp1'))).ciclo_id = pg_temp.u('a8');
   -- El tablero lo trae puesto, con cama y días para el aviso del moderador; los demás, con sus datos.
   perform pg_temp.cuenta(pg_temp.u('f7'));
-  t := app.tablero_colegiado(l, l + 6);
+  t := pg_temp.tablero(l, l + 6);
   assert jsonb_array_length(t -> 'cirugias') = 5, (t -> 'cirugias')::text;
   c := (select x from jsonb_array_elements(t -> 'cirugias') x where (x ->> 'id')::uuid = pg_temp.k('pp1'));
   assert c ->> 'estado' = 'programada' and c -> 'hospitalizado' ? 'cama'
@@ -463,7 +467,7 @@ begin
   assert c ->> 'tramo' = 'disponible' and c -> 'material' ->> 'nombre' = 'Litotriptor', c::text;
   -- El médico de la colegiada mueve lo suyo en la carga; lo de otro servicio no.
   perform pg_temp.como(pg_temp.u('dc'));
-  t := app.tablero_colegiado(l, l + 6);
+  t := pg_temp.tablero(l, l + 6);
   assert ((select x from jsonb_array_elements(t -> 'cirugias') x where (x ->> 'id')::uuid = pg_temp.k('pu1')) ->> 'movible')::boolean;
   assert not ((select x from jsonb_array_elements(t -> 'cirugias') x where (x ->> 'id')::uuid = pg_temp.k('pg1')) ->> 'movible')::boolean;
   r := app.fn_mover_colegiada(pg_temp.k('pu2'), pg_temp.k('s3'), pg_temp.t('a1', l + 1, 600));
@@ -584,7 +588,7 @@ begin
 
   -- El panel: lo ven todos los de la colegiada (como consulta).
   perform pg_temp.como(pg_temp.u('de'));
-  e := app.panel_colegiada(pg_temp.u('a8'));
+  e := pg_temp.panel(pg_temp.u('a8'));
   assert e -> 'ciclo' ->> 'fase' = 'en_sesion' and e -> 'anterior' ->> 'id' = pg_temp.u('a7')::text, e::text;
   assert exists (select from jsonb_array_elements(e -> 'directorio') x
                   where (x ->> 'personal_id')::uuid = pg_temp.u('ce') and (x ->> 'presente')::boolean), (e -> 'directorio')::text;
@@ -661,7 +665,7 @@ begin
   assert (pg_temp.prog(pg_temp.k('pu2'))).inicio = pg_temp.t('a1', l + 4, 480)
      and (pg_temp.prog(pg_temp.k('pu2'))).estado = 'programada';
   -- El panel lo muestra con su lugar de antes y el propuesto.
-  c := (select x from jsonb_array_elements(app.panel_colegiada(pg_temp.u('a8')) -> 'solicitudes') x
+  c := (select x from jsonb_array_elements(pg_temp.panel(pg_temp.u('a8')) -> 'solicitudes') x
          where (x ->> 'id')::uuid = pg_temp.k('so1'));
   assert c ->> 'estado' = 'aprobada' and c -> 'propuesta' ->> 'fecha' = (l + 4)::text and (c -> 'propuesta' ->> 'inicio_min')::int = 480, c::text;
   -- Agregar en un hueco (formulario corto), aprobado: programada y «cambio posterior».
@@ -738,7 +742,7 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f2'));
   -- Su tablero: su sala y nada de A.
-  t := app.tablero_colegiado(lb, lb + 6);
+  t := pg_temp.tablero(lb, lb + 6);
   assert jsonb_array_length(t -> 'salas') = 1 and t -> 'salas' -> 0 ->> 'id' = pg_temp.k('sb')::text, t::text;
   assert jsonb_array_length(t -> 'cirugias') = 0 and t -> 'ciclos' -> 0 ->> 'id' = pg_temp.u('b8')::text, t::text;
   -- Sus lecturas directas: nada de A.
@@ -748,7 +752,7 @@ begin
   assert (select count(*) from public.colegiada_solicitudes_cambio) = 0;
   -- Cada función con ids de A: no existe.
   foreach f in array array[
-      format('select app.panel_colegiada(%L)', pg_temp.u('a8')),
+      format('select pg_temp.panel(%L)', pg_temp.u('a8')),
       format('select app.fn_mover_colegiada(%L, %L, %L, null, %L)', pg_temp.k('pu1'), pg_temp.k('sb'), pg_temp.t('a2', lb, 480), 'x'),
       format('select app.fn_intercambiar_colegiada(%L, %L, null, null, %L)', pg_temp.k('pu1'), pg_temp.k('pc1'), 'x'),
       format('select app.fn_recorrer_colegiada(%L, %L, %L, null, %L)', pg_temp.k('pu1'), pg_temp.k('s2'), pg_temp.t('a1', l, 480), 'x'),
@@ -847,12 +851,12 @@ begin
   assert not exists (select from jsonb_array_elements(t -> 'cirugias') x
                       where (x ->> 'id')::uuid <> pg_temp.k('pp2') and x -> 'labs_alterados' <> 'null'::jsonb);
   perform pg_temp.cuenta(pg_temp.u('f7'));
-  t := app.tablero_colegiado(l, l + 6);
+  t := pg_temp.tablero(l, l + 6);
   c := (select x from jsonb_array_elements(t -> 'cirugias') x where (x ->> 'id')::uuid = pg_temp.k('pp2'));
   assert c -> 'labs_alterados' = '["Corregir Hb 9.5, menor de 10"]'::jsonb and c -> 'hospitalizado' ? 'cama', c::text;
   -- La vecina: ni su tablero ni la colegiada de A traen nada de esto.
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  assert not exists (select from jsonb_array_elements(app.tablero_colegiado(pg_temp.lunes('a2') + 14, pg_temp.lunes('a2') + 20) -> 'cirugias') x
+  assert not exists (select from jsonb_array_elements(pg_temp.tablero(pg_temp.lunes('a2') + 14, pg_temp.lunes('a2') + 20) -> 'cirugias') x
                       where (x ->> 'id')::uuid = pg_temp.k('pp2') or x ->> 'paciente' like '%Piso Dos%');
   assert pg_temp.error_de(format('select app.fn_mover_colegiada(%L, %L, %L)', pg_temp.k('pp2'), pg_temp.k('sb'),
            pg_temp.t('a2', pg_temp.lunes('a2') + 18, 600))) like 'P0002:%';

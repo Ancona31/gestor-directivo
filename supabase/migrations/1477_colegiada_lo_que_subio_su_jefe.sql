@@ -1,10 +1,11 @@
--- 1575 · En la colegiada, quien no es de un servicio de Argus ve y toca lo que el jefe de ese servicio ya subió (pedido
+-- 1477 · En la colegiada, quien no es de un servicio de Argus ve y toca lo que el jefe de ese servicio ya subió (pedido
 -- 2026-12-29-125; docs/especificacion/quirofano-colegiada.md). Ángel, 29-dic: un médico de la colegiada ve y toca solo lo que su
--- jefe ya subió.
+-- jefe ya subió. La que tiene lugar en la mesa cuenta como subida mientras lo conserve; la de una sala propia, que se programa en
+-- «Mi servicio», no.
 --
 -- La regla queda en cuatro funciones y las de la mesa la preguntan:
 --  · app.mesa_de_su_servicio: la cirugía es del servicio de la sesión, también en Argus. Contesta siempre sí o no.
---  · app.mesa_subida: su jefe la subió. Las pendientes de la colegiada nacen a la vista.
+--  · app.mesa_subida: su jefe la subió o tiene lugar en la mesa. Las pendientes de la colegiada nacen a la vista.
 --  · app.mesa_la_toca: es suya, o es de su servicio del hospital y ya se subió.
 --  · app.mesa_ve: si se enseña con nombre a quien mira la mesa.
 -- Quien modera ve los requisitos, los cambia o adelanta en lo subido y en lo que ya tiene lugar en la mesa; para apartar y completar
@@ -30,6 +31,10 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                     and (d.ref_tipo, d.ref_id) in (
                       select r ->> 'tipo', (r ->> 'id')::uuid from app.mesa_ref_normal(p_unidad, p_ref_tipo, p_ref_id) r
                        where p_ref_id is not null))
+      or exists (select from public.programaciones_quirofano p
+                   join public.cirugias x on x.id = p.cirugia_id and x.servicio_id = p.servicio_id
+                  where p.unidad_id = p_unidad and p.liberada_en is null and (p.origen <> 'mi_servicio' or p.ciclo_id is not null)
+                    and case p_ref_tipo when 'cirugia' then x.id = p_ref_id when 'estancia' then x.estancia_id = p_ref_id end)
 $$;
 
 create function app.mesa_la_toca(c jsonb, p_sh uuid, p_servicio_argus uuid, p_ref_tipo text, p_ref_id uuid) returns boolean
@@ -125,8 +130,11 @@ begin
   ) v (f, antes, despues) loop
     def := pg_get_functiondef(x.f::regprocedure);
     if strpos(def, x.antes) = 0 then
-      raise exception '1575: % cambió: %', x.f, x.antes;
+      raise exception '1477: % cambió: %', x.f, x.antes;
     end if;
     execute replace(def, x.antes, x.despues);
   end loop;
 end $$;
+
+-- El tablero y el panel de antes ya no los usa ninguna pantalla: quedan sin permiso de llamada.
+revoke execute on function app.tablero_colegiado(date, date), app.panel_colegiada(uuid) from authenticated;

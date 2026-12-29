@@ -237,7 +237,7 @@ select pg_temp.guardar('cx7', pg_temp.externa('a', 7, null, null));
 insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id, servicio_hospital_id, subida_en, subida_por)
   select h.unidad_id, h.servicio_argus_id, 'cirugia', pg_temp.t('cx7'), h.id, now(), pg_temp.k('p-ana')
     from public.servicios_hospital h where h.unidad_id = pg_temp.k('ua') and h.servicio_argus_id = pg_temp.k('sa');
--- Quien modera pone los donadores de lo que ya se subió (1575).
+-- Quien modera pone los donadores de lo que ya se subió (1477).
 insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id, servicio_hospital_id, subida_en, subida_por)
   select h.unidad_id, h.servicio_argus_id, 'cirugia', pg_temp.t('cxb'), h.id, now(), pg_temp.k('p-carla')
     from public.servicios_hospital h where h.unidad_id = pg_temp.k('ub') and h.servicio_argus_id = pg_temp.k('sb')

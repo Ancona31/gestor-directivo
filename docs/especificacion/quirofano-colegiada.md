@@ -30,10 +30,13 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
 | **Asistentes** (enfermería, almacén, banco de sangre, otros no quirúrgicos) | Nombre y PIN | Ven el tablero y sus compromisos; no marcan nada |
 | Médicos de base y residentes del servicio | Nombre y PIN | Ven el modo colegiado; no cargan ni mueven |
 
-- Todos ven todo de cada cirugía (paciente, NSS, diagnóstico, operación, cirujano).
-- **Lo subido (Ángel, 29-dic-2026; 1575):** lo que el jefe de un servicio de Argus no ha subido solo lo ve y lo
-  toca su servicio. Quien modera ve los requisitos, los cambia o la adelanta cuando ya se subió o ya tiene lugar
-  en la mesa. Subir y quitar de la colegiada es del jefe.
+- **Quién ve de qué paciente es** (nombre, edad y NSS): su servicio y quien modera. Los demás ven la cirugía sin
+  esos datos.
+- **Lo subido (Ángel, 29-dic-2026; 1477):** un médico de la colegiada ve y toca lo que el jefe de su servicio ya
+  subió. Si el jefe la coloca directo en la mesa, cuenta como subida mientras conserve ese lugar; si la quita sin
+  haberla subido, se oculta otra vez. Lo programado en una sala propia, desde «Mi servicio», no cuenta. Quien
+  modera ve los requisitos, los cambia o la adelanta cuando ya se subió o ya tiene lugar en la mesa. Subir y
+  quitar de la colegiada es del jefe.
 - El **directorio de la colegiada** guarda a médicos de la colegiada y asistentes con nombre, cargo y
   servicio. Se dan de alta una vez; se pueden dar de baja. Lo administran el moderador y el jefe.
 - El catálogo de **servicios del hospital** (Cirugía general, Ginecología, Almacén…) se configura
