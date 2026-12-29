@@ -656,128 +656,110 @@ const fotosDe = (id: string) =>
     `select count(*) from public.adjuntos j join public.archivos a on a.id = j.archivo_id where j.pendiente_id = '${id}' and a.subido_en is not null`,
   );
 
-// Su tarjeta abierta crece con una foto. La de otra persona frena el toque que iba al de abajo; la propia, no.
-// La propia, también si tarda en subir (con mala red) más de lo que se espera después de guardada.
-for (const [aparato, viewport, quien, ms, tarda] of [
+// La tarjeta abierta de la 301 crece con una foto, sea de quien sea. Por un momento, un toque cuenta solo si ese punto
+// ya era del mismo pendiente.
+const MIA = "mi foto";
+const SUYA = "la de otra persona";
+const LAS_DOS = "mi foto y la de otra persona";
+const CANCELADA = "cancelo la mía y entra la de otra persona";
+for (const [aparato, viewport] of [
   ["computadora", COMPUTADORA],
   ["iPad", IPAD],
   ["teléfono", TELEFONO],
-].flatMap(([aparato, viewport]) =>
-  (
-    [
-      ["otra persona", 0],
-      ["otra persona", 160],
-      ["otra persona", 320],
-      ["otra persona", 480],
-      ["quien mira", 160],
-      ["quien mira", 160, 14_000],
-      ["otra persona, mientras la propia sube,", 160, 14_000],
-      ["quien mira, a la vez que otra persona cambia al de abajo,", 160, 3_000],
-    ] as const
-  ).map(
-    ([quien, ms, tarda = 0]) =>
-      [aparato as string, viewport as typeof COMPUTADORA, quien, ms, tarda] as const,
-  ),
-))
-  test(`Pendientes por tipo en ${aparato}: ${quien} le agrega una foto${tarda && quien === "quien mira" ? " que tarda" : ""} al abierto; el toque a los ${ms} ms ${quien === "quien mira" ? "sí" : "no"} cuenta en él`, async ({
-    browser,
-  }) => {
-    const e = await escenario("otro", "Avisar al familiar");
-    const porTipo = async (v: typeof COMPUTADORA) => {
-      const page = await aPendientes(browser, e, v);
-      await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
-      await page.waitForTimeout(800);
-      return page;
-    };
-    const page = await porTipo(viewport);
-    const visibles = page.locator("[data-vigente]:visible").filter({
-      has: page.locator("[data-circulo]:visible"),
-    });
-    const id = (await visibles.first().getAttribute("data-vigente"))!;
-    const junto = quien.startsWith("quien mira,");
-    const abajo = (await visibles.nth(1).getAttribute("data-vigente"))!;
-    const abre = (p: Page) =>
-      p.locator(`[data-vigente="${id}"]:visible [data-abrir-pendiente]`).click();
-    const dos = await porTipo(COMPUTADORA);
-    await abre(dos);
-    await abre(page);
-    await page.waitForTimeout(3_500);
-    await visibles.first().evaluate((uno, ms) => {
-      const w = window as unknown as { __cayo?: string };
-      const filas = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
-        (r) => r.offsetParent && r.querySelector("[data-circulo]"),
-      );
-      const alto = uno.getBoundingClientRect().height;
-      // El texto del segundo: ahí quedan los botones del que creció.
-      const c = filas[1].querySelector("[data-abrir-pendiente]")!.getBoundingClientRect();
-      const [clientX, clientY] = [c.x + 60, c.y + c.height / 2];
-      const mirar = () => {
-        if (uno.getBoundingClientRect().height < alto + 40)
-          return void requestAnimationFrame(mirar);
-        setTimeout(() => {
-          const t = document.elementFromPoint(clientX, clientY)!;
-          w.__cayo = uno.contains(t)
-            ? `el que creció: ${t.closest("button")?.textContent?.trim() ?? "nada"}`
-            : "otro";
-          t.dispatchEvent(
-            new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
-          );
-        }, ms);
+] as const)
+  for (const [caso, donde, ms, cuenta] of [
+    ...[MIA, SUYA, LAS_DOS, CANCELADA].flatMap((caso) =>
+      [160, 480].map((ms) => [caso, 1, ms, false] as const),
+    ),
+    // Donde estaba la 303 ahora queda la 302.
+    [MIA, 2, 160, false],
+    // Su texto no se movió.
+    [MIA, 0, 160, true],
+    [MIA, 1, 700, true],
+  ] as const)
+    test(`Pendientes por tipo en ${aparato}: ${caso} hace crecer la 301; el toque donde estaba la ${301 + donde} a los ${ms} ms ${cuenta ? "sí" : "no"} cuenta`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar");
+      const porTipo = async (v: typeof COMPUTADORA) => {
+        const page = await aPendientes(browser, e, v);
+        await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+        await page.waitForTimeout(800);
+        return page;
       };
-      requestAnimationFrame(mirar);
-    }, ms);
-    let subio = 0;
-    if (tarda) {
-      // Como cuando «1 foto» pasa un nombre largo a otra línea: el renglón también crece por arriba.
-      if (quien === "quien mira")
-        await page.addStyleTag({
-          content:
-            "[data-vigente]:has([data-cuantas-fotos]) [data-abrir-pendiente] { display: inline-block; margin-bottom: 18px }",
-        });
-      await page.route("**/storage/v1/object/upload/**", async (ruta) => {
-        await page.waitForTimeout(tarda);
-        subio += 1;
-        // Sin aviso en vivo: llega en la misma lectura que la propia.
-        if (junto)
-          psql(
-            `set session_replication_role = replica;
-             update public.pendientes set descripcion = 'Avisar a la familia', actualizado_en = now()
-              where id = '${abajo}'`,
-          );
-        await ruta.continue();
+      const page = await porTipo(viewport);
+      const visibles = page.locator("[data-vigente]:visible").filter({
+        has: page.locator("[data-circulo]:visible"),
       });
-    }
-    const primero = quien.startsWith("otra persona,");
-    if (primero) await agregarFoto(page, id);
-    await agregarFoto(quien.startsWith("quien mira") ? page : dos, id);
-    const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: string }).__cayo);
-    await expect
-      .poll(cayo, { ...EN_VIVO, timeout: EN_VIVO.timeout + tarda })
-      .toMatch(/^el que creció: (Completar|.*galería)/);
-    expect(subio).toBe(tarda && !primero ? 1 : 0);
-    expect(fotosDe(id)).toBe("1");
-    if (quien === "quien mira") {
-      await expect
-        .poll(
-          async () => estadoDe(id) === "resuelto" || (await page.getByRole("dialog").count()) > 0,
-        )
-        .toBe(true);
-      for (const p of [page, dos]) await p.context().close();
-      return;
-    }
-    if (junto)
-      await expect(page.locator(`[data-vigente="${abajo}"]:visible`)).toContainText(
-        "Avisar a la familia",
+      const id = (await visibles.first().getAttribute("data-vigente"))!;
+      const abre = (p: Page) =>
+        p.locator(`[data-vigente="${id}"]:visible [data-abrir-pendiente]`).click();
+      const abiertas = page.locator("[data-panel-pendiente]:visible");
+      const dos = caso === MIA ? null : await porTipo(COMPUTADORA);
+      if (dos) await abre(dos);
+      await abre(page);
+      await page.waitForTimeout(3_500);
+      await visibles.first().evaluate(
+        (uno, [donde, ms]) => {
+          const w = window as unknown as { __cayo?: number };
+          const filas = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
+            (r) => r.offsetParent && r.querySelector("[data-circulo]"),
+          );
+          const alto = uno.getBoundingClientRect().height;
+          const c = filas[donde].querySelector("[data-abrir-pendiente]")!.getBoundingClientRect();
+          const [clientX, clientY] = [c.x + 60, c.y + c.height / 2];
+          const mirar = () => {
+            if (uno.getBoundingClientRect().height < alto + 40)
+              return void requestAnimationFrame(mirar);
+            setTimeout(() => {
+              const t = document.elementFromPoint(clientX, clientY)!;
+              w.__cayo = filas.findIndex((r) => r.contains(t));
+              t.dispatchEvent(
+                new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+              );
+            }, ms);
+          };
+          requestAnimationFrame(mirar);
+        },
+        [donde, ms] as const,
       );
-    await page.waitForTimeout(1_200);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(e.pacientes.map((_, n) => e.estado(n))).toEqual(Array(3).fill("abierto"));
-    // Pasado el momento, a propósito sí la abre.
-    await page
-      .locator(`[data-vigente="${id}"]:visible [data-panel-pendiente] button`)
-      .filter({ hasText: "galería" })
-      .click();
-    await expect(page.getByRole("dialog").first()).toBeVisible();
-    if (primero) await expect.poll(() => fotosDe(id), EN_VIVO).toBe("2");
-    for (const p of [page, dos]) await p.context().close();
-  });
+      if (caso === CANCELADA) {
+        const elegir = page.waitForEvent("filechooser");
+        await page.locator(`[data-vigente="${id}"] [data-panel-pendiente] [data-foto]`).click();
+        await (
+          await elegir
+        ).setFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: await foto() });
+        const recorte = page.getByRole("dialog");
+        await recorte.getByRole("button", { name: "Cancelar" }).click();
+        await expect(recorte).toHaveCount(0);
+      }
+      await Promise.all([
+        ...(caso === MIA || caso === LAS_DOS ? [agregarFoto(page, id)] : []),
+        ...(dos ? [agregarFoto(dos, id)] : []),
+      ]);
+      const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: number }).__cayo);
+      // En el de arriba: los botones de la 301 donde estaba la 302, o la 302 donde estaba la 303.
+      await expect.poll(cayo, EN_VIVO).toBe(Math.max(0, donde - 1));
+      if (cuenta && !donde) await expect(abiertas).toHaveCount(0);
+      else if (cuenta)
+        await expect
+          .poll(
+            async () => estadoDe(id) === "resuelto" || (await page.getByRole("dialog").count()) > 0,
+          )
+          .toBe(true);
+      else {
+        await page.waitForTimeout(1_200);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(abiertas).toHaveCount(1);
+        await expect(visibles.first().locator("[data-panel-pendiente]")).toBeVisible();
+        expect(e.pacientes.map((_, n) => e.estado(n))).toEqual(Array(3).fill("abierto"));
+        // Pasado el momento, a propósito sí la abre.
+        await page
+          .locator(`[data-vigente="${id}"]:visible [data-panel-pendiente] button`)
+          .filter({ hasText: "galería" })
+          .click();
+        await expect(page.getByRole("dialog").first()).toBeVisible();
+      }
+      expect(fotosDe(id)).toBe(caso === LAS_DOS ? "2" : "1");
+      for (const p of [page, dos]) await p?.context().close();
+    });

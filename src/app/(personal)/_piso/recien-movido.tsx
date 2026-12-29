@@ -49,34 +49,24 @@ const dentro = ([x, y, ancho, alto]: Caja, [px, py]: readonly [number, number], 
 /** Con el teclado el clic no trae punto. */
 const sinPunto = (e: MouseEvent) => !e.detail && !e.clientX && !e.clientY;
 
-/** De quién es lo que cambió entre dos lecturas (`pendientera/esperados.ts`). */
-export interface DeQuien {
-  /** Solo confirma lo que se completó aquí: nada frena. */
-  soloConfirma: boolean;
-  /** Los pendientes a los que quien mira les agregó una foto aquí, si no cambió nada más. */
-  conMiFoto: ReadonlySet<string>;
-}
-
 /**
  * Con datos nuevos, por un momento no recibe toques el renglón que cambió de lugar (o acaba de aparecer), ni la
  * parte de otro que creció donde antes había uno distinto; lo que ya era suyo, sí. Lo que mueve la propia persona
  * (abrir una tarjeta, plegar, filtrar) no trae datos nuevos y no espera; tampoco el pendiente que regresa con su
  * «Deshacer», ni el que quedó donde no había ningún renglón: ahí no venía un toque para otro. `datos`: lo que se
- * leyó; cuenta cuando cambia, salvo que `deQuien` diga que solo confirma lo que se hizo aquí.
+ * leyó; cuenta cuando cambia, salvo que `soloConfirma`. Un renglón que crece
+ * con una foto cuenta igual sea de quien sea: el dedo iba a lo que estaba en ese punto.
  */
 export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
   datos: readonly unknown[],
   renglon: string,
-  deQuien?: (antes: readonly unknown[]) => DeQuien,
+  /** Entre lo que había y lo de ahora, solo se confirmó lo que se completó aquí. */
+  soloConfirma?: (antes: readonly unknown[]) => boolean,
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
-  const cambios = useRef<
-    { movidos: Set<Element>; suyo: Element | null; habia: Lugares; hasta: number }[]
-  >([]);
-  /** El último que tocó quien mira. */
-  const tocado = useRef<HTMLElement | null>(null);
+  const cambios = useRef<{ movidos: Set<Element>; habia: Lugares; hasta: number }[]>([]);
   // Lo que se abre o crece dentro de un renglón recorre a los demás sin que esto se vuelva a pintar.
   const crece = useRef<ResizeObserver | null>(null);
   useEffect(() => {
@@ -101,8 +91,7 @@ export function useRecienMovidos(
     for (const r of donde.keys()) if (!previo?.donde.has(r)) crece.current?.observe(r);
     antes.current = { datos, donde };
     if (!previo || previo.datos.every((d, i) => Object.is(d, datos[i]))) return;
-    const mio = deQuien?.(previo.datos);
-    if (mio?.soloConfirma) return;
+    if (soloConfirma?.(previo.datos)) return;
     const habia = previo.donde;
     const igual = (n: Element, desde: number, hasta: number) => {
       const [es, era] = [donde.get(n)!.slice(desde, hasta), habia.get(n)?.slice(desde, hasta)];
@@ -110,16 +99,11 @@ export function useRecienMovidos(
     };
     const renglones = [...donde.keys()];
     if (renglones.every((n) => igual(n, 0, 2) && igual(n, 2, 4))) return;
-    // El que la persona tiene abierto y creció con la foto que ella tomó (también si «1 foto» pasa su nombre a otra
-    // línea); con la de otra persona, frena.
-    const t = tocado.current;
-    const suyo = mio?.conMiFoto.has(t?.dataset.vigente ?? "") ? t : null;
     const ahora = performance.now();
     cambios.current = [
       ...cambios.current.filter((c) => ahora < c.hasta),
       {
         movidos: new Set(renglones.filter((n) => !igual(n, 0, 2))),
-        suyo,
         habia,
         hasta: ahora + DE_PASO_MS,
       },
@@ -131,12 +115,11 @@ export function useRecienMovidos(
       const vigentes = cambios.current.filter((c) => ahora < c.hasta);
       const r = (e.target as HTMLElement).closest<HTMLElement>(renglon);
       if (!r) return;
-      tocado.current = r.closest<HTMLElement>("[data-vigente]") ?? r;
       if (!vigentes.length || regreso(r.dataset.vigente)) return;
       const punto = puntoEn(e, r);
-      const deOtro = vigentes.some(({ movidos, suyo, habia }) => {
+      const deOtro = vigentes.some(({ movidos, habia }) => {
         const movido = movidos.has(r);
-        if (sinPunto(e) || (r === suyo && !movido)) return movido;
+        if (sinPunto(e)) return movido;
         return [...habia].some(
           ([n, caja]) =>
             dentro(caja, punto) &&

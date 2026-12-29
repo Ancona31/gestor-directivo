@@ -47,8 +47,6 @@ export function useSeAsienta<L>(
   datos: L,
   /** Lo leído de cada pendiente (`p:id`, y `f:id` sus fotos) y lo demás aparte. */
   partes: (datos: L) => Partes,
-  /** Cuándo se leyó, con el reloj de la base: para reconocer la foto propia. */
-  leidoEn?: (datos: L) => string | null | undefined,
 ): {
   enSuLugar: ReadonlySet<string>;
   /** Van en la raíz de la lista. */
@@ -208,22 +206,10 @@ export function useSeAsienta<L>(
   // Que la base confirme lo que se completó aquí (el renglón crece con quién y a qué hora) no es ajeno, una vez. Lo
   // que un «Deshacer» regresa a la lista sí recorre a los demás.
   const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li", ([previos]) => {
-    const mios = esperados.ver().lista.filter((e) => e.acto === "hecho" || e.acto === "foto");
-    const r = juzgar(
-      partes(previos as L),
-      partes(datos),
-      mios,
-      cuenta.current,
-      leidoEn?.(datos) ?? null,
-    );
+    const hechos = esperados.ver().lista.filter((e) => e.acto === "hecho");
+    const r = juzgar(partes(previos as L), partes(datos), hechos, cuenta.current);
     cuenta.current = r.cuenta;
-    const fotos = r.llegaron.flatMap((e) => (e.acto === "foto" ? [e.id] : []));
-    const hechos = r.llegaron.flatMap((e) => (e.acto === "hecho" ? [e.id] : []));
-    return {
-      // La foto que lo deja hecho es parte de lo mismo; la de uno abierto recorre a los de abajo.
-      soloConfirma: r.propio && !r.ajeno && fotos.every((id) => hechos.includes(id)),
-      conMiFoto: new Set(r.ajeno ? [] : fotos),
-    };
+    return r.propio && !r.ajeno;
   });
   const onClickCapture = useCallback(
     (e: MouseEvent) => {

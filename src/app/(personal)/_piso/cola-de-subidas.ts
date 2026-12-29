@@ -59,9 +59,7 @@ export interface Pasos {
     alAvanzar: (fraccion: number) => void,
     senal: AbortSignal,
   ) => Promise<void>;
-  confirmar: (
-    archivoId: string,
-  ) => Promise<{ ok: true; valor?: { subidoEn: string | null } } | Falla>;
+  confirmar: (archivoId: string) => Promise<{ ok: true } | Falla>;
   enLinea: () => boolean;
   /** Empieza o deja de haber algo que no está guardado. */
   alHaberPendientes: (hay: boolean) => void;
@@ -73,14 +71,13 @@ export interface NuevaSubida extends Pick<
 > {
   /** Lo deja listo (la compresión puede no haber terminado). Si falla, su mensaje se muestra. */
   preparar: () => Promise<LoQueSube>;
-  /** `subidoEn`: con el reloj de la base. */
-  alGuardar?: (archivoId: string, subidoEn: string | null) => void;
+  alGuardar?: (archivoId: string) => void;
 }
 
 /** Lo que solo sabe la cola. */
 interface Avance {
   preparar: () => Promise<LoQueSube>;
-  alGuardar?: (archivoId: string, subidoEn: string | null) => void;
+  alGuardar?: (archivoId: string) => void;
   listo?: LoQueSube;
   reserva?: { archivoId: string; urlFirmada: string; datos: string };
   subido: boolean;
@@ -167,7 +164,7 @@ export function crearColaDeSubidas(pasos: Pasos) {
       }
       const guardada: Subida = { ...ver(id)!, estado: "guardado", progreso: 1, motivo: null };
       cambiar(id, guardada);
-      a.alGuardar?.(a.reserva.archivoId, c.valor?.subidoEn ?? null);
+      a.alGuardar?.(a.reserva.archivoId);
       for (const f of alGuardarse) f(guardada);
     } catch (e) {
       const http = (e instanceof Error && /\b\d{3}\b/.exec(e.message)?.[0]) || null;

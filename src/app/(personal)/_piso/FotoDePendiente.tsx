@@ -168,8 +168,8 @@ export function abrirFoto(origen: OrigenFoto, alElegir: (f: File) => void) {
 export const FotoDePendiente = forwardRef<
   ControlFotoPendiente,
   {
-    /** Guardada, con su archivo (para deshacerla) y cuándo, con el reloj de la base. */
-    alGuardar: (o: ObjetivoFoto, archivoId: string | null, subidoEn: string | null) => void;
+    /** Guardada, con su archivo (para deshacerla). */
+    alGuardar: (o: ObjetivoFoto, archivoId: string | null) => void;
     alGuardando: (o: ObjetivoFoto) => void;
   }
 >(function FotoDePendiente({ alGuardar, alGuardando }, ref) {
@@ -201,8 +201,8 @@ export const FotoDePendiente = forwardRef<
   if (!captura) return null;
   const { objetivo, fotos } = captura;
   const foto = fotos[0];
-  const terminar = (ok: boolean, archivoId: string | null = null, subidoEn?: string | null) => {
-    if (ok) alGuardar(objetivo, archivoId, subidoEn ?? null);
+  const terminar = (ok: boolean, archivoId: string | null = null) => {
+    if (ok) alGuardar(objetivo, archivoId);
     setCaptura(null);
     setProblema(false);
   };
@@ -216,7 +216,7 @@ export const FotoDePendiente = forwardRef<
         alCerrar={() => terminar(false)}
         estanciaId={objetivo.estanciaId}
         nombrePaciente={objetivo.paciente ?? ""}
-        alSubir={(archivoId, subidoEn) => alGuardar(objetivo, archivoId, subidoEn)}
+        alSubir={(archivoId) => alGuardar(objetivo, archivoId)}
         archivoInicial={foto}
         pendiente={{ id: objetivo.pendienteId, tipo }}
         titulo={objetivo.nombre ?? ETIQUETA_PENDIENTE[tipo]}
@@ -249,7 +249,7 @@ function GuardarFoto({
   problema: boolean;
   alProblema: (v: boolean) => void;
   alGuardando: (o: ObjetivoFoto) => void;
-  alTerminar: (ok: boolean, archivoId?: string | null, subidoEn?: string | null) => void;
+  alTerminar: (ok: boolean, archivoId?: string | null) => void;
 }) {
   const subida = useFotoComoPdf(objetivo.estanciaId);
   const varias = fotos.length > 1;
@@ -264,7 +264,7 @@ function GuardarFoto({
       recortadas,
       recortadas ? { titulo, pendienteId: objetivo.pendienteId } : undefined,
     );
-    if (ok) alTerminar(true, subida.archivoGuardado(), subida.guardadoEn());
+    if (ok) alTerminar(true, subida.archivoGuardado());
     else alProblema(true);
   }
 

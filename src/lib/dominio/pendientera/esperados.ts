@@ -17,8 +17,6 @@ export const CERRADO = "cerrado ";
 
 export type Acto =
   | { acto: "hecho" | "pedido" | "vuelve" | "voy_yo" | "no_se_pudo"; id: string }
-  /** `desde`: cuándo la guardó la base. Lo leído después ya la trae; lo leído antes solo puede traer la de otro. */
-  | { acto: "foto"; id: string; desde: string | null }
   | { acto: "mas_tarde"; ids: readonly string[] }
   /** `llevaba`: lo que se suelta al empezar otra cosa. */
   | { acto: "empezar"; ids: readonly string[]; llevaba: readonly string[] };
@@ -76,10 +74,6 @@ function loAplaza(c: Cambio): boolean {
   return hay.length === habia.length + 1 && nuevas.length === 1 && nuevas[0].startsWith(`${YO} `);
 }
 
-/** Si la trae y solo hay una más, es esa: con la de otra persona serían dos. Sin las dos horas, no se sabe. */
-const yaLaTrae = (desde: string | null, leidoEn: string | null) =>
-  desde !== null && leidoEn !== null && Date.parse(leidoEn) > Date.parse(desde);
-
 /** El id con que regresó: lo mismo que decía, en uno que no estaba. */
 function regresoComo(id: string, antes: Partes, ahora: Partes, idas: Partes): string | null {
   const era = antes[`p:${id}`] ?? idas[`p:${id}`];
@@ -93,10 +87,12 @@ function produce(e: Acto, c: Cambio, antes: Partes, ahora: Partes, idas: Partes)
   switch (e.acto) {
     case "hecho": {
       if (id !== e.id) return false;
-      // Se fue o quedó cerrado, y con él lo suyo.
+      // Se fue o quedó cerrado, y con él lo suyo; la foto que lo contesta también.
       const queda = ahora[`p:${id}`];
       if (queda !== undefined && !queda.startsWith(CERRADO)) return false;
-      return clase === "p" ? !c.antes?.startsWith(CERRADO) && !!c.antes : c.ahora === undefined;
+      return clase === "p"
+        ? !c.antes?.startsWith(CERRADO) && !!c.antes
+        : clase === "f" || c.ahora === undefined;
     }
     case "pedido":
       return id === e.id && ((clase === "s" && c.antes === undefined && !!c.ahora) || loSuelta(c));
@@ -110,8 +106,6 @@ function produce(e: Acto, c: Cambio, antes: Partes, ahora: Partes, idas: Partes)
         c.ahora === (antes[`${clase}:${e.id}`] ?? idas[`${clase}:${e.id}`])
       );
     }
-    case "foto":
-      return id === e.id && clase === "f" && Number(c.ahora) === Number(c.antes) + 1;
     case "voy_yo":
       return id === e.id && loToma(c);
     case "no_se_pudo":
@@ -136,12 +130,8 @@ export function juzgar(
   ahora: Partes,
   esperados: readonly Esperado[],
   { gastados, idas }: Cuenta,
-  /** Cuándo se leyó `ahora`, con el reloj de la base. */
-  leidoEn: string | null = null,
-): { ajeno: boolean; propio: boolean; llegaron: readonly Esperado[]; cuenta: Cuenta } {
-  const vivos = esperados.filter(
-    (e) => !gastados.has(e.n) && (e.acto !== "foto" || yaLaTrae(e.desde, leidoEn)),
-  );
+): { ajeno: boolean; propio: boolean; cuenta: Cuenta } {
+  const vivos = esperados.filter((e) => !gastados.has(e.n));
   const llegaron = new Set(gastados);
   const nuevas: Record<string, string> = { ...idas };
   let ajeno = false;
@@ -162,7 +152,6 @@ export function juzgar(
   return {
     ajeno,
     propio: llegaron.size > gastados.size,
-    llegaron: vivos.filter((e) => llegaron.has(e.n)),
     cuenta: { gastados: llegaron, idas: nuevas },
   };
 }

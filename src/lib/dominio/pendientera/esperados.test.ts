@@ -112,39 +112,15 @@ describe("cada acto propio justifica un cambio", () => {
     expect(leer(pedido, llevo, impresa, { ...base, "s:1": "12:00" })).toEqual(["mío", "!"]);
     expect(leer(pedido, base, { ...base, "s:2": "11:00" })).toEqual(["!"]);
   });
-  it("la foto propia se reconoce por cuándo se guardó; la de otra persona en el mismo pendiente frena", () => {
-    const foto = con({ acto: "foto", id: "1", desde: "2026-12-29T10:00:05.5+00:00" });
-    const con1 = (f: string) => ({ ...base, "f:1": f, "f:2": "0" });
-    // Cada lectura: a qué segundo se hizo y cuántas fotos traía.
-    const llegan = (esperados: Esperado[][], ...l: [seg: string, partes: Partes][]) => {
-      let cuenta = CUENTA_NUEVA;
-      return l.slice(1).map(([seg, ahora], i) => {
-        const r = juzgar(
-          l[i][1],
-          ahora,
-          esperados[Math.min(i, esperados.length - 1)],
-          cuenta,
-          `2026-12-29T10:00:${seg}+00:00`,
-        );
-        cuenta = r.cuenta;
-        return `${r.propio ? "mío" : ""}${r.ajeno ? "!" : ""}`;
-      });
-    };
-    const antes: [string, Partes] = ["01", con1("0")];
-    expect(llegan([foto], antes, ["06", con1("1")], ["07", con1("2")])).toEqual(["mío", "!"]);
-    // La propia aún se guarda y llega primero la ajena: frena; la propia después, no.
-    expect(llegan([[], foto], antes, ["03", con1("1")], ["06", con1("2")])).toEqual(["!", "mío"]);
-    // Lo leído antes de guardarse la propia, aunque llegue después de que contestó.
-    expect(llegan([foto], antes, ["05.2", con1("1")], ["06", con1("2")])).toEqual(["!", "mío"]);
-    // Las dos juntas.
-    expect(llegan([foto], antes, ["06", con1("2")])).toEqual(["!"]);
-    // Sin las horas no se sabe cuál es.
-    expect(leer(foto, con1("0"), con1("1"))).toEqual(["!"]);
-    expect(llegan([con({ acto: "foto", id: "1", desde: null })], antes, ["06", con1("1")])).toEqual(
-      ["!"],
-    );
-    expect(llegan([foto], antes, ["06", { ...con1("0"), "f:2": "1" }])).toEqual(["!"]);
-    expect(llegan([foto], antes, ["06", { ...con1("1"), "p:2": "305 Dos" }])).toEqual(["mío!"]);
+  it("la foto no la reconoce ningún acto; la que lo deja hecho es parte de lo mismo", () => {
+    const con1 = (f: string, p = "301 Uno") => ({ ...base, "p:1": p, "f:1": f, "f:2": "0" });
+    const hecho = con({ acto: "hecho", id: "1" });
+    expect(leer([], con1("0"), con1("1"))).toEqual(["!"]);
+    expect(leer(hecho, con1("0"), con1("1"))).toEqual(["!"]);
+    expect(leer(hecho, con1("0"), con1("2", `${CERRADO}301 Uno`))).toEqual(["mío"]);
+    expect(leer(hecho, con1("0"), { ...con1("1", `${CERRADO}301 Uno`), "f:2": "1" })).toEqual([
+      "mío!",
+    ]);
   });
   it("«Deshacer»: regresa con otro id y lo mismo que tenía; otro igual después, ajeno", () => {
     const actos = con({ acto: "hecho", id: "1" }, { acto: "vuelve", id: "1" });

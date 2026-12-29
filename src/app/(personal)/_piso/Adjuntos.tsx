@@ -258,7 +258,7 @@ function useSubida({
   estanciaId: string;
   paciente: string;
   dePendiente?: boolean;
-  alSubir: (archivoId?: string, subidoEn?: string | null) => void;
+  alSubir: (archivoId?: string) => void;
 }) {
   const piso = usePiso();
   // La lista del paciente se vuelve a leer con lo guardado desde aquí o desde una hoja ya cerrada. La
@@ -450,8 +450,8 @@ export function SubirEstudio({
   alCerrar: () => void;
   estanciaId: string;
   nombrePaciente: string;
-  /** Con su archivo y cuándo quedó guardada, si es la foto de un pendiente. */
-  alSubir: (archivoId: string | null, subidoEn: string | null) => void;
+  /** Con su archivo, si es la foto de un pendiente. */
+  alSubir: (archivoId: string | null) => void;
   archivoInicial?: File | null;
   pendiente?: { id: string; tipo: TipoPendiente } | null;
   /** El nombre del pendiente, si es su foto. */
@@ -481,7 +481,7 @@ export function SubirEstudio({
     estanciaId,
     paciente: nombrePaciente,
     dePendiente: Boolean(pendiente),
-    alSubir: (archivoId, subidoEn) => alSubir(archivoId ?? null, subidoEn ?? null),
+    alSubir: (archivoId) => alSubir(archivoId ?? null),
   });
   const foto = envio.yaTermino ? null : tomada;
 
