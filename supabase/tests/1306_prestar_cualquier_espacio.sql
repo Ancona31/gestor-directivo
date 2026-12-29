@@ -258,7 +258,7 @@ grant execute on all functions in schema pg_temp to public;
 -- ── 0. Una sola firma; permisos ─────────────────────────────────────────────────────────────────
 do $$
 declare
-  f text := 'app.fn_ms_prestar(uuid, date, public.turno_quirurgico, boolean, uuid, integer)';
+  f text := 'app.fn_ms_prestar(uuid, date, public.turno_quirurgico, boolean, uuid, integer, jsonb)';
 begin
   assert (select count(*) from pg_proc where pronamespace = 'app'::regnamespace and proname = 'fn_ms_prestar') = 1;
   assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE')

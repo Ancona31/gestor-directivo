@@ -4,6 +4,7 @@
 --   B (a2): Ortopedia B (b2), la vecina, con su sala SB y su jefe e2.
 -- Ninguna prueba depende de la hora del día: las fechas salen del lunes de la unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

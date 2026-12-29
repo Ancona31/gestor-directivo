@@ -7,6 +7,7 @@
 --     (Vecina, equipo de).
 -- Empresas, contratos y números inventados. Fechas relativas a hoy de cada unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

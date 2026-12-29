@@ -13,6 +13,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
+import { porDentro } from "./apoyo/por-dentro";
 
 /**
  * Mesa de la colegiada · P3 (mesa-decisiones.md §9–§11; maqueta v6 y v10): compromisos, junta pasada
@@ -130,7 +131,7 @@ async function sembrar(): Promise<Escenario> {
     const { data: inicio } = await jefe
       .schema("app")
       .rpc("instante_quirofano", { p_fecha: d, p_minuto: minuto });
-    const { error } = await jefe.schema("app").rpc("fn_cargar_colegiada", {
+    porDentro(j.correo, "fn_cargar_colegiada", {
       p_cirugia: {
         servicio_hospital_id: sh(abrev),
         paciente,
@@ -148,7 +149,6 @@ async function sembrar(): Promise<Escenario> {
       p_inicio: String(inicio),
       p_clave: randomUUID(),
     });
-    expect(error).toBeNull();
   }
   // Lo que quedó fuera de la junta pasada: una pendiente de Urología en la cola desde antes.
   psql(`insert into public.colegiada_pendientes (unidad_id, servicio_id, servicio_hospital_id, anotada_por,
