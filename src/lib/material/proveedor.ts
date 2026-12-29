@@ -131,7 +131,7 @@ function opcionesDe(v: unknown): OpcionDelProveedor[] {
         nombre: texto(r.nombre),
         claves: claves.map((k) => ({
           id: texto(k.id),
-          clave: texto(k.clave),
+          clave: texto(k.clave) + texto(r.terminacion),
           estado: estadoDeClave(k.estado),
         })),
         cantidad: numeroONulo(r.cantidad),
@@ -194,7 +194,7 @@ export function concentradoDe(v: unknown): RenglonConcentrado[] {
     id: String(i),
     tipo: f.tipo === "juego" ? "juego" : "pieza",
     nombre: texto(f.nombre),
-    claves: lista(f.claves),
+    claves: lista(f.claves).map((k) => k + texto(f.terminacion)),
     complementos: lista(f.complementos),
     cantidad: numeroONulo(f.cantidad) ?? 0,
     sinNumero: numeroONulo(f.sin_numero) ?? 0,

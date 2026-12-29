@@ -6,6 +6,7 @@ import { fechaLarga, formatoPesos, plural } from "@/lib/material/contratos";
 import {
   conteos,
   corta,
+  claveDelCotejo,
   DECISIONES_DE,
   ETIQUETA_DECISION,
   ETIQUETA_TIPO,
@@ -16,6 +17,7 @@ import {
   vecesPrecio,
   type Decision,
   type ElementoCotejo,
+  terminacionesDelDueno,
   type TipoCotejo,
   type TipoDecision,
 } from "@/lib/material/cotejo";
@@ -226,7 +228,7 @@ function FueraJuntas({
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <b className="text-subencabezado text-texto tabular-nums [overflow-wrap:anywhere]">
-                  {e.clave ?? (e.claveExcel || "Sin clave")}
+                  {claveDelCotejo(e) || "Sin clave"}
                 </b>
                 <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
                   {corta(e.descripcion || "Sin descripción", 90)} · renglón {e.fila}
@@ -272,7 +274,7 @@ function Cuadran({ lista }: { lista: ElementoCotejo[] }) {
                       {tituloDe(e)}
                     </span>
                     <span className="text-pie text-texto-secundario [overflow-wrap:anywhere]">
-                      <span className="tabular-nums">{e.clave}</span> · {e.grupo}
+                      <span className="tabular-nums">{claveDelCotejo(e)}</span> · {e.grupo}
                     </span>
                   </span>
                   <span className="shrink-0 text-subencabezado text-texto tabular-nums">
@@ -374,8 +376,9 @@ function TarjetaDiferencia({
     sub = `${e.grupo} · contrato ${e.dueno.anio} · ${plural(e.filas ?? 0, "renglón", "renglones")}`;
     cuerpo = (
       <p className="text-subencabezado text-texto-secundario">
-        Un grupo, y cada una de sus claves, solo puede estar con un proveedor a la vez. Si lo pasas,
-        surte efecto desde el {fechaLarga(e.dueno.desdeCambio)}, inicio de este contrato.
+        Un grupo, y cada una de sus claves con todas sus terminaciones, solo puede estar con un
+        proveedor a la vez. Si lo pasas, {e.dueno.empresa} deja de traerlo completo; surte efecto
+        desde el {fechaLarga(e.dueno.desdeCambio)}, inicio de este contrato.
       </p>
     );
   } else if (e.tipo === "clave" && e.dueno) {
@@ -384,8 +387,9 @@ function TarjetaDiferencia({
     cuerpo = (
       <p className="text-subencabezado text-texto-secundario [overflow-wrap:anywhere]">
         <span className="font-semibold text-texto tabular-nums">{e.clave}</span> ·{" "}
-        {e.catalogo?.nombreCorto}. En {e.dueno.empresa} está en «{e.dueno.grupo}». Si la pasas,
-        surte efecto desde el {fechaLarga(e.dueno.desdeCambio)}, inicio de este contrato.
+        {e.catalogo?.nombreCorto}. En {e.dueno.empresa} está en «{e.dueno.grupo}».{" "}
+        {terminacionesDelDueno(e.dueno)}Si la pasas, surte efecto desde el{" "}
+        {fechaLarga(e.dueno.desdeCambio)}, inicio de este contrato.
       </p>
     );
   } else if (e.tipo === "repetida") {
@@ -393,7 +397,7 @@ function TarjetaDiferencia({
     sub = `Renglón ${e.fila} · ${e.grupo}`;
     cuerpo = (
       <p className="text-subencabezado text-texto-secundario [overflow-wrap:anywhere]">
-        <span className="font-semibold text-texto tabular-nums">{e.clave}</span> ·{" "}
+        <span className="font-semibold text-texto tabular-nums">{claveDelCotejo(e)}</span> ·{" "}
         {e.catalogo?.nombreCorto}. En el renglón {e.filas} viene a{" "}
         <b className="text-texto">
           {e.referencia?.precio !== null && e.referencia?.precio !== undefined

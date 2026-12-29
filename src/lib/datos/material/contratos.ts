@@ -2,6 +2,7 @@ import { empresaElegida, empresasParaAcceso, type EmpresaProveedora } from "@/li
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { cambioProveedorDe, type CambioProveedor } from "@/lib/material/cambios";
 import { formatearClave, limpiarTexto } from "@/lib/material/claves";
+import { terminacionEscrita } from "@/lib/material/terminaciones";
 import {
   CLAVES_GRUPO_MAX,
   contratoParaGuardar,
@@ -233,7 +234,11 @@ function gruposValidos(v: unknown): GrupoParaContrato[] | null {
     const nombre = limpiarTexto(textoDe(x.nombre));
     if (nombre.length < 2 || nombre.length > NOMBRE_GRUPO_MAX) return null;
     if (!Array.isArray(x.claves) || x.claves.length > CLAVES_GRUPO_MAX) return null;
-    const claves = x.claves.map((c) => formatearClave(c));
+    const claves = x.claves.map((c) => {
+      const t = typeof c === "string" ? terminacionEscrita(c) : "";
+      const clave = formatearClave(t ? (c as string).trim().slice(0, 12) : c);
+      return clave && clave + t;
+    });
     if (claves.some((c) => c === null)) return null;
     salida.push({ nombre, claves: claves as string[], pasar: x.pasar === true });
   }

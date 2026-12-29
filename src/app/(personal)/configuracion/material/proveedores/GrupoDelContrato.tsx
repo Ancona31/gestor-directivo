@@ -25,6 +25,7 @@ import {
 } from "@/lib/material/contratos";
 import { apartarChoque, esViejo, type ConChoque } from "@/lib/material/guardado";
 import { loQueSeManda } from "@/lib/material/repetir";
+import { claveCompleta } from "@/lib/material/terminaciones";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { BarraInferior, BuscadorDePiezas, CampoBusqueda } from "../sistemas/piezas";
@@ -88,7 +89,7 @@ export function GrupoDelContrato({
   const [quitando, setQuitando] = useState(false);
   const [choqueAlQuitar, setChoqueAlQuitar] = useState<Choque | null>(null);
   const deQuitar = useVisto(quitando ? id : null, {
-    claves: (g?.claves ?? []).map((k) => k.clave),
+    claves: (g?.claves ?? []).map(claveCompleta),
   });
   const [agregando, setAgregando] = useState(false);
   const [texto, setTexto] = useState("");
@@ -226,7 +227,7 @@ export function GrupoDelContrato({
   }
   function dejarElGrupo() {
     setChoqueAlQuitar(null);
-    deQuitar.guardado({ claves: grupo.claves.map((k) => k.clave) });
+    deQuitar.guardado({ claves: grupo.claves.map(claveCompleta) });
     releer();
   }
   // Quitarlo se repitió por mala señal y ya estaba otra vez en el contrato (1382).
@@ -241,7 +242,7 @@ export function GrupoDelContrato({
     setQuitarK(null);
     setCambiosHechos([]);
     dosValores.poner(
-      { id: k.id, nombre: `${k.nombreCorto} · ${k.clave}` },
+      { id: k.id, nombre: `${k.nombreCorto} · ${claveCompleta(k)}` },
       !quitar,
       (g) =>
         quitarClave(k.id, grupo.id, quitar, grupo.contratoVersion, g).catch(
@@ -394,7 +395,7 @@ export function GrupoDelContrato({
       <HojaAcciones
         abierto={opciones !== null}
         alCerrar={() => setOpciones(null)}
-        titulo={opciones ? `${opciones.nombreCorto} · ${opciones.clave}` : undefined}
+        titulo={opciones ? `${opciones.nombreCorto} · ${claveCompleta(opciones)}` : undefined}
         acciones={
           opciones
             ? [
@@ -479,7 +480,7 @@ export function GrupoDelContrato({
         <div className="flex flex-col gap-3">
           {mover ? (
             <p className="text-subencabezado text-texto-secundario">
-              <b className="text-texto">{mover.k.nombreCorto}</b> · {mover.k.clave}
+              <b className="text-texto">{mover.k.nombreCorto}</b> · {claveCompleta(mover.k)}
             </p>
           ) : null}
           <Grupo>
@@ -519,7 +520,7 @@ export function GrupoDelContrato({
           textoDejar: "Dejarla donde está",
           textoPoner: "Moverla al mío",
         }}
-        descripcion={mover ? `${mover.k.nombreCorto} · ${mover.k.clave}` : undefined}
+        descripcion={mover ? `${mover.k.nombreCorto} · ${claveCompleta(mover.k)}` : undefined}
         guardando={ocupado}
         // No hay nada escrito que conservar. El grupo no se relee: volver a moverla choca otra vez.
         alCerrar={() => {
@@ -541,7 +542,7 @@ export function GrupoDelContrato({
         choque={choqueAlQuitar}
         escribir={(_, v) =>
           (Array.isArray(v) ? v : [])
-            .map((c) => grupo.claves.find((k) => k.clave === c)?.nombreCorto ?? String(c))
+            .map((c) => grupo.claves.find((k) => claveCompleta(k) === c)?.nombreCorto ?? String(c))
             .join(", ")
         }
         textos={{
@@ -650,7 +651,7 @@ function FilaPrecio({
           {k.nombreCorto}
         </span>
         <span className="text-pie text-texto-secundario tabular-nums">
-          {k.clave}
+          {claveCompleta(k)}
           {k.excluida ? <span className="text-rojo-texto"> · excluida</span> : null}
           {k.pasaEn && k.quitada ? (
             <span className="text-naranja-texto"> · quitada desde el {fechaCorta(k.pasaEn)}</span>
@@ -713,7 +714,7 @@ function FilaPrecio({
         choque={choque}
         mio={{ precio: precioDe(texto) }}
         visto={{ ...visto }}
-        descripcion={`${k.nombreCorto} · ${k.clave}`}
+        descripcion={`${k.nombreCorto} · ${claveCompleta(k)}`}
         guardando={ocupado}
         alCerrar={() => {
           setChoque(null);

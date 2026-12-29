@@ -226,6 +226,8 @@ function Encabezado() {
 function Renglon({ n, r }: { n: number; r: RenglonPedido }) {
   const juego = r.tipo === "juego";
   const claves = juego ? r.claves.map((c) => c.clave) : r.clave ? [r.clave] : [];
+  // La terminación, en su propio renglón: junta no cabe en la columna.
+  if (r.terminacion) claves.push(r.terminacion);
   const cuerpo = { fontSize: 8.6, fontWeight: PESO.medio, lineHeight: 1.2 } as const;
   return (
     <View

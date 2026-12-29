@@ -8,6 +8,7 @@
 import type { Choque, DatoCambiado } from "@/lib/dominio/guardado";
 import { formatoPesos, plural } from "./contratos";
 import type { ChoqueEscrito } from "./pedido";
+import { terminacionEscrita } from "./terminaciones";
 
 export type TipoCotejo = "cuadra" | "otra" | "noesta" | "precio" | "grupo" | "clave" | "repetida";
 export type TipoDecision = "homologar" | "otra_clave" | "excepcion" | "fuera" | "pasar" | "dejar";
@@ -17,6 +18,10 @@ export interface Decision {
   clave?: string;
   nota?: string;
 }
+
+/** La clave con la terminación que trae el Excel. */
+export const claveDelCotejo = (e: Pick<ElementoCotejo, "clave" | "claveExcel">): string =>
+  e.clave ? e.clave + terminacionEscrita(e.claveExcel) : e.claveExcel;
 
 export interface ElementoCotejo {
   id: string;
@@ -53,6 +58,9 @@ export interface ElementoCotejo {
     anio: number;
     desdeCambio: string;
     grupo: string | null;
+    /** De una clave: las terminaciones que hoy trae y las que trae este Excel (vacía: la clave sola). */
+    terminaciones?: string[];
+    trae?: string[];
   } | null;
   filas: number | null;
   decision: Decision | null;
@@ -195,6 +203,24 @@ function decisionDe(v: unknown): Decision | null {
   return d;
 }
 
+/** Qué terminaciones deja de traer el otro proveedor si se pasa la clave: van todas juntas. Vacío si no lleva ninguna. */
+export function terminacionesDelDueno(d: NonNullable<ElementoCotejo["dueno"]>): string {
+  const suyas = d.terminaciones ?? [];
+  const trae = d.trae ?? [];
+  if (![...suyas, ...trae].some(Boolean)) return "";
+  const lista = (l: string[]) =>
+    l
+      .map((t) => t || "la clave sin terminación")
+      .join(", ")
+      .replace(/, ([^,]*)$/, " y $1");
+  const pierde = suyas.filter((t) => !trae.includes(t));
+  return (
+    `${d.empresa} trae ${lista(suyas)}; este Excel, ${lista(trae)}. ` +
+    "Todas las terminaciones de una clave van con un solo proveedor: si la pasas, " +
+    `${d.empresa} deja de traerla${pierde.length ? ` y nadie traerá ${lista(pierde)}` : ""}. `
+  );
+}
+
 export function elementoDe(f: Record<string, unknown>): ElementoCotejo {
   const cat = objeto(f.catalogo);
   const sug = objeto(f.sugerencia);
@@ -244,6 +270,10 @@ export function elementoDe(f: Record<string, unknown>): ElementoCotejo {
           anio: numeroONulo(due.anio) ?? 0,
           desdeCambio: texto(due.desde_cambio),
           grupo: textoONulo(due.grupo),
+          ...(Array.isArray(due.terminaciones)
+            ? { terminaciones: due.terminaciones.map(texto) }
+            : {}),
+          ...(Array.isArray(due.trae) ? { trae: due.trae.map(texto) } : {}),
         }
       : null,
     filas: numeroONulo(f.filas),
@@ -514,10 +544,14 @@ export function choqueDePrecios(
   choque: Choque,
 ): ChoqueEscrito {
   const datos = choque.tipo === "egresado" ? [] : choque.datos;
-  const del = (clave: string) =>
-    elementos.find((e) => (e.claveFinal ?? e.clave) === clave && !e.fuera && e.tipo !== "repetida");
+  const del = (clave: string) => {
+    const suyos = elementos.filter(
+      (e) => (e.claveFinal ?? e.clave) === clave.slice(0, 12) && !e.fuera && e.tipo !== "repetida",
+    );
+    return suyos.find((e) => terminacionEscrita(e.claveExcel) === clave.slice(12)) ?? suyos[0];
+  };
   const linea = (clave: string, precio: unknown) =>
-    `${del(clave)?.catalogo?.nombreCorto ?? clave}: ${typeof precio === "number" ? formatoPesos(precio) : "sin precio"}`;
+    `${[del(clave)?.catalogo?.nombreCorto ?? clave.slice(0, 12), clave.slice(12)].filter(Boolean).join(" ")}: ${typeof precio === "number" ? formatoPesos(precio) : "sin precio"}`;
   const lista = (l: string[]) =>
     [
       ...l.slice(0, PRECIOS_A_LA_VISTA),

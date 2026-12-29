@@ -138,6 +138,7 @@ export async function buscarPiezasUsadas(
       return {
         clave: p.clave,
         nombre: p.nombreCorto,
+        terminacion: "",
         medida: null,
         pide: m?.pide_medida === "mm" || m?.pide_medida === "orificios" ? m.pide_medida : null,
         min: m?.medida_min ?? null,

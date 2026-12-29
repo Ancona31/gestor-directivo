@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  grupoContratoDe,
   borradorDeGrupo,
   contratoParaGuardar,
   diaSiguiente,
@@ -42,6 +43,16 @@ const contratada = (clave: string, empresa: string) => ({
 });
 
 describe("lectura de filas", () => {
+  it("las terminaciones de una clave van seguidas, donde está la primera", () => {
+    const k = (clave: string, terminacion = "") => ({
+      id: clave + terminacion,
+      clave,
+      terminacion,
+    });
+    const g = grupoContratoDe({ claves: [k("B"), k("A", ".00.02"), k("C"), k("A", ".00.01")] });
+    expect(g.claves.map((x) => x.id)).toEqual(["B", "A.00.01", "A.00.02", "C"]);
+  });
+
   it("el resumen de la lista: contrato, grupos, claves y estado", () => {
     const e = filaEmpresaDe({
       id: "e",

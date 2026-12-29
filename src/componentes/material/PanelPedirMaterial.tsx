@@ -9,6 +9,7 @@ import {
   choqueDePedido,
   dejarPedidoDeAhora,
   completarConSistema,
+  conSuTerminacion,
   faltaParaPedir,
   OBSERVACIONES_MAX,
   opcionAMedida,
@@ -23,6 +24,7 @@ import {
   type PedidoVisto,
 } from "@/lib/material/pedido";
 import { loQueSeManda } from "@/lib/material/repetir";
+import type { Terminaciones } from "@/lib/material/terminaciones";
 import type { Choque, Visto } from "@/lib/dominio/guardado";
 import type { FilaSistema } from "@/lib/material/sistemas";
 import { plural } from "@/lib/material/contratos";
@@ -115,6 +117,7 @@ function Contenido({
   const [cambiando, setCambiando] = useState(false);
   const [sistemas, setSistemas] = useState<FilaSistema[] | null>(null);
   const [quienTrae, setQuienTrae] = useState<QuienTrae | null>(null);
+  const [terminaciones, setTerminaciones] = useState<Terminaciones>({});
   const [errorLista, setErrorLista] = useState<string | null>(null);
   const [abriendo, setAbriendo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -142,10 +145,11 @@ function Contenido({
       .then((r) => {
         if (!vivo.current) return;
         if (!r.ok) return setErrorLista(r.error);
-        const { sistemas: lista, quienTrae: trae, detalles } = r.valor;
+        const { sistemas: lista, quienTrae: trae, terminaciones: suyas, detalles } = r.valor;
         if (lista.ok) setSistemas(lista.valor);
         else setErrorLista(lista.error);
         setQuienTrae(trae);
+        setTerminaciones(suyas ?? {});
         // Al cambiar un pedido, cada opción ofrece también lo que su sistema tiene y no se pidió.
         if (detalles.length)
           setB((x) => ({
@@ -206,10 +210,11 @@ function Contenido({
 
   async function guardar(
     loVisto: Visto<PedidoVisto> = visto,
-    lo: PedidoBorrador = b,
+    escribi: PedidoBorrador = b,
     tras: Choque | null = null,
   ) {
     if (falta || guardando) return;
+    const lo = conSuTerminacion(escribi, terminaciones);
     setGuardando(true);
     setError(null);
     setAviso(null);
@@ -381,6 +386,7 @@ function Contenido({
                 opcion={o}
                 alCambiar={(x) => poner(i, x)}
                 piezas={fuentes.piezas}
+                terminaciones={terminaciones}
                 alGuardarSistema={fuentes.guardarComoSistema ? () => setParaSistema(o) : undefined}
               />
             ) : (

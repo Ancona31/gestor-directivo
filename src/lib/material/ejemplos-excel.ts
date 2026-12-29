@@ -1,5 +1,6 @@
 import {
   colsDeClave,
+  columnasDeTerminacion,
   columnasDe,
   letraDeColumna,
   partesDeClave,
@@ -53,7 +54,8 @@ export function ejemplosDeLectura(
   if (!clave) return [];
   const filas = rellenarCombinadas(libro.hojas[l.hoja]);
   const encabezados = columnasDe(libro, l);
-  const cols = colsDeClave(clave);
+  const aparte = columnasDeTerminacion(filas, l);
+  const cols = [...colsDeClave(clave), ...aparte];
   const cerosDe = (r: RenglonExcel) => {
     const partes = r.clave ? partesDeClave(filas[r.fila - 1], clave) : null;
     return partes ? partes.reduce((n, p, i) => n + LARGOS[i] - p.length, 0) : 0;
@@ -65,7 +67,9 @@ export function ejemplosDeLectura(
   const elegidos: RenglonExcel[] = [];
   const conCeros = orden.find((r) => cerosDe(r) > 0);
   if (conCeros) elegidos.push(conCeros);
-  const conTerminacion = orden.find((r) => r.clave && terminacionDe(filas[r.fila - 1], clave));
+  const conTerminacion = orden.find(
+    (r) => r.clave && terminacionDe(filas[r.fila - 1], clave, aparte),
+  );
   if (conTerminacion && conTerminacion !== conCeros) elegidos.push(conTerminacion);
   const poner = (sirve: (r: RenglonExcel) => boolean) => {
     for (const r of orden) {
@@ -88,7 +92,7 @@ export function ejemplosDeLectura(
         })),
         trozos: partes ? trozosDe(partes) : null,
         ceros: cerosDe(r),
-        terminacion: r.clave ? terminacionDe(filas[r.fila - 1], clave) : null,
+        terminacion: r.clave ? terminacionDe(filas[r.fila - 1], clave, aparte) : null,
       };
     });
 }

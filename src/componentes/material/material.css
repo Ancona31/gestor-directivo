@@ -357,6 +357,9 @@
   background: var(--color-acento-suave);
   color: var(--color-acento);
 }
+.mto-us .mto-sug {
+  grid-column: 1 / -1;
+}
 .mto-pz:has(.mto-sug, .mto-claves) {
   flex-wrap: wrap;
 }

@@ -15,6 +15,9 @@ import {
   conOpcionVigente,
   dejarLoDeAhora,
   elegirOpcion,
+  elegirTerminacion,
+  paraAgregar,
+  yaAgregada,
   faltaDeUsado,
   fueraDeRango,
   noSeUso,
@@ -30,8 +33,10 @@ import {
 } from "@/lib/material/usado";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { claveCompleta, type Terminacion } from "@/lib/material/terminaciones";
 import { BuscadorDePiezas } from "./Buscador";
 import { ChoqueDeMaterial } from "./ChoqueDeMaterial";
+import { ElegirTerminacion } from "./ElegirTerminacion";
 import { SIN_CONEXION, type FuentesDeUsado } from "./fuentes";
 import "./material.css";
 
@@ -98,6 +103,8 @@ export function CapturaMaterialUsado({
                 key={p.uid}
                 p={p}
                 juego={p.juego && p.juego !== b.piezas[i - 1]?.juego ? p.juego : null}
+                terminaciones={vista.terminaciones[p.clave] ?? []}
+                alElegir={(t) => alCambiar(elegirTerminacion(b, p.uid, t))}
                 alCambiar={(c) => alCambiar(cambiarUsada(b, p.uid, c))}
               />
             ))}
@@ -107,10 +114,15 @@ export function CapturaMaterialUsado({
           <BuscadorDePiezas
             buscar={piezas}
             nombre={(p) => p.nombre}
-            ya={new Set(b.piezas.filter((p) => !p.medida).map((p) => p.clave))}
+            // Una clave con varias terminaciones se agrega otra vez hasta tenerlas todas.
+            ya={
+              new Set(
+                b.piezas.filter((p) => yaAgregada(b, p, vista.terminaciones)).map((p) => p.clave),
+              )
+            }
             enfocar
             alElegir={(p) => {
-              alCambiar(agregarUsada(b, p));
+              alCambiar(agregarUsada(b, paraAgregar(b, p, vista.terminaciones)));
               setAgregando(false);
             }}
           />
@@ -128,11 +140,15 @@ export function CapturaMaterialUsado({
 function Usada({
   p,
   juego,
+  terminaciones,
+  alElegir,
   alCambiar,
 }: {
   p: PiezaUsada;
   /** Encabezado cuando empieza un juego. */
   juego: string | null;
+  terminaciones: readonly Terminacion[];
+  alElegir: (terminacion: string) => void;
   alCambiar: (c: Partial<Pick<PiezaUsada, "usada" | "cantidad" | "medidas">>) => void;
 }) {
   const [escrito, setEscrito] = useState("");
@@ -165,7 +181,7 @@ function Usada({
           {p.nombre}
           <small>
             {[
-              p.clave,
+              claveCompleta(p),
               p.pedida ? `pedido ${p.pedida}` : null,
               p.min !== null
                 ? `${p.min} a ${p.max} ${p.pide === "orificios" ? "orificios" : "mm"}`
@@ -280,6 +296,14 @@ function Usada({
             {p.pide === "mm" ? "Falta la longitud" : "Faltan los orificios"}
           </span>
         ) : null}
+        {p.usada ? (
+          <ElegirTerminacion
+            opciones={terminaciones}
+            elegida={p.terminacion}
+            nombre={p.nombre}
+            alElegir={alElegir}
+          />
+        ) : null}
         {aviso ? <span className="mto-meds mto-falta">{aviso}</span> : null}
       </div>
     </>
@@ -328,7 +352,7 @@ export function HojaMaterialUsado({
       setError(null);
     }
   }
-  const falta = seDijo(b) ? faltaDeUsado(b) : [];
+  const falta = seDijo(b) ? faltaDeUsado(b, vista.terminaciones) : [];
 
   /** La opción elegida pudo salir del pedido con la hoja abierta: se relee y se propone la de ahora. */
   async function proponerOpcionVigente(loVisto: Visto<UsadoVisto>): Promise<boolean> {

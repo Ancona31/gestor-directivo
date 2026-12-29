@@ -236,7 +236,7 @@ describe("lo que el panel lee al abrirse", () => {
     expect(v.sistemas).toMatchObject({ ok: true, valor: [{ nombre: "DHS" }] });
     expect(v.quienTrae).toEqual({ sistemas: {} });
     expect(v.detalles).toMatchObject([{ id: ID }]);
-    expect(jefe.aLaPar()).toBe(3);
+    expect(jefe.aLaPar()).toBe(4);
     const medico = con(null);
     expect((await leer(medico.c, false)).quienTrae).toBeNull();
     expect(medico.rpc).not.toHaveBeenCalledWith("reparto_sistemas_material", expect.anything());

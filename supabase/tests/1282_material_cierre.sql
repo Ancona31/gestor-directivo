@@ -242,6 +242,7 @@ declare
   r record;
   v text[];
   imp public.importaciones_contrato;
+  pista text;
 begin
   -- Ortomédica [h-100, h+200]: grupo 3 (dos claves) y grupo 7 (una).
   perform app.fn_agregar_contrato_material(null, '{"nombre":"Ortomédica Ficticia"}',
@@ -260,12 +261,22 @@ begin
   assert pg_temp.nuevos(a) = '{}';
 
   -- El Excel de Traumasur trae el grupo 3 y, en él, la clave del grupo 7: «Pasarlo a este
-  -- proveedor» (la clave va con su grupo).
+  -- proveedor». La clave que viene de otro grupo se pregunta aparte: no cambia de proveedor sin
+  -- que se vea (Project Manager, 27 dic; 1422). Sin contestarla no se guarda nada.
   assert (select string_agg(id, ' ' order by id) from app.cotejo_excel_material(tra, (select renglones from excel), '{}') where pendiente)
-       = 'g:grupo 3 placas y tornillos', 'la clave suelta del grupo 7 va con su grupo';
+       = 'g:grupo 3 placas y tornillos k:060.899.0370', 'la clave que viene del grupo 7 se pregunta aparte';
+  begin
+    perform app.fn_aplicar_excel_material(tra, pg_temp.version_contrato(tra), gen_random_uuid(),
+      (select archivo from archivo), (select renglones from excel), '{"g:grupo 3 placas y tornillos":{"decision":"pasar"}}');
+    raise exception 'sin decidir la clave no se aplica';
+  exception when invalid_parameter_value then
+    get stacked diagnostics pista = pg_exception_hint;
+    assert pista = 'faltan_decisiones', pista;
+  end;
+  assert pg_temp.quien(a, '060.899.0370', pg_temp.h(10)) = 'Ortomédica Ficticia', 'y sigue con el suyo';
   select * into r from app.fn_aplicar_excel_material(tra, pg_temp.version_contrato(tra), gen_random_uuid(),
     (select archivo from archivo), (select renglones from excel),
-    '{"g:grupo 3 placas y tornillos":{"decision":"pasar"}}');
+    '{"g:grupo 3 placas y tornillos":{"decision":"pasar"},"k:060.899.0370":{"decision":"pasar"}}');
   -- Una fila: las tres claves pasan de Ortomédica a Traumasur desde el inicio de su contrato.
   v := pg_temp.nuevos(a);
   assert v = array['060.725.1642,060.899.0305,060.899.0370|10|∞|Ortomédica Ficticia→Traumasur Ficticia|Pasado a otro proveedor, grupo agregado, clave agregada'], v::text;

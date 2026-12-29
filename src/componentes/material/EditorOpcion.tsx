@@ -10,12 +10,15 @@ import {
   COMPLEMENTO_MAX,
   otraMedida,
   sugerenciasDePieza,
+  type CambioDePieza,
   type OpcionBorrador,
   type PiezaBorrador,
 } from "@/lib/material/pedido";
 import { rangoDeDiametro } from "@/lib/material/rangos";
 import { tieneSugerencia, tocarSugerencia } from "@/lib/material/sugerencias";
+import { claveCompleta, unicaDe, type Terminaciones } from "@/lib/material/terminaciones";
 import { BuscadorDePiezas } from "./Buscador";
+import { ElegirTerminacion } from "./ElegirTerminacion";
 import type { FuentesDePedir } from "./fuentes";
 
 /** Las piezas de una opción ya elegida: todo puesto; lo que no se quiera, un toque y se quita. */
@@ -23,11 +26,13 @@ export function EditorOpcion({
   opcion,
   alCambiar,
   piezas,
+  terminaciones = {},
   alGuardarSistema,
 }: {
   opcion: OpcionBorrador;
   alCambiar: (o: OpcionBorrador) => void;
   piezas: FuentesDePedir["piezas"];
+  terminaciones?: Terminaciones;
   /** «Guardar como sistema» (solo jefatura). */
   alGuardarSistema?: () => void;
 }) {
@@ -42,6 +47,7 @@ export function EditorOpcion({
     <Pieza
       key={p.uid}
       p={p}
+      terminaciones={terminaciones}
       activa={activa === p.uid}
       alActivar={() => setActiva(p.uid)}
       alCambiar={(c) => alCambiar(cambiarPieza(opcion, p.uid, c))}
@@ -97,15 +103,17 @@ export function EditorOpcion({
 
 function Pieza({
   p,
+  terminaciones,
   activa,
   alActivar,
   alCambiar,
   alOtra,
 }: {
   p: PiezaBorrador;
+  terminaciones: Terminaciones;
   activa: boolean;
   alActivar: () => void;
-  alCambiar: (c: Partial<Pick<PiezaBorrador, "puesta" | "cantidad" | "complemento">>) => void;
+  alCambiar: (c: CambioDePieza) => void;
   alOtra: () => void;
 }) {
   const [verClaves, setVerClaves] = useState(false);
@@ -114,6 +122,9 @@ function Pieza({
   const diametro = p.medida ? null : rangoDeDiametro(p.descripcion);
   const variasMedidas = diametro !== null && diametro.max > diametro.min;
   const n = p.cantidad ?? 0;
+  const suyas = (p.clave && terminaciones[p.clave]) || [];
+  // Sin elegir, la única que trae su contrato.
+  const terminacion = p.terminacion ?? unicaDe(terminaciones, p.clave);
   return (
     <div
       className="mto-pz"
@@ -132,7 +143,11 @@ function Pieza({
         </i>
         <span className="mto-cr">
           <b>{p.nombre}</b>
-          <small>{p.tipo === "juego" ? "Juego completo, todas las medidas" : p.clave}</small>
+          <small>
+            {p.tipo === "juego"
+              ? "Juego completo, todas las medidas"
+              : claveCompleta({ ...p, terminacion })}
+          </small>
         </span>
       </button>
       {p.tipo === "juego" && p.puesta && p.claves.length ? (
@@ -187,6 +202,17 @@ function Pieza({
           />
         </span>
       ) : null}
+      {p.tipo === "pieza" && p.puesta ? (
+        <ElegirTerminacion
+          opciones={suyas}
+          elegida={terminacion}
+          nombre={p.nombre}
+          alElegir={(t) => {
+            alActivar();
+            alCambiar({ terminacion: t });
+          }}
+        />
+      ) : null}
       {p.tipo === "pieza" && p.puesta && activa ? (
         <span className="mto-sug" role="group" aria-label={`Sugerencias para ${p.nombre}`}>
           {sugerencias.map((s) => (
@@ -204,6 +230,10 @@ function Pieza({
           {variasMedidas ? (
             <button type="button" onClick={alOtra}>
               + Otra medida
+            </button>
+          ) : suyas.length > 1 ? (
+            <button type="button" onClick={alOtra}>
+              + Otra terminación
             </button>
           ) : null}
         </span>
