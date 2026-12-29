@@ -176,7 +176,7 @@ function errorCensoAntes(error: {
 function codigoFallaAntes(e: ErrorCenso): CodigoFalla {
   if (e.codigo === "sin_permiso") return "sesion";
   if (e.codigo === "dato_invalido" || e.codigo === "cama_ocupada") return "dato";
-  if (e.codigo === "regla" || e.codigo === "no_encontrado" || e.codigo === "conflicto_version")
+  if (["regla", "no_encontrado", "conflicto_version", "ya_hecho"].includes(e.codigo))
     return "regla";
   return "otro";
 }

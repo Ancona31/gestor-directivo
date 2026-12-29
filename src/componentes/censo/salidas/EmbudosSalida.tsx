@@ -52,6 +52,7 @@ import {
   escribirMotivo,
   motivoQueSeManda,
   motivoTrasAviso,
+  motivoYaVisto,
   type MotivoEscrito,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
@@ -89,6 +90,7 @@ import {
 } from "@/lib/dominio/censo/salidas";
 import type { CamaApartada } from "./camas-apartadas";
 import {
+  codigoDe,
   EmbudoPasos,
   useGuardarAparte,
   type ChoqueDelEmbudo,
@@ -217,7 +219,13 @@ export function Resuelto({ p }: { p: IdentidadSalida }) {
 export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
   r.ok
     ? { ok: true }
-    : { ok: false, codigo: r.codigo, error: r.error, cambio: cambioLoVisto(r.choque) };
+    : {
+        ok: false,
+        codigo: r.codigo,
+        error: r.error,
+        cambio: cambioLoVisto(r.choque),
+        yaSalio: r.error.startsWith(YA_ESTABA_EGRESADO),
+      };
 export const choqueDe = (r: RespuestaSalida<unknown>): Choque | null =>
   r.ok ? null : (r.choque ?? null);
 /** Lo mismo, con lo que se pregunta si otra persona cambió antes lo mismo (1419). */
@@ -814,6 +822,8 @@ export function EmbudoActualizar({
         <EmbudoPasos
           borrador={borrador}
           revisa={["estado", "pendientes", "hoy"]}
+          claveDelEnvio={clave}
+          alVerElCambio={(v) => setMotivo((m) => motivoYaVisto(m, p.motivo, v.estado.motivo))}
           titulo={() => "Actualizar hoy"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -880,7 +890,7 @@ export function EmbudoActualizar({
                 ? { ok: true }
                 : {
                     ok: false,
-                    codigo: "dato",
+                    codigo: codigoDe(r),
                     error: r.error,
                     cambio: "choque" in r && cambioLoVisto(r.choque),
                   };

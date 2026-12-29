@@ -275,7 +275,8 @@ test("la movieron mientras se veía la alerta: no se guarda y se enseña el día
   await expect(hoja(page)).toContainText(new RegExp(`Cirugía del \\S+ ${dia} de `));
   expect(cirugia(p.cx)).toBe("programada|true");
   expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
-  // Ya con el día nuevo a la vista, se guarda.
+  // Ya con el día nuevo y el aviso a la vista (un segundo), se guarda.
+  await expect(hoja(page).locator('[data-avisos="vistos"]')).toBeVisible();
   await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
   await expect(egresado(page)).toBeVisible();
 });
