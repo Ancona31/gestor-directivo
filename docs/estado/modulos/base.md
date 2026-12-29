@@ -86,10 +86,13 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 29-dic, 21:40 UTC (manda sobre lo de abajo)
-- **Retomado** (PM, 29-dic 21:11). Orden: 392 «Compatible con MCP: sí» (enviado) → **385**, al día una sola vez cuando avise el PM (detrás de la 1457, 1458 y 1459) → **389** → **125**, solo por mensaje. **399:** Ángel aprobó los avisos como están; falta Rendimiento; no cambiar nada de lo que se ve.
+## AHORA: 29-dic, 22:00 UTC (manda sobre lo de abajo)
+- **Retomado** (PM, 29-dic 21:11). **392:** pasa, «Compatible con MCP: sí» (enviado).
+- **385** (8f6575183, 1460): Acceso lo pasó otra vez, MCP sí. **No subir nada hasta el aviso del PM** (va detrás de la 1457, 1458 y 1459); entonces, al día una sola vez.
+- **399:** Ángel aprobó los avisos como están; no cambiar lo que se ve. Orden del PM (21:16), antes del 389: las dos pruebas de «Deshacer» de `e2e/programar-la-ultima.spec.ts` programaban en el primer lugar libre y, si caía en hoy, la base no deja deshacer. Corregido solo en la prueba: `ponerla` elige lugar de mañana en adelante. **En commit local en `menores`, sin subir;** las 8 pasan y sin el arreglo fallan. Falta: que termine la corrida del archivo completo (`scratchpad/e2e-399.log`), subir, CI en verde, mandar el sha a Rendimiento y avisar al PM con «pasa», MCP y verde. Qué hace «Deshacer» con algo de hoy lo decide Ángel: no cambiar la app.
 - **389, ensayado** sobre `develop` + 385 (carpeta `ensayo`, sin subir): único choque, la 1487; queda «recibe» 9, «llave» 79 (77 si ya entró el 392) y «servicio» 2. Todas las SQL pasan.
-- **125, en curso:** 709 funciones, repartidas en seis bloques de lectura; resultados solo en `scratchpad/r125/res/`. Nada de lo que salga va a GitHub.
+- **125, terminado** (solo lectura): cada dueño recibió su lista por mensaje y el PM el resumen con cinco decisiones para Ángel. El detalle está solo en `scratchpad/r125/res/` y en los mensajes; **nada va a GitHub**. Corregir al PM una cuenta: a Quirófano le tocan 25, no 27. Yo reviso los PR que salgan; sus arreglos cambiarán renglones de la 1487 y la 1486.
+- **Falta después:** revisiones de separación de Quirófano y Piso, y el 126 cuando avise el PM. «En vivo» caído: no empezarlo.
 
 ## Antes: 27-dic, 22:20 UTC
 - **385** (8f6575183, con la **1460**, CI en verde): subido a las 22:05 UTC, antes de leer que el PM lo quería en local; ya se le dijo. **No subir nada más ahí hasta que avise** (entra después de los números menores); entonces ponerlo al día una sola vez. Acceso lo vuelve a ver: la 1460 ya no reescribe `canjear_enlace` ni `estado_de_sesion`, les agrega la regla.
