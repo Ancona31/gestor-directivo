@@ -5899,6 +5899,9 @@ export type Database = {
 "recien_ingresado_hasta":
 { Args: { "p_ingreso": string,"p_servicio": string }; Returns: string
                            },
+"recien_puesta":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_deshacer": Json,"p_quien": string }; Returns: boolean
+                           },
 "recuperacion_disponible":
 { Args: { "p_codigo_hash": string }; Returns: boolean
                            },

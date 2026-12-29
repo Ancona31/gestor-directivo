@@ -114,6 +114,11 @@ for (const [nombre, ancho] of [
         cx,
         async () => {
           await libre.click();
+          if (ancho < 700)
+            await page
+              .getByRole("dialog")
+              .getByRole("tab", { name: /^Externa/ })
+              .click();
           await page
             .locator(ancho < 700 ? `[data-ms-cola-item="${cx}"]` : `[data-ms-elegir='${cx}']`)
             .last()
