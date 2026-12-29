@@ -10,6 +10,7 @@
 -- 4. La vecina no ve nada de A (tablero, publicaciones, cierre).
 -- Sin depender de la hora: lo «de hoy» se programa hoy (de la unidad); lo demás, relativo a now().
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

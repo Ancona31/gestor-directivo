@@ -1,4 +1,4 @@
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
   errorDeCorreo,
@@ -11,7 +11,7 @@ import {
   type PeticionDelPaciente,
   type RespuestaAlPaciente,
 } from "@/lib/dominio/atencion-paciente";
-import { lista, objeto, type TrazoQR } from "@/lib/dominio/atencion";
+import { lista, objeto, siHay, type TrazoQR } from "@/lib/dominio/atencion";
 import { errorDelComprobante } from "@/lib/dominio/atencion-incapacidad";
 import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
 import { trazoQR } from "@/lib/pdf/trazo-qr";
@@ -27,6 +27,8 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
  *  - El QR de la tele es esa dirección más el sello del día: vale solo esa fecha del hospital. Es lo único que deja sacar turno.
  *  - Al entrar, el servidor firma quién es y con qué QR llegó. Esa sesión vive en la pestaña y vence sola; quien la cambie, o
  *    la lleve a otra dirección, no entra.
+ *
+ *  - El aparato lleva un valor al azar (1456); la base guarda solo su sha256.
  *
  * Sin ids libres: PRIMERO la forma del token y que su dirección abra; el id del paciente sale solo de lo firmado. La base
  * comprueba después que sea de ese servicio.
@@ -78,11 +80,18 @@ export async function qrDelDia(tele: string, hoy: string, origen: string): Promi
   );
 }
 
+const APARATO = /^[A-Za-z0-9_-]{43}$/;
+/** El que ya traía ese aparato, o uno nuevo. */
+export const delAparato = (valor: string | undefined) =>
+  valor && APARATO.test(valor) ? valor : randomBytes(32).toString("base64url");
+
 interface Sesion {
   /** Null: abrió, pero todavía no dice quién es. */
   persona: string | null;
   /** De qué día es el QR con que llegó; null, llegó con la dirección fija. */
   dia: string | null;
+  /** La queja que acaba de mandar. */
+  queja?: string | null;
   vence: number;
 }
 
@@ -102,12 +111,18 @@ function leerSesion(canal: string, sesion: string | null): Sesion | null {
 }
 
 const NO_ENTRO = "Revise los datos y vuelva a intentar.";
+/** Lo que contesta la base cuando no la recibe. */
+const QUEJA_NO: Record<string, string> = {
+  qr: "Para mandar su queja, escanee el QR de hoy en la pantalla del hospital.",
+  ya: "Hoy ya recibimos una queja suya. Mañana puede mandar otra.",
+};
 const DEMASIADAS = "Se intentó muchas veces. Vuelva a intentar más tarde.";
 
 /** Todo lo que el paciente hace pasa por aquí: comprueba la dirección y quién es, hace una cosa y contesta cómo quedó. */
 export async function atenderAlPaciente(
   p: PeticionDelPaciente,
   ip: string | null,
+  aparato: string,
 ): Promise<RespuestaAlPaciente> {
   if (!TOKEN_ENLACE.test(p.token)) return cerrada("no_disponible");
   const app = clientePrivilegiado().schema("app");
@@ -133,15 +148,21 @@ export async function atenderAlPaciente(
     clavesDe().some((c) => iguales(p.sello!, selloDelDia(c, canal.id, canal.hoy)));
   const dia = conSello ? canal.hoy : (previa?.dia ?? null);
   const conQr = dia === canal.hoy;
+  // Con el QR de otro día, la de antes ya quedó: puede mandar una nueva.
+  let queja = dia === (previa?.dia ?? null) ? (previa?.queja ?? null) : null;
 
   const responder = async (mas: { error?: string; hecho?: true } = {}) => {
-    const r = persona
-      ? await app.rpc("atencion_inicio", { p_canal, p_persona: persona })
-      : { data: null, error: null };
-    if (r.error) throw new Error("No se pudo leer su información.");
-    const inicio = leerInicio(r.data, conQr, direccionDelDocumento);
+    const nada = { data: null, error: null };
+    const [r, suya] = await Promise.all([
+      persona ? app.rpc("atencion_inicio", { p_canal, p_persona: persona }) : nada,
+      persona && queja
+        ? app.rpc("atencion_su_queja", { p_canal, p_persona: persona, p_queja: queja })
+        : nada,
+    ]);
+    if (r.error || suya.error) throw new Error("No se pudo leer su información.");
+    const inicio = leerInicio(r.data, conQr, direccionDelDocumento, suya.data);
     return {
-      sesion: firmar(canal.id, { persona: inicio ? persona : null, dia }),
+      sesion: firmar(canal.id, { persona: inicio ? persona : null, dia, queja: inicio && queja }),
       lo: { estado: "abierta", hospital: canal.hospital, servicio: canal.servicio, inicio },
       ...mas,
     } satisfies RespuestaAlPaciente;
@@ -160,6 +181,7 @@ export async function atenderAlPaciente(
   if (p.que === "abrir") return responder();
   if (p.que === "entrar") {
     persona = null;
+    queja = null;
     const mal = errorDeDatos(p.datos);
     if (mal) return responder({ error: mal.texto });
     const r = await app.rpc("atencion_entrar", {
@@ -168,6 +190,7 @@ export async function atenderAlPaciente(
       p_nss: p.datos.afiliacion,
       p_curp: p.datos.curp,
       p_ip,
+      p_aparato: comoBytea(createHash("sha256").update(aparato).digest()),
     });
     persona = (r.data as { persona?: string } | null)?.persona ?? null;
     return segun(r, NO_ENTRO);
@@ -189,13 +212,19 @@ export async function atenderAlPaciente(
   }
   if (p.que === "turno") {
     // Sin el QR de hoy no hay turno; la pantalla ya lo dice.
-    if (!conQr) return responder();
+    if (!conQr || (p.opcion === "queja" && !queja)) return responder();
     return segun(
-      await app.rpc("atencion_turno_incapacidad", {
-        p_canal,
-        p_persona: persona,
-        p_opcion: p.opcion,
-      }),
+      p.opcion === "queja"
+        ? await app.rpc("atencion_turno_queja", {
+            p_canal,
+            p_persona: persona,
+            p_queja: queja!,
+          })
+        : await app.rpc("atencion_turno_incapacidad", {
+            p_canal,
+            p_persona: persona,
+            p_opcion: p.opcion,
+          }),
       "Ponga primero su teléfono.",
     );
   }
@@ -203,9 +232,9 @@ export async function atenderAlPaciente(
     const mal = errorDelComprobante(p.tipo, p.datos);
     if (mal) return responder({ error: mal.texto });
     const suyo = async () => {
-      const { data, error: e } = await app.rpc("atencion_inicio", { p_canal, p_persona: persona! });
-      if (e) throw new Error("No se pudo leer su información.");
-      return lista(objeto(data).comprobantes).find((c) => c.tipo === p.tipo);
+      const r = await app.rpc("atencion_inicio", { p_canal, p_persona: persona! });
+      if (r.error) throw new Error("No se pudo leer su información.");
+      return lista(objeto(r.data).comprobantes).find((c) => c.tipo === p.tipo);
     };
     const guardarCon = (id: string) => {
       const nueva = direccionNueva(id);
@@ -229,6 +258,44 @@ export async function atenderAlPaciente(
     if ((r.data as { estado?: string } | null)?.estado === "otro")
       r = await guardarCon(String((await suyo())?.id));
     return segun(r, "Revise lo que escribió.");
+  }
+  if (p.que === "queja") {
+    const r = await app.rpc("atencion_queja", {
+      p_canal,
+      p_persona: persona,
+      p_medico: p.medico,
+      p_texto: p.texto,
+      // La base lo compara con el día del hospital. Sin QR va nulo; los tipos generados no lo dicen.
+      p_dia: dia as string,
+    });
+    const no = QUEJA_NO[String(objeto(r.data).estado)];
+    if (no) return responder({ error: no });
+    queja = siHay(objeto(r.data).id) ?? queja;
+    return segun(r, "Elija a su médico y cuéntenos qué pasó.");
+  }
+  if (p.que === "fecha" || p.que === "quiero")
+    return segun(
+      await app.rpc(p.que === "fecha" ? "atencion_vio_fecha" : "atencion_quiere_fecha", {
+        p_canal,
+        p_persona: persona,
+      }),
+      "Vuelva a abrir su fecha.",
+    );
+  if (p.que === "cambio") {
+    // La que acaba de mandar: va firmada, no la dice la pantalla.
+    if (!queja) return responder();
+    const nueva = direccionNueva(queja);
+    return segun(
+      await app.rpc("atencion_cambio_de_medico", {
+        p_canal,
+        p_persona: persona,
+        p_queja: queja,
+        p_motivo: p.texto,
+        p_hash: nueva.hash,
+        p_version: nueva.version,
+      }),
+      "Escriba por qué quiere cambiar de médico.",
+    );
   }
   const largo = p.texto.trim().length;
   if (largo < 3 || largo > LARGO_TEXTO) return responder({ error: "Escriba qué necesita." });

@@ -7,6 +7,7 @@ import {
   oirPuesta,
   olvidarPropia,
   ponerDireccion,
+  quitarDeLaBarra,
   sostener,
   verPuesta,
   vigente,
@@ -74,6 +75,7 @@ describe("la dirección que pone la pantalla sin avisarle a Next", () => {
   });
 
   it("lo que la pantalla quitó de la barra no se atiende otra vez al volver", () => {
+    olvidarPropia("/mesa?tomar=A1");
     estarEn("/mesa?tomar=A1");
     expect(yaSeQuito("tomar", "a1")).toBe(false);
     ponerDireccion("/mesa", "/mesa?tomar=A1");
@@ -95,6 +97,49 @@ describe("la dirección que pone la pantalla sin avisarle a Next", () => {
     // Un toque nuevo a «Programar» sí la toma.
     olvidarPropia("/mesa?tomar=A1");
     expect(yaSeQuito("tomar", "a1")).toBe(false);
+  });
+
+  it("si se salió antes de que cargara, al volver a ella todavía se atiende, una vez", () => {
+    olvidarPropia("/mesa?tomar=A1");
+    estarEn("/mesa?tomar=A1");
+    volverA("/otra");
+    // Al volver, la pantalla se relee con su misma dirección.
+    olvidarPropia("/otra", true);
+    volverA("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(false);
+    quitarDeLaBarra("tomar");
+    volverA("/otra");
+    volverA("/mesa");
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    // Si después se tocó cualquier otro enlace, la de antes ya no.
+    olvidarPropia("/mesa?tomar=A1");
+    olvidarPropia("/otra");
+    volverA("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    olvidarPropia("/mesa?tomar=A1");
+    olvidarPropia("/mesa?tomar=B2");
+    volverA("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+  });
+
+  it("si mientras cargaba se tocó otro enlace, la primera ya no se atiende al llegar", () => {
+    olvidarPropia("/mesa?tomar=A1");
+    olvidarPropia("/mesa");
+    // Next alcanza a pintar la primera antes que la segunda.
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    olvidarPropia("/mesa?tomar=B2");
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
+    estarEn("/mesa?tomar=B2");
+    expect(yaSeQuito("tomar", "b2")).toBe(false);
+    // También si se tocó el enlace de la pantalla en que se seguía.
+    estarEn("/otra");
+    olvidarPropia("/mesa?tomar=A1");
+    olvidarPropia("/otra");
+    estarEn("/mesa?tomar=A1");
+    expect(yaSeQuito("tomar", "a1")).toBe(true);
   });
 
   it("avisa a quien la oye, hasta que deja de oír", () => {

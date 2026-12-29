@@ -129,7 +129,6 @@ async function sembrar(): Promise<Escenario> {
   psql(`begin;
         select set_config('request.jwt.claim.sub', '${jefeAuth}', true),
                set_config('request.jwt.claims', '{"sub": "${jefeAuth}"}', true);
-        set local role authenticated;
         select app.fn_programar('${cirugias.get(programada)}', null, '${sala}', '${inicio}'::timestamptz, 120);
         commit;`);
   const { data, error } = await cliente.schema("app").rpc("fn_ingresar_paciente", {

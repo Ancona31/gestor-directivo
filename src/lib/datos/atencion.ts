@@ -1,11 +1,16 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   leerAtencion as leer,
+  leerQuejas,
+  leerSuspendidos,
   type AccionTele,
   type Atencion,
   type CambioDeAnuncio,
   type CambioDelDia,
+  type DescartarQueja,
+  type DireccionDeHoja,
   type ParteDelHorario,
+  type Quejas,
 } from "@/lib/dominio/atencion";
 import type { TextosGuardados } from "@/lib/dominio/atencion-incapacidad";
 import type { Visto } from "@/lib/dominio/guardado";
@@ -21,6 +26,7 @@ import {
   type Salida,
   type SesionJefe,
 } from "./jefatura/comun";
+import type { SuspendidaBd } from "./quirofano/cierre";
 import { guardarConfiguracion } from "./jefatura/configuracion";
 
 /**
@@ -28,10 +34,45 @@ import { guardarConfiguracion } from "./jefatura/configuracion";
  * cerrar, el horario y la dirección de la tele. El servicio sale siempre de la sesión.
  */
 
-export async function leerAtencion({ cliente }: SesionJefe): Promise<Atencion> {
-  const { data, error } = await cliente.schema("app").rpc("atencion_del_dia");
-  if (error) throw new Error(`No se pudieron leer los turnos: ${error.message}`);
-  return leer(data);
+/** `direccion`: la que abre cada solicitud de cambio de médico. */
+export async function leerAtencion(
+  { cliente }: SesionJefe,
+  direccion: DireccionDeHoja,
+): Promise<Atencion> {
+  const [{ data, error }, cola, suyos] = await Promise.all([
+    cliente.schema("app").rpc("atencion_del_dia"),
+    cliente.schema("app").rpc("cola_suspendidas"),
+    cliente.schema("app").rpc("atencion_suspendidas"),
+  ]);
+  const falla = error ?? cola.error ?? suyos.error;
+  if (falla) throw new Error(`No se pudieron leer los turnos: ${codigoDeSqlstate(falla.code)}`);
+  const atencion = leer(data, direccion);
+  const lista = (cola.data ?? []) as unknown as SuspendidaBd[];
+  return { ...atencion, suspendidos: leerSuspendidos(lista, suyos.data, atencion.hoy) };
+}
+
+/** Las quejas de otro mes; `mes`, cualquiera de sus días. */
+export async function quejasDelMes(
+  { cliente }: SesionJefe,
+  mes: string,
+  direccion: DireccionDeHoja,
+): Promise<Salida<Quejas>> {
+  const { data, error } = await cliente.schema("app").rpc("atencion_quejas_del_mes", {
+    p_mes: mes,
+  });
+  if (error) return mal("No se pudieron leer las quejas de ese mes. Vuelve a intentarlo.");
+  return { resultado: { ok: true, valor: leerQuejas(data, direccion) }, refrescar: false };
+}
+
+/** La quita de la lista y de las cuentas, o la regresa. No se borra. */
+export async function descartarQueja({ cliente }: SesionJefe, d: DescartarQueja): Promise<Salida> {
+  const { error } = await cliente.schema("app").rpc("fn_descartar_queja", {
+    p_queja: d.queja,
+    p_descartada: d.nuevo.descartada,
+    p_visto: d.visto as unknown as Json,
+    p_clave: d.clave,
+  });
+  return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
 }
 
 /** Cierra al que está con el jefe (`visto`; null, nadie) y llama a `turno` o, sin él, al que sigue. */
@@ -111,21 +152,33 @@ export function enlaceEnLaBase(
 
 /** `visto`: lo que ya se le había contestado cuando se abrió; null, nada. */
 export interface ContestarCaso {
+  /** El caso o, si es de los suspendidos, su cirugía. */
   caso: string;
+  suspendida: boolean;
+  /** De los suspendidos, a quién se le contesta: el que se veía al abrir. */
+  persona: string | null;
   texto: string;
   visto: string | null;
   clave: string;
 }
 
 export async function contestarCaso({ cliente }: SesionJefe, c: ContestarCaso): Promise<Salida> {
-  const { data, error } = await cliente.schema("app").rpc("fn_contestar_caso", {
-    p_caso: c.caso,
-    p_texto: c.texto,
-    p_visto: c.visto ?? undefined,
-    p_clave: c.clave,
-  });
+  const app = cliente.schema("app");
+  const lo = { p_texto: c.texto, p_visto: c.visto ?? undefined, p_clave: c.clave };
+  const { data, error } = await (c.suspendida
+    ? app.rpc("fn_contestar_suspendida", { p_cirugia: c.caso, p_persona: c.persona!, ...lo })
+    : app.rpc("fn_contestar_caso", { p_caso: c.caso, ...lo }));
   if (error) return mal(mensajeDeBase(error));
-  if ((data as { choque?: true }).choque)
+  const queda = data as { choque?: true; otro?: true; cerrado?: true };
+  if (queda.cerrado)
+    return malRefrescando(
+      "No se envió: a este paciente ya no se le escribe por aquí. Revisa su expediente.",
+    );
+  if (queda.otro)
+    return malRefrescando(
+      "No se envió: los datos de este paciente cambiaron. Abre el caso otra vez y revisa a quién le escribes.",
+    );
+  if (queda.choque)
     return malRefrescando(
       "Alguien más ya le contestó. Abre el caso otra vez para ver qué le dijo.",
     );

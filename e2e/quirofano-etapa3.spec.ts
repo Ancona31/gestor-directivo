@@ -19,6 +19,7 @@ import {
   publicarAlLiberar,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
+import { porDentro } from "./apoyo/por-dentro";
 
 /**
  * Etapa 3 de Quirófano de punta a punta (integración I4): lo que Q3A, Q3B y Q3C construyeron por
@@ -133,8 +134,8 @@ async function programar(e: Escenario, estancia: string, dia: string, minuto: nu
   const { data: inicio } = await jefe
     .schema("app")
     .rpc("instante_quirofano", { p_fecha: dia, p_minuto: minuto });
-  const { data, error } = await jefe.schema("app").rpc("fn_programar", {
-    p_cirugia: null as unknown as string,
+  const r = porDentro<{ cirugia_id: string; programacion_id: string }>(e.j.correo, "fn_programar", {
+    p_cirugia: null,
     p_estancia: estancia,
     p_sala: e.salaId,
     p_inicio: String(inicio),
@@ -144,8 +145,6 @@ async function programar(e: Escenario, estancia: string, dia: string, minuto: nu
     p_procedimiento_cie9: "79.35",
     p_procedimiento_texto: "RAFI de prueba con placa",
   });
-  expect(error).toBeNull();
-  const r = data as { cirugia_id: string; programacion_id: string };
   return { cirugia: uuid(r.cirugia_id), programacion: uuid(r.programacion_id) };
 }
 

@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Aviso,
   Boton,
+  clasesBoton,
   ControlSegmentado,
   EstadoVacio,
+  EnlaceTransicion,
   FilaLista,
   Hoja,
+  Icono,
   Insignia,
   Lista,
   Pantalla,
@@ -15,8 +18,17 @@ import {
   useZona,
 } from "@/componentes/ui";
 import { diaYMes, horaDe } from "@/lib/acceso/cuando";
+import { fechaEn } from "@/lib/dominio/fechas";
+import { mayuscula } from "@/lib/dominio/quirofano/dia";
+import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import {
   aQueViene,
+  cuandoFue,
+  diaCompleto,
+  enDias,
+  enVeces,
+  esperaDe,
+  FALTAS,
   filtroDe,
   FILTROS,
   MOTIVOS,
@@ -35,12 +47,15 @@ import { AgregarTurno } from "./AgregarTurno";
 import { Contestar } from "./Contestar";
 import type { AnuncioAbierto } from "./EditarAnuncio";
 import { HorarioDeTurnos } from "./HorarioDeTurnos";
+import { ParteQuejas, VerSolicitud } from "./ParteQuejas";
 import { ParteTele } from "./ParteTele";
 import { ParteTextos } from "./ParteTextos";
+import { Cita, Dato, Telefono } from "./piezas";
 
 const SIN_DATOS = {};
 const PARTES = [
   { valor: "pacientes", etiqueta: "Pacientes" },
+  { valor: "quejas", etiqueta: "Quejas" },
   { valor: "textos", etiqueta: "Textos" },
   { valor: "tele", etiqueta: "Tele" },
 ];
@@ -68,27 +83,32 @@ export function Atencion({
   const ancha = usePantallaAncha();
   const zona = useZona();
 
-  const { turnos, casa } = atencion;
+  const { turnos, casa, suspendidos, hoy } = atencion;
   const conUsted = turnos.find((t) => t.llamado) ?? null;
   const esperan = turnos.length - (conUsted ? 1 : 0);
   const afuera = conUsted ? [conUsted, ...turnos.filter((t) => t !== conUsted)] : turnos;
   const pasa = (x: { motivo: Caso["motivo"] }) =>
     filtro === "todos" || filtroDe(x.motivo) === filtro;
-  const [afueraVisibles, casaVisibles] = [afuera.filter(pasa), casa.filter(pasa)];
+  const buscanFecha = filtro === "fecha_cirugia";
+  const afueraVisibles = afuera.filter(pasa);
+  const casaVisibles = casa.filter(pasa);
+  const suspendidosVisibles = suspendidos.filter(pasa);
+  if (buscanFecha) casaVisibles.sort((a, b) => (b.cirugia?.dias ?? 0) - (a.cirugia?.dias ?? 0));
   // Lo que se tocó: alguien de afuera, o quien escribió desde su casa. Sin tocar nada, quien está con el jefe.
   const deTurno = (t: TurnoAfuera): Abierto => ({ id: t.id, turno: t, caso: t.caso });
   const abiertos = [
     ...turnos.map(deTurno),
-    ...casa.map((c) => ({ id: c.id, turno: null, caso: c })),
+    ...[...suspendidos, ...casa].map((c) => ({ id: c.id, turno: null, caso: c })),
   ];
   const tocado = abiertos.find((a) => a.id === elegido) ?? null;
   const abierto = tocado ?? (conUsted ? deTurno(conUsted) : null);
   const ficha = (a: Abierto) => (
     <Ficha
       abierto={a}
+      hoy={hoy}
       ocupado={ocupado}
       alPasar={() => pasar(a.id)}
-      alContestar={() => setContesta(a.caso)}
+      alContestar={setContesta}
     />
   );
 
@@ -140,6 +160,8 @@ export function Atencion({
           ) : null}
           <ControlSegmentado
             etiqueta="Parte"
+            // Las cuatro caben enteras en el teléfono.
+            className="max-sm:[&_label]:px-1"
             opciones={PARTES}
             valor={parte}
             alCambiar={setParte}
@@ -158,6 +180,8 @@ export function Atencion({
             anuncio={anuncio}
             setAnuncio={setAnuncio}
           />
+        ) : parte === "quejas" ? (
+          <ParteQuejas quejas={atencion.quejas} hoy={atencion.hoy} cambios={cambios} />
         ) : parte === "textos" ? (
           <ParteTextos guardados={atencion.textos} cambios={cambios} />
         ) : abiertos.length === 0 ? (
@@ -168,7 +192,11 @@ export function Atencion({
           />
         ) : (
           <>
-            <Filtros casos={[...turnos, ...casa]} valor={filtro} alCambiar={setFiltro} />
+            <Filtros
+              casos={[...turnos, ...suspendidos, ...casa]}
+              valor={filtro}
+              alCambiar={setFiltro}
+            />
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
               <div className="flex min-w-0 flex-col gap-4">
                 {turnos.length ? (
@@ -194,20 +222,53 @@ export function Atencion({
                     ))}
                   </Lista>
                 ) : null}
-                {casaVisibles.length ? (
-                  <Lista titulo="Escribieron desde su casa">
-                    {casaVisibles.map((c) => (
+                {suspendidosVisibles.length ? (
+                  <Lista titulo="Suspendidos, sin fecha nueva">
+                    {suspendidosVisibles.map((c) => (
                       <FilaLista
                         key={c.id}
                         titulo={c.nombre}
-                        detalle={`${aQueViene(c.motivo, c)} · ${diaYMes(c.escrito, zona)}`}
+                        detalle={
+                          <>
+                            {`Suspendida ${cuandoFue(c.suspension!.fecha, hoy)} · ${c.suspension!.de}`}
+                            {c.suspension!.detiene ? (
+                              <span className="text-rojo-texto">{` · ${c.suspension!.detiene}`}</span>
+                            ) : null}
+                          </>
+                        }
                         seleccionada={abierto?.id === c.id}
                         onClick={() => setElegido(c.id)}
                       />
                     ))}
                   </Lista>
                 ) : null}
-                {afueraVisibles.length + casaVisibles.length === 0 ? (
+                {casaVisibles.length ? (
+                  <Lista
+                    titulo="Escribieron desde su casa"
+                    accion={
+                      buscanFecha ? (
+                        <small className="text-pie text-texto-secundario">
+                          primero quien lleva más días
+                        </small>
+                      ) : null
+                    }
+                  >
+                    {casaVisibles.map((c) => (
+                      <FilaLista
+                        key={c.id}
+                        titulo={c.nombre}
+                        detalle={
+                          c.motivo === "fecha_cirugia"
+                            ? esperaDe(c)
+                            : `${aQueViene(c.motivo, c)} · ${diaYMes(c.escrito, zona)}`
+                        }
+                        seleccionada={abierto?.id === c.id}
+                        onClick={() => setElegido(c.id)}
+                      />
+                    ))}
+                  </Lista>
+                ) : null}
+                {afueraVisibles.length + suspendidosVisibles.length + casaVisibles.length === 0 ? (
                   <p className="py-6 text-center text-cuerpo text-texto-secundario">
                     Nadie por atender
                   </p>
@@ -332,22 +393,35 @@ interface Abierto {
   turno: TurnoAfuera | null;
   caso: Caso | null;
 }
-const tituloDe = ({ turno }: Abierto) =>
-  turno ? `Turno ${turno.numero}` : "Escribió desde su casa";
+const tituloDe = ({ turno, caso }: Abierto) =>
+  turno
+    ? `Turno ${turno.numero}`
+    : caso?.suspension
+      ? "Suspendido, sin fecha nueva"
+      : "Escribió desde su casa";
 
 /** Quién es, a qué viene y cómo localizarlo. Que pase alguien aunque no siga se decide aquí. */
 function Ficha({
-  abierto: { turno: t, caso: c },
+  abierto,
+  hoy,
   ocupado,
   alPasar,
   alContestar,
 }: {
   abierto: Abierto;
+  hoy: string;
   ocupado: boolean;
   alPasar: () => void;
-  alContestar: () => void;
+  alContestar: (caso: Caso) => void;
 }) {
   const zona = useZona();
+  const [elegida, setElegida] = useState<string | null>(null);
+  const { turno: t } = abierto;
+  const entradas = abierto.caso?.suspension?.entradas ?? [];
+  // Si entró más de una persona con sus datos, la que eligió el jefe.
+  const c = entradas.find((e) => e.persona === elegida)?.caso ?? abierto.caso;
+  const s = c?.suspension ?? null;
+  const programar = s ? c?.id : c?.motivo === "fecha_cirugia" ? c.cirugia?.id : null;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
@@ -366,11 +440,32 @@ function Ficha({
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Insignia tono="acento">{aQueViene((t ?? c)!.motivo, c)}</Insignia>
+        <Insignia tono={c?.queja || s ? "rojo" : "acento"}>
+          {aQueViene((t ?? c)!.motivo, c)}
+        </Insignia>
+        {c?.queja?.cambio ? <Insignia tono="acento">Pide cambiar de médico</Insignia> : null}
+        {s ? <Insignia>{`${mayuscula(cuandoFue(s.fecha, hoy))} · ${s.de}`}</Insignia> : null}
         {t ? <Insignia>{llego(t, zona).replace("ll", "Ll")}</Insignia> : null}
         {t?.fueraDeCupo ? <Insignia tono="naranja">Fuera de cupo</Insignia> : null}
       </div>
       {c ? <Detalle caso={c} /> : null}
+      {entradas.length ? (
+        <Lista
+          titulo="¿A quién le escribe?"
+          pie="Entró más de una persona con sus datos. Búscalo en su expediente."
+        >
+          {entradas.map((e) => (
+            <FilaLista
+              key={e.persona}
+              titulo={e.nombre}
+              detalle={`${telefonoLegible(e.caso.telefono ?? "")} · entró ${cuandoFue(fechaEn(new Date(e.entro), zona), hoy)}`}
+              seleccionada={e.persona === elegida}
+              onClick={() => setElegida(e.persona)}
+            />
+          ))}
+        </Lista>
+      ) : null}
+      {c?.queja?.solicitud ? <VerSolicitud token={c.queja.solicitud} /> : null}
       {t?.llamado && !c ? null : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
           {t && !t.llamado ? (
@@ -378,8 +473,23 @@ function Ficha({
               Que pase
             </Boton>
           ) : null}
-          {c ? (
-            <Boton variante={t ? "gris" : "tintado"} onClick={alContestar}>
+          {programar ? (
+            <EnlaceTransicion
+              href={
+                s?.colegiada
+                  ? `${RUTA_QUIROFANO_COLEGIADA}?programar=${programar}`
+                  : `${RUTA_QUIROFANO}?programar=${programar}&regreso=${programar}`
+              }
+              transicion="avanzar"
+              className={clasesBoton()}
+            >
+              <Icono nombre="calendario" tamano={19} grosor={2.2} />
+              {s ? "Reprogramar" : "Programar"}
+            </EnlaceTransicion>
+          ) : null}
+          {/* Ni una queja ni a quien falleció se le contesta por escrito. */}
+          {c && !c.queja && !c.cerrado && (!s || s.persona) ? (
+            <Boton variante={t || programar ? "gris" : "tintado"} onClick={() => alContestar(c)}>
               Contestar
             </Boton>
           ) : null}
@@ -389,32 +499,53 @@ function Ficha({
   );
 }
 
+const comoVa = (x: NonNullable<Caso["cirugia"]>, zona: string) =>
+  x.inicio
+    ? `${diaCompleto(fechaEn(new Date(x.inicio), zona))}, ${horaDe(x.inicio, zona)}`
+    : x.estado === "suspendida"
+      ? "Suspendida"
+      : "En espera de fecha";
+
 /** Lo que escribió, su contacto y lo que ya se había acordado. */
 function Detalle({ caso: c }: { caso: Caso }) {
   const zona = useZona();
+  const x = c.cirugia;
+  const medico = c.medico ?? x?.medico;
   return (
     <>
-      {c.texto ? (
-        <blockquote className="rounded-md bg-relleno px-3.5 py-3 text-subencabezado whitespace-pre-line [overflow-wrap:anywhere]">
-          {c.texto}
-        </blockquote>
-      ) : null}
-      <dl className="grid gap-2">
-        {c.medico ? <Dato nombre="Su médico">{c.medico}</Dato> : null}
-        <Dato nombre="Teléfono">
-          {c.telefono ? (
-            <a href={`tel:${c.telefono}`} className="text-acento">
-              {telefonoLegible(c.telefono)}
-            </a>
-          ) : (
-            "No lo ha dejado"
-          )}
-          {c.telefonoAntes ? (
-            <small className="block text-pie font-normal text-texto-secundario">
-              {`Cambió su teléfono. Antes: ${telefonoLegible(c.telefonoAntes)}`}
-            </small>
+      {c.texto ? <Cita>{c.texto}</Cita> : null}
+      {c.suspension ? (
+        <div className="rounded-md bg-relleno px-3.5 py-2.5 text-cuerpo whitespace-pre-line [overflow-wrap:anywhere]">
+          <small className="flex items-center gap-1.5 text-pie text-texto-secundario">
+            <Icono nombre="candado" tamano={14} />
+            Por qué se suspendió, solo para usted
+          </small>
+          {c.suspension.causa}
+          {c.suspension.detiene ? (
+            <p className="mt-1 text-rojo-texto">{c.suspension.detiene}</p>
           ) : null}
-        </Dato>
+        </div>
+      ) : null}
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
+        {x ? <Dato nombre="Su cirugía">{comoVa(x, zona)}</Dato> : null}
+        {medico ? <Dato nombre="Su médico">{medico}</Dato> : null}
+        {x && !x.inicio ? (
+          <>
+            <Dato nombre="Espera">{enDias(x.dias)}</Dato>
+            <Dato nombre="¿Está listo?">
+              {x.faltan.length
+                ? `Falta: ${x.faltan.map((f) => FALTAS[f].toLowerCase()).join(", ")}`
+                : "Sí"}
+            </Dato>
+          </>
+        ) : null}
+        {c.motivo === "fecha_cirugia" ? (
+          <Dato nombre="Pidió su fecha">{enVeces(c.veces)}</Dato>
+        ) : null}
+        {/* Sin saber a quién se le escribe, ningún teléfono. */}
+        {c.suspension?.entradas.length ? null : (
+          <Telefono numero={c.telefono} antes={c.telefonoAntes} otro={c.telefonoOtro} />
+        )}
         {c.correo ? <Dato nombre="Correo">{c.correo}</Dato> : null}
       </dl>
       {c.antes.length ? (
@@ -435,13 +566,6 @@ function Detalle({ caso: c }: { caso: Caso }) {
     </>
   );
 }
-
-const Dato = ({ nombre, children }: { nombre: string; children: ReactNode }) => (
-  <div className="rounded-md bg-relleno px-3.5 py-2.5">
-    <dt className="text-pie text-texto-secundario">{nombre}</dt>
-    <dd className="text-cuerpo font-semibold tabular-nums [overflow-wrap:anywhere]">{children}</dd>
-  </div>
-);
 
 /** Con el mismo paciente desde hace rato: lo pregunta sin sonido, y otra vez después del mismo rato. */
 function SiguesAqui({ turno, minutos }: { turno: TurnoAfuera; minutos: number }) {

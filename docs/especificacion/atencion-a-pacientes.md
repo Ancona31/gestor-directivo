@@ -17,17 +17,18 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - **Lo público** (entrada, página del paciente, documentos con QR y tele) cumple lo acordado por mensaje con el PM sobre identidad, contacto e intentos repetidos. Aquí solo va la regla: el detalle se pregunta al PM y no se escribe en el repositorio.
 - Nada de otro servicio ni de otro hospital. El servicio, el hospital y los logos nunca van escritos fijos.
 - Nada se manda solo ni se conecta con sistemas del IMSS.
-- Las quejas y el conteo por médico **solo los ve el jefe**. (Á)
+- Las quejas y el conteo por médico **solo los ve el jefe**, o quien lo suple: todas. (Á)
 
 ## 3. El paciente, en su teléfono
 
 ### 3.1 Entrada
 - Pide nombre completo, número de afiliación y CURP **del paciente**, aunque lo llene un familiar. Sin dirección. (Á)
-- Dos formas de llegar: con el **QR de la tele**, que cambia cada día y es lo único que deja sacar turno; o desde casa, con la **dirección fija**, para todo lo demás. (Á)
+- Dos formas de llegar: con el **QR de la tele**, que cambia cada día y es lo único que deja sacar turno; o desde casa, con la **dirección fija**, para lo demás. La queja también se manda solo con el QR del día. (Á)
 - La dirección fija se copia, se imprime con su QR y se cambia en la parte Tele del jefe; al cambiarla, la anterior deja de abrir. La hoja dice que con ese código no se saca turno, para no confundirla con el QR del día. (PM)
-- Antes de pedir los datos va previsto un renglón de privacidad. No sale nada hasta tener el texto que decida Ángel.
+- Debajo de los datos, el renglón «Aviso de privacidad» abre ahí mismo el texto y se cierra con otro toque. Sin casillas ni pasos de más; el texto es fijo. (Á)
 - Inicio, «¿Qué necesita?», con cinco opciones: *Mi paciente está en piso*, *Incapacidad*, *Tuve un problema con mi médico*, *Mi fecha de cirugía* y *Otro asunto*. (Á)
-- En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono.
+- En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono, con lo acordado por mensaje con el PM (§2).
+- Si el paciente falleció, según su expediente del hospital, su página ya no enseña mensajes de jefatura, turno, fecha ni avances: solo el mensaje general, sin decir la causa. Desde ahí no saca turno ni escribe «Otro asunto»; la queja y los comprobantes siguen. El jefe ya no tiene «Contestar» y lo que estaba sin contestar sale de su lista. Lo cumple la base y no se borra nada: si se corrige el egreso, todo vuelve. (PM) Si puede tratarse de otra persona, sí saca turno. (PM)
 
 ### 3.2 Datos de contacto
 - Teléfono obligatorio y correo opcional. Se piden una sola vez, la primera vez que pide atención o consulta su fecha, y se pueden corregir. El jefe los ve en el caso. (Á)
@@ -51,15 +52,19 @@ Los textos de *a dónde ir*, *qué llevar* y las indicaciones se cambian en Jefe
 En las tres últimas va con su médico tratante en los días y el horario de su consulta, y pregunta los días a la asistente médica. Sale un **comprobante** que se descarga o imprime, y se puede corregir. (Á)
 
 ### 3.5 Tuve un problema con mi médico
-- Elige al médico y cuenta qué pasó. Queda registrada con folio que empieza cada año (2026-118). No cuenta como queja nada de Incapacidad. (Á)
-- Después de enviarla: «Sentimos mucho lo que le pasó. Gracias por decírnoslo. Todos los días nos esforzamos por darle un mejor servicio. Su queja quedó registrada con el folio …». (Á)
+- Es para que el paciente se sienta escuchado y se le pueda dirigir: no es para darle seguimiento desde aquí. (Á)
+- **Solo con el QR del día**, el de sacar turno. Desde la dirección fija la opción no se toca y dice en un renglón que se hace en el hospital. Ni el QR de ayer ni una página que se quedó abierta desde ayer sirven: se le pide escanear el de hoy. Lo decide la base, con el día del hospital. (Á)
+- Una por paciente al día. (Á)
+- Elige al médico y cuenta qué pasó. No cuenta como queja nada de Incapacidad. (Á)
+- Lleva un folio que empieza cada año (2026-118), de control interno: el paciente no lo ve al mandarla ni vuelve a consultarla. Sale con el jefe y en la hoja que va al TAOD. (Á)
+- Después de enviarla: «Sentimos mucho lo que le pasó. Gracias por decírnoslo. Todos los días nos esforzamos por darle un mejor servicio. Su queja quedó registrada.». (Á)
 - Aviso: «Si el problema está relacionado con la expedición de incapacidades, le recomendamos sacar turno con el jefe». (Á)
 - Dos salidas: (Á)
   - **Hablar con el jefe:** turno, si queda para hoy. Si no, o si está en su casa, que venga en el horario de jefatura y lo saque allá.
   - **Cambiar de médico tratante:** escribe el motivo y sale el documento, sin firma de jefatura. «Enséñela en el módulo de TAOD y Trato Digno. Ahí le ayudan con su cita».
 
 ### 3.6 Mi fecha de cirugía
-- En qué paso va (Solicitud, Estudios, Fecha, Cirugía), qué le falta y la fecha probable, con «Puede cambiar sin previo aviso, incluso un día antes». (Á)
+- En qué paso va (Solicitud, Estudios, Fecha, Cirugía), qué le falta y la fecha probable, con «Puede cambiar sin previo aviso, incluso un día antes». (Á) Con dos puestas, la más próxima; si su día ya pasó y Quirófano no la ha cerrado ni movido: «Su cirugía estaba programada para el [fecha]. Estamos actualizando su información; vuelva a consultar más tarde», con «Quiero mi fecha».
 - Con fecha: «Esté atento al teléfono… Trabajo social le llamará para confirmar su cirugía». (Á)
 - Sin fecha: «Quiero mi fecha», una vez al día. (Á)
 - Suspendida: «Jefatura está revisando su caso», luego «Se está reprogramando» y después la fecha nueva. Si depende de él, qué traer y con quién ir. Nunca la causa interna. (Á)
@@ -76,7 +81,7 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 - QR pequeño: abre **solo ese documento**, con dirección imposible de adivinar, y vence a los 30 días. (Á el QR; PM el plazo)
 - Quien no tenga impresora lo imprime en el módulo de TAOD con ese QR. (Á)
 
-**Solicitud de cambio de médico tratante** («esta bien el documento»), con el mismo folio de la queja:
+**Solicitud de cambio de médico tratante** («esta bien el documento»), con el folio de la queja. Se abre al terminarla, para guardarla o imprimirla (Á):
 > Yo, [nombre], con número de afiliación […], paciente del servicio de [servicio], deseo cambiar de médico tratante para recibir una segunda opinión. Actualmente me atiende: [médico]. Motivo: […]
 > **Para el Técnico de Atención y Orientación al Derechohabiente (TAOD).** El servicio de [servicio] solicita su apoyo para dar seguimiento a la queja de este paciente y resolver su cambio de médico tratante. Favor de acompañarlo con el asistente médico del servicio para que se le asigne una cita de primera vez prioritaria, lo antes posible, con otro médico según disponibilidad.
 
@@ -98,11 +103,14 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 - **El caso:** motivo, lo que escribió, en qué va su cirugía, su médico, días de espera, si está listo o qué falta, cuántas veces pidió su fecha, contacto, y visitas anteriores con lo que se acordó. (Á)
 - **Contestar:** con sus propias respuestas, que crea, cambia y borra, o con un texto directo. Siempre a la vista: «Esto lo lee el paciente o su familiar». (Á)
 - **Buscan fecha:** primero quien lleva más días; desde ahí se programa. (Á)
-- **Suspendidos:** la **misma lista que Quirófano**, piso y externos sin fecha nueva, primero los de hoy; salen al reprogramar, retirar o cancelar. La causa real, solo para él. (Á)
-- **Reprogramar:** abre lo que ya existe en Quirófano (`/quirofano?programar=<cirugía>`) con el paciente elegido y un botón temporal, «Regresar a Atención a pacientes», que se quita al programar o salir. De sala de la colegiada, abre la mesa. Si algo lo detiene, dice por qué. No hay otra forma de programar. (Á)
+- **Suspendidos:** la **misma lista que Quirófano**, piso y externos sin fecha nueva, primero los de hoy; salen al reprogramar, retirar o cancelar. La causa real, solo para él. (Á) Se le puede escribir a quien ya entró a la página y dejó su teléfono. Si entró más de una persona con sus datos, la ficha lo avisa y el jefe elige a quién le escribe. Si no entró nadie, solo «Reprogramar».
+- **Reprogramar:** abre lo que ya existe en Quirófano (`/quirofano?programar=<cirugía>`) con el paciente elegido y un botón temporal, «Regresar a Atención a pacientes», que se quita al programar o salir (`&regreso=<cirugía>`). De sala de la colegiada, abre la mesa (`/quirofano/colegiada?programar=<cirugía>`) y no lleva ese botón. Si algo lo detiene, dice por qué. No hay otra forma de programar. (Á)
 - **Turnos:** horario, límite por día y el límite de un solo día. Solo el jefe agrega un turno fuera de cupo, y queda marcado; así entra también quien no trae teléfono. Sin tablet. (Á; PM)
 - Si lleva 20 minutos con el mismo paciente, la pantalla avisa «¿sigues aquí?» sin sonido. (Á el aviso; PM el tiempo)
-- **Quejas:** cuántas van en el año, por médico y una por una. (Á)
+- **Quejas:** cuántas van en el año, por médico y una por una. (Á) Se puede pasar a los meses anteriores; el total es el del año del mes que se mira.
+  - Están solo aquí: no se mezclan en Pacientes. Quien además sacó turno sale allá por su turno. (Á)
+  - No se contestan por escrito. (Á)
+  - **Descartar**, de un toque y con «Deshacer»: deja de verse y no cuenta en el total ni contra el médico. No se borra de la base. (Á)
 - **Textos:** los de Incapacidad.
 - **Quirófano, ojito** junto al nombre si el paciente ya vio esa fecha; al tocarlo, cuándo. Al mover la cirugía se apaga solo, sin preguntar nada. (Á)
 
