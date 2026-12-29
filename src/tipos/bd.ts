@@ -252,6 +252,9 @@ export type Database = {
 "atencion_contacto":
 { Args: { "p_canal": string,"p_correo": string,"p_persona": string,"p_telefono": string }; Returns: Json
                            },
+"atencion_decir_piso":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: Json
+                           },
 "atencion_defuncion":
 { Args: { "p_pacientes": (string)[],"p_unidad": string }; Returns: boolean
                            },
@@ -263,6 +266,9 @@ export type Database = {
                            },
 "atencion_documento":
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
+                           },
+"atencion_en_piso":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: Json
                            },
 "atencion_enlace_de":
 { Args: { "p_canal": string }; Returns: unknown
@@ -280,6 +286,9 @@ export type Database = {
                            },
 "atencion_fallecio":
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
+                           },
+"atencion_grupo_de":
+{ Args: { "p_clave": string }; Returns: string
                            },
 "atencion_identidad":
 { Args: { "p_servicio": string }; Returns: Json
@@ -343,6 +352,9 @@ export type Database = {
                            },
 "atencion_turno_para":
 { Args: { "p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"t": Omit<Database["public"]['Tables']["turnos"]['Row'], Database["public"]['Tables']["turnos"]['ComputedFields']> }; Returns: string
+                           },
+"atencion_turno_piso":
+{ Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },
 "atencion_turno_queja":
 { Args: { "p_canal": string,"p_persona": string,"p_queja": string }; Returns: Json

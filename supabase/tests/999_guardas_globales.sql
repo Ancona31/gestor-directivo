@@ -530,6 +530,11 @@ begin
     ('app.atencion_vio_fecha(bytea, uuid)', '{service_role}'),
     ('app.atencion_quiere_fecha(bytea, uuid)', '{service_role}'),
     ('app.fechas_vistas(uuid[])', '{authenticated}'),
+    -- 1458: «Mi paciente está en piso».
+    ('app.atencion_en_piso(public.atencion_personas)', '{}'),
+    ('app.atencion_decir_piso(public.atencion_personas)', '{}'),
+    ('app.atencion_grupo_de(text)', '{}'),
+    ('app.atencion_turno_piso(bytea, uuid)', '{service_role}'),
     -- 1457: Suspendidos.
     ('app.atencion_personas_suspendidas(public.cirugias)', '{}'),
     ('app.atencion_dicho_al_suspendido(public.cirugias, uuid)', '{}'),
