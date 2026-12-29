@@ -81,20 +81,17 @@ async function ponerla(page: Page) {
     return lugares.find((l) => l.split("|")[1] > hoy);
   };
   let lugar = await primero();
+  // Siempre hacia adelante; lo que sigue puede tardar en cargar.
   for (let n = 0; n < 9 && !lugar; n++) {
     await page
       .getByRole("button", { name: /siguiente$/ })
       .filter({ visible: true })
       .first()
       .click();
-    await page.waitForTimeout(1_200);
-    lugar = await primero();
-    // En el teléfono se ve un día: el que se toca.
-    const martes = page.getByRole("button", { name: /^Mar .* libres/ }).filter({ visible: true });
-    if (lugar || !(await martes.count())) continue;
-    await martes.click();
-    await page.waitForTimeout(300);
-    lugar = await primero();
+    for (let t = 0; t < 20 && !lugar; t++) {
+      await page.waitForTimeout(300);
+      lugar = await primero();
+    }
   }
   expect(lugar, "ningún lugar libre de mañana en adelante").toBeTruthy();
   await page.locator(`[data-ms-libre='${lugar}']`).filter({ visible: true }).first().click();
@@ -327,6 +324,8 @@ for (const [equipo, viewport] of [
         let llego = () => {};
         const deMaria = new Promise<void>((r) => (llego = r));
         await page.route(/\/quirofano\?.*programar=/, async (ruta) => {
+          // Solo tarda la carga de la página; lo que se pide después, no.
+          if (ruta.request().method() !== "GET") return ruta.fallback();
           const respuesta = await ruta.fetch();
           await new Promise((r) => setTimeout(r, 4_000));
           await ruta.fulfill({ response: respuesta }).catch(() => undefined);
@@ -369,6 +368,7 @@ for (const [equipo, viewport] of [
       ).toBeVisible(T);
       await page.waitForTimeout(1_500);
       await page.route(/\/quirofano\?.*programar=/, async (ruta) => {
+        if (ruta.request().method() !== "GET") return ruta.fallback();
         const respuesta = await ruta.fetch();
         await new Promise((r) => setTimeout(r, 4_000));
         await ruta.fulfill({ response: respuesta }).catch(() => undefined);
