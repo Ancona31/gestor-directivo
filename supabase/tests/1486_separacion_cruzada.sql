@@ -44,6 +44,7 @@ insert into valores values
   ('fn_cerrar_mi_dispositivo', '{"sesion": "$9"}'),
   ('fn_cerrar_mi_equipo', '{"p_sesion": "$9"}'),
   ('fn_contestar_antecedente', '{"p_pregunta": "alergias"}'),
+  ('fn_contestar_suspendida', '{"p_cirugia": "$3"}'),
   ('fn_dar_codigo_pin', '{"p_persona": "$5"}'),
   ('fn_desbloquear_piso', '{"persona": "$5"}'),
   ('fn_deshacer_salida_unidad', '{"p_que": "salida"}'),
@@ -201,6 +202,8 @@ insert into renglones values
   ('laboratorios', '{"id": 2, "clave_idempotencia": 2, "hb": 6, "contexto": "prequirurgico"}'),
   ('cat_procedimientos', '{"id": 2, "nombre": "Osteosíntesis de prueba", "cie9mc": "79.35"}'),
   ('cirugias', '{"id": 2, "origen": "externa", "estado": "en_cola", "estancia_id": null, "programacion_actual_id": null}'),
+  -- Suspendida, de un paciente que ya entró a la página de atención.
+  ('cirugias', '{"id": 3, "origen": "externa", "estado": "suspendida", "estancia_id": null, "programacion_actual_id": null}'),
   ('solicitudes_externa', '{"id": 2, "cirugia_id": 2, "clave_idempotencia": 2}'),
   ('programaciones_quirofano', '{"id": 2, "clave_idempotencia": 2, "cirugia_id": null, "turno": "matutino", "espacio": 2, "estado": "propuesta", "fecha": "tomorrow"}'::jsonb
      -- Empieza al terminar la primera, a cualquier hora que corra la prueba: comparten sala y no se enciman.

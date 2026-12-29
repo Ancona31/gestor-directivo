@@ -214,6 +214,9 @@ rafaga() { # $1 dispositivo, $2 NSS (vacío = persona nueva en cada ciclo)
     echo "select app.fn_egresar_censo(:'e', 'defuncion', p_pendientes => 'no_aplican') is null;"
   done
 }
+# El día de guardia según la base (cambia a las 07:00 de la unidad), antes y después de la ráfaga.
+guardia() { q -c "select app.dia_de_guardia_de('$SERVICIO', clock_timestamp())"; }
+GUARDIA_ANTES="$(guardia)"
 rafaga "${D[0]}" "$NSS_E" | psql -X -q -At > "$TMP/e0.out" 2>&1 &
 rafaga "${D[1]}" "$NSS_E" | psql -X -q -At > "$TMP/e1.out" 2>&1 &
 for i in 2 3 4 5; do rafaga "${D[$i]}" "" | psql -X -q -At > "$TMP/e$i.out" 2>&1 & done
@@ -221,9 +224,13 @@ wait
 n=$(bloqueos "$TMP"/e*.out)
 [[ "$n" == 0 ]] && bien "sin bloqueos mutuos" || falla "$n bloqueo(s) mutuo(s)"
 # Solo se esperan los rechazos de negocio de la carrera sobre la misma persona.
-raros=$(cat "$TMP"/e*.out | grep ERROR | grep -v -e 'ya tiene otra estancia activa' -e 'no está egresada' \
-  -e 'ya está egresada' -e 'ya egresó del censo' -e 'Ya estaba egresado' -e 'volvió al censo' | grep -vc deadlock || true)
-[[ "$raros" == 0 ]] && bien "solo rechazos de negocio esperados" || { falla "$raros error(es) inesperado(s)"; cat "$TMP"/e*.out | grep ERROR | grep -v -e 'otra estancia' -e 'egresada' | sort | uniq -c | head -5; }
+ESPERADOS=(-e 'ya tiene otra estancia activa' -e 'no está egresada' -e 'ya está egresada' -e 'ya egresó del censo'
+  -e 'Ya estaba egresado' -e 'volvió al censo')
+# «Deshacer» un egreso de antes del corte es de la jefatura (0215): solo cuenta si la ráfaga cruzó el corte de verdad.
+[[ "$(guardia)" == "$GUARDIA_ANTES" ]] || ESPERADOS+=(-e 'Ya pasó el corte de las 07:00')
+inesperados() { cat "$TMP"/e*.out | grep ERROR | grep -v "${ESPERADOS[@]}" | grep -v deadlock || true; }
+raros=$(inesperados | grep -c . || true)
+[[ "$raros" == 0 ]] && bien "solo rechazos de negocio esperados" || { falla "$raros error(es) inesperado(s)"; inesperados | sort | uniq -c | head -5; }
 activas=$(q -c "select coalesce(max(n), 0) from (select count(*) n from public.estancias
   where unidad_id = '$UNIDAD' and egreso_en is null group by paciente_id) x")
 [[ "$activas" -le 1 ]] && bien "a lo más una estancia activa por persona" || falla "persona con $activas estancias activas"

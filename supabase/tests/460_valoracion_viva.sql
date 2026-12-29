@@ -126,9 +126,9 @@ begin
              where c.table_schema || '.' || c.table_name = t and c.column_name in ('unidad_id', 'servicio_id')
                and c.is_nullable = 'NO') = 2, t;
   end loop;
-  foreach f in array array['app.fn_valoracion_no_apta(uuid, text, text, text, jsonb, uuid)',
+  foreach f in array array['app.fn_valoracion_no_apta(uuid, text, text, text, jsonb, uuid, jsonb)',
                            'app.fn_contestar_interconsulta(uuid, text, text, jsonb, uuid)',
-                           'app.fn_agregar_pedido(uuid, jsonb)', 'app.fn_deshacer_vuelta(uuid)',
+                           'app.fn_agregar_pedido(uuid, jsonb, jsonb)', 'app.fn_deshacer_vuelta(uuid)',
                            'app.hilos_de_valoracion()'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
   end loop;

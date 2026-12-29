@@ -470,8 +470,8 @@ describe("Deshacer", () => {
 describe("Fechas y chip", () => {
   it("«mar 22 · 18:10» en la zona de la unidad", () => {
     expect(textoMarca("2026-12-23T00:10:00Z", "America/Mexico_City")).toBe("mar 22 · 18:10");
-    expect(textoMarca(null)).toBe("");
-    expect(textoMarca("no es fecha")).toBe("");
+    expect(textoMarca(null, "America/Mexico_City")).toBe("");
+    expect(textoMarca("no es fecha", "America/Mexico_City")).toBe("");
     expect(textoSubida("2026-12-23T00:10:00Z", "America/Mexico_City")).toBe(
       "Subida mar 22 · 18:10",
     );

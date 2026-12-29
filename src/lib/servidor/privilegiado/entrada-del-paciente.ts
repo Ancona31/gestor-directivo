@@ -1,4 +1,4 @@
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
   errorDeCorreo,
@@ -27,6 +27,8 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
  *  - El QR de la tele es esa dirección más el sello del día: vale solo esa fecha del hospital. Es lo único que deja sacar turno.
  *  - Al entrar, el servidor firma quién es y con qué QR llegó. Esa sesión vive en la pestaña y vence sola; quien la cambie, o
  *    la lleve a otra dirección, no entra.
+ *
+ *  - El aparato lleva un valor al azar (1456); la base guarda solo su sha256.
  *
  * Sin ids libres: PRIMERO la forma del token y que su dirección abra; el id del paciente sale solo de lo firmado. La base
  * comprueba después que sea de ese servicio.
@@ -78,6 +80,11 @@ export async function qrDelDia(tele: string, hoy: string, origen: string): Promi
   );
 }
 
+const APARATO = /^[A-Za-z0-9_-]{43}$/;
+/** El que ya traía ese aparato, o uno nuevo. */
+export const delAparato = (valor: string | undefined) =>
+  valor && APARATO.test(valor) ? valor : randomBytes(32).toString("base64url");
+
 interface Sesion {
   /** Null: abrió, pero todavía no dice quién es. */
   persona: string | null;
@@ -115,6 +122,7 @@ const DEMASIADAS = "Se intentó muchas veces. Vuelva a intentar más tarde.";
 export async function atenderAlPaciente(
   p: PeticionDelPaciente,
   ip: string | null,
+  aparato: string,
 ): Promise<RespuestaAlPaciente> {
   if (!TOKEN_ENLACE.test(p.token)) return cerrada("no_disponible");
   const app = clientePrivilegiado().schema("app");
@@ -182,6 +190,7 @@ export async function atenderAlPaciente(
       p_nss: p.datos.afiliacion,
       p_curp: p.datos.curp,
       p_ip,
+      p_aparato: comoBytea(createHash("sha256").update(aparato).digest()),
     });
     persona = (r.data as { persona?: string } | null)?.persona ?? null;
     return segun(r, NO_ENTRO);
@@ -204,6 +213,13 @@ export async function atenderAlPaciente(
   if (p.que === "turno") {
     // Sin el QR de hoy no hay turno; la pantalla ya lo dice.
     if (!conQr || (p.opcion === "queja" && !queja)) return responder();
+    if (p.opcion === "piso") {
+      const r = await app.rpc("atencion_turno_piso", { p_canal, p_persona: persona });
+      // Si ya no está en piso, se vuelve a leer cómo va: el teléfono ya lo puso.
+      return r.error && codigoDeSqlstate(r.error.code) === "dato_invalido"
+        ? responder()
+        : segun(r, "");
+    }
     return segun(
       p.opcion === "queja"
         ? await app.rpc("atencion_turno_queja", {
@@ -264,6 +280,14 @@ export async function atenderAlPaciente(
     queja = siHay(objeto(r.data).id) ?? queja;
     return segun(r, "Elija a su médico y cuéntenos qué pasó.");
   }
+  if (p.que === "fecha" || p.que === "quiero")
+    return segun(
+      await app.rpc(p.que === "fecha" ? "atencion_vio_fecha" : "atencion_quiere_fecha", {
+        p_canal,
+        p_persona: persona,
+      }),
+      "Vuelva a abrir su fecha.",
+    );
   if (p.que === "cambio") {
     // La que acaba de mandar: va firmada, no la dice la pantalla.
     if (!queja) return responder();
