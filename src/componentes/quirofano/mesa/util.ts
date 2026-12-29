@@ -286,9 +286,10 @@ export function revisarLugar(
 
 /**
  * ¿Quien mira puede mover esta cirugía en la mesa? La misma regla para «Mover» de la ficha y para
- * arrastrarla: la suya (o cualquiera, el moderador), con lugar en un turno, que no haya pasado, sin un
- * cambio por autorizar, fuera de su propia sala (eso va en «Mi servicio») y según la fase. Lo que ya
- * no está listo lo decide antes el moderador en su ficha (con la junta cerrada, se mueve como siempre).
+ * arrastrarla: la suya (o cualquiera, el moderador), con lugar en un turno, que no haya pasado ni se
+ * haya operado, sin un cambio por autorizar, fuera de su propia sala (eso va en «Mi servicio») y según
+ * la fase. Lo que ya no está listo lo decide antes el moderador en su ficha (con la junta cerrada, se
+ * mueve como siempre).
  */
 export function puedeMover(
   lectura: LecturaMesa,
@@ -299,7 +300,7 @@ export function puedeMover(
   const moderador = lectura.rol === "moderador";
   const mi = lectura.miServicioHospitalId;
   const esSuyo = moderador || (!!mi && mi === c.servicioHospitalId);
-  if (!esSuyo || !c.turno || c.fecha < hoy) return false;
+  if (!esSuyo || !c.turno || c.fecha < hoy || c.operada) return false;
   if (c.estado === "por_autorizar" || c.porAutorizar) return false;
   if (t?.propiaDe && t.propiaDe === c.servicioHospitalId) return false;
   if (moderador && !c.protocolo.completo && lectura.fase !== "cerrada") return false;
