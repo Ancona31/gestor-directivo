@@ -74,7 +74,7 @@ begin
   -- Lo que lee el paciente: lo suyo, los médicos de ese servicio y los textos.
   r := app.atencion_inicio(k, m);
   assert (select array_agg(x order by x) from jsonb_object_keys(r) x)
-    = '{abre,cerrados,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,quedan,respuesta,telefono,textos,turno}', r::text;
+    = '{abre,cerrados,cirugia,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,quedan,respuesta,telefono,textos,turno}', r::text;
   assert jsonb_array_length(r -> 'comprobantes') = 2 and r -> 'comprobantes' -> 0 ->> 'tipo' = 'dias' and r -> 'textos' = 'null';
   assert (select bool_and(p.servicio_id = pg_temp.id_de('a') and p.tipo = 'medico_base' and p.activo) and count(*) > 0
             from jsonb_array_elements(r -> 'medicos') x join public.personal p on p.id = (x ->> 'id')::uuid), 'médicos de ese servicio';

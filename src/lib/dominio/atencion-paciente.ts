@@ -3,6 +3,7 @@
  * contacto y todo lo que puede leer. Puro. La base vuelve a comprobar cada dato (1439).
  */
 import {
+  leerFaltas,
   horarioCorto,
   leerTurnosDeHoy,
   lista,
@@ -10,6 +11,8 @@ import {
   porQueSinTurno,
   siHay,
   type DireccionDeHoja,
+  type EstadoDeCirugia,
+  type Falta,
 } from "./atencion";
 import {
   COMPROBANTE_VACIO,
@@ -106,7 +109,7 @@ export const LARGO_CAMBIO = 400;
 
 /**
  * Todo lo que sale de aquí al paciente. Es la lista completa: lo que contestó el jefe, su turno, sus últimos cuatro números, los
- * médicos del servicio para elegir al suyo, lo que se lee en Incapacidad y sus comprobantes.
+ * médicos del servicio para elegir al suyo, lo que se lee en Incapacidad, sus comprobantes y en qué paso va su cirugía.
  */
 export interface InicioDelPaciente {
   nombre: string;
@@ -125,6 +128,15 @@ export interface InicioDelPaciente {
   comprobantes: Comprobante[];
   /** La que acaba de mandar. */
   queja: SuQueja | null;
+  /** En qué paso va su cirugía; null, no se encontró. */
+  cirugia: {
+    estado: EstadoDeCirugia;
+    /** Solo el día. */
+    fecha: string | null;
+    faltan: Falta[];
+    /** Hoy ya dijo que la quiere. */
+    pidio: boolean;
+  } | null;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
   horario: string | null;
 }
@@ -151,6 +163,9 @@ export type PeticionDelPaciente = { token: string; sesion: string | null } & (
   | { que: "turno"; opcion: Opcion | "queja" }
   | { que: "queja"; medico: string; texto: string }
   | { que: "cambio"; texto: string }
+  /** Abrió «Mi fecha de cirugía». */
+  | { que: "fecha" }
+  | { que: "quiero" }
 );
 
 export interface RespuestaAlPaciente {
@@ -203,6 +218,9 @@ export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
       return { ...base, que: "queja", medico: letras(o.medico), texto: letras(o.texto) };
     case "cambio":
       return { ...base, que: "cambio", texto: letras(o.texto) };
+    case "fecha":
+    case "quiero":
+      return { ...base, que: o.que };
     default:
       return null;
   }
@@ -229,6 +247,7 @@ export function leerInicio(
   const t = leerTurnosDeHoy(o);
   const r = objeto(o.respuesta);
   const [turno] = lista([o.turno].filter(Boolean));
+  const [cirugia] = lista([o.cirugia].filter(Boolean));
   return {
     nombre: String(o.nombre),
     telefono: siHay(o.telefono),
@@ -245,6 +264,14 @@ export function leerInicio(
     textos: conLosDeFabrica(leerTextosGuardados(o.textos)),
     comprobantes: leerComprobantes(o.comprobantes, direccion),
     queja: queja ? leerSuQueja(objeto(queja), direccion) : null,
+    cirugia: cirugia
+      ? {
+          estado: cirugia.estado as EstadoDeCirugia,
+          fecha: siHay(cirugia.fecha),
+          faltan: leerFaltas(cirugia.faltan),
+          pidio: cirugia.pidio === true,
+        }
+      : null,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
     haySuTurno: conQr && !porQueSinTurno(t),
