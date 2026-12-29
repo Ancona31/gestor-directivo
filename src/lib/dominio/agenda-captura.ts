@@ -15,7 +15,14 @@ import type {
 } from "./agenda";
 import { TIPOS_EVENTO_AGENDA } from "./agenda";
 import type { FechasSinVacaciones } from "./agenda";
-import { conDia, nombreEvento, type Calendario, type CirugiaCalendario } from "./agenda-calendario";
+import {
+  conDia,
+  horarioEvento,
+  nombreEvento,
+  textoDuracion,
+  type Calendario,
+  type CirugiaCalendario,
+} from "./agenda-calendario";
 import { textoAusencia } from "./plantilla";
 import { esFinDeSemana, inicioDeMes, sumarDias, sumarMeses } from "./quirofano/dia";
 import { festivosDeFabrica } from "./quirofano/festivos";
@@ -394,13 +401,14 @@ export function escribirAusencia(
 export function escribirEvento(dato: string, valor: unknown): string {
   if (dato === "tipo") return TIPOS_EVENTO_AGENDA[valor as DatosEvento["tipo"]] ?? "Otro";
   if (dato === "dia") return conDia(String(valor));
+  if (dato === "duracion") return `Dura ${textoDuracion(Number(valor))}`;
   if (dato === "semanal") return valor ? "Se repite cada semana" : "No se repite";
-  return valor ? String(valor) : "Sin nombre";
+  return valor ? String(valor) : "Sin nombre propio";
 }
 
-/** «Sesión, lun 21 dic, 08:00». */
+/** «Sesión, lun 21 dic, 08:00 a 09:00». */
 export const textoEvento = (d: DatosEvento): string =>
-  `${nombreEvento(d)}, ${conDia(d.dia)}, ${d.hora}`;
+  `${nombreEvento(d)}, ${conDia(d.dia)}, ${horarioEvento(d)}`;
 
 /** Lo escrito, dato por dato. */
 export const enPalabras = (

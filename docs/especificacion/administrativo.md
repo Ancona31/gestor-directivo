@@ -60,6 +60,7 @@ Origen de cada punto: `docs/especificacion/origen/administrativo.md` (**O**), `d
 - Al guardar una ausencia sale la lista de sus cirugías, y el jefe cambia cirujano o fecha una por una.
 - El aviso de buscar suplente sale una quincena antes.
 - Los eventos los captura el jefe o su suplente y pueden repetirse cada semana.
+- Un evento lleva nombre, hora en que empieza y cuánto dura. «se pueden crear eventos pero no se puede agregar duracion, ni se puede cambiar el nombre al evento». (Á, 29-dic) El nombre es opcional: sin él se llama como su tipo; en «Otro» es obligatorio. Dura 1 hora si no se cambia, de media en media hora, y termina el mismo día. (Maqueta aprobada por Ángel, 29-dic)
 
 ## 3. Lo que Ángel nunca dijo (confirmar con él antes de construir)
 

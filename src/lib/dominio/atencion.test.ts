@@ -15,6 +15,7 @@ import {
   mensajeDeFabrica,
   resumenDeTurnos,
   type TurnosDeHoy,
+  horaHablada,
 } from "./atencion";
 
 const config = { dias: [1, 2, 3, 4, 5], abre: "08:00", cierra: "11:00", cupo: 20 };
@@ -293,4 +294,14 @@ describe("los anuncios", () => {
     expect(limpiarAnuncio(a)).toEqual({ ...a, titulo: "Hoy no", texto: null });
     expect(limpiarAnuncio({ ...a, imagen: "i1" })).toMatchObject({ titulo: null, imagen: "i1" });
   });
+});
+
+describe("la hora que lee el paciente", () => {
+  it.each([
+    ["00:15", "12:15 de la madrugada"],
+    ["08:00", "8:00 de la mañana"],
+    ["12:30", "12:30 de la tarde"],
+    ["18:45", "6:45 de la tarde"],
+    ["19:00", "7:00 de la noche"],
+  ])("%s → %s", (hora, dicha) => expect(horaHablada(hora)).toBe(dicha));
 });

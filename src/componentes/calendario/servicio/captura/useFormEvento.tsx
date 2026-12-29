@@ -15,7 +15,13 @@ import {
   type EventoAgenda,
   type TipoEventoAgenda,
 } from "@/lib/dominio/agenda";
-import { textoMinuto } from "@/lib/dominio/agenda-calendario";
+import {
+  duracionesDesde,
+  horarioEvento,
+  nombreEvento,
+  textoDuracion,
+  textoMinuto,
+} from "@/lib/dominio/agenda-calendario";
 import {
   enPalabras,
   escribirEvento,
@@ -43,6 +49,7 @@ export const datosDeEvento = (e: EventoAgenda): DatosEvento => ({
   nombre: e.nombre,
   dia: e.serie,
   hora: e.hora,
+  duracion: e.duracion,
   semanal: e.semanal,
 });
 
@@ -64,14 +71,18 @@ export function useFormEvento({
   const [tipo, setTipo] = useState<TipoEventoAgenda>(edita?.tipo ?? "sesion");
   const [nombre, setNombre] = useState(edita?.nombre ?? "");
   const [hora, setHora] = useState(edita?.hora ?? inicio.hora ?? "08:00");
+  const [dura, setDura] = useState(edita?.duracion ?? 60);
   const [semanal, setSemanal] = useState(edita?.semanal ?? false);
   const [alAbrir] = useState(() => edita && congelar(datosDeEvento(edita)));
 
+  const duraciones = duracionesDesde(hora, edita?.duracion ?? 60);
   const datos: DatosEvento = {
     tipo,
-    nombre: tipo === "otro" ? nombre.replace(/\s+/g, " ").trim() : null,
+    nombre: nombre.replace(/\s+/g, " ").trim() || null,
     dia,
     hora,
+    // Si a esa hora ya no cabe, lo más que cabe.
+    duracion: duraciones.includes(dura) ? dura : duraciones[duraciones.length - 1],
     semanal,
   };
   const completo = tipo !== "otro" || !!datos.nombre;
@@ -215,21 +226,29 @@ export function useFormEvento({
           valor={tipo}
           alElegir={(v) => setTipo(v as TipoEventoAgenda)}
         />
-        {tipo === "otro" ? (
-          <Campo
-            etiqueta="Nombre"
-            value={nombre}
-            maxLength={80}
-            autoComplete="off"
-            onChange={(e) => setNombre(e.currentTarget.value)}
-          />
-        ) : null}
-        <Selector
-          etiqueta="Hora"
-          opciones={[...new Set([...HORAS, hora])].sort().map((h) => ({ valor: h, etiqueta: h }))}
-          value={hora}
-          onChange={(e) => setHora(e.currentTarget.value)}
+        <Campo
+          etiqueta={tipo === "otro" ? "Nombre" : "Nombre (opcional)"}
+          value={nombre}
+          placeholder={tipo === "otro" ? undefined : nombreEvento({ tipo, nombre: null })}
+          maxLength={80}
+          autoComplete="off"
+          onChange={(e) => setNombre(e.currentTarget.value)}
         />
+        <div className="grid grid-cols-2 gap-2">
+          <Selector
+            etiqueta="Empieza"
+            opciones={[...new Set([...HORAS, hora])].sort().map((h) => ({ valor: h, etiqueta: h }))}
+            value={hora}
+            onChange={(e) => setHora(e.currentTarget.value)}
+          />
+          <Selector
+            etiqueta="Dura"
+            opciones={duraciones.map((d) => ({ valor: String(d), etiqueta: textoDuracion(d) }))}
+            value={String(datos.duracion)}
+            onChange={(e) => setDura(Number(e.currentTarget.value))}
+          />
+        </div>
+        <p className="ca-leve" aria-live="polite">{`De ${horarioEvento(datos)}`}</p>
         <Interruptor
           etiqueta="Se repite cada semana"
           checked={semanal}
