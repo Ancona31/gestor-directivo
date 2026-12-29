@@ -50,10 +50,11 @@ export interface MembreteQuirofano {
   /** «DATOS DE PRUEBA» mientras la plataforma tenga datos ficticios. */
   leyenda: string | null;
   /** Zona de la unidad (para las horas de publicación y de generación). */
-  zona: string | null;
+  zona: string;
 }
 
-export const MEMBRETE_QUIROFANO_FABRICA: MembreteQuirofano = {
+/** Sin zona: la pone quien arma el impreso; nunca se supone una. */
+export const MEMBRETE_QUIROFANO_FABRICA: Omit<MembreteQuirofano, "zona"> = {
   instituciones: [],
   unidad: "Unidad médica",
   servicio: "Servicio",
@@ -61,7 +62,6 @@ export const MEMBRETE_QUIROFANO_FABRICA: MembreteQuirofano = {
   logoSecundario: null,
   color: COLOR_CABECERA_CENSO,
   leyenda: "DATOS DE PRUEBA",
-  zona: null,
 };
 
 /** La paleta del papel (maqueta: --inst, --clara, --rej, --sec, --rojo). */
@@ -439,7 +439,7 @@ export function camposHojaDelDia(h: HojaDelDia): [string, string][] {
 }
 
 /** El pie de la hoja del día. */
-export function pieHojaDelDia(h: HojaDelDia, zona: string | null): string {
+export function pieHojaDelDia(h: HojaDelDia, zona: string): string {
   const pub = h.publicacion
     ? `Publicada el ${momentoCorto(h.publicacion.publicadaEn, zona)}${h.publicacion.publicadaPor ? ` por ${h.publicacion.publicadaPor}` : ""}`
     : "Tentativa: aún no se publica";

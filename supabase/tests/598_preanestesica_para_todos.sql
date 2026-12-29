@@ -9,6 +9,7 @@
 --     servicio por servicio; el operado no).
 -- Dos unidades: la vecina no ve ni toca nada, y en la suya rige lo mismo.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -92,7 +93,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000598c1', '00000000-0000-0000-0000-0000000598a1', '00000000-0000-0000-0000-0000000598b1', 'residente', 'Residente Prueba Uno');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000598c1', '00000000-0000-0000-0000-0000000598a1', '00000000-0000-0000-0000-0000000598b1', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000598b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000598b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000598d1', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
@@ -115,7 +116,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000598d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000598c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000598c1');
 
 -- ── 1. Todos los caminos ───────────────────────────────────────────────────────
 do $$

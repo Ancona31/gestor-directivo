@@ -4,6 +4,7 @@
 -- la hora de captura; registro_invalido no se egresa por aquí. Dos unidades: la vecina no ve ni
 -- toca nada. Sin depender de la hora del día: todo relativo a now() y siempre en el pasado.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;  -- persona y datos propios en dos sentencias (0171)
 
@@ -51,8 +52,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000215c1', '00000000-0000-0000-0000-0000000215a1', '00000000-0000-0000-0000-0000000215b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000215c2', '00000000-0000-0000-0000-0000000215a2', '00000000-0000-0000-0000-0000000215b2', null, 'R3');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000215b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000215b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000215b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000215b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000215d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000215d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -62,7 +63,7 @@ grant select, insert, update on k to authenticated, service_role;
 do $$
 declare
   firma constant text :=
-    'app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid)';
+    'app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid, jsonb)';
 begin
   assert has_function_privilege('authenticated', firma, 'EXECUTE');
   assert not has_function_privilege('anon', firma, 'EXECUTE');
@@ -81,7 +82,7 @@ end $$;
 -- ── 1. Como el residente de A ──────────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000215d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000215c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000215c1');
 do $$
 declare r jsonb; e public.estancias; antes timestamptz;
 begin
@@ -142,7 +143,7 @@ end $$;
 
 -- ── 2. La vecina (B) no ve ni toca nada de A ───────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000215d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000215c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000215c2');
 do $$
 begin
   assert (select count(*) from public.estancias where servicio_id = '00000000-0000-0000-0000-0000000215b1') = 0,

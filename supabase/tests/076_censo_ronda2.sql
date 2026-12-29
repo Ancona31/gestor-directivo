@@ -3,6 +3,7 @@
 -- con espera y sobreocupación, catálogo de camas, modos del médico tratante (y reasignación solo
 -- del jefe), anular ingreso, retiro por error y restitución; RLS (propio, otro servicio, anónimo).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -79,8 +80,8 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula,
   select ('00000000-0000-0000-0000-00000000761' || n)::uuid, '00000000-0000-0000-0000-0000000076a1', '00000000-0000-0000-0000-0000000076b1', '9976000' || n, n
     from generate_series(1, 3) n;
 -- d1: residente A · d2: médico M1 de A · d3: personal B
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000076b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000076b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000076b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000076b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000076d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000076d2', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000076d3', null, null)).id;
@@ -89,16 +90,16 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000076cb', '00000000-0000-0000-0000-0000000076a2', '00000000-0000-0000-0000-0000000076b2', 'residente', 'Residente Prueba B');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000076cb', '00000000-0000-0000-0000-0000000076a2', '00000000-0000-0000-0000-0000000076b2', null, 'R2');
-update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000076cb' where id = '00000000-0000-0000-0000-0000000076d3';
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000076cb', '00000000-0000-0000-0000-0000000076d3');
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on k to anon;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000076d2');
-select app.declarar_personal('00000000-0000-0000-0000-000000007611');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000000007611');
 select pg_temp.como('00000000-0000-0000-0000-0000000076d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000076c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000076c3');
 
 -- ── 6. Médico tratante: modo por omisión "quien ingresa" ───────────────────────
 do $$
