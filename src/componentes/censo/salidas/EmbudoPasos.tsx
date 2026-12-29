@@ -60,6 +60,7 @@ import {
   type Respuestas,
 } from "./flujo-salidas";
 import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
+import type { LoVistoDelEmbudo } from "@/lib/dominio/censo";
 import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { flujoInicial, hayContestado, seguirLoVigente } from "./seguir-lo-vigente";
 import { useVigente, type DatoVigente } from "./vigente";
@@ -78,7 +79,15 @@ export interface ChoqueDelEmbudo extends Omit<PreguntaDeChoque, "elegir"> {
 }
 
 export type ResultadoGuardado =
-  { ok: true } | { ok: false; codigo: string; error: string; choque?: ChoqueDelEmbudo };
+  | { ok: true }
+  | {
+      ok: false;
+      codigo: string;
+      error: string;
+      choque?: ChoqueDelEmbudo;
+      /** Otra persona cambió algo de lo que enseña el embudo: se dice igual que al revisar antes de guardar. */
+      cambio?: boolean;
+    };
 
 export interface PropsEmbudoPasos {
   /** Nombre del diálogo ("Salida del operado"); puede depender de lo contestado (defunción). */
@@ -107,7 +116,12 @@ export interface PropsEmbudoPasos {
    * `useGuardarAparte`.
    */
   debajoDelPrimero?: ReactNode;
-  alGuardar: (a: Respuestas, inmediata: OpcionPaso | null) => Promise<ResultadoGuardado>;
+  /** `loVisto`: lo que enseña el embudo y la base compara al guardar (1459); null si no se sabe. */
+  alGuardar: (
+    a: Respuestas,
+    inmediata: OpcionPaso | null,
+    loVisto: LoVistoDelEmbudo | null,
+  ) => Promise<ResultadoGuardado>;
   /** Cerrar sin guardar (✕, Escape, Atrás en el primer paso). */
   alSalir: () => void;
   /**
@@ -126,7 +140,7 @@ export interface PropsEmbudoPasos {
     alDia: () => void;
     retomar: (guardado: unknown) => void;
   };
-  /** Lo que la base no compara al guardar y aquí se revisa justo antes (vigente.tsx). Sin ella, todo si no hay `visto`. */
+  /** Lo que se revisa justo antes de guardar (vigente.tsx) y va con el guardado. Sin ella, todo si no hay `visto`. */
   revisa?: readonly DatoVigente[];
   /** De eso, lo que con estas respuestas la base sí mira al guardar, y dice mejor qué falta. */
   loMiraLaBase?: (a: Respuestas) => readonly DatoVigente[];
@@ -352,7 +366,11 @@ export function EmbudoPasos({
       setDir(-1);
       return;
     }
-    await correr(() => alGuardar(respuestas, inmediata), false, loMiraLaBase?.(respuestas));
+    await correr(
+      () => alGuardar(respuestas, inmediata, vigente.loQueSeVio()),
+      false,
+      loMiraLaBase?.(respuestas),
+    );
   }
 
   /** Un guardado a la vez. `aparte`: su error no va en el embudo, lo dice quien lo pidió. */
@@ -376,7 +394,8 @@ export function EmbudoPasos({
       else {
         // La base ya dijo por qué no, y la pantalla se pone al día: con eso se vuelve a elegir.
         if (!no && r.codigo === "regla") vigente.seRechazo();
-        if (!r.choque && !aparte) setError({ codigo: r.codigo, texto: r.error });
+        const texto = r.cambio ? vigente.cambioAlGuardar() : r.error;
+        if (!r.choque && !aparte) setError({ codigo: r.cambio ? "dato" : r.codigo, texto });
       }
       setChoque(r.ok ? null : (r.choque ?? null));
       return r;
