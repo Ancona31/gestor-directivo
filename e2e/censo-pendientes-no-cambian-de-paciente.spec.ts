@@ -672,6 +672,7 @@ for (const [aparato, viewport, quien, ms, tarda] of [
       ["quien mira", 160],
       ["quien mira", 160, 14_000],
       ["otra persona, mientras la propia sube,", 160, 14_000],
+      ["quien mira, a la vez que otra persona cambia al de abajo,", 160, 3_000],
     ] as const
   ).map(
     ([quien, ms, tarda = 0]) =>
@@ -693,6 +694,8 @@ for (const [aparato, viewport, quien, ms, tarda] of [
       has: page.locator("[data-circulo]:visible"),
     });
     const id = (await visibles.first().getAttribute("data-vigente"))!;
+    const junto = quien.startsWith("quien mira,");
+    const abajo = (await visibles.nth(1).getAttribute("data-vigente"))!;
     const abre = (p: Page) =>
       p.locator(`[data-vigente="${id}"]:visible [data-abrir-pendiente]`).click();
     const dos = await porTipo(COMPUTADORA);
@@ -734,12 +737,19 @@ for (const [aparato, viewport, quien, ms, tarda] of [
       await page.route("**/storage/v1/object/upload/**", async (ruta) => {
         await page.waitForTimeout(tarda);
         subio += 1;
+        // Sin aviso en vivo: llega en la misma lectura que la propia.
+        if (junto)
+          psql(
+            `set session_replication_role = replica;
+             update public.pendientes set descripcion = 'Avisar a la familia', actualizado_en = now()
+              where id = '${abajo}'`,
+          );
         await ruta.continue();
       });
     }
     const primero = quien.startsWith("otra persona,");
     if (primero) await agregarFoto(page, id);
-    await agregarFoto(quien === "quien mira" ? page : dos, id);
+    await agregarFoto(quien.startsWith("quien mira") ? page : dos, id);
     const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: string }).__cayo);
     await expect
       .poll(cayo, { ...EN_VIVO, timeout: EN_VIVO.timeout + tarda })
@@ -755,6 +765,10 @@ for (const [aparato, viewport, quien, ms, tarda] of [
       for (const p of [page, dos]) await p.context().close();
       return;
     }
+    if (junto)
+      await expect(page.locator(`[data-vigente="${abajo}"]:visible`)).toContainText(
+        "Avisar a la familia",
+      );
     await page.waitForTimeout(1_200);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(e.pacientes.map((_, n) => e.estado(n))).toEqual(Array(3).fill("abierto"));
