@@ -589,7 +589,7 @@ export function ProveedorPiso({
   const ocultar = useCallback(
     (id: string) => {
       setOcultos((s) => new Set(s).add(id));
-      esperados.esperarYa({ acto: "hecho", id });
+      esperados.esperar({ acto: "hecho", id });
     },
     [esperados],
   );
@@ -626,7 +626,7 @@ export function ProveedorPiso({
   const sePidio = useCallback(
     (id: string) => {
       setPedidosAqui((s) => [...s, id]);
-      esperados.esperarYa({ acto: "pedido", id });
+      esperados.esperar({ acto: "pedido", id });
     },
     [esperados],
   );
@@ -1870,7 +1870,7 @@ export function ProveedorPiso({
           const mensaje = [nombre, resumen, estudio?.paciente].filter(Boolean).join(" · ");
           // Hecho desde ya: el censo y las fotos se releen por separado y, entre una y otra, se ofrecía contestarlo.
           ocultar(pendienteId);
-          esperados.esperarYa({ acto: "foto", id: pendienteId, desde });
+          esperados.esperar({ acto: "foto", id: pendienteId, desde });
           mostrar({
             titulo: nombre
               ? cerro
@@ -1894,7 +1894,7 @@ export function ProveedorPiso({
           mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" });
         }}
         alGuardar={(o, archivoId, desde) => {
-          esperados.esperarYa({ acto: "foto", id: o.pendienteId, desde });
+          esperados.esperar({ acto: "foto", id: o.pendienteId, desde });
           if (o.completar) cerrarConSuFoto(o, archivoId);
           else {
             const mensaje = [o.nombre ?? o.texto ?? tituloFotoPendiente(o.tipo), o.paciente]

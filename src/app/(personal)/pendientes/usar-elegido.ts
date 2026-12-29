@@ -9,7 +9,8 @@ import {
   type Objetivo,
   type QuienMira,
 } from "@/lib/dominio/pendientera/elegido";
-import { RECIEN_MOVIDO_MS } from "../_piso/se-asienta";
+
+const RECIEN_CAMBIO_MS = 450;
 
 /**
  * Lo elegido en la pantalla (la regla, en `pendientera/elegido.ts`). `listo()`: ¿lo que se toca ahora
@@ -37,10 +38,10 @@ export function useElegido(ahora: readonly Objetivo[], quien: QuienMira, de: str
     escoger,
     /** «Seguir con»: su botón sale donde estaba el que actúa, y le deja su lugar. */
     seguirCon: (n: number) => {
-      if (performance.now() - desde.current < RECIEN_MOVIDO_MS) return;
+      if (performance.now() - desde.current < RECIEN_CAMBIO_MS) return;
       desde.current = performance.now();
       escoger(n);
     },
-    listo: () => !elegido.suelto && performance.now() - desde.current >= RECIEN_MOVIDO_MS,
+    listo: () => !elegido.suelto && performance.now() - desde.current >= RECIEN_CAMBIO_MS,
   };
 }

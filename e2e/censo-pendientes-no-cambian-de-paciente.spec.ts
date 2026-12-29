@@ -589,6 +589,57 @@ for (const [aparato, viewport] of [
         await page.context().close();
       });
 
+for (const [aparato, viewport] of [
+  ["computadora", COMPUTADORA],
+  ["iPad", IPAD],
+  ["teléfono", TELEFONO],
+] as const)
+  for (const ms of [0, 420, 480, 540])
+    test(`Pendientes por tipo en ${aparato}: completa uno y la lista se asienta; el toque a los ${ms} ms no completa al que subió`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar");
+      const page = await aPendientes(browser, e, viewport);
+      await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+      await page.waitForTimeout(800);
+      const filas = page.locator("[data-vigente]:visible");
+      const ids = await filas.evaluateAll((l) => l.map((r) => (r as HTMLElement).dataset.vigente!));
+      const n = (id: string) => e.pacientes.findIndex((p) => p.pendiente === id);
+      const punto = await centro(filas.first().locator("[data-circulo]"));
+      await page.evaluate(
+        ([sube, [x, y], ms]) => {
+          const w = window as unknown as { __cayo?: string };
+          const fila = [...document.querySelectorAll<HTMLElement>(`[data-vigente="${sube}"]`)].find(
+            (r) => r.offsetParent,
+          )!;
+          const antes = fila.offsetTop;
+          const mirar = () => {
+            if (fila.offsetTop > antes - 20) return void requestAnimationFrame(mirar);
+            setTimeout(() => {
+              const t = document.elementFromPoint(x, y)!;
+              w.__cayo = t.closest<HTMLElement>("[data-vigente]")?.dataset.vigente ?? "nada";
+              t.dispatchEvent(
+                new MouseEvent("click", {
+                  bubbles: true,
+                  cancelable: true,
+                  clientX: x,
+                  clientY: y,
+                }),
+              );
+            }, ms);
+          };
+          requestAnimationFrame(mirar);
+        },
+        [ids[1], punto, ms] as const,
+      );
+      await filas.first().locator("[data-circulo]").click();
+      const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: string }).__cayo);
+      await expect.poll(cayo, EN_VIVO).toBe(ids[1]);
+      await page.waitForTimeout(1_500);
+      expect(ids.map((id) => e.estado(n(id)))).toEqual(["resuelto", "abierto", "abierto"]);
+      await page.context().close();
+    });
+
 /** «Foto» en su tarjeta abierta. */
 async function agregarFoto(page: Page, id: string) {
   const elegir = page.waitForEvent("filechooser");

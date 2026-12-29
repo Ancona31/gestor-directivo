@@ -1,38 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { crearEsperados, EN_CAMINO_MS, ESPERA_MS } from "./esperados";
+import { crearEsperados, ESPERA_MS } from "./esperados";
 
 describe("lo que se espera ver de los actos de esta pantalla", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
   const voy = { acto: "voy_yo", id: "1" } as const;
 
-  it("mientras se guarda, sigue; al contestar empieza a contar y luego caduca", () => {
+  it("si nunca contesta, se deja de esperar", () => {
     const e = crearEsperados();
-    const espera = e.esperar(voy);
-    vi.advanceTimersByTime(3 * ESPERA_MS);
-    expect(e.ver().lista).toHaveLength(1);
-    espera.guardado();
+    e.esperar(voy);
     vi.advanceTimersByTime(ESPERA_MS - 1);
     expect(e.ver().lista).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(e.ver().lista).toHaveLength(0);
   });
-  it("si nunca contesta, hay un tope", () => {
+  it("al contestar empieza a contar, aunque haya tardado", () => {
     const e = crearEsperados();
-    e.esperar(voy);
-    vi.advanceTimersByTime(EN_CAMINO_MS - 1);
-    expect(e.ver().lista).toHaveLength(1);
+    const espera = e.esperar(voy);
+    vi.advanceTimersByTime(3 * ESPERA_MS);
+    espera.guardado();
+    vi.advanceTimersByTime(ESPERA_MS - 1);
+    expect(e.ver()).toEqual({ lista: [{ ...voy, n: 1 }], actos: 1 });
     vi.advanceTimersByTime(1);
     expect(e.ver().lista).toHaveLength(0);
   });
   it("si falla o se deshace, ya no se espera; cuántos ha habido no baja", () => {
     const e = crearEsperados();
     e.esperar(voy).fallo();
-    e.esperarYa({ acto: "hecho", id: "1" });
-    e.esperarYa({ acto: "hecho", id: "2" });
+    e.esperar({ acto: "hecho", id: "1" });
+    e.esperar({ acto: "hecho", id: "2" });
     e.olvidarHecho("1");
     expect(e.ver().lista.map((x) => "id" in x && x.id)).toEqual(["2"]);
-    vi.advanceTimersByTime(ESPERA_MS);
-    expect(e.ver()).toEqual({ lista: [], actos: 3 });
+    expect(e.ver().actos).toBe(3);
   });
 });

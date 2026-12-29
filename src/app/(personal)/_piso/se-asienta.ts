@@ -1,7 +1,7 @@
 "use client";
 
 import { usePiso } from "./contexto";
-import { useRecienMovidos } from "./recien-movido";
+import { DE_PASO_MS, useRecienMovidos } from "./recien-movido";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 import {
   useCallback,
@@ -20,8 +20,6 @@ import {
  * el mismo punto cae en el que ya está hecho, y quien completa varios seguidos los encuentra donde los vio.
  */
 export const EN_SU_LUGAR_MS = 1_600;
-/** Al asentarse la lista, lo que se movió no recibe toques: el dedo iba a lo que estaba ahí antes. */
-export const RECIEN_MOVIDO_MS = 450;
 
 const renglones = (raiz: HTMLElement | null) =>
   Array.from(raiz?.querySelectorAll<HTMLElement>("[data-vigente]") ?? []);
@@ -100,7 +98,7 @@ export function useSeAsienta<L>(
     if (!salieron) return;
     movidos.current = {
       ids: new Set(renglones(raiz.current).map((r) => r.dataset.vigente!)),
-      hasta: performance.now() + RECIEN_MOVIDO_MS,
+      hasta: performance.now() + DE_PASO_MS,
     };
   }, [salieron, raiz]);
 
@@ -112,7 +110,7 @@ export function useSeAsienta<L>(
           .map((r) => r.dataset.vigente!)
           .filter((id) => !volvieron.ids.includes(id)),
       ),
-      hasta: performance.now() + RECIEN_MOVIDO_MS,
+      hasta: performance.now() + DE_PASO_MS,
     };
   }, [volvieron, raiz]);
 
@@ -136,7 +134,7 @@ export function useSeAsienta<L>(
             .filter((r) => habia.get(r.dataset.vigente!) !== r.getBoundingClientRect().top)
             .map((r) => r.dataset.vigente!),
         ),
-        hasta: performance.now() + RECIEN_MOVIDO_MS,
+        hasta: performance.now() + DE_PASO_MS,
       };
     }
     const p = pasado.current;

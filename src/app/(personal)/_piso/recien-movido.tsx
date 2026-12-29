@@ -16,7 +16,7 @@ import { useLoEsperado } from "./esperados";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 
 /** El toque que ya venía en camino cuando otra persona movió la lista no puede caer en otro renglón. */
-const DE_PASO_MS = 600;
+export const DE_PASO_MS = 600;
 
 /** Lo que tarda en acomodarse la pantalla tras lo que hizo la propia persona. */
 const SE_ACOMODA_MS = 600;
