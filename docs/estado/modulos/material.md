@@ -720,3 +720,8 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - El vale a nombre del tratante va aparte, cuando Piso avise de su función (127) y Acceso agregue la matrícula del jefe (132).
 
 **125:** Quirófano dirá cómo se reparte. **392:** listo, espera unión.
+
+### 29-dic, 23:16 UTC · PR 410 abierto (130)
+- **PR 410** `c473bce31`, a revisión de Quirófano. Capturas de lo construido (privada): https://claude.ai/artifact/NFu1QK9XrXv3Zko31cgfQj. Sustituye lo que decía «Falta» arriba.
+- La base completa dio tres fallas de este cambio (1280, 1387 y 1309), corregidas y repetidas. La función de contratos `claves_pedidas_material` se dejó como estaba.
+- Falta: verde en GitHub, dictamen de Quirófano y REPORTE al PM (pide número final). Bases locales por borrar: `propia`, `propiab`.
