@@ -604,7 +604,8 @@ const fotosDe = (id: string) =>
   psql(`select count(*) from public.adjuntos where pendiente_id = '${id}'`);
 
 // Su tarjeta abierta crece con una foto. La de otra persona frena el toque que iba al de abajo; la propia, no.
-for (const [aparato, viewport, quien, ms] of [
+// La propia, también si tarda en subir (con mala red) más de lo que se espera después de guardada.
+for (const [aparato, viewport, quien, ms, tarda] of [
   ["computadora", COMPUTADORA],
   ["iPad", IPAD],
   ["teléfono", TELEFONO],
@@ -616,10 +617,14 @@ for (const [aparato, viewport, quien, ms] of [
       ["otra persona", 320],
       ["otra persona", 480],
       ["quien mira", 160],
+      ["quien mira", 160, 14_000],
     ] as const
-  ).map(([quien, ms]) => [aparato as string, viewport as typeof COMPUTADORA, quien, ms] as const),
+  ).map(
+    ([quien, ms, tarda = 0]) =>
+      [aparato as string, viewport as typeof COMPUTADORA, quien, ms, tarda] as const,
+  ),
 ))
-  test(`Pendientes por tipo en ${aparato}: ${quien} le agrega una foto al abierto; el toque a los ${ms} ms ${quien === "quien mira" ? "sí" : "no"} cuenta en él`, async ({
+  test(`Pendientes por tipo en ${aparato}: ${quien} le agrega una foto${tarda ? " que tarda" : ""} al abierto; el toque a los ${ms} ms ${quien === "quien mira" ? "sí" : "no"} cuenta en él`, async ({
     browser,
   }) => {
     const e = await escenario("otro", "Avisar al familiar");
@@ -664,9 +669,19 @@ for (const [aparato, viewport, quien, ms] of [
       };
       requestAnimationFrame(mirar);
     }, ms);
+    let subio = 0;
+    if (tarda)
+      await page.route("**/storage/v1/object/upload/**", async (ruta) => {
+        await page.waitForTimeout(tarda);
+        subio += 1;
+        await ruta.continue();
+      });
     await agregarFoto(quien === "quien mira" ? page : dos, id);
     const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: string }).__cayo);
-    await expect.poll(cayo, EN_VIVO).toMatch(/^el que creció: (Completar|.*galería)/);
+    await expect
+      .poll(cayo, { ...EN_VIVO, timeout: EN_VIVO.timeout + tarda })
+      .toMatch(/^el que creció: (Completar|.*galería)/);
+    expect(subio).toBe(tarda ? 1 : 0);
     expect(fotosDe(id)).toBe("1");
     if (quien === "quien mira") {
       await expect
