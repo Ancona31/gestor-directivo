@@ -6,6 +6,7 @@
 -- resto, app.inicio_entrega se reemplaza dentro de esta transacción («hace un minuto» o «dentro de
 -- una hora») y el corte de los dos servicios es 19:00 (todo el relevo), como en 219.
 begin;
+\ir lib/computadora_del_piso.sql
 -- De 05:00 a 07:00 la guardia que recibió ya entrega la suya aunque la anterior deba (0592). Estas
 -- pruebas corren «a cualquier hora» (scripts/bd-reloj.sh): esa franja se fija fuera de su alcance
 -- dentro de esta transacción; la prueba 592_entrega_tardia.sql prueba la de verdad.
@@ -123,8 +124,8 @@ select '00000000-0000-0000-0000-0000000330a2', r.servicio, '00000000-0000-0000-0
   from relevos r where r.servicio = '00000000-0000-0000-0000-0000000330b2';
 
 create temp table tok as
-  select app.crear_enlace('00000000-0000-0000-0000-0000000330b1', 'personal') as a,
-         app.crear_enlace('00000000-0000-0000-0000-0000000330b2', 'personal') as b;
+  select app.crear_enlace_piso('00000000-0000-0000-0000-0000000330b1') as a,
+         app.crear_enlace_piso('00000000-0000-0000-0000-0000000330b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-000000033' || n)::uuid, null, null)).id
   from generate_series(901, 903) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-000000033' || n)::uuid, null, null)).id
@@ -178,11 +179,11 @@ do $$
 begin
   for n in 1..3 loop
     perform pg_temp.como(('00000000-0000-0000-0000-000000033' || (900 + n))::uuid);
-    perform app.declarar_personal(('00000000-0000-0000-0000-0000000330e' || n)::uuid);
+    perform pg_temp.entrar_al_piso(('00000000-0000-0000-0000-0000000330e' || n)::uuid);
   end loop;
   for n in 4..5 loop
     perform pg_temp.como(('00000000-0000-0000-0000-000000033' || (900 + n))::uuid);
-    perform app.declarar_personal(('00000000-0000-0000-0000-0000000330e' || n)::uuid);
+    perform pg_temp.entrar_al_piso(('00000000-0000-0000-0000-0000000330e' || n)::uuid);
   end loop;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-000000033901');

@@ -5,6 +5,7 @@
 -- Cada hospital tiene su zona, en la que ahora son exactamente las 04:59, 05:00, 06:59, 07:00, 07:01 y 05:31. A debe la
 -- entrega a B (relevo D) y B entrega a C (relevo D+1). Cada unidad es la vecina de las demás: nada cruza.
 begin;
+\ir lib/computadora_del_piso.sql
 -- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
@@ -101,7 +102,7 @@ select pg_temp.u(i), pg_temp.s(i), gen_random_uuid(), app.inicio_de_guardia(pg_t
        app.inicio_de_guardia(pg_temp.s(i), pg_temp.d(i) - 5) + interval '30 minutes', pg_temp.d(i) - 5
   from horas;
 -- Sesiones de los residentes.
-create temp table tok as select i, app.crear_enlace(pg_temp.s(i), 'personal') as t from horas;
+create temp table tok as select i, app.crear_enlace_piso(pg_temp.s(i)) as t from horas;
 select (app.canjear_enlace(t, format('00000000-0000-0000-0000-0000013711%s%s', i, n)::uuid, null, null)).id
   from tok, generate_series(1, 4) n;
 grant execute on all functions in schema pg_temp to public;
@@ -113,7 +114,7 @@ begin
   for i in 1..6 loop
     for n in 1..4 loop
       perform pg_temp.como(format('00000000-0000-0000-0000-0000013711%s%s', i, n)::uuid);
-      perform app.declarar_personal(format('00000000-0000-0000-0000-0000013710%s%s', i, n)::uuid);
+      perform pg_temp.entrar_al_piso(format('00000000-0000-0000-0000-0000013710%s%s', i, n)::uuid);
     end loop;
   end loop;
 end $$;

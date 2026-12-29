@@ -2,6 +2,7 @@
 -- reingreso, historial de estados, egreso y deshacer egreso, cirugías, incapacidades y RLS.
 -- La concurrencia real (dos conexiones) está en concurrencia_clinico.sh.
 begin;
+\ir lib/computadora_del_piso.sql
 
 create or replace function pg_temp.debe_fallar(consulta text, motivo text) returns void
 language plpgsql as $$
@@ -119,32 +120,29 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
 select app.sembrar_catalogos_servicio('00000000-0000-0000-0000-0000000000b1');
 
 -- d1 personal A · d2 personal B · d3 kiosko A · d4 pantalla A · d5 quirófano A · d6 personal b3
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal'),
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1'),
   '00000000-0000-0000-0000-0000000000d1', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'personal'),
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b2'),
   '00000000-0000-0000-0000-0000000000d2', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'kiosko'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'kiosko'),
   '00000000-0000-0000-0000-0000000000d3', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'pantalla'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'pantalla'),
   '00000000-0000-0000-0000-0000000000d4', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'quirofano'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'quirofano'),
   '00000000-0000-0000-0000-0000000000d5', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b3', 'personal'),
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b3'),
   '00000000-0000-0000-0000-0000000000d6', null, null)).id;
--- 0252: capturar exige persona declarada. Cada dispositivo personal eligió su nombre (lo que
--- hace /elige-nombre con app.declarar_personal); B y b3 tienen su residente.
+-- 0252: capturar exige persona declarada. En cada computadora del piso entró alguien; B y b3 tienen su residente.
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
   ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente Prueba B'),
   ('00000000-0000-0000-0000-0000000000c5', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b3', 'residente', 'Residente Prueba Cirugía');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R2'),
   ('00000000-0000-0000-0000-0000000000c5', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b3', null, 'R2');
-update public.sesiones_dispositivo s
-   set personal_declarado_id = v.persona
+select pg_temp.entrar_al_piso(v.persona, v.sesion)
   from (values ('00000000-0000-0000-0000-0000000000d1'::uuid, '00000000-0000-0000-0000-0000000000c3'::uuid),
                ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c4'),
-               ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000c5')) v (sesion, persona)
- where s.id = v.sesion;
+               ('00000000-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000000c5')) v (sesion, persona);
 
 -- ── Restricciones de tabla (como superusuario) ─────────────────────────────────
 select pg_temp.debe_fallar(
@@ -722,8 +720,8 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d5');
 do $$
 begin
-  assert (select count(*) from public.estancias) = (select estancias_a from total), 'quirófano lee estancias';
-  assert (select count(*) from public.cirugias) = 2, 'quirófano lee cirugías';
+  assert (select count(*) from public.estancias) = 0, 'un equipo sin persona (1460) no lee estancias';
+  assert (select count(*) from public.cirugias) = 0, 'ni cirugías';
   assert (select count(*) from public.incapacidades) = 0, 'quirófano no ve incapacidades';
   assert pg_temp.error_de($q$update public.estancias set cama = 'Q'$q$) like '42501:%';
   assert pg_temp.error_de($q$update public.cirugias set consumo_por_enfermeria = true$q$) like '42501:%';

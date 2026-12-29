@@ -5,6 +5,7 @@
 -- insertadas por el dueño con creado_en en el pasado o envejecidas con el disparador apagado,
 -- dentro de esta transacción que se deshace); las comparaciones son contra la propia fila.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -97,11 +98,11 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000141c3', '00000000-0000-0000-0000-0000000141a2', '00000000-0000-0000-0000-0000000141b2', null, 'R2');
 -- d1: dispositivo del piso A (declara a Uno o a Dos) · d3: quirófano A · d4: residente B
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000141b1', 'personal') as a1,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000141b1', 'quirofano') as q,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000141b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000141b1') as a1,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000141b1', 'quirofano') as q,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000141b2') as b;
 select (app.canjear_enlace((select a1 from tok), '00000000-0000-0000-0000-0000000141d1', null, null)).id;
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000141d3', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000141d3', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000141d4', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
@@ -123,9 +124,9 @@ end $$;
 -- Pacientes (como residente Uno).
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000141d4');
-select app.declarar_personal('00000000-0000-0000-0000-0000000141c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000141c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000141d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000141c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000141c1');
 do $$
 begin
   perform pg_temp.guardar('p1', pg_temp.ingresar('Uno', '1410000001'));
@@ -348,13 +349,13 @@ begin
 end $$;
 
 -- Otro residente del mismo servicio no anula lo de Uno; otro servicio no lo encuentra; quirófano no captura.
-select app.declarar_personal('00000000-0000-0000-0000-0000000141c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000141c2');
 do $$
 begin
   assert pg_temp.error_de(format('select app.fn_anular_pendiente(%L, %L)', pg_temp.k('transfundir'), 'repetido'))
     like '42501:%';
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000141c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000141c1');
 select pg_temp.como('00000000-0000-0000-0000-0000000141d4');
 do $$
 begin
