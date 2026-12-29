@@ -1,4 +1,4 @@
--- 1464: avisos, mensajes, Telegram, historial de configuración y archivos, con dos hospitales. Lo del vecino no se puede ligar.
+-- 1461: avisos, mensajes, Telegram, historial de configuración y archivos, con dos hospitales. Lo del vecino no se puede ligar.
 begin;
 \ir lib/dos_hospitales.sql
 

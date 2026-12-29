@@ -1,4 +1,4 @@
--- 1464 · Base: avisos, mensajes y Telegram solo apuntan a lo de su mismo hospital, y la llave lo cuida.
+-- 1461 · Base: avisos, mensajes y Telegram solo apuntan a lo de su mismo hospital, y la llave lo cuida.
 -- Regla: toda llave entre tablas incluye el servicio o la unidad, y todo servicio va con su unidad.
 --
 -- No cambia ningún renglón ni lo que se puede hacer: si algún dato de hoy no cumpliera, la migración se detiene entera.
