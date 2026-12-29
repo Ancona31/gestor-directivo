@@ -8,7 +8,7 @@ import { RUTA_ENTRADA, RUTA_ENTRAR_JEFE, rutaDeAcceso } from "./rutas-acceso";
  * usan el route handler de /e/[token], el proxy y las pruebas.
  */
 
-/** app.crear_enlace devuelve 32 bytes en base64url sin relleno: 43 caracteres. */
+/** app.crear_enlace_persona y app.crear_enlace_piso devuelven 32 bytes en base64url sin relleno: 43 caracteres. */
 const FORMA_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 export function tokenConFormaValida(token: string): boolean {

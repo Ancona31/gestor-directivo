@@ -1,6 +1,7 @@
 -- Pruebas de 0071: lecturas del embudo de ingreso (datos_para_ingreso, buscar_diagnosticos_ingreso,
 -- paciente_por_nss, lado_de_texto). Solo leen; solo del propio servicio; sin sesión, nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -55,9 +56,9 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula,
 insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
 values ('00000000-0000-0000-0000-0000000060a1', '00000000-0000-0000-0000-0000000060b1',
         '00000000-0000-0000-0000-000000006102', 'vacaciones', app.fecha_merida(now()) - 1, app.fecha_merida(now()) + 3);
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000060b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000060b2', 'personal') as b,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000060b1', 'quirofano') as q;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000060b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000060b2') as b,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000060b1', 'quirofano') as q;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000060d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000060d2', null, null)).id;
 -- 0252: capturar exige persona declarada: el dispositivo de B eligió a su residente.
@@ -66,7 +67,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000060cb', '00000000-0000-0000-0000-0000000060a2', '00000000-0000-0000-0000-0000000060b2', null, 'R2');
 update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000060cb' where id = '00000000-0000-0000-0000-0000000060d2';
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000060d3', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000060d3', null, null)).id;
 -- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
 -- devuelve la fila, como hacía la vieja.
 create or replace function pg_temp.egresar(estancia uuid, tipo public.tipo_egreso) returns public.estancias
@@ -95,7 +96,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000060d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000060c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000060c3');
 
 -- Pacientes del servicio A: uno internado en la 301-A, uno egresado (con su médico) y uno de 302-B
 -- egresado hace tiempo (su cama queda libre conocida).
@@ -204,6 +205,7 @@ end $$;
 
 -- ── Otro servicio no ve nada del A ─────────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000060d2');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 declare d jsonb := app.datos_para_ingreso(); r jsonb;
 begin

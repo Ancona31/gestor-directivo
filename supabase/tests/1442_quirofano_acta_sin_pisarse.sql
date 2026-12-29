@@ -19,11 +19,14 @@ insert into public.archivos (id, unidad_id, servicio_id, tipo, bucket, ruta, mim
          sha256(convert_to(n || h, 'UTF8')), 'colegiada_acta', pg_temp.k('acta-' || h), now()
     from unnest(array['a', 'b']) h, generate_series(1, 4) n;
 -- Las fotos se reconocen por cuándo se subieron; en una sola transacción todas llevan la misma hora, así que se mueve.
-create function pg_temp.hace(p_min integer, h text default 'a') returns void language plpgsql security definer as $$
+-- Se llama ya como `authenticated`: el ajuste se cambia con el rol de la conexión y se regresa a ese papel.
+create function pg_temp.hace(p_min integer, h text default 'a') returns void language plpgsql as $$
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  reset role;
+  set local session_replication_role = replica;
   update public.colegiada_actas set foto_subida_en = now() - make_interval(mins => p_min) where id = pg_temp.k('acta-' || h) and foto_archivo_id is not null;
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
+  set local role authenticated;
 end $$;
 create function pg_temp.foto(h text default 'a') returns text language sql security definer as $$
   select concat_ws('|', (select n from generate_series(1, 4) n where pg_temp.k('f' || n || h) = a.foto_archivo_id), p.nombre_completo)

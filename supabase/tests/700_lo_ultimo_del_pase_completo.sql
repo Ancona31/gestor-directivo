@@ -2,6 +2,7 @@
 -- recientes primero, siempre del servicio de la sesión; los permisos no cambian (la app no elige
 -- la hora) y la unidad vecina no ve nada. Independiente de la hora: todo es relativo a now().
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -51,8 +52,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000700c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000700b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000700b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000700b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000700b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000700d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000700d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -70,9 +71,9 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000700d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000700c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000700c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000700d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000700c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000700c1');
 
 -- ── 1. Doce pendientes cerrados de un paciente; dos de otro ────────────────────
 do $$

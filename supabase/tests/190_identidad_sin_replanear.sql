@@ -81,20 +81,25 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
    'medico_base', 'Suplente Identidad A', '00000000-0000-0000-0000-0000000190f3', false);
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
   ('00000000-0000-0000-0000-0000000190c3', '00000000-0000-0000-0000-0000000190a1', '00000000-0000-0000-0000-0000000190b1', '19000003');
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash) values
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
+  ('00000000-0000-0000-0000-0000000190c4', '00000000-0000-0000-0000-0000000190a2', '00000000-0000-0000-0000-0000000190b2',
+   'medico_base', 'Base Identidad B');
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values
+  ('00000000-0000-0000-0000-0000000190c4', '00000000-0000-0000-0000-0000000190a2', '00000000-0000-0000-0000-0000000190b2', '19000004');
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, personal_id) values
   ('00000000-0000-0000-0000-0000000190e1', '00000000-0000-0000-0000-0000000190b1', '00000000-0000-0000-0000-0000000190a1',
-   'personal', sha256('prueba-190-a'::bytea)),
+   'personal', sha256('prueba-190-a'::bytea), '00000000-0000-0000-0000-0000000190c3'),
   ('00000000-0000-0000-0000-0000000190e2', '00000000-0000-0000-0000-0000000190b2', '00000000-0000-0000-0000-0000000190a2',
-   'personal', sha256('prueba-190-b'::bytea));
-insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, personal_declarado_id, compartida) values
+   'personal', sha256('prueba-190-b'::bytea), '00000000-0000-0000-0000-0000000190c4');
+insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, personal_declarado_id, nombre_fijo, compartida) values
   ('00000000-0000-0000-0000-0000000190d1', '00000000-0000-0000-0000-0000000190b1', '00000000-0000-0000-0000-0000000190a1',
-   'personal', '00000000-0000-0000-0000-0000000190e1', null, false),
+   'personal', '00000000-0000-0000-0000-0000000190e1', '00000000-0000-0000-0000-0000000190c3', true, false),
   ('00000000-0000-0000-0000-0000000190d2', '00000000-0000-0000-0000-0000000190b2', '00000000-0000-0000-0000-0000000190a2',
-   'personal', '00000000-0000-0000-0000-0000000190e2', null, false),
+   'personal', '00000000-0000-0000-0000-0000000190e2', '00000000-0000-0000-0000-0000000190c4', true, false),
   ('00000000-0000-0000-0000-0000000190d3', '00000000-0000-0000-0000-0000000190b1', '00000000-0000-0000-0000-0000000190a1',
-   'personal', '00000000-0000-0000-0000-0000000190e1', null, true),
+   'personal', '00000000-0000-0000-0000-0000000190e1', null, false, true),
   ('00000000-0000-0000-0000-0000000190d4', '00000000-0000-0000-0000-0000000190b1', '00000000-0000-0000-0000-0000000190a1',
-   'personal', '00000000-0000-0000-0000-0000000190e1', null, false);
+   'personal', '00000000-0000-0000-0000-0000000190e1', '00000000-0000-0000-0000-0000000190c3', true, false);
 update public.sesiones_dispositivo set revocada_en = now() where id = '00000000-0000-0000-0000-0000000190d4';
 
 -- ── Casos ─────────────────────────────────────────────────────────────────────

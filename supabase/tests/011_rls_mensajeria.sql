@@ -1,6 +1,7 @@
 -- Pruebas de RLS de mensajería: notificaciones, outbox y Telegram.
 -- Cruces: otro servicio, ámbitos, sin sesión, jefe ajeno, worker y columnas reservadas.
 begin;
+\ir lib/computadora_del_piso.sql
 
 create or replace function pg_temp.debe_fallar(consulta text, motivo text) returns void
 language plpgsql as $$
@@ -65,16 +66,16 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
 
 -- Dispositivos: d1 personal A (declara e1) · d6 personal A (sin declarar) · d2 personal B (e4)
 --               d3 kiosko A · d4 pantalla A · d5 quirófano A (declara e1)
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d6', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000000d2', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'kiosko'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'kiosko'),
   '00000000-0000-0000-0000-0000000000d3', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'pantalla'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'pantalla'),
   '00000000-0000-0000-0000-0000000000d4', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'quirofano'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'quirofano'),
   '00000000-0000-0000-0000-0000000000d5', null, null)).id;
 
 -- Desde 0015 las funciones nuevas nacen sin EXECUTE para PUBLIC (también las de pg_temp):
@@ -82,11 +83,9 @@ select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000e4');
-select pg_temp.como('00000000-0000-0000-0000-0000000000d5');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e4');
 reset role;
 
 -- Notificaciones (como el servidor): n1 al jefe A · n2 a e1 · n3 a e3 · n4 a e4 (B) · n5 al jefe B
@@ -262,19 +261,19 @@ select pg_temp.debe_fallar(
   'dispositivo genera códigos');
 
 -- Al cambiar de nombre declarado deja de ver las de e1
-select app.declarar_personal('00000000-0000-0000-0000-0000000000e3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e3');
 do $$
 begin
   assert (select array_agg(clave_dedupe) from public.notificaciones) = array['n3'], 'sigue al nombre declarado';
 end $$;
 
--- ── Personal sin declarar (d6), quirófano (d5), kiosko (d3), pantalla (d4): nada ─
+-- ── La computadora del piso sin que entre nadie (d6), quirófano (d5), kiosko (d3), pantalla (d4): nada ─
 select pg_temp.como('00000000-0000-0000-0000-0000000000d6');
 do $$ begin assert (select count(*) from public.notificaciones) = 0, 'sin nombre declarado'; end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d5');
 do $$
 begin
-  assert app.personal_declarado() = '00000000-0000-0000-0000-0000000000e1';
+  assert app.personal_declarado() is null;
   assert (select count(*) from public.notificaciones) = 0, 'quirófano no lee notificaciones';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d3');
