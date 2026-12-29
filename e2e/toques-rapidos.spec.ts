@@ -294,7 +294,7 @@ for (const [ancho, alto] of [
       });
       await c.boton(page).click();
       await expect.poll(() => perdidas, T).toBe(1);
-      expect(valoraciones(d)).toBe("apto");
+      await expect.poll(() => valoraciones(d), T).toBe("apto");
       const boton = c.boton(page);
       await expect(boton).toBeEnabled(T);
       await expect(avisos(page).locator("[data-cambio]")).toHaveCount(0);
