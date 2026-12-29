@@ -150,6 +150,15 @@ export function enlaceEnLaBase(
   });
 }
 
+/** La vigente, para un papel del servicio; null, todavía no hay. Falla si la base no contestó o la sesión no puede. */
+export async function direccionVigente(
+  cliente: ClienteSupabase,
+): Promise<{ id: string; version_clave: number } | null> {
+  const { data, error } = await cliente.schema("app").rpc("fn_direccion_para_el_paciente");
+  if (error) throw new Error("No se pudo leer la dirección del paciente.");
+  return data as { id: string; version_clave: number } | null;
+}
+
 /** `visto`: lo que ya se le había contestado cuando se abrió; null, nada. */
 export interface ContestarCaso {
   /** El caso o, si es de los suspendidos, su cirugía. */

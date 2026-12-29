@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { enlaceEnLaBase } from "@/lib/datos/atencion";
+import { direccionVigente, enlaceEnLaBase } from "@/lib/datos/atencion";
+import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { bien, mal, mensajeDeBase, type Salida, type SesionJefe } from "@/lib/datos/jefatura/comun";
 import {
   leerTele,
@@ -27,6 +28,8 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
  * Sin ids libres:
  *  - Jefe (`enlaceDeLaTele` y `enlaceDelPaciente`): recibe la sesión del jefe ya comprobada (`SesionJefe`); la base la vuelve a revisar y toma de
  *    ella el servicio. Aquí no se usa la clave de servicio.
+ *  - Personal del servicio (`direccionParaElPaciente`): recibe el cliente de su sesión; la base comprueba quién es y de qué
+ *    servicio (1473). Solo lee la vigente.
  *  - La tele (`leerLaTele`): la «sesión» es el token. PRIMERO su forma y solo entonces, con la clave de servicio,
  *    app.tele_de_turnos, que busca por la huella, frena por origen a quien prueba direcciones y contesta lo mismo si no
  *    existe o se cambió. La imagen de un anuncio (`imagenDeLaTele`) se busca en eso mismo: con la clave se baja solo la ruta que
@@ -80,14 +83,36 @@ export function enlaceDelPaciente(
   }));
 }
 
+/** La misma, para ponerla en un papel. Null: aún no hay, o a este servidor le falta la clave con la que se hizo. */
+export async function direccionParaElPaciente(
+  cliente: ClienteSupabase,
+  origen: string,
+): Promise<string | null> {
+  return armar(PACIENTE, await direccionVigente(cliente), lasClaves(), origen);
+}
+
+function armar(
+  { prefijo, ruta }: typeof TELE | typeof PACIENTE,
+  enlace: { id: string; version_clave: number } | null,
+  claves: ReturnType<typeof lasClaves>,
+  origen: string,
+): string | null {
+  const clave =
+    enlace && [claves?.vigente, claves?.anterior].find((x) => x?.version === enlace.version_clave);
+  return enlace && clave
+    ? `${origen.replace(/\/+$/, "")}${ruta}/${tokenDe(prefijo, enlace.id, clave.bytes)}`
+    : null;
+}
+
 async function enlaceDe<Mas extends object>(
-  { prefijo, ruta, funcion }: typeof TELE | typeof PACIENTE,
+  cual: typeof TELE | typeof PACIENTE,
   s: SesionJefe,
   accion: AccionTele,
   visto: string | null,
   origen: string,
   mas: (o: Record<string, unknown>) => Mas,
 ): Promise<Salida<EnlaceDeLaTele & Mas>> {
+  const { prefijo, funcion } = cual;
   const claves = lasClaves();
   if (!claves && accion !== "leer")
     return mal(
@@ -120,15 +145,10 @@ async function enlaceDe<Mas extends object>(
       },
       refrescar: true,
     };
-  const clave =
-    enlace && [claves?.vigente, claves?.anterior].find((x) => x?.version === enlace.version_clave);
   return bien({
     ...mas(data as Record<string, unknown>),
     id: enlace?.id ?? null,
-    url:
-      enlace && clave
-        ? `${origen.replace(/\/+$/, "")}${ruta}/${tokenDe(prefijo, enlace.id, clave.bytes)}`
-        : null,
+    url: armar(cual, enlace, claves, origen),
   });
 }
 
