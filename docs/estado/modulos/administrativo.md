@@ -1,4 +1,4 @@
-# Administrativo · actualizado 27-dic-2026
+# Administrativo · actualizado 29-dic-2026
 
 Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se abrió la app ni se corrieron pruebas. La fase 11 tiene maqueta aprobada y está en construcción (pedido 117). Lo de la migración 1409 sí se comprobó con sus pruebas en una base local.
 
@@ -56,7 +56,14 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 27-dic-2026 (cuadragésima séptima parte, 21:50 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+RELEVO 29-dic-2026 (cuadragésima octava parte, 21:30 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+- **373 ya entró** (`150a59152`). **Parte 6 (1457): PR 402**, `5beb127b2`, CI en verde y sin choques; la pasó Piso, falta Acceso.
+- **Parte 7 (1458): lista**, `7d2e5e2b7` en `wt-a7` y `claude/atencion-revision-7`; la pasó Piso, falta Acceso. Descripción en `$SP/7.md`. Se abre el PR sobre `develop` cuando entre el 402.
+- **398 (1468): preparado en local**, `61c0594f3` en `wt-123`, ya con la 7. No se sube hasta que entre la 7; mandar a Acceso lo que cambió. `dbc8577db` es lo que está en el PR.
+- **393 (1467): preparado en local**, `2af6b975c` en `wt-ll`, ya con la 7; «llave» queda en 81. Si entran antes el 389 o el 392, se vuelve a contar.
+- Al entrar cada uno: unir la punta del PR, comprobar que da lo mismo, `git merge -s ours` del aplastado y luego `develop`.
+
+RELEVO 27-dic-2026 (cuadragésima séptima parte, 21:50 UTC).
 - **Pedido en curso del PM:** el 378 ya entró (`eb50ee19b`). Subir, uno por uno: **373 → 6 (1457) → 7 (1458) → 398 (1468)**, y avisarle en verde con el sha.
 - **373:** `develop` ya unido en `wt-a5`, `b0e4a1f0a`; solo chocó `separacion_por_grupo.sql`. Las SQL (999, 1486, 1487, 1488 y las de atención) pasan. Corriendo: navegador, unitarias, lint, guardados y vaciar (`run5.sh`). Falta: subirlo una vez a `claude/atencion-5-fecha`, cambiar la base del PR a `develop`, poner la descripción (`373.md`, en el scratchpad) y suscribirse. Nada de lo que pasó Acceso cambió.
 - **6 y 7: las pasaron Piso y Acceso** (`2dcd48634`, `077d06e7f`). La unión del 373 en `wt-a6` está a medias: solo falta `separacion_por_grupo.sql` (tomar la del 373 y poner los renglones que diga la 1487). Al hacerla, en la 6:
