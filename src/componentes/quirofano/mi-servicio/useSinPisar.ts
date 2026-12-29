@@ -22,7 +22,7 @@ export type LoVisto = { current?: Visto<object> };
  * Los guardados de «Mi servicio», en computadora y teléfono, sin pisar lo de otra persona. Si ya la cambió, enseña la
  * tarjeta y espera. Al deshacer no se ofrece poner lo suyo: solo se dice qué hay. `tarjeta` va dentro de la pantalla.
  */
-export function useSinPisar(zona: string | null | undefined) {
+export function useSinPisar(zona: string) {
   const { guardar, deshacer, tarjeta } = useChoque(zona);
   const sinPisar = useCallback(
     async <R extends NonNullable<Resultado>>(
