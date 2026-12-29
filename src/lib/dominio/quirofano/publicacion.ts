@@ -5,7 +5,7 @@
  * los impresos. Nada de zonas fijas: las horas locales ya vienen hechas de la base (zona de la
  * unidad) y los instantes se muestran con la zona que manda el servidor.
  */
-import { paredEnZona } from "../fechas";
+import { paredEn } from "../fechas";
 import { DIAS_SEMANA_CORTOS, MESES, diaSemana } from "./dia";
 import { esRhNegativo, esTipoSangre, tipoVisible, type Sangre } from "./sangre";
 import type { TurnoQuirurgico } from "./tiempo";
@@ -293,20 +293,20 @@ export function hojasQuirurgicasDeLaBase(x: unknown): HojasQuirurgicas {
 // ── Textos ──────────────────────────────────────────────────────────────────────────────────────
 
 /** «jue 10 dic 13:05» de un instante, en la zona de la unidad. */
-export function momentoCorto(instante: string, zona?: string | null): string {
+export function momentoCorto(instante: string, zona: string): string {
   const d = new Date(instante);
   if (Number.isNaN(d.getTime())) return "";
-  const p = paredEnZona(d, zona);
+  const p = paredEn(d, zona);
   const fecha = p.slice(0, 10);
   const mes = MESES[Number(p.slice(5, 7)) - 1]?.slice(0, 3) ?? "";
   return `${DIAS_SEMANA_CORTOS[diaSemana(fecha)]} ${Number(p.slice(8, 10))} ${mes} ${p.slice(11, 16)}`;
 }
 
 /** «10/12/2026 13:05» (pie de los impresos), en la zona de la unidad. */
-export function momentoNumerico(instante: string, zona?: string | null): string {
+export function momentoNumerico(instante: string, zona: string): string {
   const d = new Date(instante);
   if (Number.isNaN(d.getTime())) return "";
-  const p = paredEnZona(d, zona);
+  const p = paredEn(d, zona);
   return `${p.slice(8, 10)}/${p.slice(5, 7)}/${p.slice(0, 4)} ${p.slice(11, 16)}`;
 }
 
