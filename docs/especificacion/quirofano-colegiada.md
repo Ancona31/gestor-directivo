@@ -26,11 +26,14 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
 |---|---|---|
 | **Moderador** (el jefe dueño de la plataforma, de fábrica; además el jefe de quirófano o de anestesiología; puede haber varios) | Cuenta, contraseña y huella | Todo: configura el ciclo, mueve cualquier cirugía, palomea asistencia, anota compromisos, cierra, imprime el acta, cambia después del cierre |
 | **Jefe del servicio** y su suplente | Cuenta, contraseña y huella | Carga y mueve lo de su servicio durante la carga preliminar; ve todo |
-| **Médicos de la colegiada** (jefe o encargado de programación de otro servicio) | Nombre y PIN | Igual que el jefe, para su servicio. No ven Piso |
+| **Médicos de la colegiada** (jefe o encargado de programación de otro servicio) | Nombre y PIN | Igual que el jefe, para su servicio. Si su servicio está en Argus, ven y tocan solo lo que su jefe ya subió. No ven Piso |
 | **Asistentes** (enfermería, almacén, banco de sangre, otros no quirúrgicos) | Nombre y PIN | Ven el tablero y sus compromisos; no marcan nada |
 | Médicos de base y residentes del servicio | Nombre y PIN | Ven el modo colegiado; no cargan ni mueven |
 
 - Todos ven todo de cada cirugía (paciente, NSS, diagnóstico, operación, cirujano).
+- **Lo subido (Ángel, 29-dic-2026; 1575):** lo que el jefe de un servicio de Argus no ha subido solo lo ve y lo
+  toca su servicio. Quien modera ve sus requisitos, los cambia o la adelanta cuando ya se subió. Subir y quitar
+  de la colegiada es del jefe.
 - El **directorio de la colegiada** guarda a médicos de la colegiada y asistentes con nombre, cargo y
   servicio. Se dan de alta una vez; se pueden dar de baja. Lo administran el moderador y el jefe.
 - El catálogo de **servicios del hospital** (Cirugía general, Ginecología, Almacén…) se configura
