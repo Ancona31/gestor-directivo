@@ -9,6 +9,7 @@ import type { ColegiadaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import { MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
+import { OjoFecha } from "../fecha-vista/OjoFecha";
 import { useMiServicio } from "./contexto";
 
 const hora = (iso: string, zona: string) => {
@@ -43,6 +44,7 @@ export function FranjaColegiada({ fecha, grande = false }: { fecha: string; gran
           key={c.programacionId}
           c={c}
           zona={m.zona}
+          hoy={m.hoy}
           grande={grande}
           alTocar={() =>
             router.push(`${RUTA_QUIROFANO_COLEGIADA}?vista=dia&dia=${encodeURIComponent(c.fecha)}`)
@@ -56,11 +58,13 @@ export function FranjaColegiada({ fecha, grande = false }: { fecha: string; gran
 function ChipColegiada({
   c,
   zona,
+  hoy,
   grande,
   alTocar,
 }: {
   c: ColegiadaMs;
   zona: string;
+  hoy: string;
   grande: boolean;
   alTocar(): void;
 }) {
@@ -91,7 +95,10 @@ function ChipColegiada({
           <Icono nombre="candado" tamano={12} />
         </span>
       </span>
-      <b>{nombre}</b>
+      <b>
+        {nombre}
+        <OjoFecha vistaEn={c.vistaEn} hoy={hoy} zona={zona} />
+      </b>
       <span className="ms-col-s">
         {c.salaNombre}
         {c.complemento ? ` · ${c.complemento}` : ""}

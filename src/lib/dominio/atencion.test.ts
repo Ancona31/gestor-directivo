@@ -3,6 +3,9 @@ import {
   anuncioDelDia,
   errorDelHorario,
   esRutaTele,
+  diaCompleto,
+  esperaDe,
+  filtroDe,
   leerAtencion,
   porMedico,
   leerTele,
@@ -207,6 +210,22 @@ describe("el jefe", () => {
       ["Beto", 2],
       ["Ana", 1],
     ]);
+  });
+
+  it("quien busca su fecha: cuánto lleva, si está listo y cuántas veces la pidió", () => {
+    const caso = (cirugia: object | null, veces = 1) =>
+      leerAtencion({
+        ...lunes,
+        casa: [{ id: "x", motivo: "fecha_cirugia", nss: "0000000014", veces, cirugia }],
+      }).casa[0];
+    const cirugia = { id: "c", estado: "espera", desde: "2026-12-26", faltan: [] };
+    expect(filtroDe("fecha_cirugia")).toBe("fecha_cirugia");
+    expect(esperaDe(caso(cirugia, 2))).toBe("2 días · está listo · la pidió 2 veces");
+    expect(esperaDe(caso({ ...cirugia, desde: "2026-12-27", faltan: ["val"] }))).toBe(
+      "1 día · le falta algo · la pidió 1 vez",
+    );
+    expect(esperaDe(caso(null))).toBe("la pidió 1 vez");
+    expect(diaCompleto("2027-01-12")).toBe("Martes 12 de enero");
   });
 
   it("resume el horario", () => {

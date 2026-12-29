@@ -121,6 +121,11 @@ const deshacer = (e: Escenario, estancia: string) =>
   );
 
 async function sana(page: Page, nombre: string) {
+  // La burbuja de alergias se acomoda un instante después de pintarse: antes, está donde termina su texto.
+  await expect(
+    page.locator(".aqx:not([data-listo])").filter({ visible: true }),
+    `${nombre}: las alergias en su lugar`,
+  ).toHaveCount(0);
   await capturar(page, nombre);
   expect(await colisiones(page), nombre).toEqual([]);
   expect(
