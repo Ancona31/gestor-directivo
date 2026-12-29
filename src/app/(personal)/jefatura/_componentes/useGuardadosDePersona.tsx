@@ -59,7 +59,13 @@ const YA_CAMBIO: Record<CampoPersona, string> = {
   telegram_usuario: "El usuario de Telegram ya cambió",
 };
 
-const valorDe = (p: PersonaFicha, campo: CampoPersona): string | null =>
+/** Lo que hace falta de alguien para cambiarle un dato. */
+export type PersonaConDatos = Pick<
+  PersonaFicha,
+  "id" | "tipo" | "nombre" | "matricula" | "grado" | "turno" | "telegram"
+>;
+
+const valorDe = (p: PersonaConDatos, campo: CampoPersona): string | null =>
   ({
     nombre_completo: p.nombre,
     matricula: p.matricula,
@@ -87,7 +93,7 @@ export function useGuardadosDePersona({
   cerrarPregunta: () => void;
 }): {
   /** `titulo`: cómo se llama el dato en esa pantalla. */
-  dato: (p: PersonaFicha, campo: CampoPersona, titulo: string) => (valor: string | null) => void;
+  dato: (p: PersonaConDatos, campo: CampoPersona, titulo: string) => (valor: string | null) => void;
   /** Dar de baja o reactivar. No choca: o sigue como se vio, o ya está como se quiere. */
   cambiarA: (p: PersonaFicha, activo: boolean, alTerminar?: () => void) => void;
   rotacion: (p: PersonaFicha) => (rotante: boolean, fin: string | null) => void;
@@ -132,7 +138,7 @@ export function useGuardadosDePersona({
     if (ok) cerrarPregunta();
   };
 
-  function dato(p: PersonaFicha, campo: CampoPersona, titulo: string) {
+  function dato(p: PersonaConDatos, campo: CampoPersona, titulo: string) {
     const { clave, soltar } = clavesDeGuardado();
     const alAbrir = `Al abrir decía «${escribirCampo(campo, valorDe(p, campo))}»`;
     const escribir = (_: string, valor: unknown) => escribirCampo(campo, valor);

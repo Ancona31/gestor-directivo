@@ -1008,3 +1008,22 @@ export function leerIdsDeModeradores(cliente: ClienteSupabase) {
       () => null,
     );
 }
+
+/**
+ * La matrícula de quien lleva la jefatura: la del titular en `jefes` (1478); la del suplente es la que ya tiene
+ * como médico de base. null: todavía no la escribe. undefined: su ficha no se lee en este servicio.
+ */
+export async function leerMiMatricula({
+  cliente,
+  jefe,
+}: SesionJefe): Promise<string | null | undefined> {
+  const { data, error } = await (
+    jefe.titular
+      ? cliente.from("jefes").select("matricula")
+      : cliente.from("medicos_base").select("matricula")
+  )
+    .eq("personal_id", jefe.id)
+    .maybeSingle();
+  if (error) falla("tu matrícula", error);
+  return data ? data.matricula : jefe.titular ? null : undefined;
+}
