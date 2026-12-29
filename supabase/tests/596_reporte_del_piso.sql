@@ -5,6 +5,7 @@
 -- voluntarias van aparte de las altas (0602); los registros inválidos no cuentan; la firma; la unidad vecina
 -- (en otra zona) no ve ni cuenta nada de la otra. Independiente de la hora real.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -86,8 +87,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9985960' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000596c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000596b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000596b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000596b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000596b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000596d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000596d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -107,14 +108,14 @@ end $$;
 -- ── 1. Pacientes en las dos unidades ──────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000596d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000596c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000596c9');
 do $$
 begin
   perform pg_temp.guardar('b1', pg_temp.ingresar('Vecino Uno', '5960000091', '401'));
   perform pg_temp.guardar('b2', pg_temp.ingresar('Vecino Dos', '5960000092', '402'));
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000596d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000596c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000596c1');
 do $$
 begin
   perform pg_temp.guardar('a' || n, pg_temp.ingresar('A ' || n, '596000000' || n, '30' || n))

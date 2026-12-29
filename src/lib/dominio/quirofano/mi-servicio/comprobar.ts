@@ -27,6 +27,9 @@ export interface QuedoMs {
   fin: string;
   prestamoId?: string;
   version?: number;
+  /** Al quitarle la fecha, volvió a suspendida (y su cirugía). */
+  suspendida?: boolean;
+  cirugiaId?: string;
 }
 
 /** `si`: quedó · `no`: sigue sin estar · `no_se_sabe`: con esto no alcanza para afirmarlo. */
@@ -156,9 +159,12 @@ export function comprobar(
       if (porId(ahora, op.programacionId)) return NO;
       const c = porId(antes, op.programacionId);
       const es = (ref: RefMs) => (c ? esDe(c, ref) : ref.id === pista?.ref?.id);
-      const enCola =
-        !!cola && [...cola.piso, ...cola.externa, ...cola.suspendidas].some((i) => es(i.ref));
-      return enCola ? si(undefined, { programacionId: op.programacionId }) : NO_SE_SABE;
+      const { programacionId } = op;
+      const suspendida = cola?.suspendidas.find((i) => es(i.ref));
+      if (suspendida)
+        return si(undefined, { programacionId, suspendida: true, cirugiaId: suspendida.ref.id });
+      const enCola = !!cola && [...cola.piso, ...cola.externa].some((i) => es(i.ref));
+      return enCola ? si(undefined, { programacionId }) : NO_SE_SABE;
     }
     case "recuperar": {
       const sigue = ahora.turnos.some((t) =>

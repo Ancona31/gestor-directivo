@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import {
   ANEXO_SEMANAL,
   anexoSemanal,
@@ -73,8 +73,8 @@ const Codigo = ({ children }: { children: string | null }) =>
  */
 export function ActaConAnexo({ acta }: { acta: ActaMesa }) {
   const e = acta.encabezado;
-  const junta = e.juntaEn ? paredEnZona(new Date(e.juntaEn), e.zona) : "";
-  const cerrada = e.cerradaEn ? paredEnZona(new Date(e.cerradaEn), e.zona) : "";
+  const junta = e.juntaEn ? paredEn(new Date(e.juntaEn), e.zona) : "";
+  const cerrada = e.cerradaEn ? paredEn(new Date(e.cerradaEn), e.zona) : "";
   const pasados = porResponsable(acta, acta.compromisosPasados).flatMap((g) => g.compromisos);
   const nuevos = porResponsable(acta, acta.compromisosNuevos).flatMap((g) => g.compromisos);
   const anexo = anexoSemanal(acta);
@@ -172,9 +172,7 @@ export function ActaConAnexo({ acta }: { acta: ActaMesa }) {
                 </>
               }
               detalle={`${x.iniciales || "—"} · ${f.nombre ?? f.servicio}`}
-              lado={
-                x.subidaEn ? `desde ${diaYMes(paredEnZona(new Date(x.subidaEn), e.zona))}` : null
-              }
+              lado={x.subidaEn ? `desde ${diaYMes(paredEn(new Date(x.subidaEn), e.zona))}` : null}
             />
           )),
         )}

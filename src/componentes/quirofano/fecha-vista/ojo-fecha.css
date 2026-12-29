@@ -1,0 +1,30 @@
+/* El ojito de «ya vio su fecha», junto al nombre: del alto de su letra, para no mover la tarjeta. */
+.ojo-fecha {
+  display: inline-flex;
+  height: 1em;
+  margin-left: 5px;
+  align-items: center;
+  vertical-align: -0.1em;
+  color: var(--color-acento);
+}
+.ojo-fecha .ojo-fecha-t {
+  position: relative;
+  cursor: pointer;
+}
+.ojo-fecha .ojo-fecha-t::after {
+  content: "";
+  position: absolute;
+  inset: -10px -8px;
+}
+/* Encima de otros textos, el vidrio no deja leer. */
+.ojo-fecha [data-burbuja] {
+  background: var(--color-superficie-elevada) !important;
+  backdrop-filter: none !important;
+}
+[data-ms-arrastrando] .ojo-fecha [data-burbuja] {
+  display: none !important;
+}
+/* Tocar el ojito no hunde su tarjeta. */
+:is(.ms-chip, .ms-col, .mst-chip, .mst-col):has(.ojo-fecha-t:active) {
+  transform: none !important;
+}

@@ -109,6 +109,7 @@ describe("programación pública", () => {
   it("nunca deja pasar la cama y reconoce los estados sin datos", () => {
     const p = programacionPublicaDeLaBase({
       estado: "publicada",
+      zona: "America/Tijuana",
       huella: "h1",
       faltan_ms: 5000,
       unidad: "H",
@@ -138,12 +139,20 @@ describe("programación pública", () => {
     expect(programacionPublicaDeLaBase({ estado: "otra" })).toEqual({ estado: "no_disponible" });
     expect(programacionPublicaDeLaBase(null)).toEqual({ estado: "no_disponible" });
   });
+  it("sin la zona del hospital no se supone una: no se enseña", () => {
+    expect(programacionPublicaDeLaBase({ estado: "publicada", semanas: [] })).toEqual({
+      estado: "no_disponible",
+    });
+  });
+
   it("da cada dato para copiar y la palomita se invalida si cambia", () => {
     const p = programacionPublicaDeLaBase({
       estado: "publicada",
+      zona: "America/Tijuana",
       semanas: [{ desde: "2026-12-14", hasta: "2026-12-20", cirugias: [CIRUGIA] }],
     });
     if (p.estado !== "publicada") throw new Error("no");
+    expect(p.semanas[0].zona).toBe("America/Tijuana");
     const c = p.semanas[0].cirugias[0];
     const datos = datosParaCopiar(c, "Sala 1");
     expect(datos.map((d) => d.etiqueta)).toEqual([
@@ -181,6 +190,7 @@ describe("programación pública", () => {
     );
     const p = programacionPublicaDeLaBase({
       estado: "publicada",
+      zona: "America/Tijuana",
       semanas: [
         {
           desde: "2026-12-14",

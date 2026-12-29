@@ -7,6 +7,7 @@
 --  4. La marca de Piso (admite_lado) sigue igual.
 --  5. La vecina: lo suyo funciona igual y no ve ni toca lo de A.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import type { Style } from "@react-pdf/stylesheet";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { MARCA } from "@/lib/marca";
 import { CodigoBarras } from "../../CodigoBarras";
 import { CodigoQR } from "../../CodigoQR";
@@ -42,7 +42,7 @@ export interface DatosPaqueteUrgencia {
   urlCierre: string | null;
   /** Cuándo entró la urgencia y la zona de la unidad. */
   entradaEn: Date;
-  zona: string | null;
+  zona: string;
   /** «Guardia del miércoles 9 de diciembre». */
   guardiaTexto: string;
   /** «Fractura expuesta». */
@@ -100,12 +100,12 @@ export function tipoImpreso(tipo: string | null | undefined): string {
 }
 const rhNegativo = (tipo: string | null | undefined) => !!tipo && /-$/.test(tipo);
 
-function fechaCorta(instante: Date, zona: string | null): string {
-  const p = paredEnZona(instante, zona);
+function fechaCorta(instante: Date, zona: string): string {
+  const p = paredEn(instante, zona);
   return `${p.slice(8, 10)}/${p.slice(5, 7)}/${p.slice(0, 4)}`;
 }
-function hora(instante: Date, zona: string | null): string {
-  return paredEnZona(instante, zona).slice(11, 16);
+function hora(instante: Date, zona: string): string {
+  return paredEn(instante, zona).slice(11, 16);
 }
 const MESES = [
   "enero",
@@ -122,8 +122,8 @@ const MESES = [
   "diciembre",
 ];
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-function fechaLarga(instante: Date, zona: string | null): string {
-  const p = paredEnZona(instante, zona);
+function fechaLarga(instante: Date, zona: string): string {
+  const p = paredEn(instante, zona);
   const [a, m, d] = [Number(p.slice(0, 4)), Number(p.slice(5, 7)), Number(p.slice(8, 10))];
   const dia = DIAS[new Date(Date.UTC(a, m - 1, d)).getUTCDay()];
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${d} de ${MESES[m - 1]} de ${a}`;

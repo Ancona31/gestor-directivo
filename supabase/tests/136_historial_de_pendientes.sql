@@ -3,6 +3,7 @@
 -- historial de los demás pendientes ya cerrados; nunca un cierre deshecho; con sus fotos. Nada se
 -- borra (lo cerrado es historia). RLS: otro servicio y quirófano no ven nada; anónimo no ejecuta.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -55,12 +56,12 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000136c2', '00000000-0000-0000-0000-0000000136a2', '00000000-0000-0000-0000-0000000136b2', null, 'R2');
 -- d1: residente A · d2: residente B · d3: quirófano A
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000136b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000136b2', 'personal') as b,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000136b1', 'quirofano') as q;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000136b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000136b2') as b,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000136b1', 'quirofano') as q;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000136d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000136d2', null, null)).id;
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000136d3', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000136d3', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -74,9 +75,9 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000136d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000136c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000136c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000136d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000136c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000136c1');
 
 do $$
 declare h jsonb; f jsonb; r jsonb;

@@ -10,6 +10,7 @@
 -- 4. El rango de fechas (para paginar) y el rango no válido.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -140,8 +141,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('dc'), pg_temp.u('b1'), pg_temp.u('a1'), 'colegiada', pg_temp.u('ca'), true, false, 'pin', true),
   (pg_temp.u('db'), pg_temp.u('b1'), pg_temp.u('a1'), 'proveedor', pg_temp.u('cb'), true, false, 'pin', true),
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true);
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-995', 'UTF8')));
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-995', 'UTF8')), now());
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   values (pg_temp.u('d9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', pg_temp.u('e9'), 'enlace');
 grant execute on all functions in schema pg_temp to public;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { avisoVisto, tarjetaVista } from "./apoyo/avisos";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { entrarJefe } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
@@ -160,6 +161,7 @@ test("«atrás» a cama y se elige antes de que llegue lo de ahora: no se guarda
   await expect(t).toBeVisible(T);
   await expect(t.locator('[data-choque-renglon="ahora"]')).toContainText("377");
   expect((await estancia(d.estanciaId))?.cama).toBe("377");
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Poner la 355" }).click();
   await expect.poll(async () => (await estancia(d.estanciaId))?.cama, T).toBe("355");
 });
@@ -200,6 +202,7 @@ test("«atrás» a grave: lo que otra persona marcó se dice y no se pisa sin ve
   await expect(pantalla).toContainText("No se guardó nada");
   expect(grave(d.estanciaId)).toContain("Motivo de prueba");
   // Ya lo vio: el siguiente toque guarda.
+  await avisoVisto(page);
   await motivo.click();
   await expect.poll(() => grave(d.estanciaId), T).not.toContain("Motivo de prueba");
   expect(grave(d.estanciaId)).toMatch(/^true ./);

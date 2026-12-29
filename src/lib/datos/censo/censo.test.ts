@@ -97,6 +97,7 @@ describe("errores de la base", () => {
     expect(fallaCenso(cerrado)).toEqual({
       ok: false,
       error: "Ya lo cerró Dra. Cámara · hace 2 min",
+      regla: true,
       yaHecho: "cerrado",
     });
     // Sin detail legible se queda el mensaje de la base.
@@ -113,6 +114,7 @@ describe("errores de la base", () => {
     expect(fallaCenso(errorCenso({ code: "P0001", message: "x" }))).toEqual({
       ok: false,
       error: "x",
+      regla: true,
     });
   });
 });

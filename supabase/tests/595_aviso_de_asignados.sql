@@ -4,6 +4,7 @@
 -- unidad vecina (con su propio residente asignado) no ve nada de A, ni A nada de B.
 -- Independiente de la hora: todo es relativo a now().
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -67,8 +68,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9985950' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000595c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000595b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000595b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000595b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000595b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000595d' || n)::uuid, null, null)).id
   from unnest(array[1, 2, 3]) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-0000000595d' || n)::uuid, null, null)).id
@@ -87,7 +88,7 @@ begin
 end $$;
 
 set local role authenticated;
--- Sin sesión del servicio: 42501. Con sesión pero sin decir quién es: nada.
+-- Sin sesión del servicio, o en la computadora del piso sin que haya entrado nadie: 42501.
 select pg_temp.como('00000000-0000-0000-0000-0000000595f9');
 do $$
 begin
@@ -96,18 +97,18 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000595d1');
 do $$
 begin
-  assert app.mis_asignados() = '[]'::jsonb, 'sin declarar su nombre: nada';
+  assert pg_temp.error_de('select app.mis_asignados()') like '42501:%', 'nadie ha entrado';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000595d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000595c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000595c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000595d8');
-select app.declarar_personal('00000000-0000-0000-0000-0000000595c8');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000595c8');
 select pg_temp.como('00000000-0000-0000-0000-0000000595d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000595c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000595c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000595d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000595c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000595c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000595d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000595c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000595c1');
 
 -- ── 1. Res Uno ingresa dos pacientes con sus pendientes; nada asignado todavía ──
 do $$

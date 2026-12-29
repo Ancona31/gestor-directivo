@@ -4,6 +4,7 @@
 -- pedido) y lo cierran; el estudio escrito aparte sigue pidiendo su resultado o foto; los de solo
 -- texto no cambian. Dos unidades: la vecina no ve ni toca nada. Sin hora fija.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -91,8 +92,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9989620' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000962c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000962b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000962b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000962b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000962b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000962d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-0000000962d' || n)::uuid, null, null)).id
@@ -124,11 +125,11 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000962d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000962c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000962c9');
 select pg_temp.guardar('b', pg_temp.ingresar('Vecino', '9620000009', null));
 select pg_temp.guardar('bp', pg_temp.pedir(pg_temp.k('b'), '["hb"]'));
 select pg_temp.como('00000000-0000-0000-0000-0000000962d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000962c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000962c1');
 select pg_temp.guardar('a', pg_temp.ingresar('Listo', '9620000001', null));
 select pg_temp.completar(pg_temp.k('a'));
 
@@ -215,7 +216,7 @@ begin
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000962d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000962c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000962c9');
 do $$
 begin
   assert not exists (select from public.pendientes where estancia_id = pg_temp.k('a'));
