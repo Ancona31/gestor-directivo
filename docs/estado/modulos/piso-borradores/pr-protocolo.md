@@ -9,9 +9,48 @@
 - **Si nadie cambió nada**, igual que antes: ni un toque más.
 - **La valoración viaja con el pendiente que se vio** (`p_pendiente`), que la base ya acepta. Si no se pudo leer qué pendiente está abierto, es un error y no se guarda sin él.
 
-Además, `e2e/borrador-retomado.spec.ts` espera el motivo del manejo conjunto tal como se escribió, con su mayúscula, como lo dejó el #347 (en `develop` fallaban dos pruebas por eso).
+### Los toques rápidos no guardan sobre lo que no se vio
+
+En todos los embudos que usan esta pieza (grave, egreso, actualizar, otro servicio, valoraciones y «Completar protocolo»):
+
+- Tras «No se guardó», el toque siguiente cuenta cuando ese aviso lleva cerca de un segundo dentro de la pantalla. Los de antes no guardan ni se quedan en espera.
+- Si el aviso quedó fuera de la vista, la pantalla lo trae. Si llega otro cambio, el segundo empieza de nuevo.
+- Vale igual cuando quien rechaza es la base. «Ya lo cerró…» también pone la pantalla al día.
+- En la tarjeta de choque, los toques que venían para «Guardar» no contestan ni la cierran.
+
+### Lo propio no se avisa como de otra persona
+
+Si se pierde la respuesta de un guardado que sí quedó, «Completar protocolo» y «Actualizar hoy» lo reconocen por su clave. En los demás embudos, al repetir se dice que no llegó la respuesta, que pudo guardarse y cómo está ahora.
+
+## Compatible con MCP: sí
+
+- La comparación vive en `src/lib/dominio/censo/lo-visto.ts`, pura; la usan la pantalla y el servidor.
+- `guardarProtocoloCompleto` recibe `visto`, relee con `leerVigente` antes de escribir y, si otra persona cambió algo, no guarda nada y contesta con el código común de choque. Sin `visto` no guarda.
+- `pendientes` es obligatorio (`null` si no hay): quien llama lo dice.
+- `protocolo-lo-visto.test.ts` la llama sin pantalla: con algo cambiado, no guarda.
+- Las consultas nuevas están en `src/lib/datos/`, reciben el `cliente` y no conocen Next.
+
+## Pruebas de `develop` que esto deja en verde
+
+`e2e/borrador-retomado.spec.ts` espera el motivo del manejo conjunto tal como se escribió, con su mayúscula, como lo dejó el #347 (en `develop` fallaban dos pruebas por eso).
+
+`e2e/corregir-motivo.spec.ts`: desde el #364 el aviso sale antes de guardar. En dos casos cambió solo el texto y la protección es la misma: la prueba exige ahora ese aviso, con el motivo de la otra persona, y que insistir guarde. El tercero era una falla de la app (lo propio salía como ajeno) y se corrigió la app.
 
 Sin migraciones.
+
+## Al unirlo con el #401
+
+Los dos cambiaban los mismos archivos. Quedan completas las dos reglas: el aviso se ve un segundo antes de que cuente el siguiente toque, y la base compara lo que se vio.
+
+| Archivo | Qué se decidió |
+| ------- | -------------- |
+| `EmbudoPasos.tsx` | El guardado manda lo visto (#401). Si la base contesta que algo cambió, sale el mismo aviso y espera el segundo a la vista (#388). No aplica con tarjeta de choque, en lo que se guarda aparte ni si el paciente ya egresó: esos lo dicen por su cuenta |
+| `vigente.tsx` | Se queda la memoria del #388. El rechazo de la base ya no da el cambio por visto (como hacía el #401): pone la pantalla al día y espera a que se vea |
+| `EmbudoValoracion.tsx` | Los tres guardados contestan con `noGuardo` (#401), con el código de `codigoDe` (#388): distingue el rechazo de la base de la respuesta que no llegó |
+| `EmbudosSalida.tsx` | La respuesta lleva las dos señales, «cambió algo» (#401) y «ya egresó» (#388); «Ya está en condiciones», también con `codigoDe` |
+| `censo.md` | Quedan los párrafos de los dos; «Donde la base no compara» pasa a «Donde no sale la tarjeta de choque» |
+
+Además, `cambio-al-guardar.spec.ts` espera a que el aviso se vea antes de volver a tocar.
 
 ## Lo que queda
 
@@ -23,22 +62,29 @@ Entre la lectura y el guardado queda un momento corto (de 22 a 43 ms medidos en 
 | Laboratorios | no: agrega otra toma | `fn_capturar_bateria` |
 | Electrocardiograma y tórax | sí, si otra persona ya cerró ese pendiente. Si solo registró la solicitud, un «Se tomaron» que llega ahí lo cierra | `fn_decidir_pendiente` |
 
-Cerrarlo pide una migración, que no va aquí.
+Este cambio no lo cierra. Lo cierra la migración 1463, que va en otra rama y todavía no está unida.
 
 ## Cómo se probó
 
-- `e2e/protocolo-sin-pisar.spec.ts` (nueva, dos personas): 18 de 18. Cambio ajeno antes y después de retomar, sin cambio, borrador sin lo que se veía y sin poder leer. En `1ad2bc406` fallan 13 y pasan las 5 «sin cambios».
-- Vecinas, sobre `develop` a7c0359c5: 146 de 150, con `borrador-retomado` completa. Una falla porque abre WebKit, que no está instalado donde se corrió (`labs-bateria.spec.ts:556`), y 3 se omiten solas. Las demás: `fondo-protocolo-anular`, `ingreso`, `ingreso-ronda2`, `ingreso-por-completar`, `labs-bateria`, `resultado-del-valorador`, `dia-del-servidor`, `censo-pantallas`, `valoracion-cierre`, `atras-al-dia`, `iniciar-protocolo` y `preanestesica-para-todos`.
-- 5103 pruebas unitarias: 5101 en la corrida completa y 2 ajenas a este cambio que pasaron del límite de 5 s con la máquina cargada; solas, pasan.
-- Tipos, lint sin errores y `build`. `verificar`, tipos y lint pasan también unida a `develop` 78f44a709; las pruebas de navegador no se repitieron ahí.
-- Solo en Chromium.
+Navegador (solo Chromium, base propia, `develop` 82f8e9602). El último cambio de la app es 159dc43cb:
+
+- **Con el código final:** `cama-sin-pisarse`, `cama-y-egreso-seguros` y `prioritarios-al-egreso`, 49 de 50. La que falló, «Regresó» (`cama-sin-pisarse:365`), contestaba la tarjeta de choque antes de que llevara un segundo a la vista, y ese toque ya no cuenta. La prueba ahora espera, como las demás del archivo, y pasó.
+- **Con el código final:** `resultado-del-valorador`, `salidas`, `salidas-bloqueo`, `valoracion-cierre`, `valoracion-viva` y `preanestesica-para-todos`, 47 de 47. De `toques-rapidos` se repitieron 14 casos y pasan.
+- **Un cambio de la app antes** (5593c7b72): `toques-rapidos` y `corregir-motivo` completas, 52 de 56. Los 4 casos que fallaron eran de las pruebas, se corrigieron y pasaron al repetirlos. `borrador-retomado`, `protocolo-sin-pisar`, `atras-al-dia` y `embudos-cortos`, 83 de 83. También `egresos-de-hoy`, `ingreso-por-completar`, `ingreso-tras-alta-voluntaria`, `iniciar-protocolo` y `labs-bateria`, salvo lo de WebKit.
+- **Primero fallan en `940e833c5`:** los 24 casos de toques. En 14 la pantalla guardó lo que no debía; en los demás no existe el aviso que la prueba espera.
+- **Fallan sin que sea por esto:** `egreso-con-cirugia:136` a 1280 (dos textos encimados en la página pública del día; falla igual en `940e833c5`) y tres que abren WebKit, que no está instalado donde se corrió.
+- **Falta repetirlo en el navegador** unido al #401, que toca los mismos embudos: `toques-rapidos`, `cambio-al-guardar`, `corregir-motivo` y `protocolo-sin-pisar`.
+
+Sin navegador, unido a `develop` 02cc4952b (con el #401): 5214 de 5214 unitarias, tipos, lint sin errores (2 avisos), `verificar`, `build` y, en la base, 999, 1459 (`.sql` y `.sh`), 1486 y 1487.
+
+`scripts/guardados-permitidos.json` y `scripts/zona-fija-permitida.json`: esta rama no los cambia. La diferencia que se veía contra `develop` era de `develop`: #370 y #371 quitaron entradas de la primera lista. Al unirlo, la rama queda igual que `develop`.
 
 ## Conteo de toques (si es flujo de médico o residente)
 
 | Flujo | Antes | Después |
 | ----- | ----- | ------- |
 | «Completar protocolo», si nadie cambió nada | igual | igual |
-| Si otra persona cambió algo de lo que se guarda | se guardaba encima | uno más: volver a tocar |
+| Si otra persona cambió algo de lo que se guarda | se guardaba encima | uno más, con el aviso ya visto |
 
 ## Frontera y datos
 

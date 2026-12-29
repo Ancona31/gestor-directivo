@@ -26,8 +26,10 @@ Cada renglón se probó en navegador en los tres tamaños, comprobando en la bas
 
 | Otras pantallas | Resultado |
 | --- | --- |
-| Listas: Pendientes, Censo, «Sin actualizar hoy», «Lo que sigue» | El renglón que cambió de lugar con datos nuevos no recibe toques por 0.6 s. El que regresa con el «Deshacer» propio, sí |
+| Listas: Pendientes, Censo, «Sin actualizar hoy», «Lo que sigue» | El renglón que cambió de lugar con datos nuevos no recibe toques por 0.6 s. El que regresa con el «Deshacer» propio, sí. Si un renglón solo creció, no recibe toques la parte que tapó a otro |
 | Mesa de la computadora y franja de prioritarios | Un clic solo cuenta si en ese punto ya estaba ese mismo renglón. Cubre la franja de la entrega que pide el jefe, un título que crece y lo que se agregue después |
+| La base confirma lo que uno completó en Pendientes o en el pase y su renglón crece | No frena su siguiente toque. Si en esa lectura viene algo ajeno, sí |
+| Lo que hace la propia persona en el modo pendientes y la franja (Empezar, Hecho, Más tarde, «Voy yo», abrir o cerrar hojas, girar, teclado, tamaño) | No frena su siguiente toque. Si en ese momento también cambió algo de otra persona, sí |
 | «Voy yo» que no se guardó y luego se toma en otro aparato | El clic que ya venía no lo da por hecho |
 | Pendientes en computadora e iPad (Espacio, panel) | No brincan a otro paciente; lo que no se guardó recupera el foco del teclado |
 | Pendientes y pase en teléfono, al deslizar | Las altas y bajas de camas esperan a que el dedo se detenga; girar el teléfono a medio camino no regresa de tarjeta |
@@ -52,11 +54,19 @@ Sin migraciones. La especificación del censo queda al día.
 
 ## Cómo se probó
 
-Sobre el commit `0bf70bebe`:
+Sobre el commit `2a89d36a1`, con `develop` hasta `82f8e9602`:
 
 - [x] `npm run lint` · `npm run tipos` · formato · `npm run verificar` · `npm run build`
-- [x] `npm run pruebas`: 5051 en verde.
-- [x] e2e: `modo-no-cambia` completa (143), `foto-al-recabar` completa cuatro veces (68) y modo, prioritarios, Pendientes, pase, completar, en vivo, entrega e imágenes del operado (113), sin fallas. Después se trajeron #347 y #356 de `develop` y se repitieron 84, sin fallas.
+- [x] `npm run pruebas`: 5200 de 5200.
+- [x] e2e de lo que toca el último arreglo (completar, foto al recabar, pase, Censo y Pendientes, en vivo): 131 bien, 2 omitidas y 1 falla, `foto-al-recabar:361`, que también falla en `develop` (abajo).
+- [x] Antes de ese arreglo, sobre `072cdb618`: 374 bien, 5 omitidas y 2 fallas (`completar-con-circulo:631` y `foto-al-recabar:643`). Incluye modo pendientes, prioritarios e impresión, que no se repitieron después.
+
+Las dos fallas de esa batería, repetidas:
+
+- `completar-con-circulo:631` fallaba en dos puntos. En `:664` era de este PR: al confirmar la base lo que uno completó, sus renglones crecen y eso frenaba el siguiente toque. Corregido: 0 de 9; antes, 10 de 26. En `:655` falla también en `develop` (5 de 12; aquí 6 de 15), con la máquina cargada: cuando la prueba mira, la lista ya se asentó.
+- `foto-al-recabar:643` pasó 15 de 15 con el arreglo; antes, 1 falla en 20 en una tanda y ninguna en 10 en otra. En `develop`, 10 de 10.
+
+`foto-al-recabar:361` falla 2 de 36 aquí y 2 de 36 en `develop`. La espera de 5 s vence con la foto guardada y el pendiente aún abierto. En una de las de aquí la tarjeta se cerró porque, al deshacer, la base abre el pendiente con otro id justo después del toque. En 96 repeticiones con registro no se frenó ningún toque.
 
 Cada falla grave lleva sus pruebas en navegador mirando la base. Con las pruebas nuevas contra `3a6de95cc`:
 
@@ -64,6 +74,23 @@ Cada falla grave lleva sus pruebas en navegador mirando la base. Con las pruebas
 - Un renglón que crece, en 4 de 4. En `develop` también. El texto de un pendiente no se edita en la app: la prueba lo cambia en la base.
 - «Voy yo» sin red y luego tomado en otro aparato, en 4 de 4. En `develop` también.
 - Tocar el que regresó con «Deshacer» a 0.1, 0.3 y 0.5 s, en 9 de 9. Esta era nueva del PR.
+
+**Tres fallas graves más, con la misma causa.** Un pendiente que uno ya había tocado en esa pantalla volvía propio todo lo que después le hiciera otra persona, y el toque que venía caía en otro paciente:
+
+- Empezar el de la 301 y luego el jefe lo marca prioritario, o uno mismo lo deja para más tarde en su otro aparato: 28 de 28. **También pasa en `develop`, 28 de 28.**
+- En teléfono, en la franja de Resumen: «Voy yo» aquí y «No se pudo» en el otro aparato. El toque que iba a «Hecho» de la 301 tomaba el prioritario de la 302: 3 de 3. También pasa en `develop`.
+- En Pendientes «Por tipo», con un renglón abierto: otra persona le agrega una foto, el renglón crece y el toque que iba al de abajo cae en «Completar» del que creció. También pasa en `develop`.
+
+Ahora cada acto explica un solo cambio, el que él produce, y se gasta al llegar (`pendientera/esperados.ts`). Vale para el modo, la franja, la ficha, Pendientes y el pase. Costo: si algo propio y algo ajeno llegan juntos, ese toque se pierde.
+
+Lo propio se espera mientras se guarda, un minuto como máximo, y 10 s más desde que contesta. Si el guardado falla, se deja de esperar.
+
+La foto propia no se espera mientras se guarda: se reconoce por la hora en que la base la guardó, comparada con la hora de cada lectura. Lo leído después ya la trae, así que si hay una sola foto más, es esa; si también llegó la de otra persona, son dos y frena. Lo que llega antes de saberlo frena. Costo: si la propia se ve antes de que conteste su guardado, ese toque se repite. Queda un margen de milisegundos: una lectura que empiece mientras la base cierra el guardado propio y que solo traiga la foto de otra persona.
+
+Las pruebas nuevas contra `2a89d36a1`, antes de este arreglo:
+
+- Modo y franja: 27 pruebas, 22 fallan tocando a otro paciente (19 de 24 en el modo, 3 de 3 en la franja). En 4 el mismo renglón quedó otra vez bajo el dedo, así que pasan. Una no arrancó porque la base tardó.
+- Foto de otra persona: 10 de 12 abren la hoja del otro paciente. En las otras 2 (computadora, 0 y 160 ms) el toque cayó en «Completar» del otro paciente; no se vio si lo completó.
 
 De antes, contra `fc6ca85eb`: «Lo que sigue» falla en 8 de 8; dos aparatos, en 34 de 36; «Empezar» que abre en otro paciente, en 9 de 9.
 
@@ -82,6 +109,8 @@ Falla a veces, también antes de este PR: «recabar la firma» de `completar-con
 ## Lista de RLS (si crea o cambia tablas)
 
 No aplica: sin SQL.
+
+**Compatible con MCP: sí.** No agrega ni cambia lecturas, escrituras ni acciones; lo nuevo de `src/lib` es cálculo puro. A qué paciente va cada toque es solo de pantalla.
 
 ## Frontera y datos
 
