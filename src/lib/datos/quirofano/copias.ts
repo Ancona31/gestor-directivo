@@ -15,7 +15,7 @@ import { estadoDe, type EstadoEnLista } from "@/lib/material/pedido";
 import type { AlergiasPorProgramacion } from "./alergias";
 import { esId } from "./mesa/comun";
 import { ponerAlergiasMesa } from "./mesa/lecturas";
-import { conAlergias, ponerMaterial } from "./mi-servicio/lecturas";
+import { conLoDeSuPaciente, ponerMaterial } from "./mi-servicio/lecturas";
 
 /** La base contestó con un error: la pantalla dice que no se pudo leer (no que no hay copia). */
 class NoSeLeyo extends Error {}
@@ -115,7 +115,7 @@ export function armarDiaGuardado(contenido: unknown): LecturaMiServicio | null {
     ]),
   );
   return {
-    ...conAlergias(
+    ...conLoDeSuPaciente(
       ponerMaterial(l, materialGuardado(contenido.material), cirugiaDe),
       alergiasGuardadas(contenido.alergias),
     ),

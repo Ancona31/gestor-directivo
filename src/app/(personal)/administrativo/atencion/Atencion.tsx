@@ -4,10 +4,13 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Aviso,
   Boton,
+  clasesBoton,
   ControlSegmentado,
   EstadoVacio,
+  EnlaceTransicion,
   FilaLista,
   Hoja,
+  Icono,
   Insignia,
   Lista,
   Pantalla,
@@ -15,8 +18,15 @@ import {
   useZona,
 } from "@/componentes/ui";
 import { diaYMes, horaDe } from "@/lib/acceso/cuando";
+import { fechaEn } from "@/lib/dominio/fechas";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import {
   aQueViene,
+  diaCompleto,
+  enDias,
+  enVeces,
+  esperaDe,
+  FALTAS,
   filtroDe,
   FILTROS,
   MOTIVOS,
@@ -76,7 +86,9 @@ export function Atencion({
   const afuera = conUsted ? [conUsted, ...turnos.filter((t) => t !== conUsted)] : turnos;
   const pasa = (x: { motivo: Caso["motivo"] }) =>
     filtro === "todos" || filtroDe(x.motivo) === filtro;
+  const buscanFecha = filtro === "fecha_cirugia";
   const [afueraVisibles, casaVisibles] = [afuera.filter(pasa), casa.filter(pasa)];
+  if (buscanFecha) casaVisibles.sort((a, b) => (b.cirugia?.dias ?? 0) - (a.cirugia?.dias ?? 0));
   // Lo que se tocó: alguien de afuera, o quien escribió desde su casa. Sin tocar nada, quien está con el jefe.
   const deTurno = (t: TurnoAfuera): Abierto => ({ id: t.id, turno: t, caso: t.caso });
   const abiertos = [
@@ -201,12 +213,25 @@ export function Atencion({
                   </Lista>
                 ) : null}
                 {casaVisibles.length ? (
-                  <Lista titulo="Escribieron desde su casa">
+                  <Lista
+                    titulo="Escribieron desde su casa"
+                    accion={
+                      buscanFecha ? (
+                        <small className="text-pie text-texto-secundario">
+                          primero quien lleva más días
+                        </small>
+                      ) : null
+                    }
+                  >
                     {casaVisibles.map((c) => (
                       <FilaLista
                         key={c.id}
                         titulo={c.nombre}
-                        detalle={`${aQueViene(c.motivo, c)} · ${diaYMes(c.escrito, zona)}`}
+                        detalle={
+                          c.motivo === "fecha_cirugia"
+                            ? esperaDe(c)
+                            : `${aQueViene(c.motivo, c)} · ${diaYMes(c.escrito, zona)}`
+                        }
                         seleccionada={abierto?.id === c.id}
                         onClick={() => setElegido(c.id)}
                       />
@@ -354,6 +379,7 @@ function Ficha({
   alContestar: () => void;
 }) {
   const zona = useZona();
+  const programar = c?.motivo === "fecha_cirugia" ? c.cirugia?.id : null;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
@@ -386,9 +412,19 @@ function Ficha({
               Que pase
             </Boton>
           ) : null}
+          {programar ? (
+            <EnlaceTransicion
+              href={`${RUTA_QUIROFANO}?programar=${programar}`}
+              transicion="avanzar"
+              className={clasesBoton()}
+            >
+              <Icono nombre="calendario" tamano={19} grosor={2.2} />
+              Programar
+            </EnlaceTransicion>
+          ) : null}
           {/* Una queja no se contesta por escrito. */}
           {c && !c.queja ? (
-            <Boton variante={t ? "gris" : "tintado"} onClick={alContestar}>
+            <Boton variante={t || programar ? "gris" : "tintado"} onClick={alContestar}>
               Contestar
             </Boton>
           ) : null}
@@ -398,15 +434,38 @@ function Ficha({
   );
 }
 
+const comoVa = (x: NonNullable<Caso["cirugia"]>, zona: string) =>
+  x.inicio
+    ? `${diaCompleto(fechaEn(new Date(x.inicio), zona))}, ${horaDe(x.inicio, zona)}`
+    : x.estado === "suspendida"
+      ? "Suspendida"
+      : "En espera de fecha";
+
 /** Lo que escribió, su contacto y lo que ya se había acordado. */
 function Detalle({ caso: c }: { caso: Caso }) {
   const zona = useZona();
+  const x = c.cirugia;
+  const medico = c.medico ?? x?.medico;
   return (
     <>
       {c.texto ? <Cita>{c.texto}</Cita> : null}
-      <dl className="grid gap-2">
-        {c.medico ? <Dato nombre="Su médico">{c.medico}</Dato> : null}
-        <Telefono numero={c.telefono} antes={c.telefonoAntes} />
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
+        {x ? <Dato nombre="Su cirugía">{comoVa(x, zona)}</Dato> : null}
+        {medico ? <Dato nombre="Su médico">{medico}</Dato> : null}
+        {x && !x.inicio ? (
+          <>
+            <Dato nombre="Espera">{enDias(x.dias)}</Dato>
+            <Dato nombre="¿Está listo?">
+              {x.faltan.length
+                ? `Falta: ${x.faltan.map((f) => FALTAS[f].toLowerCase()).join(", ")}`
+                : "Sí"}
+            </Dato>
+          </>
+        ) : null}
+        {c.motivo === "fecha_cirugia" ? (
+          <Dato nombre="Pidió su fecha">{enVeces(c.veces)}</Dato>
+        ) : null}
+        <Telefono numero={c.telefono} antes={c.telefonoAntes} otro={c.telefonoOtro} />
         {c.correo ? <Dato nombre="Correo">{c.correo}</Dato> : null}
       </dl>
       {c.antes.length ? (
