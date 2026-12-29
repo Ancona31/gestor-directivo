@@ -80,6 +80,11 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+RELEVO 29-dic-2026 (21:40 UTC; manda sobre todo lo de abajo)
+- **Reporte de las completas 52557563394 y 52353583757: entregado** al PM y repartido (Quirófano: 1442 y `quirofano-material`; Material: `material-guardados`; Base: `programar-la-ultima`, que programa para hoy y hoy no se deshace; Piso ya lo trae en el 388). No corregir ni lanzar otra completa.
+- **Ahora: 339 en dab3fbc6b** (sustituye a 2a89d36a1), con el ayudante; dictamen completo a Piso y PM, con «Compatible con MCP». Puede haber una subida más por la foto ajena en «Por tipo».
+- **Sigue:** 399 (dictamen a PM y Base), copias de la programación, Material, y el PR chico de Material para `material-relectura`.
+
 RELEVO 29-dic-2026 (21:20 UTC; manda sobre todo lo de abajo)
 - **Pedido vigente del Project Manager (29-dic, 21:10 UTC), va primero:** un solo reporte de las completas 52557563394 y 52353583757, las dos programadas sobre `develop` 150a5915. Cada falla en firme (aparte las que pasan al repetirse): si es de la app, la prueba o la máquina, desde qué PR, de quién, y si la corrige el 388, el 339 u otro PR abierto. Si es de la app, qué le pasa a la persona. No corregir ni lanzar otra completa. Registros en `noche/n-<corrida>-<trabajo>.log`.
 - **En firme (las dos corridas):** `supabase`, la prueba `1442_quirofano_acta_sin_pisarse.sql:113` (permiso negado para `session_replication_role`: es de la prueba); `corregir-motivo` :186, :231 y :256 (390 y 1280; no sale el aviso de choque ni el de falla de red: falta saber si es la app); `borrador-retomado` :264 y :297 (espera «motivo» y la app dice «Motivo»: prueba, por comprobar con el 347); `programar-la-ultima:552`, doble toque a «Deshacer» (en una corrida, solo teléfono; en la otra, los cuatro: no deshace ninguna; falta causa).
