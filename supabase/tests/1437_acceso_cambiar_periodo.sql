@@ -81,6 +81,7 @@ declare
   a1 constant uuid := pg_temp.k('res-a1');
   a2 constant uuid := pg_temp.k('res-a2');
   q constant text := 'select app.fn_cambiar_periodo(%L, true, %L, %L)';
+  v_inicio date;
 begin
   insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
   values (pg_temp.k('ua'), pg_temp.k('sa'), a2, pg_temp.k('g-aA'), h - 30);
@@ -134,9 +135,13 @@ begin
   -- La de hoy ya empezó: esa sí la termina.
   insert into public.suplencias_guardia (unidad_id, servicio_id, dia, residente_id)
   values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.dia(), a2);
+  -- Solo suple dentro de su rotación (1450): la de ahora empezó ayer.
+  select inicio_rotacion into v_inicio from public.residentes where personal_id = a2;
+  update public.residentes set inicio_rotacion = pg_temp.dia() - 1 where personal_id = a2;
   set local role authenticated;
   assert pg_temp.falla(format(q, a2, h + 6, h + 12)) ->> 'pista' = 'suple_antes';
   reset role;
+  update public.residentes set inicio_rotacion = v_inicio where personal_id = a2;
   delete from public.suplencias_guardia where residente_id = a2 and dia = pg_temp.dia();
   set local role authenticated;
   perform app.fn_cambiar_periodo(a2, true, h + 6, h + 12);

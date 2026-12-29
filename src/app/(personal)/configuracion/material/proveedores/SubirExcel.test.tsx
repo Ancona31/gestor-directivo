@@ -1,8 +1,15 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup as pintar } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ZonaDeLaUnidad } from "@/componentes/ui";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { fichaEmpresaDe, filaEmpresaDe } from "@/lib/material/contratos";
 import { lecturaEn, leerRenglones, senalar, type Celda, type Lectura } from "@/lib/material/excel";
 import { cargaDe, elementoDe, resumenCargaDe } from "@/lib/material/cotejo";
+
+/** Como en la app: todo va dentro de la hora del hospital. */
+const renderToStaticMarkup = (que: ReactNode) =>
+  pintar(<ZonaDeLaUnidad zona="America/Tijuana">{que}</ZonaDeLaUnidad>);
 
 // Las acciones de servidor no corren aquí: solo se pinta.
 vi.mock("./acciones", () => ({
@@ -421,5 +428,21 @@ describe("«Deshacer» del Excel, solo si cambió algo", () => {
     const html = registro([false, true]);
     expect(html.split("Deshacer esta carga")).toHaveLength(2);
     expect(html.indexOf("Deshacer esta carga")).toBeGreaterThan(html.indexOf("i1.xlsx"));
+  });
+  it("el registro dice la hora del hospital", () => {
+    const cargas = [cargaDe({ ...carga("i1", true), creado_en: "2026-06-15T02:30:00Z" })];
+    const html = renderToStaticMarkup(
+      <DiscrepanciasResueltas
+        abierto
+        numero="LP-1"
+        anio={2026}
+        cargas={cargas}
+        empresaId="e1"
+        alCerrar={nada}
+        alCambiar={nada}
+      />,
+    );
+    expect(html).toContain(fechaHoraEn(new Date("2026-06-15T02:30:00Z"), "America/Tijuana"));
+    expect(html).toContain("19:30");
   });
 });

@@ -162,7 +162,6 @@ async function sembrar(): Promise<Sembrado> {
   psql(`begin;
         select set_config('request.jwt.claim.sub', '${jefeAuth}', true),
                set_config('request.jwt.claims', '{"sub": "${jefeAuth}"}', true);
-        set local role authenticated;
         select app.fn_programar('${id.programada}', null, '${sala}', ${inicio(21)}, 120);
         select app.fn_programar('${id.suspendida}', null, '${sala}', ${inicio(22)}, 120);
         select app.fn_programar('${id.cancelada}', null, '${sala}', ${inicio(23)}, 120);

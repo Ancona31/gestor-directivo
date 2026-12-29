@@ -2,6 +2,7 @@
 
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Aviso, Icono, IconoRecuadro } from "@/componentes/ui";
+import { FALTAS, type Falta } from "@/lib/dominio/atencion";
 import type { Pedir } from "./usePaciente";
 
 export const Titulo = ({ children }: { children: ReactNode }) => (
@@ -36,6 +37,12 @@ export function Atras({ alVolver }: { alVolver: () => void }) {
     </button>
   );
 }
+
+/** Va siempre, para todos: así su presencia no dice nada de cómo salió un estudio. */
+export const Informes = () => (
+  <p className="px-2 text-center text-cuerpo text-balance text-texto-secundario">{INFORMES}</p>
+);
+export const INFORMES = "Pregunte cómo sigue en el módulo de informes.";
 
 export function Solo({
   titulo,
@@ -90,20 +97,21 @@ export function Opcion({
   color,
   titulo,
   detalle,
+  ocupada,
   onClick,
 }: {
   icono: ComponentProps<typeof IconoRecuadro>["icono"];
   color: ComponentProps<typeof IconoRecuadro>["color"];
   titulo: string;
   detalle?: string;
-  onClick: () => void;
+  ocupada?: boolean;
+  /** Sin él no se toca: su detalle dice dónde se hace. */
+  onClick?: () => void;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="boton-resorte esquina-continua flex min-h-20 items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left"
-    >
+  const clase =
+    "esquina-continua flex min-h-20 items-center gap-3.5 rounded-grupo bg-superficie px-4 py-3 text-left";
+  const contenido = (
+    <>
       <IconoRecuadro icono={icono} color={color} className="size-11! rounded-[13px]!" />
       <span className="min-w-0 flex-1 text-titulo-3 font-semibold">
         {titulo}
@@ -113,7 +121,15 @@ export function Opcion({
           </small>
         ) : null}
       </span>
-      <Icono nombre="chevron-derecha" tamano={18} className="text-texto-cuaternario" />
+      {onClick ? (
+        <Icono nombre="chevron-derecha" tamano={18} className="text-texto-cuaternario" />
+      ) : null}
+    </>
+  );
+  if (!onClick) return <div className={clase}>{contenido}</div>;
+  return (
+    <button type="button" onClick={onClick} disabled={ocupada} className={`boton-resorte ${clase}`}>
+      {contenido}
     </button>
   );
 }
@@ -121,3 +137,43 @@ export function Opcion({
 /** Lleva al primer campo que falta. */
 export const enfocar = (forma: HTMLFormElement, campo: string) =>
   forma.querySelector<HTMLElement>(`[name="${campo}"]`)?.focus();
+
+export const Cuidado = ({ children }: { children: ReactNode }) => (
+  <p className="esquina-continua flex gap-2.5 rounded-grupo bg-naranja-suave px-4 py-3.5 text-cuerpo font-semibold text-naranja-texto">
+    <Icono nombre="atencion" tamano={20} className="mt-0.5 shrink-0" />
+    {children}
+  </p>
+);
+
+/** Sus estudios y su material, con las frases fijas: los que ya están o los que faltan. */
+export const LoSuyo = ({
+  titulo,
+  cuales,
+  ya = false,
+}: {
+  titulo: string;
+  cuales: Falta[];
+  ya?: boolean;
+}) => (
+  <section className="flex flex-col gap-2">
+    <h2 className="px-1 text-encabezado font-semibold">{titulo}</h2>
+    <ul className="esquina-continua divide-y divide-separador rounded-grupo bg-superficie">
+      {cuales.map((f) => (
+        <li
+          key={f}
+          className="flex min-h-14 items-center gap-3 px-4 py-2.5 text-titulo-3 font-medium"
+        >
+          {ya ? (
+            <Icono nombre="cheque" tamano={28} grosor={2.6} className="shrink-0 text-verde-texto" />
+          ) : (
+            <span
+              aria-hidden
+              className="size-7 shrink-0 rounded-full border-[2.5px] border-naranja-texto"
+            />
+          )}
+          {FALTAS[f]}
+        </li>
+      ))}
+    </ul>
+  </section>
+);
