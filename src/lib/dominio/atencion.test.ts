@@ -3,8 +3,13 @@ import {
   anuncioDelDia,
   errorDelHorario,
   esRutaTele,
+  diaCompleto,
+  esperaDe,
+  filtroDe,
   leerAtencion,
+  porMedico,
   leerTele,
+  limpiarAnuncio,
   mensajeDeFabrica,
   resumenDeTurnos,
   type TurnosDeHoy,
@@ -18,7 +23,9 @@ const lunes: TurnosDeHoy = {
   mensaje: null,
   cerrados: [],
   cupo: 20,
+  dados: 14,
   quedan: 6,
+  porAbrir: false,
 };
 
 describe("lo que dice la tele", () => {
@@ -27,19 +34,38 @@ describe("lo que dice la tele", () => {
       dibujo: "reloj",
       titulo: "Quedan 6 de 20 turnos",
       texto: "Sáquelo con el QR, de 8:00 a 11:00.",
+      imagen: null,
     });
     expect(anuncioDelDia(lunes, false).texto).toMatch("Pida el suyo en jefatura");
     expect(anuncioDelDia({ ...lunes, quedan: 1 }).titulo).toBe("Queda 1 de 20 turnos");
   });
 
   it("cuando se acaban, lo que escribió el jefe o cuándo regresar", () => {
-    const sin = { ...lunes, quedan: 0 };
+    const sin = { ...lunes, dados: 20, quedan: 0 };
     expect(anuncioDelDia(sin)).toEqual({
       dibujo: "aviso",
       titulo: "Ya no hay turnos hoy",
       texto: "Regrese mañana desde las 8:00.",
+      imagen: null,
     });
     expect(anuncioDelDia({ ...sin, mensaje: "Vuelva el lunes." }).texto).toBe("Vuelva el lunes.");
+  });
+
+  it("si nunca hubo, todavía no abre o ya pasó la hora, no dice que se acabaron", () => {
+    const hoyNo = { ...lunes, cupo: 0, dados: 0, quedan: 0 };
+    for (const t of [hoyNo, { ...hoyNo, config: null }, { ...hoyNo, mensaje: "Vuelva el lunes." }])
+      expect(anuncioDelDia(t).titulo).toBe("Hoy no hay turnos");
+    expect(anuncioDelDia({ ...hoyNo, dados: 3 }).titulo).toBe("Ya no hay turnos hoy");
+    expect(anuncioDelDia({ ...lunes, quedan: 0 })).toMatchObject({
+      titulo: "La hora de turnos ya pasó",
+      texto: "Regrese mañana desde las 8:00.",
+    });
+    const temprano = { ...lunes, dados: 0, quedan: 20, porAbrir: true };
+    expect(anuncioDelDia(temprano)).toMatchObject({
+      titulo: "Hoy hay 20 turnos",
+      texto: "Se dan de 8:00 a 11:00, con el QR.",
+    });
+    expect(anuncioDelDia(temprano, false).texto).toBe("Se dan de 8:00 a 11:00, en jefatura.");
   });
 
   it("el de fábrica nunca manda a un día en que no se atiende", () => {
@@ -66,6 +92,7 @@ describe("lo que dice la tele", () => {
         ahora: { numero: 11, quien: "Rosa M.", nombre: "Rosa Marea Sol", motivo: "conflicto" },
         siguen: [{ numero: 12, quien: "Iván C.", nss: "0" }],
         quedan: 6,
+        anuncios: [{ dibujo: "cama", titulo: null, imagen: "i1", ruta: "servicio/anuncio-i1.jpg" }],
       },
       QR,
     );
@@ -73,12 +100,40 @@ describe("lo que dice la tele", () => {
       estado: "abierta",
       ahora: { numero: 11, quien: "Rosa M." },
       siguen: [{ numero: 12, quien: "Iván C." }],
-      anuncio: anuncioDelDia(lunes),
+      anuncios: [
+        anuncioDelDia(lunes),
+        { dibujo: "aviso", titulo: null, texto: null, imagen: "i1" },
+      ],
+      sinTurnos: null,
       qr: QR,
       quedan: true,
     });
     expect(leerTele(null, null)).toEqual({ estado: "no_disponible" });
     expect(leerTele({ estado: "espera", ahora: {} }, null)).toEqual({ estado: "espera" });
+  });
+
+  it("con el del día apagado y sin turnos, lo dice junto al QR", () => {
+    const base = {
+      estado: "abierta",
+      ...lunes,
+      dados: 20,
+      quedan: 0,
+      siguen: [],
+      anuncio_del_dia: false,
+    };
+    expect(leerTele(base, QR)).toMatchObject({
+      anuncios: [],
+      sinTurnos: "Por hoy ya no hay turnos. Regrese mañana desde las 8:00.",
+    });
+    expect(leerTele({ ...base, quedan: 2 }, QR)).toMatchObject({ sinTurnos: null, quedan: true });
+    expect(leerTele({ ...base, dados: 0, quedan: 20, abre: true }, QR)).toMatchObject({
+      sinTurnos: "Los turnos se dan de 8:00 a 11:00. Vuelva a las 8:00.",
+      quedan: false,
+    });
+    expect(leerTele({ ...base, cupo: 0, dados: 0 }, QR)).toMatchObject({
+      sinTurnos: "Hoy no hay turnos. Regrese mañana desde las 8:00.",
+    });
+    expect(leerTele({ ...base, anuncio_del_dia: true }, QR)).toMatchObject({ sinTurnos: null });
   });
 
   it("su ruta", () => {
@@ -117,9 +172,65 @@ describe("el jefe", () => {
     expect(leerAtencion({ ...lunes }).avisoMin).toBe(20);
   });
 
+  it("las quejas: folio, cuántas de cada médico y la solicitud mientras abre", () => {
+    const q = (numero: number, m: string, x: object = {}) => ({
+      ...{
+        id: `q${numero}`,
+        numero,
+        fecha: "2026-12-28",
+        texto: "x",
+        medico: m,
+        medico_id: m,
+      },
+      ...{ nombre: "María Prueba Sol", nss: "0000000014", agregado: null, telefono: null, ...x },
+    });
+    const { quejas } = leerAtencion(
+      {
+        quejas: {
+          anio: 2026,
+          total: 40,
+          desde: "2026-12-01",
+          primera: null,
+          mes: [
+            q(3, "Beto", { motivo: "Otra opinión", version_clave: 1 }),
+            q(2, "Ana", { motivo: "Otra opinión", version_clave: null }),
+            q(1, "Beto"),
+          ],
+        },
+      },
+      (id) => `t-${id}`,
+    );
+    expect(quejas.mes.map((x) => [x.folio, x.solicitud])).toEqual([
+      ["2026-3", "t-q3"],
+      ["2026-2", null],
+      ["2026-1", null],
+    ]);
+    expect([quejas.desde, quejas.primera]).toEqual(["2026-12-01", null]);
+    expect(porMedico(quejas.mes).map((m) => [m.medico, m.cuantas])).toEqual([
+      ["Beto", 2],
+      ["Ana", 1],
+    ]);
+  });
+
+  it("quien busca su fecha: cuánto lleva, si está listo y cuántas veces la pidió", () => {
+    const caso = (cirugia: object | null, veces = 1) =>
+      leerAtencion({
+        ...lunes,
+        casa: [{ id: "x", motivo: "fecha_cirugia", nss: "0000000014", veces, cirugia }],
+      }).casa[0];
+    const cirugia = { id: "c", estado: "espera", desde: "2026-12-26", faltan: [] };
+    expect(filtroDe("fecha_cirugia")).toBe("fecha_cirugia");
+    expect(esperaDe(caso(cirugia, 2))).toBe("2 días · está listo · la pidió 2 veces");
+    expect(esperaDe(caso({ ...cirugia, desde: "2026-12-27", faltan: ["val"] }))).toBe(
+      "1 día · le falta algo · la pidió 1 vez",
+    );
+    expect(esperaDe(caso(null))).toBe("la pidió 1 vez");
+    expect(diaCompleto("2027-01-12")).toBe("Martes 12 de enero");
+  });
+
   it("resume el horario", () => {
     expect(resumenDeTurnos(lunes)).toBe("8:00 a 11:00 · quedan 6 de 20");
-    expect(resumenDeTurnos({ ...lunes, quedan: 0 })).toBe("Ya no hay turnos · 20 de 20");
+    expect(resumenDeTurnos({ ...lunes, quedan: 0 })).toBe("Ya no hay turnos · 14 de 20");
     expect(resumenDeTurnos({ ...lunes, cupo: 0, quedan: 0 })).toBe("Hoy no hay turnos");
     expect(resumenDeTurnos({ ...lunes, config: null })).toBe("Sin horario de turnos");
   });
@@ -130,5 +241,13 @@ describe("el jefe", () => {
     expect(errorDelHorario({ ...bien, dias: { "2026-12-29": 501 } })).toMatch("0 a 500");
     expect(errorDelHorario({ ...bien, mensaje: "ab" })).toMatch("3 a 80");
     expect(errorDelHorario({ ...bien, config: { ...config, cupo: Number.NaN } })).toMatch("cupo");
+  });
+});
+
+describe("los anuncios", () => {
+  it("con imagen no llevan letras, y vacío es nada", () => {
+    const a = { dibujo: "aviso", titulo: " Hoy no ", texto: "  ", imagen: null } as const;
+    expect(limpiarAnuncio(a)).toEqual({ ...a, titulo: "Hoy no", texto: null });
+    expect(limpiarAnuncio({ ...a, imagen: "i1" })).toMatchObject({ titulo: null, imagen: "i1" });
   });
 });

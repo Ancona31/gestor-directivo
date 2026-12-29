@@ -17,6 +17,7 @@
 --    los de la unidad pedida; ni authenticated ni anon ejecutan ninguna de las dos.
 -- Ninguna prueba depende de la hora del día.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

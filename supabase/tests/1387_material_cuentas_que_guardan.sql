@@ -10,6 +10,7 @@
 -- Las sesiones se arman con las funciones de la app (boleto del PIN, enlace, desbloqueo del piso, alta de la colegiada).
 -- Cada intento se deshace: todos parten de lo mismo. Todo inventado.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 set constraints public.avisar_cambio_proveedor deferred;

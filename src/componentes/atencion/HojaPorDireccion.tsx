@@ -53,7 +53,7 @@ export function HojaPorDireccion({ token }: { token: string }) {
       <p role="status" className="text-center text-cuerpo text-texto-secundario">
         {la.estado === "espera"
           ? "Vuelva a abrir esta página en unos minutos."
-          : "Este código ya no abre. Haga su comprobante otra vez."}
+          : "Este código ya no abre. Hágalo otra vez."}
       </p>
     );
   return (
@@ -76,6 +76,7 @@ export function HojaPorDireccion({ token }: { token: string }) {
 }
 
 function LaDelPaciente({ hoja: h, logos }: { hoja: Hoja; logos: string }) {
+  const nombre = "motivo" in h.cuerpo ? "esta solicitud" : "este comprobante";
   const { principal, secundario } = h.logos;
   const logo = (cual: "principal" | "secundario") => (
     // eslint-disable-next-line @next/next/no-img-element -- Sale del servidor solo mientras la hoja abre; sin optimizador.
@@ -97,6 +98,25 @@ function LaDelPaciente({ hoja: h, logos }: { hoja: Hoja; logos: string }) {
         <Dato rotulo="Folio" valor={h.folio} />
         <Dato rotulo="Fecha" valor={h.fecha} />
       </dl>
+      {"motivo" in h.cuerpo ? <Cambio hoja={h} /> : <DelComprobante hoja={h} />}
+      <footer>
+        <svg viewBox={`0 0 ${h.qr.lado} ${h.qr.lado}`} role="img" aria-label="Código QR">
+          <path d={h.qr.d} />
+        </svg>
+        <p>
+          {`Con este código se abre e imprime ${nombre}.`}
+          <br />
+          {`Vence el ${h.vence}.`}
+        </p>
+      </footer>
+    </article>
+  );
+}
+
+function DelComprobante({ hoja: { cuerpo, ...h } }: { hoja: Hoja }) {
+  if ("motivo" in cuerpo) return null;
+  return (
+    <>
       <p>
         <b>{h.medico}</b>
         <br />
@@ -104,10 +124,10 @@ function LaDelPaciente({ hoja: h, logos }: { hoja: Hoja; logos: string }) {
       </p>
       <p>
         De la manera más atenta le solicitamos su apoyo para dar solución a <b>{h.paciente}</b>, con
-        número de afiliación <b>{h.afiliacion}</b>, quien refiere que {h.refiere}.
+        número de afiliación <b>{h.afiliacion}</b>, quien refiere que {cuerpo.refiere}.
       </p>
       <dl>
-        {h.datos.map((d) => (
+        {cuerpo.datos.map((d) => (
           <Dato key={d.rotulo} {...d} />
         ))}
       </dl>
@@ -118,19 +138,37 @@ function LaDelPaciente({ hoja: h, logos }: { hoja: Hoja; logos: string }) {
       </p>
       <section>
         <h3>Nota para el paciente</h3>
-        <p>{h.nota}</p>
+        <p>{cuerpo.nota}</p>
       </section>
-      <footer>
-        <svg viewBox={`0 0 ${h.qr.lado} ${h.qr.lado}`} role="img" aria-label="Código QR">
-          <path d={h.qr.d} />
-        </svg>
+    </>
+  );
+}
+
+function Cambio({ hoja: { cuerpo, ...h } }: { hoja: Hoja }) {
+  if (!("motivo" in cuerpo)) return null;
+  return (
+    <>
+      <p>
+        Yo, <b>{h.paciente}</b>, con número de afiliación <b>{h.afiliacion}</b>, paciente del
+        servicio de {h.servicio}, deseo cambiar de médico tratante para recibir una segunda opinión.
+      </p>
+      <p>
+        Actualmente me atiende: <b>{h.medico}</b>
+      </p>
+      <p>Motivo:</p>
+      <blockquote>{cuerpo.motivo}</blockquote>
+      <section>
+        <h3>Para el Técnico de Atención y Orientación al Derechohabiente (TAOD)</h3>
         <p>
-          Con este código se abre e imprime este comprobante.
-          <br />
-          {`Vence el ${h.vence}.`}
+          El servicio de {h.servicio} solicita su apoyo para dar seguimiento a la queja de este
+          paciente y resolver su cambio de médico tratante.
         </p>
-      </footer>
-    </article>
+        <p>
+          Favor de acompañarlo con el asistente médico del servicio para que se le asigne una cita
+          de primera vez prioritaria, lo antes posible, con otro médico según disponibilidad.
+        </p>
+      </section>
+    </>
   );
 }
 

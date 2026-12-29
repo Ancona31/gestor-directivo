@@ -9,6 +9,7 @@
 --    ve. Al desprogramar vuelve «en cola» sin fecha.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad y son futuras.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
