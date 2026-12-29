@@ -56,6 +56,12 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 29-dic-2026 (quincuagésima parte, 22:45 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+- **129, maqueta enviada al PM; se espera el sí de Ángel:** https://claude.ai/artifact/K9Rrw3iSqgwf6ChERzQ5TW. Prototipo solo en local (`wt-129`, `d02bdd100`, 1471 y 1472 provisionales). Tras el sí faltan: 2 pruebas unitarias de `atencion-paciente.test.ts`, prueba SQL con dos hospitales, `bd.ts`, especificación, navegador y las revisiones de Acceso y Quirófano.
+- **QR del comprobante:** `direccionParaElPaciente` en `claude/direccion-del-paciente` (`9016caff5`, 1473 provisional, sin PR). Entregada a Quirófano; Acceso la está revisando.
+- **125:** lo pasó Base (`181a3d744`, 1470 provisional). Falta número y turno del PM.
+- **393 (1467) y luego 398 (1468):** esperan turno del PM.
+
 RELEVO 29-dic-2026 (cuadragésima novena parte, 22:20 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 - **Unidos:** 402 (parte 6) y 404 (parte 7, `2c7b7c98d`). `develop` ya trae la 1459 de Piso.
 - **En espera, listos en local; el PM avisa el turno. El 393 va antes que el 398** (el ambiente de pruebas rechaza un número menor al último publicado; antes van 1459 a 1467):
