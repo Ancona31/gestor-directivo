@@ -152,7 +152,7 @@ Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; de
 
 ## Lista de Ángel del 29-dic: sin repartir
 
-Ángel pidió primero la síntesis y a quién le toca; cuándo se inicia lo decide él. **No mandar nada de aquí a ninguna sesión hasta su sí.** El apartado «Global» llegó vacío. Ninguna causa está comprobada.
+Ángel pidió primero la síntesis y a quién le toca; cuándo se inicia lo decide él. **No mandar nada de aquí a ninguna sesión hasta su sí.** Ángel confirmó que la lista está completa («Global» no lleva nada). Ninguna causa está comprobada.
 
 | N.º | Qué pidió | Quién (propuesto) |
 |---|---|---|
