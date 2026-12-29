@@ -7,6 +7,7 @@ import {
   esRutaPaciente,
   leerInicio,
   leerPeticion,
+  SIN_INFORMACION,
   soloTelefono,
 } from "./atencion-paciente";
 import { TEXTOS_DE_FABRICA } from "./atencion-incapacidad";
@@ -74,6 +75,7 @@ describe("lo que lee el paciente", () => {
       respuesta: { texto: "Venga el lunes.", en: "2026-12-24T10:00:00Z" },
       turno: { numero: 12, quien: "María S.", pasa: false, antes: 1 },
       conQr: true,
+      general: false,
       haySuTurno: true,
       sinTurno: null,
       medicos: [{ id: "m", nombre: "Dr. Prueba" }],
@@ -124,6 +126,20 @@ describe("lo que lee el paciente", () => {
     const temprano = leerInicio({ ...base, abre: true }, true, ninguna)!;
     expect(temprano.haySuTurno).toBe(false);
     expect(temprano.sinTurno).toContain("Vuelva a las 8:00");
+  });
+
+  it("con el mensaje general no hay turno", () => {
+    for (const conQr of [true, false]) {
+      const i = leerInicio({ ...base, general: true }, conQr, ninguna)!;
+      expect([i.general, i.haySuTurno, i.sinTurno]).toEqual([true, false, SIN_INFORMACION]);
+    }
+  });
+
+  it("con el mensaje general, si puede ser otra persona, sí saca turno", () => {
+    const i = leerInicio({ ...base, general: true, con_turno: true }, true, ninguna)!;
+    expect([i.general, i.haySuTurno, i.sinTurno]).toEqual([true, true, null]);
+    const lejos = leerInicio({ ...base, general: true, con_turno: true }, false, ninguna)!;
+    expect([lejos.haySuTurno, lejos.sinTurno === SIN_INFORMACION]).toEqual([false, false]);
   });
 
   it("cuántos van antes", () => {
