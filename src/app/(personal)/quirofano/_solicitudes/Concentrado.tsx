@@ -139,7 +139,7 @@ function hora(instante: string | null, zona: string): string {
   if (!instante) return "";
   try {
     return new Intl.DateTimeFormat("es-MX", {
-      timeZone: zona || undefined,
+      timeZone: zona,
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
@@ -151,9 +151,7 @@ function hora(instante: string | null, zona: string): string {
 
 function diaEnZona(instante: string, zona: string): string {
   try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: zona || undefined }).format(
-      new Date(instante),
-    );
+    return new Intl.DateTimeFormat("en-CA", { timeZone: zona }).format(new Date(instante));
   } catch {
     return instante.slice(0, 10);
   }

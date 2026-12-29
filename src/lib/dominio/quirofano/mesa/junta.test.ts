@@ -159,7 +159,7 @@ describe("presentes", () => {
     expect(inicialesDe("Enf. Lucía Chan")).toBe("LC");
     expect(inicialesDe("  ")).toBe("?");
     expect(horaCorta("2027-01-07T17:56:00Z", ZONA_HORARIA)).toBe("11:56");
-    expect(horaCorta(null)).toBe("");
+    expect(horaCorta(null, ZONA_HORARIA)).toBe("");
     expect(coincide("anestesio ruth", "Dra. Ruth Pool", "Anestesiología")).toBe(true);
     expect(coincide("urologia", "Dr. Jorge", "Cirugía")).toBe(false);
   });

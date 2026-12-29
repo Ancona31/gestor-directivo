@@ -107,7 +107,7 @@ export interface EstadoCierre {
   como: ComoSeQueda;
   /** Hora de la defunción, «HH:MM» en la zona de la unidad; nunca viene puesta. */
   horaDefuncion: string;
-  zona: string | undefined;
+  zona: string;
   // No se realizó
   tipo: TipoNoRealizada | null;
   grupo: GrupoCausa | null;
@@ -132,7 +132,7 @@ export interface InicioCierre {
    * ya se fue). Sin definir, no se pregunta.
    */
   destino?: "interna" | "casa" | null;
-  zona?: string;
+  zona: string;
 }
 
 const redondear = (ms: number) => Math.round(ms / 60_000 / PASO_MINUTOS) * PASO_MINUTOS * 60_000;

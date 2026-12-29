@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { Boton, Hoja } from "@/componentes/ui";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import {
   cirugiaDeCompromiso,
   conAnexoSemanal,
@@ -118,7 +118,7 @@ function ActaAnterior({ acta }: { acta: ActaMesa }) {
   const pasados = porResponsable(acta, acta.compromisosPasados);
   const nuevos = porResponsable(acta, acta.compromisosNuevos);
   const r = rejillaActa(acta);
-  const junta = e.juntaEn ? paredEnZona(new Date(e.juntaEn), e.zona) : "";
+  const junta = e.juntaEn ? paredEn(new Date(e.juntaEn), e.zona) : "";
   return (
     <div className="mesa-papel" data-vista-acta="">
       <div className="mesa-papel-encabezado">
@@ -311,7 +311,7 @@ function ActaAnterior({ acta }: { acta: ActaMesa }) {
                     {x.codigo ? <span className="cod">{x.codigo}</span> : null}
                     {x.complemento}
                     {x.subidaEn
-                      ? ` · subida ${diaCorto(paredEnZona(new Date(x.subidaEn), e.zona).slice(0, 10))}`
+                      ? ` · subida ${diaCorto(paredEn(new Date(x.subidaEn), e.zona).slice(0, 10))}`
                       : ""}
                   </li>
                 ))
