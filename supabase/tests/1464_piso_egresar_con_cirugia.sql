@@ -410,6 +410,28 @@ begin
   assert pg_temp.esta('par') = 'libre|suspendida|egresado', pg_temp.esta('par');
 end $$;
 
+-- ── 6c. Cambia solo su material: no se guarda con el que se veía; sin decirlo (una pantalla de antes), como antes ──
+do $$
+declare c jsonb; f jsonb;
+begin
+  perform pg_temp.interna('mat', 'propia-a', 16);
+  perform pg_temp.pide_material('mat', false);
+  c := pg_temp.visto('mat', 'no_necesita');
+  c := jsonb_set(c, '{vistas,0,material}', app.cirugias_para_egreso(pg_temp.t('e-mat')) #> '{cirugias,0,material}');
+  assert c #>> '{vistas,0,material,confirmado}' = 'false', c::text;
+  perform pg_temp.soy('beto');
+  update public.solicitudes_material set estado = 'confirmado', confirmada_en = now(), confirmada_por = pg_temp.k('p-beto'), confirmada_via = 'jefe'
+   where cirugia_id = pg_temp.t('c-mat');
+  perform pg_temp.soy('ana');
+  f := pg_temp.falla(format('select pg_temp.egresa(''mat'', ''alta'', p_cirugia => %L)', c));
+  assert f ->> 'codigo' = 'P0001' and f ->> 'pista' = 'cirugia_cambio', f::text;
+  f := pg_temp.falla(format('select pg_temp.egresa(''mat'', ''alta'', p_cirugia => %L)', jsonb_set(c, '{vistas,0,material}', 'null')));
+  assert f ->> 'pista' = 'cirugia_cambio', f::text;
+  assert pg_temp.esta('mat') = 'Propia|+16|08:00|programada|en el censo', pg_temp.esta('mat');
+  perform pg_temp.egresa('mat', 'alta', p_cirugia => jsonb_set(c, '{vistas,0,material,confirmado}', 'true'));
+  assert pg_temp.esta('mat') = 'libre|suspendida|egresado', pg_temp.esta('mat');
+end $$;
+
 -- ── 7. Otro servicio, el protocolo abierto y la que ya estaba suspendida ─────────────────────────
 do $$
 declare r jsonb; m record;

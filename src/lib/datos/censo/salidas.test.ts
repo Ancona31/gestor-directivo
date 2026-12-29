@@ -126,6 +126,20 @@ describe("egreso con cirugía programada (1464)", () => {
   };
   const ALTA = { tipo: "alta", medio: "propios_medios" } as const;
 
+  it("manda el material que se veía, y que no había; sin él, la base no lo compara", async () => {
+    const material = { que: "Placa", confirmado: false };
+    const f = clienteFalso({ fn_egresar_censo: EGRESO });
+    const vistas = [{ ...VISTA, material }, { ...VISTA, material: null }, VISTA];
+    const cirugia = { motivo: "no_quiere", vistas } as const;
+    await egresarCaso(f.cliente, ESTANCIA, { ...ALTA, cirugia }, CLAVE);
+    const { id, ...lugar } = VISTA;
+    const suya = { cirugia_id: id, ...lugar };
+    const args = f.llamadas[0].args as { p_cirugia: { vistas: object[] } };
+    expect(args.p_cirugia).toMatchObject({
+      vistas: [{ ...suya, material }, { ...suya, material: null }, suya],
+    });
+    expect(args.p_cirugia.vistas[2]).not.toHaveProperty("material");
+  });
   it("manda el motivo y lo que se veía, y dice qué quitó", async () => {
     const quitada = { que: "Clavo", sala: "Sala 2", fecha: "2027-01-08", hora: "08:00" };
     const f = clienteFalso({

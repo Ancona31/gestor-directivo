@@ -103,7 +103,21 @@ export function cirugiaDelPlanValida(x: CirugiaDelPlan | undefined): CirugiaDelP
     detalle: texto(x?.detalle)?.trim() || undefined,
     vistas: (Array.isArray(x?.vistas) ? x.vistas : [])
       .filter((v) => UUID.test(String(v?.id)))
-      .map((v) => ({ id: v.id, sala: texto(v.sala), fecha: texto(v.fecha), hora: texto(v.hora) })),
+      .map((v) => ({
+        id: v.id,
+        sala: texto(v.sala),
+        fecha: texto(v.fecha),
+        hora: texto(v.hora),
+        // Sin él (una pantalla de antes), la base no lo compara.
+        ...(v.material === undefined
+          ? {}
+          : {
+              material: v.material && {
+                que: texto(v.material.que) ?? "Material",
+                confirmado: v.material.confirmado === true,
+              },
+            }),
+      })),
     ...(x?.previsto === undefined ? {} : { previsto: texto(x.previsto) }),
   };
 }
@@ -111,6 +125,6 @@ export function cirugiaDelPlanValida(x: CirugiaDelPlan | undefined): CirugiaDelP
 export const cirugiaParaLaBase = (c: CirugiaDelPlan): Json => ({
   motivo: c.motivo ?? null,
   detalle: c.detalle ?? null,
-  vistas: c.vistas.map(({ id, sala, fecha, hora }) => ({ cirugia_id: id, sala, fecha, hora })),
+  vistas: c.vistas.map(({ id, ...x }) => ({ cirugia_id: id, ...x })),
   ...(c.previsto === undefined ? {} : { previsto: c.previsto }),
 });

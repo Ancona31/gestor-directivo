@@ -63,7 +63,13 @@ import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 import type { LoVistoDelEmbudo } from "@/lib/dominio/censo";
 import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { flujoInicial, hayContestado, seguirLoVigente } from "./seguir-lo-vigente";
-import { AvisosDeLoVigente, CAMBIO_AL_ELEGIR, PARA_VERLO_MS, useVigente } from "./vigente";
+import {
+  AvisosDeLoVigente,
+  CAMBIO_AL_ELEGIR,
+  PARA_VERLO_MS,
+  useVigente,
+  type LoQueAdemasSeVe,
+} from "./vigente";
 import type { DatoVigente, Vigente } from "@/lib/dominio/censo";
 
 /** Otra persona cambió antes lo mismo (1419): qué se pregunta y qué hace cada botón. */
@@ -104,6 +110,8 @@ export interface ControlDelPaso {
   enviando: boolean;
   /** Lo que cambió otra persona y el error de guardar. */
   avisos: ReactNode;
+  /** Ya dicen que algo cambió mientras se contestaba. */
+  hayCambios: boolean;
   elegir: (id: string, valor: string) => void;
   /** Cambia respuestas sin avanzar. */
   poner: (cambios: Respuestas) => void;
@@ -189,6 +197,8 @@ export interface PropsEmbudoPasos {
   alVerElCambio?: (v: Vigente) => void;
   /** De qué es la pregunta, si después puede seguir otra igual. Lo contestado para una nunca pasa a la siguiente. */
   sobre?: PreguntaDe;
+  /** Lo que además se enseña aquí: si cambia, se avisa y no se guarda hasta que se vea. */
+  ademas?: LoQueAdemasSeVe;
 }
 interface PreguntaDe {
   id: string;
@@ -201,7 +211,7 @@ const GuardarAparte = createContext<Guardar>((f) => f());
 export const useGuardarAparte = () => useContext(GuardarAparte);
 
 /** 2: el borrador lleva lo visto al abrir (1419). */
-const VERSION_BORRADOR_SALIDA = 2;
+export const VERSION_BORRADOR_SALIDA = 2;
 interface BorradorSalida {
   a: Respuestas;
   flujo: EstadoFlujo;
@@ -211,6 +221,7 @@ interface BorradorSalida {
   precargado?: Respuestas;
   sinRespuesta?: boolean;
   sobre?: PreguntaDe;
+  ademas?: string | null;
 }
 
 const OTRA_PREGUNTA = "la pregunta anterior";
@@ -242,6 +253,7 @@ export function EmbudoPasos({
   claveDelEnvio,
   alVerElCambio,
   sobre,
+  ademas,
 }: PropsEmbudoPasos) {
   const ruta = usePathname();
   const [a, setA] = useState<Respuestas>(inicial);
@@ -292,15 +304,19 @@ export function EmbudoPasos({
 
   const hayAlgo = hayContestado(a, precargado, flujo);
   const vigente = useVigente({
-    contestando: hayAlgo || esperando || enviando || choque !== null,
+    // Con lo último ya a la vista para guardar, aunque nada se haya tocado, un cambio no se da por visto solo.
+    contestando:
+      hayAlgo || esperando || enviando || choque !== null || (!!ademas && flujo.actual === RESUMEN),
     revisa,
     visto,
     clave: claveDelEnvio,
     alVerlo: alVerElCambio,
+    ademas,
   });
   /** Mientras se guarda, y ya guardado, no se avisa de lo que cambió: puede ser lo propio. */
   const [avisosFijos, setAvisosFijos] = useState<typeof vigente.cambios | null>(null);
   const loVigente = vigente.loVisto;
+  const { ademasVisto } = vigente;
   const { sinRespuesta } = vigente;
 
   // ── Borrador y reanudación tras una interrupción ──
@@ -313,7 +329,12 @@ export function EmbudoPasos({
       (x) => x.id === borrador.id,
     );
     if (!b || !estadoFlujoValido(b.datos.flujo)) return;
-    vigente.retomar(b.datos.vigente, !!visto && !!b.datos.visto, b.datos.sinRespuesta);
+    vigente.retomar(
+      b.datos.vigente,
+      !!visto && !!b.datos.visto,
+      b.datos.sinRespuesta,
+      b.datos.ademas,
+    );
     if (sobre && b.datos.sobre?.id !== sobre.id) {
       quitarBorrador(borrador.espacio, borrador.id);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
@@ -344,12 +365,24 @@ export function EmbudoPasos({
             precargado,
             sinRespuesta,
             sobre: sobreAhora,
+            ademas: ademasVisto(),
           },
         }),
       200,
     );
     return () => window.clearTimeout(t);
-  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sinRespuesta, sobreAhora]);
+  }, [
+    borrador,
+    hayAlgo,
+    a,
+    flujo,
+    loVisto,
+    loVigente,
+    precargado,
+    sinRespuesta,
+    sobreAhora,
+    ademasVisto,
+  ]);
   useEffect(() => {
     if (!borrador || !hayAlgo) return;
     const alIrse = () => {
@@ -367,13 +400,26 @@ export function EmbudoPasos({
           precargado,
           sinRespuesta,
           sobre: sobreAhora,
+          ademas: ademasVisto(),
         },
       });
       anotarReanudar(ruta, borrador.id);
     };
     window.addEventListener("pagehide", alIrse);
     return () => window.removeEventListener("pagehide", alIrse);
-  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sinRespuesta, sobreAhora, ruta]);
+  }, [
+    borrador,
+    hayAlgo,
+    a,
+    flujo,
+    loVisto,
+    loVigente,
+    precargado,
+    sinRespuesta,
+    sobreAhora,
+    ademasVisto,
+    ruta,
+  ]);
   const olvidarBorrador = () => {
     terminado.current = true;
     if (borrador) quitarBorrador(borrador.espacio, borrador.id);
@@ -905,6 +951,7 @@ export function EmbudoPasos({
                 {errorAviso}
               </>
             ),
+            hayCambios: (avisosFijos ?? vigente.cambios).length > 0,
             elegir: (id, v) => {
               const p = lista.find((x) => x.id === id);
               const o = p?.opciones?.find((x) => x.valor === v);

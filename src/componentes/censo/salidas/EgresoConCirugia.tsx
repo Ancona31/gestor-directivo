@@ -27,6 +27,8 @@ import { textoEgresoCambioServicio } from "@/lib/dominio/censo";
 import {
   alCancelar,
   cirugiaPrincipal,
+  cambiosDeSuCirugia,
+  loVistoDeSuCirugia,
   conElMotivo,
   detalleDeLaAlerta,
   LARGO_CAUSA_EGRESO,
@@ -39,6 +41,7 @@ import {
   textoMotivo,
   tituloDeLaAlerta,
   type CirugiaDelEgreso,
+  type LoVistoDeSuCirugia,
   type MotivoPrevisto,
 } from "@/lib/dominio/censo/egreso-con-cirugia";
 import { fechaLarga } from "@/lib/dominio/quirofano/dia";
@@ -88,6 +91,8 @@ const EN_LA_TARJETA: readonly string[] = [...PASOS_DE_LA_ALERTA, RESUMEN];
 /** Sin nombre propio en el resumen de la hoja: ya se dicen en su lugar. */
 const YA_DICHO = /^(qx|hora)|_txt$/;
 
+export const BORRADOR_CON_CIRUGIA = "egreso-con-cirugia";
+
 export function EgresoConCirugia({
   p,
   contexto,
@@ -103,7 +108,7 @@ export function EgresoConCirugia({
   /** La programaron mientras se egresaba, o cambió después de guardar el motivo. */
   aviso?: ReactNode;
 }) {
-  const borrador = useBorradorSalida(p, "egreso-con-cirugia", "Egreso");
+  const borrador = useBorradorSalida(p, BORRADOR_CON_CIRUGIA, "Egreso");
   const router = useRouter();
   // La misma al reintentar: si otra persona ya lo regresó, no lo vuelve a sacar (1376).
   const clave = useRef(crypto.randomUUID());
@@ -123,6 +128,15 @@ export function EgresoConCirugia({
     }),
     [contexto, dicho],
   );
+  // Con qué a la vista se contesta: si otra persona lo cambia, se avisa donde se esté y el primer toque no guarda.
+  const ademas = useMemo(() => {
+    const ahora = loVistoDeSuCirugia(cirugias, previsto);
+    return {
+      ahora: JSON.stringify(ahora),
+      cambios: (antes: string) =>
+        cambiosDeSuCirugia(JSON.parse(antes) as LoVistoDeSuCirugia, ahora),
+    };
+  }, [cirugias, previsto]);
   const pasos = useCallback(
     (a: Respuestas) => pasosEgresoConCirugia(a, ctx, inicial, contexto.tipoInicial),
     [ctx, inicial, contexto.tipoInicial],
@@ -195,6 +209,7 @@ export function EgresoConCirugia({
         return (
           <EmbudoPasos
             borrador={borrador}
+            ademas={ademas}
             titulo={() => "Egreso"}
             resuelto={<Resuelto p={p} />}
             pasos={pasos}
@@ -210,7 +225,7 @@ export function EgresoConCirugia({
                   previsto={previsto}
                   principal={principal}
                   c={
-                    c.paso === "qx" && aviso
+                    c.paso === "qx" && aviso && !c.hayCambios
                       ? {
                           ...c,
                           avisos: (
@@ -410,7 +425,7 @@ function Alerta({
     anterior === "cambio_servicio" || anterior === "otra" ? OTRA_CAUSA : anterior;
   return (
     <>
-      <div data-desplazable className={cajaDesplazable}>
+      <div data-desplazable data-paso={c.paso} className={cajaDesplazable}>
         <Encabezado id={idTitulo} titulo={primera ? tituloDeLaAlerta(cirugia) : paso.pregunta}>
           {primera ? (
             <>
@@ -429,6 +444,7 @@ function Alerta({
             ].join(" · ")
           )}
         </Encabezado>
+        {c.avisos}
         {primera && cirugia.esHoy ? (
           <p className="rounded-[0.875rem] bg-naranja-suave px-3.5 py-2.5 text-pie text-texto">
             Si se egresa hoy, la cirugía queda como suspendida. La defunción no cuenta como
@@ -464,7 +480,6 @@ function Alerta({
             ))}
           </Lista>
         )}
-        {c.avisos}
       </div>
       <div className={pieFijo}>
         {paso.entrada ? (
@@ -599,10 +614,11 @@ function Hoja({
           <Icono nombre="cruz" tamano={18} grosor={2.4} />
         </button>
       </div>
-      <div data-desplazable className={clases(cajaDesplazable, "pt-1!")}>
+      <div data-desplazable data-paso={c.paso} className={clases(cajaDesplazable, "pt-1!")}>
         <Encabezado id={idTitulo} titulo={defuncion ? "Egreso por defunción" : "Egreso"} grande>
           {[p.nombre, p.cama ? `cama ${p.cama}` : null].filter(Boolean).join(" · ")}
         </Encabezado>
+        {c.avisos}
         <Lista>
           {renglon("qx", "Motivo", textoMotivo(c.a))}
           {c.lista
@@ -656,7 +672,6 @@ function Hoja({
             Lo que el jefe marcó como prioritario se cierra como «{nota}» y él lo ve.
           </p>
         ) : null}
-        {c.avisos}
       </div>
       <div className={clases(pieFijo, "gap-1")}>
         <Boton

@@ -4,9 +4,11 @@ import { AHORA_EGRESO, sinCirugiaDelEgreso, type ContextoEgreso } from "./salida
 import {
   avisoCirugiaCambio,
   avisoDelPrevisto,
+  cambiosDeSuCirugia,
   cirugiaPrincipal,
   conElMotivo,
   detalleDeLaAlerta,
+  loVistoDeSuCirugia,
   loQueRegreso,
   loQueSeCancela,
   loQueSeCancelo,
@@ -136,7 +138,15 @@ describe("lo que se manda", () => {
       cirugia: {
         motivo: "otra",
         detalle: "Se va a su pueblo",
-        vistas: [{ id: "c1", sala: "Sala 2", fecha: "2027-01-08", hora: "08:00" }],
+        vistas: [
+          {
+            id: "c1",
+            sala: "Sala 2",
+            fecha: "2027-01-08",
+            hora: "08:00",
+            material: { que: "Placa", confirmado: true },
+          },
+        ],
       },
     });
     expect(textoConfirmarConCirugia(plan, false)).toBe("Egresar y cancelar cirugía");
@@ -268,5 +278,57 @@ describe("el motivo que ya se dijo, al irse en ambulancia", () => {
         "Cambió después de anotar el motivo del egreso: Ya no se quiere operar. Revísala y elige el motivo.",
     });
     expect(avisoDelPrevisto(dicho(), false).titulo).toBe("Ya no tiene cirugía programada");
+  });
+});
+
+describe("lo que se tenía enfrente al contestar", () => {
+  const de = (x: Partial<CirugiaDelEgreso>, m: MotivoPrevisto | null = null) =>
+    loVistoDeSuCirugia([{ ...cirugia, ...x }], m);
+  const cambios = (x: ReturnType<typeof de>, antes = de({})) =>
+    cambiosDeSuCirugia(antes, x).map((c) => `${c.dato} · ${c.titulo} · ${c.ahora}`);
+  it("sin cambios no avisa; ni por el orden ni por lo que cambia solo", () => {
+    expect(cambios(de({ esHoy: true }))).toEqual([]);
+    const otra = { ...cirugia, id: "c2" };
+    expect(loVistoDeSuCirugia([otra, cirugia], null)).toEqual(
+      loVistoDeSuCirugia([cirugia, otra], null),
+    );
+  });
+  it("la movieron", () => {
+    expect(cambios(de({ fecha: "2027-01-09", hora: "10:00" }))).toEqual([
+      "cirugia · Su cirugía cambió · Ahora: Clavo de fémur, sábado 9 de enero, Sala 2, 10:00",
+    ]);
+    expect(cambios(de({ fecha: null, hora: null, sala: null }))).toEqual([
+      "cirugia · Su cirugía cambió · Ahora: Clavo de fémur, por programar",
+    ]);
+  });
+  it("solo su material", () => {
+    expect(cambios(de({ material: { que: "Placa", confirmado: false } }))).toEqual([
+      "material · Cambió el material de su cirugía · Ahora: Placa",
+    ]);
+    expect(cambios(de({ material: null }))).toEqual([
+      "material · Cambió el material de su cirugía · Ahora: sin material pedido",
+    ]);
+  });
+  it("aparece otra, o desaparece", () => {
+    const dos = loVistoDeSuCirugia([cirugia, { ...cirugia, id: "c2", que: "Artroscopia" }], null);
+    expect(cambios(dos)[0]).toContain("; Artroscopia, viernes 8 de enero");
+    expect(cambios(dos)).toHaveLength(1);
+    expect(cambios(de({}), dos)).toHaveLength(1);
+    expect(cambios(loVistoDeSuCirugia([], null))).toEqual([
+      "cirugia · Ya no tiene cirugía programada · Cambió mientras lo egresabas",
+    ]);
+  });
+  it("otra persona anotó otro motivo", () => {
+    const m: MotivoPrevisto = {
+      motivo: "traslado",
+      detalle: null,
+      destino: "Unidad ficticia",
+      en: "2027-01-05T10:00:00Z",
+      igual: true,
+    };
+    expect(cambios(de({}, m))).toEqual([
+      "motivo · Cambió el motivo anotado de su egreso · Ahora: Traslado a otra unidad",
+    ]);
+    expect(cambios(de({}, { ...m, en: "2027-01-05T11:00:00Z" }), de({}, m))).toEqual([]);
   });
 });

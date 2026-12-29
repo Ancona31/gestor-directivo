@@ -166,7 +166,17 @@ export const SE_GUARDO_Y_CAMBIO =
 /** Lo que enseña la pantalla, y su firma. */
 interface Lectura {
   vigente: Vigente | null;
+  /** Lo que además enseña este embudo (`LoQueAdemasSeVe`), en JSON. */
+  ademas?: string;
   firma: string;
+}
+
+/** Lo que un embudo enseña y no está en `Vigente`: se compara, se avisa y va en el borrador igual que lo demás. */
+export interface LoQueAdemasSeVe {
+  /** En JSON. */
+  ahora: string;
+  /** Qué cambió desde `antes`. */
+  cambios: (antes: string) => { dato: string; titulo: string; ahora: string }[];
 }
 
 /** Qué versión se vio, para no guardar sobre una que no. Sin React. */
@@ -183,6 +193,7 @@ export function memoriaDeLoVisto(primera: Lectura) {
       porVer = false;
     },
     loVisto: () => vista?.vigente ?? null,
+    ademasVisto: () => vista?.ademas ?? null,
     enPantalla: () => pantalla.vigente,
     retomar: (l: Lectura | null) => void (vista = l),
     avisar: () => void (porVer = true),
@@ -239,7 +250,7 @@ export function AvisosDeLoVigente({
   alPintar,
   visto,
 }: {
-  cambios: ReturnType<typeof loQueCambio>;
+  cambios: readonly { dato: string; titulo: string; ahora: string }[];
   noSeGuardo: { codigo: string; texto: string } | null;
   /** Estos dos, de `avisos` de `useVigente`. */
   alPintar: (nodo: HTMLElement | null) => void;
@@ -301,12 +312,14 @@ export function useVigente({
   visto,
   clave,
   alVerlo,
+  ademas,
 }: {
   contestando: boolean;
   clave?: () => string;
   alVerlo?: (v: Vigente) => void;
   revisa?: readonly DatoVigente[];
   visto?: { valor: object; ahora: object; alDia: () => void };
+  ademas?: LoQueAdemasSeVe;
 }) {
   const router = useRouter();
   const de = useContext(Contexto);
@@ -319,12 +332,15 @@ export function useVigente({
       ...((visto ? Object.keys(visto.valor) : []) as DatoVigente[]),
     ]),
   ];
-  const lectura = (v: Vigente | null): Lectura => ({
+  const ademasAhora = ademas?.ahora;
+  const lectura = (v: Vigente | null, tambien = ademasAhora): Lectura => ({
     vigente: v,
-    firma: JSON.stringify(v && revisados.map((d) => firmaDe(v, d))),
+    ademas: tambien,
+    firma: JSON.stringify(v && revisados.map((d) => firmaDe(v, d))) + (tambien ?? ""),
   });
   const { firma } = lectura(ahora);
   const [alAbrir, setAlAbrir] = useState(ahora);
+  const [ademasAlAbrir, setAdemasAlAbrir] = useState(ademasAhora);
   const [memoria] = useState(() => memoriaDeLoVisto(lectura(ahora)));
   /** Cuántas veces no se guardó por eso, y si ese aviso sigue sin verse. */
   const [avisado, setAvisado] = useState({ veces: 0, porVer: false });
@@ -337,8 +353,8 @@ export function useVigente({
   const alVer = useRef(alVerlo);
   const alDia = useRef(visto?.alDia);
   useEffect(() => {
-    memoria.llego({ vigente: ahora, firma });
-  }, [memoria, ahora, firma]);
+    memoria.llego({ vigente: ahora, ademas: ademasAhora, firma });
+  }, [memoria, ahora, ademasAhora, firma]);
   useEffect(() => {
     alDia.current = visto?.alDia;
     alVer.current = alVerlo;
@@ -398,9 +414,12 @@ export function useVigente({
   };
 
   return {
-    cambios: loQueCambio(alAbrir, ahora, datos, !!sinRespuesta).filter(
-      (x) => !conLoMio || !ahora || firmaDe(conLoMio, x.dato) !== firmaDe(ahora, x.dato),
-    ),
+    cambios: [
+      ...(ademas && ademasAlAbrir ? ademas.cambios(ademasAlAbrir) : []),
+      ...loQueCambio(alAbrir, ahora, datos, !!sinRespuesta).filter(
+        (x) => !conLoMio || !ahora || firmaDe(conLoMio, x.dato) !== firmaDe(ahora, x.dato),
+      ),
+    ],
     /** Si quedó un envío sin respuesta; va en el borrador. */
     sinRespuesta: !!sinRespuesta,
     /** Con cada respuesta (o su falta) del servidor. */
@@ -411,13 +430,23 @@ export function useVigente({
     porVer: memoria.porVer,
     /** Va en el borrador: con qué a la vista se contestó. */
     loVisto: memoria.loVisto,
+    ademasVisto: memoria.ademasVisto,
     /** Al retomar un borrador. `comparado`: trae lo que la base compara al guardar. */
-    retomar: (guardado: unknown, comparado: boolean, quedoSinRespuesta = false) => {
+    retomar: (
+      guardado: unknown,
+      comparado: boolean,
+      quedoSinRespuesta = false,
+      ademasGuardado?: string | null,
+    ) => {
       if (quedoSinRespuesta) setSinRespuesta("antes");
       if (!ahora) return;
       const v = vigenteValido(guardado);
       if (v) setAlAbrir(v);
-      if (v || !comparado || revisados.length) memoria.retomar(v && lectura(v));
+      if (ademasGuardado) setAdemasAlAbrir(ademasGuardado);
+      // Un borrador sin eso no dice con qué a la vista se contestó: se avisa antes de guardar.
+      const seSabe = !ademas || !!ademasGuardado;
+      if (v || !comparado || revisados.length)
+        memoria.retomar(v && seSabe ? lectura(v, ademasGuardado ?? undefined) : null);
     },
     /** null: se puede guardar. Si no, por qué no. */
     revisar: async (

@@ -108,7 +108,7 @@ for (const t of [
     await alerta(page)
       .getByRole("button", { name: /^Cancelar/ })
       .click();
-    await expect(alerta(page)).toHaveCount(0);
+    await expect(alerta(page)).toBeHidden();
     expect(cirugia(p.cx)).toBe("programada|true");
     expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
 
@@ -279,6 +279,157 @@ test("la movieron mientras se veía la alerta: no se guarda y se enseña el día
   await expect(hoja(page).locator('[data-avisos="vistos"]')).toBeVisible();
   await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
   await expect(egresado(page)).toBeVisible();
+});
+
+const mover = async (e: Escenario, prog: string) => {
+  const { error } = await (await clienteJefe(e.j)).schema("app").rpc("fn_ms_mover", {
+    p_programacion: prog,
+    p_version: null,
+    p_sala: e.sala2,
+    p_fecha: e.dia(2),
+    p_turno: "matutino",
+    p_espacio: 1,
+  } as never);
+  expect(error).toBeNull();
+};
+const quitar = async (e: Escenario, cx: string) => {
+  const { error } = await (
+    await clienteJefe(e.j)
+  )
+    .schema("app")
+    .rpc("fn_suspender", { p_cirugia: cx, p_tipo: "suspendida", p_causa: "falta_insumos" });
+  expect(error).toBeNull();
+};
+const pideMaterial = (cx: string) =>
+  psql(`insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre)
+        select unidad_id, servicio_id, 'piso', id, estancia_id, 'Placa de prueba' from public.cirugias where id = '${cx}'`);
+const guardar = (page: Page) =>
+  hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" });
+const cambio = (page: Page, cual: string) => hoja(page).locator(`[data-cambio=${cual}]`);
+/** El primer toque no guarda y lo contestado sigue; visto el aviso, el siguiente sí. */
+async function avisaYLuegoGuarda(page: Page, p: { id: string }, cual: string) {
+  await expect(cambio(page, cual)).toBeVisible({ timeout: 40_000 });
+  await guardar(page).click();
+  await expect(hoja(page)).toContainText("No se guardó nada", { timeout: 20_000 });
+  expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
+  await expect(hoja(page)).toContainText("Ya no se quiere operar");
+  await expect(cambio(page, cual)).toBeVisible();
+  await expect(hoja(page).locator('[data-avisos="vistos"]')).toBeVisible({ timeout: 20_000 });
+  await guardar(page).click();
+  await expect(egresado(page)).toBeVisible({ timeout: 20_000 });
+  expect(await estancia(p.id)).toMatchObject({ egreso_tipo: "alta" });
+}
+const abrirEnSuFicha = async (page: Page, id: string) => {
+  await page.goto(`/censo?paciente=${id}`);
+  await page
+    .locator(`[data-ficha-tarjeta="${id}"] [data-accion-ficha=egresar]`)
+    .click({ timeout: 20_000 });
+};
+
+for (const [desde, entrar] of [
+  ["su ficha", abrirEnSuFicha],
+  ["su página", abrir],
+] as const) {
+  test(`desde ${desde}, la mueven con la hoja abierta: se relee sola, avisa ahí y el primer toque no guarda`, async ({
+    page,
+  }) => {
+    const e = await sembrarMiServicio();
+    const p = await programado(e, "Paciente Prueba Ocho", "348");
+    await entrarJefe(page, e.j);
+    await entrar(page, p.id);
+    await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
+    await expect(guardar(page)).toBeVisible();
+    await mover(e, p.prog);
+    await avisaYLuegoGuarda(page, p, "cirugia");
+  });
+
+  test(`desde ${desde}, cambia solo su material con la hoja abierta: avisa y el primer toque no guarda`, async ({
+    page,
+  }) => {
+    const e = await sembrarMiServicio();
+    const p = await programado(e, "Paciente Prueba Nueve", "349");
+    await entrarJefe(page, e.j);
+    await entrar(page, p.id);
+    await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
+    await expect(guardar(page)).toBeVisible();
+    pideMaterial(p.cx);
+    await avisaYLuegoGuarda(page, p, "material");
+  });
+}
+
+test("la mueven y se recarga: el borrador sigue, avisa en la hoja y el primer toque no guarda", async ({
+  page,
+}) => {
+  const e = await sembrarMiServicio();
+  const p = await programado(e, "Paciente Prueba Diez", "350");
+  await entrarJefe(page, e.j);
+  await abrir(page, p.id);
+  await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
+  await expect(guardar(page)).toBeVisible();
+  await page.goto("about:blank");
+  await mover(e, p.prog);
+  await page.goto(`/censo/${p.id}/egreso`);
+  await avisaYLuegoGuarda(page, p, "cirugia");
+});
+
+test("recargar sin cambios: el borrador sigue y se guarda con un toque", async ({ page }) => {
+  const e = await sembrarMiServicio();
+  const p = await programado(e, "Paciente Prueba Once", "351");
+  await entrarJefe(page, e.j);
+  await abrir(page, p.id);
+  await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
+  await expect(guardar(page)).toBeVisible();
+  await page.reload();
+  await expect(guardar(page)).toBeVisible({ timeout: 20_000 });
+  await guardar(page).click();
+  await expect(egresado(page)).toBeVisible();
+});
+
+test("un borrador de antes, sin lo que se veía: avisa y el primer toque no guarda", async ({
+  page,
+}) => {
+  const e = await sembrarMiServicio();
+  const p = await programado(e, "Paciente Prueba Doce", "352");
+  await entrarJefe(page, e.j);
+  await abrir(page, p.id);
+  await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
+  await expect(guardar(page)).toBeVisible();
+  // Al irse se guarda el borrador; al volver, antes de que la app lo lea, se le quita lo nuevo.
+  await page.addInitScript(() => {
+    for (const k of Object.keys(sessionStorage)) {
+      const v = sessionStorage.getItem(k)!;
+      if (v.includes("ademas"))
+        sessionStorage.setItem(
+          k,
+          JSON.stringify(JSON.parse(v, (c, x) => (c === "ademas" ? undefined : x))),
+        );
+    }
+  });
+  await page.reload();
+  await expect(guardar(page)).toBeVisible({ timeout: 20_000 });
+  await guardar(page).click();
+  await expect(hoja(page)).toContainText("No se sabe si algo del paciente cambió");
+  expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
+  await expect(hoja(page).locator('[data-avisos="vistos"]')).toBeVisible();
+  await guardar(page).click();
+  await expect(egresado(page)).toBeVisible();
+});
+
+test("la quitan y se recarga: se dice que ya no tiene y se contesta de nuevo", async ({ page }) => {
+  const e = await sembrarMiServicio();
+  const p = await programado(e, "Paciente Prueba Trece", "353");
+  await entrarJefe(page, e.j);
+  await abrir(page, p.id);
+  await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
+  await expect(guardar(page)).toBeVisible();
+  await page.goto("about:blank");
+  await quitar(e, p.cx);
+  await page.goto(`/censo/${p.id}/egreso`);
+  await expect(page.locator("[data-prueba=cirugia-cambio]:visible")).toContainText(
+    "Ya no tiene cirugía programada",
+    { timeout: 20_000 },
+  );
+  expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
 });
 
 test("la quitaron mientras se veía la alerta: no se egresa, se dice y se pregunta de nuevo", async ({

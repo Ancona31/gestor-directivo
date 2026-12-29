@@ -109,6 +109,13 @@ begin
     return null;
   end if;
   perform app.egreso_revisar_vistas(v_cirugias, p_cirugia);
+  -- Su material, si la pantalla dice cuál enseñaba: también se cancela.
+  if exists (select from jsonb_array_elements(p_cirugia -> 'vistas') x
+               join jsonb_array_elements(v_cirugias) c on c -> 'cirugia_id' = x -> 'cirugia_id'
+              where x ? 'material' and x -> 'material' is distinct from c -> 'material') then
+    raise exception 'El material de su cirugía cambió mientras lo egresabas. No se guardó nada: revísalo y vuelve a confirmar'
+      using errcode = 'P0001', hint = 'cirugia_cambio', detail = jsonb_build_object('cirugias', v_cirugias)::text;
+  end if;
   if p_tipo = 'alta' and v_motivo is null then
     raise exception 'Tiene cirugía programada: elige el motivo del egreso' using errcode = 'P0001', hint = 'falta_motivo_cirugia';
   end if;
