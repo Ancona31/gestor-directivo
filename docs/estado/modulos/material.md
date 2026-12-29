@@ -670,3 +670,7 @@ Primero lo en curso (403, 388 y revisiones). Después:
 - El origen dice «[Descartado] pedir piezas sin clave y que jefatura las arregle después»: esto no lo contradice, porque solo la agrega la jefatura y con clave.
 
 **Trampas:** una copia nueva sin compilar da errores falsos de tipos (`PageProps`): compilar antes. `npx tsc` tras el montaje sale bien. Limpieza pendiente: `r401`, `r401sql` y base `nav401`; tras unirse el 392, `sep` y `sepsql`; tras el 388, `r388`.
+
+### 29-dic, 21:58 UTC
+- **PR 403 listo** en `d30b514bd`: «pasa» de Rendimiento, CI verde, avisado al PM; lo une él. Al unirse, borrar `rel`.
+- 388: corre el navegador; sigue la maqueta del 130.
