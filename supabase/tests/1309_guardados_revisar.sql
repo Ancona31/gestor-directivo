@@ -1,6 +1,7 @@
 -- 1308–1309 · La regla común de los guardados, con dos hospitales: compara por dato, dice quién y cuándo, suma listas,
 -- pide confirmar al quitar, no repite una clave, respeta el interruptor y nunca enseña nada del vecino.
 begin;
+\ir lib/computadora_del_piso.sql
 
 create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1309-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
@@ -31,13 +32,13 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado) value
   (pg_temp.k('p-ana'), pg_temp.k('ua'), pg_temp.k('sa'), 'R3'), (pg_temp.k('p-beto'), pg_temp.k('ua'), pg_temp.k('sa'), 'R2'),
   (pg_temp.k('p-carla'), pg_temp.k('ub'), pg_temp.k('sb'), 'R1');
 do $$
-declare a text := app.crear_enlace(pg_temp.k('sa'), 'personal'); b text := app.crear_enlace(pg_temp.k('sb'), 'personal');
+declare a text := app.crear_enlace_piso(pg_temp.k('sa')); b text := app.crear_enlace_piso(pg_temp.k('sb'));
 begin
   perform app.canjear_enlace(a, pg_temp.k('ana'), 'prueba', null), app.canjear_enlace(a, pg_temp.k('beto'), 'prueba', null),
           app.canjear_enlace(b, pg_temp.k('carla'), 'prueba', null);
-  update public.sesiones_dispositivo set personal_declarado_id = pg_temp.k(
-    case id when pg_temp.k('ana') then 'p-ana' when pg_temp.k('beto') then 'p-beto' else 'p-carla' end)
-   where servicio_id in (pg_temp.k('sa'), pg_temp.k('sb'));
+  perform pg_temp.entrar_al_piso(pg_temp.k(
+            case id when pg_temp.k('ana') then 'p-ana' when pg_temp.k('beto') then 'p-beto' else 'p-carla' end), id)
+     from public.sesiones_dispositivo where servicio_id in (pg_temp.k('sa'), pg_temp.k('sb'));
 end $$;
 insert into public.pacientes (id, unidad_id, servicio_id, nombre_completo, provisional) values
   (pg_temp.k('pac-a'), pg_temp.k('ua'), pg_temp.k('sa'), 'Paciente A', true),

@@ -5,6 +5,7 @@
 -- tiempo de una solicitud; «Quedó de ayer» solo con lo abierto; la unidad vecina (en otra zona) no
 -- ve nada. Independiente de la hora real: los instantes se fijan en la zona de cada unidad.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -74,8 +75,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9985750' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000575c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000575b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000575b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000575b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000575b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000575d' || n)::uuid, null, null)).id
   from unnest(array[1, 2, 3]) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-0000000575d' || n)::uuid, null, null)).id
@@ -97,13 +98,13 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000575d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000575c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000575c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000575d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000575c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000575c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000575d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000575c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000575c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000575d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000575c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000575c1');
 
 -- ── 1. Res Uno ingresa dos pacientes y pide cosas; Res Dos cumple algunas ──────
 do $$

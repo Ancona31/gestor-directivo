@@ -10,6 +10,7 @@
 -- fijas usan una tercera unidad C en Mérida (hora de corte de fábrica, 09:00). En la D ahora son las 12:00, como en A,
 -- pero con el corte a las 09:00: con pacientes, la zona de una unidad ya no se cambia (1392).
 begin;
+\ir lib/computadora_del_piso.sql
 -- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
@@ -102,8 +103,8 @@ select p.unidad_id, p.servicio_id, p.id, r.entrega, r.corte - 40
   from public.personal p join relevos r on r.servicio = p.servicio_id
  where p.id::text like '00000000-0000-0000-0000-0000000580e%';
 create temp table tok as
-  select app.crear_enlace('00000000-0000-0000-0000-0000000580b1', 'personal') as a,
-         app.crear_enlace('00000000-0000-0000-0000-0000000580b2', 'personal') as b;
+  select app.crear_enlace_piso('00000000-0000-0000-0000-0000000580b1') as a,
+         app.crear_enlace_piso('00000000-0000-0000-0000-0000000580b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000580d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000580d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -189,7 +190,7 @@ end $$;
 -- ── 2. Ingresos en A: de la guardia anterior, de la que va y de antes ──────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000580d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000580e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000580e1');
 -- Ahora son las 12:00 en A: la guardia anterior fue de ayer 07:00 a hoy 07:00 (hace 29 h a hace 5 h).
 insert into k values
   ('nuevo_tarde', pg_temp.ingresar('Nuevo Tarde', '5800000001', now() - interval '20 hours')),
@@ -197,7 +198,7 @@ insert into k values
   ('de_hoy', pg_temp.ingresar('De Hoy', '5800000003', now() - interval '1 hour')),
   ('viejo', pg_temp.ingresar('Viejo', '5800000004', now() - interval '31 hours'));
 select pg_temp.como('00000000-0000-0000-0000-0000000580d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000580e2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000580e2');
 insert into k values ('vecina', pg_temp.ingresar('Vecina', '5800000005', now() - interval '20 hours'));
 
 select pg_temp.como('00000000-0000-0000-0000-0000000580d1');

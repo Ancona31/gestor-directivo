@@ -1302,9 +1302,6 @@ export type Database = {
 "crear_codigo_hospital":
 { Args: { "p_unidad": string }; Returns: string
                            },
-"crear_enlace":
-{ Args: { "ambito": Database["public"]['Enums']["ambito_acceso"],"servicio": string }; Returns: string
-                           },
 "crear_enlace_persona":
 { Args: { "persona": string }; Returns: string
                            },

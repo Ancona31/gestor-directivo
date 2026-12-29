@@ -2,6 +2,7 @@
 -- urgencias derivados), orden de las columnas del censo (solo el jefe, uno por servicio) y el
 -- motivo «Espera de traslado a otra unidad». Dos unidades: la vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;  -- persona y datos propios en dos sentencias (0171)
 
@@ -46,7 +47,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000205c1', '00000000-0000-0000-0000-0000000205a1',
    '00000000-0000-0000-0000-0000000205b1', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000205b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000205b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000205d1', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 
@@ -104,7 +105,7 @@ end $$;
 -- ── 1. Residente: no elige tipo ni ordena columnas; sí lee ─────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000205d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000205c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000205c1');
 do $$
 begin
   assert pg_temp.error_de($q$select app.fn_elegir_tipo_hospital('umae_traumatologia')$q$) like '42501:%jefe%';

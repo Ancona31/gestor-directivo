@@ -15,6 +15,7 @@
 -- Lo relativo a "ahora" se calcula con app.relevo_para(servicio, null, now()) (0592: el relevo que
 -- se debe, el mismo que ven el jefe y la base): pasa a cualquier hora (scripts/bd-reloj.sh).
 begin;
+\ir lib/computadora_del_piso.sql
 -- De 05:00 a 07:00 la guardia que recibió ya entrega la suya aunque la anterior deba (0592). Estas
 -- pruebas corren «a cualquier hora» (scripts/bd-reloj.sh): esa franja se fija fuera de su alcance
 -- dentro de esta transacción; la prueba 592_entrega_tardia.sql prueba la de verdad.
@@ -254,15 +255,14 @@ end $$;
 
 -- ── 3. Sesiones ────────────────────────────────────────────────────────────────
 create temp table tok as
-  select app.crear_enlace('00000000-0000-0000-0000-0000000186b1', 'personal') as a,
-         app.crear_enlace('00000000-0000-0000-0000-0000000186b3', 'personal') as col,
-         app.crear_enlace('00000000-0000-0000-0000-0000000186b4', 'personal') as b,
-         app.crear_enlace_piso('00000000-0000-0000-0000-0000000186b1') as piso;
+  select app.crear_enlace_piso('00000000-0000-0000-0000-0000000186b1') as a,
+         app.crear_enlace_piso('00000000-0000-0000-0000-0000000186b3') as col,
+         app.crear_enlace_piso('00000000-0000-0000-0000-0000000186b4') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-000000018' || n)::uuid, null, null)).id
   from generate_series(601, 608) n;
 select (app.canjear_enlace((select col from tok), '00000000-0000-0000-0000-000000018609', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-000000018610', null, null)).id;
-select (app.canjear_enlace((select piso from tok), '00000000-0000-0000-0000-000000018611', 'Piso', null)).id;
+select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-000000018611', 'Piso', null)).id;
 create temp table hechas (que text primary key, r jsonb);
 grant execute on all functions in schema pg_temp to public;
 grant select, insert on hechas to authenticated;
@@ -281,17 +281,17 @@ begin
   for n in 1..8 loop
     perform pg_temp.como(('00000000-0000-0000-0000-000000018' || (600 + n))::uuid);
     if n = 7 then
-      assert pg_temp.error_de('select app.declarar_personal(''00000000-0000-0000-0000-0000000186c7'')') like '42501:%',
+      assert pg_temp.error_de('select pg_temp.entrar_al_piso(''00000000-0000-0000-0000-0000000186c7'')') like '42501:%',
         'el rotante vencido no entra con su nombre';
       continue;
     end if;
-    perform app.declarar_personal(('00000000-0000-0000-0000-0000000186c' || n)::uuid);
+    perform pg_temp.entrar_al_piso(('00000000-0000-0000-0000-0000000186c' || n)::uuid);
   end loop;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-000000018609');
-select app.declarar_personal('00000000-0000-0000-0000-0000000186d1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000186d1');
 select pg_temp.como('00000000-0000-0000-0000-000000018610');
-select app.declarar_personal('00000000-0000-0000-0000-0000000186e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000186e1');
 
 -- ── 4. Quién la cierra ─────────────────────────────────────────────────────────
 -- Antes de cerrar: pendiente para todos; solo la guardia que entrega puede.
@@ -303,6 +303,10 @@ declare
 begin
   for n in 1..8 loop
     perform pg_temp.como(('00000000-0000-0000-0000-000000018' || (600 + n))::uuid);
+    if n = 7 then  -- el rotante vencido no entró
+      assert pg_temp.error_de('select app.estado_entrega()') like '42501:%', 'nadie ha entrado';
+      continue;
+    end if;
     e := app.estado_entrega();
     esperado := n in (1, 2, 3);
     assert (e ->> 'puedo_cerrar')::boolean = esperado, format('puedo_cerrar de c%s: %s', n, e);
