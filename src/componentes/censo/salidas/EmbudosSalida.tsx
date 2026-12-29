@@ -159,7 +159,7 @@ export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: stri
 
 const nuevaClave = () => crypto.randomUUID();
 
-/** Un embudo abierto sobre otra pantalla, sin ruta propia: salir es quitarlo (el egreso sobre la ficha, 1464). */
+/** Un embudo abierto sobre otra pantalla, sin ruta propia: salir es quitarlo (el egreso sobre la ficha, 1590). */
 export const SalirDelEmbudo = createContext<(() => void) | null>(null);
 
 /**
@@ -566,7 +566,7 @@ export function EmbudoEgreso({
 }: {
   p: PacienteSalida;
   contexto: ContextoEgreso;
-  /** Lo que cambió con su cirugía mientras se egresaba (1464). */
+  /** Lo que cambió con su cirugía mientras se egresaba (1590). */
   aviso?: ReactNode;
 }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");

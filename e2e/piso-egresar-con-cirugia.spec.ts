@@ -13,7 +13,7 @@ import { estancia, pacienteEn } from "./apoyo/salidas";
 import { haySupabase, idDe, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Piso: egresar a un paciente con cirugía programada (1464, maqueta docs/maquetas/egresar-con-cirugia).
+ * Piso: egresar a un paciente con cirugía programada (1590, maqueta docs/maquetas/egresar-con-cirugia).
  *  1. Cancelar no cambia nada; con el motivo se egresa y se cancela; «Deshacer» la regresa a su lugar.
  *  2. Otra persona programa ahí antes de «Deshacer»: esa se queda y la del paciente pasa a por programar.
  *  3. En ambulancia que todavía no está: no se cancela nada, y al irse no se vuelve a preguntar el motivo; si su cirugía cambió, sí.

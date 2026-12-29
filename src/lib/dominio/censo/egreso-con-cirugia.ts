@@ -1,5 +1,5 @@
 /**
- * Egresar a un paciente con cirugía programada (docs/especificacion/egresar-con-cirugia.md, 1464): la alerta dice el día y pide el
+ * Egresar a un paciente con cirugía programada (docs/especificacion/egresar-con-cirugia.md, 1590): la alerta dice el día y pide el
  * motivo; el motivo dice qué egreso es. Aquí, lo que no depende de la pantalla: qué se pregunta, qué se manda y qué se dice de lo
  * que quedó. Las reglas son de la base (Quirófano, 1424). Puro.
  */

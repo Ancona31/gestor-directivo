@@ -1,5 +1,5 @@
 /**
- * Lo que necesita el egreso de un paciente (servidor): lo mismo para su página y para abrirlo sobre la ficha (1464).
+ * Lo que necesita el egreso de un paciente (servidor): lo mismo para su página y para abrirlo sobre la ficha (1590).
  */
 import { leerCensoDelDia, leerServiciosInterconsulta, type CensoDelDia } from "@/lib/datos/censo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";

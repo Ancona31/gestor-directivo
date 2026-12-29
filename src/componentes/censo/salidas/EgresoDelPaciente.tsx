@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * El egreso: con cirugía programada, la alerta y su hoja; sin ella, el embudo de siempre (1464). Si otra persona la programa o la
+ * El egreso: con cirugía programada, la alerta y su hoja; sin ella, el embudo de siempre (1590). Si otra persona la programa o la
  * quita mientras esto está abierto, se cambia de uno a otro y se dice por qué: lo contestado era para lo que se veía antes. Si el
  * motivo ya se había dicho y su cirugía sigue igual, no se vuelve a preguntar; si cambió, se avisa.
  */
