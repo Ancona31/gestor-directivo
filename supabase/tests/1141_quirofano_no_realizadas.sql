@@ -12,7 +12,7 @@
 -- 5. La vecina no ve nada de A (ni A de B) y no suspende con un id de A.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad.
 begin;
--- Desde la 1477 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
+-- Desde la 1463 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
 create function pg_temp.tablero(p_desde date, p_hasta date) returns jsonb language sql security definer as
   $$ select app.tablero_colegiado(p_desde, p_hasta) $$;
 \ir lib/sin_pantalla.sql

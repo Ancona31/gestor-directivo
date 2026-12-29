@@ -23,7 +23,7 @@
 --    y el oficial (1408) son complementos válidos; las comunes de nombre oficial.
 -- Sin depender de la hora: se programa a una semana (día de la unidad) y lo demás es relativo a now().
 begin;
--- Desde la 1477 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
+-- Desde la 1463 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
 create function pg_temp.panel(p uuid) returns jsonb language sql security definer as $$ select app.panel_colegiada(p) $$;
 \ir lib/sin_pantalla.sql
 set constraints all immediate;

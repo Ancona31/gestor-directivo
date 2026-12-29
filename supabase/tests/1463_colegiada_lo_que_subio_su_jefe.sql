@@ -1,4 +1,4 @@
--- 1477 · Un médico de la colegiada ve y toca solo lo que su jefe ya subió; quien modera, los requisitos de lo subido o de lo suyo.
+-- 1463 · Un médico de la colegiada ve y toca solo lo que su jefe ya subió; quien modera, los requisitos de lo subido o de lo suyo.
 -- Con dos hospitales y dos servicios de Argus en A (lib/quirofano_mover.sql): Ana (Ortopedia) modera y es jefa; Dani es jefe de
 -- Cirugía General. De la colegiada: Lía (médica) y Nora (asistente), de Cirugía General; Uri, de Urología, que no está en Argus; y
 -- Gil, de Cirugía General en la vecina. Todo ficticio.

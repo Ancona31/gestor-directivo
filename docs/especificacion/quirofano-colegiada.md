@@ -32,7 +32,7 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
 
 - **Quién ve de qué paciente es** (nombre, edad y NSS): su servicio y quien modera. Los demás ven la cirugía sin
   esos datos.
-- **Lo subido (Ángel, 29-dic-2026; 1477):** un médico de la colegiada ve y toca lo que el jefe de su servicio ya
+- **Lo subido (Ángel, 29-dic-2026; 1463):** un médico de la colegiada ve y toca lo que el jefe de su servicio ya
   subió. Si el jefe la coloca directo en la mesa, cuenta como subida mientras conserve ese lugar; si la quita sin
   haberla subido, se oculta otra vez. Lo programado en una sala propia, desde «Mi servicio», no cuenta. Quien
   modera ve los requisitos, los cambia o la adelanta cuando ya se subió o ya tiene lugar en la mesa. Subir y

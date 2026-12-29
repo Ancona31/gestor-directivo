@@ -1,4 +1,4 @@
--- 1477 · En la colegiada, quien no es de un servicio de Argus ve y toca lo que el jefe de ese servicio ya subió (pedido
+-- 1463 · En la colegiada, quien no es de un servicio de Argus ve y toca lo que el jefe de ese servicio ya subió (pedido
 -- 2026-12-29-125; docs/especificacion/quirofano-colegiada.md). Ángel, 29-dic: un médico de la colegiada ve y toca solo lo que su
 -- jefe ya subió. La que tiene lugar en la mesa cuenta como subida mientras lo conserve; la de una sala propia, que se programa en
 -- «Mi servicio», no.
@@ -132,7 +132,7 @@ begin
   ) v (f, antes, despues) loop
     def := pg_get_functiondef(x.f::regprocedure);
     if strpos(def, x.antes) = 0 then
-      raise exception '1477: % cambió: %', x.f, x.antes;
+      raise exception '1463: % cambió: %', x.f, x.antes;
     end if;
     execute replace(def, x.antes, x.despues);
   end loop;

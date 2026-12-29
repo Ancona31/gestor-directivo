@@ -21,7 +21,7 @@
 -- Ninguna prueba depende de la hora del día: las fechas salen del lunes de la unidad y las fases se
 -- arman alrededor de now().
 begin;
--- Desde la 1477 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
+-- Desde la 1463 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
 create function pg_temp.tablero(p_desde date, p_hasta date) returns jsonb language sql security definer as
   $$ select app.tablero_colegiado(p_desde, p_hasta) $$;
 create function pg_temp.panel(p uuid) returns jsonb language sql security definer as $$ select app.panel_colegiada(p) $$;
