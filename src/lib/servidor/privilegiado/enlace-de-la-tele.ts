@@ -29,7 +29,7 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
  *  - Jefe (`enlaceDeLaTele` y `enlaceDelPaciente`): recibe la sesión del jefe ya comprobada (`SesionJefe`); la base la vuelve a revisar y toma de
  *    ella el servicio. Aquí no se usa la clave de servicio.
  *  - Personal del servicio (`direccionParaElPaciente`): recibe el cliente de su sesión; la base comprueba quién es y de qué
- *    servicio (1473). Solo lee la vigente.
+ *    servicio (1480). Solo lee la vigente.
  *  - La tele (`leerLaTele`): la «sesión» es el token. PRIMERO su forma y solo entonces, con la clave de servicio,
  *    app.tele_de_turnos, que busca por la huella, frena por origen a quien prueba direcciones y contesta lo mismo si no
  *    existe o se cambió. La imagen de un anuncio (`imagenDeLaTele`) se busca en eso mismo: con la clave se baja solo la ruta que

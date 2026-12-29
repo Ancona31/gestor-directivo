@@ -1,4 +1,4 @@
--- 1473 · La dirección de la entrada del paciente, para ponerla en un papel del servicio (el comprobante de cirugía solicitada).
+-- 1480 · La dirección de la entrada del paciente, para ponerla en un papel del servicio (el comprobante de cirugía solicitada).
 -- Solo la mira: no la crea ni la cambia; eso sigue siendo del jefe (1439). La base no conoce el token: lo arma el servidor con el id.
 
 create function app.fn_direccion_para_el_paciente() returns jsonb
