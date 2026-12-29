@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import type { LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccion } from "@/lib/navegacion/acciones";
 import { leerMesaSemanaAccion } from "@/lib/servidor/quirofano/mesa/mesa";
@@ -13,7 +13,7 @@ import { leerMesaSemanaAccion } from "@/lib/servidor/quirofano/mesa/mesa";
  * otra que se pidió con las flechas (se vuelve a leer en cada refresco). `hoy` sale del instante en
  * que la base generó la lectura (igual en el servidor y en el navegador).
  */
-export function useSemana(lectura: LecturaMesa, zona: string | null | undefined) {
+export function useSemana(lectura: LecturaMesa, zona: string) {
   const router = useRouter();
   const [lunes, setLunes] = useState(lectura.lunes);
   const [otra, setOtra] = useState<LecturaMesa | null>(null);
@@ -56,7 +56,7 @@ export function useSemana(lectura: LecturaMesa, zona: string | null | undefined)
   );
 
   const actual = lunes === lectura.lunes || !otra ? lectura : otra;
-  const hoy = paredEnZona(new Date(lectura.generadoEn), zona).slice(0, 10);
+  const hoy = paredEn(new Date(lectura.generadoEn), zona).slice(0, 10);
 
   return {
     lectura: actual,

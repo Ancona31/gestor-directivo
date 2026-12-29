@@ -2,9 +2,9 @@
 
 import { useEffect, type ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
-import { diaCompleto, FALTAS, type Falta } from "@/lib/dominio/atencion";
+import { diaCompleto } from "@/lib/dominio/atencion";
 import { SIN_INFORMACION, type InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
-import { Atras, Final, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
+import { Atras, Cuidado, Final, Informes, LoSuyo, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
 import type { Pedir } from "./usePaciente";
 
 const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
@@ -12,12 +12,15 @@ const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
 /** En qué paso va su cirugía. Con fecha, abrirla cuenta como que ya la vio. */
 export function Fecha({
   cirugia,
+  enPiso,
   telefono,
   pedir,
   alVolver,
   alCambiarTelefono,
 }: {
   cirugia: InicioDelPaciente["cirugia"];
+  /** Internado: cómo va se lo dicen en informes, siempre; si no le falta nada, no se dice. */
+  enPiso: boolean;
   telefono: string | null;
   pedir: Pedir;
   alVolver: () => void;
@@ -40,6 +43,16 @@ export function Fecha({
     );
 
   const { estado, faltan, pidio } = cirugia;
+  const loQueFalta = (sinFaltas?: string) => (
+    <>
+      {faltan.length ? (
+        <LoSuyo titulo="Falta" cuales={faltan} />
+      ) : enPiso ? null : (
+        <Nota>{sinFaltas}</Nota>
+      )}
+      {enPiso ? <Informes /> : null}
+    </>
+  );
   if (estado === "suspendida")
     return (
       <>
@@ -49,9 +62,11 @@ export function Fecha({
           <p className="text-titulo-1 font-bold text-balance">Jefatura está revisando su caso</p>
           <p className="text-cuerpo text-texto-secundario">Aquí va a ver su fecha nueva.</p>
         </Tarjeta>
-        {faltan.length ? (
+        {enPiso ? (
+          loQueFalta()
+        ) : faltan.length ? (
           <>
-            <LoQueFalta titulo="Usted tiene que traer" faltan={faltan} />
+            <LoSuyo titulo="Usted tiene que traer" cuales={faltan} />
             <section className="flex flex-col gap-2">
               <h2 className="px-1 text-encabezado font-semibold">Vaya con</h2>
               <div className="esquina-continua flex items-center gap-3 rounded-grupo bg-acento-suave px-4 py-3.5">
@@ -79,10 +94,7 @@ export function Fecha({
           <p className="text-cuerpo text-texto-secundario">Fecha probable</p>
           <p className="text-titulo-grande font-bold text-balance">{diaCompleto(fecha)}</p>
         </Tarjeta>
-        <p className="esquina-continua flex gap-2.5 rounded-grupo bg-naranja-suave px-4 py-3.5 text-cuerpo font-semibold text-naranja-texto">
-          <Icono nombre="atencion" tamano={20} className="mt-0.5 shrink-0" />
-          Puede cambiar sin previo aviso, incluso un día antes.
-        </p>
+        <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
         <section className="esquina-continua flex gap-3 rounded-grupo bg-acento-suave p-4">
           <Icono nombre="telefono" tamano={24} className="shrink-0 text-acento" />
           <div>
@@ -99,11 +111,7 @@ export function Fecha({
             </button>
           </div>
         </section>
-        {faltan.length ? (
-          <LoQueFalta titulo="Falta" faltan={faltan} />
-        ) : (
-          <Nota>No le falta nada.</Nota>
-        )}
+        {loQueFalta("No le falta nada.")}
       </>
     );
 
@@ -119,6 +127,7 @@ export function Fecha({
           <p className="text-cuerpo text-texto-secundario">
             Estamos actualizando su información; vuelva a consultar más tarde.
           </p>
+          {enPiso ? <Informes /> : null}
         </Tarjeta>
       ) : (
         <>
@@ -129,11 +138,7 @@ export function Fecha({
               {faltan.length ? "Le falta algo" : "Está en espera"}
             </p>
           </Tarjeta>
-          {faltan.length ? (
-            <LoQueFalta titulo="Falta" faltan={faltan} />
-          ) : (
-            <Nota>Sus estudios ya están. No le falta nada.</Nota>
-          )}
+          {loQueFalta("Sus estudios ya están. No le falta nada.")}
         </>
       )}
       {aviso}
@@ -188,23 +193,3 @@ function Pasos({ va }: { va: number }) {
     </ol>
   );
 }
-
-const LoQueFalta = ({ titulo, faltan }: { titulo: string; faltan: Falta[] }) => (
-  <section className="flex flex-col gap-2">
-    <h2 className="px-1 text-encabezado font-semibold">{titulo}</h2>
-    <ul className="esquina-continua divide-y divide-separador rounded-grupo bg-superficie">
-      {faltan.map((f) => (
-        <li
-          key={f}
-          className="flex min-h-14 items-center gap-3 px-4 py-2.5 text-titulo-3 font-medium"
-        >
-          <span
-            aria-hidden
-            className="size-7 shrink-0 rounded-full border-[2.5px] border-naranja-texto"
-          />
-          {FALTAS[f]}
-        </li>
-      ))}
-    </ul>
-  </section>
-);
