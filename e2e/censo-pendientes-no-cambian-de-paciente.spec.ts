@@ -601,7 +601,9 @@ const foto = () =>
     .jpeg()
     .toBuffer();
 const fotosDe = (id: string) =>
-  psql(`select count(*) from public.adjuntos where pendiente_id = '${id}'`);
+  psql(
+    `select count(*) from public.adjuntos j join public.archivos a on a.id = j.archivo_id where j.pendiente_id = '${id}' and a.subido_en is not null`,
+  );
 
 // Su tarjeta abierta crece con una foto. La de otra persona frena el toque que iba al de abajo; la propia, no.
 // La propia, también si tarda en subir (con mala red) más de lo que se espera después de guardada.
