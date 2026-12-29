@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ControlSegmentado } from "@/componentes/ui";
+import { ControlSegmentado, useZona } from "@/componentes/ui";
 import { DIAS_SEMANA, lunesDe, MESES, mayuscula } from "@/lib/dominio/quirofano/dia";
 import { hhmm } from "@/lib/dominio/quirofano/mesa/cadena";
 import type { CompromisoMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -19,8 +19,6 @@ export interface PropsMisCompromisos {
   lectura: LecturaMesa | null;
   /** Los compromisos de la junta vigente que la base deja ver a quien mira (apoyo: los suyos). */
   compromisos?: CompromisoMesa[];
-  /** Zona IANA de la unidad; sin ella, la de fábrica. */
-  zona?: string | null;
 }
 
 const ESTADO: Record<CompromisoMesa["estado"], string> = {
@@ -39,20 +37,19 @@ function fechaLarga(f: string): string {
  * la semana, por fecha, con lo que debe llevar en grande, la cirugía, su lugar y su estado; y la mesa
  * en lectura (sin «+»).
  */
-export function MisCompromisos({ lectura, compromisos = [], zona }: PropsMisCompromisos) {
+export function MisCompromisos({ lectura, compromisos = [] }: PropsMisCompromisos) {
   if (!lectura) return <p className="mt-calma">La mesa de la colegiada aún no está lista.</p>;
-  return <Contenido lectura={lectura} compromisos={compromisos} zona={zona ?? null} />;
+  return <Contenido lectura={lectura} compromisos={compromisos} />;
 }
 
 function Contenido({
   lectura: inicial,
   compromisos,
-  zona,
 }: {
   lectura: LecturaMesa;
   compromisos: CompromisoMesa[];
-  zona: string | null;
 }) {
+  const zona = useZona();
   const semana = useSemana(inicial, zona);
   const [vista, setVista] = useState<"compromisos" | "mesa">("compromisos");
   const [pedido, setPedido] = useState<string | null>(null);

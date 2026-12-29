@@ -484,7 +484,7 @@ function Ficha({
   indice: number;
   total: number;
   cambios: SemanaPublica["cambios"];
-  zona: string | null;
+  zona: string;
   estado: "" | "ok" | "revisar";
   alMarcar: () => void;
   alMover: (d: -1 | 1) => void;
