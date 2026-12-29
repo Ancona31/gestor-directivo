@@ -1,4 +1,4 @@
--- 1478 · La matrícula del jefe: opcional, con la regla común de los guardados y sin repetirse en su hospital, entre las tres
+-- 1480 · La matrícula del jefe: opcional, con la regla común de los guardados y sin repetirse en su hospital, entre las tres
 -- tablas. Hospital a: Ana (titular), Beto (suplente vigente), Caro (médica de base). Hospital b: Vera (titular).
 begin;
 \ir lib/acceso_dos_hospitales.sql

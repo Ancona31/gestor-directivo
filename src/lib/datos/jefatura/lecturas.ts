@@ -1010,7 +1010,7 @@ export function leerIdsDeModeradores(cliente: ClienteSupabase) {
 }
 
 /**
- * La matrícula de quien lleva la jefatura: la del titular en `jefes` (1478); la del suplente es la que ya tiene
+ * La matrícula de quien lleva la jefatura: la del titular en `jefes` (1480); la del suplente es la que ya tiene
  * como médico de base. null: todavía no la escribe. undefined: su ficha no se lee en este servicio.
  */
 export async function leerMiMatricula({

@@ -1,4 +1,4 @@
--- 1478 · Acceso: la matrícula del jefe (pedido 2026-12-29-132). Opcional y con las reglas de las demás: de 5 a 12 números y una
+-- 1480 · Acceso: la matrícula del jefe (pedido 2026-12-29-132). Opcional y con las reglas de las demás: de 5 a 12 números y una
 -- sola persona por hospital. La guarda el jefe titular con app.fn_editar_persona (1336).
 -- El suplente de jefatura es médico de base: la suya es la de medicos_base y no se guarda otra vez.
 -- Quien arma un formato lee la de cualquiera con app.matricula_de(persona, servicio).

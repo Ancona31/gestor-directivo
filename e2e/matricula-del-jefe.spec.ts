@@ -13,7 +13,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// La matrícula de quien lleva la jefatura (1478), en «Mi cuenta»: opcional, una sola vez. La del suplente es la
+// La matrícula de quien lleva la jefatura (1480), en «Mi cuenta»: opcional, una sola vez. La del suplente es la
 // misma de su ficha de médico de base. Contra el Supabase local, con datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(180_000);
