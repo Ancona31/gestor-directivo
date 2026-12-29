@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 29-dic-2026 | Publicaciones en Vercel: «Todavía no hagas cambios, termina todo lo que mandamos y que se despliegue todo. Ya para las nuevas tandas, ahí sí vemos qué hacemos» | PM |
 | 29-dic-2026 | «Aprobar matrícula»: el renglón en Configuración, «Mi cuenta», para el jefe y su suplente (https://claude.ai/artifact/YNwcZPSQZXgQwoMHVm8MUd) | Acceso |
 | 29-dic-2026 | «Sí, verla completa»: una cirugía que el jefe coloca directo en la mesa cuenta como subida a la colegiada para el médico de su mismo servicio | Quirófano |
 | 29-dic-2026 | Entrevista. «Aprobar todo»: calendario con nombre y duración, hora de la cirugía para el paciente y texto del aviso del teléfono (https://claude.ai/artifact/K9Rrw3iSqgwf6ChERzQ5TW). Si solo cambia la hora, el símbolo de «ya vio su fecha» se apaga. Sin teléfono en la solicitud, el aviso no sale | Administrativo y Quirófano |
