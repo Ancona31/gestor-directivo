@@ -119,6 +119,8 @@ export interface InicioDelPaciente {
   turno: { numero: number; quien: string; pasa: boolean; antes: number } | null;
   /** Hay turno para hoy y entró con el QR de hoy. */
   haySuTurno: boolean;
+  /** Solo se le contesta con el mensaje general. */
+  general: boolean;
   /** Entró con el QR de hoy. */
   conQr: boolean;
   /** Por qué no puede sacarlo, si no puede. */
@@ -232,6 +234,10 @@ const leerSuQueja = (q: ReturnType<typeof objeto>, direccion: DireccionDeHoja): 
   solicitud: q.version_clave ? direccion(String(q.id), Number(q.version_clave)) : null,
 });
 
+/** El mensaje general, cuando no hay nada que decirle ahí. */
+export const SIN_INFORMACION =
+  "No encontramos información con esos datos. Revíselos o pregunte en jefatura.";
+
 /**
  * Lo que contesta app.atencion_inicio; null, no es de esta dirección. `conQr`: trae el QR de hoy. `direccion`: la que abre
  * cada comprobante. `queja`: lo que contesta app.atencion_su_queja.
@@ -248,6 +254,9 @@ export function leerInicio(
   const r = objeto(o.respuesta);
   const [turno] = lista([o.turno].filter(Boolean));
   const [cirugia] = lista([o.cirugia].filter(Boolean));
+  // Lo decide la base, y no se dice por qué.
+  const general = o.general === true;
+  const sinTurno = general && o.con_turno !== true;
   return {
     nombre: String(o.nombre),
     telefono: siHay(o.telefono),
@@ -274,10 +283,13 @@ export function leerInicio(
       : null,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
-    haySuTurno: conQr && !porQueSinTurno(t),
-    sinTurno: !conQr
-      ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
-      : porQueSinTurno(t),
+    general,
+    haySuTurno: conQr && !sinTurno && !porQueSinTurno(t),
+    sinTurno: sinTurno
+      ? SIN_INFORMACION
+      : !conQr
+        ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
+        : porQueSinTurno(t),
   };
 }
 
