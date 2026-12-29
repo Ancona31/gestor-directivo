@@ -50,6 +50,7 @@ export function useFotoComoPdf(estanciaId: string) {
   const datos = useRef<DatosFotoPdf | null>(null);
   const preparada = useRef<{ archivoId: string; urlFirmada: string } | null>(null);
   const subido = useRef(false);
+  const subidoEn = useRef<string | null>(null);
 
   const reiniciar = useCallback(() => {
     pdf.current = null;
@@ -142,6 +143,7 @@ export function useFotoComoPdf(estanciaId: string) {
           const conRef = /\(ref\.:/.test(c.error) ? c.error : `${c.error} (ref.: confirmacion)`;
           return fallar(conRef, !c.sesionVencida);
         }
+        subidoEn.current = c.valor.subidoEn;
         setFase("listo");
         return true;
       } catch (e) {
@@ -161,5 +163,8 @@ export function useFotoComoPdf(estanciaId: string) {
   /** El archivo de la última que se guardó, para poder deshacerla. */
   const archivoGuardado = useCallback(() => preparada.current?.archivoId ?? null, []);
 
-  return { fase, progreso, error, guardar, reiniciar, archivoGuardado };
+  /** Cuándo quedó guardada, con el reloj de la base. */
+  const guardadoEn = useCallback(() => subidoEn.current, []);
+
+  return { fase, progreso, error, guardar, reiniciar, archivoGuardado, guardadoEn };
 }

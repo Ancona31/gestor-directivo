@@ -55,6 +55,8 @@ export function useFotosDeEstudio({
   const avance = useRef(new Map<string, Avance>());
   /** El cierre de estas fotos: reintentarlo va con la misma clave mientras sean las mismas. */
   const cierre = useRef<GuardadoDeFotos | null>(null);
+  /** Cuándo quedó guardada la última, con el reloj de la base. */
+  const subidoEn = useRef<string | null>(null);
   /** El último error, para quien lo necesita en cuanto `subir` responde (el estado llega después). */
   const ultimo = useRef<{ texto: string; reintentable: boolean } | null>(null);
 
@@ -125,6 +127,7 @@ export function useFotosDeEstudio({
                 return fallar(conRef, !c.sesionVencida);
               }
               a.confirmada = true;
+              subidoEn.current = c.valor.subidoEn;
             }
           } catch (e) {
             const estado = e instanceof Error ? /\d{3}/.exec(e.message)?.[0] : undefined;
@@ -166,5 +169,7 @@ export function useFotosDeEstudio({
 
   const ultimoError = useCallback(() => ultimo.current, []);
 
-  return { fase, progreso, error, subir, reiniciar, ultimoError };
+  const guardadoEn = useCallback(() => subidoEn.current, []);
+
+  return { fase, progreso, error, subir, reiniciar, ultimoError, guardadoEn };
 }

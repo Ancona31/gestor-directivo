@@ -49,6 +49,8 @@ export function useSeAsienta<L>(
   datos: L,
   /** Lo leído de cada pendiente (`p:id`, y `f:id` sus fotos) y lo demás aparte. */
   partes: (datos: L) => Partes,
+  /** Cuándo se leyó, con el reloj de la base: para reconocer la foto propia. */
+  leidoEn?: (datos: L) => string | null | undefined,
 ): {
   enSuLugar: ReadonlySet<string>;
   /** Van en la raíz de la lista. */
@@ -209,7 +211,13 @@ export function useSeAsienta<L>(
   // que un «Deshacer» regresa a la lista sí recorre a los demás.
   const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li", ([previos]) => {
     const mios = esperados.ver().lista.filter((e) => e.acto === "hecho" || e.acto === "foto");
-    const r = juzgar(partes(previos as L), partes(datos), mios, cuenta.current);
+    const r = juzgar(
+      partes(previos as L),
+      partes(datos),
+      mios,
+      cuenta.current,
+      leidoEn?.(datos) ?? null,
+    );
     cuenta.current = r.cuenta;
     const fotos = r.llegaron.flatMap((e) => (e.acto === "foto" ? [e.id] : []));
     const hechos = r.llegaron.flatMap((e) => (e.acto === "hecho" ? [e.id] : []));

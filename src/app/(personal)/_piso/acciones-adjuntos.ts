@@ -288,12 +288,9 @@ export async function prepararAdjuntoAccion(
 export async function confirmarAdjuntoAccion(
   archivoId: string,
   refrescar = true,
-): Promise<Resultado> {
+): Promise<Resultado<{ subidoEn: string | null }>> {
   return conSesion(
-    async (c) => {
-      await confirmarSubidaAdjunto(c, archivoId);
-      return undefined;
-    },
+    async (c) => ({ subidoEn: (await confirmarSubidaAdjunto(c, archivoId)).subido_en }),
     refrescar !== false,
     "confirmacion",
   );

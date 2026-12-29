@@ -30,7 +30,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
-import type { Espera } from "./esperados";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import { prepararTaller } from "@/lib/archivos/comprimir";
 import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
@@ -169,13 +168,11 @@ export function abrirFoto(origen: OrigenFoto, alElegir: (f: File) => void) {
 export const FotoDePendiente = forwardRef<
   ControlFotoPendiente,
   {
-    /** Guardada, con su archivo (para deshacerla). */
-    alGuardar: (o: ObjetivoFoto, archivoId: string | null) => void;
+    /** Guardada, con su archivo (para deshacerla) y cuándo, con el reloj de la base. */
+    alGuardar: (o: ObjetivoFoto, archivoId: string | null, subidoEn: string | null) => void;
     alGuardando: (o: ObjetivoFoto) => void;
-    /** Lo leído puede traer la foto antes de que conteste el guardado. */
-    esperar: (o: ObjetivoFoto) => Espera;
   }
->(function FotoDePendiente({ alGuardar, alGuardando, esperar }, ref) {
+>(function FotoDePendiente({ alGuardar, alGuardando }, ref) {
   const [captura, setCaptura] = useState<{ objetivo: ObjetivoFoto; fotos: File[] } | null>(null);
   const [problema, setProblema] = useState(false);
 
@@ -204,8 +201,8 @@ export const FotoDePendiente = forwardRef<
   if (!captura) return null;
   const { objetivo, fotos } = captura;
   const foto = fotos[0];
-  const terminar = (ok: boolean, archivoId: string | null = null) => {
-    if (ok) alGuardar(objetivo, archivoId);
+  const terminar = (ok: boolean, archivoId: string | null = null, subidoEn?: string | null) => {
+    if (ok) alGuardar(objetivo, archivoId, subidoEn ?? null);
     setCaptura(null);
     setProblema(false);
   };
@@ -219,10 +216,7 @@ export const FotoDePendiente = forwardRef<
         alCerrar={() => terminar(false)}
         estanciaId={objetivo.estanciaId}
         nombrePaciente={objetivo.paciente ?? ""}
-        alSubir={(archivoId) => {
-          esperar(objetivo).guardado();
-          alGuardar(objetivo, archivoId);
-        }}
+        alSubir={(archivoId, subidoEn) => alGuardar(objetivo, archivoId, subidoEn)}
         archivoInicial={foto}
         pendiente={{ id: objetivo.pendienteId, tipo }}
         titulo={objetivo.nombre ?? ETIQUETA_PENDIENTE[tipo]}
@@ -237,7 +231,6 @@ export const FotoDePendiente = forwardRef<
       problema={problema}
       alProblema={setProblema}
       alGuardando={alGuardando}
-      esperar={esperar}
       alTerminar={terminar}
     />
   );
@@ -249,7 +242,6 @@ function GuardarFoto({
   problema,
   alProblema,
   alGuardando,
-  esperar,
   alTerminar,
 }: {
   objetivo: ObjetivoFoto;
@@ -257,8 +249,7 @@ function GuardarFoto({
   problema: boolean;
   alProblema: (v: boolean) => void;
   alGuardando: (o: ObjetivoFoto) => void;
-  esperar: (o: ObjetivoFoto) => Espera;
-  alTerminar: (ok: boolean, archivoId?: string | null) => void;
+  alTerminar: (ok: boolean, archivoId?: string | null, subidoEn?: string | null) => void;
 }) {
   const subida = useFotoComoPdf(objetivo.estanciaId);
   const varias = fotos.length > 1;
@@ -269,18 +260,12 @@ function GuardarFoto({
 
   async function guardar(recortadas?: Blob | readonly Blob[]) {
     alGuardando(objetivo);
-    const espera = esperar(objetivo);
     const ok = await subida.guardar(
       recortadas,
       recortadas ? { titulo, pendienteId: objetivo.pendienteId } : undefined,
     );
-    if (ok) {
-      espera.guardado();
-      alTerminar(true, subida.archivoGuardado());
-    } else {
-      espera.fallo();
-      alProblema(true);
-    }
+    if (ok) alTerminar(true, subida.archivoGuardado(), subida.guardadoEn());
+    else alProblema(true);
   }
 
   // Varias de la galería: se arman y se suben al elegirlas (sin otro toque).

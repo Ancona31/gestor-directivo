@@ -160,6 +160,7 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
     piso.oculto,
     lectura,
     partesDe,
+    (l) => l?.generadoEn,
   );
   const disposicion: Disposicion = disp?.disposicion ?? "celular";
   const conBusqueda = disposicion !== "celular";

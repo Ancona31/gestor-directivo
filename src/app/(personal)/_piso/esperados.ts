@@ -5,7 +5,7 @@ import type { Acto, Esperado } from "@/lib/dominio/pendientera/esperados";
 
 /** Lo que se espera a que un acto propio se vea en lo leído. Después, un cambio igual ya no se toma por suyo. */
 export const ESPERA_MS = 10_000;
-/** Tope mientras se guarda (con mala red, una foto tarda), por si nunca contesta. */
+/** Tope mientras se guarda, por si nunca contesta. */
 export const EN_CAMINO_MS = 60_000;
 
 interface Lo {

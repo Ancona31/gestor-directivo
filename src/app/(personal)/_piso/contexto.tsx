@@ -1864,13 +1864,13 @@ export function ProveedorPiso({
           setEstudio(null);
           if (conFotos) setVersionFotos((v) => v + 1);
         }}
-        alGuardar={(resumen, pendienteId, cerro) => {
+        alGuardar={(resumen, pendienteId, cerro, desde) => {
           setEstudio(null);
           const nombre = estudio?.nombre;
           const mensaje = [nombre, resumen, estudio?.paciente].filter(Boolean).join(" · ");
           // Hecho desde ya: el censo y las fotos se releen por separado y, entre una y otra, se ofrecía contestarlo.
           ocultar(pendienteId);
-          esperados.esperarYa({ acto: "foto", id: pendienteId });
+          esperados.esperarYa({ acto: "foto", id: pendienteId, desde });
           mostrar({
             titulo: nombre
               ? cerro
@@ -1890,11 +1890,11 @@ export function ProveedorPiso({
       />
       <FotoDePendiente
         ref={foto}
-        esperar={(o) => esperados.esperar({ acto: "foto", id: o.pendienteId })}
-        alGuardando={(o) => {
+        alGuardando={() => {
           mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" });
         }}
-        alGuardar={(o, archivoId) => {
+        alGuardar={(o, archivoId, desde) => {
+          esperados.esperarYa({ acto: "foto", id: o.pendienteId, desde });
           if (o.completar) cerrarConSuFoto(o, archivoId);
           else {
             const mensaje = [o.nombre ?? o.texto ?? tituloFotoPendiente(o.tipo), o.paciente]

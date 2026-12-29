@@ -618,13 +618,14 @@ for (const [aparato, viewport, quien, ms, tarda] of [
       ["otra persona", 480],
       ["quien mira", 160],
       ["quien mira", 160, 14_000],
+      ["otra persona, mientras la propia sube,", 160, 14_000],
     ] as const
   ).map(
     ([quien, ms, tarda = 0]) =>
       [aparato as string, viewport as typeof COMPUTADORA, quien, ms, tarda] as const,
   ),
 ))
-  test(`Pendientes por tipo en ${aparato}: ${quien} le agrega una foto${tarda ? " que tarda" : ""} al abierto; el toque a los ${ms} ms ${quien === "quien mira" ? "sí" : "no"} cuenta en él`, async ({
+  test(`Pendientes por tipo en ${aparato}: ${quien} le agrega una foto${tarda && quien === "quien mira" ? " que tarda" : ""} al abierto; el toque a los ${ms} ms ${quien === "quien mira" ? "sí" : "no"} cuenta en él`, async ({
     browser,
   }) => {
     const e = await escenario("otro", "Avisar al familiar");
@@ -676,12 +677,14 @@ for (const [aparato, viewport, quien, ms, tarda] of [
         subio += 1;
         await ruta.continue();
       });
+    const primero = quien.startsWith("otra persona,");
+    if (primero) await agregarFoto(page, id);
     await agregarFoto(quien === "quien mira" ? page : dos, id);
     const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: string }).__cayo);
     await expect
       .poll(cayo, { ...EN_VIVO, timeout: EN_VIVO.timeout + tarda })
       .toMatch(/^el que creció: (Completar|.*galería)/);
-    expect(subio).toBe(tarda ? 1 : 0);
+    expect(subio).toBe(tarda && !primero ? 1 : 0);
     expect(fotosDe(id)).toBe("1");
     if (quien === "quien mira") {
       await expect
@@ -701,5 +704,6 @@ for (const [aparato, viewport, quien, ms, tarda] of [
       .filter({ hasText: "galería" })
       .click();
     await expect(page.getByRole("dialog").first()).toBeVisible();
+    if (primero) await expect.poll(() => fotosDe(id), EN_VIVO).toBe("2");
     for (const p of [page, dos]) await p.context().close();
   });

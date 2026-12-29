@@ -4,11 +4,11 @@ import { crearEsperados, EN_CAMINO_MS, ESPERA_MS } from "./esperados";
 describe("lo que se espera ver de los actos de esta pantalla", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
-  const foto = { acto: "foto", id: "1" } as const;
+  const voy = { acto: "voy_yo", id: "1" } as const;
 
   it("mientras se guarda, sigue; al contestar empieza a contar y luego caduca", () => {
     const e = crearEsperados();
-    const espera = e.esperar(foto);
+    const espera = e.esperar(voy);
     vi.advanceTimersByTime(3 * ESPERA_MS);
     expect(e.ver().lista).toHaveLength(1);
     espera.guardado();
@@ -19,7 +19,7 @@ describe("lo que se espera ver de los actos de esta pantalla", () => {
   });
   it("si nunca contesta, hay un tope", () => {
     const e = crearEsperados();
-    e.esperar(foto);
+    e.esperar(voy);
     vi.advanceTimersByTime(EN_CAMINO_MS - 1);
     expect(e.ver().lista).toHaveLength(1);
     vi.advanceTimersByTime(1);
@@ -27,7 +27,7 @@ describe("lo que se espera ver de los actos de esta pantalla", () => {
   });
   it("si falla o se deshace, ya no se espera; cuántos ha habido no baja", () => {
     const e = crearEsperados();
-    e.esperar(foto).fallo();
+    e.esperar(voy).fallo();
     e.esperarYa({ acto: "hecho", id: "1" });
     e.esperarYa({ acto: "hecho", id: "2" });
     e.olvidarHecho("1");
