@@ -80,6 +80,12 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+RELEVO 29-dic-2026 (23:59 UTC; manda sobre todo lo de abajo)
+- **339 en dab3fbc6b: no pasa todavía**, dictamen entregado a Piso y PM. Graves, bien. Falta la foto (propia o ajena) en «Por tipo» y 19 pruebas nuevas mal hechas. Al llegar el sha nuevo solo se repite eso y lo que toque el cambio: guiones en `r339c/nuevo.sh` (ayudante a668e3a1589c2f86e). Costos aceptados: el toque al círculo de B antes de 0.6 s y los toques propios muy seguidos.
+- **399 en f48a106e7: corriendo en vivo** (ayudante a333601eb5979fb6a, guiones en `r399/plan.sh`); cede el equipo si llega el 339. Leído: sin fallas, compatible con MCP. Contestar a Base si se perdió una comprobación en «se abre sin elegir a nadie».
+- **403 (d30b514bd): pasa**, entregado; ya está en `develop`.
+- **Sigue:** copias de la programación, luego Material. La completa se pide solo cuando el PM avise.
+
 RELEVO 29-dic-2026 (21:40 UTC; manda sobre todo lo de abajo)
 - **Reporte de las completas 52557563394 y 52353583757: entregado** al PM y repartido (Quirófano: 1442 y `quirofano-material`; Material: `material-guardados`; Base: `programar-la-ultima`, que programa para hoy y hoy no se deshace; Piso ya lo trae en el 388). No corregir ni lanzar otra completa.
 - **Ahora: 339 en dab3fbc6b** (sustituye a 2a89d36a1), con el ayudante; dictamen completo a Piso y PM, con «Compatible con MCP». Puede haber una subida más por la foto ajena en «Por tipo».
