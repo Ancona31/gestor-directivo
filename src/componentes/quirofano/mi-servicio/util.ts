@@ -2,7 +2,7 @@
  * Piezas puras del tablero «Mi servicio» por bloques (S1): renglones de la rejilla, conteos del día,
  * órdenes de la cola y textos cortos. Cortesía para la pantalla: lo que manda es la base.
  */
-import { fechaCorta } from "@/lib/dominio/quirofano/dia";
+import { textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
 import { hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
@@ -144,15 +144,7 @@ export function ordenarCola(
 
 /** «Suspendida dom 21 dic · causa. Falta: …» (null si no está suspendida). */
 export function textoSuspension(i: ItemColaMs): string | null {
-  const s = i.suspension;
-  if (!s) return null;
-  return [
-    s.fecha ? `Suspendida ${fechaCorta(s.fecha)}` : "Suspendida",
-    s.causa,
-    s.falta ? `Falta: ${s.falta}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  return i.suspension ? textoDeSuspendida(i.suspension) : null;
 }
 
 /** Lo que cambió de una programada después de publicar su día (null si nada, o ya se reimprimió). */

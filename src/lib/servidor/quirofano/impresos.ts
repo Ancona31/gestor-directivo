@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
 import { unidadImpresa } from "@/lib/dominio/identidad";
 import {
   archivoImpreso,
@@ -75,17 +76,11 @@ function errorDeBase(e: { code?: string; message?: string; hint?: string }): Err
   return new ErrorImpresoQuirofano(500, "No se pudo generar la hoja. Vuelve a intentarlo.");
 }
 
-/** Identidad de la unidad y logos a color (Jefatura › Identidad); si falla, neutro. */
+/** Identidad de la unidad y logos a color (Jefatura › Identidad); si falla, neutro. Sin la hora del hospital no se imprime. */
 async function membrete(cliente: ClienteSupabase, servicio: string): Promise<MembreteQuirofano> {
   const [identidad, zona] = await Promise.all([
     leerIdentidad(cliente).catch(() => null),
-    cliente
-      .schema("app")
-      .rpc("tablero_servicio", { p_desde: "2000-01-01", p_hasta: "2000-01-01" })
-      .then(
-        ({ data }) => (data as { zona?: string } | null)?.zona ?? null,
-        () => null,
-      ),
+    leerZonaDeLaUnidad(cliente),
   ]);
   const logos = identidad
     ? await logosParaImprimir(cliente, identidad, false).catch(() => ({
@@ -280,7 +275,9 @@ export async function generarActaColegiada(
     throw acta.error === "sin_permiso"
       ? new ErrorImpresoQuirofano(403, "Solo los moderadores imprimen el acta.")
       : new ErrorImpresoQuirofano(404, "Esa acta ya no está.");
-  const m = await membreteColegiada(cliente, acta.encabezado.unidad, acta.encabezado.zona);
+  // El encabezado trae la zona desde la 0992; si faltara, la de la sesión.
+  const zona = acta.encabezado.zona ?? (await leerZonaDeLaUnidad(cliente));
+  const m = await membreteColegiada(cliente, acta.encabezado.unidad, zona);
   const pdf = await renderizarPDF(
     acta.mesa
       ? createElement(conAnexoSemanal(acta.mesa) ? PlantillaActaConAnexo : PlantillaActaMesa, {
@@ -302,7 +299,7 @@ export async function generarActaColegiada(
 async function membreteColegiada(
   cliente: ClienteSupabase,
   unidad: string | null,
-  zona: string | null,
+  zona: string,
 ): Promise<MembreteQuirofano> {
   const deLaUnidad = await identidadParaActa(cliente).catch(() => null);
   const identidad = deLaUnidad?.identidad ?? null;

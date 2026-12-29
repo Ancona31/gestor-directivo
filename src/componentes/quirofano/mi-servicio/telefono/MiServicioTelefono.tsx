@@ -21,12 +21,13 @@ import {
   Modal,
   Notificacion,
   type ElementoMenu,
+  useZona,
 } from "@/componentes/ui";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { EnlaceTransicion, useNavegar } from "@/componentes/ui/navegacion-transicion";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import type { FaltaCodigo } from "@/lib/dominio/quirofano/codigo-al-programar";
 import {
   DIAS_SEMANA,
@@ -353,7 +354,8 @@ export function MiServicioTelefono({
     releer: datos.recargar,
     alFallarCola: fallo,
   });
-  const { sinPisar, tarjeta: tarjetaDeLugar } = useSinPisar(lectura?.zona ?? carga.zona);
+  const zona = useZona();
+  const { sinPisar, tarjeta: tarjetaDeLugar } = useSinPisar(zona);
   /** Nada se imprime ni se deshace sobre lo que aún no es firme. */
   const guardando = hayGuardando || datos.deMemoria;
   const hoy = lectura?.hoy ?? carga.hoy;
@@ -550,7 +552,7 @@ export function MiServicioTelefono({
               festivoOk: op.festivoOk,
               ...v,
             };
-            return cola.suspendidas.some((x) => x.ref.id === op.ref.id)
+            return op.suspendida || cola.suspendidas.some((x) => x.ref.id === op.ref.id)
               ? reprogramarMsAccion({ cirugiaId: op.ref.id, ...d }).catch(sinRespuesta)
               : programarMsAccion({
                   ref: op.ref,
@@ -933,7 +935,7 @@ export function MiServicioTelefono({
   function desprogramar(c: CirugiaMs) {
     setPregunta({
       titulo: "¿Desprogramar?",
-      mensaje: "La cirugía vuelve a «Por programar».",
+      mensaje: "La cirugía se queda sin fecha.",
       etiqueta: "Desprogramar",
       destructiva: true,
       hacer: () => quitarFecha(c),
@@ -983,7 +985,9 @@ export function MiServicioTelefono({
               r,
             )
           : null,
-        "Volvió a «Por programar»",
+        (r as { suspendida?: boolean }).suspendida
+          ? "Volvió a «Suspendidas»"
+          : "Volvió a «Por programar»",
         undefined,
         [],
         nombreDe(c.paciente),
@@ -1270,7 +1274,7 @@ export function MiServicioTelefono({
     vista: vistaReal,
     dia,
     hoy,
-    zona: lectura?.zona ?? carga.zona,
+    zona,
     turnos: lectura ? mapa(lectura) : new Map(),
     puede: !!lectura?.puedeProgramar,
     ocupado,
@@ -1546,11 +1550,7 @@ export function MiServicioTelefono({
         {segmentos}
         {botonCola}
         {urgencias}
-        <PendientesMs
-          avisos={datos.avisos}
-          zona={lectura?.zona ?? carga.zona}
-          alGuardar={() => void datos.recargar()}
-        />
+        <PendientesMs avisos={datos.avisos} zona={zona} alGuardar={() => void datos.recargar()} />
         <span className="mst-hueco" />
         {botonDeshacer}
         {botonMenu}
@@ -1946,7 +1946,7 @@ export function MiServicioTelefono({
             {puede || datos.avisos.faltaUsado.length ? (
               <CampanaMs
                 avisos={datos.avisos}
-                zona={lectura?.zona ?? carga.zona}
+                zona={zona}
                 alGuardar={() => void datos.recargar()}
               />
             ) : null}
@@ -2007,7 +2007,7 @@ export function MiServicioTelefono({
         alPestana={setPestana}
         filtro={filtro}
         alFiltro={setFiltro}
-        zona={lectura?.zona ?? carga.zona}
+        zona={zona}
         puedeProgramar={puede}
         alTomar={tomar}
         alGuardar={() => void datos.recargar()}
@@ -2134,7 +2134,7 @@ export function MiServicioTelefono({
             }
             falta={pideCodigo.falta}
             textoBoton="Guardar y seguir"
-            zona={lectura?.zona ?? carga.zona}
+            zona={zona}
             alCambiar={() => void datos.recargar()}
             alCancelar={() => setPideCodigo(null)}
             alFallar={(mensaje) => {
@@ -2214,7 +2214,7 @@ function textoHorasIso(inicio: string, fin: string, zona: string): string {
   const aMin = (iso: string) => {
     const t = new Date(iso);
     if (Number.isNaN(t.getTime())) return null;
-    const p = paredEnZona(t, zona);
+    const p = paredEn(t, zona);
     return Number(p.slice(11, 13)) * 60 + Number(p.slice(14, 16));
   };
   const a = aMin(inicio);

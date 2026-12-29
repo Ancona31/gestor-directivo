@@ -22,7 +22,7 @@ export function CeldaPrestado({
 }: {
   prestamo: PrestamoMs;
   tam?: "semana" | "dia";
-  zona?: string | null;
+  zona: string;
   alTocar?: () => void;
 }) {
   const estado = p.tomado ? "tomado" : "libre";

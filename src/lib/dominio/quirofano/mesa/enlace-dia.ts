@@ -117,7 +117,7 @@ export interface ProgramacionPublicada {
   hospital: string;
   /** El hospital puso su logo: se pide aparte. */
   logo: boolean;
-  zona: string | null;
+  zona: string;
   /** Qué día es hoy en el hospital. */
   hoy: string;
   /** La dirección de siempre. No: un enlace de un día repartido antes, que termina con él. */
@@ -164,12 +164,14 @@ function filaPublica(x: unknown): FilaPublica {
 export function programacionDelDia(datos: unknown): ProgramacionDelDia {
   const d = obj(datos);
   if (d.estado === "espera") return { estado: "espera" };
-  if (d.estado !== "publicada") return { estado: "no_disponible" };
+  const zona = txt(d.zona);
+  // Sin la zona del hospital no se enseña ninguna hora: no se supone una.
+  if (d.estado !== "publicada" || !zona) return { estado: "no_disponible" };
   return {
     estado: "publicada",
     hospital: txt(d.hospital) ?? "",
     logo: d.logo === true,
-    zona: txt(d.zona),
+    zona,
     hoy: txt(d.hoy) ?? "",
     fijo: d.fijo === true,
     huella: txt(d.huella) ?? "",
