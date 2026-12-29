@@ -83,6 +83,7 @@ describe("lo que lee el paciente", () => {
       comprobantes: [],
       queja: null,
       cirugia: null,
+      piso: null,
       horario: "De 8:00 a 11:00",
     });
     expect(leerInicio(null, true, ninguna)).toBeNull();
@@ -115,6 +116,21 @@ describe("lo que lee el paciente", () => {
       faltan: ["lab", "mat"],
       pidio: false,
     });
+  });
+
+  it("su paciente en piso: lo que ya está, lo que falta y la hora del último cambio", () => {
+    const piso = {
+      actualizado: "2026-12-28 07:40",
+      estado: "espera",
+      ya: ["rx", "z"],
+      fecha: null,
+    };
+    const de = (x: object) => leerInicio({ ...base, piso: { ...piso, ...x } }, true, ninguna)!.piso;
+    expect(de({ faltan: ["mat", "lab"], cama: "12" })).toEqual({
+      va: { actualizado: "hoy, 7:40", ya: ["rx"], faltan: ["lab", "mat"], fecha: null },
+    });
+    expect(de({ actualizado: "2026-12-26 18:05" })?.va?.actualizado).toBe("el 26 dic, 18:05");
+    expect(de({ actualizado: undefined, estado: null })).toEqual({ va: null });
   });
 
   it("el turno, solo con el QR de hoy y si queda", () => {
@@ -167,6 +183,7 @@ it("lo que llega de fuera entra con su forma o no entra", () => {
     sesion: null,
   });
   expect(leerPeticion({ que: "turno", token: "x", opcion: "queja" })).toBeTruthy();
+  expect(leerPeticion({ que: "turno", token: "x", opcion: "piso" })).toBeTruthy();
   expect(leerPeticion({ que: "turno", token: "x", opcion: "otra" })).toBeNull();
 });
 

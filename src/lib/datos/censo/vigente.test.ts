@@ -1,7 +1,7 @@
 /** Lo que se compara antes de guardar: se lee entero o no se dice nada. */
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { leerVigente } from "./vigente";
+import { leerEnvioAnterior, leerVigente } from "./vigente";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const VPO = "22222222-2222-4222-8222-222222222222";
@@ -144,5 +144,37 @@ describe("leerVigente", () => {
         ).rejects.toThrow();
       },
     );
+  });
+});
+
+describe("leerEnvioAnterior: ¿se guardó lo que quedó sin respuesta?", () => {
+  /** `mia`: la fila con esa clave. `ultima`: la última que no está anulada. */
+  const con = (mia: string | null, ultima: string | null, error: unknown = null) => {
+    const from = () => {
+      let porClave = false;
+      const q: Record<string, unknown> = {};
+      for (const m of ["select", "is", "order", "limit"]) q[m] = () => q;
+      q.eq = (columna: string) => {
+        porClave ||= columna === "clave_idempotencia";
+        return q;
+      };
+      q.maybeSingle = () => q;
+      q.then = (ok: (x: Respuesta) => unknown) => {
+        const fila = (id: string | null) => (id ? { id } : null);
+        const data = porClave ? fila(mia) : [fila(ultima)].filter(Boolean);
+        return Promise.resolve({ data, error }).then(ok);
+      };
+      return q;
+    };
+    return leerEnvioAnterior({ from } as unknown as ClienteSupabase, ID, VPO);
+  };
+  it("sigue como quedó, después alguien actualizó otra vez (o se deshizo), o no llegó", async () => {
+    expect(await con("a", "a")).toBe("vigente");
+    expect(await con("a", "b")).toBe("cambio");
+    expect(await con("a", null)).toBe("cambio");
+    expect(await con(null, "b")).toBeNull();
+  });
+  it("si no se pudo leer, lanza: no se supone nada", async () => {
+    await expect(con("a", "a", { code: "57014", message: "x" })).rejects.toThrow();
   });
 });

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Boton, Hoja } from "@/componentes/ui";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { fechaLarga } from "@/lib/dominio/quirofano/dia";
 import type { LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccion } from "@/lib/navegacion/acciones";
@@ -36,7 +36,7 @@ export function HojaJunta({
 }: {
   abierta: boolean;
   lectura: LecturaMesa;
-  zona: string | null;
+  zona: string;
   alCerrar: () => void;
   alIniciada: () => void;
 }) {
@@ -48,7 +48,7 @@ export function HojaJunta({
   const [error, setError] = useState<string | null>(null);
   const c = lectura.ciclo;
   const moderador = lectura.rol === "moderador";
-  const cuando = c ? paredEnZona(new Date(c.juntaEn), zona) : null;
+  const cuando = c ? paredEn(new Date(c.juntaEn), zona) : null;
   const dia = cuando ? fechaLarga(cuando.slice(0, 10)) : "";
   const titulo =
     lectura.fase === "cerrada"

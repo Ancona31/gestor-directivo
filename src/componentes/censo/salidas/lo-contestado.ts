@@ -66,7 +66,7 @@ export function useLoContestado(
     let vigente = true;
     const m = memoriaDeLoContestado(
       async () => {
-        const v = await leerAhora({ estanciaId, valoracion: null, protocolo: true });
+        const { v } = await leerAhora({ estanciaId, valoracion: null, protocolo: true });
         return v?.[tipo] ?? null;
       },
       (valor) => vigente && setALaVista({ de: pendienteId, valor }),

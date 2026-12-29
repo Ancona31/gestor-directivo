@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useContext, useState } from "react";
-import { Boton, Icono, Modal } from "@/componentes/ui";
+import { Boton, Icono, Modal, useZona } from "@/componentes/ui";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import { pasoRecuperar, puedeRecuperar } from "@/lib/dominio/quirofano/mi-servicio/prestamos";
 import type { LecturaMiServicio, PrestamoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
@@ -33,7 +33,7 @@ export function FichaPrestado({ prestamo: p, lectura: lecturaProp, alCerrar }: P
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cerrar = () => (alCerrar ? alCerrar() : ms?.abrir(null));
-  const zona = lectura?.zona;
+  const zona = useZona();
   const pasado = !!lectura && p.fecha < lectura.hoy;
   const motivo = pasado ? "Día pasado" : puedeRecuperar(p, lectura?.faseJunta ?? "sin_ciclo");
   const titulo = p.turnoCompleto ? "Turno prestado" : "Espacio prestado";

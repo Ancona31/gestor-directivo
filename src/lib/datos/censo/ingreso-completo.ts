@@ -37,12 +37,21 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Resultado } from "@/lib/datos/errores";
 import { errorCenso } from "./errores";
 import { sesionDeCaptura } from "./sesion";
+import { leerVigente } from "./vigente";
 import {
   leerCirugiasLigables,
   ligarCirugia,
   type CirugiaLigable,
 } from "@/lib/datos/quirofano/paso-externa";
-import { entradaDeBateria, problemaBateria } from "@/lib/dominio/censo";
+import {
+  entradaDeBateria,
+  loAjenoDelProtocolo,
+  problemaBateria,
+  protocoloVistoValido,
+  type DatoDelProtocolo,
+  type ProtocoloVisto,
+  type YaGuardado,
+} from "@/lib/dominio/censo";
 import {
   LUGARES_ESPERA,
   normalizarConfig,
@@ -480,12 +489,97 @@ export interface ClavesProtocolo {
   vpa: string;
 }
 
-/** `cambio`: no se guardó porque otra persona cambió algo de lo que se veía. */
+/**
+ * `cambio`: no se guardó porque otra persona cambió algo de lo que se veía. `enParte`: el cambio llegó a la mitad y algo de esto
+ * ya había quedado; al repetir con las mismas claves no se duplica.
+ */
 export type RespuestaProtocolo = Resultado<
   { estado: EstadoEstancia },
   CodigoFalla,
-  { cambio?: boolean }
+  { cambio?: boolean; enParte?: boolean }
 >;
+
+const YA_ESTA = "Ya está";
+const EN_PARTE =
+  "Una parte sí se guardó. Lo demás no: algo del paciente cambió. Revísalo y vuelve a tocar.";
+const COMO_SE_DICE: Record<DatoDelProtocolo, string> = {
+  vpo: "la VPO",
+  vpa: "la VPA",
+  labs: "los laboratorios",
+  estudios: "los estudios",
+};
+
+/** Lo que ya dejó este mismo envío, si es la segunda vez que llega. */
+async function leerYaGuardado(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  claves: ClavesProtocolo,
+): Promise<YaGuardado> {
+  const yo = (await sesionDeCaptura(cliente))?.personalId ?? null;
+  const [v, b, p, s] = await Promise.all([
+    cliente
+      .from("valoraciones")
+      .select("id")
+      .eq("estancia_id", estanciaId)
+      .in("clave_idempotencia", [claves.vpo, claves.vpa]),
+    cliente
+      .from("baterias_laboratorio")
+      .select("laboratorios (id)")
+      .eq("estancia_id", estanciaId)
+      .eq("clave_idempotencia", claves.labs),
+    yo
+      ? cliente
+          .from("pendientes")
+          .select("id")
+          .eq("estancia_id", estanciaId)
+          .eq("cerrado_por", yo)
+          .eq("cierre_nota", YA_ESTA)
+      : null,
+    yo
+      ? cliente
+          .from("pendiente_solicitudes")
+          .select("id, pendientes!inner (tipo)")
+          .eq("estancia_id", estanciaId)
+          .eq("registrada_por", yo)
+          .eq("pendientes.tipo", "labs_prequirurgicos")
+          .is("deshecha_en", null)
+          .is("contestada_en", null)
+      : null,
+  ]);
+  const fallo = v.error ?? b.error ?? p?.error ?? s?.error;
+  if (fallo) throw errorCenso(fallo);
+  return {
+    valoraciones: (v.data ?? []).map((x) => x.id),
+    laboratorios: (b.data ?? []).flatMap((x) => x.laboratorios.map((y) => y.id)),
+    pendientes: (p?.data ?? []).map((x) => x.id),
+    labsPedidos: !!s?.data?.length,
+  };
+}
+
+/**
+ * Relee al paciente y no deja seguir si otra persona cambió algo de lo que se vio. `labsYaTomados`: este mismo envío ya lo
+ * había anotado, y repetirlo cerraría su pendiente. Si ya no está en el censo, sigue: la base dice qué pasó.
+ */
+async function exigirLoVisto(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  visto: ProtocoloVisto,
+  claves: ClavesProtocolo,
+): Promise<{ labsYaTomados: boolean }> {
+  const ahora = protocoloVistoValido(await leerVigente(cliente, estanciaId, null, true));
+  if (!ahora || !loAjenoDelProtocolo(visto, ahora).length) return { labsYaTomados: false };
+  const mio = await leerYaGuardado(cliente, estanciaId, claves);
+  const ajeno = loAjenoDelProtocolo(visto, ahora, mio);
+  if (ajeno.length)
+    throw new ErrorCenso(
+      "conflicto_version",
+      `Otra persona cambió ${ajeno.map((d) => COMO_SE_DICE[d]).join(", ")} desde que lo viste. No se guardó nada: revísalo y vuelve a intentarlo.`,
+    );
+  return {
+    labsYaTomados:
+      mio.labsPedidos && visto.labs.pedido === "por_pedir" && ahora.labs.pedido === "pedidos",
+  };
+}
 
 /** Completar protocolo: lo capturado (batería, estudios ya hechos, valoraciones) en su orden. */
 export async function guardarProtocoloCompleto(
@@ -496,20 +590,27 @@ export async function guardarProtocoloCompleto(
     datos: DatosProtocolo;
     claves: ClavesProtocolo;
     /** El pendiente abierto que cierra cada valoración: si otra persona ya lo cerró, la base no la guarda. */
-    pendientes?: { vpo: string | null; vpa: string | null };
-    /** Lo que se veía: con cada parte, la base no guarda si otra persona lo cambió (1463). Una versión anterior no lo manda. */
-    visto?: unknown;
+    pendientes: { vpo: string | null; vpa: string | null };
+    /** Lo que se veía al contestar (`leerVigente` con `protocolo`). Si otra persona ya lo cambió, no se guarda nada. */
+    visto: unknown;
   },
 ): Promise<RespuestaProtocolo> {
-  const { estanciaId, falta, datos, claves } = entrada ?? ({} as typeof entrada);
-  const visto = entrada?.visto;
+  const { estanciaId, falta, datos, claves, pendientes } = entrada ?? ({} as typeof entrada);
+  const visto = protocoloVistoValido(entrada?.visto);
   if (
     !UUID.test(String(estanciaId)) ||
     !claves ||
+    !visto ||
+    pendientes?.vpo === undefined ||
+    pendientes.vpa === undefined ||
     ![claves.labs, claves.vpo, claves.vpa].every((x) => UUID.test(String(x)))
   )
     return { ok: false, codigo: "dato", error: "El envío llegó incompleto. Intenta de nuevo." };
+  let revisado = false;
+  let guardados = 0;
   try {
+    const { labsYaTomados } = await exigirLoVisto(cliente, estanciaId, visto, claves);
+    revisado = true;
     if (datos.labsModo === "capt" && datos.bateria) {
       // La batería con la fecha que eligió quien captura (0145), en una sola operación.
       const [{ data: est }, zona] = await Promise.all([
@@ -537,9 +638,13 @@ export async function guardarProtocoloCompleto(
         null,
         visto,
       );
-    } else if (datos.labsModo === "tomados") {
+      guardados++;
+    } else if (datos.labsModo === "tomados" && !labsYaTomados) {
       const id = await pendienteAbierto(cliente, estanciaId, "labs_prequirurgicos");
-      if (id) await decidirPendiente(cliente, id, "hecho", "Se tomaron; falta el resultado", visto);
+      if (id) {
+        await decidirPendiente(cliente, id, "hecho", "Se tomaron; falta el resultado", visto);
+        guardados++;
+      }
     }
     for (const [hecho, tipo] of [
       [datos.ecg, "ecg"],
@@ -548,23 +653,26 @@ export async function guardarProtocoloCompleto(
     ] as const) {
       if (hecho !== true) continue;
       const id = await pendienteAbierto(cliente, estanciaId, tipo);
-      if (id) await decidirPendiente(cliente, id, "hecho", "Ya está", visto);
+      if (!id) continue;
+      await decidirPendiente(cliente, id, "hecho", YA_ESTA, visto);
+      guardados++;
     }
     for (const tipo of ["vpo", "vpa"] as const) {
       const v = datos[tipo];
-      if (v && v !== "pedir")
-        await capturarValoracion(cliente, estanciaId, {
-          tipo,
-          resultado: v as ResultadoValoracion,
-          // «Apto» no lleva texto; «con recomendaciones» lo exige (la base lo valida, 0450).
-          nota:
-            v === "apto"
-              ? undefined
-              : (tipo === "vpo" ? datos.vpoNota : datos.vpaNota)?.trim() || undefined,
-          clave: tipo === "vpo" ? claves.vpo : claves.vpa,
-          pendiente: entrada.pendientes?.[tipo] ?? undefined,
-          visto,
-        });
+      if (!v || v === "pedir") continue;
+      await capturarValoracion(cliente, estanciaId, {
+        tipo,
+        resultado: v as ResultadoValoracion,
+        // «Apto» no lleva texto; «con recomendaciones» lo exige (la base lo valida, 0450).
+        nota:
+          v === "apto"
+            ? undefined
+            : (tipo === "vpo" ? datos.vpoNota : datos.vpaNota)?.trim() || undefined,
+        clave: tipo === "vpo" ? claves.vpo : claves.vpa,
+        pendiente: pendientes[tipo] ?? undefined,
+        visto,
+      });
+      guardados++;
     }
     const { data: e } = await cliente
       .from("estancias")
@@ -573,7 +681,14 @@ export async function guardarProtocoloCompleto(
       .maybeSingle();
     return { ok: true, valor: { estado: (e?.estado ?? "recien_ingresado") as EstadoEstancia } };
   } catch (e) {
-    return { ok: false, ...falla(e), cambio: e instanceof ErrorCenso && cambioLoVisto(e.choque) };
+    // La base compara otra vez, ya con el paciente apartado: lo que cambió después de releerlo.
+    const choco = e instanceof ErrorCenso && cambioLoVisto(e.choque);
+    const cambio =
+      choco || (!revisado && e instanceof ErrorCenso && e.codigo === "conflicto_version");
+    const f = falla(e);
+    return choco && guardados
+      ? { ok: false, ...f, error: EN_PARTE, cambio, enParte: true }
+      : { ok: false, ...f, cambio };
   }
 }
 

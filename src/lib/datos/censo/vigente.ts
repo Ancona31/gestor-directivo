@@ -5,6 +5,7 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
   DecisionTomada,
+  EnvioAnterior,
   EstudioAbierto,
   LaboratoriosVistos,
   Vigente,
@@ -149,4 +150,23 @@ export async function leerVigente(
       })) ?? null,
     ...q,
   };
+}
+
+/** ¿Se guardó esa actualización diaria, y es la última? Para no decirle a alguien que lo suyo lo cambió otra persona. */
+export async function leerEnvioAnterior(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  clave: string,
+): Promise<EnvioAnterior> {
+  if (!UUID.test(estanciaId) || !UUID.test(clave)) return null;
+  const de = () =>
+    cliente.from("pendiente_actualizaciones").select("id").eq("estancia_id", estanciaId);
+  const [mia, ultima] = await Promise.all([
+    de().eq("clave_idempotencia", clave).maybeSingle(),
+    de().is("anulada_en", null).order("secuencia", { ascending: false }).limit(1),
+  ]);
+  const fallo = mia.error ?? ultima.error;
+  if (fallo) throw errorCenso(fallo);
+  if (!mia.data) return null;
+  return ultima.data?.[0]?.id === mia.data.id ? "vigente" : "cambio";
 }

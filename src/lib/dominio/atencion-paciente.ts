@@ -3,6 +3,8 @@
  * contacto y todo lo que puede leer. Puro. La base vuelve a comprobar cada dato (1439).
  */
 import {
+  cuandoFue,
+  horaCorta,
   leerFaltas,
   horarioCorto,
   leerTurnosDeHoy,
@@ -139,6 +141,11 @@ export interface InicioDelPaciente {
     /** Hoy ya dijo que la quiere. */
     pidio: boolean;
   } | null;
+  /** Su paciente en piso; null, no aparece. */
+  piso: {
+    /** Lo de su cirugía; null, no espera ninguna. `actualizado`: «hoy, 7:40». */
+    va: { actualizado: string; ya: Falta[]; faltan: Falta[]; fecha: string | null } | null;
+  } | null;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
   horario: string | null;
 }
@@ -162,7 +169,7 @@ export type PeticionDelPaciente = { token: string; sesion: string | null } & (
   | { que: "contacto"; telefono: string; correo: string }
   | { que: "escribir"; texto: string; conTurno: boolean }
   | { que: "comprobante"; tipo: TipoDeComprobante; datos: DatosDelComprobante }
-  | { que: "turno"; opcion: Opcion | "queja" }
+  | { que: "turno"; opcion: Opcion | "queja" | "piso" }
   | { que: "queja"; medico: string; texto: string }
   | { que: "cambio"; texto: string }
   /** Abrió «Mi fecha de cirugía». */
@@ -213,7 +220,7 @@ export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
         },
       };
     case "turno":
-      return esOpcion(o.opcion) || o.opcion === "queja"
+      return esOpcion(o.opcion) || o.opcion === "queja" || o.opcion === "piso"
         ? { ...base, que: "turno", opcion: o.opcion }
         : null;
     case "queja":
@@ -254,6 +261,7 @@ export function leerInicio(
   const r = objeto(o.respuesta);
   const [turno] = lista([o.turno].filter(Boolean));
   const [cirugia] = lista([o.cirugia].filter(Boolean));
+  const [piso] = lista([o.piso].filter(Boolean));
   // Lo decide la base, y no se dice por qué.
   const general = o.general === true;
   const sinTurno = general && o.con_turno !== true;
@@ -279,6 +287,18 @@ export function leerInicio(
           fecha: siHay(cirugia.fecha),
           faltan: leerFaltas(cirugia.faltan),
           pidio: cirugia.pidio === true,
+        }
+      : null,
+    piso: piso
+      ? {
+          va: siHay(piso.estado)
+            ? {
+                actualizado: `${cuandoFue(String(piso.actualizado).slice(0, 10), t.hoy)}, ${horaCorta(String(piso.actualizado).slice(11))}`,
+                ya: leerFaltas(piso.ya),
+                faltan: leerFaltas(piso.faltan),
+                fecha: siHay(piso.fecha),
+              }
+            : null,
         }
       : null,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
