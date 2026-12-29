@@ -544,7 +544,7 @@ export function MiServicioTelefono({
               festivoOk: op.festivoOk,
               ...v,
             };
-            return cola.suspendidas.some((x) => x.ref.id === op.ref.id)
+            return op.suspendida || cola.suspendidas.some((x) => x.ref.id === op.ref.id)
               ? reprogramarMsAccion({ cirugiaId: op.ref.id, ...d }).catch(sinRespuesta)
               : programarMsAccion({
                   ref: op.ref,
@@ -921,7 +921,7 @@ export function MiServicioTelefono({
   function desprogramar(c: CirugiaMs) {
     setPregunta({
       titulo: "¿Desprogramar?",
-      mensaje: "La cirugía vuelve a «Por programar».",
+      mensaje: "La cirugía se queda sin fecha.",
       etiqueta: "Desprogramar",
       destructiva: true,
       hacer: () => quitarFecha(c),
@@ -971,7 +971,9 @@ export function MiServicioTelefono({
               r,
             )
           : null,
-        "Volvió a «Por programar»",
+        (r as { suspendida?: boolean }).suspendida
+          ? "Volvió a «Suspendidas»"
+          : "Volvió a «Por programar»",
         undefined,
         [],
         nombreDe(c.paciente),
