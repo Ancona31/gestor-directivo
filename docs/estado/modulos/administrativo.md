@@ -57,7 +57,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
 RELEVO 29-dic-2026 (quincuagésima parte, 22:45 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
-- **129, maqueta enviada al PM; se espera el sí de Ángel:** https://claude.ai/artifact/K9Rrw3iSqgwf6ChERzQ5TW. Prototipo solo en local (`wt-129`, `d02bdd100`, 1471 y 1472 provisionales). Tras el sí faltan: 2 pruebas unitarias de `atencion-paciente.test.ts`, prueba SQL con dos hospitales, `bd.ts`, especificación, navegador y las revisiones de Acceso y Quirófano.
+- **129, aprobado por Ángel y construido:** `claude/calendario-duracion` (`d28fe4524`, 1471 y 1472 provisionales, sin PR). En revisión: Acceso (lo público) y Quirófano (calendario y ojito). Con los dos sí: abrir el PR y pedir número al PM. Queda para cuando Quirófano agregue los teléfonos (128): sin teléfono en la solicitud, no sale el aviso.
 - **QR del comprobante:** `direccionParaElPaciente` en `claude/direccion-del-paciente` (`5f7f97f99`, 1480 provisional, sin PR; la 1473 es de Quirófano). Entregada a Quirófano; la pasó Acceso.
 - **125: es la 1479**, después de la 1477 (Quirófano) y la 1478 (Acceso). Lo pasó Base. Listo solo en local (`wt-125`, `b877d8b4f`); al entrar, volver a sacar el renglón 19 de `separacion_por_grupo.sql`.
 - **393 (1467) y luego 398 (1468):** esperan turno del PM.
