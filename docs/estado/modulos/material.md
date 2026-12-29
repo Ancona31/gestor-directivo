@@ -648,3 +648,10 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **392 (`e42bca461`): en verde y avisado al PM.** Si el 389 entra antes, «llave» pasa a 77.
 - **388 (`2b7d60ba2`):** leído sin fallas; corre el navegador en `r388` (suyas y mías). Comparte 5 archivos con el 401: el segundo que entre necesita otra mirada.
 - **403:** se prueba `material-guardados` con la Sala 2.
+
+### 29-dic, 21:43 UTC · orden del PM
+Primero lo en curso (403, 388 y revisiones). Después:
+- **Pedido 2026-12-29-130: clave personalizada en el catálogo.** Ángel: «En material a nivel del catalogo, no hay manera de agregar una clave nueva o un material fuera de contrato, propongo que en catalogo de claves se puede añadir, clave personalizada, donde se agrege la clave especial y la descripcion del componente».
+  - Decidido: solo la agrega la jefatura (jefe o suplente); queda marcada como propia del servicio; los demás ya la pueden pedir. Cambia la regla de que solo se pide lo del catálogo nacional: ponerlo en la especificación.
+  - No puede haber dos claves para la misma pieza: proponer cómo avisar si se parece a una que ya existe. Los contratos no se tocan.
+  - **Primero maqueta, con el sí de Ángel antes de construir.** Compatible con MCP. Revisa Quirófano.
