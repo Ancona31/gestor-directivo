@@ -636,3 +636,9 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **PR 403** abierto (`material-prueba-al-volver`, `e36a1dfda`), revisión pedida a Rendimiento. Local en verde. Con su «pasa» y CI verde, avisar al PM. Montaje apagado.
 - **392:** SQL de material, tipos y lint en verde; faltan las unitarias y subir la unión.
 - **1459 / 401 (`2b812390f`):** migración y código leídos, sin fallas; SQL (1459 .sql y .sh, 999, 1486–1488, 215, 340, 460, 467, 556, 670, concurrencia_clinico) en verde. Corren unitarias y navegador (base `nav401`); luego contestar a Piso y al PM.
+
+### 29-dic, 21:27 UTC
+- **124 (1475, `09eb29eb4`) y PR 405 (hora del hospital, `3c3f62124`): contestado «pasa»**, MCP sí. `r400` y `r400sql` borrados.
+- **392:** unión subida, `e42bca461`; local todo en verde (5172 unitarias). Falta el CI; lo une el PM. Luego borrar `sep` y `sepsql`.
+- **PR 403:** Rendimiento dio «pasa» a `e36a1dfda`. El PM pidió agregarle `material-guardados.spec.ts` (chocaba con la «operada» del lunes en la Sala 1): se pasa a la Sala 2, misma forma que Quirófano. Probándose; al subir, otra revisión de Rendimiento. Yo reviso el PR corto de Quirófano sobre `quirofano-material`.
+- **401:** solo falta el navegador (base `nav401`).
