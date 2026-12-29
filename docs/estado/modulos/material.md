@@ -642,3 +642,9 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **392:** unión subida, `e42bca461`; local todo en verde (5172 unitarias). Falta el CI; lo une el PM. Luego borrar `sep` y `sepsql`.
 - **PR 403:** Rendimiento dio «pasa» a `e36a1dfda`. El PM pidió agregarle `material-guardados.spec.ts` (chocaba con la «operada» del lunes en la Sala 1): se pasa a la Sala 2, misma forma que Quirófano. Probándose; al subir, otra revisión de Rendimiento. Yo reviso el PR corto de Quirófano sobre `quirofano-material`.
 - **401:** solo falta el navegador (base `nav401`).
+
+### 29-dic, 21:37 UTC
+- **1459 / PR 401 (`d591c44f7`): contestado «pasa»**, MCP sí. Vale para otro sha si solo cambia `separacion_por_grupo.sql`.
+- **392 (`e42bca461`): en verde y avisado al PM.** Si el 389 entra antes, «llave» pasa a 77.
+- **388 (`2b7d60ba2`):** leído sin fallas; corre el navegador en `r388` (suyas y mías). Comparte 5 archivos con el 401: el segundo que entre necesita otra mirada.
+- **403:** se prueba `material-guardados` con la Sala 2.
