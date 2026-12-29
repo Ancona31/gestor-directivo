@@ -47,7 +47,7 @@ export function useSeAsienta<L>(
   mio: (id: string) => boolean,
   /** Lo leído: si con lo nuevo un renglón cambió de lugar, el toque que ya venía no es para él. */
   datos: L,
-  /** Lo leído de cada pendiente (`p:id`) y lo demás aparte. */
+  /** Lo leído de cada pendiente (`p:id`, y `f:id` sus fotos) y lo demás aparte. */
   partes: (datos: L) => Partes,
 ): {
   enSuLugar: ReadonlySet<string>;
@@ -208,10 +208,16 @@ export function useSeAsienta<L>(
   // Que la base confirme lo que se completó aquí (el renglón crece con quién y a qué hora) no es ajeno, una vez. Lo
   // que un «Deshacer» regresa a la lista sí recorre a los demás.
   const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li", ([previos]) => {
-    const hechos = esperados.ver().lista.filter((e) => e.acto === "hecho");
-    const r = juzgar(partes(previos as L), partes(datos), hechos, cuenta.current);
+    const mios = esperados.ver().lista.filter((e) => e.acto === "hecho" || e.acto === "foto");
+    const r = juzgar(partes(previos as L), partes(datos), mios, cuenta.current);
     cuenta.current = r.cuenta;
-    return r.propio && !r.ajeno;
+    const fotos = r.llegaron.flatMap((e) => (e.acto === "foto" ? [e.id] : []));
+    const hechos = r.llegaron.flatMap((e) => (e.acto === "hecho" ? [e.id] : []));
+    return {
+      // La foto que lo deja hecho es parte de lo mismo; la de uno abierto recorre a los de abajo.
+      soloConfirma: r.propio && !r.ajeno && fotos.every((id) => hechos.includes(id)),
+      conMiFoto: new Set(r.ajeno ? [] : fotos),
+    };
   });
   const onClickCapture = useCallback(
     (e: MouseEvent) => {

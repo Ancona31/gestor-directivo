@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import {
   COMPUTADORA,
@@ -9,6 +10,7 @@ import {
   sinAviso,
   type Escenario,
 } from "./apoyo/otro-paciente";
+import { usarRecorte } from "./apoyo/recorte";
 import { esRelectura, seguirPeticiones } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
@@ -586,3 +588,103 @@ for (const [aparato, viewport] of [
         await expect(ficha.first()).toHaveAttribute("data-tarjeta-paciente", e.pacientes[1].id);
         await page.context().close();
       });
+
+/** «Foto» en su tarjeta abierta. */
+async function agregarFoto(page: Page, id: string) {
+  const elegir = page.waitForEvent("filechooser");
+  await page.locator(`[data-vigente="${id}"] [data-panel-pendiente] [data-foto]`).click();
+  await (await elegir).setFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: await foto() });
+  await usarRecorte(page);
+}
+const foto = () =>
+  sharp({ create: { width: 320, height: 240, channels: 3, background: "#7799bb" } })
+    .jpeg()
+    .toBuffer();
+const fotosDe = (id: string) =>
+  psql(`select count(*) from public.adjuntos where pendiente_id = '${id}'`);
+
+// Su tarjeta abierta crece con una foto. La de otra persona frena el toque que iba al de abajo; la propia, no.
+for (const [aparato, viewport, quien, ms] of [
+  ["computadora", COMPUTADORA],
+  ["iPad", IPAD],
+  ["teléfono", TELEFONO],
+].flatMap(([aparato, viewport]) =>
+  (
+    [
+      ["otra persona", 0],
+      ["otra persona", 160],
+      ["otra persona", 320],
+      ["otra persona", 480],
+      ["quien mira", 160],
+    ] as const
+  ).map(([quien, ms]) => [aparato as string, viewport as typeof COMPUTADORA, quien, ms] as const),
+))
+  test(`Pendientes por tipo en ${aparato}: ${quien} le agrega una foto al abierto; el toque a los ${ms} ms ${quien === "quien mira" ? "sí" : "no"} cuenta en él`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar");
+    const porTipo = async (v: typeof COMPUTADORA) => {
+      const page = await aPendientes(browser, e, v);
+      await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+      await page.waitForTimeout(800);
+      return page;
+    };
+    const page = await porTipo(viewport);
+    const visibles = page.locator("[data-vigente]:visible").filter({
+      has: page.locator("[data-circulo]:visible"),
+    });
+    const id = (await visibles.first().getAttribute("data-vigente"))!;
+    const abre = (p: Page) =>
+      p.locator(`[data-vigente="${id}"]:visible [data-abrir-pendiente]`).click();
+    const dos = await porTipo(COMPUTADORA);
+    await abre(dos);
+    await abre(page);
+    await page.waitForTimeout(3_500);
+    await visibles.first().evaluate((uno, ms) => {
+      const w = window as unknown as { __cayo?: string };
+      const filas = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
+        (r) => r.offsetParent && r.querySelector("[data-circulo]"),
+      );
+      const alto = uno.getBoundingClientRect().height;
+      // El texto del segundo: ahí quedan los botones del que creció.
+      const c = filas[1].querySelector("[data-abrir-pendiente]")!.getBoundingClientRect();
+      const [clientX, clientY] = [c.x + 60, c.y + c.height / 2];
+      const mirar = () => {
+        if (uno.getBoundingClientRect().height < alto + 40)
+          return void requestAnimationFrame(mirar);
+        setTimeout(() => {
+          const t = document.elementFromPoint(clientX, clientY)!;
+          w.__cayo = uno.contains(t)
+            ? `el que creció: ${t.closest("button")?.textContent?.trim() ?? "nada"}`
+            : "otro";
+          t.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+          );
+        }, ms);
+      };
+      requestAnimationFrame(mirar);
+    }, ms);
+    await agregarFoto(quien === "quien mira" ? page : dos, id);
+    const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: string }).__cayo);
+    await expect.poll(cayo, EN_VIVO).toMatch(/^el que creció: (Completar|.*galería)/);
+    expect(fotosDe(id)).toBe("1");
+    if (quien === "quien mira") {
+      await expect
+        .poll(
+          async () => estadoDe(id) === "resuelto" || (await page.getByRole("dialog").count()) > 0,
+        )
+        .toBe(true);
+      for (const p of [page, dos]) await p.context().close();
+      return;
+    }
+    await page.waitForTimeout(1_200);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(e.pacientes.map((_, n) => e.estado(n))).toEqual(Array(3).fill("abierto"));
+    // Pasado el momento, a propósito sí la abre.
+    await page
+      .locator(`[data-vigente="${id}"]:visible [data-panel-pendiente] button`)
+      .filter({ hasText: "galería" })
+      .click();
+    await expect(page.getByRole("dialog").first()).toBeVisible();
+    for (const p of [page, dos]) await p.context().close();
+  });

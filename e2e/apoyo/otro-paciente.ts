@@ -112,16 +112,19 @@ export async function escenario(
       p_pendientes: pacientes.map((p) => p.pendiente),
       p_tanda: randomUUID(),
     });
+  /** El otro aparato de quien mira, con el enlace con que entró a la pantalla: `d` se cierra al entrar. */
+  const otroAparato = async () =>
+    dispositivoDe(j.servicioId, j.residente, await enlaces.get(resultado));
   /** Quien mira, desde su otro aparato, lo deja para más tarde. */
-  const masTarde = (n: number) =>
-    pedir(d, "fn_modo_aplazar", {
+  const masTarde = async (n: number) =>
+    pedir(await otroAparato(), "fn_modo_aplazar", {
       p_pendientes: [pacientes[n].pendiente],
       p_clase: "mas_tarde",
       p_clave: randomUUID(),
     });
   /** Quien mira, desde su otro aparato, dice que su prioritario no se pudo. */
-  const noSePudo = (n: number) =>
-    pedir(d, "fn_prioridad_no_se_pudo", {
+  const noSePudo = async (n: number) =>
+    pedir(await otroAparato(), "fn_prioridad_no_se_pudo", {
       p_prioridad: psql(
         `select id from public.pendiente_prioridades
           where pendiente_id = '${pacientes[n].pendiente}' and retirada_en is null`,
@@ -144,7 +147,7 @@ export async function escenario(
   const agregados = (n: number) =>
     psql(`select coalesce(string_agg(descripcion, ','), '') from public.pendientes
            where estancia_id = '${pacientes[n].id}' and estado = 'abierto' and id <> '${pacientes[n].pendiente}'`);
-  return {
+  const resultado = {
     j,
     pacientes,
     egresar,
@@ -160,6 +163,7 @@ export async function escenario(
     huella,
     agregados,
   };
+  return resultado;
 }
 export type Escenario = Awaited<ReturnType<typeof escenario>>;
 
@@ -176,7 +180,7 @@ export async function contexto(browser: Browser, viewport: { width: number; heig
   return page;
 }
 /** Uno nuevo cerraría la sesión del aparato que ya entró con el anterior. */
-const enlaces = new WeakMap<Escenario, Promise<string>>();
+const enlaces = new WeakMap<object, Promise<string>>();
 export async function comoResidente(browser: Browser, e: Escenario, viewport = COMPUTADORA) {
   const page = await contexto(browser, viewport);
   const enlace = enlaces.get(e) ?? crearEnlacePersona(e.j.servicioId, e.j.residente);

@@ -117,9 +117,10 @@ function detalleDelCenso(p: PacienteDelCenso): string {
 const partesDe = (l: PropsPendientesDeHoy["lectura"]) =>
   Object.fromEntries([
     ["", JSON.stringify(l?.pacientes)],
-    ...(l?.pedidos ?? []).map(
-      (p) => [`p:${p.id}`, `${p.estado === "abierto" ? "" : CERRADO}${JSON.stringify(p)}`] as const,
-    ),
+    ...(l?.pedidos ?? []).flatMap(({ fotos, ...p }) => [
+      [`p:${p.id}`, `${p.estado === "abierto" ? "" : CERRADO}${JSON.stringify(p)}`] as const,
+      [`f:${p.id}`, `${fotos ?? 0}`] as const,
+    ]),
   ]);
 
 function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDeHoy) {

@@ -112,6 +112,15 @@ describe("cada acto propio justifica un cambio", () => {
     expect(leer(pedido, llevo, impresa, { ...base, "s:1": "12:00" })).toEqual(["mío", "!"]);
     expect(leer(pedido, base, { ...base, "s:2": "11:00" })).toEqual(["!"]);
   });
+  it("la foto propia es una; la de otra persona en el mismo pendiente, no", () => {
+    const foto = con({ acto: "foto", id: "1" });
+    const con1 = (f: string) => ({ ...base, "f:1": f, "f:2": "0" });
+    expect(leer(foto, con1("0"), con1("1"), con1("2"))).toEqual(["mío", "!"]);
+    expect(leer([], con1("0"), con1("1"))).toEqual(["!"]);
+    expect(leer(foto, con1("0"), con1("2"))).toEqual(["!"]);
+    expect(leer(foto, con1("0"), { ...con1("0"), "f:2": "1" })).toEqual(["!"]);
+    expect(leer(foto, con1("0"), { ...con1("1"), "p:2": "305 Dos" })).toEqual(["mío!"]);
+  });
   it("«Deshacer»: regresa con otro id y lo mismo que tenía; otro igual después, ajeno", () => {
     const actos = con({ acto: "hecho", id: "1" }, { acto: "vuelve", id: "1" });
     const llevo = { ...base, "t:1": "yo" };

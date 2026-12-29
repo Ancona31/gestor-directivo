@@ -516,6 +516,8 @@ export function ProveedorPiso({
     lugar.current = el;
   }, []);
   const foto = useRef<ControlFotoPendiente>(null);
+  /** La que se está guardando. */
+  const miFoto = useRef<ReturnType<Esperados["esperar"]> | null>(null);
   const [versionFotos, setVersionFotos] = useState(0);
   // «Agregar evidencia» (p9): cámara, galería y, en lo hecho, la nota. Se conserva el último
   // pedido al cerrarse para que la hoja se vaya con su contenido.
@@ -1870,6 +1872,7 @@ export function ProveedorPiso({
           const mensaje = [nombre, resumen, estudio?.paciente].filter(Boolean).join(" · ");
           // Hecho desde ya: el censo y las fotos se releen por separado y, entre una y otra, se ofrecía contestarlo.
           ocultar(pendienteId);
+          esperados.esperar({ acto: "foto", id: pendienteId });
           mostrar({
             titulo: nombre
               ? cerro
@@ -1889,10 +1892,15 @@ export function ProveedorPiso({
       />
       <FotoDePendiente
         ref={foto}
-        alGuardando={() =>
-          mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" })
-        }
+        alGuardando={(o) => {
+          // Desde ya: lo leído puede traerla antes de que conteste el guardado.
+          miFoto.current = esperados.esperar({ acto: "foto", id: o.pendienteId });
+          mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" });
+        }}
         alGuardar={(o, archivoId) => {
+          miFoto.current ??= esperados.esperar({ acto: "foto", id: o.pendienteId });
+          miFoto.current.guardado();
+          miFoto.current = null;
           if (o.completar) cerrarConSuFoto(o, archivoId);
           else {
             const mensaje = [o.nombre ?? o.texto ?? tituloFotoPendiente(o.tipo), o.paciente]

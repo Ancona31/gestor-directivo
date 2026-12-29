@@ -6,7 +6,8 @@
  * otro paciente, no. Puro.
  *
  * Lo leído va por partes, `clase:id`: `p` qué es y dónde está · `t` quién lo lleva · `a` cuándo se dejó para más
- * tarde · `j` lo que pide el jefe (`parteDelJefe`) · `s` su solicitud. Quien mira sale como `YO`.
+ * tarde · `j` lo que pide el jefe (`parteDelJefe`) · `s` su solicitud · `f` cuántas fotos tiene. Quien mira sale
+ * como `YO`.
  */
 export type Partes = Readonly<Record<string, string>>;
 
@@ -15,7 +16,7 @@ export const YO = "yo";
 export const CERRADO = "cerrado ";
 
 export type Acto =
-  | { acto: "hecho" | "pedido" | "vuelve" | "voy_yo" | "no_se_pudo"; id: string }
+  | { acto: "hecho" | "pedido" | "vuelve" | "voy_yo" | "no_se_pudo" | "foto"; id: string }
   | { acto: "mas_tarde"; ids: readonly string[] }
   /** `llevaba`: lo que se suelta al empezar otra cosa. */
   | { acto: "empezar"; ids: readonly string[]; llevaba: readonly string[] };
@@ -103,6 +104,8 @@ function produce(e: Acto, c: Cambio, antes: Partes, ahora: Partes, idas: Partes)
         c.ahora === (antes[`${clase}:${e.id}`] ?? idas[`${clase}:${e.id}`])
       );
     }
+    case "foto":
+      return id === e.id && clase === "f" && Number(c.ahora) === Number(c.antes) + 1;
     case "voy_yo":
       return id === e.id && loToma(c);
     case "no_se_pudo":
@@ -127,7 +130,7 @@ export function juzgar(
   ahora: Partes,
   esperados: readonly Esperado[],
   { gastados, idas }: Cuenta,
-): { ajeno: boolean; propio: boolean; cuenta: Cuenta } {
+): { ajeno: boolean; propio: boolean; llegaron: readonly Esperado[]; cuenta: Cuenta } {
   const vivos = esperados.filter((e) => !gastados.has(e.n));
   const llegaron = new Set(gastados);
   const nuevas: Record<string, string> = { ...idas };
@@ -149,6 +152,7 @@ export function juzgar(
   return {
     ajeno,
     propio: llegaron.size > gastados.size,
+    llegaron: vivos.filter((e) => llegaron.has(e.n)),
     cuenta: { gastados: llegaron, idas: nuevas },
   };
 }

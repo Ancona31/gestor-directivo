@@ -52,18 +52,26 @@ const dentro = ([x, y, ancho, alto]: Caja, [px, py]: readonly [number, number], 
 /** Con el teclado el clic no trae punto. */
 const sinPunto = (e: MouseEvent) => !e.detail && !e.clientX && !e.clientY;
 
+/** De quién es lo que cambió entre dos lecturas (`pendientera/esperados.ts`). */
+export interface DeQuien {
+  /** Solo confirma lo que se completó aquí: nada frena. */
+  soloConfirma: boolean;
+  /** Los pendientes a los que quien mira les agregó una foto aquí, si no cambió nada más. */
+  conMiFoto: ReadonlySet<string>;
+}
+
 /**
  * Con datos nuevos, por un momento no recibe toques el renglón que cambió de lugar (o acaba de aparecer), ni la
  * parte de otro que creció donde antes había uno distinto; lo que ya era suyo, sí. Lo que mueve la propia persona
  * (abrir una tarjeta, plegar, filtrar) no trae datos nuevos y no espera; tampoco el pendiente que regresa con su
  * «Deshacer», ni el que quedó donde no había ningún renglón: ahí no venía un toque para otro. `datos`: lo que se
- * leyó; cuenta cuando cambia, salvo que `esPropio` diga que solo confirma lo que se hizo aquí.
+ * leyó; cuenta cuando cambia, salvo que `deQuien` diga que solo confirma lo que se hizo aquí.
  */
 export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
   datos: readonly unknown[],
   renglon: string,
-  esPropio?: (antes: readonly unknown[]) => boolean,
+  deQuien?: (antes: readonly unknown[]) => DeQuien,
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
@@ -96,7 +104,8 @@ export function useRecienMovidos(
     for (const r of donde.keys()) if (!previo?.donde.has(r)) crece.current?.observe(r);
     antes.current = { datos, donde };
     if (!previo || previo.datos.every((d, i) => Object.is(d, datos[i]))) return;
-    if (esPropio?.(previo.datos)) return;
+    const mio = deQuien?.(previo.datos);
+    if (mio?.soloConfirma) return;
     const habia = previo.donde;
     const igual = (n: Element, desde: number, hasta: number) => {
       const [es, era] = [donde.get(n)!.slice(desde, hasta), habia.get(n)?.slice(desde, hasta)];
@@ -104,9 +113,14 @@ export function useRecienMovidos(
     };
     const renglones = [...donde.keys()];
     if (renglones.every((n) => igual(n, 0, 2) && igual(n, 2, 4))) return;
-    // Lo que creció por dentro el que la persona tiene abierto (su foto) no tapó nada que ella no viera.
+    // El que la persona tiene abierto y creció por dentro con la foto que ella tomó; con la de otra persona, frena.
     const t = tocado.current;
-    const suyo = t && Math.abs(sinDetalle(t.r) - t.cerrado) < CASI_NADA_PX ? t.r : null;
+    const suyo =
+      t &&
+      mio?.conMiFoto.has(t.r.dataset.vigente ?? "") &&
+      Math.abs(sinDetalle(t.r) - t.cerrado) < CASI_NADA_PX
+        ? t.r
+        : null;
     const ahora = performance.now();
     cambios.current = [
       ...cambios.current.filter((c) => ahora < c.hasta),

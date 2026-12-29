@@ -548,12 +548,12 @@ export function clienteAnonimo() {
  * Sin nombre, es el dispositivo del médico de base de la prueba. Devuelve el cliente con esa
  * sesión (clave pública + token del usuario: la RLS y Storage la tratan como al celular).
  */
-export async function dispositivoDe(servicioId: string, nombre?: string) {
+export async function dispositivoDe(servicioId: string, nombre?: string, enlace?: string) {
   const cliente = clienteAnonimo();
   const { data, error } = await cliente.auth.signInAnonymously();
   if (error || !data.user) throw new Error(`signInAnonymously: ${error?.message ?? "sin usuario"}`);
   const persona = nombre ?? (await medicoDe(servicioId));
-  const token = await enlaceSinRevocar(servicioId, persona);
+  const token = enlace ?? (await enlaceSinRevocar(servicioId, persona));
   sinError(
     await base()
       .schema("app")

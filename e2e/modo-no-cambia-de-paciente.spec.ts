@@ -1228,10 +1228,14 @@ for (const [que, cambia] of [
         await expect(zona.locator("[data-hacer]")).toBeEnabled(EN_VIVO);
         if (lista === LA_HOJA) await page.locator("[data-ver-todos]:visible").first().click();
         await page.waitForTimeout(3_500);
+        // El que el dedo buscaba puede quedar otra vez bajo él; los demás, nunca.
+        const iba = page.locator(`${lista} li[data-tanda]`).nth(i);
+        const suya = Number(/30([1-5])/.exec((await iba.textContent())!)![1]) - 1;
         const toco = await alMoverse(page, lista, i, ms);
         await cambia(e);
         await toco();
-        expect([1, 2, 3, 4].map((n) => e.huella(n))).toEqual(Array(4).fill("abierto|0|0"));
+        const otros = [1, 2, 3, 4].filter((n) => n !== suya);
+        expect(otros.map((n) => e.huella(n))).toEqual(Array(3).fill("abierto|0|0"));
         await page.context().close();
       });
 
@@ -1265,16 +1269,14 @@ for (const ms of [0, 150, 350])
           if (era?.isConnected && document.elementFromPoint(x, y) === era)
             return void requestAnimationFrame(mirar);
           setTimeout(() => {
-            document
-              .elementFromPoint(x, y)
-              ?.dispatchEvent(
-                new MouseEvent("click", {
-                  bubbles: true,
-                  cancelable: true,
-                  clientX: x,
-                  clientY: y,
-                }),
-              );
+            document.elementFromPoint(x, y)?.dispatchEvent(
+              new MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+                clientX: x,
+                clientY: y,
+              }),
+            );
             w.__toco = true;
           }, ms);
         };
