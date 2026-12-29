@@ -4,6 +4,11 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 29-dic-2026 | Entrevista; respuestas a preguntas del PM. **Se corrigen los 12 arreglos del pedido 125.** La lista nueva la empieza **cada sesión al terminar lo que ya tiene**, sin esperar a las demás (cambia, solo para esta lista, la regla del 27-dic) | Todas las sesiones |
+| 29-dic-2026 | Entrevista. Una cirugía recién programada para hoy sí se puede deshacer, solo mientras sale el aviso. Un procedimiento mal elegido lo corrigen quien programó y el jefe, hasta el cierre, con registro | Quirófano |
+| 29-dic-2026 | Entrevista. En Donadores, al completar siempre se pregunta cuántos llegaron y se puede comentar; la ficha dice «1 de 2». Los demás pendientes siguen de un toque, con «Agregar comentario» (precisa «Opción A con círculo») | Piso |
+| 29-dic-2026 | Entrevista. «Mi fecha de cirugía» dice también la hora programada. Los avances diarios del internado esperan a que Ángel pruebe «Mi paciente está en piso» | Administrativo |
+| 29-dic-2026 | Entrevista. Las claves propias del servicio las agrega solo la jefatura y quedan marcadas; los demás las pueden pedir (cambia «solo se puede pedir lo que está en el catálogo») | Material |
 | 29-dic-2026 | Lista nueva de pendientes: «antes de que pases cualquier trabajo, primero sintetízame todo lo que te voy a pasar en una lista y a quién la vas a asignar. Y ya vamos a decidir ahí cuándo lo iniciamos». Confirmó «Lista completa»: 21 puntos, en `TABLERO.md`. Falta decidir cuándo inicia | PM, Piso, Quirófano, Administrativo y Material |
 | 29-dic-2026 | «retoma todo lo pendiente»: las siete sesiones siguen con lo que tenían en curso, tras reiniciarse el límite semanal | Todas las sesiones |
 | 27-dic-2026 | «Aprobar avisos»: en Quirófano, el del día festivo sin confirmar y el de la cirugía que otra persona ya programó, con el nombre del paciente (https://claude.ai/artifact/UR6eXXWudkfgnc3SpGs518) | Base y Quirófano |

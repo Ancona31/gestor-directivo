@@ -24,7 +24,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
   - 20: probar antes «Mi paciente está en piso» (parte 7), que ya enseña qué está hecho y qué falta.
   - 21: hoy solo se pide lo del catálogo nacional.
   - 22: «Deshacer» para hoy; recomendado que sí, solo justo después de programar.
-- **Preguntas abiertas, en este orden:** 1) si se corrigen los 12 arreglos del 125, empezando por el de Quirófano; 2) cuándo inicia la lista nueva; 3) las dudas de arriba. En el 125, el PM le dijo en el chat tres cosas que se quedan como hoy si él no dice lo contrario.
+- **Todo lo anterior ya lo contestó Ángel en la entrevista del 29-dic (`DECISIONES.md`) y está mandado:** 125 y pedidos 127 a 130; no repetirlo. No hay pregunta abierta. Falta que Ángel diga qué le agregaría a «Mi paciente está en piso». Próximo pedido libre: 2026-12-29-131. Por llegar: causas y maquetas de la lista, para enseñárselas de una en una.
 - El 405 (6af35fa8): al último vistazo, Vercel seguía publicando; no pide nada a Ángel.
 - La siguiente completa espera: 339, 388, 399 con sus dos pruebas, 403 con `material-guardados` y el PR corto de pruebas de Quirófano. En verde, Ángel enciende Acceso. Lo de «Deshacer» para hoy se ve ahí mismo.
 - Pedido 125: terminado de leer: 35 de 709 por corregir, unos 12 arreglos. Los dueños ya tienen su lista, **en espera hasta que el PM lo ordene**. **Pregunta abierta con Ángel, antes que la de la lista nueva:** si se corrigen (el detalle, solo por mensaje con Base). Con su sí: dar números, primero lo grave de Quirófano y luego lo de Piso; revisa Base.
