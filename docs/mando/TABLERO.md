@@ -150,6 +150,35 @@ Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; de
 | Entrega de jefatura, que Ángel quiere platicar; carpeta de respaldo por caso y junta rápida | Administrativo |
 | Lo que falta de `PLAN.md`: avisos en vivo por cambio, cuenta del dueño, infecciones, egresados, urgencias, línea de tiempo, hoja de consumo, Indicadores, Telegram, Configuración inicial, producción y piloto | Cada módulo |
 
+## Lista de Ángel del 29-dic: sin repartir
+
+Ángel pidió primero la síntesis y a quién le toca; cuándo se inicia lo decide él. **No mandar nada de aquí a ninguna sesión hasta su sí.** El apartado «Global» llegó vacío. Ninguna causa está comprobada.
+
+| N.º | Qué pidió | Quién (propuesto) |
+|---|---|---|
+| 1 | En celular, copiar por separado el nombre y el número de afiliación | Piso |
+| 2 | Número de afiliación en la tarjeta del paciente al entrar desde el Censo | Piso |
+| 3 | Formato de donación o transfusión: se corta; dos copias en la primera hoja y la tercera en la segunda | Piso |
+| 4 | Formatos solicitados a nombre del médico tratante, con nombre completo y matrícula; si no está, su suplente; si no hay, el jefe | Piso |
+| 5 | En el pase, el campo de pendiente rápido despliega el tipo con todo su flujo | Piso |
+| 6 | Al completar, poder escribir un comentario (pidió 2 paquetes y solo donaron 1). Cambia «Opción A con círculo» (26-dic) | Piso |
+| 7 | En la ficha, si ya tiene donadores y cuántos paquetes confirmados | Piso |
+| 8 | Solicitud de consulta externa: dos teléfonos de contacto | Quirófano |
+| 9 | Al solicitar, un comprobante para el paciente con QR para consultar su fecha | Quirófano, con Administrativo |
+| 10 | Publicar versión, imprimir y compartir, cada uno con su botón, en Mi servicio y en la colegiada | Quirófano |
+| 11 | Filtro de protocolo incompleto o vencido en la cola de solicitudes | Quirófano |
+| 12 | En solicitudes, «No requiere» no dice si es material o sangre | Quirófano |
+| 13 | Ver detalles en la cola para programar de Mi servicio: diagnóstico, cirugía, protocolo, edad y afiliación | Quirófano |
+| 14 | Corregir el procedimiento equivocado de una cirugía al programar | Quirófano |
+| 15 | Marcar como prioritaria una solicitud (Jefatura) | Quirófano |
+| 16 | «Observaciones» del médico de base para el jefe al solicitar; no es la del material, que ve el proveedor | Quirófano |
+| 17 | Calendario: duración del evento y cambiarle el nombre | Administrativo |
+| 18 | «Mi fecha de cirugía» dice también la hora | Administrativo |
+| 19 | El aviso de estar atento al teléfono se refiere al que dio con su médico tratante, no se cambia ahí, y no sale si está en piso. Depende del 8 | Administrativo, con Quirófano |
+| 20 | Avances diarios del internado para el familiar; compararlo con la parte 7 del 118 | Administrativo, con Piso |
+| 21 | Catálogo: agregar una clave personalizada con su descripción. Cambia «solo se pide lo del catálogo» | Material |
+| 22 | Deshacer una cirugía recién programada para hoy (pregunta que ya estaba abierta) | Quirófano |
+
 ## Por repartir
 
 Salió de los relevos. El detalle está en `docs/estado/modulos/`.
