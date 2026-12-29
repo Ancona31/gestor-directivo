@@ -631,3 +631,8 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **material-relectura:** es la prueba, no la app (`.finished()` no termina en GitHub; la pantalla ya enseñaba lo correcto). El PM aprobó **PR propio, solo ese archivo, sin quitar comprobaciones; lo revisa Rendimiento** (`session_01SFKuRXx8FkDXqgZiQSLRDy`); avisarle con número, sha, «pasa», MCP y verde. Rama `material-prueba-al-volver` en `/home/user/wt/rel`; usa `seguirPeticiones` de `e2e/apoyo/red.ts`. Montaje local `relmat`.
 - **392:** `develop` traído en `/home/user/wt/sep` (sin subir hasta que acabe lo local; base `sepsql`).
 - **1459, PR 401, en revisión:** sha `2b812390f`. Piso: navegador corrido en `dc74786fd`, antes de las uniones.
+
+### 29-dic, 21:19 UTC
+- **PR 403** abierto (`material-prueba-al-volver`, `e36a1dfda`), revisión pedida a Rendimiento. Local en verde. Con su «pasa» y CI verde, avisar al PM. Montaje apagado.
+- **392:** SQL de material, tipos y lint en verde; faltan las unitarias y subir la unión.
+- **1459 / 401 (`2b812390f`):** migración y código leídos, sin fallas; SQL (1459 .sql y .sh, 999, 1486–1488, 215, 340, 460, 467, 556, 670, concurrencia_clinico) en verde. Corren unitarias y navegador (base `nav401`); luego contestar a Piso y al PM.
