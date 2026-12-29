@@ -674,3 +674,9 @@ Primero lo en curso (403, 388 y revisiones). Después:
 ### 29-dic, 21:58 UTC
 - **PR 403 listo** en `d30b514bd`: «pasa» de Rendimiento, CI verde, avisado al PM; lo une él. Al unirse, borrar `rel`.
 - 388: corre el navegador; sigue la maqueta del 130.
+
+### 29-dic, 22:10 UTC
+- **403 unido.**
+- **130:** maqueta lista, privada: https://claude.ai/artifact/HmjX8t63oVsqzJBWH5rfGm. Espera el sí de Ángel (lo lleva el PM); no construir antes. Agregado de Ángel al pedido: **el vale sale a nombre del médico tratante; si está ausente, su suplente; si no, el jefe**, con nombre completo y matrícula; quien lo pidió sigue registrado. La función la construye Piso (127) y avisa: usarla, no copiarla. Incluye las pantallas de Quirófano que imprimen el vale.
+- Propuesto al PM, sin respuesta: en consulta externa, el médico que la manda; en urgencia sin tratante, su cirujano. La matrícula del jefe no se guarda en ninguna tabla.
+- **388:** Piso mandó la unión con el 401, `cf1042c3d`. Leída, sin fallas. Corre el navegador (`r388b.sh`, base `nav388`, registros `nav388.log` y `nav388z.log`); luego contestar «pasa / no pasa» y MCP a Piso y al PM.
