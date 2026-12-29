@@ -7,8 +7,8 @@
 --  · app.mesa_subida: su jefe la subió. Las pendientes de la colegiada nacen a la vista.
 --  · app.mesa_la_toca: es suya, o es de su servicio del hospital y ya se subió.
 --  · app.mesa_ve: si se enseña con nombre a quien mira la mesa.
--- Quien modera pide lo subido para ver los requisitos, cambiarlos o adelantar, igual que ya lo pide para apartar y completar el
--- código. Subir y quitar de la colegiada sigue siendo del jefe.
+-- Quien modera ve los requisitos, los cambia o adelanta en lo subido y en lo que ya tiene lugar en la mesa; para apartar y completar
+-- el código ya se pedía. Subir y quitar de la colegiada sigue siendo del jefe.
 --
 -- Varias unidades: la unidad y el servicio salen de la sesión (app.mesa_sesion); las cuatro son internas, sin permiso de llamada.
 
@@ -94,12 +94,12 @@ begin
      $d$  v_suyo := app.mesa_la_toca(c, (pr ->> 'servicio_hospital_id')::uuid,
                              case when r ->> 'tipo' <> 'pendiente' then (pr ->> 'servicio_id')::uuid end, r ->> 'tipo', (r ->> 'id')::uuid);
   if not v_suyo and not (coalesce((c ->> 'moderador')::boolean, false)
-                         and (app.mesa_subida(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid)
+                         and (pr ->> 'estado' = 'programada' or app.mesa_subida(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid)
                               or app.mesa_de_su_servicio(c, (pr ->> 'servicio_hospital_id')::uuid, (pr ->> 'servicio_id')::uuid))) then$d$),
     ('app.fn_mesa_adelantar(text, uuid, boolean, jsonb, uuid)',
      $a$if not coalesce((pr ->> 'existe')::boolean, false) or pr ->> 'servicio_hospital_id' is null then$a$,
      $d$if not coalesce((pr ->> 'existe')::boolean, false) or pr ->> 'servicio_hospital_id' is null
-     or not (app.mesa_subida(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid)
+     or not (pr ->> 'estado' = 'programada' or app.mesa_subida(v_unidad, r ->> 'tipo', (r ->> 'id')::uuid)
              or app.mesa_de_su_servicio(c, (pr ->> 'servicio_hospital_id')::uuid, (pr ->> 'servicio_id')::uuid)) then$d$),
 
     -- ── Ver ──

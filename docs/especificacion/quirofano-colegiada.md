@@ -32,8 +32,8 @@ la cierra y queda autorizada, con sus compromisos y su acta. Sirve para evitar s
 
 - Todos ven todo de cada cirugía (paciente, NSS, diagnóstico, operación, cirujano).
 - **Lo subido (Ángel, 29-dic-2026; 1575):** lo que el jefe de un servicio de Argus no ha subido solo lo ve y lo
-  toca su servicio. Quien modera ve sus requisitos, los cambia o la adelanta cuando ya se subió. Subir y quitar
-  de la colegiada es del jefe.
+  toca su servicio. Quien modera ve los requisitos, los cambia o la adelanta cuando ya se subió o ya tiene lugar
+  en la mesa. Subir y quitar de la colegiada es del jefe.
 - El **directorio de la colegiada** guarda a médicos de la colegiada y asistentes con nombre, cargo y
   servicio. Se dan de alta una vez; se pueden dar de baja. Lo administran el moderador y el jefe.
 - El catálogo de **servicios del hospital** (Cirugía general, Ginecología, Almacén…) se configura

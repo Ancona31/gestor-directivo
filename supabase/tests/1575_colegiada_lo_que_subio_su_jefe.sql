@@ -220,6 +220,9 @@ begin
      and pg_temp.no_la_ve(pg_temp.completa('guarda')), 'modera';
   assert pg_temp.datos('guarda') is null, 'cambió';
   execute pg_temp.requisitos('mia');
+  execute pg_temp.requisitos('guarda-l');  -- ya tiene lugar: la ve en la mesa
+  execute pg_temp.adelanta('guarda-l');
+  assert pg_temp.datos('guarda-l') = '1|60|t|f', pg_temp.datos('guarda-l');
   execute pg_temp.adelanta('mia');
   execute pg_temp.requisitos('sube-l', '{"donadores": 2}');
   execute pg_temp.adelanta('sube-l');
