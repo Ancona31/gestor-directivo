@@ -226,7 +226,7 @@ export async function capturarValoracionAccion(
   nota?: string,
   pendienteId?: string,
   clave?: string,
-  /** La respuesta que se veía: si ya hay otra, la base no guarda (1463). */
+  /** La respuesta que se veía: si ya hay otra, la base no guarda (1591). */
   visto?: unknown,
 ): Promise<Resultado<{ valoracionId: string }>> {
   if (

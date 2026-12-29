@@ -1,4 +1,4 @@
--- 1463 · Piso: «Completar protocolo» tampoco guarda encima de lo que no se vio.
+-- 1591 · Piso: «Completar protocolo» tampoco guarda encima de lo que no se vio.
 -- Origen: lo que dejaron el PR 388 y la 1459. La pantalla lee cómo está el paciente justo antes de guardar, pero entre esa
 -- lectura y el guardado otra persona todavía podía: poner «No apto» (el pendiente sigue abierto) y quedar tapada por un «Apto»;
 -- capturar otra toma de laboratorio; o pedir un estudio que enseguida se daba por hecho.
@@ -154,7 +154,7 @@ declare
 begin
   for i in 1 .. array_length(p_cambios, 1) loop
     if (length(d) - length(replace(d, p_cambios[i][1], ''))) / length(p_cambios[i][1]) <> 1 then
-      raise exception '1463: % cambió; revisa dónde entra lo visto: %', p_fn, p_cambios[i][1];
+      raise exception '1591: % cambió; revisa dónde entra lo visto: %', p_fn, p_cambios[i][1];
     end if;
     d := replace(d, p_cambios[i][1], p_cambios[i][2]);
   end loop;
@@ -183,20 +183,20 @@ end $$;
 
 select pg_temp.con_lo_visto(
   'app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid)', 'valoraciones',
-  array[['  insert into public.valoraciones', E'  -- 1463 · Un «No apto» que no se vio nunca queda tapado.\n'
+  array[['  insert into public.valoraciones', E'  -- 1591 · Un «No apto» que no se vio nunca queda tapado.\n'
          || E'  perform app.revisar_lo_visto(e, p_visto, q.id);\n  insert into public.valoraciones']],
   'guardado: compara lo que se veía (app.revisar_lo_visto); si otra persona ya cerró ese pendiente, no guarda y dice quién');
 
 select pg_temp.con_lo_visto(
   'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', 'jsonb',
   array[[E'  if jsonb_typeof(f) <> ''object'' or jsonb_typeof(o) <> ''array'' then',
-         E'  -- 1463 · Solo si la pantalla mandó lo que vio: dos tomas del mismo día son válidas.\n  perform app.revisar_lo_visto(e, p_visto);\n'
+         E'  -- 1591 · Solo si la pantalla mandó lo que vio: dos tomas del mismo día son válidas.\n  perform app.revisar_lo_visto(e, p_visto);\n'
          || E'  if jsonb_typeof(f) <> ''object'' or jsonb_typeof(o) <> ''array'' then']],
   'guardado: agrega números, no reescribe los de nadie; si la pantalla manda lo que vio, lo compara (app.revisar_lo_visto)');
 
 select pg_temp.con_lo_visto('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', 'jsonb',
   array[['  -- 0971: el cierre de la cirugía solo sale de Quirófano',
-         E'  -- 1463 · Se veía sin pedir y ya lo pedí yo: es el mismo toque repetido, no «Ya están».\n'
+         E'  -- 1591 · Se veía sin pedir y ya lo pedí yo: es el mismo toque repetido, no «Ya están».\n'
          || E'  if p_decision = ''hecho'' and p.tipo = ''labs_prequirurgicos'' and p_visto #>> ''{labs,pedido}'' = ''por_pedir'' then\n'
          || E'    s := app.solicitud_vigente(p.id);\n'
          || E'    if s.registrada_por = app.personal_actual() then\n'

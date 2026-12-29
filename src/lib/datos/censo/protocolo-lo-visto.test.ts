@@ -105,7 +105,7 @@ describe("completar protocolo sin pantalla", () => {
     expect(guardados).toEqual([]);
   });
 
-  it("cada guardado lleva lo que se vio: la base compara otra vez (1463)", async () => {
+  it("cada guardado lleva lo que se vio: la base compara otra vez (1591)", async () => {
     hay();
     const { cliente, guardados, vistos } = clienteFalso({ pendientes: [{ id: "ecg1" }] });
     expect(await guardar(cliente, { vpo: "apto", ecg: true })).toMatchObject({ ok: true });

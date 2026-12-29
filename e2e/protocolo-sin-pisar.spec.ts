@@ -312,7 +312,7 @@ test.describe("desde el pendiente, en la ficha", () => {
 });
 
 /**
- * El cambio entra DESPUÉS de la lectura previa y ANTES del guardado: solo la base puede verlo (1463). Se detiene el guardado ya
+ * El cambio entra DESPUÉS de la lectura previa y ANTES del guardado: solo la base puede verlo (1591). Se detiene el guardado ya
  * enviado, la otra persona captura lo suyo y se suelta.
  */
 const foto = (id: string) =>

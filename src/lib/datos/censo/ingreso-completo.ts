@@ -337,7 +337,7 @@ export async function confirmarIngresoCompleto(
           await capturarBateria(cliente, estanciaId, a.entrada, claves.bateria);
           break;
         case "valoracion":
-          // Recién ingresado no tiene valoraciones: si al reintentar ya hay una de otra persona, no se tapa (1463).
+          // Recién ingresado no tiene valoraciones: si al reintentar ya hay una de otra persona, no se tapa (1591).
           try {
             await capturarValoracion(cliente, estanciaId, {
               tipo: a.valoracion,

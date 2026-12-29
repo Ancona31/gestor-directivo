@@ -247,7 +247,7 @@ describe("ingreso completo (sin pantalla)", () => {
     expect(r2.ok && r2.valor.avisos?.[0]).toMatch(/estudio de la lesión/);
   });
 
-  it("1463: si otra persona ya contestó la valoración, no se tapa, se avisa y el ingreso termina", async () => {
+  it("1591: si otra persona ya contestó la valoración, no se tapa, se avisa y el ingreso termina", async () => {
     const choque = {
       code: "PT409",
       message: "Otra persona ya lo cambió",

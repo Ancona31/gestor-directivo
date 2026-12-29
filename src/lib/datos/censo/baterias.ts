@@ -57,7 +57,7 @@ export async function capturarBateria(
   clave: string,
   /** El pendiente que se recaba (0593): la base cierra ESE pendiente con lo suyo. */
   pendienteId?: string | null,
-  /** Lo que se veía: si otra persona lo cambió, no se guarda (1463). Sin él, solo agrega la toma. */
+  /** Lo que se veía: si otra persona lo cambió, no se guarda (1591). Sin él, solo agrega la toma. */
   visto?: unknown,
 ): Promise<ResultadoBateria> {
   const p_visto = loVisto(visto);

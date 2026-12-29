@@ -1,10 +1,10 @@
--- 1463 · «Completar protocolo» no guarda encima de lo que no se vio: un «No apto» nunca queda tapado, otra toma se dice antes de
+-- 1591 · «Completar protocolo» no guarda encima de lo que no se vio: un «No apto» nunca queda tapado, otra toma se dice antes de
 -- agregar la suya y «Se tomaron» no cierra lo que otra persona apenas pidió. Lo propio no se pregunta, lo repetido se contesta y
 -- sin lo visto se guarda como antes. Dos hospitales y otro servicio del mismo hospital. Todo inventado.
 begin;
 \ir lib/computadora_del_piso.sql
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1463-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1591-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 -- Corre algo y lo regresa: qué contestó, o por qué no; nunca deja nada guardado.
@@ -26,12 +26,12 @@ end $$;
 -- ua: Ortopedia (Ana y Beto) y Cirugía (Dora). ub: Ortopedia (Carla).
 insert into public.unidades (id, nombre) values (pg_temp.k('ua'), 'Hospital A'), (pg_temp.k('ub'), 'Hospital B');
 insert into public.servicios (id, unidad_id, nombre, clave) values
-  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'v1463-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'v1463-d'),
-  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'v1463-b');
+  (pg_temp.k('sa'), pg_temp.k('ua'), 'Ortopedia', 'v1591-a'), (pg_temp.k('sd'), pg_temp.k('ua'), 'Cirugía', 'v1591-d'),
+  (pg_temp.k('sb'), pg_temp.k('ub'), 'Ortopedia', 'v1591-b');
 insert into public.configuracion_servicio (servicio_id, unidad_id)
-  select id, unidad_id from public.servicios where clave like 'v1463-%';
+  select id, unidad_id from public.servicios where clave like 'v1591-%';
 insert into public.camas (unidad_id, servicio_id, identificador)
-  select unidad_id, id, 'V' || n from public.servicios, generate_series(1, 9) n where clave like 'v1463-%';
+  select unidad_id, id, 'V' || n from public.servicios, generate_series(1, 9) n where clave like 'v1591-%';
 create temp table gente (n text, u text, s text);
 insert into gente values ('ana', 'ua', 'sa'), ('beto', 'ua', 'sa'), ('dora', 'ua', 'sd'), ('carla', 'ub', 'sb');
 insert into auth.users (id, is_anonymous) select pg_temp.k(n), true from gente;
@@ -179,7 +179,7 @@ begin
   -- Sin pendiente abierto también avisa: antes el «No apto» quedaba tapado.
   r := pg_temp.tras('beto', array[pg_temp.valora('sin', 'vpo', 'no_apto')], pg_temp.valora('sin', 'vpo', 'apto', null, s), 'sin');
   assert (r ->> 'detalle')::jsonb #>> '{datos,0,ahora,resultado}' = 'no_apto' and (r ->> 'intacto')::boolean, 'sin pendiente abierto: ' || r;
-  raise notice '1463: % cambios de otra persona: avisan y no guardan', n;
+  raise notice '1591: % cambios de otra persona: avisan y no guardan', n;
 end $$;
 
 -- Lo propio nunca esconde lo ajeno; lo que se vio y se anuló también es un cambio; dos tomas del mismo día son válidas.
@@ -270,7 +270,7 @@ begin
   perform pg_temp.soy('ana');
   r := pg_temp.prueba('select to_jsonb(' || pg_temp.valora('sin', 'vpo', 'apto', null, jsonb_build_object('vpo', v -> 'vpo')) || ')');
   assert r ->> 'pista' = 'dato_cambio' and r::text !~ 'Carla|no_apto', 'dice algo del otro hospital: ' || r;
-  raise notice '1463: la vecina no ve ni toca nada';
+  raise notice '1591: la vecina no ve ni toca nada';
 end $$;
 
 -- Lo mal formado se dice, y las firmas de antes ya no están.
