@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * «Retirar por error» y «Anular ingreso» a quien tiene cirugía programada (1479): la misma tarjeta del egreso (1461) dice cuál es y
+ * «Retirar por error» y «Anular ingreso» a quien tiene cirugía programada (1476): la misma tarjeta del egreso (1461) dice cuál es y
  * qué se cancela, antes de confirmar. Cancelar no cambia nada. La de consulta externa conserva fecha, sala y material, y se dice. Si ya
  * pasó su hora sin cerrarse no se pide cerrarla, como al egresar: el registro fue un error. Solo se advierte.
  */

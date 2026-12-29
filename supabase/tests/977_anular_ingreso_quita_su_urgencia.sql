@@ -58,6 +58,9 @@ create or replace function pg_temp.por_cerrar(estancia uuid) returns text
 language sql security definer as $$
   select string_agg(p.estado || '|' || (p.regla_clave like 'cierre\_%'), ' ' order by p.estado) from public.pendientes p
    where p.estancia_id = estancia and p.descripcion like 'Cerrar la cirugía%' $$;
+create or replace function pg_temp.causas(cirugia uuid) returns text
+language sql security definer as $$
+  select string_agg(s.tipo || '|' || s.causa, ' ') from public.cirugia_suspensiones s where s.cirugia_id = cirugia and s.anulada_en is null $$;
 -- ¿Aparece la cirugía en alguna parte de una lectura?
 create or replace function pg_temp.menciona(l jsonb, id uuid) returns boolean
 language sql as $$ select position(id::text in l::text) > 0 $$;
@@ -167,11 +170,13 @@ begin
   perform pg_temp.como(pg_temp.u('d6'));
   r := app.fn_anular_ingreso(pg_temp.k('e1'), 'Se capturó en el paciente equivocado');
   assert (r ->> 'anulada')::boolean and not (r ->> 'repetida')::boolean, r::text;
-  -- 1479: la quita Quirófano con las demás, y quien lo anuló puede deshacerlo.
+  -- 1476: la quita Quirófano con las demás, y quien lo anuló puede deshacerlo.
   assert (r ->> 'se_deshace')::boolean and jsonb_array_length(r #> '{quirofano,quitadas}') = 1, r::text;
   c := pg_temp.cx(pg_temp.k('cx1'));
   u := pg_temp.fila(pg_temp.k('cx1'));
-  assert c.estado = 'cancelada', c::text;
+  assert c.estado = 'cancelada' and c.estancia_id = pg_temp.k('e1'), c::text;
+  assert u.anulada_en is not null and u.anulada_motivo = 'ingreso_anulado', u::text;
+  assert pg_temp.causas(c.id) = 'cancelada|egreso_registro_error', pg_temp.causas(c.id);
   -- Fuera de todo: urgencias de la guardia, «Cómo va la guardia» y la entrega de guardia.
   assert not pg_temp.en_la_guardia(app.urgencias_de_la_guardia(), c.id);
   assert not pg_temp.menciona(app.hoy_en_el_piso(), c.id), 'sigue en «Cómo va la guardia»';
@@ -182,7 +187,7 @@ begin
   -- Repetir: la misma respuesta, nada cambia.
   r := app.fn_anular_ingreso(pg_temp.k('e1'));
   assert (r ->> 'repetida')::boolean, r::text;
-  assert (pg_temp.cx(pg_temp.k('cx1'))).estado = 'cancelada' and (pg_temp.fila(pg_temp.k('cx1'))).anulada_en is not distinct from u.anulada_en;
+  assert (pg_temp.cx(pg_temp.k('cx1'))).estado = 'cancelada' and (pg_temp.fila(pg_temp.k('cx1'))).anulada_en = u.anulada_en;
 end $$;
 
 -- ── 1b. Deshacer: el paciente vuelve con su urgencia, y «Cerrar la cirugía» vuelve a pedirse una sola vez ─

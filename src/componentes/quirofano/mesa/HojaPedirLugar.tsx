@@ -2,6 +2,7 @@
 
 import { Icono, Modal } from "@/componentes/ui";
 import { duracionDe, ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
+import { enFecha } from "@/lib/dominio/quirofano/mesa/permisos";
 import { lugarTexto } from "@/lib/dominio/quirofano/mesa/textos";
 import type { CirugiaMesa, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { pedirLugarAccion } from "@/lib/servidor/quirofano/mesa/mesa";
@@ -13,7 +14,7 @@ import { TURNOS_MESA, claveTurno, duracionTexto, pacienteCorto, revisarLugar } f
 export function destinoPara(m: ContextoMesa, o: CirugiaMesa): string | null {
   const salas = [...m.lectura.salas].sort((a, b) => a.orden - b.orden);
   const n = m.lectura.reglas.espaciosPorTurno;
-  const c = m.lectura.ciclo;
+  const c = enFecha(m.lectura, o.fecha).ciclo;
   for (const fecha of m.lectura.dias) {
     if (fecha < m.hoy || (c && (fecha < c.desde || fecha > c.hasta))) continue;
     for (const s of salas)

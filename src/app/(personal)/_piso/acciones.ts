@@ -382,7 +382,7 @@ export async function reasignarAccion(estanciaId: string, medicoId: string): Pro
 
 /**
  * Solo el jefe, con motivo: retira al paciente del censo por error, con la cirugía que se pidió en ese ingreso. `vistas`: las que
- * enseñó la tarjeta; si hay otra, no guarda y la contesta (1479).
+ * enseñó la tarjeta; si hay otra, no guarda y la contesta (1476).
  */
 export async function retirarPorErrorAccion(
   estanciaId: string,
@@ -392,14 +392,14 @@ export async function retirarPorErrorAccion(
   return conCaptura((c) => retirarDelCenso(c, estanciaId, motivo, vistas));
 }
 
-/** Las cirugías que se cancelan al retirarlo y las que conservan su lugar, para decirlo antes (1479). Solo lee. */
+/** Las cirugías que se cancelan al retirarlo y las que conservan su lugar, para decirlo antes (1476). Solo lee. */
 export async function leerCirugiasDelRegistroAccion(
   estanciaId: string,
 ): Promise<Resultado<CirugiasDelRegistro>> {
   return conCaptura((c) => leerCirugiasDelRegistro(c, estanciaId), false);
 }
 
-/** «Deshacer» de «Retirar por error» y de «Anular ingreso»: contesta su cama y qué pasó con su cirugía (1479). */
+/** «Deshacer» de «Retirar por error» y de «Anular ingreso»: contesta su cama y qué pasó con su cirugía (1476). */
 export async function deshacerRegistroAccion(
   estanciaId: string,
   registro: string | null,

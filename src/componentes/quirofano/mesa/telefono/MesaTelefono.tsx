@@ -18,7 +18,7 @@ import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { avisosEnLista } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { deLaCola, YA_NO_ESTA } from "@/lib/dominio/quirofano/mesa/cola";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosDeLaSemana, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { diaCorto, noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type {
@@ -107,6 +107,8 @@ export interface PropsMesaTelefono {
   regreso?: Regreso | null;
   /** A dónde llevan los ajustes del moderador. */
   rutaConfiguracion?: string;
+  /** Las copias guardadas de las colegiadas, según por dónde se entró. */
+  rutaAnteriores: string;
   /** Los avisos sin leer, leídos con la mesa. */
   avisos?: AvisoMesa[];
   /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
@@ -189,6 +191,7 @@ export function MesaTelefono({
   enlaceSubir = null,
   regreso = null,
   rutaConfiguracion,
+  rutaAnteriores,
   programar = null,
   llegada = 0,
   alSoltarLlegada,
@@ -226,7 +229,7 @@ export function MesaTelefono({
     if (!programar) return {};
     const item = deLaCola(cola, programar);
     if (!item) return { aviso: YA_NO_ESTA };
-    const p = permisosMesa(inicial.fase, rol, { esSuyo: true, turnoDeSuServicio: false });
+    const p = permisosDeLaSemana(inicial, rol, { esSuyo: true, turnoDeSuServicio: false });
     if (!item.protocolo.completo || !p.apartar) return { hoja: "colas", aviso: p.motivo };
     return { tomada: { tipo: "cola", item, duracionMin: duracionDe(item), completo: false } };
   };
@@ -323,7 +326,7 @@ export function MesaTelefono({
     () => new Map(lectura.turnos.map((t) => [claveTurno(t.salaId, t.fecha, t.turno), t])),
     [lectura],
   );
-  const permisos = permisosMesa(lectura.fase, lectura.rol, {
+  const permisos = permisosDeLaSemana(lectura, lectura.rol, {
     esSuyo: true,
     turnoDeSuServicio: false,
   });
@@ -474,7 +477,10 @@ export function MesaTelefono({
     if (a.tipo === "liberar" && !forzar) {
       setConfirmar({
         titulo: "¿Regresarla a la cola?",
-        mensaje: permisos.extemporaneo
+        mensaje: permisosMesa(enFecha(lectura, c.fecha).fase, lectura.rol, {
+          esSuyo: true,
+          turnoDeSuServicio: false,
+        }).extemporaneo
           ? "Sigue en su lugar hasta que el moderador lo autorice."
           : "Su lugar queda libre para cualquier servicio.",
         etiqueta: "A la cola",
@@ -998,6 +1004,7 @@ export function MesaTelefono({
           enlaceSubir={enlaceSubir}
           propia={!!inicio && !moderador}
           rutaConfiguracion={rutaConfiguracion}
+          rutaAnteriores={rutaAnteriores}
           alCerrar={() => setHoja(null)}
         />
         <HojaColaTelefono

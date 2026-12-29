@@ -114,7 +114,7 @@ export async function guardarProtocolo(entrada: {
 }
 
 // ── Anular el ingreso (plazo de la base, 15 min; quien ingresó o el jefe) ─────
-/** `vistas`: las cirugías que enseñó la tarjeta; si hay otra, no guarda y la contesta (1479). */
+/** `vistas`: las cirugías que enseñó la tarjeta; si hay otra, no guarda y la contesta (1476). */
 export async function anularIngresoAccion(
   estanciaId: string,
   vistas?: readonly CirugiaVista[],

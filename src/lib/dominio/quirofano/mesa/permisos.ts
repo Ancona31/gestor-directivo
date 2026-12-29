@@ -4,7 +4,7 @@
  * por autorizar). Espejo de `app.mesa_lugar` (1152). Cortesía para la pantalla: la regla que manda
  * es la de la base.
  */
-import type { FaseMesa, RolMesa } from "./tipos";
+import type { FaseMesa, LecturaMesa, RolMesa } from "./tipos";
 
 export interface PermisosMesa {
   apartar: boolean;
@@ -94,4 +94,28 @@ export function permisosMesa(
     };
   }
   return NADA(MOTIVO[fase] ?? null);
+}
+
+/**
+ * La mesa como se ve desde un día: si la semana toca dos colegiadas, con la fase y el ciclo de la que
+ * reparte ese día. Lo que no reparte ninguna se queda con la de cabecera, como siempre.
+ */
+export function enFecha(lectura: LecturaMesa, fecha: string): LecturaMesa {
+  const suya = lectura.ciclos?.find((c) => c.desde <= fecha && fecha <= c.hasta);
+  if (!suya || suya.id === lectura.ciclo?.id) return lectura;
+  const { fase, ...ciclo } = suya;
+  return { ...lectura, fase, ciclo };
+}
+
+/** Lo que se puede en algún día de la semana: lo de la de cabecera o, si no deja, lo de la otra. */
+export function permisosDeLaSemana(
+  lectura: LecturaMesa,
+  rol: RolMesa,
+  opts: { esSuyo: boolean; turnoDeSuServicio: boolean },
+): PermisosMesa {
+  const p = permisosMesa(lectura.fase, rol, opts);
+  if (p.apartar) return p;
+  return (
+    (lectura.ciclos ?? []).map((c) => permisosMesa(c.fase, rol, opts)).find((x) => x.apartar) ?? p
+  );
 }

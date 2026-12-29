@@ -44,7 +44,7 @@ const ABIERTA = {
 };
 const CAMBIO = { code: "P0001", message: "Su cirugía programada cambió.", hint: "cirugia_cambio" };
 
-describe("retirar por error y anular el ingreso (1479)", () => {
+describe("retirar por error y anular el ingreso (1476)", () => {
   it("retirar manda el motivo y lo que se veía, y contesta qué se canceló", async () => {
     const f = clienteFalso({
       fn_retirar_del_censo: {

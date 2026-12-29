@@ -14,7 +14,7 @@ import { sinPartir } from "@/lib/dominio/quirofano/dia";
 import { hhmm, horasDelTurno, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
 import { espacioExtra } from "@/lib/dominio/quirofano/mesa/extra";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { cabe, conNueva, textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import type {
   CirugiaMesa,
@@ -160,11 +160,12 @@ export function siglasDueno(lectura: LecturaMesa, t: Pick<TurnoMesa, "propiaDe">
  * libre (colegiada, prestado, ofrecido, candado o sala propia: S4). Sin espacio, el turno en general.
  */
 export function puedePonerEn(
-  lectura: LecturaMesa,
+  completa: LecturaMesa,
   t: TurnoMesa,
   hoy: string,
   espacio: number | null = null,
 ): { ok: boolean; motivo: string | null; clase: ClaseLibre } {
+  const lectura = enFecha(completa, t.fecha);
   const clase = claseDeLibre(t, espacio);
   const no = (motivo: string | null) => ({ ok: false, motivo, clase });
   if (!t.abierto) return no("La sala no abre ese turno");
@@ -291,11 +292,12 @@ export function revisarLugar(
  * no está listo lo decide antes el moderador en su ficha (con la junta cerrada, se mueve como siempre).
  */
 export function puedeMover(
-  lectura: LecturaMesa,
+  completa: LecturaMesa,
   c: CirugiaMesa,
   t: Pick<TurnoMesa, "propiaDe"> | undefined,
   hoy: string,
 ): boolean {
+  const lectura = enFecha(completa, c.fecha);
   const moderador = lectura.rol === "moderador";
   const mi = lectura.miServicioHospitalId;
   const esSuyo = moderador || (!!mi && mi === c.servicioHospitalId);
@@ -311,7 +313,7 @@ export function puedeMover(
  * por qué no. Solo junta las reglas de siempre (`puedePonerEn` y `revisarLugar`).
  */
 export function evaluarSoltar(
-  lectura: LecturaMesa,
+  completa: LecturaMesa,
   t: TurnoMesa | undefined,
   espacio: number,
   x: Tomada,
@@ -319,6 +321,7 @@ export function evaluarSoltar(
 ): { ok: boolean; mensaje: string } {
   const no = (mensaje: string) => ({ ok: false, mensaje });
   if (!t || !t.abierto) return no("La sala no abre ese turno");
+  const lectura = enFecha(completa, t.fecha);
   const e = t.espacios.find((y) => y.espacio === espacio);
   if (x.tipo === "mover" && e?.cirugia?.programacionId === x.cirugia.programacionId)
     return no("Aquí está ahora");

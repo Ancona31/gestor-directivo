@@ -127,6 +127,8 @@ export interface LecturaMiServicio {
   /** fecha → cuándo se publicó (la última versión). */
   publicados: Record<string, string>;
   faseJunta: FaseMesa;
+  /** Las colegiadas que tocan la semana, cada una con los días que reparte (1469). */
+  ciclos?: { desde: string; hasta: string; fase: FaseMesa }[];
   puedeProgramar: boolean;
   generadoEn: string;
   /** Días publicados de la semana, con su versión y lo que cambió después (S6). */

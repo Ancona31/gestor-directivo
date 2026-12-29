@@ -228,6 +228,20 @@ function Libre({
       </button>
     );
   }
+  if (m.copia) {
+    const texto = `Libre · quedan ${quedan}`;
+    return (
+      <span
+        className="ms-bl"
+        data-libre
+        data-grande={grande || undefined}
+        role="img"
+        aria-label={`${lugar}: ${texto}`}
+      >
+        <span className="ms-bl-lt">{texto}</span>
+      </span>
+    );
+  }
   if (pasado || !m.puede) {
     const texto = pasado ? "Libre · el día ya pasó" : "Libre";
     return (

@@ -20,7 +20,7 @@ import { haySupabase, idDe, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/
  *  4. Cambió mientras se veía: no se guarda y se enseña el día nuevo.
  *  5. Desde su ficha, la alerta sale sobre ella.
  *  6. Hoy, con la hora pasada y sin cerrar: manda a cerrarla. 7. Sin cirugía: el egreso de siempre.
- *  8 y 9. «Retirar por error» y «Anular ingreso» (1479): la misma tarjeta, qué se cancela y «Deshacer».
+ *  8 y 9. «Retirar por error» y «Anular ingreso» (1476): la misma tarjeta, qué se cancela y «Deshacer».
  * MS_CAPTURAS=<carpeta> guarda las pantallas. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);

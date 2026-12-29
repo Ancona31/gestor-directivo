@@ -153,7 +153,10 @@ export interface Junta {
   dia: number;
   /** «HH:MM». */
   hora: string;
-  /** Días de la semana siguiente que reparte (0 = lunes … 6 = domingo), seguidos. */
+  /**
+   * Días que reparte, seguidos, contados desde el lunes de la semana siguiente (0 = lunes … 6 =
+   * domingo). Negativos, los que quedan de la semana de la junta: de viernes a jueves es -3 a 3.
+   */
   rango: number[];
   apertura: "dia" | "al_cerrar";
   aperturaDia: number | null;
@@ -175,10 +178,27 @@ export const RANGOS_JUNTA: readonly { clave: string; dias: number[]; texto: stri
   { clave: "jd", dias: [3, 4, 5, 6], texto: "Jueves a domingo de la semana siguiente" },
 ];
 
-/** Espejo de `app.rango_dias_valido`: de 1 a 7 días de 0 a 6, en orden y seguidos. */
+/** Los siete días que siguen a la junta de ese día (espejo de `app.colegiada_siete_que_siguen`). */
+export const sieteQueSiguen = (dia: number): number[] =>
+  Array.from({ length: 7 }, (_, i) => dia - 7 + i);
+
+/** El día de la semana de un día del rango: 0 = lunes … 6 = domingo. */
+const diaDeSemana = (d: number) => (d + 7) % 7;
+
+/** Los días que quedan al cambiar el día de la junta: si repartía los siete que siguen, van con ella. */
+export const rangoAlMover = (j: Pick<Junta, "dia" | "rango">, dia: number): number[] =>
+  mismoRango(j.rango, sieteQueSiguen(j.dia)) ? sieteQueSiguen(dia) : j.rango;
+
+/** «De viernes a jueves». */
+export function textoSiete(dia: number): string {
+  const d = sieteQueSiguen(dia).map((x) => nombreDiaIso(diaDeSemana(x) + 1));
+  return `De ${d[0]} a ${d[6]}`;
+}
+
+/** Espejo de `app.rango_dias_valido`: de 1 a 7 días de -6 a 6, en orden y seguidos. */
 export function rangoDiasValido(dias: readonly number[]): boolean {
   if (dias.length < 1 || dias.length > 7) return false;
-  return dias.every((d, i) => Number.isInteger(d) && d >= 0 && d <= 6 && d === dias[0] + i);
+  return dias.every((d, i) => Number.isInteger(d) && d >= -6 && d <= 6 && d === dias[0] + i);
 }
 
 /** «La semana siguiente, de lunes a domingo», «Martes a jueves de la semana siguiente»… */
@@ -186,6 +206,12 @@ export function textoRango(dias: readonly number[]): string {
   const fabrica = RANGOS_JUNTA.find((r) => mismoRango(r.dias, dias));
   if (fabrica) return fabrica.texto;
   if (!dias.length) return "Ningún día";
+  if (dias[0] < 0) {
+    const de = nombreDiaIso(diaDeSemana(dias[0]) + 1);
+    if (dias.length === 1) return `Solo el ${de} que sigue a la junta`;
+    const texto = `De ${de} a ${nombreDiaIso(diaDeSemana(dias[dias.length - 1]) + 1)}`;
+    return dias.length === 7 ? `${texto}, desde el día siguiente a la junta` : texto;
+  }
   const a = nombreDiaIso(dias[0] + 1);
   if (dias.length === 1) return `Solo el ${a} de la semana siguiente`;
   const b = nombreDiaIso(dias[dias.length - 1] + 1);
@@ -209,8 +235,8 @@ export function validarJunta(
   if (!Number.isInteger(j.dia) || j.dia < 1 || j.dia > 5) return "La junta es de lunes a viernes.";
   if (!/^\d{2}:\d{2}$/.test(j.hora) || !/^\d{2}:\d{2}$/.test(j.limiteHora))
     return "Revisa el día y las horas de la junta.";
-  if (!rangoDiasValido(j.rango))
-    return "Los días que reparte deben ser seguidos, de lunes a domingo.";
+  if (!rangoDiasValido(j.rango)) return "Los días que reparte deben ser seguidos.";
+  if (j.rango[0] < j.dia - 7) return "Los días que reparte van después de la junta.";
   if (j.apertura === "dia") {
     if (!j.aperturaDia || !j.aperturaHora) return "Falta cuándo abre la carga.";
     if (
@@ -221,7 +247,8 @@ export function validarJunta(
   }
   if (minutos(j.limiteHora) <= minutos(j.hora))
     return "La hora límite debe ser después de la hora de la junta.";
-  if (otras.some((o) => o.rango.some((d) => j.rango.includes(d))))
+  const suyos = j.rango.map(diaDeSemana);
+  if (otras.some((o) => o.rango.some((d) => suyos.includes(diaDeSemana(d)))))
     return "Esos días ya los reparte otra junta: ajusta uno de los rangos.";
   return null;
 }

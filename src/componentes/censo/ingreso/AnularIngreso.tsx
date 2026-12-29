@@ -4,7 +4,7 @@
  * "Anular ingreso" mientras dure el plazo (15 min en la base; quien ingresó o el jefe), con el
  * tiempo restante dicho en palabras. Sin diálogo previo: anular es inmediato, y quien se
  * equivocó vuelve al embudo con lo capturado. Pasado el plazo desaparece (el jefe usa "Retirar
- * por error"). Con cirugía pedida en ese ingreso, sale antes la tarjeta con lo que se cancela (1479). Pieza para la ficha del recién ingresado y para el aterrizaje tras ingresar.
+ * por error"). Con cirugía pedida en ese ingreso, sale antes la tarjeta con lo que se cancela (1476). Pieza para la ficha del recién ingresado y para el aterrizaje tras ingresar.
  */
 import { lazy, Suspense, useEffect, useState, useTransition } from "react";
 import { Aviso, Boton } from "@/componentes/ui";

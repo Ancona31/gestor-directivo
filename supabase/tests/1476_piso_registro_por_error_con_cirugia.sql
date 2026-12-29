@@ -1,4 +1,4 @@
--- 1479 · «Retirar por error» y «Anular ingreso» también quitan la cirugía programada, con las funciones que llama la pantalla de
+-- 1476 · «Retirar por error» y «Anular ingreso» también quitan la cirugía programada, con las funciones que llama la pantalla de
 -- Piso. Dos hospitales (A: Ana, jefa; Beto, suplente; Dora, médica de base sin jefatura. B: Carla, la vecina). Todo ficticio.
 --  1. Permisos. 2. Retirar, programar a otra en ese lugar y deshacer. 3. Anular: quién lo deshace y hasta cuándo. 4. Lo que no se
 --  guarda: no se veía, cambió; todo o nada. Con la hora pasada, sí. 5. La de consulta externa. 6. La que ya estaba suspendida.
@@ -38,6 +38,9 @@ create function pg_temp.externa_de(n text) returns uuid language sql security de
      where id = pg_temp.t('e-' || n) returning id $$;
 create function pg_temp.ligar_a_mano(externa text, n text) returns void language sql security definer as $$
   update public.cirugias set estancia_id = pg_temp.t('e-' || n) where id = pg_temp.t('c-' || externa) $$;
+create function pg_temp.operada(n text) returns void language sql security definer as $$
+  update public.cirugias set estado = 'realizada', cerrada_en = now(), entrada_quirofano = now() - interval '2 hours', salida_quirofano = now() - interval '1 hour'
+   where id = pg_temp.t('c-' || n) $$;
 create function pg_temp.truena() returns trigger language plpgsql as $$ begin raise exception 'falla de prueba'; end $$;
 grant execute on all functions in schema pg_temp to public;
 insert into t select 'c-otra' || x, pg_temp.externa('a', x, '47.09', 'De prueba') from generate_series(1, 3) x;
@@ -217,6 +220,21 @@ begin
   perform app.fn_suspender(pg_temp.t('c-otra2'), 'cancelada', (select clave from app.causas_oficiales() where clave = any (app.causas_de('cancelada')) limit 1));
   perform pg_temp.deshace('otra2');
   assert (select c.estancia_id is null and c.estado = 'cancelada' from public.cirugias c where c.id = pg_temp.t('c-otra2'));
+end $$;
+
+-- La externa ya operada: al anular se suelta y no se anuncia que conserve lugar; al deshacer vuelve.
+do $$
+declare r jsonb; c uuid;
+begin
+  perform pg_temp.interna('ope');
+  perform pg_temp.guardar('c-ope', pg_temp.externa_de('ope'));
+  c := pg_temp.t('c-ope');
+  perform pg_temp.ligar_a_mano('ope', 'ope');
+  perform pg_temp.operada('ope');
+  r := pg_temp.anula('ope');
+  assert r #> '{quirofano,separadas}' = '[]' and (select estancia_id is null and estado = 'realizada' from public.cirugias where id = c), r::text;
+  perform pg_temp.deshace('ope');
+  assert (select estancia_id = pg_temp.t('e-ope') and estado = 'realizada' from public.cirugias where id = c);
 end $$;
 
 -- ── 6. La que ya estaba suspendida deja de esperar fecha; al deshacer vuelve a esperar ───────────

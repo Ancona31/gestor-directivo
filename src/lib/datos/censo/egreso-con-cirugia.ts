@@ -78,7 +78,7 @@ export const abiertasDe = (x: unknown): CirugiaDelEgreso[] =>
     material: material(c, (m) => ({ confirmado: m.confirmado === true })),
   }));
 
-/** Las de consulta externa que solo se separan del ingreso (1479). */
+/** Las de consulta externa que solo se separan del ingreso (1476). */
 export const separadasDe = (x: unknown) =>
   crudos(x, "separadas").map((c) => ({ que: lugar(c).que, fecha: texto(c.fecha) }));
 

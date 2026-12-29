@@ -1,4 +1,4 @@
-/** Retirar por error y anular el ingreso a quien tiene cirugía programada (1479): lo que contestan y lo que se dice. Puro. */
+/** Retirar por error y anular el ingreso a quien tiene cirugía programada (1476): lo que contestan y lo que se dice. Puro. */
 import { fechaLarga } from "../quirofano/dia";
 import type { CirugiaDelEgreso, CirugiaQuitada } from "./egreso-con-cirugia";
 
