@@ -138,7 +138,6 @@ begin
       ('app.guardar_sistema_material(uuid,text,text,text,jsonb,text[],integer)', 'public.claves_material_nacional n', 'app.catalogo_material(v_servicio) n', 1),
       ('app.guardar_sistema_material(uuid,text,text,text,jsonb,text[],integer)', 'app.clave_material_canonica(', 'app.clave_de_material(', 1),
       ('app.mezclar_renglones_material(jsonb,jsonb,jsonb,boolean,boolean)', 'app.clave_material_canonica(', 'app.clave_de_material(', 1),
-      ('app.claves_pedidas_material(text[])', 'coalesce(app.clave_material_canonica(t), nullif(btrim(t), ''''))', 'app.clave_de_material(t)', 1),
       ('app.fn_editar_clave_material(text,text,text[],boolean,integer,jsonb,uuid)', 'from public.claves_material_nacional x', 'from app.catalogo_material(j.servicio_id) x', 1),
       ('app.fn_editar_clave_material(text,text,text[],boolean,integer,jsonb,uuid)', 'app.clave_material_canonica(', 'app.clave_de_material(', 1),
       ('app.guardar_clave_material(text,text,text[],boolean,integer)', 'from public.claves_material_nacional x', 'from app.catalogo_material(v_servicio) x', 2),
@@ -295,6 +294,11 @@ begin
      where p.servicio_id = j.servicio_id and p.unidad_id = j.unidad_id and p.retirada_en is null
        and p.clave = app.clave_de_material(p_clave);
 end $$;
+
+comment on function app.fn_agregar_clave_propia(text, text, text[], uuid) is
+  'guardado: solo agrega; con el candado del servicio, si otra persona ya agregó esa clave o esa pieza, se rechaza y se enseña cuál es';
+comment on function app.fn_deshacer_clave_propia(text) is
+  'guardado: quita una recién agregada solo si nadie la usó ni la cambió; quitarla dos veces es lo mismo';
 
 revoke all on function app.claves_parecidas_material(text, text), app.fn_agregar_clave_propia(text, text, text[], uuid),
   app.fn_deshacer_clave_propia(text), app.clave_propia_material(text) from public, anon, authenticated, service_role;
