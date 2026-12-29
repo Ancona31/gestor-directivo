@@ -238,6 +238,10 @@ insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id,
   select h.unidad_id, h.servicio_argus_id, 'cirugia', pg_temp.t('cx7'), h.id, now(), pg_temp.k('p-ana')
     from public.servicios_hospital h where h.unidad_id = pg_temp.k('ua') and h.servicio_argus_id = pg_temp.k('sa');
 -- Quien modera pone los donadores de lo que ya se subió (1575).
+insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id, servicio_hospital_id, subida_en, subida_por)
+  select h.unidad_id, h.servicio_argus_id, 'cirugia', pg_temp.t('cxb'), h.id, now(), pg_temp.k('p-carla')
+    from public.servicios_hospital h where h.unidad_id = pg_temp.k('ub') and h.servicio_argus_id = pg_temp.k('sb')
+  on conflict (unidad_id, ref_tipo, ref_id) do update set subida_en = excluded.subida_en, subida_por = excluded.subida_por;
 update public.mesa_cirugia_datos set subida_en = now(), subida_por = pg_temp.k('p-ana') where ref_id = pg_temp.t('cx4') and unidad_id = pg_temp.k('ua');
 insert into public.cirugias_otros_servicios (id, unidad_id, servicio_id, servicio_hospital_id, paciente_nombre)
   select pg_temp.k('otro-b'), pg_temp.k('ub'), pg_temp.k('sb'), h.id, 'Paciente Ficticio' from public.servicios_hospital h
@@ -336,7 +340,6 @@ begin
   perform pg_temp.soy('carla');
   execute format(p, 'Cama 1', '{"procedencia": null}');
   execute format(d, '{"donadores": 2}', '{"donadores": 0}');
-  perform app.fn_mesa_subir('cirugia', pg_temp.t('cxb'), true);
   perform pg_temp.soy('elsa');
   assert pg_temp.choque(format(p, 'Cama 9', '{"procedencia": null}')) = 'procedencia|Cama 1|Carla';
   assert pg_temp.choque(format(d, '{"donadores": 1}', '{"donadores": 0}')) = 'donadores|2|Carla';
