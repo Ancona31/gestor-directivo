@@ -20,13 +20,15 @@ import {
   type DatoVigente,
   type DecisionVista,
   type EnvioAnterior,
+  type LoVistoDelEmbudo,
   type Vigente,
 } from "@/lib/dominio/censo";
+import { congelar } from "@/lib/dominio/guardado";
 import { tituloDeError } from "@/lib/navegacion/acciones";
 import { FallaDeLectura, leerApi } from "@/lib/navegacion/leer-api";
 import { releer } from "@/lib/navegacion/direccion-de-la-pantalla";
 
-/** Lo que la base no compara: lo revisa el embudo justo antes de guardar. */
+/** Lo que se revisa justo antes de guardar, si el embudo no dice otra cosa. */
 const TODO_LO_QUE_CUENTA: readonly DatoVigente[] = ["cama", "estado", "pendientes"];
 
 interface DelPaciente {
@@ -459,12 +461,12 @@ export function useVigente({
       if (sinRespuesta && !mia) return QUIZA_SE_GUARDO;
       return sinVer === "no_se_sabe" ? SIN_SABER : CAMBIO_AL_ELEGIR;
     },
-    /** Tras `revisar`, lo que se vio de lo que se revisa: va con el guardado. null: no se sabe. */
-    loQueSeVio: (): Partial<Vigente> | null => {
+    /** Tras `revisar`, lo que se vio de lo que revisa: va con el guardado. null: no se sabe. */
+    loQueSeVio: (): LoVistoDelEmbudo | null => {
       const v = memoria.loVisto();
-      return v && Object.fromEntries(revisados.map((d) => [d, v[d]]));
+      return v && congelar(Object.fromEntries(revisados.map((d) => [d, v[d]])));
     },
-    /** Quien guarda vio que cambió algo de lo que se veía: se enseña lo de ahora y con eso se vuelve a tocar. */
+    /** No se guardó porque cambió algo de lo que se veía: se enseña lo de ahora y con eso se vuelve a tocar. */
     cambioAlGuardar: (): string => {
       avisar();
       return CAMBIO_AL_ELEGIR;

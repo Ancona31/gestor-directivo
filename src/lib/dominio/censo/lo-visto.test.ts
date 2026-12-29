@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import type { Choque } from "@/lib/dominio/guardado";
 import {
+  cambioLoVisto,
   camaDelChoque,
   camaVistaValida,
   escribirDatoDeCama,
   esperaVistaValida,
   textoCamaVista,
+  vistoDelEmbudoValido,
 } from "./lo-visto";
 
 describe("la cama en la tarjeta de choque", () => {
@@ -63,5 +66,42 @@ describe("lo visto que llega del navegador", () => {
     expect(
       esperaVistaValida({ donde: { lugar: "otro", detalle: "UCI" }, desde: "ayer" }),
     ).toBeNull();
+  });
+});
+
+describe("lo que enseña un embudo, para la base (1459)", () => {
+  const completo = {
+    cama: { cama: "S7", ajena: false },
+    estado: { estado: "en_evolucion", motivo: "Fiebre" },
+    grave: { grave: false, motivo: null },
+    pendientes: ["a", "b"],
+    hoy: { id: "h", valor: "mejoro", texto: "Sin fiebre" },
+    valoracion: null,
+  };
+  it("manda lo que la base compara; de la actualización y la respuesta, cuál es", () => {
+    expect(vistoDelEmbudoValido(completo)).toEqual({
+      cama: completo.cama,
+      estado: completo.estado,
+      pendientes: ["a", "b"],
+      hoy: { id: "h" },
+      valoracion: null,
+    });
+  });
+  it("solo lo que viene, y nada si no viene nada: una versión anterior guarda como antes", () => {
+    expect(vistoDelEmbudoValido({ pendientes: [] })).toEqual({ pendientes: [] });
+    for (const x of [undefined, null, {}, "x", { otra: 1 }, { cama: 1, estado: {} }])
+      expect(vistoDelEmbudoValido(x)).toBeUndefined();
+  });
+  it("reconoce que cambió algo del embudo; el motivo corregido y el egreso se dicen aparte", () => {
+    const cambio = (dato: string): Choque => ({
+      tipo: "cambio",
+      datos: [{ dato, ahora: null, por: null, en: null }],
+    });
+    expect(cambioLoVisto(cambio("pendientes"))).toBe(true);
+    expect(cambioLoVisto(cambio("motivo"))).toBe(false);
+    expect(cambioLoVisto({ tipo: "egresado", egreso: { tipo: "alta", por: null, en: null } })).toBe(
+      false,
+    );
+    expect(cambioLoVisto(undefined)).toBe(false);
   });
 });

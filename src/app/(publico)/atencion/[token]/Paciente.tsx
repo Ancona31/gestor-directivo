@@ -10,6 +10,7 @@ import {
   errorDeDatos,
   errorDeTelefono,
   LARGO_TEXTO,
+  SIN_INFORMACION,
   soloTelefono,
   type CampoDelPaciente,
   type DatosDelPaciente,
@@ -540,6 +541,16 @@ function Escribe({
   const [texto, setTexto] = useState("");
   const { enviando, enviar, aviso } = useEnvio(pedir);
   const conTurno = inicio.haySuTurno && !inicio.turno;
+  // Con el mensaje general solo escribe si saca turno. Si se acabaron mientras escribía, no se le borra.
+  const cerrado = inicio.general && !conTurno;
+  const porQue = inicio.turno ? (cerrado ? SIN_INFORMACION : null) : inicio.sinTurno;
+  if (cerrado && !texto)
+    return (
+      <>
+        <Atras alVolver={alVolver} />
+        <Solo titulo="Otro asunto" texto={porQue ?? SIN_INFORMACION} />
+      </>
+    );
   return (
     <form
       className="flex flex-1 flex-col gap-5"
@@ -561,17 +572,15 @@ function Escribe({
         value={texto}
         onChange={(e) => setTexto(e.currentTarget.value)}
       />
-      {inicio.turno || !inicio.sinTurno ? null : (
-        <p className="text-cuerpo text-texto-secundario">{inicio.sinTurno}</p>
-      )}
-      {aviso}
+      {porQue ? <p className="text-cuerpo text-texto-secundario">{porQue}</p> : null}
+      {cerrado ? null : aviso}
       <Final>
         <Boton
           type="submit"
           tamano="grande"
           ancho="completo"
           cargando={enviando}
-          disabled={texto.trim().length < 3}
+          disabled={cerrado || texto.trim().length < 3}
         >
           {conTurno ? "Sacar turno" : "Enviar"}
         </Boton>

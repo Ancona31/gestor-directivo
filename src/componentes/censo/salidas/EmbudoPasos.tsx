@@ -60,6 +60,7 @@ import {
   type Respuestas,
 } from "./flujo-salidas";
 import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
+import type { LoVistoDelEmbudo } from "@/lib/dominio/censo";
 import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { flujoInicial, hayContestado, seguirLoVigente } from "./seguir-lo-vigente";
 import { AvisosDeLoVigente, CAMBIO_AL_ELEGIR, PARA_VERLO_MS, useVigente } from "./vigente";
@@ -85,6 +86,8 @@ export type ResultadoGuardado =
       codigo: string;
       error: string;
       choque?: ChoqueDelEmbudo;
+      /** Otra persona cambió algo de lo que enseña el embudo: se dice igual que al revisar antes de guardar. */
+      cambio?: boolean;
       /** El paciente ya egresó, y el error dice quién y cuándo: releer se llevaría la pantalla con ese aviso. */
       yaSalio?: boolean;
     };
@@ -120,7 +123,12 @@ export interface PropsEmbudoPasos {
    * `useGuardarAparte`.
    */
   debajoDelPrimero?: ReactNode;
-  alGuardar: (a: Respuestas, inmediata: OpcionPaso | null) => Promise<ResultadoGuardado>;
+  /** `loVisto`: lo que enseña el embudo y la base compara al guardar (1459); null si no se sabe. */
+  alGuardar: (
+    a: Respuestas,
+    inmediata: OpcionPaso | null,
+    loVisto: LoVistoDelEmbudo | null,
+  ) => Promise<ResultadoGuardado>;
   /** Cerrar sin guardar (✕, Escape, Atrás en el primer paso). */
   alSalir: () => void;
   /**
@@ -139,7 +147,7 @@ export interface PropsEmbudoPasos {
     alDia: () => void;
     retomar: (guardado: unknown) => void;
   };
-  /** Lo que la base no compara al guardar y aquí se revisa justo antes (vigente.tsx). Sin ella, todo si no hay `visto`. */
+  /** Lo que se revisa justo antes de guardar (vigente.tsx) y va con el guardado. Sin ella, todo si no hay `visto`. */
   revisa?: readonly DatoVigente[];
   /** De eso, lo que con estas respuestas la base sí mira al guardar, y dice mejor qué falta. */
   loMiraLaBase?: (a: Respuestas) => readonly DatoVigente[];
@@ -401,7 +409,11 @@ export function EmbudoPasos({
       setDir(-1);
       return;
     }
-    await correr(() => alGuardar(respuestas, inmediata), false, loMiraLaBase?.(respuestas));
+    await correr(
+      () => alGuardar(respuestas, inmediata, vigente.loQueSeVio()),
+      false,
+      loMiraLaBase?.(respuestas),
+    );
   }
 
   /** Un guardado a la vez. `aparte`: su error no va en el embudo, lo dice quien lo pidió. */
@@ -427,9 +439,11 @@ export function EmbudoPasos({
       else {
         // La base ya dijo por qué no, y la pantalla se pone al día: con eso se vuelve a elegir.
         // Lo que se guarda aparte se pone al día y lo dice por su cuenta.
-        if (!no && !r.choque && !aparte && r.codigo === "regla" && !r.yaSalio) vigente.seRechazo();
-        if (!r.choque && !aparte)
-          setError({ codigo: r.codigo, texto: r.error, aviso: vigente.porVer() });
+        if (!r.choque && !aparte) {
+          const texto = r.cambio ? vigente.cambioAlGuardar() : r.error;
+          if (!no && !r.cambio && r.codigo === "regla" && !r.yaSalio) vigente.seRechazo();
+          setError({ codigo: r.codigo, texto, aviso: vigente.porVer() });
+        }
       }
       setChoque(r.ok ? null : (r.choque ?? null));
       return r;

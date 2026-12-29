@@ -28,6 +28,7 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - Debajo de los datos, el renglón «Aviso de privacidad» abre ahí mismo el texto y se cierra con otro toque. Sin casillas ni pasos de más; el texto es fijo. (Á)
 - Inicio, «¿Qué necesita?», con cinco opciones: *Mi paciente está en piso*, *Incapacidad*, *Tuve un problema con mi médico*, *Mi fecha de cirugía* y *Otro asunto*. (Á)
 - En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono, con lo acordado por mensaje con el PM (§2).
+- Si el paciente falleció, según su expediente del hospital, su página ya no enseña mensajes de jefatura, turno, fecha ni avances: solo el mensaje general, sin decir la causa. Desde ahí no saca turno ni escribe «Otro asunto»; la queja y los comprobantes siguen. El jefe ya no tiene «Contestar» y lo que estaba sin contestar sale de su lista. Lo cumple la base y no se borra nada: si se corrige el egreso, todo vuelve. (PM) Si puede tratarse de otra persona, sí saca turno. (PM)
 
 ### 3.2 Datos de contacto
 - Teléfono obligatorio y correo opcional. Se piden una sola vez, la primera vez que pide atención o consulta su fecha, y se pueden corregir. El jefe los ve en el caso. (Á)
@@ -102,8 +103,8 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 - **El caso:** motivo, lo que escribió, en qué va su cirugía, su médico, días de espera, si está listo o qué falta, cuántas veces pidió su fecha, contacto, y visitas anteriores con lo que se acordó. (Á)
 - **Contestar:** con sus propias respuestas, que crea, cambia y borra, o con un texto directo. Siempre a la vista: «Esto lo lee el paciente o su familiar». (Á)
 - **Buscan fecha:** primero quien lleva más días; desde ahí se programa. (Á)
-- **Suspendidos:** la **misma lista que Quirófano**, piso y externos sin fecha nueva, primero los de hoy; salen al reprogramar, retirar o cancelar. La causa real, solo para él. (Á)
-- **Reprogramar:** abre lo que ya existe en Quirófano (`/quirofano?programar=<cirugía>`) con el paciente elegido y un botón temporal, «Regresar a Atención a pacientes», que se quita al programar o salir. De sala de la colegiada, abre la mesa. Si algo lo detiene, dice por qué. No hay otra forma de programar. (Á)
+- **Suspendidos:** la **misma lista que Quirófano**, piso y externos sin fecha nueva, primero los de hoy; salen al reprogramar, retirar o cancelar. La causa real, solo para él. (Á) Se le puede escribir a quien ya entró a la página y dejó su teléfono. Si entró más de una persona con sus datos, la ficha lo avisa y el jefe elige a quién le escribe. Si no entró nadie, solo «Reprogramar».
+- **Reprogramar:** abre lo que ya existe en Quirófano (`/quirofano?programar=<cirugía>`) con el paciente elegido y un botón temporal, «Regresar a Atención a pacientes», que se quita al programar o salir (`&regreso=<cirugía>`). De sala de la colegiada, abre la mesa (`/quirofano/colegiada?programar=<cirugía>`) y no lleva ese botón. Si algo lo detiene, dice por qué. No hay otra forma de programar. (Á)
 - **Turnos:** horario, límite por día y el límite de un solo día. Solo el jefe agrega un turno fuera de cupo, y queda marcado; así entra también quien no trae teléfono. Sin tablet. (Á; PM)
 - Si lleva 20 minutos con el mismo paciente, la pantalla avisa «¿sigues aquí?» sin sonido. (Á el aviso; PM el tiempo)
 - **Quejas:** cuántas van en el año, por médico y una por una. (Á) Se puede pasar a los meses anteriores; el total es el del año del mes que se mira.
