@@ -86,18 +86,18 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 29-dic, 23:55 UTC (manda sobre lo de abajo)
+## AHORA: 30-dic, 00:05 UTC (manda sobre lo de abajo)
 - **385, unido** (1460). **392:** pasa, enviado.
-- **389** (eb3b2ed9d, ahora con la **1461**, orden del PM): CI en verde y avisado; espera que lo una. Si antes entra el 392, la «llave» de la 1487 baja de 79 a 77 y hay que ajustarla.
+- **389, unido** (1461).
 - **399** (f48a106e7, CI en verde; `programar-la-ultima` 90 de 90): lo revisa Rendimiento. Al recibir «pasa» y la línea del conector, avisar al PM con «pasa», MCP y verde. Qué hace «Deshacer» con algo de hoy lo decide Ángel: no cambiar la app.
-- **409 de Acceso** (matrícula del jefe, pedido 132, 8d8848214): pasa, enviado. Le falta número (el 1478 es del 407) y la captura para Ángel.
+- **409 de Acceso** (f753702b3, 1480): pasa, enviado.
 - **125:** cada dueño ya tiene su lista y yo reviso. **Nada de detalle en GitHub.** Números: grave de Quirófano 1477, Acceso 1478, Administrativo 1479.
-  - Quirófano, lo grave (`qx-colegiada-lo-subido`, 334691dd6): falta un renglón y su prueba; ya tiene mi mensaje. Al llegar el sha, ver solo eso y repetir `scratchpad/sonda-dos-cirugias.sql` (y `s3.py`); si está, pasa, a Quirófano y al PM. Las 365 SQL ya pasan en ese sha.
+  - Quirófano, lo grave: PR 411 (2bb775968, 1477), pasa, enviado.
   - Ángel decidió: lo que el jefe coloca directo en la mesa cuenta como subido mientras conserve ese lugar; lo de una sala propia, no.
-  - Acceso, PR 407 (5cccfd71f): la base pasa; falta que «Autorizar a todos» siga saltando a quien antes saltaba, sin decir por qué, y el 1478.
+  - Acceso, PR 407 (58c1b7428, 1478): pasa, enviado. La captura del texto nuevo va con el PM. Las SQL de 411, 407 y 409 juntos corren en la base `juntos3` (`scratchpad/sql-juntos3.log`); si algo falla, avisar al PM.
   - Administrativo (181a3d744): pasa.
   - Faltan: segundo PR de Quirófano (puntos 4 a 7), Piso y Material.
-- **Prueba 1424 en la rama del 408 de Piso:** falló una vez, en la parte 11, y después pasó en todas las repeticiones contadas. No es por la 1461 mía. Se mide en la base `ord408` (carpeta `ord`); si vuelve a fallar, avisar a Piso.
+- **Prueba 1424 en la rama del 408 de Piso:** falló una vez y pasó en 28 repeticiones. No es por la 1461.
 - **Pedido 127 (Piso):** pueden cambiar solo la línea de «Agregar» en `PaseDeVisita.tsx`, con la maqueta aprobada; lo reviso (cancelar regresa el texto, sobrevive a «atrás», no guarda dos veces).
 - **Falta después:** separación de Quirófano y Piso; el 126 y «en vivo» caído, solo cuando avise el PM.
 - **Trampas:** `scripts/bd-local.sh` tarda de 2 a 6 minutos y todas las SQL unos 15; los choques («deadlock detected») salen por correr a la vez y se repiten solos. Leer las notificaciones antes de cada mensaje.
