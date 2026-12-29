@@ -725,8 +725,12 @@ for (const [aparato, viewport, quien, ms, tarda] of [
     }, ms);
     let subio = 0;
     if (tarda) {
-      // «1 foto» pasa el nombre a otra línea, como con los largos: el renglón también crece por arriba.
-      await page.addStyleTag({ content: "[data-cuantas-fotos] { width: 70% }" });
+      // Como cuando «1 foto» pasa un nombre largo a otra línea: el renglón también crece por arriba.
+      if (quien === "quien mira")
+        await page.addStyleTag({
+          content:
+            "[data-vigente]:has([data-cuantas-fotos]) [data-abrir-pendiente] { display: inline-block; margin-bottom: 18px }",
+        });
       await page.route("**/storage/v1/object/upload/**", async (ruta) => {
         await page.waitForTimeout(tarda);
         subio += 1;
