@@ -626,3 +626,8 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 2. Revisar la **1459** (PR 401, rama `piso/guardar-lo-visto`, primer sha `011bf52c9`) cuando Piso traiga `develop`; **388**; **72** (1461); **124** (1475) corregida. Cada una con «pasa / no pasa», sha y MCP. La 1459: egreso, otro servicio, actualizar y valoración mandan lo que se veía y la base lo compara. Piso avisa que de sus 9 fallas de navegador, 8 las atiende el 388 y 1 necesita WebKit.
 3. **392** (1466) al día para su turno.
 - Trampa: el montaje local necesita Postgres encendido (`pg_ctlcluster 16 main start`) y `node_modules` de `/home/user/wt/vdev`.
+
+### 29-dic, 21:25 UTC
+- **material-relectura:** es la prueba, no la app (`.finished()` no termina en GitHub; la pantalla ya enseñaba lo correcto). El PM aprobó **PR propio, solo ese archivo, sin quitar comprobaciones; lo revisa Rendimiento** (`session_01SFKuRXx8FkDXqgZiQSLRDy`); avisarle con número, sha, «pasa», MCP y verde. Rama `material-prueba-al-volver` en `/home/user/wt/rel`; usa `seguirPeticiones` de `e2e/apoyo/red.ts`. Montaje local `relmat`.
+- **392:** `develop` traído en `/home/user/wt/sep` (sin subir hasta que acabe lo local; base `sepsql`).
+- **1459, PR 401, en revisión:** sha `2b812390f`. Piso: navegador corrido en `dc74786fd`, antes de las uniones.
