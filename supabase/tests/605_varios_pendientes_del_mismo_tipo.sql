@@ -4,6 +4,7 @@
 -- duplican su vuelta; cerrar y deshacer uno no toca al otro.
 -- Dos unidades: la vecina no ve ni toca nada. Sin hora fija.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -62,8 +63,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9986050' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000605c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000605b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000605b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000605b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000605b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000605d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000605d9', null, null)).id;
@@ -87,11 +88,11 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000605d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000605c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000605c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000605d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000605c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000605c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000605d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000605c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000605c1');
 
 -- ── A. Los 10 tipos de la lista: dos abiertos de cada uno conviven ─────────────
 do $$

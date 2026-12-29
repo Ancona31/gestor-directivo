@@ -11,6 +11,7 @@
 --  D. Con dos Hb posquirúrgicas abiertas, una captura cierra una sola.
 -- Dos unidades: la vecina no ve ni toca nada. Sin hora fija (todo relativo a now()).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -157,8 +158,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9986060' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000640%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000640b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000640b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000640b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000640b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000640d' || n)::uuid, null, null)).id
   from unnest(array[1, 2, 3]) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000640d9', null, null)).id;
@@ -183,13 +184,13 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000640d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000640c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000640c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000640d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000640c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000640c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000640d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000640c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000640c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000640d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000640c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000640c1');
 
 -- ── A. Matriz: cada motivo por separado ─────────────────────────────────────────
 do $$
