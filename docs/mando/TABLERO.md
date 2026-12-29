@@ -228,14 +228,14 @@ La última en `develop` es la 1460; la 1417, la 1423, la 1435 y la 1449 no se us
 | 1478 | 1478 | Acceso | Pedido 125, PR 407 (5cccfd71f); falta un ajuste y que lo revise Base |
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1480 | 1480 | Acceso | PR 409 (8d8848214), pedido 132; captura aprobada por Ángel; faltan Base y verde. Las de Piso (127) y Material (130) que la usan van después |
-| 1461 | 1461 | Piso | Egreso de un programado (72), pantallas aprobadas por Ángel; faltan navegador, revisión de Material y su PR |
+| 1464 | 1464 | Piso | Egreso de un programado (72), pantallas aprobadas por Ángel; faltan navegador, revisión de Material y su PR |
 | 1462 | 1462 | Piso | PR 397, suplente de fuera en Piso; lo pasa Administrativo en 292822b0c, con MCP sí; archivos por ver |
 | 1473 | 1473 | Quirófano | «Salida del operado», y que la base no acepte como cirujano a un suplente de fuera que no cubría el día de la cirugía; revisa Piso |
 | 1475 | 1475 | Quirófano | Su parte del 124: quitar la cirugía al retirar o anular un ingreso; la pasa Material en 09eb29eb4, con MCP sí; después del 72, la parte 2 del 121 y la 1473 |
 | 1476 | 1476 | Piso | Su parte del 124, justo después de la 1475: sin ella, la 1475 no se nota; faltan capturas para Ángel; revisa Material |
 | 1474 | 1474 | Piso | PR 361 (pedido 102), sí lleva migración; lo pasa Material en 212b6a9b2, con MCP sí; al final de la fila |
 | 1463 | 1463 | Piso | El «No apto» que podría quedar tapado, primero de los 18 casos; detrás de la 1459 |
-| 1464 | 1464 | Base | PR 389, separación entre hospitales; lo pasa Acceso en 9624d9714; después del 385 |
+| 1461 | 1461 | Base | PR 389, separación entre hospitales; lo pasa Acceso, con MCP sí; listo en 7a0087593 con la 1464, cambia a la 1461 para no esperar al 72; archivos por ver |
 | 1471 | 1472 | Acceso | Cierre de fases 1 y 2: `rol_del_servicio` (1471, revisa Piso) y 13 funciones (1472, revisa Base) |
 | 1465 | 1465 | Acceso | PR 391, suplente de fuera que queda como médico de base; aprobado por Ángel; revisa Administrativo |
 | 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931, con MCP sí; al día y en verde en e42bca461; en su turno; al entrar el 389, avisar a Material (en la 1487, «llave» pasa a 77) |
