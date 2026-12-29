@@ -705,3 +705,18 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - SQL en verde con la 1479 provisional (1479, 999, 1265, 1404, 1486, 1487 sin subir números, 1488). Pantalla, tipos, especificación y pruebas unitarias escritas y subidas.
 - Falta: correr `e2e/material-clave-propia.spec.ts` y las de Material (con base nueva, al apagar `nav388`), capturas de computadora, suite completa, PR a `develop` y revisión de Quirófano. El vale sigue esperando la función de Piso (127); puede ir en otro PR.
 - **406** (Quirófano, solo pruebas, `32564e6c2`): leído y su SQL 1442 pasa aquí; falta correr `quirofano-material` en el navegador y contestar.
+
+### 29-dic, 23:00 UTC · relevo (la conversación se va a resumir)
+**Hecho:** 388 (`cf1042c3d`) y 406 (`32564e6c2`) revisados: pasan; avisado a Piso, Quirófano y al PM. Montaje `nav388` apagado. Copia `/home/user/wt/r388` limpia: se puede quitar (`git worktree remove`).
+
+**130, clave personalizada (`material-clave-propia`, `/home/user/wt/propia`, con `develop` y el 385).**
+- Todo construido: SQL, pantalla, tipos, especificación, unitarias y `e2e/material-clave-propia.spec.ts` (4 de 4). También 71 de navegador de Material, sin fallas (contratos, guardados, Excel, pedir desde Piso).
+- La ficha abierta se perdía de la dirección tras guardar (venía de antes): `Claves.tsx` ya usa `useDireccionPropia`. **No** usar `history.replaceState(null…)`. En `Sistemas.tsx` pasa lo mismo con `?sistema=`: sin tocar.
+- Tras «Ya no ofrecerla» se quita el aviso «Agregada…» (hecho después de esa corrida: repetir la e2e con montaje nuevo).
+- Corrigiendo: `sin-errores-mudos.test.ts` pide capturar la falla de red en `agregarClavePropia` y `deshacerClavePropia` de `Claves.tsx`; todo lo demás de unitarias, tipos, lint y `verificar` está en verde.
+- En segundo plano: `bd:todo` completo en la base `propia` (`bdtodo130.log` del scratchpad; termina con «bdtodo 0»).
+- **Falta:** ver el `bd:todo`; repetir la e2e; página privada con las capturas (`cap130/` del scratchpad); PR a `develop` con la plantilla; pedir la revisión a Quirófano; REPORTE al PM pidiendo el número final (hoy 1479). `src/tipos/bd.ts` se cambió a mano con la forma del generador: decirlo en el PR.
+- Texto que cambió fuera de Configuración: el buscador de piezas dice «Sin resultados. Prueba con otra palabra. Si no está, la jefatura la puede agregar al catálogo.» (de la maqueta aprobada).
+- El vale a nombre del tratante va aparte, cuando Piso avise de su función (127) y Acceso agregue la matrícula del jefe (132).
+
+**125:** Quirófano dirá cómo se reparte. **392:** listo, espera unión.
