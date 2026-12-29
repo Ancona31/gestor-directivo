@@ -86,7 +86,12 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 27-dic, 22:20 UTC (manda sobre lo de abajo)
+## AHORA: 29-dic, 21:40 UTC (manda sobre lo de abajo)
+- **Retomado** (PM, 29-dic 21:11). Orden: 392 «Compatible con MCP: sí» (enviado) → **385**, al día una sola vez cuando avise el PM (detrás de la 1457, 1458 y 1459) → **389** → **125**, solo por mensaje. **399:** Ángel aprobó los avisos como están; falta Rendimiento; no cambiar nada de lo que se ve.
+- **389, ensayado** sobre `develop` + 385 (carpeta `ensayo`, sin subir): único choque, la 1487; queda «recibe» 9, «llave» 79 (77 si ya entró el 392) y «servicio» 2. Todas las SQL pasan.
+- **125, en curso:** 709 funciones, repartidas en seis bloques de lectura; resultados solo en `scratchpad/r125/res/`. Nada de lo que salga va a GitHub.
+
+## Antes: 27-dic, 22:20 UTC
 - **385** (8f6575183, con la **1460**, CI en verde): subido a las 22:05 UTC, antes de leer que el PM lo quería en local; ya se le dijo. **No subir nada más ahí hasta que avise** (entra después de los números menores); entonces ponerlo al día una sola vez. Acceso lo vuelve a ver: la 1460 ya no reescribe `canjear_enlace` ni `estado_de_sesion`, les agrega la regla.
 - **Trampa:** varias migraciones (1434, 1440, 1446, 1447, 1450, 1451, 1454) modifican funciones con `pg_get_functiondef`; una posterior que escriba la función completa borra esas reglas sin avisar. Agregar, no reescribir.
 - **399** (02e822c20): página de capturas y textos enviada al PM, él se la enseña a Ángel: https://claude.ai/artifact/UR6eXXWudkfgnc3SpGs518 . Falta el dictamen de Rendimiento y el sí de Ángel.
