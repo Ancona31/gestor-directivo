@@ -25,6 +25,8 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
 $$;
 revoke all on function app.clave_de_material(text), app.clave_material_comparable(text)
   from public, anon, authenticated, service_role;
+-- La usa una columna generada.
+grant execute on function app.clave_material_comparable(text) to authenticated, service_role;
 
 create table public.claves_material_propias (
   id uuid primary key default gen_random_uuid(),
@@ -267,15 +269,16 @@ begin
   if p.retirada_en is not null then
     return;
   end if;
-  if exists (select from public.solicitud_material_renglones x where x.servicio_id = j.servicio_id and x.clave = p.clave)
-     or exists (select from public.solicitud_material_claves x where x.servicio_id = j.servicio_id and x.clave = p.clave)
-     or exists (select from public.material_usado_renglones x where x.servicio_id = j.servicio_id and x.clave = p.clave)
-     or exists (select from public.sistema_renglones x where x.servicio_id = j.servicio_id and x.clave = p.clave)
-     or exists (select from public.juego_claves x where x.servicio_id = j.servicio_id and x.clave = p.clave)
-     or exists (select from public.claves_material x where x.servicio_id = j.servicio_id and x.clave = p.clave) then
+  if exists (select from public.solicitud_material_renglones a where a.servicio_id = j.servicio_id and a.unidad_id = j.unidad_id and a.clave = p.clave)
+     or exists (select from public.solicitud_material_claves b where b.servicio_id = j.servicio_id and b.unidad_id = j.unidad_id and b.clave = p.clave)
+     or exists (select from public.material_usado_renglones c where c.servicio_id = j.servicio_id and c.unidad_id = j.unidad_id and c.clave = p.clave)
+     or exists (select from public.sistema_renglones d where d.servicio_id = j.servicio_id and d.unidad_id = j.unidad_id and d.clave = p.clave)
+     or exists (select from public.juego_claves e where e.servicio_id = j.servicio_id and e.unidad_id = j.unidad_id and e.clave = p.clave)
+     or exists (select from public.claves_material f where f.servicio_id = j.servicio_id and f.unidad_id = j.unidad_id and f.clave = p.clave) then
     raise exception 'Ya se usó: en su ficha está «Ya no ofrecerla»' using errcode = '22023';
   end if;
-  update public.claves_material_propias set retirada_en = now(), retirada_por = j.id where id = p.id;
+  update public.claves_material_propias y set retirada_en = now(), retirada_por = j.id
+   where y.id = p.id and y.servicio_id = j.servicio_id and y.unidad_id = j.unidad_id;
 end $$;
 
 /* Quién la agregó y cuándo, para su ficha. Vacío si no es propia. */
