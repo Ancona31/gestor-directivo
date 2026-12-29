@@ -222,7 +222,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1460; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1461 (389, 422cbf86). **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen 397 (1462), 391 (1465) y 392 (1466), ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
@@ -239,7 +239,6 @@ La última en `develop` es la 1460; la 1417, la 1423, la 1435 y la 1449 no se us
 | 1476 | 1476 | Piso | Su parte del 124, justo después de la 1475: sin ella, la 1475 no se nota; faltan capturas para Ángel; revisa Material |
 | 1474 | 1474 | Piso | PR 361 (pedido 102), sí lleva migración; lo pasa Material en 212b6a9b2, con MCP sí; al final de la fila |
 | 1463 | 1463 | Piso | El «No apto» que podría quedar tapado, primero de los 18 casos; detrás de la 1459 |
-| 1461 | 1461 | Base | PR 389, separación entre hospitales; lo pasa Acceso, con MCP sí; listo en 7a0087593 con la 1464, cambia a la 1461 para no esperar al 72; archivos por ver |
 | 1471 | 1472 | Acceso | Cierre de fases 1 y 2: `rol_del_servicio` (1471, revisa Piso) y 13 funciones (1472, revisa Base) |
 | 1465 | 1465 | Acceso | PR 391, suplente de fuera que queda como médico de base; aprobado por Ángel; revisa Administrativo |
 | 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931, con MCP sí; al día y en verde en e42bca461; en su turno; al entrar el 389, avisar a Material (en la 1487, «llave» pasa a 77) |
