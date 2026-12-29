@@ -154,7 +154,7 @@ export interface PropsEmbudoPasos {
    * `useGuardarAparte`.
    */
   debajoDelPrimero?: ReactNode;
-  /** Pasos (o `RESUMEN`) que no van en la tarjeta del embudo: los pinta quien lo usa (la alerta de la cirugía programada, 1461). */
+  /** Pasos (o `RESUMEN`) que no van en la tarjeta del embudo: los pinta quien lo usa (la alerta de la cirugía programada, 1464). */
   aparte?: { pasos: readonly string[]; pintar: (c: ControlDelPaso) => ReactNode };
   /** `loVisto`: lo que enseña el embudo y la base compara al guardar (1459); null si no se sabe. */
   alGuardar: (

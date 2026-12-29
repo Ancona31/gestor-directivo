@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Egresar a quien tiene cirugía programada (1461, maqueta aprobada docs/maquetas/egresar-con-cirugia): la alerta dice el día y pide
+ * Egresar a quien tiene cirugía programada (1464, maqueta aprobada docs/maquetas/egresar-con-cirugia): la alerta dice el día y pide
  * el motivo; con él, la hoja «Egreso» dice qué se cancela y se confirma. Lo que falte (unidad, servicio, pendientes) se pregunta en
  * medio, en el embudo de siempre. Cancelar no cambia nada: la base quita la cirugía en el mismo guardado del egreso, y no antes.
  */

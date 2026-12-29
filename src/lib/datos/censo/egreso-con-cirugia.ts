@@ -1,5 +1,5 @@
 /**
- * La cirugía programada de quien se va a egresar (1461): leerla y traducir lo que contestan el egreso y «Deshacer». Lo que se quita
+ * La cirugía programada de quien se va a egresar (1464): leerla y traducir lo que contestan el egreso y «Deshacer». Lo que se quita
  * y lo que regresa lo decide la base, en el mismo guardado.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";

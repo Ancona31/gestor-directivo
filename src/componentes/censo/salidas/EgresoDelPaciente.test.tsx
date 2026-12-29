@@ -4,7 +4,7 @@ import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { ZonaDeLaUnidad } from "@/componentes/ui/ZonaDeLaUnidad";
 import type { CirugiaDelEgreso, MotivoPrevisto } from "@/lib/dominio/censo/egreso-con-cirugia";
 
-/** Qué se ve primero al egresar a quien tiene cirugía programada (1461). */
+/** Qué se ve primero al egresar a quien tiene cirugía programada (1464). */
 vi.mock("next/navigation", () => ({ usePathname: () => "/censo", useRouter: () => ({}) }));
 // Con qué se pinta el embudo mientras la hoja va aparte.
 const posiciones: { fraccion: number | null }[] = [];

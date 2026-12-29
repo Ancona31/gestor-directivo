@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * El egreso sobre la ficha (1461, maqueta aprobada docs/maquetas/egresar-con-cirugia): a quien tiene cirugía programada, cualquier
+ * El egreso sobre la ficha (1464, maqueta aprobada docs/maquetas/egresar-con-cirugia): a quien tiene cirugía programada, cualquier
  * enlace de su ficha que lleve a su egreso abre la alerta ahí mismo, y al cancelar se sigue en la ficha. Sin cirugía, o si no se
  * pudo leer o algo no lo deja salir, el enlace hace lo de siempre: su página, que también enseña la alerta.
  */
