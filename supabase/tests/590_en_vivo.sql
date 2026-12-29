@@ -6,6 +6,7 @@
 -- Con Supabase (CI e2e, pila local) se prueba el Realtime de verdad; en Postgres pelado, un
 -- sustituto con la misma forma (realtime.messages, realtime.send, realtime.topic) creado aquí.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -84,8 +85,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000590c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000590b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000590b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000590b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000590b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000590d' || n)::uuid, null, null)).id
   from unnest(array[1, 2]) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000590d9', null, null)).id;
@@ -125,11 +126,11 @@ begin
   assert pg_temp.error_de('select app.en_vivo_version()') like '42501:%';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000590d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000590c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000590c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000590d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000590c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000590c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000590d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000590c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000590c1');
 
 -- ── 1. El tema y la huella son los del servicio de la sesión ──────────────────
 do $$

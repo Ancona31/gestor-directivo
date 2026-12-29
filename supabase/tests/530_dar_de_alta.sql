@@ -10,6 +10,7 @@
 -- Dos unidades: la vecina no ve ni toca nada. Sin depender de la hora: los días se cuentan en el
 -- calendario de la unidad y el reloj se compara con app.inicio_dia_alta.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -81,7 +82,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000530c2', '00000000-0000-0000-0000-0000000530a1', '00000000-0000-0000-0000-0000000530b1', 'medico_base', 'Médica Prueba Base');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000530c1', '00000000-0000-0000-0000-0000000530a1', '00000000-0000-0000-0000-0000000530b1', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000530b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000530b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000530d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000530d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -111,7 +112,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000530d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000530c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000530c1');
 
 -- ── 1. La regla: algo vivo lo impide ───────────────────────────────────────────
 do $$

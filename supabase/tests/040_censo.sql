@@ -5,6 +5,7 @@
 -- lectura del censo del día, y por cada tabla: propio sí, otro servicio no, quirófano solo
 -- lectura, anónimo no. La concurrencia está en concurrencia_censo.sh.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -103,12 +104,12 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula,
     from generate_series(1, 2) n;
 
 -- d1 personal A (declara al residente) · d2 personal B · d4 quirófano A
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'personal') as b,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'quirofano') as q;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b2') as b,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'quirofano') as q;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000000d2', null, null)).id;
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
 -- 0252: capturar exige persona declarada: el dispositivo de B eligió a su residente.
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
   ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente Prueba B');
@@ -164,7 +165,7 @@ reset role;
 -- ── Ingreso por cada vía y pendientes de regla ─────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c3');
 do $$
 declare r jsonb;
 begin
@@ -617,21 +618,19 @@ begin
 end $$;
 
 -- ── Cada perfil ────────────────────────────────────────────────────────────────
--- Quirófano: lee el censo (sin pendientes) y no captura
+-- Un equipo de quirófano sin persona (1460): no lee nada ni captura
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
 do $$
-declare c jsonb := app.censo_del_dia();
 begin
-  assert jsonb_array_length(c -> 'pacientes') > 0, 'quirófano ve el censo';
-  assert (select bool_and(jsonb_array_length(f -> 'pendientes') = 0) from jsonb_array_elements(c -> 'pacientes') f),
-    'quirófano no ve pendientes';
-  assert (select count(*) from public.laboratorios) > 0 and (select count(*) from public.valoraciones) > 0;
+  assert jsonb_array_length(app.censo_del_dia() -> 'pacientes') = 0, 'el equipo sin persona no ve el censo';
+  assert (select count(*) from public.laboratorios) = 0 and (select count(*) from public.valoraciones) = 0;
   assert (select count(*) from public.pendientes) = 0 and (select count(*) from public.pendiente_actualizaciones) = 0;
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'curacion')$q$, pg_temp.k('joven')))
     like '42501:%', 'quirófano no captura';
 end $$;
 -- Otro servicio: nada de A
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 declare c jsonb := app.censo_del_dia();
 begin

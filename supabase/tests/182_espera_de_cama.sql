@@ -6,6 +6,7 @@
 -- cierran; umbral del jefe; fila del censo; sin escritura directa; la unidad vecina no ve ni toca.
 -- (0242: regresar de fuera abre un tramo nuevo que continúa al anterior; ver 242_esperas_por_tramo.)
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -73,8 +74,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000182c1', '00000000-0000-0000-0000-0000000182a1', '00000000-0000-0000-0000-0000000182b1', null, 'R2');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000182c2', '00000000-0000-0000-0000-0000000182a2', '00000000-0000-0000-0000-0000000182b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000182b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000182b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000182b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000182b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000182d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000182d2', null, null)).id;
 -- 0251: app.fn_egresar ya no existe; se egresa por app.fn_egresar_censo (la de la app) y se
@@ -112,7 +113,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000182d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000182c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000182c1');
 
 -- ── 1. Ingreso sin cama: espera en URG desde su ingreso; URG no es una cama ─────
 do $$
@@ -286,7 +287,7 @@ end $$;
 
 -- ── 6. La vecina (unidad B) no ve ni toca nada de A ─────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000182d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000182c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000182c2');
 do $$
 begin
   assert not exists (select from public.esperas_de_cama);
@@ -299,7 +300,7 @@ end $$;
 
 -- ── 7. Sin escritura directa; no se borra; auditada ────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000182d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000182c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000182c1');
 do $$
 begin
   assert pg_temp.error_de(format($q$update public.esperas_de_cama set detalle = 'x' where estancia_id = '%s'$q$,
