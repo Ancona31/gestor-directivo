@@ -227,7 +227,7 @@ La última en `develop` es la 1460; la 1417, la 1423, la 1435 y la 1449 no se us
 | 1477 | 1477 | Quirófano | Pedido 125, lo primero; revisa Base |
 | 1478 | 1478 | Acceso | Pedido 125, PR 407 (5cccfd71f); falta un ajuste y que lo revise Base |
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
-| 1480 | 1480 | Acceso | PR 409 (8d8848214), pedido 132; faltan Base, verde y el sí de Ángel a la captura. Las de Piso (127) y Material (130) que la usan van después |
+| 1480 | 1480 | Acceso | PR 409 (8d8848214), pedido 132; captura aprobada por Ángel; faltan Base y verde. Las de Piso (127) y Material (130) que la usan van después |
 | 1461 | 1461 | Piso | Egreso de un programado (72), pantallas aprobadas por Ángel; faltan navegador, revisión de Material y su PR |
 | 1462 | 1462 | Piso | PR 397, suplente de fuera en Piso; lo pasa Administrativo en 292822b0c, con MCP sí; archivos por ver |
 | 1473 | 1473 | Quirófano | «Salida del operado», y que la base no acepte como cirujano a un suplente de fuera que no cubría el día de la cirugía; revisa Piso |
