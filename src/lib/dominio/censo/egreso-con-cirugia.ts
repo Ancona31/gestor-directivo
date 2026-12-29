@@ -423,7 +423,7 @@ export function loQueRegreso(
         clave: "cirugia",
         icono: "calendario",
         titulo: donde ? "Su cirugía quedó por programar" : c.que,
-        detalle: donde ? "El jefe le da nueva fecha" : "Sigue por programar",
+        detalle: donde ? "El jefe le da nueva fecha" : "Espera fecha",
       }),
       ...(m
         ? [clave({ clave: "material", icono: "matraz", titulo: m.que, detalle: m.detalle })]
