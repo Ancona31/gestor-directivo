@@ -1,4 +1,4 @@
--- 1472 · La fecha probable dice la hora, en la de cada hospital, y el ojito se apaga si cambia. Dos hospitales (a y b) y otro
+-- 1482 · La fecha probable dice la hora, en la de cada hospital, y el ojito se apaga si cambia. Dos hospitales (a y b) y otro
 -- servicio del «a» (e): lo que ve el paciente de uno no enciende ni apaga nada en los demás.
 begin;
 \ir lib/dos_hospitales.sql
@@ -80,5 +80,5 @@ begin
   -- Por la dirección de otro servicio no es nadie.
   assert app.atencion_vio_fecha(pg_temp.canal('e'), (select id from quien where h = 'a')) is null;
 end $$;
-do $$ begin raise notice '1472: la hora de la cirugía y el ojito ✓'; end $$;
+do $$ begin raise notice '1482: la hora de la cirugía y el ojito ✓'; end $$;
 rollback;

@@ -1,4 +1,4 @@
--- 1471 · Los eventos de la agenda dicen cuánto duran y pueden llevar nombre. Dos hospitales: el vecino no ve ni toca nada.
+-- 1481 · Los eventos de la agenda dicen cuánto duran y pueden llevar nombre. Dos hospitales: el vecino no ve ni toca nada.
 begin;
 \ir lib/dos_hospitales.sql
 
@@ -81,5 +81,5 @@ begin
   assert pg_temp.evento(m.id) @> '{"duracion": 30}', 'lo lee y no lo tocó nadie';
   perform pg_temp.rechaza(format('select app.fn_guardar_evento(%L, %L, null, %L)', m.id, '{"duracion": 120}', m.visto), '42501');
 end $$;
-do $$ begin raise notice '1471: eventos con nombre y duración ✓'; end $$;
+do $$ begin raise notice '1481: eventos con nombre y duración ✓'; end $$;
 rollback;

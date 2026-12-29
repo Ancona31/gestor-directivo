@@ -1,4 +1,4 @@
--- 1472 · Atención a pacientes: la fecha probable dice también la hora programada, en la del hospital.
+-- 1482 · Atención a pacientes: la fecha probable dice también la hora programada, en la del hospital.
 -- También se apaga el ojito de Quirófano (1456) cuando solo cambia la hora: lo que cuenta es lo último que vio el paciente.
 --   app.atencion_inicio agrega `hora` («08:00») a `cirugia`, solo con fecha; app.atencion_en_piso, a lo suyo.
 do $$

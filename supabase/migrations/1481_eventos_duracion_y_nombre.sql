@@ -1,4 +1,4 @@
--- 1471 · Eventos de la agenda (1409): cuánto duran y un nombre propio, sea del tipo que sea.
+-- 1481 · Eventos de la agenda (1409): cuánto duran y un nombre propio, sea del tipo que sea.
 -- Los de antes duran 60 minutos, como ya se dibujaban. Una pantalla abierta desde antes no manda `duracion`: al crear cuenta 60
 -- y al cambiar se queda la que tenía; al quitar no se le pide haberla visto.
 
