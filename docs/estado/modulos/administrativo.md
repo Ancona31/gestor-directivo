@@ -56,7 +56,21 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 29-dic-2026 (cuadragésima octava parte, 21:30 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+RELEVO 29-dic-2026 (cuadragésima novena parte, 22:20 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+- **Unidos:** 402 (parte 6) y 404 (parte 7, `2c7b7c98d`). `develop` ya trae la 1459 de Piso.
+- **En espera, listos en local; el PM avisa el turno. El 393 va antes que el 398** (el ambiente de pruebas rechaza un número menor al último publicado; antes van 1459 a 1467):
+  - **393 (1467):** `667b3a612` en `wt-ll` y `claude/llave-revision`. «Llave» queda en 81; volver a contar si entran antes el 389 o el 392.
+  - **398 (1468):** `9cf90ac4e` en `wt-123` y `claude/atencion-revision-lista`; Acceso pasó la unión. No se empuja al PR hasta su turno; se publica junto con la app.
+- **Pedido 125:** hecho, `181a3d744` en `wt-125` y `claude/suplente-del-servicio`, migración 1470 provisional, sin PR; lo revisa Base. El detalle, por mensaje.
+- **Pedido 2026-12-29-129, en curso** en `wt-129` (local `claude/calendario-duracion`). Primero causa al PM y **una sola página de maqueta con el sí de Ángel**; antes de eso no se sube ni se abre PR. Revisan Acceso (lo público) y Quirófano (el calendario).
+  - a) Eventos con duración y nombre. Causa: la 1409 guarda solo la hora de inicio y la rejilla pinta siempre 60 minutos; el nombre solo existe en «Otro». Prototipo: 1471 provisional (`eventos_servicio.duracion`, 60 de fábrica, termina el mismo día; el nombre, opcional en todos menos «Otro»), un campo «Nombre» siempre a la vista y otro de cuánto dura. Una pantalla de antes no manda `duracion` y debe seguir guardando.
+  - b) La fecha probable dice también la hora programada, con el aviso de siempre. `atencion_cirugia_de` ya trae `inicio`; falta sacarlo en `atencion_inicio` y `atencion_en_piso`. Decidir si el ojito se apaga cuando solo cambia la hora (propuesta: sí).
+  - c) «Esté atento al teléfono»: es el que dio a su médico al programar, no el que dejó en la página; no se enseña el número ni se cambia ahí. Internado: no sale. Propuesta: «Esté atento al teléfono que le dio a su médico cuando programó su cirugía. Trabajo social le llamará ahí para confirmarla.» Sin teléfono en la solicitud, no sale. Quirófano (128): `solicitudes_externa.telefono_contacto` y `telefono_contacto_2`, sin construir todavía; manda sha y número.
+  - d) Avances diarios del internado: **no se construyen**; Ángel prueba primero la parte 7.
+  - e) QR del comprobante de cirugía solicitada: es mío `direccionParaElPaciente(cliente, origen): Promise<string | null>` en `lib/servidor/atencion.ts`, para jefe y personal, con el servicio de la sesión y sin el sello del día; Quirófano espera el sha.
+- **Trampas:** al unir, primero la punta de la parte y después `develop`; al revés choca todo. Las bases locales `b9` y `b123` no traen la 1459: usar `dv` (develop) como plantilla. En un reemplazo sobre `pg_get_functiondef`, `if … case when … then` no compila en plpgsql.
+
+RELEVO 29-dic-2026 (cuadragésima octava parte, 21:30 UTC).
 - **373 ya entró** (`150a59152`). **Parte 6 (1457): PR 402**, `5beb127b2`, CI en verde y sin choques; la pasó Piso, falta Acceso.
 - **Parte 7 (1458): lista**, `7d2e5e2b7` en `wt-a7` y `claude/atencion-revision-7`; la pasó Piso, falta Acceso. Descripción en `$SP/7.md`. Se abre el PR sobre `develop` cuando entre el 402.
 - **398 (1468): preparado en local**, `61c0594f3` en `wt-123`, ya con la 7. No se sube hasta que entre la 7; mandar a Acceso lo que cambió. `dbc8577db` es lo que está en el PR.
