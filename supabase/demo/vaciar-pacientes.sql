@@ -301,6 +301,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.claves_material_nacional', 'conservar', 'catálogo nacional de claves de material de osteosíntesis (1265–1266)'),
   ('public.claves_material', 'conservar', 'nombre corto y otros nombres de cada clave que puso la jefatura del servicio (1265)'),
   ('public.claves_equivalentes', 'conservar', 'claves que la jefatura declaró la misma pieza (1265)'),
+  ('public.claves_material_propias', 'conservar', 'claves propias que agregó la jefatura del servicio (1479)'),
   -- 1271 · Material: sistemas de osteosíntesis y juegos completos (sin pacientes).
   ('public.juegos_material', 'conservar', 'juegos completos de tornillería de cada servicio (1271)'),
   ('public.juego_claves', 'conservar', 'claves de cada juego completo (1271)'),
