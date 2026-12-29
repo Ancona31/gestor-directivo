@@ -47,6 +47,7 @@ export type NombreIcono =
   | "candado"
   | "telefono"
   | "corazon"
+  | "ojo"
   | "luna"
   | "enviar"
   | "barra-lateral"
