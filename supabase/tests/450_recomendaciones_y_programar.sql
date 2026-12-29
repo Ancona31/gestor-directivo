@@ -6,6 +6,7 @@
 -- Sin depender de la hora: el plazo de 10 min se prueba moviendo hacia atrás la hora de captura, y
 -- la entrega usa la fecha de corte que da app.periodo_de_la_entrega() en ese momento.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -67,7 +68,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000450c1', '00000000-0000-0000-0000-0000000450a1', '00000000-0000-0000-0000-0000000450b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000450c2', '00000000-0000-0000-0000-0000000450a1', '00000000-0000-0000-0000-0000000450b1', null, 'R3');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000450b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000450b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000450d1', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
@@ -98,7 +99,7 @@ end $$;
 -- ── 1. Capturar: «Apto» sin texto; con recomendaciones, texto obligatorio ──────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000450d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000450c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000450c1');
 do $$
 declare v public.valoraciones; f jsonb;
 begin
@@ -142,12 +143,12 @@ begin
   perform pg_temp.guardar('vpa_a2', v.id);
   assert (select count(*) from public.pendientes where estancia_id = pg_temp.k('a2') and tipo = 'vpa' and estado = 'abierto') = 0;
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000450c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000450c2');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_valoracion('%s')$q$, pg_temp.k('vpa_a2'))) like '42501:%';
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000450c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000450c1');
 do $$
 declare v public.valoraciones;
 begin
@@ -166,7 +167,7 @@ update public.valoraciones set creado_en = creado_en - interval '11 minutes' whe
 alter table public.valoraciones enable trigger user;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000450d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000450c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000450c1');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_valoracion('%s')$q$, pg_temp.k('vpa_a2'))) like 'P0001:%';
@@ -222,7 +223,7 @@ begin
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000450d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000450c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000450c1');
 do $$
 declare g jsonb := app.entrega_de_guardia(); sec jsonb;
 begin

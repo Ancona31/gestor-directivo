@@ -4,6 +4,7 @@
 -- En Postgres simple, storage.objects es el del sustituto (supabase/local/sustituto_auth.sql):
 -- aquí se prueban las políticas, no la subida real ni las URLs firmadas.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;  -- encadena la auditoría en cada sentencia para poder verificarla
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -130,17 +131,17 @@ insert into public.estancias (id, unidad_id, servicio_id, paciente_id, clave_ide
    '00000000-0000-0000-0000-00000000aa02', gen_random_uuid(), 'urgencias', 40);
 
 -- d1 y d5 personal A · d2 personal B · d3 quirófano A · d4 kiosko A · d6 pantalla A
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'personal') as b,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'quirofano') as q,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'kiosko') as k,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'pantalla') as p;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b2') as b,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'quirofano') as q,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'kiosko') as k,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'pantalla') as p;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d1', 'Navegador d1', '10.0.0.1')).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d5', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000000d2', null, null)).id;
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000000d3', null, null)).id;
-select (app.canjear_enlace((select k from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
-select (app.canjear_enlace((select p from tok), '00000000-0000-0000-0000-0000000000d6', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000000d3', null, null)).id;
+select (pg_temp.abrir_sin_persona((select k from tok), '00000000-0000-0000-0000-0000000000d4', null, null)).id;
+select (pg_temp.abrir_sin_persona((select p from tok), '00000000-0000-0000-0000-0000000000d6', null, null)).id;
 
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
@@ -160,7 +161,7 @@ reset role;
 -- ── Reserva desde el personal de A ─────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c3');
 do $$
 declare a public.archivos;
 begin
@@ -336,6 +337,7 @@ begin
 end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000000000d5');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 begin
   assert (select count(*) from public.archivos) = 2, 'otra sesión del servicio ve lo confirmado';
@@ -345,12 +347,12 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d3');  -- quirófano A
 do $$
 begin
-  assert (select count(*) from public.archivos) = 0, 'quirófano no ve cartillas ni snapshots';
+  assert (select count(*) from public.archivos) = 0, 'el equipo sin persona no ve cartillas ni snapshots';
   assert pg_temp.objetos_visibles() = 0;
   assert pg_temp.error_de(format($q$select * from app.fn_abrir_archivo('%s')$q$, pg_temp.k('cartilla')))
     like 'P0002:%';
   assert pg_temp.error_de($q$select app.fn_reservar_archivo('cartilla', 'image/jpeg', 10)$q$) like '42501:%';
-  assert (app.fn_reservar_archivo('hoja_consumo', 'image/webp', 2000)).bucket = 'evidencia', 'quirófano sube hoja de consumo';
+  assert pg_temp.error_de($q$select app.fn_reservar_archivo('hoja_consumo', 'image/webp', 2000)$q$) like '42501:%';
 end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');  -- kiosko A

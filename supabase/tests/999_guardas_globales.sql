@@ -674,7 +674,6 @@ begin
     ('app.fn_crear_enlace_persona(uuid)', '{authenticated}'),
     ('app.fn_revocar_enlace_persona(uuid)', '{authenticated}'),
     ('app.enlaces_del_personal()', '{authenticated}'),
-    ('app.crear_enlace(uuid, public.ambito_acceso)', '{service_role}'),
     ('app.canjear_enlace(text, uuid, text, inet, uuid)', '{service_role}'),
     ('app.parametro_acceso(uuid, text, integer)', '{}'),
     ('app.parametro_de(jsonb, text, integer)', '{}'),  -- 1300: solo por app.estado_de_sesion

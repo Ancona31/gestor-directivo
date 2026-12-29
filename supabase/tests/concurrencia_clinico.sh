@@ -86,12 +86,12 @@ insert into auth.users (id, is_anonymous) values ('$JEFE', false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
   values ('$PJEFE', '$UNIDAD', '$SERVICIO', 'jefe', 'Jefe Concurrencia', '$JEFE');
 SQL
-# Seis dispositivos del ámbito personal canjean el mismo enlace de SERVICIO; uno, el de SERVICIO2.
-TOKEN="$(q -c "select app.crear_enlace('$SERVICIO', 'personal')")"
+# Seis computadoras del piso canjean el mismo enlace de SERVICIO; una, el de SERVICIO2.
+TOKEN="$(q -c "select app.crear_enlace_piso('$SERVICIO')")"
 for i in 0 1 2 3 4 5; do
   q -c "select (app.canjear_enlace('$TOKEN', '${D[$i]}', 'concurrencia', null)).id" >/dev/null
 done
-TOKEN2="$(q -c "select app.crear_enlace('$SERVICIO2', 'personal')")"
+TOKEN2="$(q -c "select app.crear_enlace_piso('$SERVICIO2')")"
 q -c "select (app.canjear_enlace('$TOKEN2', '${D[6]}', 'concurrencia', null)).id" >/dev/null
 # 0252: capturar exige persona declarada: una residente por servicio.
 q <<SQL >/dev/null
@@ -103,6 +103,9 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado) value
   ('$RES1', '$UNIDAD', '$SERVICIO', 'R2'), ('$RES2', '$UNIDAD', '$SERVICIO2', 'R2');
 update public.sesiones_dispositivo set personal_declarado_id = case servicio_id when '$SERVICIO' then '$RES1'::uuid else '$RES2'::uuid end
  where unidad_id = '$UNIDAD';
+insert into privado.actividad_sesiones as a (sesion_id, actividad_en, desbloqueada_en)
+  select id, now(), now() from public.sesiones_dispositivo where unidad_id in ('$UNIDAD')
+  on conflict (sesion_id) do update set actividad_en = now(), desbloqueada_en = now(), bloqueada_en = null;
 commit;
 SQL
 

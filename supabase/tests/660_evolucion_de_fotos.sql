@@ -9,6 +9,7 @@
 -- 3. La unidad vecina no ve ni toca nada.
 -- Sin depender de la hora: los instantes salen de los periodos que nacieron.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -117,8 +118,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000660c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000660b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000660b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000660b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000660b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000660d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000660d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -141,9 +142,9 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000660d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000660c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000660c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000660d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000660c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000660c1');
 
 -- ── 1a. La cuota de fábrica: el archivo 150 entra, el 151 no ─────────────────────
 do $$
@@ -203,7 +204,7 @@ begin
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000660d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000660c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000660c1');
 
 -- ── 2. La evolución: una serie diaria con foto y un día sin foto ─────────────────
 do $$
@@ -229,7 +230,7 @@ select pg_temp.al_dia('00000000-0000-0000-0000-0000000660b1', pg_temp.t('t0') + 
 select pg_temp.al_dia('00000000-0000-0000-0000-0000000660b1', pg_temp.t('t0') + interval '1 day 5 minutes');
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000660d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000660c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000660c1');
 do $$
 declare e uuid := pg_temp.k('e'); v public.pendiente_serie_vueltas;
 begin
@@ -247,7 +248,7 @@ reset role;
 select pg_temp.al_dia('00000000-0000-0000-0000-0000000660b1', pg_temp.t('t0') + interval '2 days 5 minutes');
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000660d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000660c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000660c1');
 do $$
 declare ev jsonb; s jsonb; vs jsonb; d date;
 begin
@@ -286,7 +287,7 @@ reset role;
 select pg_temp.anular_foto(pg_temp.k('f1'));
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000660d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000660c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000660c1');
 do $$
 declare vs jsonb := app.evolucion_de_fotos(pg_temp.k('e')) -> 'series' -> 0 -> 'vueltas';
 begin
@@ -297,7 +298,7 @@ end $$;
 
 -- ── 3. La unidad vecina no ve ni toca nada ─────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000660d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000660c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000660c9');
 do $$
 declare eb uuid; ev jsonb;
 begin

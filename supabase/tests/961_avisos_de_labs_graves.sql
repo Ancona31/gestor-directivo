@@ -3,6 +3,7 @@
 -- PROGRAMADO no se desprograma y su aviso urgente dice que no se desprogramó (Hb o glucosa no
 -- operable). Cortes distintos por servicio; la vecina no ve nada. Sin hora fija.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -88,8 +89,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9989610' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000961c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000961b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000961b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000961b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000961b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000961d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-0000000961d' || n)::uuid, null, null)).id
@@ -116,10 +117,10 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000961d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000961c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000961c9');
 select pg_temp.guardar('b', pg_temp.ingresar('Vecino', '9610000009', '00000000-0000-0000-0000-0000000961c8'));
 select pg_temp.como('00000000-0000-0000-0000-0000000961d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000961c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000961c1');
 select pg_temp.guardar('a', pg_temp.ingresar('Listo', '9610000001', '00000000-0000-0000-0000-0000000961c3'));
 select pg_temp.completar(pg_temp.k('a'));
 select pg_temp.guardar('s', pg_temp.ingresar_sin('Sin tratante', '9610000002'));
@@ -130,7 +131,7 @@ update public.estancias set medico_tratante_id = '00000000-0000-0000-0000-000000
 update public.estancias set medico_tratante_id = null where id = pg_temp.k('s');
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000961d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000961c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000961c1');
 
 -- ── 1. «Valorar transfusión» con cualquier Hb menor del corte: al tratante y al jefe ──
 do $$
@@ -168,7 +169,7 @@ end $$;
 -- ── 2. El programado no se desprograma: aviso urgente al tratante y al jefe ────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000961d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000961c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000961c1');
 do $$
 begin
   perform app.fn_capturar_laboratorios(pg_temp.k('a'), 9, null, null, 300, null, now() - interval '5 minutes',
@@ -202,7 +203,7 @@ end $$;
 -- ── 3. Cortes del servicio y la vecina ─────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000961d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000961c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000961c9');
 do $$
 begin
   perform app.fn_capturar_laboratorios(pg_temp.k('b'), 7.5, null, null, null, null, now() - interval '10 minutes',
@@ -212,7 +213,7 @@ begin
   assert (select count(*) from public.notificaciones) = 0, 'el residente vecino no ve avisos de nadie';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000961d8');
-select app.declarar_personal('00000000-0000-0000-0000-0000000961c8');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000961c8');
 do $$
 begin
   assert (select count(*) from public.notificaciones) = 1
@@ -220,7 +221,7 @@ begin
     'con corte 7, solo 6.5 avisa; y solo ve lo suyo';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000961d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000961c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000961c3');
 do $$
 begin
   assert (select count(*) from public.notificaciones) = 5, 'la tratante de A ve las suyas: 2 de transfusión, 2 de programado con labs alterados y 1 de transfusión programada';
