@@ -75,6 +75,7 @@ test("la jefatura la agrega, la deja de ofrecer y la vuelve a ofrecer", async ({
   await ficha(page).getByRole("button", { name: "Ya no ofrecerla" }).click();
   await expect(ficha(page).getByText("Ya no se ofrece al pedir.", { exact: true })).toBeVisible();
   await expect(ficha(page).getByRole("button", { name: "Volver a ofrecerla" })).toBeVisible();
+  await expect(ficha(page).getByText("Ya la pueden pedir")).toHaveCount(0);
   const oculta = () =>
     psql(`select oculta from public.claves_material
            where servicio_id = '${j.servicioId}' and clave = 'ORT-001'`);

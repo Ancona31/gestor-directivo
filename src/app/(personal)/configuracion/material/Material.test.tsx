@@ -22,6 +22,7 @@ vi.mock("./acciones", () => ({
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => "/configuracion/material/claves",
+  useSelectedLayoutSegments: () => [],
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
 }));
 

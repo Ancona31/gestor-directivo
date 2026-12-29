@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import {
   Aviso,
@@ -14,6 +13,7 @@ import {
   Pantalla,
   PantallaEmpujada,
 } from "@/componentes/ui";
+import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { InsigniaPropia } from "@/componentes/material/InsigniaPropia";
 import {
   CATEGORIA_PROPIA,
@@ -46,7 +46,7 @@ export const POR_PAGINA = 25;
  * (?clave=…) para volver a ella.
  */
 export function Claves({ total, categorias }: { total: number; categorias: CategoriaConConteo[] }) {
-  const parametros = useSearchParams();
+  const { poner: ponerDireccion, consulta: parametros } = useDireccionPropia();
   const [consulta, setConsulta] = useState("");
   const [categoria, setCategoria] = useState<CategoriaMaterial | null>(null);
   const [verMas, setVerMas] = useState(0);
@@ -133,10 +133,13 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
     const url = new URL(window.location.href);
     if (clave) url.searchParams.set("clave", clave);
     else url.searchParams.delete("clave");
-    window.history.replaceState(window.history.state, "", url);
+    ponerDireccion(url);
   }
 
   function cambio(nueva: Ficha) {
+    // «Agregada… ya la pueden pedir» deja de valer con el cambio que sigue.
+    altas.limpiar();
+    setNota(null);
     // Si llega tarde y ya se abrió otra, no la reemplaza.
     setFicha((f) =>
       f.clave === nueva.clave ? { clave: nueva.clave, ficha: nueva, error: null } : f,
