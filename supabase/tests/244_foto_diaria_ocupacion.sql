@@ -9,6 +9,7 @@
 --    cerrada no cambia. Reconstrucción: solo el jefe, solo su servicio, solo días terminados.
 -- Sin horas futuras ni dependencia de la hora del día (corre igual a las 00:10 y a las 23:50).
 begin;
+\ir lib/computadora_del_piso.sql
 -- Una unidad de esta prueba tiene la zona rota, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
@@ -71,8 +72,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000244c1', '00000000-0000-0000-0000-0000000244a1', '00000000-0000-0000-0000-0000000244b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000244c2', '00000000-0000-0000-0000-0000000244a2', '00000000-0000-0000-0000-0000000244b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000244b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000244b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000244b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000244b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000244d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000244d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -93,7 +94,7 @@ end $$;
 -- ── Pacientes (A con la zona de fábrica; B en Tijuana) ──────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000244d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000244c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000244c1');
 do $$
 declare z text := app.zona_horaria_de_fabrica(); ini timestamptz := pg_temp.hoy_inicio(app.zona_horaria_de_fabrica());
 begin
@@ -109,7 +110,7 @@ begin
   perform pg_temp.guardar('espera', pg_temp.ingresar('Espera', '2440000004', null, ini - interval '40 hours'));
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000244d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000244c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000244c2');
 do $$
 begin
   perform pg_temp.guardar('b', pg_temp.ingresar('Be', '2440000099', '101', pg_temp.hoy_inicio('America/Tijuana') - interval '30 hours'));
@@ -201,7 +202,7 @@ end $$;
 -- ── 3. Lectura: solo el jefe, solo su servicio; reconstrucción ──────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000244d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000244c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000244c1');
 do $$
 begin
   assert not exists (select from public.fotos_ocupacion), 'el residente no lee indicadores';

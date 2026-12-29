@@ -3,6 +3,7 @@
 -- solo sus dispositivos; los enlaces compartidos no tocan los personales; todo auditado sin la
 -- huella. La concurrencia está en concurrencia_acceso.sh (f–i).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -91,9 +92,9 @@ reset role;
 select (app.canjear_enlace((select valor from t where nombre = 'uno'), '00000000-0000-0000-0000-0000000000d1', 'Nav 1', null)).id;
 select (app.canjear_enlace((select valor from t where nombre = 'uno'), '00000000-0000-0000-0000-0000000000d2', 'Nav 2', null)).id;
 select (app.canjear_enlace((select valor from t where nombre = 'dos'), '00000000-0000-0000-0000-0000000000d3', 'Nav 3', null)).id;
--- Dispositivo compartido de quirófano: sigue eligiendo nombre
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'quirofano'),
-          '00000000-0000-0000-0000-0000000000d4', 'Nav Q', null)).id;
+-- Computadora del piso: ahí se cambia de persona
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1'),
+          '00000000-0000-0000-0000-0000000000d4', 'Piso', null)).id;
 do $$
 begin
   assert (select count(*) from public.sesiones_dispositivo
@@ -116,14 +117,13 @@ begin
     'un dispositivo no crea enlaces';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000e1');
 
 -- ── Regenerar: solo cae el enlace anterior de esa persona ──────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000000f1');
 insert into t values ('uno_nuevo', app.fn_crear_enlace_persona('00000000-0000-0000-0000-0000000000e1'));
--- Un enlace compartido nuevo no toca los personales
+-- El enlace nuevo de una persona no toca el del piso
 reset role;
-select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'kiosko') is not null;
 do $$
 begin
   assert (select count(*) from public.sesiones_dispositivo
@@ -132,11 +132,11 @@ begin
   assert (select revocada_en is null from public.sesiones_dispositivo where id = '00000000-0000-0000-0000-0000000000d3'),
     'la otra persona sigue dentro';
   assert (select revocada_en is null from public.sesiones_dispositivo where id = '00000000-0000-0000-0000-0000000000d4'),
-    'el quirófano sigue dentro';
+    'el piso sigue dentro';
   assert (select count(*) from privado.enlaces_acceso
            where personal_id = '00000000-0000-0000-0000-0000000000e1' and revocado_en is null) = 1;
   assert (select count(*) from privado.enlaces_acceso
-           where personal_id is not null and revocado_en is null) = 2, 'el kiosko no revocó enlaces personales';
+           where personal_id is not null and revocado_en is null) = 2, 'uno vigente por persona';
 end $$;
 -- El token viejo ya no sirve; el nuevo sí
 do $$
@@ -193,11 +193,12 @@ begin
   assert pg_temp.error_de(format('select app.canjear_enlace(%L, %L, null, null)',
            (select valor from t where nombre = 'dos'), '00000000-0000-0000-0000-0000000000d7')) = '28000';
 end $$;
--- La baja del residente uno cierra también el quirófano donde eligió su nombre
+-- La baja del residente uno lo saca del piso, que sigue sirviendo a los demás
 update public.personal set activo = false where id = '00000000-0000-0000-0000-0000000000e1';
 do $$
 begin
-  assert (select revocada_en is not null from public.sesiones_dispositivo where id = '00000000-0000-0000-0000-0000000000d4');
+  assert (select revocada_en is null and personal_declarado_id is null and app.estado_de_sesion(s) = 'bloqueada'
+            from public.sesiones_dispositivo s where id = '00000000-0000-0000-0000-0000000000d4');
 end $$;
 
 -- ── Bitácora: quién creó y revocó, sin la huella ───────────────────────────────

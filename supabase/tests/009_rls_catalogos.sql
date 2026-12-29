@@ -1,6 +1,7 @@
 -- Pruebas de RLS de los catálogos clínicos y de auth_user_id fuera de lo legible.
 -- Cruces: otro servicio, otra unidad, kiosko, pantalla, quirófano, sin sesión y jefe ajeno.
 begin;
+\ir lib/computadora_del_piso.sql
 
 create or replace function pg_temp.debe_fallar(consulta text, motivo text) returns void
 language plpgsql as $$
@@ -72,15 +73,15 @@ insert into public.estancia_esperada (unidad_id, servicio_id, cie10_prefijo, dia
   ('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'S72', 12);
 
 -- Dispositivos: d1 personal A · d2 personal B · d3 kiosko A · d4 pantalla A · d5 quirófano A
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal'),
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1'),
   '00000000-0000-0000-0000-0000000000d1', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'personal'),
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b2'),
   '00000000-0000-0000-0000-0000000000d2', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'kiosko'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'kiosko'),
   '00000000-0000-0000-0000-0000000000d3', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'pantalla'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'pantalla'),
   '00000000-0000-0000-0000-0000000000d4', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'quirofano'),
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000000b1', 'quirofano'),
   '00000000-0000-0000-0000-0000000000d5', null, null)).id;
 
 create temp table conteos as
@@ -118,6 +119,7 @@ reset role;
 -- ── Dispositivo personal de A (d1) ─────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 begin
   assert (select count(*) from public.cat_diagnosticos) = (select diagnosticos from conteos),
@@ -164,12 +166,13 @@ do $$
 begin
   assert pg_temp.error_de($q$select auth_user_id from public.personal$q$) like '42501:%',
     'dispositivo pide auth_user_id';
-  assert (select count(*) from public.personal) = 1, 'el resto de personal sigue legible';
-  assert (select nombre_completo from public.personal) = 'Jefe Prueba A';
+  assert (select string_agg(nombre_completo, ', ' order by nombre_completo) from public.personal) = 'Jefe Prueba A, Residente De Turno',
+    'el resto de personal sigue legible';
 end $$;
 
 -- ── Dispositivo de B (d2): solo B ──────────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 begin
   assert not exists (select from public.cat_procedimientos
@@ -181,12 +184,11 @@ begin
             '00000000-0000-0000-0000-0000000000b2', 'rafi', 5)) > 0;
 end $$;
 
--- ── Quirófano (d5): lee; kiosko (d3) y pantalla (d4): nada ─────────────────────
+-- ── Equipos sin persona (1460): quirófano (d5), kiosko (d3) y pantalla (d4), nada ──
 select pg_temp.como('00000000-0000-0000-0000-0000000000d5');
 do $$
 begin
-  assert (select count(*) from public.cat_procedimientos) = (select proc_a from conteos);
-  assert (select count(*) from public.cat_diagnosticos) > 0;
+  assert (select count(*) from public.cat_procedimientos) = 0 and (select count(*) from public.cat_diagnosticos) = 0;
   assert pg_temp.error_de($q$update public.cat_procedimientos set activo = false$q$) like '42501:%';
 end $$;
 
@@ -249,7 +251,8 @@ begin
     'también por la función';
   perform app.fn_guardias_iniciar(array['A']);
   perform app.fn_alta_residente('Residente Nuevo', 'R1', (select id from public.guardias where nombre = 'A'));
-  assert (select count(*) from public.personal) = 2;
+  assert (select string_agg(nombre_completo, ', ' order by nombre_completo) from public.personal)
+         = 'Jefe Prueba A2, Residente De Turno, Residente Nuevo';
 end $$;
 select pg_temp.debe_fallar(
   $q$insert into public.cat_procedimientos (unidad_id, servicio_id, nombre, region_anatomica, complejidad)

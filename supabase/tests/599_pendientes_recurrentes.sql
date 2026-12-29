@@ -7,6 +7,7 @@
 -- termina y no bloquea «Dar de alta» ni pide decisión; la unidad vecina no ve ni toca nada.
 -- Independiente de la hora real: los instantes se calculan desde los periodos que nacieron.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -114,8 +115,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9985990' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000599c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000599b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000599b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000599b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000599b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000599d' || n)::uuid, null, null)).id
   from unnest(array[1, 2, 3]) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000599d9', null, null)).id;
@@ -199,14 +200,14 @@ end $$;
 -- ── 2. Pacientes en las dos unidades ──────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000599d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000599c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000599c9');
 do $$ begin perform pg_temp.guardar('pb1', pg_temp.ingresar('Vecino Uno', '5990000091', '401')); end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000599d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000599c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000599c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000599d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000599c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000599c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000599d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000599c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000599c1');
 do $$
 begin
   perform pg_temp.guardar('pa' || n, pg_temp.ingresar('A ' || n, '599000000' || n, '30' || n)) from generate_series(1, 4) n;
