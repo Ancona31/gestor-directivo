@@ -197,6 +197,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.atencion_comprobantes', 'vaciar', 'comprobantes de incapacidad de los pacientes (1440)'),
   ('public.atencion_quejas', 'vaciar', 'quejas de pacientes y su solicitud de cambio de médico (1451)'),
   ('public.atencion_fechas_vistas', 'vaciar', 'qué fecha de su cirugía ya vio cada paciente (1456)'),
+  ('privado.atencion_piso_dicho', 'vaciar', 'lo último que se le enseñó a cada familiar en «Mi paciente está en piso» (1458)'),
   ('public.atencion_personas', 'vaciar', 'pacientes que usan su entrada: afiliación, CURP y teléfono (1439)'),
   ('public.turnos', 'vaciar', 'turnos de consulta (NSS y nombre)'),
   ('public.turnos_jornadas', 'vaciar', 'jornadas de turnos (contador del día)'),

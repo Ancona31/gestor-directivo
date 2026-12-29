@@ -12,7 +12,7 @@ import {
   type CirugiaColegiada,
 } from "@/lib/dominio/quirofano/acta-colegiada";
 import { mayuscula } from "@/lib/dominio/quirofano/dia";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { FUENTE, PESO } from "../../tipografia";
 import {
   Cabecera,
@@ -213,7 +213,7 @@ export function PlantillaActaColegiada({
   const p = paletaQuirofano(membrete.color);
   const e = acta.encabezado;
   const zona = e.zona ?? membrete.zona;
-  const generada = paredEnZona(new Date(acta.generadaEn), zona);
+  const generada = paredEn(new Date(acta.generadaEn), zona);
   const semana = `${fechaNumerica(e.desde).slice(0, 5)}–${fechaNumerica(e.hasta)}`;
   const esAnexo = acta.tipo === "anexo";
   const documento = esAnexo
@@ -222,10 +222,7 @@ export function PlantillaActaColegiada({
   const campos: [string, string][] = [
     [esAnexo ? "Anexo núm." : "Acta núm.", acta.numero],
     ["Semana", semana],
-    [
-      "Junta",
-      e.juntaEn ? paredEnZona(new Date(e.juntaEn), zona).slice(0, 16).replace("T", " ") : "",
-    ],
+    ["Junta", e.juntaEn ? paredEn(new Date(e.juntaEn), zona).slice(0, 16).replace("T", " ") : ""],
     [
       esAnexo ? "Generado" : "Cerrada",
       `${fechaNumerica(generada.slice(0, 10))} ${generada.slice(11, 16)}`,
@@ -294,7 +291,7 @@ export function PlantillaActaColegiada({
               ]}
               filas={acta.cambios.map((k) => [
                 (() => {
-                  const w = paredEnZona(new Date(k.en), zona);
+                  const w = paredEn(new Date(k.en), zona);
                   return `${fechaNumerica(w.slice(0, 10))} ${w.slice(11, 16)}`;
                 })(),
                 <Lineas key="c" partes={[k.paciente, k.servicio]} />,
