@@ -620,3 +620,9 @@ Rama `material-terminaciones` (ya subida, sin PR; `/home/user/wt/vdev`; contiene
 - **124 (1475, `70c4a4f0e`): contestado «no pasa»**, una falla media: la externa pierde al separarse el pedido hecho en Piso que esperaba cirugía (`cirugia_id` vacío). Arreglo probado y mandado: antes de separar, ligar a la cirugía el pedido que da `app.material_destino`. **Falta:** con el sha nuevo, ver solo ese cambio y correr 1475, 1424, 1413 y los dos casos (pedido antes de ligar; externa sin fecha).
 - `/home/user/wt/r400` (en `70c4a4f0e`) y la base `r400sql` se quedan hasta ese sha; luego se borran.
 - Siguen esperando: sha nuevo del 388, pedido 72 de Piso y el 392 (lo une el PM).
+
+### 29-dic, 21:15 UTC · orden vigente del PM (reemplaza la anterior)
+1. **EN CURSO:** `e2e/material-relectura.spec.ts`, «clave, encendida: si al salir de la pantalla chocó, lo escrito sigue al volver con atrás». Falló a ratos en las corridas completas del 28 (390) y del 29 (1280). Averiguar si es la prueba o la app y **decírselo al PM antes de corregir**.
+2. Revisar la **1459** (PR 401, rama `piso/guardar-lo-visto`, primer sha `011bf52c9`) cuando Piso traiga `develop`; **388**; **72** (1461); **124** (1475) corregida. Cada una con «pasa / no pasa», sha y MCP. La 1459: egreso, otro servicio, actualizar y valoración mandan lo que se veía y la base lo compara. Piso avisa que de sus 9 fallas de navegador, 8 las atiende el 388 y 1 necesita WebKit.
+3. **392** (1466) al día para su turno.
+- Trampa: el montaje local necesita Postgres encendido (`pg_ctlcluster 16 main start`) y `node_modules` de `/home/user/wt/vdev`.
