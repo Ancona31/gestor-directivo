@@ -524,17 +524,18 @@ export function EmbudoSalida({
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
-/** Se quiso egresar y la ambulancia todavía no está: se quedó en alta demorada. `ademas`: qué más no cambió. */
+/** Se quiso egresar y la ambulancia todavía no está: se quedó en alta demorada. `conCirugia`: sigue también su cirugía. */
 export function hechoSinAmbulancia(
   p: PacienteSalida,
   plan: PlanEgreso,
   estado: EstadoVisible,
-  ademas?: string,
+  conCirugia = false,
 ): DatosHecho {
   return {
     titulo: "Alta demorada · sin ambulancia",
     excluir: ["egresar"],
-    detalle: `${p.nombre} sigue en piso${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}${ademas ? `; ${ademas}` : ""}. Cuenta días-cama perdidos.`,
+    // Con cirugía, corto: la barra enseña dos renglones.
+    detalle: `${p.nombre} sigue en piso${conCirugia ? ", con su cirugía" : ""}${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}.${conCirugia ? "" : " Cuenta días-cama perdidos."}`,
     icono: "pausa",
     color: "naranja",
     deshacer:

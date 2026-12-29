@@ -785,7 +785,7 @@ export function EmbudoPasos({
 
   const pos = posicionEnFlujo(def, a, flujo);
   // Grave, altas y egresos no se dan por hechos: se dice que se guarda y se espera a la base.
-  const posicion = enviando
+  const dePaso = enviando
     ? { ...pos, texto: "Guardando", textoFaltan: "" }
     : unaPregunta
       ? {
@@ -797,6 +797,8 @@ export function EmbudoPasos({
         ? // Embudo corto: sin «Revisa y confirma»; la última respuesta guarda (con «Deshacer»).
           { ...pos, texto: "Se guarda al terminar, sin revisión" }
         : pos;
+  // Aparte no hay barra que mover: con una fracción, el embudo cerrado animaría algo que no existe.
+  const posicion = enAparte ? { ...dePaso, fraccion: null } : dePaso;
 
   const alElegir = choque?.elegir;
   const tarjeta = choque

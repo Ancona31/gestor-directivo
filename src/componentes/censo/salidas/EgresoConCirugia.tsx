@@ -147,14 +147,7 @@ export function EgresoConCirugia({
             return aGuardado(r);
           }
           if (!r.valor.egresado || !egresaDeVerdad(plan)) {
-            listo(
-              hechoSinAmbulancia(
-                p,
-                plan,
-                contexto.estado,
-                "su cirugía sigue programada y el motivo queda anotado",
-              ),
-            );
+            listo(hechoSinAmbulancia(p, plan, contexto.estado, true));
             return { ok: true };
           }
           const v = conElMotivo(a, ctx);

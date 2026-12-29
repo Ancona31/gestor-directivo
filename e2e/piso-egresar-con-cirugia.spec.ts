@@ -129,7 +129,7 @@ for (const t of [
     await expect(deshecho(page)).toContainText("Programado");
     await sana(page, `piso-72-${t.nombre}-regreso`);
     expect(cirugia(p.cx)).toBe("programada|true");
-    await page.getByRole("button", { name: "Listo", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Listo", exact: true }).click();
     await expect(deshecho(page)).toHaveCount(0);
   });
 
@@ -185,7 +185,10 @@ test("en ambulancia que todavía no está: se queda en alta demorada y su cirug�
 
   // Se fue: directo a la hoja, con el motivo ya dicho y corregible. La mueven: se vuelve a avisar.
   await page.goto(`/censo/${p.id}/egreso?se_fue=1`);
-  await expect(hoja(page)).toContainText("Ya no necesita cirugía", { timeout: 20_000 });
+  const resueltos = page.getByRole("button", { name: /^Ya se resolvieron/ });
+  await resueltos.click({ timeout: 20_000 }); // «Solicitar ambulancia»: ningún egreso deja pendientes sin decidir.
+  await expect(hoja(page)).toContainText("Ya no necesita cirugía");
+  await expect(hoja(page)).toContainText("Ya se fue en ella");
   await expect(alerta(page)).toHaveCount(0);
   await sana(page, "piso-72-ya-se-fue");
   await hoja(page).getByRole("button", { name: "Cambiar motivo" }).click();
@@ -204,6 +207,7 @@ test("en ambulancia que todavía no está: se queda en alta demorada y su cirug�
   await page.goto(`/censo/${p.id}/egreso?se_fue=1`);
   await expect(alerta(page)).toContainText("Su cirugía cambió", { timeout: 20_000 });
   await alerta(page).getByRole("button", { name: "Ya no necesita cirugía" }).click();
+  await resueltos.click();
   await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
   await expect(egresado(page)).toBeVisible();
   expect(cirugia(p.cx)).toBe("suspendida|false");
@@ -236,6 +240,15 @@ test("desde su ficha: la alerta sale sobre ella, cancelar la deja abierta y egre
   await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
   await expect(egresado(page)).toContainText("Cancelada: ya no se quiere operar");
   expect(cirugia(p.cx)).toBe("suspendida|false");
+
+  // Al deshacer, su ficha no tapa lo que quedó: se abre al cerrarlo.
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+  await expect(deshecho(page)).toContainText("La cirugía regresó a su lugar");
+  await expect(page.locator("#contenido:visible")).toContainText(p.nombre);
+  await expect(ficha).toBeHidden();
+  await page.getByRole("dialog").getByRole("button", { name: "Listo", exact: true }).click();
+  await expect(deshecho(page)).toHaveCount(0);
+  await expect(ficha).toBeVisible();
 });
 
 test("la movieron mientras se veía la alerta: no se guarda y se enseña el día nuevo", async ({

@@ -6,6 +6,18 @@ import type { CirugiaDelEgreso, MotivoPrevisto } from "@/lib/dominio/censo/egres
 
 /** Qué se ve primero al egresar a quien tiene cirugía programada (1461). */
 vi.mock("next/navigation", () => ({ usePathname: () => "/censo", useRouter: () => ({}) }));
+// Con qué se pinta el embudo mientras la hoja va aparte.
+const posiciones: { fraccion: number | null }[] = [];
+vi.mock("@/componentes/ui/EmbudoGuiado", async (original) => {
+  const real = await original<typeof import("@/componentes/ui/EmbudoGuiado")>();
+  return {
+    ...real,
+    EmbudoGuiado: (props: Parameters<typeof real.EmbudoGuiado>[0]) => {
+      posiciones.push(props.posicion);
+      return <real.EmbudoGuiado {...props} />;
+    },
+  };
+});
 const { EgresoDelPaciente } = await import("./EgresoDelPaciente");
 
 const cirugia: CirugiaDelEgreso = {
@@ -65,6 +77,14 @@ describe("egresar a quien tiene cirugía programada", () => {
     const h = pinta([cirugia], null);
     expect(h).toContain("alerta-cirugia-programada");
     expect(h).toContain("¿Cuál es el motivo del egreso?");
+  });
+  it("con la hoja aparte, el embudo no mueve una barra que no se pinta", () => {
+    for (const previsto of [null, dicho]) {
+      posiciones.length = 0;
+      pinta([cirugia], previsto);
+      expect(posiciones.length).toBeGreaterThan(0);
+      expect(posiciones.every((x) => x.fraccion === null)).toBe(true);
+    }
   });
   it("con el motivo ya dicho: directo a la hoja, y se puede cambiar", () => {
     const h = pinta([cirugia], dicho);
