@@ -9,7 +9,7 @@ import {
   porQueNoEnEspacio,
   type ClaseLibre,
 } from "@/lib/dominio/quirofano/mesa/salas";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { sinPartir } from "@/lib/dominio/quirofano/dia";
 import { hhmm, horasDelTurno, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
@@ -349,10 +349,10 @@ export const MENSAJE_NO_CABE = (terminaMin: number, h: HorarioMin) =>
 export { jornadaDe as jornadaDeFecha } from "@/lib/dominio/quirofano/mesa/horario";
 
 /** «lun 4 · 08:15» de un instante, en la zona de la unidad. */
-export function momentoCorto(iso: string, zona: string | null): string {
+export function momentoCorto(iso: string, zona: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  const p = paredEnZona(d, zona);
+  const p = paredEn(d, zona);
   return `${diaCortoTitulo(p.slice(0, 10)).toLowerCase()} · ${p.slice(11, 16)}`;
 }
 

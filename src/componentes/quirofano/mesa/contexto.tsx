@@ -1,5 +1,7 @@
 "use client";
 
+import type { Choque } from "@/lib/dominio/guardado";
+import type { LugaresMesa } from "./useLugaresMesa";
 import { createContext, useContext, type ReactNode } from "react";
 import type { Propuesta } from "@/lib/dominio/quirofano/mesa/acomodo";
 import type {
@@ -37,9 +39,11 @@ export interface OpcionesEjecutar {
   /** Texto del aviso al salir bien (además de los avisos de la base). */
   exito?: string;
   /** El moderador confirma «Terminaría a las HH:MM»: se vuelve a llamar con `forzar`. */
-  conForzar?: (forzar: boolean) => Promise<ResultadoMesa<object>>;
+  conForzar?: (forzar: boolean) => Promise<ResultadoMesa<object> | null>;
   /** Dónde decir el rechazo, si hay una ficha encima: el aviso de la mesa quedaría detrás. */
   alFallar?: (mensaje: string) => void;
+  /** Otra persona ya la cambió y no se guardó (`dejo`: tocó «Dejar el de ahora»). */
+  alChocar?: (choque: Choque, dejo: boolean) => void;
 }
 
 export interface ContextoMesa {
@@ -49,7 +53,7 @@ export interface ContextoMesa {
   /** «Todas las cirugías» de esta misma lectura, que vienen detrás de la mesa (`carga.ts`). */
   cirugias?: Promise<LecturaCirugias | null> | null;
   hoy: string;
-  zona: string | null;
+  zona: string;
   servicios: Map<string, ServicioMesa>;
   salas: Map<string, SalaMesa>;
   /** Los turnos de la semana por `sala|fecha|turno`, con el borrador del moderador encima. */
@@ -81,7 +85,12 @@ export interface ContextoMesa {
   avisar(texto: string): void;
   /** Volver a leer la mesa (lo que cambió fuera de `ejecutar`: requisitos, compromisos…). */
   refrescar(): void;
-  ejecutar(f: () => Promise<ResultadoMesa<object>>, opciones?: OpcionesEjecutar): Promise<boolean>;
+  ejecutar(
+    f: () => Promise<ResultadoMesa<object> | null>,
+    opciones?: OpcionesEjecutar,
+  ): Promise<boolean>;
+  /** Apartar, mover, regresar a la cola y tiempo, sin pisar lo de otra persona. */
+  lugares: LugaresMesa;
   /** La clave de cada envío: la misma al reintentar mientras no se conozca el resultado. */
   claves: ClavesDeEnvio;
   /** Cómo va el panel de la izquierda (escritorio). */

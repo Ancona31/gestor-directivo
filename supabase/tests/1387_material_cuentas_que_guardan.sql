@@ -10,6 +10,8 @@
 -- Las sesiones se arman con las funciones de la app (boleto del PIN, enlace, desbloqueo del piso, alta de la colegiada).
 -- Cada intento se deshace: todos parten de lo mismo. Todo inventado.
 begin;
+\ir lib/computadora_del_piso.sql
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 set constraints public.avisar_cambio_proveedor deferred;
@@ -78,21 +80,20 @@ insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, des
 -- Con su PIN en su teléfono. La sesión del proveedor y la de la colegiada las cambia de ámbito la propia base.
 select pg_temp.entra(x, x) from unnest(array['residente', 'residente2', 'medico', 'proveedor', 'proveedor2', 'proveedor_sin_empresa',
                                              'residente_b', 'proveedor_b']) x;
--- La computadora del piso (con y sin alguien adentro) y los equipos de un enlace del servicio.
+-- La computadora del piso (con y sin alguien adentro) y equipos sin persona (1460).
 insert into privado.pines (personal_id, hash, actualizado_en)
   values (pg_temp.u('p-medico'), crypt('1234', gen_salt('bf', 4)), now());
 do $$
-declare piso text := app.crear_enlace_piso(pg_temp.u('sa')); suelto text; x text;
+declare piso text := app.crear_enlace_piso(pg_temp.u('sa')); x text;
 begin
   perform app.canjear_enlace(piso, pg_temp.u('piso_desbloqueado'), 'Piso', null);
   perform app.canjear_enlace(piso, pg_temp.u('piso_bloqueado'), 'Piso', null);
   insert into privado.transicion_acceso (servicio_id, unidad_id) values (pg_temp.u('sa'), pg_temp.u('ua'))
     on conflict (servicio_id) do update set enlaces_hasta = null, plazo_desde = null;
-  suelto := app.crear_enlace(pg_temp.u('sa'), 'personal');
-  perform app.canjear_enlace(suelto, pg_temp.u('equipo_compartido'), 'Compartido', null);
-  perform app.canjear_enlace(suelto, pg_temp.u('equipo_sin_nombre'), 'Compartido', null);
+  perform app.canjear_enlace(piso, pg_temp.u('equipo_compartido'), 'Compartido', null);
+  perform app.canjear_enlace(piso, pg_temp.u('equipo_sin_nombre'), 'Compartido', null);
   foreach x in array array['kiosko', 'quirofano', 'pantalla'] loop
-    perform app.canjear_enlace(app.crear_enlace(pg_temp.u('sa'), x::public.ambito_acceso), pg_temp.u(x), x, null);
+    perform pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('sa'), x::public.ambito_acceso), pg_temp.u(x), x, null);
   end loop;
 end $$;
 
@@ -108,7 +109,7 @@ begin
   perform pg_temp.soy('piso_desbloqueado');
   assert (app.fn_desbloquear_piso(pg_temp.u('p-medico'), null, '1234')).resultado = 'ok';
   perform pg_temp.soy('equipo_compartido');
-  perform app.declarar_personal(pg_temp.u('p-residente'));
+  perform pg_temp.entrar_al_piso(pg_temp.u('p-residente'));
 
   perform pg_temp.soy('jefa');
   perform app.fn_estrenar_quirofano();
@@ -303,7 +304,7 @@ insert into cuentas values
   ('suplente', '{captura,jefatura}'),         -- médico de base con su cuenta, en sus fechas
   ('medico', '{captura}'), ('residente', '{captura}'),
   ('piso_desbloqueado', '{captura}'),         -- la computadora del piso con alguien adentro
-  ('equipo_compartido', '{captura}'),         -- enlace del servicio, con nombre elegido
+  ('equipo_compartido', '{captura}'),         -- la computadora del piso, con otra persona
   ('proveedor', '{proveedor}'),
   ('proveedor_sin_empresa', '{}'), ('moderador', '{}'), ('medico_moderador', '{}'), ('colegiada_medico', '{}'), ('colegiada_asistente', '{}'),
   ('suplente_vencido', '{}'), ('jefe_sin_2fa', '{}'), ('piso_bloqueado', '{}'), ('equipo_sin_nombre', '{}'),

@@ -377,8 +377,7 @@ async function abrirFicha(page: Page, ruta: string): Promise<(dato: string) => L
     : page.locator("aside:visible").last();
   const renglon = (dato: string) =>
     raiz.getByRole("button", { name: new RegExp(`^${dato}`) }).first();
-  await abrir(page, ruta, enConfiguracion ? raiz.locator("summary") : renglon("Nombre"));
-  if (enConfiguracion) await raiz.locator("summary").click();
+  await abrir(page, ruta, renglon("Nombre"));
   return renglon;
 }
 
@@ -458,7 +457,12 @@ test.describe("la ficha de un residente", () => {
       const renglon = await abrirFicha(page, ruta + residente);
       const hoy = diaDeGuardia(new Date());
       const [mia, suya, suya2] = [40, 60, 80].map((n) => sumarDias(hoy, n));
-      const fecha = page.getByRole("dialog", { name: "Fin de rotación" }).locator("input");
+      // En la ficha única, la hoja del periodo; en la de antes, dos preguntas.
+      const enHoja = ruta.startsWith("/configuracion");
+      const hoja = page.locator("[data-editar-rotacion]");
+      const fecha = enHoja
+        ? hoja.getByLabel("Último día de su rotación")
+        : page.getByRole("dialog", { name: "Fin de rotación" }).locator("input");
       const base = () =>
         psql(`select rotante || ' ' || coalesce(fin_rotacion::text, '') from public.residentes
                where personal_id = '${residente}'`);
@@ -466,7 +470,11 @@ test.describe("la ficha de un residente", () => {
       await recorrer(page, {
         escribir: async () => {
           await renglon("Rotación").click();
-          await page.getByText("Rotante (con fecha de fin)", { exact: true }).click();
+          await (
+            enHoja
+              ? hoja.locator("label").filter({ hasText: /^Rotante$/ })
+              : page.getByText("Rotante (con fecha de fin)", { exact: true })
+          ).click();
           await fecha.fill(mia);
         },
         guardar: () => page.getByRole("button", { name: "Guardar", exact: true }).click(),

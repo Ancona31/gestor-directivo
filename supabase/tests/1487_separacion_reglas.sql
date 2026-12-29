@@ -9,7 +9,7 @@ begin;
 create temp table esperado (regla text primary key, veces int, dice text not null) on commit drop;
 insert into esperado values
   ('sesion', 12, 'una función con permisos propios que la app puede llamar obtiene el servicio de la sesión, ella o una que llama'),
-  ('recibe', 10, 'una función con permisos propios que alguien de fuera de la base puede llamar no recibe el servicio ni la unidad'),
+  ('recibe', 9, 'una función con permisos propios que alguien de fuera de la base puede llamar no recibe el servicio ni la unidad'),
   ('llave', 79, 'una llave entre tablas con unidad o servicio los incluye, para que nada apunte a un renglón de otro hospital'),
   ('servicio', 2, 'una tabla con servicio apunta a servicios (servicio_id, unidad_id): el servicio es de esa unidad'),
   ('sin_servicio', null, 'una función compara el servicio de cada tabla que lee o cambia, aunque la busque por su id'),

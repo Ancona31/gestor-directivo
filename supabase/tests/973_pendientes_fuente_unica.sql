@@ -7,6 +7,7 @@
 --   5. Cada pendiente dice qué guardia lo dejó; la entrega guarda la lista.
 --   6. La unidad vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -76,9 +77,9 @@ insert into public.guardia_rotaciones (unidad_id, servicio_id, desde, orden)
 values ('00000000-0000-0000-0000-0000000973a1', '00000000-0000-0000-0000-0000000973b1',
         app.guardia_de_la_unidad('00000000-0000-0000-0000-0000000973a1', now()),
         array['00000000-0000-0000-0000-0000000973e1', '00000000-0000-0000-0000-0000000973e2']::uuid[]);
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000973b1', 'personal'),
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000973b1'),
                            '00000000-0000-0000-0000-0000000973d1', null, null)).id;
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000973b2', 'personal'),
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000973b2'),
                            '00000000-0000-0000-0000-0000000973d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
@@ -94,10 +95,10 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000973d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000973c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000973c9');
 select pg_temp.guardar('vecino', pg_temp.ingresar('Vecino', '9720000099', false));
 select pg_temp.como('00000000-0000-0000-0000-0000000973d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000973c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000973c1');
 select pg_temp.guardar('anti', pg_temp.ingresar('Anticoagulado', '9720000001', true));
 select pg_temp.guardar('sin', pg_temp.ingresar('Sin anticoagulante', '9720000002', false));
 reset role;
@@ -174,7 +175,7 @@ begin
 end $$;
 -- El médico de base (en la misma computadora del piso) ve exactamente la misma lista y también
 -- completa (1000).
-select app.declarar_personal('00000000-0000-0000-0000-0000000973c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000973c2');
 do $$
 declare l jsonb := app.pendientes_del_servicio(); r text;
 begin
@@ -189,7 +190,7 @@ begin
   end;
   assert r = 'palomeó';
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000973c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000973c1');
 reset role;
 do $$
 begin

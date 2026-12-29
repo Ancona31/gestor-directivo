@@ -1,5 +1,6 @@
 "use client";
 
+import { useZona } from "@/componentes/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   colaSinAdelantos,
@@ -13,7 +14,7 @@ import {
   textosDelOrden,
   type ColaAcomodable,
 } from "@/lib/dominio/quirofano/mi-servicio/cola";
-import type { OperacionMs } from "@/lib/dominio/quirofano/mi-servicio/deshacer";
+import type { Reemplazo } from "@/lib/dominio/quirofano/lugar";
 import type { QuedoMs } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
 import type {
   CirugiaMs,
@@ -27,7 +28,6 @@ import { ordenarColaMsAccion } from "@/lib/servidor/quirofano/mi-servicio/accion
 import { useChoque } from "../useChoque";
 import { conComprobacion, seQueda, SIN_SABER, sinRespuesta } from "./conComprobacion";
 
-type Programar = Extract<OperacionMs, { op: "programar" }>;
 type Rechazo = ResultadoMs<object> & { ok: false };
 
 /**
@@ -98,7 +98,9 @@ export function useAdelantos({
             return r;
           }
           if (adelanto) {
-            const { programacionId, version } = r as Partial<QuedoMs>;
+            const { programacionId, version, reemplazo } = r as Partial<
+              QuedoMs & { reemplazo: Reemplazo }
+            >;
             setAdelantos((l) =>
               l.map((a) =>
                 a.clave === adelanto.clave
@@ -109,6 +111,8 @@ export function useAdelantos({
                         ...a.cirugia,
                         programacionId: programacionId || a.cirugia.programacionId,
                         version: version ?? a.cirugia.version,
+                        // Lo visto si se vuelve a mover antes de la relectura: como la dejó este guardado.
+                        colocadaEn: reemplazo?.quedo?.colocada_en ?? a.cirugia.colocadaEn,
                       },
                     }
                   : a,
@@ -137,25 +141,9 @@ export function useAdelantos({
     [releer],
   );
 
-  /**
-   * La clave de programar esa en ese lugar: la misma mientras no se sepa si quedó. Repetirlo después de
-   * perder la respuesta no la programa dos veces.
-   */
-  const claves = useRef(new Map<string, string>());
-  const claveDe = useCallback((op: Programar): string => {
-    const k = JSON.stringify([op.ref.id, op.lugar, op.duracionMin]);
-    const clave = claves.current.get(k) ?? crypto.randomUUID();
-    claves.current.set(k, clave);
-    return clave;
-  }, []);
-  /** La base ya contestó: el siguiente intento es otro. */
-  const soltarClave = useCallback((clave: string) => {
-    for (const [k, v] of claves.current) if (v === clave) claves.current.delete(k);
-  }, []);
-
   // ── La cola a mano ──
   const dudas = useRef(new Set<string>());
-  const { guardar: guardarSinPisar, tarjeta: tarjetaDeCola } = useChoque(lectura?.zona);
+  const { guardar: guardarSinPisar, tarjeta: tarjetaDeCola } = useChoque(useZona());
   const guardarOrden = async (
     p: ColaAcomodable,
     ids: readonly string[],
@@ -201,8 +189,6 @@ export function useAdelantos({
     acomodar,
     tarjetaDeCola,
     correr,
-    claveDe,
-    soltarClave,
     /** Hay algo a la vista que la base no ha confirmado: no se imprime. */
     guardando: adelantos.some((a) => a.version === null),
   };

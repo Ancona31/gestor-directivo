@@ -3,6 +3,8 @@ import { enlaceEnLaBase } from "@/lib/datos/atencion";
 import { bien, mal, mensajeDeBase, type Salida, type SesionJefe } from "@/lib/datos/jefatura/comun";
 import {
   leerTele,
+  lista,
+  objeto,
   RUTA_TELE,
   type AccionTele,
   type EnlaceDeLaTele,
@@ -12,6 +14,7 @@ import {
 import { RUTA_PACIENTE } from "@/lib/dominio/atencion-paciente";
 import { TOKEN_ENLACE } from "@/lib/dominio/quirofano/acta-colegiada";
 import { clientePrivilegiado } from "./cliente";
+import { ALMACEN, RUTA_ANUNCIO } from "../anuncios";
 import { hashDeToken } from "./enlace-colegiada";
 import { PREFIJO_DEL_PACIENTE, qrDelDia } from "./entrada-del-paciente";
 import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
@@ -26,7 +29,8 @@ import { comoBytea, esFaltaDePimienta, pimientas } from "./pimienta";
  *    ella el servicio. Aquí no se usa la clave de servicio.
  *  - La tele (`leerLaTele`): la «sesión» es el token. PRIMERO su forma y solo entonces, con la clave de servicio,
  *    app.tele_de_turnos, que busca por la huella, frena por origen a quien prueba direcciones y contesta lo mismo si no
- *    existe o se cambió.
+ *    existe o se cambió. La imagen de un anuncio (`imagenDeLaTele`) se busca en eso mismo: con la clave se baja solo la ruta que
+ *    dio la base, si ese servicio la enseña hoy.
  */
 
 const PREFIJO = "argus:tele-de-turnos:";
@@ -128,6 +132,14 @@ async function enlaceDe<Mas extends object>(
   });
 }
 
+async function buscar(hash: string, ip: string | null): Promise<unknown> {
+  const { data, error } = await clientePrivilegiado()
+    .schema("app")
+    .rpc("tele_de_turnos", { p_hash: hash, p_ip: ip ?? "" });
+  if (error) throw new Error("No se pudo leer la tele.");
+  return data;
+}
+
 /** Lo que enseña la tele. Un token con otra forma no llega a la base. `ip`: para el freno. */
 export async function leerLaTele(
   token: string,
@@ -136,10 +148,21 @@ export async function leerLaTele(
 ): Promise<LoDeLaTele> {
   if (!TOKEN_ENLACE.test(token)) return { estado: "no_disponible" };
   const hash = comoBytea(hashDeToken(token));
-  const { data, error } = await clientePrivilegiado()
-    .schema("app")
-    .rpc("tele_de_turnos", { p_hash: hash, p_ip: ip ?? "" });
-  if (error) throw new Error("No se pudo leer la tele.");
+  const data = await buscar(hash, ip);
   const { estado, hoy } = data as { estado: string; hoy?: string };
   return leerTele(data, estado === "abierta" && hoy ? await qrDelDia(hash, hoy, origen) : null);
+}
+
+/** La imagen de un anuncio que esa tele enseña hoy; null, no la enseña o no se pudo leer. */
+export async function imagenDeLaTele(
+  token: string,
+  ip: string | null,
+  imagen: string,
+): Promise<ArrayBuffer | null> {
+  if (!TOKEN_ENLACE.test(token)) return null;
+  const { anuncios } = objeto(await buscar(comoBytea(hashDeToken(token)), ip));
+  const ruta = lista(anuncios).find((a) => a.imagen === imagen)?.ruta;
+  if (typeof ruta !== "string" || !RUTA_ANUNCIO.test(ruta)) return null;
+  const { data } = await clientePrivilegiado().storage.from(ALMACEN).download(ruta);
+  return data ? data.arrayBuffer() : null;
 }

@@ -68,10 +68,10 @@ const aviso = (page: Page) =>
     .last();
 const renglon = (page: Page, cual: "ahora" | "tuyo") =>
   aviso(page).locator(`[data-choque-renglon="${cual}"]`);
-/** La tarjeta salió, con quién y cuándo. */
+/** La tarjeta salió, con quién, a qué hora y hace cuánto. */
 async function avisa(page: Page, titulo: string, quien: string) {
   await expect(aviso(page).getByRole("heading", { name: titulo })).toBeVisible({ timeout: 20_000 });
-  await expect(renglon(page, "ahora")).toContainText(new RegExp(`${quien} · .*hace`));
+  await expect(renglon(page, "ahora")).toContainText(new RegExp(`${quien} · \\d\\d:\\d\\d, hace`));
 }
 const elegir = (page: Page, boton: string) =>
   aviso(page).getByRole("button", { name: boton, exact: true }).click();
@@ -897,9 +897,10 @@ for (const { encendida, viewport, como } of CASOS) {
     const { e, canul, otra } = await dosJefes(browser, viewport);
     interruptor(e.servicioId, encendida);
     await pedirDhs(e, await clienteJefe(e.j));
+    // En la Sala 2: la 1 ya tiene la operada del lunes de esta semana, y a ciertas horas se encimarían.
     psql(`update public.programaciones_quirofano
              set inicio = now() - interval '3 hours', fin = now() - interval '1 hour',
-                 fecha = app.hoy_de_la_unidad('${uuid(e.unidadId)}')
+                 fecha = app.hoy_de_la_unidad('${uuid(e.unidadId)}'), sala_id = '${uuid(e.sala2)}'
            where id = '${uuid(e.prog.ana)}';
           update public.cirugias set estado = 'realizada', entrada_quirofano = now() - interval '3 hours',
                  salida_quirofano = now() - interval '1 hour'

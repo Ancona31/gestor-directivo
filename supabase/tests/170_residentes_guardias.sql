@@ -367,12 +367,12 @@ reset role;
 
 -- ── 7. Otros: dispositivo del personal lee la guardia; el jefe de B no ve ni toca A ─
 reset role;
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash) values
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, personal_id) values
   ('00000000-0000-0000-0000-0000000170e1', '00000000-0000-0000-0000-0000000170b1',
-   '00000000-0000-0000-0000-0000000170a1', 'personal', sha256('prueba-170'::bytea));
-insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id) values
+   '00000000-0000-0000-0000-0000000170a1', 'personal', sha256('prueba-170'::bytea), pg_temp.id('Res Uno'));
+insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, personal_declarado_id, nombre_fijo) values
   ('00000000-0000-0000-0000-0000000170d1', '00000000-0000-0000-0000-0000000170b1',
-   '00000000-0000-0000-0000-0000000170a1', 'personal', '00000000-0000-0000-0000-0000000170e1');
+   '00000000-0000-0000-0000-0000000170a1', 'personal', '00000000-0000-0000-0000-0000000170e1', pg_temp.id('Res Uno'), true);
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000170d1');
 do $$
