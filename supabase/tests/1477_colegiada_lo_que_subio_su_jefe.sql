@@ -122,12 +122,23 @@ create function pg_temp.en_su_sala(c text) returns void language sql security de
   $$ update public.programaciones_quirofano set origen = 'mi_servicio', ciclo_id = null where id = pg_temp.prog(c) $$;
 create function pg_temp.la_mueven(c text, si boolean) returns void language sql security definer as $$
   update public.programaciones_quirofano set ciclo_id = case when si then pg_temp.k('ciclo-a') end where id = pg_temp.prog(c) $$;
+-- Se opera la primera de un internado, que conserva su lugar, y se le anota otra.
+create function pg_temp.opera_y_otra(c text) returns uuid language plpgsql security definer as $$
+declare v_primera uuid; v_otra uuid;
+begin
+  update public.cirugias set estado = 'realizada' where estancia_id = pg_temp.t(c) and estado = 'programada' returning id into strict v_primera;
+  insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, procedimiento_planeado_texto, diagnostico_cie10, diagnostico_texto)
+    select unidad_id, servicio_id, paciente_id, estancia_id, 'piso', 'Otra de prueba', diagnostico_cie10, diagnostico_texto
+      from public.cirugias where id = v_primera returning id into v_otra;
+  update public.estancias set estado = 'listo_para_programar' where id = pg_temp.t(c);
+  return v_otra;
+end $$;
 grant execute on all functions in schema pg_temp to public;
 
 set local role authenticated;
 do $$
 declare
-  v_pet uuid; v_pet2 uuid; v_uro uuid; q text; r jsonb;
+  v_pet uuid; v_pet2 uuid; v_uro uuid; v_otra uuid; q text; r jsonb;
 begin
   -- Dani, jefe de Cirugía General: lo suyo, subido o no. Da lugar a dos y suspende otra.
   perform pg_temp.soy('dani');
@@ -268,6 +279,30 @@ begin
   perform app.fn_mesa_liberar(pg_temp.prog('sube-l'), null, null, null, null);
   perform pg_temp.soy('lia');
   assert pg_temp.cola() = 'piso-sube' and pg_temp.no_la_ve(pg_temp.requisitos('sube-l')), 'la quitó: ' || pg_temp.cola();
+
+  -- Un internado que su jefe puso en la mesa: Lía la maneja. Ya operada, la sigue viendo; la otra que se le anote, no, hasta que se suba.
+  perform pg_temp.soy('dani');
+  execute replace(pg_temp.completa('piso'), '''cirugia''', '''estancia''');
+  perform app.fn_mesa_liberar(pg_temp.prog('sube'), null, null, null, null);
+  execute replace(pg_temp.pon('piso', 1, 'vespertino'), '''cirugia''', '''estancia''');
+  perform pg_temp.soy('lia');
+  execute replace(pg_temp.requisitos('piso'), '''cirugia''', '''estancia''');
+  assert pg_temp.lista() like '%piso%', 'colocada, internado: ' || pg_temp.lista();
+  v_otra := pg_temp.opera_y_otra('piso');
+  assert pg_temp.lista() like '%piso%' and pg_temp.semana() like '%piso%' and pg_temp.cola() = 'piso-sube,sube',
+    format('operada %s / %s / %s', pg_temp.lista(), pg_temp.semana(), pg_temp.cola());
+  foreach q in array array[pg_temp.requisitos('piso'), pg_temp.completa('piso'), pg_temp.pon('piso', 2)] loop
+    assert pg_temp.no_la_ve(replace(q, '''cirugia''', '''estancia''')), 'la otra del internado: ' || q;
+    assert pg_temp.no_la_ve(replace(q, pg_temp.t('piso')::text, v_otra::text)), 'la otra, por su id: ' || q;
+  end loop;
+  perform pg_temp.soy('gil');
+  assert pg_temp.no_la_ve(replace(pg_temp.requisitos('piso'), '''cirugia''', '''estancia''')), 'la vecina, el internado';
+  perform pg_temp.soy('dani');
+  assert pg_temp.cola() like '%piso,%', 'su jefe sí: ' || pg_temp.cola();
+  execute replace(pg_temp.sube('piso', true), '''cirugia''', '''estancia''');
+  perform pg_temp.soy('lia');
+  assert pg_temp.cola() = 'piso,piso-sube,sube', 'subida: ' || pg_temp.cola();
+  execute replace(pg_temp.requisitos('piso'), '''cirugia''', '''estancia''');
 end $$;
 reset role;
 

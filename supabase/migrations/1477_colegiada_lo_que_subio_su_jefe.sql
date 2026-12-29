@@ -5,7 +5,8 @@
 --
 -- La regla queda en cuatro funciones y las de la mesa la preguntan:
 --  · app.mesa_de_su_servicio: la cirugía es del servicio de la sesión, también en Argus. Contesta siempre sí o no.
---  · app.mesa_subida: su jefe la subió o tiene lugar en la mesa. Las pendientes de la colegiada nacen a la vista.
+--  · app.mesa_subida: su jefe la subió o tiene lugar en la mesa (de un internado, la que está programada).
+--    Las pendientes de la colegiada nacen a la vista.
 --  · app.mesa_la_toca: es suya, o es de su servicio del hospital y ya se subió.
 --  · app.mesa_ve: si se enseña con nombre a quien mira la mesa.
 -- Quien modera ve los requisitos, los cambia o adelanta en lo subido y en lo que ya tiene lugar en la mesa; para apartar y completar
@@ -34,7 +35,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
       or exists (select from public.programaciones_quirofano p
                    join public.cirugias x on x.id = p.cirugia_id and x.servicio_id = p.servicio_id
                   where p.unidad_id = p_unidad and p.liberada_en is null and (p.origen <> 'mi_servicio' or p.ciclo_id is not null)
-                    and case p_ref_tipo when 'cirugia' then x.id = p_ref_id when 'estancia' then x.estancia_id = p_ref_id end)
+                    and case p_ref_tipo when 'cirugia' then x.id = p_ref_id
+                                         when 'estancia' then x.estancia_id = p_ref_id and x.estado = 'programada' end)
 $$;
 
 create function app.mesa_la_toca(c jsonb, p_sh uuid, p_servicio_argus uuid, p_ref_tipo text, p_ref_id uuid) returns boolean
