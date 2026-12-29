@@ -4,6 +4,8 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 29-dic-2026 | Entrevista. «Aprobar maqueta»: la clave personalizada del catálogo (https://claude.ai/artifact/HmjX8t63oVsqzJBWH5rfGm). Decidido por el PM: sin tratante, el vale sale con el médico que manda la consulta externa o con el cirujano de la urgencia | Material y Piso |
+| 29-dic-2026 | Entrevista. La matrícula se agrega al perfil del jefe y del suplente de jefatura, para los formatos que salgan a su nombre | Acceso |
 | 29-dic-2026 | Entrevista. Se corrigen los formatos: donación y transfusión, 2 copias y 1; todos a nombre del tratante, si tiene cualquier ausencia su suplente, si no el jefe. El vale de material, igual. Decidido por el PM: la reimpresión conserva a quien salió la primera vez | Piso, Material y Quirófano |
 | 29-dic-2026 | Entrevista. Si de 2 paquetes solo llega 1, el pendiente de donadores **se cierra con lo que llegó** y la ficha dice «1 de 2»; si hace falta el otro, se pide un pendiente nuevo | Piso |
 | 29-dic-2026 | Regla para el PM: «cuando haya más de una decisión que tomar, pásamelo como modo entrevista, por favor, porque para que no te tenga yo que estar diciendo» | PM |
