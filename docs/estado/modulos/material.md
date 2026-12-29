@@ -725,3 +725,9 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **PR 410** `c473bce31`, a revisión de Quirófano. Capturas de lo construido (privada): https://claude.ai/artifact/NFu1QK9XrXv3Zko31cgfQj. Sustituye lo que decía «Falta» arriba.
 - La base completa dio tres fallas de este cambio (1280, 1387 y 1309), corregidas y repetidas. La función de contratos `claves_pedidas_material` se dejó como estaba.
 - Falta: verde en GitHub, dictamen de Quirófano y REPORTE al PM (pide número final). Bases locales por borrar: `propia`, `propiab`.
+
+### 29-dic, 23:45 UTC
+- **410** en `3d2904a25`: faltaba clasificar `claves_material_propias` en `supabase/demo/vaciar-pacientes.sql` y en `scripts/probar-vaciar.sh` (se conserva). Esa prueba completa ya pasa aquí. Toda tabla nueva se anota en esos dos archivos. Falta verde en GitHub, dictamen de Quirófano y REPORTE al PM. Bases `propia` y `propiab`, ya borradas.
+- **72 · PR 408 de Piso (`1af562666`): «no pasa»**, MCP sí. Si otra persona mueve la cirugía y la pantalla se relee sola (o se recarga), el día cambia en la hoja sin aviso y se guarda. Además, 3 de sus 8 de navegador fallan aquí. Lo demás, bien. Su migración pasa a la 1464. Al llegar el sha nuevo, revisar solo eso.
+- **131 de Quirófano (`e8a6a0aba`): «pasa»**, MCP sí. **1470, la unión con el 373 (`2951e5e79`): «pasa»**, MCP sí.
+- **Vale:** la matrícula sale de `app.matricula_de(persona, servicio)`, de Acceso (PR 409, sin unir): null si no está escrita. Mi migración va después de la suya. Falta la función de Piso (127).
