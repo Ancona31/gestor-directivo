@@ -14,9 +14,10 @@ import {
 } from "./atencion-incapacidad";
 import type { DatosDelServicio } from "./configuracion";
 import type { Visto } from "./guardado";
-import { sumarDias } from "./guardias";
+import { diasEntre, sumarDias } from "./guardias";
 import { MESES } from "./historial-censos";
 import { DIAS_SEMANA } from "./plantilla";
+import { diaYMes } from "./agenda-calendario";
 import { errorConfigTurnos, leerConfigTurnos, type ConfigTurnos } from "./turnos";
 
 export type MotivoTurno = Database["public"]["Enums"]["motivo_turno"];
@@ -41,6 +42,8 @@ export const aQueViene = (motivo: MotivoTurno, caso: Caso | null) =>
 
 /** Los filtros de la lista del jefe, en su orden. Cada motivo cae en uno. */
 export const FILTROS = [
+  { valor: "suspendida", etiqueta: "Suspendidos" },
+  { valor: "fecha_cirugia", etiqueta: "Buscan fecha" },
   { valor: "incapacidad", etiqueta: "Incapacidad" },
   { valor: "conflicto", etiqueta: "Quejas" },
   { valor: "otro", etiqueta: "Otros" },
@@ -49,6 +52,19 @@ export const FILTROS = [
 export type Filtro = "todos" | (typeof FILTROS)[number]["valor"];
 export const filtroDe = (motivo: MotivoTurno): Filtro =>
   FILTROS.find((f) => f.valor === motivo)?.valor ?? "otro";
+
+/** Lo que puede faltarle para operarse, como lo leen el paciente y el jefe. */
+export const FALTAS = {
+  lab: "Estudios de laboratorio",
+  rx: "Radiografías",
+  val: "Valoración antes de la cirugía",
+  mat: "Material para la cirugía",
+} as const;
+export type Falta = keyof typeof FALTAS;
+export const leerFaltas = (x: unknown): Falta[] =>
+  (Object.keys(FALTAS) as Falta[]).filter((f) => Array.isArray(x) && x.includes(f));
+/** `pasada`: su día ya pasó y Quirófano todavía no la cierra ni la mueve. */
+export type EstadoDeCirugia = "con_fecha" | "pasada" | "suspendida" | "espera";
 
 /** Los que elige el jefe al agregar un turno. */
 export const MOTIVOS_AL_AGREGAR = ["otro", "incapacidad", "piso"] as const;
@@ -108,9 +124,54 @@ export interface Caso {
   telefono: string | null;
   /** El de antes, si lo cambió. */
   telefonoAntes: string | null;
+  /** Uno distinto, que dejaron desde otro aparato con esos mismos datos. */
+  telefonoOtro: string | null;
   correo: string | null;
+  /** La que está por operarse; null, no se sabe de ninguna. */
+  cirugia: {
+    /** Con lo que se programa en Quirófano: la cirugía o, internado sin ella, la estancia; null, ya está puesta. */
+    id: string | null;
+    estado: EstadoDeCirugia;
+    /** Cuándo, si ya tiene fecha. */
+    inicio: string | null;
+    faltan: Falta[];
+    /** Los días que lleva esperando. */
+    dias: number;
+    medico: string | null;
+  } | null;
+  /** Si se suspendió y no tiene fecha nueva. */
+  suspension: Suspension | null;
+  /** Cuántas veces la pidió, si busca su fecha. */
+  veces: number;
+  /** Falleció: ya no se le contesta. */
+  cerrado: boolean;
   /** Sus visitas anteriores, primero la última. `acuerdo` null: habló con el jefe y no quedó nada escrito. */
   antes: { en: string; motivo: MotivoTurno; acuerdo: string | null }[];
+}
+
+/** De la lista de Quirófano. */
+export interface Suspension {
+  fecha: string;
+  /** «Piso, cama 7» o «Consulta externa». */
+  de: string;
+  /** Solo para el jefe. */
+  causa: string;
+  /** Por qué todavía no se puede volver a programar; null, ya se puede. */
+  detiene: string | null;
+  /** Se reprograma en la mesa de la colegiada, no en «Mi servicio». */
+  colegiada: boolean;
+  /** A quién se le escribe. Null: nadie ha entrado con sus datos, o entró más de uno y falta elegir. */
+  persona: string | null;
+  /** Entró más de una persona con sus datos: no se sabe cuál es y elige el jefe. Si no, vacío. */
+  entradas: Entrada[];
+}
+
+/** Alguien que entró a la página con los datos de un suspendido. `caso`: el mismo, con su contacto y lo que se le ha dicho. */
+export interface Entrada {
+  persona: string;
+  nombre: string;
+  entro: string;
+  caso: Caso;
 }
 
 export interface Atencion extends TurnosDeHoy {
@@ -121,6 +182,8 @@ export interface Atencion extends TurnosDeHoy {
   turnos: TurnoAfuera[];
   /** Escribieron desde su casa, o su turno se quedó sin pasar; primero quien lleva más. */
   casa: Caso[];
+  /** Sin fecha nueva; primero los de hoy. */
+  suspendidos: Caso[];
   /** Las respuestas ya escritas del jefe; null, las de fábrica. */
   respuestas: string[] | null;
   /** Lo que cambió de Incapacidad; cada opción null, la de fábrica. */
@@ -271,7 +334,8 @@ export function porMedico(quejas: Queja[]): { id: string; medico: string; cuanta
   );
 }
 
-function leerCaso(c: Objeto, direccion: DireccionDeHoja): Caso {
+function leerCaso(c: Objeto, hoy: string, direccion: DireccionDeHoja): Caso {
+  const [cx] = lista([c.cirugia].filter(Boolean));
   const [q] = lista([c.queja].filter(Boolean));
   return {
     id: String(c.id),
@@ -293,13 +357,97 @@ function leerCaso(c: Objeto, direccion: DireccionDeHoja): Caso {
     afiliacion: afiliacionLegible(String(c.nss), c.agregado),
     telefono: siHay(c.telefono),
     telefonoAntes: siHay(c.telefono_antes),
+    telefonoOtro: siHay(c.telefono_otro),
     correo: siHay(c.correo),
+    cirugia: cx
+      ? {
+          id: siHay(cx.id),
+          estado: cx.estado as EstadoDeCirugia,
+          inicio: siHay(cx.inicio),
+          faltan: leerFaltas(cx.faltan),
+          dias: Math.max(0, diasEntre(String(cx.desde), hoy)),
+          medico: siHay(cx.medico),
+        }
+      : null,
+    suspension: null,
+    veces: Number(c.veces) || 1,
+    cerrado: c.cerrado === true,
     antes: lista(c.antes).map((a) => ({
       en: String(a.en),
       motivo: a.motivo as MotivoTurno,
       acuerdo: siHay(a.acuerdo),
     })),
   };
+}
+
+/** Un renglón de app.cola_suspendidas (Quirófano), con lo que aquí se usa. */
+export interface RenglonSuspendido {
+  cirugia_id: string;
+  origen: "piso" | "externa";
+  paciente: string;
+  nss: string | null;
+  agregado: string | null;
+  cama: string | null;
+  /** Estaba en una sala de la colegiada (1455): se reprograma en su mesa. */
+  colegiada?: boolean;
+  suspension: {
+    fecha: string;
+    causa_texto: string;
+    detalle?: string | null;
+    que_falta: string | null;
+    motivo: string | null;
+  };
+}
+
+/** La lista de Quirófano con lo que agrega app.atencion_suspendidas. */
+export function leerSuspendidos(
+  lista_: readonly RenglonSuspendido[],
+  datos: unknown,
+  hoy: string,
+): Caso[] {
+  const suyos = new Map(lista(datos).map((x) => [String(x.id), x]));
+  return lista_
+    .map((r): Caso => {
+      const suyo = suyos.get(r.cirugia_id) ?? {};
+      const entradas = lista(suyo.entradas);
+      const s = r.suspension;
+      const con = (entrada: Objeto): Caso => ({
+        ...leerCaso(
+          {
+            ...entrada,
+            cirugia: suyo.cirugia,
+            id: r.cirugia_id,
+            motivo: "suspendida",
+            escrito_en: s.fecha,
+            nombre: r.paciente,
+            nss: r.nss ?? "",
+            agregado: r.agregado,
+          },
+          hoy,
+          () => null,
+        ),
+        suspension: {
+          fecha: s.fecha,
+          de:
+            r.origen === "externa" ? "Consulta externa" : r.cama ? `Piso, cama ${r.cama}` : "Piso",
+          causa: [s.causa_texto, s.detalle, s.que_falta].filter(Boolean).join("\n"),
+          detiene: s.motivo,
+          colegiada: r.colegiada === true,
+          persona: siHay(entrada.persona),
+          entradas: [],
+        },
+      });
+      if (entradas.length < 2) return con(entradas[0] ?? {});
+      const caso = con({});
+      caso.suspension!.entradas = entradas.map((e) => ({
+        persona: String(e.persona),
+        nombre: String(e.nombre),
+        entro: String(e.entro_en),
+        caso: con(e),
+      }));
+      return caso;
+    })
+    .sort((a, b) => b.suspension!.fecha.localeCompare(a.suspension!.fecha));
 }
 
 const leerAnuncio = (a: Objeto): Anuncio => ({
@@ -312,6 +460,7 @@ const leerAnuncio = (a: Objeto): Anuncio => ({
 /** Lo que contesta app.atencion_del_dia. */
 export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => null): Atencion {
   const o = objeto(datos);
+  const hoy = String(o.hoy);
   return {
     ...leerTurnosDeHoy(o),
     dias: objeto(o.dias) as Record<string, number>,
@@ -326,9 +475,10 @@ export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => 
       tomado: String(t.tomado_en),
       llamado: siHay(t.llamado_en),
       entro: siHay(t.entro_en),
-      caso: t.caso ? leerCaso(objeto(t.caso), direccion) : null,
+      caso: t.caso ? leerCaso(objeto(t.caso), hoy, direccion) : null,
     })),
-    casa: lista(o.casa).map((c) => leerCaso(c, direccion)),
+    casa: lista(o.casa).map((c) => leerCaso(c, hoy, direccion)),
+    suspendidos: [],
     respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
     textos: leerTextosGuardados(o.textos),
     listaSale: o.lista_en_tele !== false,
@@ -397,6 +547,26 @@ const diaDeLaSemana = (fecha: string) => new Date(`${fecha}T00:00:00Z`).getUTCDa
 
 /** «las 8:00», «la 1:00». */
 const aLas = (hora: string) => `${hora.startsWith("01") ? "la" : "las"} ${horaCorta(hora)}`;
+
+/** «Martes 12 de enero». */
+export const diaCompleto = (fecha: string) =>
+  `${DIAS_SEMANA[diaDeLaSemana(fecha) - 1].nombre} ${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}`;
+
+/** «hoy» o «el 26 dic». */
+export const cuandoFue = (fecha: string, hoy: string) =>
+  fecha === hoy ? "hoy" : `el ${diaYMes(fecha)}`;
+
+/** «180 días · está listo · la pidió 2 veces». */
+export const esperaDe = ({ cirugia: x, veces }: Caso) =>
+  [
+    x && enDias(x.dias),
+    x && (x.faltan.length ? "le falta algo" : "está listo"),
+    `la pidió ${enVeces(veces)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+export const enDias = (n: number) => (n === 1 ? "1 día" : `${n} días`);
+export const enVeces = (n: number) => (n === 1 ? "1 vez" : `${n} veces`);
 
 /** «Regrese mañana desde las 8:00.»; si mañana no se atiende, el día que sigue. */
 export function mensajeDeFabrica({ config, hoy, cerrados }: TurnosDeHoy): string {

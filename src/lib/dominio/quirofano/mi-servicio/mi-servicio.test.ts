@@ -3,12 +3,14 @@ import { horasDelTurno, hhmm, textoHoras } from "../mesa/cadena";
 import { espacioExtra } from "../mesa/extra";
 import { HORARIO_DE_FABRICA, aMinutos } from "../mesa/horario";
 import { cabe, conNueva, quedanMin, textoNoCabe } from "../mesa/suma";
+import { lugarBd } from "../lugar";
 import type { Turno } from "../mesa/tipos";
 import { CASOS_MS } from "./casos";
 import { estadoChip, nombreCorto, textoChip } from "./chip";
 import {
   apilar,
   cambiarIdEnPila,
+  completarPaso,
   idCreado,
   inverso,
   MAX_DESHACER,
@@ -20,7 +22,6 @@ import { claveDestino, filasMs, type FilaMs } from "./filas";
 import { estadoOfrecido } from "./ofrecido";
 import {
   AVISO_JUNTA_MS,
-  completarPaso,
   congeladoEnMiServicio,
   estadoPrestamo,
   juntaAbierta,
@@ -372,11 +373,13 @@ describe("Deshacer", () => {
   const lugar = { salaId: "s1", fecha: "2027-01-04", turno: "matutino" as Turno, espacio: 1 };
   it("cada paso tiene su inverso", () => {
     const ref = { tipo: "cirugia" as const, id: "c1" };
+    const enLaBase = lugarBd(lugar);
     expect(
       inverso({ tipo: "programar", programacionId: "p", ref, lugar, duracionMin: 60 }),
     ).toEqual({
       op: "desprogramar",
       programacionId: "p",
+      visto: { lugar: enLaBase },
     });
     expect(
       inverso({ tipo: "desprogramar", programacionId: "p", ref, lugar, duracionMin: 60 }),
@@ -385,6 +388,7 @@ describe("Deshacer", () => {
       ref,
       lugar,
       duracionMin: 60,
+      visto: { lugar: null },
     });
     expect(
       inverso({
@@ -397,6 +401,7 @@ describe("Deshacer", () => {
       op: "mover",
       programacionId: "p",
       lugar,
+      visto: { lugar: { ...enLaBase, espacio: 2 } },
     });
     expect(
       inverso({
@@ -413,6 +418,7 @@ describe("Deshacer", () => {
       fecha: "2027-01-04",
       turno: "matutino",
       orden: ["a", "b"],
+      visto: ["b", "a"],
     });
     expect(
       inverso({
@@ -543,7 +549,7 @@ describe("S4 · piezas de préstamo para Mi servicio", () => {
   });
   it("«Deshacer»: prestar → recuperar con el id que dio la base; recuperar → prestar", () => {
     const paso = pasoPrestar({ salaId: "s1", fecha: "2027-01-11", turno: "vespertino" }, 1, "");
-    const lleno = completarPaso(paso, { prestamoId: "k9" });
+    const lleno = completarPaso(paso, { prestamoId: "k9" })!;
     expect(inverso(lleno)).toEqual({ op: "recuperar", prestamoId: "k9" });
     expect(inverso(pasoRecuperar(p))).toEqual({
       op: "prestar",

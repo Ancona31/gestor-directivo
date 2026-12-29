@@ -27,7 +27,8 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - La dirección fija se copia, se imprime con su QR y se cambia en la parte Tele del jefe; al cambiarla, la anterior deja de abrir. La hoja dice que con ese código no se saca turno, para no confundirla con el QR del día. (PM)
 - Debajo de los datos, el renglón «Aviso de privacidad» abre ahí mismo el texto y se cierra con otro toque. Sin casillas ni pasos de más; el texto es fijo. (Á)
 - Inicio, «¿Qué necesita?», con cinco opciones: *Mi paciente está en piso*, *Incapacidad*, *Tuve un problema con mi médico*, *Mi fecha de cirugía* y *Otro asunto*. (Á)
-- En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono.
+- En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono, con lo acordado por mensaje con el PM (§2).
+- Si el paciente falleció, según su expediente del hospital, su página ya no enseña mensajes de jefatura, turno, fecha ni avances: solo el mensaje general, sin decir la causa. Desde ahí no saca turno ni escribe «Otro asunto»; la queja y los comprobantes siguen. El jefe ya no tiene «Contestar» y lo que estaba sin contestar sale de su lista. Lo cumple la base y no se borra nada: si se corrige el egreso, todo vuelve. (PM) Si puede tratarse de otra persona, sí saca turno. (PM)
 
 ### 3.2 Datos de contacto
 - Teléfono obligatorio y correo opcional. Se piden una sola vez, la primera vez que pide atención o consulta su fecha, y se pueden corregir. El jefe los ve en el caso. (Á)
@@ -38,6 +39,13 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - «Así va …»: qué ya está, qué falta, fecha probable de su cirugía y la hora del último cambio. Sale solo de lo ya capturado; nadie escribe nada extra. (Á)
 - Frases fijas: Estudios de laboratorio, Radiografías, Valoración antes de la cirugía, Material para la cirugía.
 - Si no está en piso: «Hoy no aparece en piso. Pregunte en el módulo de informes».
+- Las dos listas las dicen las reglas de Piso, siempre con lo de su estancia. «Ya está» un grupo solo si en Piso hay un resultado o una valoración de verdad en todo lo que pide. Lo que nadie pidió, quedó en «No aplica» o el jefe dejó pasar no sale en ninguna lista. (PM) Una valoración «no apto» no es «ya está». «Mi fecha de cirugía», si está internado, dice que falta lo mismo y lleva el mismo renglón de informes.
+- Un laboratorio con un valor que detiene la cirugía no sale en ninguna lista. «Pregunte cómo sigue en el módulo de informes» sale siempre, para todos. (PM)
+- Fuera de la unidad, en espera de cama o en cama de otro servicio: solo ese renglón; «Mi fecha» tampoco dice qué falta. (PM)
+- La hora es la del último cambio de lo que ahí se ve: no la mueven la cama, otros pendientes, que alguien lo vea ni lo que se calla. Nunca retrocede: se queda la última que se enseñó, aunque un renglón desaparezca. (PM)
+- Si no espera cirugía: «[Nombre] está en piso. Pregunte cómo sigue en el módulo de informes», sin decir si ya lo operaron. (PM)
+- Pide el teléfono una sola vez; sirve también para «Mi fecha de cirugía». (PM)
+- Al final, su turno con el jefe: al jefe le sale como «Familiar en piso».
 
 ### 3.4 Incapacidad
 Los textos de *a dónde ir*, *qué llevar* y las indicaciones se cambian en Jefe → Textos. Los del comprobante son fijos. Al final de cada opción: «¿Ya fue y no se resolvió?» y el turno con el jefe.
@@ -63,7 +71,7 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
   - **Cambiar de médico tratante:** escribe el motivo y sale el documento, sin firma de jefatura. «Enséñela en el módulo de TAOD y Trato Digno. Ahí le ayudan con su cita».
 
 ### 3.6 Mi fecha de cirugía
-- En qué paso va (Solicitud, Estudios, Fecha, Cirugía), qué le falta y la fecha probable, con «Puede cambiar sin previo aviso, incluso un día antes». (Á)
+- En qué paso va (Solicitud, Estudios, Fecha, Cirugía), qué le falta y la fecha probable, con «Puede cambiar sin previo aviso, incluso un día antes». (Á) Con dos puestas, la más próxima; si su día ya pasó y Quirófano no la ha cerrado ni movido: «Su cirugía estaba programada para el [fecha]. Estamos actualizando su información; vuelva a consultar más tarde», con «Quiero mi fecha».
 - Con fecha: «Esté atento al teléfono… Trabajo social le llamará para confirmar su cirugía». (Á)
 - Sin fecha: «Quiero mi fecha», una vez al día. (Á)
 - Suspendida: «Jefatura está revisando su caso», luego «Se está reprogramando» y después la fecha nueva. Si depende de él, qué traer y con quién ir. Nunca la causa interna. (Á)
@@ -102,8 +110,8 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 - **El caso:** motivo, lo que escribió, en qué va su cirugía, su médico, días de espera, si está listo o qué falta, cuántas veces pidió su fecha, contacto, y visitas anteriores con lo que se acordó. (Á)
 - **Contestar:** con sus propias respuestas, que crea, cambia y borra, o con un texto directo. Siempre a la vista: «Esto lo lee el paciente o su familiar». (Á)
 - **Buscan fecha:** primero quien lleva más días; desde ahí se programa. (Á)
-- **Suspendidos:** la **misma lista que Quirófano**, piso y externos sin fecha nueva, primero los de hoy; salen al reprogramar, retirar o cancelar. La causa real, solo para él. (Á)
-- **Reprogramar:** abre lo que ya existe en Quirófano (`/quirofano?programar=<cirugía>`) con el paciente elegido y un botón temporal, «Regresar a Atención a pacientes», que se quita al programar o salir. De sala de la colegiada, abre la mesa. Si algo lo detiene, dice por qué. No hay otra forma de programar. (Á)
+- **Suspendidos:** la **misma lista que Quirófano**, piso y externos sin fecha nueva, primero los de hoy; salen al reprogramar, retirar o cancelar. La causa real, solo para él. (Á) Se le puede escribir a quien ya entró a la página y dejó su teléfono. Si no ha entrado, solo «Reprogramar».
+- **Reprogramar:** abre lo que ya existe en Quirófano (`/quirofano?programar=<cirugía>`) con el paciente elegido y un botón temporal, «Regresar a Atención a pacientes», que se quita al programar o salir (`&regreso=<cirugía>`). De sala de la colegiada, abre la mesa (`/quirofano/colegiada?programar=<cirugía>`) y no lleva ese botón. Si algo lo detiene, dice por qué. No hay otra forma de programar. (Á)
 - **Turnos:** horario, límite por día y el límite de un solo día. Solo el jefe agrega un turno fuera de cupo, y queda marcado; así entra también quien no trae teléfono. Sin tablet. (Á; PM)
 - Si lleva 20 minutos con el mismo paciente, la pantalla avisa «¿sigues aquí?» sin sonido. (Á el aviso; PM el tiempo)
 - **Quejas:** cuántas van en el año, por médico y una por una. (Á) Se puede pasar a los meses anteriores; el total es el del año del mes que se mira.

@@ -13,8 +13,8 @@ begin
   return 'bien';
 end $$;
 create function pg_temp.canal(h text) returns bytea language sql as $$ select sha256(convert_to('canal ' || h, 'UTF8')) $$;
-create function pg_temp.entra(h text, nombre text, nss text, curp text, ip text default '10.0.0.1') returns uuid language sql as $$
-  select (app.atencion_entrar(pg_temp.canal(h), nombre, nss, curp, ip) ->> 'persona')::uuid $$;
+create function pg_temp.entra(h text, nombre text, nss text, curp text, ip text default '10.0.0.1', aparato bytea default sha256('uno')) returns uuid language sql as $$
+  select (app.atencion_entrar(pg_temp.canal(h), nombre, nss, curp, ip, aparato) ->> 'persona')::uuid $$;
 -- CURP ficticias con su dígito.
 create function pg_temp.curp(letra text) returns text language sql as $$
   select x || app.digito_verificador_curp(x) from (select 'X' || 'A' || letra || 'X900101HYNXXX0' as x) y $$;
@@ -96,7 +96,7 @@ begin
   assert pg_temp.error_de(format('select app.atencion_escribir(%L, %L, ''conflicto'', ''Una queja'', false)', k, m)) = '22023', 'las quejas todavía no';
   -- Lo que lee el paciente, completo.
   r := app.atencion_inicio(k, m);
-  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{abre,cerrados,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,quedan,respuesta,telefono,textos,turno}';
+  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{abre,cerrados,cirugia,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,piso,quedan,respuesta,telefono,textos,turno}';
   assert r ->> 'telefono' = '0099' and r::text !~ '5550000|ejemplo\.mx|1234567890' and r -> 'turno' = 'null', 'solo los últimos 4: ' || r;
   -- Por la dirección de otro servicio no es nadie.
   assert app.atencion_inicio(pg_temp.canal('b'), m) is null and app.atencion_inicio(pg_temp.canal('e'), m) is null;
@@ -210,7 +210,7 @@ declare
   r jsonb;
 begin
   for i in 1..20 loop
-    r := app.atencion_entrar(pg_temp.canal('a'), 'Prueba ' || chr(64 + i) || 'x', '1234567890', pg_temp.curp('A'), '10.7.7.7');
+    r := app.atencion_entrar(pg_temp.canal('a'), 'Prueba ' || chr(64 + i) || 'x', '1234567890', pg_temp.curp('A'), '10.7.7.7', sha256('uno'));
     exit when r ? 'estado';
   end loop;
   assert r = '{"estado": "espera"}', 'el freno: ' || r;

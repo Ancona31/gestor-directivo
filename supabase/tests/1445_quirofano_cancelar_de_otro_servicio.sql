@@ -2,6 +2,7 @@
 -- internado con su protocolo completo se sigue rechazando a quien es de otro servicio, y ahora dice quién puede; su jefe y
 -- su suplente la quitan; las que hoy se pueden quitar se siguen pudiendo; quien modera sin ser jefe, igual; la vecina no la ve.
 begin;
+\ir lib/sin_pantalla.sql
 \ir lib/quirofano_dos_personas.sql
 
 -- Cirugía General ya usa Argus: su jefe, Dani, y su suplente, Eli.
