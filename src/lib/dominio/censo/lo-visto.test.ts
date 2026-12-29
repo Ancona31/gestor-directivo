@@ -4,8 +4,8 @@ import {
   camaVistaValida,
   escribirDatoDeCama,
   esperaVistaValida,
-  protocoloVisto,
-  protocoloVistoValido,
+  cirugiaYMaterialVistos,
+  cirugiaYMaterialVistosValidos,
   textoCamaVista,
 } from "./lo-visto";
 
@@ -78,24 +78,24 @@ describe("si requiere cirugía y material (1474)", () => {
   };
   const estado = { estado: "en_evolucion", motivo: "Manejo médico" };
   it("la pregunta abierta es sin contestar; un pendiente de material ya es un «Sí»", () => {
-    expect(protocoloVisto(f)).toEqual({ cirugia: false, material: null, estado });
+    expect(cirugiaYMaterialVistos(f)).toEqual({ cirugia: false, material: null, estado });
     expect(
-      protocoloVisto({
+      cirugiaYMaterialVistos({
         ...f,
         pendientes: [{ tipo: "preguntar_cirugia" }, { tipo: "material_osteosintesis" }],
       }),
     ).toEqual({ cirugia: null, material: true, estado });
-    expect(protocoloVisto({ ...f, requiere_protocolo: true, material: false })).toEqual({
+    expect(cirugiaYMaterialVistos({ ...f, requiere_protocolo: true, material: false })).toEqual({
       cirugia: true,
       material: false,
       estado,
     });
   });
   it("acepta solo la forma que conoce la base", () => {
-    const visto = protocoloVisto(f);
-    expect(protocoloVistoValido({ ...visto, otro: 1 })).toEqual(visto);
+    const visto = cirugiaYMaterialVistos(f);
+    expect(cirugiaYMaterialVistosValidos({ ...visto, otro: 1 })).toEqual(visto);
     for (const x of [null, {}, { ...visto, cirugia: "si" }, { ...visto, estado: null }])
-      expect(protocoloVistoValido(x)).toBeNull();
+      expect(cirugiaYMaterialVistosValidos(x)).toBeNull();
   });
   it("lo escribe en la tarjeta", () => {
     expect(escribirDatoDeCama("cirugia", true)).toBe("Sí requiere cirugía");

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { avisoVisto, tarjetaVista } from "./apoyo/avisos";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
@@ -77,6 +78,7 @@ for (const { ancho, encendida } of [
     await expect(renglon(t, "tuyo")).toContainText("No requiere cirugía");
     await foto(page, `cirugia-${ancho}`);
     expect(respuestas(estanciaId)).toBe("t true");
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Poner que no" }).click();
     await expect(resultado(page)).toHaveText("Seguimiento diario", { timeout: 20_000 });
     expect(respuestas(estanciaId)).toMatch(/^f /);
@@ -108,10 +110,13 @@ for (const { ancho, encendida } of [
     await otra("fn_contestar_material", { p_estancia: estanciaId, p_requiere: true });
     await page.locator("#f-iniciar-protocolo").click();
     const t = tarjeta(page, "Ya contestaron si requiere material");
+    // El toque que venía para el botón de abajo no contesta en la tarjeta, aunque caiga en ella.
+    await t.getByRole("button", { name: /de todos modos$/ }).dispatchEvent("click");
     await expect(renglon(t, "ahora")).toContainText("Sí requiere material", { timeout: 20_000 });
     await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
     await foto(page, `protocolo-${ancho}`);
     expect(respuestas(estanciaId)).toBe("f true");
+    await tarjetaVista(page);
     await t.getByRole("button", { name: /de todos modos$/ }).click();
     await expect(resultado(page)).toBeVisible({ timeout: 20_000 });
     expect(respuestas(estanciaId)).toBe("t false");
@@ -201,6 +206,7 @@ for (const ancho of [390, 1280]) {
       await expect(renglon(t, "tuyo")).toContainText("Sí requiere cirugía");
       expect(respuestas(d.estanciaId)).toBe("f sin contestar");
       // Lo que contestó sigue: un toque más y se guarda lo suyo.
+      await tarjetaVista(page);
       await t.getByRole("button", { name: "Poner que sí" }).click();
       await expect(resultado(page)).toHaveText("Entra al protocolo prequirúrgico", T);
       expect(respuestas(d.estanciaId)).toBe("t false");
@@ -234,6 +240,7 @@ for (const ancho of [390, 1280]) {
     await volver(page);
     await expect(aviso(page, "cirugia")).toContainText("Ahora: Sí requiere cirugía", T);
     await expect(aviso(page, "material")).toContainText("Ahora: Sí requiere material");
+    await avisoVisto(page);
     await page.waitForTimeout(1_500); // ya lo vio
     await opcion(page, /^No/).click();
     await expect(resultado(page)).toHaveText("Seguimiento diario", T);

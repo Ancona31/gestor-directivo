@@ -40,7 +40,7 @@ import {
   textoEsperaHilo,
   textoManejoConjunto,
   type FilaCenso,
-  protocoloVisto,
+  cirugiaYMaterialVistos,
   type Vigente,
 } from "@/lib/dominio/censo";
 import {
@@ -624,7 +624,7 @@ async function pantallaDelEmbudo(
         <EmbudoRequiereCirugia
           p={p}
           materialContestado={materialContestado}
-          visto={protocoloVisto({ ...f, material: materialContestado })}
+          visto={cirugiaYMaterialVistos({ ...f, material: materialContestado })}
         />
       );
     }
@@ -647,7 +647,7 @@ async function pantallaDelEmbudo(
           p={p}
           propuesta={propuesta}
           materialContestado={materialContestado}
-          visto={protocoloVisto({ ...f, material: materialContestado })}
+          visto={cirugiaYMaterialVistos({ ...f, material: materialContestado })}
           accion={accionProtocolo({ requiere_protocolo: f.requiere_protocolo, estado: f.estado })}
         />
       );

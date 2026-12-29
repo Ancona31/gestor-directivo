@@ -36,7 +36,7 @@ import type {
   CamaVista,
   EstadoVisto,
   GraveVisto,
-  ProtocoloVisto,
+  CirugiaYMaterialVistos,
   MotivoDetencion,
   MotivoSemaforo,
 } from "@/lib/dominio/censo";
@@ -2165,7 +2165,7 @@ export async function responderRequiereCirugia(
   cliente: ClienteSupabase,
   estanciaId: string,
   requiere: boolean,
-  d: { material?: boolean; visto: ProtocoloVisto; clave?: string },
+  d: { material?: boolean; visto: CirugiaYMaterialVistos; clave?: string },
 ): Promise<{ estado: EstadoEstancia; requiereProtocolo: boolean }> {
   const r = (await llamar(
     cliente,
@@ -2304,7 +2304,7 @@ export async function iniciarProtocolo(
   d: {
     tipos: readonly RenglonTipo[];
     requiereMaterial?: boolean;
-    visto: ProtocoloVisto;
+    visto: CirugiaYMaterialVistos;
     clave?: string;
   },
 ): Promise<{ inicioId: string; pedidos: string[]; omitidos: string[]; estado: EstadoEstancia }> {

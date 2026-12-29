@@ -28,10 +28,10 @@ import {
   textoBotonProtocolo,
   TITULO_ACCION_PROTOCOLO,
   escribirDatoDeCama,
-  protocoloVistoValido,
-  type LoVistoDeProtocolo,
+  cirugiaYMaterialVistosValidos,
+  type LoVistoDeCirugiaYMaterial,
   type ProtocoloPropuesto,
-  type ProtocoloVisto,
+  type CirugiaYMaterialVistos,
   type RenglonTipo,
 } from "@/lib/dominio/censo";
 import {
@@ -48,7 +48,7 @@ import {
   useVistoDelEmbudo,
   type PacienteSalida,
 } from "./EmbudosSalida";
-import type { ChoqueDelEmbudo, ResultadoGuardado } from "./EmbudoPasos";
+import { useChoqueVisto, type ChoqueDelEmbudo, type ResultadoGuardado } from "./EmbudoPasos";
 import { TarjetaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { preguntaMaterial } from "./flujo-salidas";
 import { tituloDeError, noSabemos } from "@/lib/navegacion/acciones";
@@ -66,7 +66,7 @@ export function EmbudoIniciarProtocolo({
   propuesta: ProtocoloPropuesto;
   /** «¿Requiere material?» ya contestado en la estancia (0968); null: sin contestar. */
   materialContestado: boolean | null;
-  visto: ProtocoloVisto;
+  visto: CirugiaYMaterialVistos;
   accion: "iniciar" | "volver";
 }) {
   return (
@@ -119,7 +119,7 @@ function Pantalla({
   p: PacienteSalida;
   propuesta: ProtocoloPropuesto;
   materialContestado: boolean | null;
-  visto: ProtocoloVisto;
+  visto: CirugiaYMaterialVistos;
   accion: "iniciar" | "volver";
   alSalir: () => void;
   alTerminar: (pedidos: string[], inicioId: string) => void;
@@ -144,8 +144,9 @@ function Pantalla({
     codigo: string;
     tono: "atencion" | "error";
   } | null>(null);
-  const v = useVistoDelEmbudo(p.estanciaId, visto, protocoloVistoValido);
+  const v = useVistoDelEmbudo(p.estanciaId, visto, cirugiaYMaterialVistosValidos);
   const [choque, setChoque] = useState<ChoqueDelEmbudo | null>(null);
+  const yaSeVio = useChoqueVisto(choque);
   const reloj = useReloj();
   const ahora = reloj.ahora();
   const pedir = useMemo(() => {
@@ -168,7 +169,7 @@ function Pantalla({
     });
   }
 
-  async function pedirlo(visto: LoVistoDeProtocolo): Promise<ResultadoGuardado> {
+  async function pedirlo(visto: LoVistoDeCirugiaYMaterial): Promise<ResultadoGuardado> {
     const requiereMaterial = yaContestado ? null : requiere;
     const r = await pedirProtocoloAccion(p.estanciaId, {
       tipos: pedir,
@@ -339,8 +340,9 @@ function Pantalla({
             elegir: elegir
               ? {
                   ...elegir,
-                  alPoner: () => void correr(elegir.poner),
+                  alPoner: () => yaSeVio() && void correr(elegir.poner),
                   alDejar: () => {
+                    if (!yaSeVio()) return;
                     setChoque(null);
                     setAbierto(false);
                   },
@@ -350,7 +352,7 @@ function Pantalla({
         }
         guardando={enviando}
         alCerrar={() => {
-          if (enviando) return;
+          if (enviando || !yaSeVio()) return;
           setChoque(null);
           if (!elegir) setAbierto(false);
         }}

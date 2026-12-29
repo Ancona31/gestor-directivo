@@ -21,7 +21,7 @@ import {
   esperaVistaValida,
   estadoVistoValido,
   graveVistoValido,
-  protocoloVistoValido,
+  cirugiaYMaterialVistosValidos,
 } from "@/lib/dominio/censo";
 import type {
   EsperaCama,
@@ -29,7 +29,7 @@ import type {
   LoVistoDeEspera,
   LoVistoDeEstado,
   LoVistoDeGrave,
-  LoVistoDeProtocolo,
+  LoVistoDeCirugiaYMaterial,
   EstadoVisto,
   LugarEspera,
   MotivoSalidaUnidad,
@@ -682,10 +682,15 @@ export async function deshacerCambioServicioCaso(
 export async function responderCirugiaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  d: { requiere: boolean; requiereMaterial?: boolean; visto: LoVistoDeProtocolo; clave: string },
+  d: {
+    requiere: boolean;
+    requiereMaterial?: boolean;
+    visto: LoVistoDeCirugiaYMaterial;
+    clave: string;
+  },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia }>> {
-  const visto = protocoloVistoValido(d?.visto);
+  const visto = cirugiaYMaterialVistosValidos(d?.visto);
   if (!visto || typeof d.requiere !== "boolean") return falla(NO_SE_RECONOCE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
     const r = await responderRequiereCirugia(c, estanciaId, d.requiere, {
@@ -709,7 +714,7 @@ export async function iniciarProtocoloCaso(
   d: {
     tipos: string[];
     requiereMaterial: boolean | null;
-    visto: LoVistoDeProtocolo;
+    visto: LoVistoDeCirugiaYMaterial;
     clave: string;
   },
   opciones?: OpcionesSalida,
@@ -730,7 +735,7 @@ export async function iniciarProtocoloCaso(
     return falla("Contesta si requiere material de osteosíntesis.");
   if (d.requiereMaterial === false && tipos.includes("material_osteosintesis"))
     return falla("Dijiste que no requiere material.");
-  const visto = protocoloVistoValido(d.visto);
+  const visto = cirugiaYMaterialVistosValidos(d.visto);
   if (!visto) return falla(NO_SE_RECONOCE);
   // Sí/No de material (0968) en el mismo guardado (1474): «No» queda distinto de «sin contestar»; con «Sí» su pendiente no se
   // duplica. Ya contestado: no se toca.

@@ -59,7 +59,7 @@ import type {
   LoVistoDeEspera,
   LoVistoDeEstado,
   LoVistoDeGrave,
-  LoVistoDeProtocolo,
+  LoVistoDeCirugiaYMaterial,
   EstadoVisto,
   LugarEspera,
   MotivoSalidaUnidad,
@@ -329,7 +329,12 @@ export async function deshacerCambioServicioAccion(
  */
 export async function contestarCirugiaAccion(
   estanciaId: string,
-  d: { requiere: boolean; requiereMaterial?: boolean; visto: LoVistoDeProtocolo; clave: string },
+  d: {
+    requiere: boolean;
+    requiereMaterial?: boolean;
+    visto: LoVistoDeCirugiaYMaterial;
+    clave: string;
+  },
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
   return entregar(await responderCirugiaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
@@ -344,7 +349,7 @@ export async function pedirProtocoloAccion(
   d: {
     tipos: string[];
     requiereMaterial: boolean | null;
-    visto: LoVistoDeProtocolo;
+    visto: LoVistoDeCirugiaYMaterial;
     clave: string;
   },
 ): Promise<

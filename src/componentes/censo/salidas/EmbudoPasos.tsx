@@ -62,7 +62,8 @@ import {
 import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { flujoInicial, hayContestado, seguirLoVigente } from "./seguir-lo-vigente";
-import { useVigente, type DatoVigente } from "./vigente";
+import { AvisosDeLoVigente, CAMBIO_AL_ELEGIR, PARA_VERLO_MS, useVigente } from "./vigente";
+import type { DatoVigente, Vigente } from "@/lib/dominio/censo";
 
 /** Otra persona cambió antes lo mismo (1419): qué se pregunta y qué hace cada botón. */
 export interface ChoqueDelEmbudo extends Omit<PreguntaDeChoque, "elegir"> {
@@ -78,7 +79,19 @@ export interface ChoqueDelEmbudo extends Omit<PreguntaDeChoque, "elegir"> {
 }
 
 export type ResultadoGuardado =
-  { ok: true } | { ok: false; codigo: string; error: string; choque?: ChoqueDelEmbudo };
+  | { ok: true }
+  | {
+      ok: false;
+      codigo: string;
+      error: string;
+      choque?: ChoqueDelEmbudo;
+      /** El paciente ya egresó, y el error dice quién y cuándo: releer se llevaría la pantalla con ese aviso. */
+      yaSalio?: boolean;
+    };
+
+/** De una acción del piso: «regla» si la base la rechazó por cómo está ahora el paciente. */
+export const codigoDe = (r: object) =>
+  "codigo" in r && r.codigo === "red" ? "red" : "regla" in r && r.regla ? "regla" : "dato";
 
 export interface PropsEmbudoPasos {
   /** Nombre del diálogo ("Salida del operado"); puede depender de lo contestado (defunción). */
@@ -130,6 +143,9 @@ export interface PropsEmbudoPasos {
   revisa?: readonly DatoVigente[];
   /** De eso, lo que con estas respuestas la base sí mira al guardar, y dice mejor qué falta. */
   loMiraLaBase?: (a: Respuestas) => readonly DatoVigente[];
+  /** Estos dos, de `useVigente`. */
+  claveDelEnvio?: () => string;
+  alVerElCambio?: (v: Vigente) => void;
   /** De qué es la pregunta, si después puede seguir otra igual. Lo contestado para una nunca pasa a la siguiente. */
   sobre?: PreguntaDe;
 }
@@ -143,6 +159,17 @@ const GuardarAparte = createContext<Guardar>((f) => f());
 /** Guardar desde `debajoDelPrimero`: mismo candado y misma tarjeta de choque; su error lo dice quien llama. */
 export const useGuardarAparte = () => useContext(GuardarAparte);
 
+/** ¿La tarjeta ya se alcanzó a ver? El toque que venía para «Guardar» no contesta en ella ni la cierra. */
+export function useChoqueVisto(choque: ChoqueDelEmbudo | null): () => boolean {
+  const visto = useRef<ChoqueDelEmbudo | null>(null);
+  useEffect(() => {
+    if (!choque) return;
+    const t = window.setTimeout(() => void (visto.current = choque), PARA_VERLO_MS);
+    return () => window.clearTimeout(t);
+  }, [choque]);
+  return () => visto.current === choque;
+}
+
 /** 2: el borrador lleva lo visto al abrir (1419). */
 const VERSION_BORRADOR_SALIDA = 2;
 interface BorradorSalida {
@@ -152,6 +179,7 @@ interface BorradorSalida {
   /** Cómo estaba el paciente a la vista (vigente.tsx) y lo que venía precargado. */
   vigente?: object | null;
   precargado?: Respuestas;
+  sinRespuesta?: boolean;
   sobre?: PreguntaDe;
 }
 
@@ -180,6 +208,8 @@ export function EmbudoPasos({
   visto,
   revisa,
   loMiraLaBase,
+  claveDelEnvio,
+  alVerElCambio,
   sobre,
 }: PropsEmbudoPasos) {
   const ruta = usePathname();
@@ -209,8 +239,12 @@ export function EmbudoPasos({
   const [esperando, setEsperando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const enviandoRef = useRef(false);
-  const [error, setError] = useState<{ codigo: string; texto: string } | null>(null);
+  /** `aviso`: va arriba, con lo que cambió. */
+  const [error, setError] = useState<{ codigo: string; texto: string; aviso?: boolean } | null>(
+    null,
+  );
   const [choque, setChoque] = useState<ChoqueDelEmbudo | null>(null);
+  const yaSeVio = useChoqueVisto(choque);
   const temporizador = useRef<number | null>(null);
   useEffect(
     () => () => {
@@ -224,10 +258,13 @@ export function EmbudoPasos({
     contestando: hayAlgo || esperando || enviando || choque !== null,
     revisa,
     visto,
+    clave: claveDelEnvio,
+    alVerlo: alVerElCambio,
   });
   /** Mientras se guarda, y ya guardado, no se avisa de lo que cambió: puede ser lo propio. */
   const [avisosFijos, setAvisosFijos] = useState<typeof vigente.cambios | null>(null);
   const loVigente = vigente.loVisto;
+  const { sinRespuesta } = vigente;
 
   // ── Borrador y reanudación tras una interrupción ──
   const terminado = useRef(false);
@@ -239,7 +276,7 @@ export function EmbudoPasos({
       (x) => x.id === borrador.id,
     );
     if (!b || !estadoFlujoValido(b.datos.flujo)) return;
-    vigente.retomar(b.datos.vigente, !!visto && !!b.datos.visto);
+    vigente.retomar(b.datos.vigente, !!visto && !!b.datos.visto, b.datos.sinRespuesta);
     if (sobre && b.datos.sobre?.id !== sobre.id) {
       quitarBorrador(borrador.espacio, borrador.id);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
@@ -262,12 +299,20 @@ export function EmbudoPasos({
           version: VERSION_BORRADOR_SALIDA,
           titulo: borrador.titulo,
           detalle: borrador.detalle,
-          datos: { a, flujo, visto: loVisto, vigente: loVigente(), precargado, sobre: sobreAhora },
+          datos: {
+            a,
+            flujo,
+            visto: loVisto,
+            vigente: loVigente(),
+            precargado,
+            sinRespuesta,
+            sobre: sobreAhora,
+          },
         }),
       200,
     );
     return () => window.clearTimeout(t);
-  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sobreAhora]);
+  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sinRespuesta, sobreAhora]);
   useEffect(() => {
     if (!borrador || !hayAlgo) return;
     const alIrse = () => {
@@ -277,13 +322,21 @@ export function EmbudoPasos({
         version: VERSION_BORRADOR_SALIDA,
         titulo: borrador.titulo,
         detalle: borrador.detalle,
-        datos: { a, flujo, visto: loVisto, vigente: loVigente(), precargado, sobre: sobreAhora },
+        datos: {
+          a,
+          flujo,
+          visto: loVisto,
+          vigente: loVigente(),
+          precargado,
+          sinRespuesta,
+          sobre: sobreAhora,
+        },
       });
       anotarReanudar(ruta, borrador.id);
     };
     window.addEventListener("pagehide", alIrse);
     return () => window.removeEventListener("pagehide", alIrse);
-  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sobreAhora, ruta]);
+  }, [borrador, hayAlgo, a, flujo, loVisto, loVigente, precargado, sinRespuesta, sobreAhora, ruta]);
   const olvidarBorrador = () => {
     terminado.current = true;
     if (borrador) quitarBorrador(borrador.espacio, borrador.id);
@@ -339,6 +392,7 @@ export function EmbudoPasos({
   }
 
   function guardar(respuestas: Respuestas, inmediata: OpcionPaso | null) {
+    if (vigente.porVer()) return;
     if (pasos(respuestas).some((p) => p.dia))
       cuidar(() => void enviar(respuestas, inmediata), errorDeDia);
     else void enviar(respuestas, inmediata);
@@ -363,6 +417,7 @@ export function EmbudoPasos({
   ): Promise<ResultadoGuardado> {
     const falla = { ok: false, codigo: "red", error: TEXTO_SIN_RESPUESTA } as const;
     if (enviandoRef.current) return falla;
+    if (vigente.porVer()) return { ok: false, codigo: "dato", error: CAMBIO_AL_ELEGIR };
     enviandoRef.current = true;
     setEnviando(true);
     setError(null);
@@ -372,15 +427,19 @@ export function EmbudoPasos({
       const no = await vigente.revisar(sinMirar);
       const r: ResultadoGuardado = no ? { ok: false, codigo: "dato", error: no } : await hacer();
       guardado = r.ok;
+      if (!no) vigente.respondio(r.ok || r.codigo !== "red");
       if (r.ok) olvidarBorrador();
       else {
         // La base ya dijo por qué no, y la pantalla se pone al día: con eso se vuelve a elegir.
-        if (!no && r.codigo === "regla") vigente.seRechazo();
-        if (!r.choque && !aparte) setError({ codigo: r.codigo, texto: r.error });
+        // Lo que se guarda aparte se pone al día y lo dice por su cuenta.
+        if (!no && !r.choque && !aparte && r.codigo === "regla" && !r.yaSalio) vigente.seRechazo();
+        if (!r.choque && !aparte)
+          setError({ codigo: r.codigo, texto: r.error, aviso: vigente.porVer() });
       }
       setChoque(r.ok ? null : (r.choque ?? null));
       return r;
     } catch {
+      vigente.respondio(false);
       setChoque(null);
       if (!aparte) setError({ codigo: falla.codigo, texto: falla.error });
       return falla;
@@ -443,7 +502,8 @@ export function EmbudoPasos({
   }
 
   function elegir(p: PasoSalida, o: OpcionPaso) {
-    if (ocupado) return;
+    // El aviso movió las opciones: el toque que venía para una caería en otra.
+    if (ocupado || vigente.porVer()) return;
     if (p.dia) cuidar(() => responder(p, o), errorDeDia);
     else responder(p, o);
   }
@@ -506,17 +566,18 @@ export function EmbudoPasos({
     setAbierto(false);
   };
 
-  const errorAviso = error ? (
-    <div className="mt-4">
-      <Aviso
-        tono={error.codigo === "dato" || error.codigo === "regla" ? "atencion" : "error"}
-        titulo={tituloDeError(error.codigo)}
-        anunciar="urgente"
-      >
-        {error.texto}
-      </Aviso>
-    </div>
-  ) : null;
+  const errorAviso =
+    error && !error.aviso ? (
+      <div className="mt-4">
+        <Aviso
+          tono={error.codigo === "dato" || error.codigo === "regla" ? "atencion" : "error"}
+          titulo={tituloDeError(error.codigo)}
+          anunciar="urgente"
+        >
+          {error.texto}
+        </Aviso>
+      </div>
+    ) : null;
 
   let contenido: ReactNode = null;
   let pie: ReactNode = undefined;
@@ -735,9 +796,12 @@ export function EmbudoPasos({
         elegir: alElegir
           ? {
               ...alElegir,
-              alPoner: () => void correr(alElegir.poner),
-              alDejar: () =>
-                alElegir.dejar ? void correr(alElegir.dejar) : void salirSinGuardar(),
+              alPoner: () => yaSeVio() && void correr(alElegir.poner),
+              alDejar: () => {
+                if (!yaSeVio()) return;
+                if (alElegir.dejar) void correr(alElegir.dejar);
+                else salirSinGuardar();
+              },
             }
           : null,
       }
@@ -773,13 +837,11 @@ export function EmbudoPasos({
         }}
         ocupado={enviando}
       >
-        {(avisosFijos ?? vigente.cambios).map((x) => (
-          <div key={x.dato} data-cambio={x.dato} className="mb-3">
-            <Aviso tono="atencion" titulo={x.titulo} anunciar="cortes">
-              {x.ahora}
-            </Aviso>
-          </div>
-        ))}
+        <AvisosDeLoVigente
+          cambios={avisosFijos ?? vigente.cambios}
+          noSeGuardo={error?.aviso ? error : null}
+          {...vigente.avisos}
+        />
         {eraPara !== null ? (
           <div data-era-para="" className="mb-3">
             <Aviso tono="atencion" titulo="No se guardó lo que contestaste" anunciar="cortes">
@@ -793,7 +855,7 @@ export function EmbudoPasos({
         pregunta={tarjeta}
         guardando={enviando}
         alCerrar={() => {
-          if (enviando) return;
+          if (enviando || !yaSeVio()) return;
           if (choque?.elegir) setChoque(null);
           else salirSinGuardar();
         }}

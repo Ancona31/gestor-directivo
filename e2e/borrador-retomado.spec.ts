@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { avisoVisto } from "./apoyo/avisos";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { camasDelCatalogo, pacienteEn, type OpcionesPaciente } from "./apoyo/salidas";
@@ -160,7 +161,7 @@ const CASOS: Caso[] = [
         p_servicio: "Cardiología",
       }),
     dato: "estado",
-    dice: "Manejo conjunto con Cardiología: motivo de la segunda",
+    dice: "Manejo conjunto con Cardiología: Motivo de la segunda",
     quedo: (d) => estancia(d.id, "estado_motivo").includes("Medicina interna"),
   },
   {
@@ -280,6 +281,7 @@ for (const c of CASOS) {
     expect(c.quedo(d)).toBe(false);
     await expect(aviso(page, c.dato)).toContainText(c.dice);
     // Lo que contestó sigue: otro toque, y se guarda lo suyo.
+    await avisoVisto(page);
     await c.guardar(page);
     await expect.poll(() => c.quedo(d), T).toBe(true);
   });
@@ -403,6 +405,7 @@ test("egreso: «Ya no aplican» no se lleva un pendiente que otra persona agreg�
   await expect(pantalla(page)).toContainText(NO_SE_GUARDO);
   expect(estancia(d.id, "egreso_tipo")).toBe("");
   await expect(pregunta(page)).toHaveText("Tiene 2 pendientes abiertos");
+  await avisoVisto(page);
   await toca(page, "Ya no aplican");
   await expect.poll(() => estancia(d.id, "egreso_tipo"), T).toBe("alta");
 });

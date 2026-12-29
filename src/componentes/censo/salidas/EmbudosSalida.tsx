@@ -35,16 +35,17 @@ import {
   type LoVistoDeCama,
   type LoVistoDeEstado,
   type LoVistoDeGrave,
-  type LoVistoDeProtocolo,
-  type ProtocoloVisto,
+  type LoVistoDeCirugiaYMaterial,
+  type CirugiaYMaterialVistos,
   escribirDatoDeCama,
   estadoVistoValido,
   graveVistoValido,
-  protocoloVistoValido,
+  cirugiaYMaterialVistosValidos,
   type EstadoVisible,
   escribirMotivo,
   motivoQueSeManda,
   motivoTrasAviso,
+  motivoYaVisto,
   type MotivoEscrito,
   type MotivoPorCorregir,
   type ValorActualizacion,
@@ -78,6 +79,7 @@ import {
 import { ESPERA_TRASLADO, YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
 import type { CamaApartada } from "./camas-apartadas";
 import {
+  codigoDe,
   EmbudoPasos,
   useGuardarAparte,
   type ChoqueDelEmbudo,
@@ -243,7 +245,14 @@ export function Resuelto({ p }: { p: IdentidadSalida }) {
 }
 
 export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
-  r.ok ? { ok: true } : { ok: false, codigo: r.codigo, error: r.error };
+  r.ok
+    ? { ok: true }
+    : {
+        ok: false,
+        codigo: r.codigo,
+        error: r.error,
+        yaSalio: r.error.startsWith(YA_ESTABA_EGRESADO),
+      };
 export const choqueDe = (r: RespuestaSalida<unknown>): Choque | null =>
   r.ok ? null : (r.choque ?? null);
 /** Lo mismo, con lo que se pregunta si otra persona cambió antes lo mismo (1419). */
@@ -353,10 +362,10 @@ function preguntarEstado(
 export function preguntarProtocolo(
   paciente: string,
   choque: Choque,
-  visto: LoVistoDeProtocolo,
+  visto: LoVistoDeCirugiaYMaterial,
   tuyo: string,
   textoPoner: string,
-  poner: (nuevo: LoVistoDeProtocolo) => Promise<ResultadoGuardado>,
+  poner: (nuevo: LoVistoDeCirugiaYMaterial) => Promise<ResultadoGuardado>,
 ): ChoqueDelEmbudo {
   const comun = { choque, paciente, tuyo };
   if (choque.tipo === "egresado") return { ...comun, elegir: null };
@@ -370,7 +379,7 @@ export function preguntarProtocolo(
           ? "Ya contestaron si requiere material"
           : "Ya cambió su estado",
       alAbrir: `Al abrir decía ${datos
-        .map((x) => escribirDatoDeCama(x, visto[x as keyof ProtocoloVisto]))
+        .map((x) => escribirDatoDeCama(x, visto[x as keyof CirugiaYMaterialVistos]))
         .join(" · ")}`,
       textoDejar: "Dejarlo como está",
       textoPoner,
@@ -850,6 +859,8 @@ export function EmbudoActualizar({
         <EmbudoPasos
           borrador={borrador}
           revisa={["estado", "pendientes", "hoy"]}
+          claveDelEnvio={clave}
+          alVerElCambio={(v) => setMotivo((m) => motivoYaVisto(m, p.motivo, v.estado.motivo))}
           titulo={() => "Actualizar hoy"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -908,7 +919,7 @@ export function EmbudoActualizar({
                   },
                   textoDeshecho: "Sigue esperando a que mejore",
                 });
-              return r.ok ? { ok: true } : { ok: false, codigo: "dato", error: r.error };
+              return r.ok ? { ok: true } : { ok: false, codigo: codigoDe(r), error: r.error };
             }
             const v = (a.u ?? o?.valor) as ValorActualizacion;
             const irse = v === "puede_irse" ? egresoPorMotivo(a.sin_cirugia) : null;
@@ -1568,9 +1579,9 @@ export function EmbudoRequiereCirugia({
   p: PacienteSalida;
   /** «¿Requiere material?» ya contestado en la estancia (0968): no se vuelve a preguntar. */
   materialContestado: boolean | null;
-  visto: ProtocoloVisto;
+  visto: CirugiaYMaterialVistos;
 }) {
-  const v = useVistoDelEmbudo(p.estanciaId, visto, protocoloVistoValido);
+  const v = useVistoDelEmbudo(p.estanciaId, visto, cirugiaYMaterialVistosValidos);
   const borrador = useBorradorSalida(p, "requiere-cirugia", "¿Va a requerir cirugía?");
   const pasos = useCallback(
     (a: Respuestas) => pasosRequiereCirugia(a, materialContestado),
@@ -1583,7 +1594,7 @@ export function EmbudoRequiereCirugia({
         async function contestar(
           si: boolean,
           material: boolean | undefined,
-          visto: LoVistoDeProtocolo,
+          visto: LoVistoDeCirugiaYMaterial,
         ): Promise<ResultadoGuardado> {
           const r = await contestarCirugiaAccion(p.estanciaId, {
             requiere: si,
