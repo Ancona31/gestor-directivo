@@ -451,7 +451,7 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
   await page.getByRole("button", { name: /maria girasol.*la pidió 1 vez/ }).click();
   await expect(page.getByRole("link", { name: "Programar" })).toHaveAttribute(
     "href",
-    `/quirofano?programar=${cirugia}`,
+    `/quirofano?programar=${cirugia}&regreso=${cirugia}`,
   );
 
   // Ya tiene fecha: la lee, sin hora ni sala, y deja de buscarla.
@@ -490,5 +490,57 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
   await page.reload();
   await expect(page.getByText("Tele", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Buscan fecha 1" })).toHaveCount(0);
+
+  // Se suspende: la causa, solo al jefe; el paciente lee lo que el jefe le escribe. «Reprogramar» lleva a Quirófano y de
+  // ahí se regresa.
+  psql(`insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, programacion_id, tipo, grupo, causa, detalle, registrada_por, via)
+        select '${unidadId}', '${servicioId}', '${cirugia}', '${programacion}', 'suspendida', app.causa_grupo(c), c, 'No llegó la placa', '${jefePersonal}', 'mano'
+          from (select (app.causas_de('suspendida'))[1] c) x`);
+  psql(
+    `update public.cirugias set estado = 'suspendida', programacion_actual_id = null where id = '${cirugia}'`,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Suspendidos 1" }).click();
+  await page.getByRole("button", { name: /Girasol Nube María.*Suspendida hoy/ }).click();
+  await expect(page.getByText("No llegó la placa")).toBeVisible();
+  await page.getByRole("button", { name: "Contestar" }).click();
+  const hoja = page.getByRole("dialog");
+  await hoja.getByRole("textbox").first().fill("Le llamamos esta semana");
+  await hoja.getByRole("button", { name: "Enviar" }).click();
+  await expect(hoja).toBeHidden();
+  const otra = await calle.newPage();
+  await entrarPaciente(otra, fija, "Girasol María");
+  await expect(otra.getByText("Le llamamos esta semana")).toBeVisible();
+  await expect(otra.locator("body")).not.toContainText("placa");
+
+  // Entra otra persona cuyos datos también coinciden: la ficha lo avisa y no se le escribe a nadie hasta elegir.
+  const segunda = await calle.newPage();
+  await entrarPaciente(segunda, fija, "María Nube");
+  await segunda.getByRole("button", { name: /^Mi fecha de cirugía/ }).click();
+  await segunda.getByLabel(/Teléfono/).fill("5500000077");
+  await segunda.getByRole("button", { name: "Seguir" }).click();
+  await expect(segunda.getByRole("button", { name: "Seguir" })).toHaveCount(0);
+  await segunda.close();
+  await page.reload();
+  await page.getByRole("button", { name: "Suspendidos 1" }).click();
+  await page.getByRole("button", { name: /Girasol Nube María.*Suspendida hoy/ }).click();
+  await expect(page.getByText(/Entró más de una persona con sus datos/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Contestar" })).toHaveCount(0);
+  await page.getByRole("button", { name: /María Nube.*55 0000 0077/ }).click();
+  await expect(page.getByRole("button", { name: "Contestar" })).toBeVisible();
+  // De una sala de la colegiada se reprograma en su mesa; de una del servicio, en «Mi servicio».
+  const reprogramar = page.getByRole("link", { name: "Reprogramar" });
+  await expect(reprogramar).toHaveAttribute("href", `/quirofano/colegiada?programar=${cirugia}`);
+  psql(`update public.salas set admite = 'lista' where id = '${sala}'`);
+  psql(`insert into public.sala_servicios_permitidos (unidad_id, servicio_id, sala_id, servicio_hospital_id)
+        select h.unidad_id, '${servicioId}', '${sala}', h.id from public.servicios_hospital h
+         where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null`);
+  await page.reload();
+  await page.getByRole("button", { name: "Suspendidos 1" }).click();
+  await page.getByRole("button", { name: /Girasol Nube María.*Suspendida hoy/ }).click();
+  await reprogramar.click();
+  await expect(page).toHaveURL(/\/quirofano/);
+  await page.getByRole("link", { name: "Regresar a Atención a pacientes" }).click();
+  await expect(page).toHaveURL(/\/administrativo\/atencion$/);
   await calle.close();
 });
