@@ -15,7 +15,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 - Las siete sesiones se pararon el 27-dic hacia las 22:47 UTC por el límite semanal, que se reinició el 29-dic a las 21:00 UTC. **Ángel ordenó retomar todo lo pendiente**, pidió la lista de lo que corre y que se revisen los fallos de GitHub. Ya se le escribió a cada sesión con su orden; no repetirlo. Nada entró a `develop` en ese tiempo (sigue en 150a5915, última migración 1456).
 - **Corrida completa en rojo:** 52557563394 (29-dic) en e2e 1, 2 y 3 y `supabase`; 52353583757 (28-dic) en e2e 1 a 4 y `supabase`. Las rápidas y todas las de base de datos, en verde. Rendimiento manda un solo reporte con causa y dueño. `material-relectura` es la prueba, no la app: PR chico de Material, revisa Rendimiento. El candado no deja al PM leer los registros.
-- **La fila:** 402 (1457, parte 6), en verde y sin conflictos en 5beb127b2, archivos vistos, pasa Piso: **solo falta Acceso**. Luego la 7 (1458), 401 (1459; choca con `develop` y no corrió su CI), 385 (1460) y lo demás en orden.
+- **La fila:** 402 (1457, parte 6), en verde y sin conflictos en 5beb127b2, archivos vistos, pasa Piso: **solo falta Acceso**. Luego la 7 (1458; Piso la pasa en b85a1450d y 7d2e5e2b7, con MCP sí; quitar el caso de la especificación fue a propósito, orden del PM), 401 (1459; choca con `develop` y no corrió su CI), 385 (1460) y lo demás en orden.
+- Sin migración: el 339 ya está subido en dab3fbc6b con las dos graves (falta Rendimiento) y el 388 en 973f9b819 (falta Material).
 - La 1475 de Quirófano no la pasa Material en 70c4a4f0e (se pierde el material pedido en Piso que esperaba cirugía); la corrige Quirófano.
 
 ## Resumen al 27-dic, 18:55 UTC (donde no coincida, vale el de arriba)
