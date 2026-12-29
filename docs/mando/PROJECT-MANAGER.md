@@ -57,7 +57,7 @@ Con el sí de Ángel, tú creas la sesión (`create_session`, este repositorio, 
 
 - Cuando termina algo que pidió, cuando se cierra una fase o cuando pregunta. No por cada reporte.
 - Primero qué ya puede usar, luego qué sigue y al final lo que necesitas de él.
-- Una decisión a la vez, con recomendación.
+- Si hay **más de una decisión** que tomar, pásaselas en modo entrevista (preguntas con opciones, con la herramienta de preguntas), sin que lo pida (regla de Ángel, 29-dic-2026). Si es una sola, una pregunta corta. Siempre con recomendación.
 - Sin nombres de archivos, ramas ni PR, salvo que los pida.
 
 ## Para no llenarte

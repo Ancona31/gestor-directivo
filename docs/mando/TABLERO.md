@@ -218,11 +218,10 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1458; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1459; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1459 | 1459 | Piso | El hueco que quedó del 364; terminada, abre su PR; revisa Material. Conserva su número: la 1473 y la 1475 van encima |
 | 1460 | 1460 | Base | PR 385, pedido 122; lo pasa Acceso en 8f6575183, con MCP sí; después de la 1459 |
 | 1461 | 1461 | Piso | Egreso de un programado (72), construido; faltan navegador, revisión de Material y el sí de Ángel a dos casos que no traía la maqueta |
 | 1462 | 1462 | Piso | PR 397, suplente de fuera en Piso; lo pasa Administrativo en 292822b0c, con MCP sí; archivos por ver |
