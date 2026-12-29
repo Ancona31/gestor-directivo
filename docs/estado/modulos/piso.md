@@ -82,6 +82,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 - **EN QUÉ VA (26-dic, 16:35 UTC). Orden (PM, 18:00 UTC): 283, 281 y pedido 82 (`piso/guardados-cama`); luego los pedidos 75, 72 y 60 (la pieza de Base, 290, ya está unida).** Vale esto sobre lo de abajo, también en los números: camas y egresos **1368** (PM, 17:54 UTC; la 1366 y la 1367 entran antes), completar **sin número** hasta que Acceso lo apruebe (provisional 1430), pedido 82 provisional 1431. En el 283 entra solo lo ya corregido y el título que separa los egresos de hoy; lo demás de Material va en el PR del 82. Relevo más nuevo: `piso/relevo` (sin PR; carpeta principal); se pasa al siguiente PR.**
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
+    - **Agregado 29-dic, 22:15 UTC (vale sobre todo lo de abajo):**
+      - **388** unido con el 401 en cf1042c3d, GitHub en verde; Material corre su navegador y dictamina.
+      - **339:** 6108a962d local; se reconoce la foto propia por su identidad y corre su última tanda; luego se sube una vez, baterías completas y Rendimiento.
+      - **72:** 8f8cf1cb9 en origin; capturas mandadas al PM para Ángel; se está trayendo `develop`; faltan e2e, Material y PR.
+      - **1463:** 29f23ce26 en origin, sobre la unión del 388; faltan sus siete e2e y `bd:todo` completo. **361:** ee94d1328 en `piso/respaldo-361`; falta unirlo con el 401 cuando entre el 388.
+      - **124 (1476):** Quirófano autoriza cambiar `pg_temp.restituye` en la prueba de la 1475 dentro de nuestro PR; la 1475 definitiva es 09eb29eb4.
+      - **127:** Ángel aprobó todo; se construye al terminar 339, 388 y 72 (primero b y c, luego a, d, e y f). Quirófano está de acuerdo; falta el sí de Base para `PaseDeVisita.tsx`. Detalle por mensaje; pedirlo al PM.
     - **Agregado 29-dic, 21:50 UTC (vale sobre todo lo de abajo):**
       - **401 (1459) unido** en 02cc4952b. Sigue el **388**: se une a mano con `develop` (`piso/ensayo-388-401`, ayudante a9273f185b7d84cc5) y Material ve solo esa unión.
       - **339:** corregida en local la de la foto ajena; corren sus 42 pruebas nuevas; después, las baterías completas y el dictamen.
