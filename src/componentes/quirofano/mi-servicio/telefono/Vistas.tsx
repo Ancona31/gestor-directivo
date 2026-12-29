@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { abrevTurno, rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
@@ -381,8 +381,8 @@ export function CeldaTurno({
 // ── Franja «En la colegiada» (solo lectura) ───────────────────────────────────
 
 function ChipColegiada({ c, zona, tam }: { c: ColegiadaMs; zona: string; tam: "dia" | "semana" }) {
-  const hora = paredEnZona(new Date(c.inicio), zona).slice(11, 16);
-  const fin = paredEnZona(new Date(new Date(c.fin).getTime() - 60_000), zona).slice(11, 16);
+  const hora = paredEn(new Date(c.inicio), zona).slice(11, 16);
+  const fin = paredEn(new Date(new Date(c.fin).getTime() - 60_000), zona).slice(11, 16);
   const quien = c.paciente.nombre ?? c.paciente.iniciales;
   const apartada = textoMarca(c.apartadaEn, zona);
   const alergias = etiquetaAlergias(c.alergias);

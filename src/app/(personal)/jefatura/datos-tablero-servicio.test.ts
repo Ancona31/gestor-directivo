@@ -19,7 +19,10 @@ vi.mock("./datos", () => ({
             : () => q,
       },
     );
-    return { cliente: { schema: () => ({ rpc: base.rpc, from: () => q }), from: () => q } };
+    return {
+      jefe: { zonaHoraria: "America/Tijuana" },
+      cliente: { schema: () => ({ rpc: base.rpc, from: () => q }), from: () => q },
+    };
   },
   leerServicio: async () => ({ servicio: "Servicio de Prueba" }),
   leerAvisosAcceso: async () => null,

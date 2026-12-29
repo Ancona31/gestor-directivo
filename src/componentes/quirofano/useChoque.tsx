@@ -50,7 +50,7 @@ export interface TextosDeDeshacer {
  * `deshacer({ envio, visto, lanzar, textos })`: lo mismo para «Deshacer», donde lo visto es lo que la persona dejó. Si
  * otra ya lo cambió, no se pisa ni se ofrece hacerlo: se dice qué hay.
  */
-export function useChoque(zona?: string | null) {
+export function useChoque(zona: string) {
   const [abierta, setAbierta] = useState<
     (({ textos: TextosDeTarjeta } | { deshecho: TextosDeDeshacer }) & { choque: Choque }) | null
   >(null);
