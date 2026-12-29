@@ -43,6 +43,7 @@ import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import type { ItemCola, PacienteMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   apilar,
+  pasosQueSePueden,
   completarPaso,
   cambiarIdEnPila,
   idCreado,
@@ -396,7 +397,9 @@ export function MiServicioTelefono({
   const [pregunta, setPregunta] = useState<Pregunta | null>(null);
   const [pideCodigo, setPideCodigo] = useState<PideCodigo | null>(null);
   const [errorFicha, setErrorFicha] = useState<string | null>(null);
-  const [pila, setPila] = useState<PasoDeshacer[]>([]);
+  const [pasos, setPila] = useState<PasoDeshacer[]>([]);
+  const conAviso = !!aviso?.deshacer;
+  const pila = useMemo(() => pasosQueSePueden(pasos, hoy, conAviso), [pasos, hoy, conAviso]);
   const [ocupado, iniciar] = useEnCurso();
   const conCodigo = useRef(new Set<string>());
   const cuerpo = useRef<HTMLDivElement>(null);
@@ -656,7 +659,7 @@ export function MiServicioTelefono({
     if (!paso || deshaciendo.current) return;
     deshaciendo.current = true;
     const inicio = Date.now();
-    setPila((p) => p.slice(0, -1));
+    setPila((p) => p.filter((x) => x !== paso));
     try {
       await deshacer(paso);
     } finally {

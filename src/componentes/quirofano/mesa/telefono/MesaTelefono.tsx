@@ -69,6 +69,7 @@ import { BarraToma, BotonIcono, CabeceraTelefono, PieTelefono } from "../../tele
 import { CalendarioColegiada, type VistaTelefono } from "./CalendarioColegiada";
 import {
   apilarPaso,
+  pasosMesaQueSePueden,
   completarPasoMesa,
   vistoDePaso,
   cambiarId,
@@ -245,7 +246,8 @@ export function MesaTelefono({
   // 1185: el código que le falta a la elegida, antes de apartarla.
   const [codigoPara, setCodigoPara] = useState<PideCodigo | null>(null);
   const conCodigo = useRef(new Set<string>());
-  const [pila, setPila] = useState<PasoMesa[]>([]);
+  const [pasos, setPila] = useState<PasoMesa[]>([]);
+  const pila = pasosMesaQueSePueden(pasos, hoy, !!notif?.deshacer);
   const [ocupado, iniciar] = useTransition();
   const copia = useRef<HTMLDivElement>(null);
 
@@ -580,7 +582,7 @@ export function MesaTelefono({
       irADia(donde.fecha);
       return avisar({ titulo: "Abrí su semana: toca «Deshacer» otra vez", tono: "naranja" });
     }
-    const quitar = () => setPila((p) => p.slice(0, -1));
+    const quitar = () => setPila((p) => p.filter((x) => x !== paso));
     // Protegida, la base compara y dice quién la cambió y dónde quedó.
     if (!sigueComoQuedo(paso, c) && !(paso.protegido && (c || paso.tipo === "liberar"))) {
       quitar();
@@ -616,7 +618,7 @@ export function MesaTelefono({
       }
       const nuevo = r.colocada?.programacionId;
       setPila((p) => {
-        const resto = p.slice(0, -1);
+        const resto = p.filter((x) => x !== paso);
         return paso.tipo === "liberar" && nuevo
           ? cambiarId(resto, paso.programacionId, nuevo)
           : resto;

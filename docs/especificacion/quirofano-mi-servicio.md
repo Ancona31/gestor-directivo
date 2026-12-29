@@ -62,6 +62,8 @@
   mío», «Dejar el de ahora» o la X, que no guarda. Lo que el turno ya no permite se dice antes, con su mensaje de siempre.
 - Al acomodar el turno solo choca el orden; la que alguien agregó se queda en su sitio.
 - «Deshacer» regresa a lo que ese guardado reemplazó, en su mismo lugar. Si otra persona ya la cambió, no la pisa: dice qué hay.
+- Una recién programada para hoy se deshace solo desde su aviso, aquí y en la mesa: quien la programó, si nadie la movió y en
+  menos de 30 segundos (1577). Al irse el aviso ya no se ofrece. Lo demás de hoy no se desprograma: se suspende.
 - Si se perdió la respuesta y se repite, contesta lo mismo; si mientras tanto otra persona la cambió, lo dice. Esto último,
   también con el interruptor apagado.
 
