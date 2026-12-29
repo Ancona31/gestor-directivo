@@ -35,6 +35,11 @@ import { HojaClavePropia, type ClavePorAgregar } from "./HojaClavePropia";
 import { useBusquedaClaves } from "./useBusquedaClaves";
 import { PestanasMaterial } from "../_comun/PestanasMaterial";
 
+const SIN_CONEXION = () => ({
+  ok: false as const,
+  error: "No hubo conexión. Vuelve a intentarlo.",
+});
+
 /** Cuántas claves se ven antes de «Ver más» (nunca una lista de cientos). */
 export const POR_PAGINA = 25;
 
@@ -102,7 +107,10 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
 
   function agregar(c: ClavePorAgregar) {
     altas.guardar(
-      () => agregarClavePropia(c.clave, c.descripcion, c.vistas, c.guardado),
+      () =>
+        agregarClavePropia(c.clave, c.descripcion, c.vistas, c.guardado).catch(
+          siFallaLaAccion(SIN_CONEXION),
+        ),
       ({ clave }) => {
         setHoja(null);
         setConsulta("");
@@ -113,7 +121,7 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
         return {
           mensaje: `Agregada: ${clave}. Ya la pueden pedir.`,
           deshacer: async () => {
-            const r = await deshacerClavePropia(clave);
+            const r = await deshacerClavePropia(clave).catch(siFallaLaAccion(SIN_CONEXION));
             if (r.ok) {
               poner(null);
               setRecarga((n) => n + 1);
