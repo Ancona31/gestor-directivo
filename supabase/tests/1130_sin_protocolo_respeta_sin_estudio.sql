@@ -2,6 +2,7 @@
 -- protocolo, pero no la de quien ingresó sin estudio (1129); con «Sí requiere» vuelve lo cancelado
 -- sin duplicar la que siguió abierta. Dos unidades: la vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -53,8 +54,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000001130c1', '00000000-0000-0000-0000-0000001130a1', '00000000-0000-0000-0000-0000001130b1', null, 'R2');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000001130c2', '00000000-0000-0000-0000-0000001130a2', '00000000-0000-0000-0000-0000001130b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000001130b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000001130b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000001130b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000001130b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000001130d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000001130d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -63,7 +64,7 @@ grant select, insert, update on k to authenticated, service_role;
 set local role authenticated;
 -- La vecina (B): un paciente con protocolo que ingresó sin estudio.
 select pg_temp.como('00000000-0000-0000-0000-0000001130d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001130c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001130c2');
 do $$
 declare p uuid;
 begin
@@ -74,7 +75,7 @@ begin
 end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000001130d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001130c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001130c1');
 
 -- ── 1. «Sin protocolo»: la de «Sin estudio» sigue abierta; la del protocolo se cancela ──
 do $$

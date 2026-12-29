@@ -42,6 +42,8 @@ import {
   textoPedidoHbPosqx,
   textoEsperaCamaIngreso,
   protocoloEnBlanco,
+  faltaConLoContestado,
+  guardaAlgoDelProtocolo,
   renglonesIngreso,
   renglonesProtocolo,
   type DatosEmbudoIngreso,
@@ -1390,5 +1392,22 @@ describe("posquirúrgico: quien operó no puede ser tratante (1242)", () => {
       marcas: { nss: "previo" as const, agregado: "previo" as const, nombre: "previo" as const },
     };
     expect(avanzar(def, posqx(), e).actual).toBe("med");
+  });
+});
+
+describe("lo contestado que otra persona ya capturó", () => {
+  const NADA = { labs: [], ecg: false, rxLesion: false, tele: false, vpo: false, vpa: false };
+  it("sigue a la vista; lo que no se contestó, no", () => {
+    const p = { ...protocoloEnBlanco(), vpo: "apto" as const, labsModo: "capt" as const };
+    const f = faltaConLoContestado(NADA, p, ["tp", "hb"]);
+    expect(f).toEqual({ ...NADA, vpo: true, labs: ["hb", "tp"] });
+    expect(faltaConLoContestado(NADA, protocoloEnBlanco(), ["hb"])).toEqual(NADA);
+  });
+  it("«Aún no» no guarda nada", () => {
+    const p = { ...protocoloEnBlanco(), ecg: false, vpo: "pedir" as const };
+    expect(guardaAlgoDelProtocolo({ ...p, labsModo: "pedir" })).toBe(false);
+    expect(guardaAlgoDelProtocolo({ ...p, labsModo: "tomados" })).toBe(true);
+    expect(guardaAlgoDelProtocolo({ ...p, vpa: "no_apto" })).toBe(true);
+    expect(guardaAlgoDelProtocolo({ ...p, tele: true })).toBe(true);
   });
 });

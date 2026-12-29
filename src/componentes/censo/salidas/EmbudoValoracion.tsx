@@ -23,7 +23,7 @@ import {
   valoracionNoAptaAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
 import { ConHecho, Resuelto, useBorradorSalida, type PacienteSalida } from "./EmbudosSalida";
-import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
+import { codigoDe, EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import {
   esCardiologia,
   loQueVaAPasar,
@@ -50,7 +50,7 @@ const TITULO: Record<ContextoValoracion["modo"], (c: ContextoValoracion) => stri
 
 const noGuardo = (r: { error: string; choque?: Choque }): ResultadoGuardado => ({
   ok: false,
-  codigo: "dato",
+  codigo: codigoDe(r),
   error: r.error,
   cambio: cambioLoVisto(r.choque),
 });

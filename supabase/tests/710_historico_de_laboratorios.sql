@@ -3,6 +3,7 @@
 -- histórico y labs_ultimos. Dos unidades: la vecina no ve nada y sus rangos no tocan a la otra.
 -- Independiente de la hora: todo es relativo a now().
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -55,8 +56,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000710c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000710b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000710b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000710b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000710b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000710d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000710d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -89,10 +90,10 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000710d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000710c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000710c9');
 select pg_temp.guardar('v', pg_temp.ingresar('Vecino Labs', '7100000009'));
 select pg_temp.como('00000000-0000-0000-0000-0000000710d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000710c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000710c1');
 select pg_temp.guardar('a', pg_temp.ingresar('Labs A', '7100000001'));
 
 -- ── 1. De fábrica ──────────────────────────────────────────────────────────────
@@ -202,7 +203,7 @@ end $$;
 
 -- ── 4. La vecina no ve nada ────────────────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000710d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000710c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000710c9');
 do $$
 begin
   assert app.historico_laboratorios(pg_temp.k('a')) is null, 'el histórico ajeno no se ve';

@@ -11,6 +11,7 @@
 --    un servicio nuevo recibe sus sistemas.
 -- 5. Nada se borra ni se escribe directo; auditadas.
 begin;
+\ir lib/computadora_del_piso.sql
 -- bd-local.sh salta la siembra de fábrica para aligerar las demás pruebas; esta sí la necesita.
 set local app.sin_siembra_material = 'off';
 set constraints all immediate;
@@ -121,8 +122,8 @@ select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c4'), 'pin', pg_temp.eq(
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c2'), 'pin', pg_temp.eq('p1'), 'Tel p1', null), pg_temp.u('d2'), true, pg_temp.eq('p1'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c7'), 'pin', pg_temp.eq('c7'), 'Tel c7', null), pg_temp.u('d7'), true, pg_temp.eq('c7'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c8'), 'pin', pg_temp.eq('c8'), 'Tel c8', null), pg_temp.u('d9'), true, pg_temp.eq('c8'))).id;
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d8'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d8'), null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 
 -- ── 0. Privilegios, forma y siembra ────────────────────────────────────────────────────────────
@@ -254,9 +255,9 @@ do $$ begin assert (select count(*) from app.sistemas_material()) = 141; end $$;
 select pg_temp.como(pg_temp.u('d6'));
 do $$
 begin
-  assert app.ambito() = 'quirofano';
-  assert (select count(*) from app.sistema_material((select dhs from ids))) = 1;
-  assert (select count(*) from app.juegos_material()) = 12;
+  assert app.ambito() is null, 'un equipo sin persona (1460)';
+  assert (select count(*) from public.sistemas_material) = 0;
+  assert pg_temp.error_de('select * from app.juegos_material()') = '42501';
 end $$;
 -- Proveedor, colegiada, kiosko, cuenta sin jefatura y sin sesión: 0 filas y 42501.
 select pg_temp.como(pg_temp.u('d2'));
@@ -284,7 +285,7 @@ end $$;
 select pg_temp.como(pg_temp.u('d8'));
 do $$
 begin
-  assert app.ambito() = 'kiosko';
+  assert app.ambito() is null, 'otro equipo sin persona (1460)';
   assert (select count(*) from public.sistemas_material) = 0;
   assert pg_temp.error_de('select * from app.juegos_material()') = '42501';
 end $$;

@@ -76,7 +76,7 @@ npm run supabase:parar
   migración debe concederse antes `grant <rol> to current_user with set true` dentro de su
   transacción (PG 16+ solo da `ADMIN` al creador).
 - `pgcrypto` vive en el esquema `extensions`, no en `public`: las funciones que lo usan llevan
-  `extensions` en su `search_path` (ver `app.crear_enlace`).
+  `extensions` en su `search_path` (ver `app.crear_enlace_persona`).
 - Privilegios por defecto: toda tabla, secuencia o función nueva en `public` se concede a `anon`,
   `authenticated` y `service_role`. Cada migración debe revocar de forma explícita; la guarda
   `999_guardas_globales.sql` lo comprueba. `service_role` conserva `delete` y `truncate`.
