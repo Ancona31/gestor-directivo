@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 29-dic-2026 | Entrevista. «Aprobar todo»: calendario con nombre y duración, hora de la cirugía para el paciente y texto del aviso del teléfono (https://claude.ai/artifact/K9Rrw3iSqgwf6ChERzQ5TW). Si solo cambia la hora, el símbolo de «ya vio su fecha» se apaga. Sin teléfono en la solicitud, el aviso no sale | Administrativo y Quirófano |
 | 29-dic-2026 | Entrevista. «Sí, corregirla»: una cirugía ya realizada cuenta con el protocolo completo y no enseña alertas ni requisitos, en Mi servicio y en la colegiada (131) | Quirófano |
 | 29-dic-2026 | Entrevista. «Aprobar egreso»: las pantallas del egreso de un programado, con la cirugía sin fecha y la ambulancia (https://claude.ai/artifact/GdPSYkwaNzGHDrbhEAtUNd) | Piso |
 | 29-dic-2026 | Entrevista. «Aprobar las cuatro»: copiar nombre y afiliación, pendiente rápido con su tipo, Donadores con comentario y «1 de 2» en la ficha (https://claude.ai/artifact/PkQL1dE5MzS6fKxB6qkSys). Con 0 de 2 el pendiente sigue abierto. En el pase siempre se elige el tipo. Decidido por el PM: si luego llega el que faltaba, «2 de 2»; sin matrícula del tratante, el renglón sale en blanco con aviso a quien imprime | Piso |
