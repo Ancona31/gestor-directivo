@@ -731,3 +731,7 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **72 · PR 408 de Piso (`1af562666`): «no pasa»**, MCP sí. Si otra persona mueve la cirugía y la pantalla se relee sola (o se recarga), el día cambia en la hoja sin aviso y se guarda. Además, 3 de sus 8 de navegador fallan aquí. Lo demás, bien. Su migración pasa a la 1464. Al llegar el sha nuevo, revisar solo eso.
 - **131 de Quirófano (`e8a6a0aba`): «pasa»**, MCP sí. **1470, la unión con el 373 (`2951e5e79`): «pasa»**, MCP sí.
 - **Vale:** la matrícula sale de `app.matricula_de(persona, servicio)`, de Acceso (PR 409, sin unir): null si no está escrita. Mi migración va después de la suya. Falta la función de Piso (127).
+
+### 29-dic, 23:50 UTC
+- **410:** en verde en `3d2904a25`; Quirófano: pasa, MCP sí. **Número final 1485** (la 1479 es de Administrativo), detrás de la 1484 y del 392. **No renombrar ni traer `develop` hasta que el PM avise que sigue.** Al hacerlo: migración, prueba y toda mención a «1479» (también en `vaciar-pacientes.sql`); luego 1485, 999, 1265, 1280, 1309, 1387, 1486, 1487 y 1488.
+- **392 (1466)** en `822b28de8`, con `develop` y el 389; «llave» en 77. Falta el verde en GitHub y avisar al PM con el sha. Entra después del 397 (1462) y del 391 (1465). Base local `sep2`.
