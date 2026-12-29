@@ -308,6 +308,8 @@ export async function desprogramar(
     programacionId: string;
     cirugiaId: string | null;
     estadoPaciente: string | null;
+    /** Volvió a «Suspendidas»: se le quitó el lugar con el que se reprogramó (1455). */
+    suspendida: boolean;
     reemplazo: Reemplazo;
   }>
 > {
@@ -326,6 +328,7 @@ export async function desprogramar(
     programacionId: String(x.programacion_id ?? ""),
     cirugiaId: typeof x.cirugia_id === "string" ? x.cirugia_id : null,
     estadoPaciente: typeof x.estado_paciente === "string" ? x.estado_paciente : null,
+    suspendida: x.suspendida === true,
   };
 }
 
