@@ -1,4 +1,4 @@
--- 1480 · La dirección para un papel del servicio. Con dos hospitales (a y b) y otro servicio del «a» (e): cada quien ve solo la suya.
+-- 1483 · La dirección para un papel del servicio. Con dos hospitales (a y b) y otro servicio del «a» (e): cada quien ve solo la suya.
 begin;
 \ir lib/dos_hospitales.sql
 
@@ -47,5 +47,5 @@ begin
     assert pg_temp.error_de('select app.fn_direccion_para_el_paciente()') = '42501', quien || ' no puede';
   end loop;
 end $$;
-do $$ begin raise notice '1480: dirección para el paciente ✓'; end $$;
+do $$ begin raise notice '1483: dirección para el paciente ✓'; end $$;
 rollback;
