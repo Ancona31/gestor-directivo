@@ -4,6 +4,8 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 29-dic-2026 | Entrevista. Se corrigen los formatos: donación y transfusión, 2 copias y 1; todos a nombre del tratante, si tiene cualquier ausencia su suplente, si no el jefe. El vale de material, igual. Decidido por el PM: la reimpresión conserva a quien salió la primera vez | Piso, Material y Quirófano |
+| 29-dic-2026 | Entrevista. Si de 2 paquetes solo llega 1, el pendiente de donadores **se cierra con lo que llegó** y la ficha dice «1 de 2»; si hace falta el otro, se pide un pendiente nuevo | Piso |
 | 29-dic-2026 | Regla para el PM: «cuando haya más de una decisión que tomar, pásamelo como modo entrevista, por favor, porque para que no te tenga yo que estar diciendo» | PM |
 | 29-dic-2026 | Entrevista; respuestas a preguntas del PM. **Se corrigen los 12 arreglos del pedido 125.** La lista nueva la empieza **cada sesión al terminar lo que ya tiene**, sin esperar a las demás (cambia, solo para esta lista, la regla del 27-dic) | Todas las sesiones |
 | 29-dic-2026 | Entrevista. Una cirugía recién programada para hoy sí se puede deshacer, solo mientras sale el aviso. Un procedimiento mal elegido lo corrigen quien programó y el jefe, hasta el cierre, con registro | Quirófano |
