@@ -20,6 +20,7 @@ begin
   perform app.fn_restituir_estancia(est);
   return app.egreso_regresar_cirugias(est);
 end $$;
+insert into t select 'c-otra' || x, pg_temp.externa('a', x, '47.09', 'De prueba') from generate_series(7, 8) x;
 create function pg_temp.pedido(n text) returns text language sql as $$
   select concat_ws('|', m.nombre, m.estado, case when m.anulada_en is null then 'vivo' else 'cancelado' end)
     from public.solicitudes_material m where m.cirugia_id = pg_temp.t('c-' || n) $$;
@@ -28,11 +29,15 @@ create function pg_temp.pide(n text) returns void language sql as $$
     select c.unidad_id, c.servicio_id, 'piso', c.id, c.estancia_id, 'Clavo', 'confirmado', pg_temp.k('p-ana'), now(), pg_temp.k('p-ana'), 'jefe'
       from public.cirugias c where c.id = pg_temp.t('c-' || n) $$;
 -- Una de consulta externa, ya programada y con material, que se liga al ingreso con la función de Piso.
-create function pg_temp.con_externa(n text, cola text, d integer) returns uuid language plpgsql as $$
+create function pg_temp.con_externa(n text, cola text, d integer, en_piso boolean default false) returns uuid language plpgsql as $$
 declare e uuid := pg_temp.interna(n);
 begin
   perform pg_temp.guardar('c-' || n, pg_temp.t('c-' || cola));
-  perform pg_temp.pide(n);
+  if en_piso then  -- pedido en Piso antes de ligarla: espera cirugía, cuelga solo del ingreso
+    perform app.fn_pedir_material_simple(e, 'Clavo');
+  else
+    perform pg_temp.pide(n);
+  end if;
   perform pg_temp.guardar('p-' || n, pg_temp.ocupa(cola, 'propia-a', d, 'matutino', 1));
   set local session_replication_role = replica;
   update public.cirugias set paciente_id = (select paciente_id from public.estancias where id = e) where id = pg_temp.t('c-' || n);
@@ -143,6 +148,28 @@ begin
   e := pg_temp.con_externa('ext-sale', 'otra3', 4);
   r := pg_temp.egresa(e, 'no_quiere');
   assert r #>> '{quitadas,0,tipo}' = 'suspendida' and r -> 'separadas' = '[]' and pg_temp.esta('ext-sale') = 'libre|suspendida|1', r::text;
+end $$;
+
+-- ── 2 bis. El material que se pidió en Piso y todavía esperaba cirugía se va con la de consulta externa ──
+create function pg_temp.le_toca(n text) returns text language sql as $$
+  select concat_ws('|', (z.m).nombre, (z.m).estado) from app.material_destino(pg_temp.k('sa'), pg_temp.k('ua'), pg_temp.t('c-' || n), null) z $$;
+do $$
+declare e uuid; n text; r jsonb;
+begin
+  foreach n in array array['espera', 'espera-cola'] loop
+    e := pg_temp.con_externa(n, case n when 'espera' then 'otra7' else 'otra8' end, case n when 'espera' then 15 else 16 end, n = 'espera');
+    if n = 'espera-cola' then  -- sin fecha, y el material pedido después
+      update public.solicitudes_material set anulada_en = now() where cirugia_id = pg_temp.t('c-' || n);
+      perform app.fn_ms_desprogramar(pg_temp.t('p-' || n), null, (select app.programacion_vista(p) - 'tiempo' from public.programaciones_quirofano p where p.id = pg_temp.t('p-' || n)));
+      perform app.fn_pedir_material_simple(e, 'Clavo');
+    end if;
+    assert pg_temp.le_toca(n) = 'Clavo|solicitado' and exists (select from public.solicitudes_material x where x.estancia_id = e and x.cirugia_id is null and x.anulada_en is null), n;
+    r := pg_temp.retira(e);
+    assert jsonb_array_length(r -> 'separadas') = 1 and pg_temp.de(n) = 'suelta' and pg_temp.le_toca(n) = 'Clavo|solicitado', n || ': perdió su material ' || r::text;
+    perform pg_temp.restituye(e);
+    assert pg_temp.de(n) = 'e-' || n and pg_temp.le_toca(n) = 'Clavo|solicitado'
+       and (select count(*) from public.solicitudes_material x where x.estancia_id = e and x.anulada_en is null) = 1, n || ' al regresar';
+  end loop;
 end $$;
 
 -- ── 3. Lo que alguien cambió mientras tanto se respeta ───────────────────────────────────────────────

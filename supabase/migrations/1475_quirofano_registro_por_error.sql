@@ -63,7 +63,16 @@ begin
   if e.egreso_en is null or v_error <> (e.invalidada_en is not null) then$d$),
     ('app.egreso_quitar_cirugias(uuid, text, text)', $a$  v_abiertas := array(select x.id$a$,
      $d$  if v_error then
-    -- 1475 · La que no nació en este ingreso conserva todo y solo se separa.
+    -- 1475 · La que no nació en este ingreso conserva todo y solo se separa. El material que se pidió en Piso y todavía esperaba
+    -- cirugía cuelga del ingreso: antes de separarla, se le pone el que le toca.
+    for c in select * from public.cirugias x
+              where x.estancia_id = e.id and x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.origen = 'externa'
+                and x.estado in ('en_cola', 'programada', 'suspendida')
+              order by (x.estado = 'programada') desc, x.creado_en desc, x.id loop
+      m := (app.material_destino(v_servicio, v_unidad, c.id, null)).m;
+      update public.solicitudes_material x set cirugia_id = c.id
+       where x.id = m.id and x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.cirugia_id is null and x.anulada_en is null;
+    end loop;
     update public.cirugias x set estancia_id = null, separada_estancia_id = e.id, separada_en = now()
      where x.estancia_id = e.id and x.servicio_id = v_servicio and x.unidad_id = v_unidad
        and (x.origen = 'externa' and x.estado in ('en_cola', 'programada', 'suspendida')
