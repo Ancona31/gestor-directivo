@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { vigenteValido, type Vigente } from "@/lib/dominio/censo";
-import { firmaDe, loQueCambio, memoriaDeLoVisto } from "./vigente";
+import { describe, expect, it } from "vitest";
+import { firmaDe, vigenteValido, type Vigente } from "@/lib/dominio/censo";
+import { loQueCambio, memoriaDeLoVisto } from "./vigente";
 
 const base: Vigente = {
   cama: { cama: "301", ajena: false },
@@ -13,7 +13,56 @@ const base: Vigente = {
 };
 const TODOS = ["cama", "estado", "grave", "pendientes"] as const;
 
+describe("lo de «Completar protocolo»", () => {
+  const con = (x: Partial<Vigente>): Vigente => ({
+    cama: { cama: "301", ajena: false },
+    estado: { estado: "recien_ingresado", motivo: null },
+    grave: { grave: false, motivo: null },
+    pendientes: [],
+    hoy: null,
+    valoracion: null,
+    decisiones: null,
+    vpo: null,
+    vpa: null,
+    labs: { valores: {}, pedido: "por_pedir" },
+    estudios: [{ id: "e", tipo: "ecg" }],
+    ...x,
+  });
+  const dice = (x: Partial<Vigente>) =>
+    loQueCambio(con({}), con(x), ["vpo", "vpa", "labs", "estudios"]).map((y) => [
+      y.titulo,
+      y.ahora,
+    ]);
+  it("dice lo que hay ahora", () => {
+    expect(dice({})).toEqual([]);
+    const v = { id: "v", resultado: "apto_con_recomendaciones" as const, nota: "Ayuno" };
+    expect(dice({ vpo: v })).toEqual([
+      ["Ya contestaron la VPO", "Ahora: Apto con recomendaciones · Ayuno"],
+    ]);
+    const labs = { valores: { hb: { id: "l", valor: 9.4 } }, pedido: null };
+    expect(dice({ labs, estudios: [] })).toEqual([
+      ["Cambiaron sus laboratorios", "Ahora: Hb 9.4"],
+      ["Cambiaron sus estudios", "Ahora: ninguno pendiente"],
+    ]);
+    expect(dice({ labs: { valores: {}, pedido: "pedidos" } })).toEqual([
+      ["Cambiaron sus laboratorios", "Ahora: ya se pidieron"],
+    ]);
+  });
+  it("va y vuelve del borrador", () => {
+    const v = con({});
+    expect(vigenteValido(JSON.parse(JSON.stringify(v)))).toEqual(v);
+  });
+});
+
 describe("lo que cambió desde que se abrió el embudo", () => {
+  it("con un envío sin respuesta, no dice que fue otra persona", () => {
+    const hoy = { id: "h", valor: "mejoro" as const, texto: null };
+    const titulo = (quiza: boolean) =>
+      loQueCambio(base, { ...base, hoy }, ["hoy"], quiza)[0].titulo;
+    expect(titulo(false)).toBe("Ya lo actualizaron");
+    expect(titulo(true)).toBe("Ya está actualizado");
+  });
+
   it("nada, o sin saber cómo está: no avisa", () => {
     expect(loQueCambio(base, structuredClone(base), TODOS)).toEqual([]);
     expect(loQueCambio(null, base, TODOS)).toEqual([]);
@@ -64,49 +113,38 @@ describe("lo que cambió desde que se abrió el embudo", () => {
 
 describe("qué versión ya se vio", () => {
   const lectura = (firma: string) => ({ vigente: { ...base }, firma });
-  afterEach(() => void vi.useRealTimers());
-
-  it("sin cambios se guarda; con uno sin ver, no, y al volver a tocar sí", () => {
+  it("sin cambios se guarda; con uno sin ver, no, por más que se toque, hasta que se vio", () => {
     const m = memoriaDeLoVisto(lectura("1"));
     m.llego(lectura("1"));
     expect(m.sinVer()).toBeNull();
     m.llego(lectura("2"));
     expect(m.sinVer()).toBe("cambio");
+    m.avisar();
+    expect(m.porVer()).toBe(true);
+    expect(m.sinVer()).toBe("cambio");
+    m.seVio();
+    expect(m.porVer()).toBe(false);
     expect(m.sinVer()).toBeNull();
   });
-  it("tras un rechazo, lo que llega con esa respuesta no se pregunta otra vez", () => {
+  it("tras un rechazo de la base, lo que llega cuenta cuando se vio; otro cambio después se dice", () => {
     const m = memoriaDeLoVisto(lectura("1"));
-    m.seRechazo();
+    m.avisar();
     m.llego(lectura("2"));
+    expect(m.sinVer()).toBe("cambio");
+    m.seVio();
     expect(m.sinVer()).toBeNull();
-  });
-  it("tras un rechazo, otro cambio después de ese sí se dice", () => {
-    const m = memoriaDeLoVisto(lectura("1"));
-    m.seRechazo();
-    m.llego(lectura("2"));
     m.llego(lectura("3"));
     expect(m.sinVer()).toBe("cambio");
   });
-  it("tampoco vale para después si esa lectura no trajo nada nuevo, o no llegó", () => {
-    const igual = memoriaDeLoVisto(lectura("1"));
-    igual.seRechazo();
-    igual.llego(lectura("1"));
-    igual.llego(lectura("2"));
-    expect(igual.sinVer()).toBe("cambio");
-    vi.useFakeTimers();
-    const tarde = memoriaDeLoVisto(lectura("1"));
-    tarde.seRechazo();
-    vi.advanceTimersByTime(60_000);
-    tarde.llego(lectura("2"));
-    expect(tarde.sinVer()).toBe("cambio");
-  });
-  it("lo que la base dice al guardar: si la pantalla no lo ha enseñado, no; ya enseñado, sí; y si cambia otra vez, no", () => {
+  it("lo que la base dice al guardar: si la pantalla no lo ha enseñado, no; ya visto, sí; y si cambia otra vez, no", () => {
     const m = memoriaDeLoVisto(lectura("1"));
     expect(m.sinVer("1")).toBeNull();
     expect(m.sinVer("2")).toBe("cambio");
-    // La pantalla sigue con lo de antes: todavía no se ha visto.
+    // La pantalla sigue con lo de antes: haberla visto no alcanza.
+    m.seVio();
     expect(m.sinVer("2")).toBe("cambio");
     m.llego(lectura("2"));
+    m.seVio();
     expect(m.sinVer("2")).toBeNull();
     expect(m.sinVer("3")).toBe("cambio");
   });
@@ -116,6 +154,7 @@ describe("qué versión ya se vio", () => {
     expect(m.sinVer()).toBe("cambio");
     m.retomar(null);
     expect(m.sinVer()).toBe("no_se_sabe");
+    m.seVio();
     expect(m.sinVer()).toBeNull();
   });
   it("lo guardado con el borrador se lee entero o no se usa", () => {
