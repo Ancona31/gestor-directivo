@@ -655,3 +655,18 @@ Primero lo en curso (403, 388 y revisiones). Después:
   - Decidido: solo la agrega la jefatura (jefe o suplente); queda marcada como propia del servicio; los demás ya la pueden pedir. Cambia la regla de que solo se pide lo del catálogo nacional: ponerlo en la especificación.
   - No puede haber dos claves para la misma pieza: proponer cómo avisar si se parece a una que ya existe. Los contratos no se tocan.
   - **Primero maqueta, con el sí de Ángel antes de construir.** Compatible con MCP. Revisa Quirófano.
+
+### 29-dic, 21:44 UTC · relevo completo
+**En curso**
+1. **PR 403** (`/home/user/wt/rel`, rama `material-prueba-al-volver`). Ya tenía «pasa» de Rendimiento en `e36a1dfda` con el CI verde. **Sin confirmar ni subir:** `e2e/material-guardados.spec.ts`, «material usado» pasa a `sala_id = e.sala2`. Comprobado provocando el choque: antes 4 de 4 fallan, después 4 de 4 pasan. Corre `material-guardados` + `material-relectura` completos y tipos (salida de `relgu.sh`, `guardados.log`). Al acabar: borrar `e2e/zz-antes.spec.ts` y `zz-despues.spec.ts`, confirmar solo el archivo bueno, subir, poner la descripción del PR al día, pedir otra revisión a Rendimiento y, con «pasa» y CI verde, avisar al PM (número, sha, «pasa», MCP, verde).
+2. **Quirófano corrige lo mismo en `quirofano-material` :121 y :278**; le propuse la Sala 2 y no ha contestado eso. Yo reviso su PR corto.
+3. **388 (`2b7d60ba2`), Piso:** código leído, sin fallas; capas en verde. `r388run.sh` corre solo después de lo del 403 (base `nav388`): las suyas, las mías (`zz-388`, `zz-388b`, `zz-w`, `zz-v`), tipos y unitarias de censo. Mirar `zz-lejos`: si se baja la pantalla antes de que el aviso lleve 1 s a la vista, «Guardar» podría no hacer nada ni decir nada (sería menor). Contestar «pasa / no pasa» y MCP a Piso y una línea al PM. Las de fotos y avisos en vivo fallan aquí por el ambiente.
+4. **401:** «pasa» en `d591c44f7`. **392:** listo en `e42bca461`, lo une el PM. El segundo que entre entre 401 y 388 necesita otra mirada.
+
+**Después: pedido 130 (clave personalizada), primero maqueta.** Lo que ya se vio del código:
+- El catálogo es `claves_material_nacional` (548, común a todos, clave `060.GGG.EEEE` obligada). `claves_material` solo guarda, por servicio, nombre corto, otros nombres y «oculta», y apunta a la nacional. Once llaves apuntan a la nacional (pedidos, usado, sistemas, juegos, equivalentes, contratos): una clave propia no puede ir en esa tabla sin que la vea el otro hospital.
+- La pantalla es `P/configuracion/material/claves` (`Claves.tsx`, `FichaClave.tsx`). Buscar: `app.buscar_claves_material`; validar el pedido: `app.material_opciones_validas`.
+- Para avisar de parecidas ya existen `parecido_material`, `fichas_material`, `un_digito_material` y `nombre_material_comparable` (del cotejo del Excel).
+- El origen dice «[Descartado] pedir piezas sin clave y que jefatura las arregle después»: esto no lo contradice, porque solo la agrega la jefatura y con clave.
+
+**Trampas:** una copia nueva sin compilar da errores falsos de tipos (`PageProps`): compilar antes. `npx tsc` tras el montaje sale bien. Limpieza pendiente: `r401`, `r401sql` y base `nav401`; tras unirse el 392, `sep` y `sepsql`; tras el 388, `r388`.
