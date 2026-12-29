@@ -227,12 +227,12 @@ La última en `develop` es la 1461 (389, 422cbf86). **Para que la fila no se det
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
 | 1477 | 1477 | Quirófano | Pedido 125, lo primero; revisa Base |
-| 1478 | 1478 | Acceso | Pedido 125, PR 407 (5cccfd71f); falta un ajuste y que lo revise Base |
+| 1478 | 1478 | Acceso | Pedido 125, PR 407 (58c1b7428, en verde); MCP sí; faltan que Base vea el último ajuste y el sí de Ángel a un texto |
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1481 | 1483 | Administrativo | Pedido 129: calendario y hora de la cirugía (1481 y 1482; terminado en 2652b3875, lo pasan Acceso y Quirófano; sin PR hasta su turno) y la dirección del QR (1483, 2fb3be4a3; la pasa Acceso y la toma Quirófano para su comprobante); MCP sí. Tras los teléfonos del 128: sin teléfono en la solicitud, no sale el aviso |
 | 1485 | 1485 | Material | PR 410 (3d2904a25), pedido 130, clave propia del catálogo; la pasa Quirófano, con MCP sí; maqueta aprobada; archivos por ver. El vale a nombre del tratante va en otro PR, tras el 127 y el 132 |
 | 1484 | 1484 | Quirófano | Pedido 131, alerta en una cirugía ya realizada; la pasa Material en e8a6a0aba, con MCP sí; sin PR todavía; detrás de la 1477 |
-| 1480 | 1480 | Acceso | PR 409 (8d8848214), pedido 132; captura aprobada por Ángel; lo pasa Base, con MCP sí; faltan verde, ver archivos y su turno. Las de Piso (127) y Material (130) que la usan van después |
+| 1480 | 1480 | Acceso | PR 409 (f753702b3, en verde), pedido 132; captura aprobada por Ángel; lo pasa Base, con MCP sí; faltan ver archivos y su turno, después del 407. Las de Piso (127) y Material (130) que la usan van después |
 | 1464 | 1464 | Piso | Egreso de un programado (72), PR 408, pantallas aprobadas por Ángel. Material no lo pasa en 1af562666 (si otra persona mueve la cirugía con la hoja abierta, el día cambia sin aviso y se guarda el egreso); corrige Piso; MCP sí |
 | 1462 | 1462 | Piso | PR 397, suplente de fuera en Piso; lo pasa Administrativo en 292822b0c, con MCP sí; archivos por ver |
 | 1473 | 1473 | Quirófano | «Salida del operado», y que la base no acepte como cirujano a un suplente de fuera que no cubría el día de la cirugía; revisa Piso |
