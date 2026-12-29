@@ -6344,9 +6344,12 @@ export type Database = {
 "solicitud_ya_registrada_por_mi":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
                            },
+"solicitudes_aparte":
+{ Args: { "p_unidad": string }; Returns: (string)[]
+                           },
 "solicitudes_de_mi_colegiada":
 { Args: Record<PropertyKey, never>; Returns: {
-              "categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean,"servicio_hospital": string
+              "aparte": boolean,"categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean,"servicio_hospital": string
             }[]
                            },
 "solicitudes_de_mi_servicio":

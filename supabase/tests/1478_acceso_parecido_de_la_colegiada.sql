@@ -1,4 +1,4 @@
--- 1477 · «Se parece a», en las dos bandejas y con dos hospitales (a y b). «e» es otro servicio del hospital «a».
+-- 1478 · «Se parece a», en las dos bandejas y con dos hospitales (a y b). «e» es otro servicio del hospital «a».
 begin;
 \ir lib/dos_hospitales.sql
 
@@ -20,6 +20,7 @@ do $$ begin
   perform pg_temp.solicita('e', 24, 'Rosa Pérez Luna', 'colegiada_medico');
   perform pg_temp.solicita('e', 25, 'Tomás Ibarra Nieto', 'colegiada_medico');
   perform pg_temp.solicita('e', 26, 'Tomás Ibarra Nieto Hijo', 'colegiada_asistente');
+  perform pg_temp.solicita('e', 27, 'Úrsula Quintal Baas', 'colegiada_asistente');
 end $$;
 set local session_replication_role = origin;
 
@@ -36,7 +37,12 @@ set local role authenticated;
 do $$
 declare r jsonb := pg_temp.parecidos('solicitudes_de_mi_colegiada');
 begin
-  assert r = '{"21": null, "22": "Marta Solís Vera Primera", "24": null, "25": "Tomás Ibarra Nieto Hijo", "26": "Tomás Ibarra Nieto"}', r::text;
+  assert r = '{"21": null, "22": "Marta Solís Vera Primera", "24": null, "27": null, "25": "Tomás Ibarra Nieto Hijo", "26": "Tomás Ibarra Nieto"}', r::text;
+  -- Cuáles van aparte: todas menos la 27, y de la 21 y la 24 no se dice nada más.
+  select jsonb_object_agg(right(x.id::text, 2), x.aparte) into r from app.solicitudes_de_mi_colegiada() x;
+  assert r = '{"21": true, "22": true, "24": true, "25": true, "26": true, "27": false}', r::text;
+  assert not exists (select from app.solicitudes_de_mi_colegiada() x where right(x.id::text, 2) in ('21', '24')
+     and (x.parecido_tipo is not null or x.parecido_desde is not null or x.parecido_es_solicitud)), 'ni nombre, ni tipo, ni fecha';
 end $$;
 reset role;
 select pg_temp.entrar('b', 'moderador');
@@ -51,6 +57,23 @@ declare r jsonb := pg_temp.parecidos('solicitudes_de_mi_servicio');
 begin
   assert r ->> '21' = 'Luis Cámara Ruiz Primero' and r ->> '22' = 'Marta Solís Vera Primera' and r ->> '24' = 'Rosa Pérez Luna Mayor'
      and r ->> '25' = 'Tomás Ibarra Nieto Hijo', r::text;
+end $$;
+reset role;
+
+-- Varias a la vez: las que van aparte se quedan esperando. De una en una, sí.
+select pg_temp.entrar('a', 'moderador');
+set local role authenticated;
+do $$
+declare
+  ids uuid[];
+  visto jsonb;
+begin
+  select array_agg(x.id), jsonb_object_agg(x.id, x.estado) into ids, visto from app.solicitudes_de_mi_colegiada() x where right(x.id::text, 2) in ('21', '27');
+  assert app.fn_autorizar_solicitudes_colegiada(ids, visto) = 1;
+  assert (select array_agg(right(x.id::text, 2) order by x.id) from app.solicitudes_de_mi_colegiada() x where x.estado = 'pendiente') @> '{21}', 'la 21 sigue esperando';
+  assert not exists (select from app.solicitudes_de_mi_colegiada() x where right(x.id::text, 2) = '27');
+  ids := (select array_agg(x.id) from app.solicitudes_de_mi_colegiada() x where right(x.id::text, 2) = '21');
+  assert app.fn_autorizar_solicitudes_colegiada(ids, visto) = 1;
 end $$;
 reset role;
 rollback;

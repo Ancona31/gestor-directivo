@@ -36,6 +36,7 @@ const base: SolicitudBandeja = {
   creadaEn: "2026-12-17T14:00:00Z",
   resueltaEn: null,
   parecido: null,
+  aparte: false,
 };
 
 describe("código del enlace", () => {
@@ -135,6 +136,7 @@ describe("bandeja", () => {
       desde: null,
       esSolicitud: false,
     },
+    aparte: true,
   };
 
   it("«Autorizar a los de base» se salta los posibles duplicados, lo ya resuelto y a los residentes", () => {
@@ -270,6 +272,7 @@ describe("colegiada (segunda entrega)", () => {
     });
     expect(s.categoria).toBe("colegiada_asistente");
     expect(s.servicioHospital).toBe("CEyE");
+    expect(s.aparte).toBe(false);
   });
 });
 
