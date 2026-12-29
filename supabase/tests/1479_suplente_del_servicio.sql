@@ -1,4 +1,4 @@
--- Pruebas de 1470: al buscar la matrícula del suplente de fuera solo se toca a la gente del propio servicio. Dos hospitales
+-- Pruebas de 1479: al buscar la matrícula del suplente de fuera solo se toca a la gente del propio servicio. Dos hospitales
 -- («a» y «b») y otro servicio del «a» («e»).
 begin;
 \ir lib/dos_hospitales.sql
