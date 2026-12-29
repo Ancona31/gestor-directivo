@@ -383,6 +383,33 @@ begin
   assert d ->> 'estancia_id' = pg_temp.t('e-rep')::text and d -> 'quirofano' is null and pg_temp.esta('rep') = 'Propia|+12|08:00|programada|en el censo', d::text;
 end $$;
 
+-- ── 6b. Con lo visto (1459) y la cirugía a la vez: cada comprobación avisa por su lado y nada cambia ──
+do $$
+declare v jsonb; c jsonb; f jsonb; q text; m text;
+begin
+  perform pg_temp.interna('par', 'propia-a', 15);
+  c := pg_temp.visto('par', 'no_necesita');
+  select jsonb_build_object('cama', jsonb_build_object('cama', e.cama, 'ajena', e.cama_ajena), 'estado', jsonb_build_object('estado', e.estado, 'motivo', e.estado_motivo),
+           'pendientes', (select coalesce(jsonb_agg(p.id), '[]') from public.pendientes p where p.estancia_id = e.id))
+    into v from public.estancias e where e.id = pg_temp.t('e-par');
+  perform pg_temp.soy('beto');
+  perform app.fn_crear_pendiente(pg_temp.t('e-par'), 'otro', 'Avisar resultado');
+  perform pg_temp.soy('ana');
+  foreach m in array array['app.fn_egresar_censo(%L, ''alta'', ''propios_medios'', null, ''no_aplican'', p_visto => %L, p_cirugia => %L)',
+                           'app.fn_egresar_cambio_servicio(%L, ''Medicina Interna'', p_pendientes => ''no_aplican'', p_visto => %L, p_cirugia => %L)'] loop
+    q := 'select ' || m;
+    -- Beto agregó un pendiente que Ana no vio.
+    f := pg_temp.falla(format(q, pg_temp.t('e-par'), v, c));
+    assert f ->> 'codigo' = 'PT409' and f ->> 'pista' = 'dato_cambio', f::text;
+    -- Con el pendiente ya visto, pero otra hora de la cirugía.
+    f := pg_temp.falla(format(q, pg_temp.t('e-par'), v - 'pendientes', jsonb_set(c, '{vistas,0,hora}', '"07:15"')));
+    assert f ->> 'pista' = 'cirugia_cambio', f::text;
+    assert pg_temp.esta('par') = 'Propia|+15|08:00|programada|en el censo', pg_temp.esta('par');
+  end loop;
+  perform app.fn_egresar_censo(pg_temp.t('e-par'), 'alta', 'propios_medios', null, 'no_aplican', p_visto => v - 'pendientes', p_cirugia => c);
+  assert pg_temp.esta('par') = 'libre|suspendida|egresado', pg_temp.esta('par');
+end $$;
+
 -- ── 7. Otro servicio, el protocolo abierto y la que ya estaba suspendida ─────────────────────────
 do $$
 declare r jsonb; m record;
