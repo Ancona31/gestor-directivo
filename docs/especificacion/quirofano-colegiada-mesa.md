@@ -156,7 +156,7 @@ Se ven y se palomean en la ficha y en el detalle de la cola:
 Un apartado que deja de estar listo conserva su lugar con aviso; el moderador decide «Se queda»,
 «Cambiar por otra» o «Liberar».
 
-Una cirugía ya operada no tiene requisitos por cumplir (1576): su protocolo cuenta como completo, su ficha
+Una cirugía ya operada no tiene requisitos por cumplir (1484): su protocolo cuenta como completo, su ficha
 no los enseña, ni en la mesa ni en «Mi servicio», y la mesa no ofrece decidir, mover ni liberar su lugar. Si
 se anula el cierre, se revisa como antes.
 

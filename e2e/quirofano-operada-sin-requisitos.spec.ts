@@ -13,7 +13,7 @@ import {
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Una cirugía ya operada no tiene requisitos por cumplir (1576): en la mesa y en «Mi servicio», en
+ * Una cirugía ya operada no tiene requisitos por cumplir (1484): en la mesa y en «Mi servicio», en
  * computadora y en teléfono, su ficha no enseña requisitos ni avisos del protocolo, aunque sus estudios
  * ya hayan vencido, y la mesa no ofrece decidir ni moverla. Sin operar, todo eso sí sale. Datos ficticios.
  */

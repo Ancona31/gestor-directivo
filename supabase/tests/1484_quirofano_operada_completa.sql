@@ -1,4 +1,4 @@
--- 1576 · Una cirugía ya realizada no tiene requisitos por cumplir, con dos hospitales y dos servicios (lib/quirofano_mover.sql).
+-- 1484 · Una cirugía ya realizada no tiene requisitos por cumplir, con dos hospitales y dos servicios (lib/quirofano_mover.sql).
 -- Ana es jefa de Ortopedia y modera; Carla, la vecina. Una internada, dos de consulta externa con estudios vencidos (una con
 -- material sin confirmar) y la externa de la vecina, también vencida. Antes de cerrarlas dicen lo que les falta; operadas, no;
 -- al anular el cierre se revisan como antes. Todo ficticio.
