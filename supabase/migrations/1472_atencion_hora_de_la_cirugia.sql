@@ -19,6 +19,8 @@ begin
     execute replace(v, r.antes, r.ahora);
   end loop;
 end $$;
+-- A quien no tiene fecha se le sigue diciendo lo mismo: sin esto, «Actualizado…» se movería una vez al publicar.
+update privado.atencion_piso_dicho set dicho = dicho || '{"hora": null}' where dicho -> 'fecha' = 'null';
 
 -- ── El ojito, con la hora ─────────────────────────────────────────────────────
 -- `inicio`: la fecha y la hora que se le enseñaron. Las de antes de hoy toman la que tiene ahora si el día es el mismo; las demás
