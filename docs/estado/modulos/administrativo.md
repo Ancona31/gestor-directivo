@@ -57,8 +57,8 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
 RELEVO 29-dic-2026 (quincuagésima parte, 22:45 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
-- **129, aprobado por Ángel y construido:** `claude/calendario-duracion` (`d28fe4524`, 1471 y 1472 provisionales, sin PR). En revisión: Acceso (lo público) y Quirófano (calendario y ojito). Con los dos sí: abrir el PR y pedir número al PM. Queda para cuando Quirófano agregue los teléfonos (128): sin teléfono en la solicitud, no sale el aviso.
-- **QR del comprobante:** `direccionParaElPaciente` en `claude/direccion-del-paciente` (`5f7f97f99`, 1480 provisional, sin PR; la 1473 es de Quirófano). Entregada a Quirófano; la pasó Acceso.
+- **129, aprobado por Ángel y construido:** `claude/calendario-duracion` (`2652b3875`, **1481 y 1482**, sin PR). Lo público lo pasó Acceso; falta Quirófano (calendario y ojito). Sube en su turno, después de la 1480. Queda para cuando Quirófano agregue los teléfonos (128): sin teléfono en la solicitud, no sale el aviso.
+- **QR del comprobante:** `direccionParaElPaciente` en `claude/direccion-del-paciente` (`2fb3be4a3`, **1483**, sin PR). Entregada a Quirófano; la pasó Acceso.
 - **125: es la 1479**, después de la 1477 (Quirófano) y la 1478 (Acceso). Lo pasó Base. Listo solo en local (`wt-125`, `b877d8b4f`); al entrar, volver a sacar el renglón 19 de `separacion_por_grupo.sql`.
 - **393 (1467) y luego 398 (1468):** esperan turno del PM.
 
