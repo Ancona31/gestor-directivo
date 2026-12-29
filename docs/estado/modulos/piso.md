@@ -87,7 +87,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
       - **339:** Rendimiento confirmó corregidas las dos graves en dab3fbc6b; falta que la foto que agrega otra persona frene el toque (en corrección, una sola subida más).
       - **118 parte 7:** pasa, dicho a Administrativo y al PM.
       - 361 y 1463 se están uniendo con el 388.
-      - **Pedido 125, separación, parte de Piso:** Base mandó el detalle por mensaje el 29-dic; no va en GitHub. Si no está a la mano, pedírselo a Base. Número y turno, del PM. Revisa Base.
+      - **Pedido 125, separación, parte de Piso:** **EN ESPERA: no construir hasta que el PM lo ordene.** Base mandó el detalle por mensaje el 29-dic; no va en GitHub. Si no está a la mano, pedírselo a Base. Número y turno, del PM. Revisa Base.
     - **Agregado 29-dic, 21:20 UTC (vale sobre todo lo de abajo):** el límite de uso detuvo todo del 27 al 29; el PM pidió retomar. **Orden: 1) 339, 2) 388, 3) PR 401, 4) 72 con capturas para Ángel, 5) foto tras «Deshacer», 397, 1463, 361 y 124; y en cuanto se pueda, la unión de la parte 7 del 118 (b85a1450d).**
       - Todo lo que tenía commit ya está en su rama de GitHub: 339 dab3fbc6b (Rendimiento lo ve completo ahí), 388 973f9b819, 72 3878f9073, 361 ae28d282c, 1463 773f62b80, foto 03dc58c26, intermitentes 0b9186a19, 97 0d4cfdaba. Sin commit: la unión de la 1459 (`piso-hueco`) y la de la 124 (`piso-124`), en manos de sus ayudantes.
       - Navegador: lo tiene el 339. Disco al 92 %.
