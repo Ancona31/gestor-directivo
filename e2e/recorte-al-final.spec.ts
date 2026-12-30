@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { comoResidente, escenario, sinAvisoTardio, type Escenario } from "./apoyo/otro-paciente";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { haySupabase, motivoSinSupabase } from "./apoyo/supabase";
+import { clienteAnonimo, haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
  * Con la lista bajada hasta el final, si otra persona quita el último, la página se acorta y el navegador la regresa:
@@ -361,6 +361,159 @@ for (const [aparato, viewport] of APARATOS)
     expect(e.pacientes.filter((_, n) => e.estado(n) === "resuelto")).toHaveLength(1);
     await page.context().close();
   });
+
+// El pase: los pendientes de su tarjeta, que desliza por dentro. Otra persona completa el último.
+for (const [aparato, viewport] of [
+  ["teléfono", { width: 390, height: 700 }],
+  ["iPad", { width: 820, height: 640 }],
+  ["computadora", { width: 1280, height: 620 }],
+] as const)
+  for (const ms of [100, 540, 1_000]) {
+    const cuenta = ms > 600;
+    test(`Pase en ${aparato}, al final: otra persona completa el último; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no completa otro"}`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar 30", "AB");
+      const ids: string[] = [];
+      for (let i = 1; i < 9; i++)
+        ids.push(((await e.agregar(0, "otro", `Avisar 30${i}`)) as { id: string }).id);
+      const estado = (i: number) =>
+        psql(`select estado from public.pendientes where id = '${ids[i]}'`);
+      e.pacientes[0].pendiente = ids[7];
+      await e.resolver(0);
+      const page = await comoResidente(browser, e, viewport);
+      await page.goto(`/hoy/pase?paciente=${e.pacientes[0].id}&filtro=todos`);
+      await sinAvisoTardio(page);
+      // Uno ya hecho y su lista plegada: el que se va no crece abajo y la tarjeta sí se acorta.
+      await expect(page.locator("[data-hecho-desde-el-pase]:visible > button")).toBeVisible();
+      await page.locator("[data-hecho-desde-el-pase]:visible > button").click();
+      const suyos = "[data-tarjeta-pase][data-actual] [data-renglon-pase]";
+      await esperarHidratacion(page.locator(`${suyos}:visible [data-circulo]`).first());
+      const { punto, iba, sale } = await apuntarAlFinal(page, suyos, "[data-circulo]");
+      const habia = ids.filter((_, i) => estado(i) === "resuelto").length;
+      e.pacientes[0].pendiente = ids[sale.charCodeAt(0) - 65];
+      await e.resolver(0);
+      const toco = await tocarTras(page, punto, ms, aparato !== "computadora");
+      expect(toco.en).not.toBe(iba);
+      expect(toco.en).not.toBeNull();
+      await page.waitForTimeout(2_000);
+      expect(ids.filter((_, i) => estado(i) === "resuelto").length).toBe(habia + (cuenta ? 2 : 1));
+      await page.context().close();
+    });
+  }
+
+// En el teléfono, por cama: se ve al último y lo egresan; en su lugar queda el de antes.
+for (const ms of [100, 220, 400, 540, 1_000]) {
+  const cuenta = ms > 600;
+  test(`Pendientes por cama en teléfono, en el último: lo egresan; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no completa al que queda a la vista"}`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar", "ABCD");
+    const page = await comoResidente(browser, e, APARATOS[0][1]);
+    await page.goto("/pendientes");
+    await sinAvisoTardio(page);
+    const todos = page.locator('[data-filtro="todos"]');
+    await esperarHidratacion(todos);
+    await todos.click();
+    for (let i = 0; i < 3; i++) await page.locator("[data-cama-siguiente]").click();
+    await expect(page.locator("[data-donde]")).toContainText("4 de 4");
+    await page.waitForTimeout(2_500);
+    const punto = await page.evaluate(() => {
+      const w = window as unknown as { sonda: Sonda };
+      const s: Sonda = (w.sonda = { cambio: 0 });
+      const r = [...document.querySelectorAll<HTMLElement>("[data-tarjeta-cama]")].at(-1)!;
+      const c = r.querySelector("[data-vigente] [data-circulo]")!.getBoundingClientRect();
+      const mirar = () => {
+        if (!r.isConnected) s.cambio = performance.now();
+        else requestAnimationFrame(mirar);
+      };
+      mirar();
+      window.addEventListener(
+        "click",
+        (e) => {
+          const suyo = (e.target as Element).closest<HTMLElement>("[data-tarjeta-cama]");
+          if (e.isTrusted)
+            s.toco ??= {
+              ms: Math.round(performance.now() - s.cambio),
+              en: /Paciente Prueba ([A-Z])/.exec(suyo?.innerText ?? "")?.[1] ?? null,
+            };
+        },
+        true,
+      );
+      return [c.x + c.width / 2, c.y + c.height / 2] as const;
+    });
+    await e.egresar(3);
+    const toco = await tocarTras(page, punto, ms, true);
+    await page.waitForTimeout(1_500);
+    expect([0, 1, 2].filter((n) => e.estado(n) === "resuelto")).toEqual(
+      cuenta && toco.en ? [toco.en.charCodeAt(0) - 65] : [],
+    );
+    await page.context().close();
+  });
+}
+
+// Lo que mueve quien mira: al final de la lista también se acorta, y su siguiente toque no espera más que siempre.
+const TECLADO = 260;
+for (const [que, ms] of [
+  ["cerrar el teclado", 700],
+  ["girar", 700],
+  ["plegar un grupo", 400],
+  ["cambiar el filtro", 400],
+] as const)
+  // En iPad los tipos no se pliegan.
+  for (const [aparato, viewport] of APARATOS.slice(0, que === "plegar un grupo" ? 1 : 2))
+    test(`Pendientes por tipo en ${aparato}, al final: ${que}; a los ${ms} ms el toque sí cuenta`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar", "ABCDEFGHI");
+      // Uno de otro tipo, para tener qué plegar.
+      for (let n = 0; n < 9; n++) await e.agregar(n, "curacion");
+      if (que === "cambiar el filtro") {
+        const jefe = clienteAnonimo();
+        await jefe.auth.signInWithPassword({ email: e.j.correo, password: e.j.contrasena });
+        for (const p of e.pacientes) {
+          const r = await jefe
+            .schema("app")
+            .rpc("fn_prioridad_marcar", { p_pendiente: p.pendiente });
+          if (r.error) throw new Error(r.error.message);
+        }
+      }
+      const page = await pendientes(browser, e, viewport);
+      if (que === "cerrar el teclado")
+        await page.setViewportSize({ ...viewport, height: viewport.height - TECLADO });
+      await page.waitForTimeout(2_500);
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
+      await page.waitForTimeout(1_000);
+      const abiertos = () =>
+        psql(
+          `select count(*) from public.pendientes where servicio_id = '${e.j.servicioId}' and estado = 'abierto'`,
+        );
+      const habia = Number(abiertos());
+      if (que === "cerrar el teclado") await page.setViewportSize(viewport);
+      else if (que === "girar")
+        await page.setViewportSize({ width: viewport.height + 100, height: viewport.width });
+      else {
+        const b =
+          que === "plegar un grupo"
+            ? page.locator("[data-plegar-grupo]:visible").last()
+            : page.locator("[data-filtro=prioritarios]:visible");
+        await b.evaluate((x: HTMLElement) => x.click());
+      }
+      await page.waitForTimeout(ms);
+      const punto = await page.evaluate(() => {
+        for (const c of document.querySelectorAll("[data-vigente] [data-circulo]")) {
+          const r = c.getBoundingClientRect();
+          const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+          if (r.width && y > 0 && y < innerHeight && c.contains(document.elementFromPoint(x, y)))
+            return [x, y] as const;
+        }
+        return null;
+      });
+      expect(punto).not.toBeNull();
+      await page.touchscreen.tap(...punto!);
+      await expect.poll(() => habia - Number(abiertos())).toBe(1);
+      await page.context().close();
+    });
 
 // iPad y ventana angosta en computadora: a la izquierda, la lista de camas. Elegir otra pone a la vista a otro paciente.
 for (const [aparato, viewport, dedo] of [
