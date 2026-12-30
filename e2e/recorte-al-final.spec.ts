@@ -42,6 +42,36 @@ async function censo(browser: Browser, e: Escenario, viewport: Pantalla) {
 
 type Sonda = { cambio: number; toco?: { ms: number; en: string | null } };
 /**
+ * Al irse el último, la lista baja lo que él medía o lo que llevaba deslizado, lo que sea menos. Si con eso no queda bajo
+ * el punto lo de otro renglón, el caso no prueba nada: falla como no válido antes de tocar.
+ */
+async function exigirQueQuedeOtro(
+  page: Page,
+  renglon: string,
+  dentro: string | null,
+  [x, y]: readonly [number, number],
+) {
+  const { baja, queda } = await page.evaluate(
+    ([sel, dentro, x, y]) => {
+      const filas = [...document.querySelectorAll<HTMLElement>(sel)].filter((f) => f.offsetParent);
+      const suyo = document.elementFromPoint(x, y)?.closest<HTMLElement>(sel);
+      let d: HTMLElement | null = suyo ?? null;
+      while (d && d.scrollTop <= 0) d = d.parentElement;
+      const baja = Math.min(d?.scrollTop ?? 0, filas.at(-1)!.offsetHeight);
+      const queda = filas.some((f) => {
+        const c = (dentro ? f.querySelector(dentro)! : f).getBoundingClientRect();
+        return f !== suyo && c.top < y - baja && c.bottom > y - baja;
+      });
+      return { baja, queda };
+    },
+    [renglon, dentro, x, y] as const,
+  );
+  if (!queda)
+    throw new Error(
+      `Caso no válido: al irse el último la lista solo baja ${Math.round(baja)} px y bajo el punto no queda otro. No dice nada de la app.`,
+    );
+}
+/**
  * Baja hasta el final todo lo que se desliza, apunta al penúltimo y vigila cuándo se mueve. `renglon` son los de
  * pacientes; `dentro`, a qué se le toca.
  */
@@ -65,7 +95,7 @@ async function apuntarAlFinal(
         if (x.scrollHeight > x.clientHeight) x.scrollTop = x.scrollHeight;
     }, renglon);
   await page.waitForTimeout(1_000);
-  return page.evaluate(
+  const apuntado = await page.evaluate(
     ([sel, dentro, enMedio]) => {
       const w = window as unknown as { sonda: Sonda };
       const letra = (r?: Element | null) => {
@@ -118,6 +148,10 @@ async function apuntarAlFinal(
     },
     [renglon, dentro, enMedio] as const,
   );
+  // En el modo la lista casi cabe: que de verdad alcance a bajar.
+  if (renglon.includes("[data-tanda]"))
+    await exigirQueQuedeOtro(page, renglon, dentro, apuntado.punto);
+  return apuntado;
 }
 /** `limite`: hasta cuándo sirve el toque para lo que se mide (lo propio, menos de 300). */
 async function tocarTras(
@@ -289,7 +323,8 @@ const tomo = async (_: Page, e: Escenario, antes: string[]) =>
 const LUGARES: Lugar[] = [
   ...APARATOS.map(([aparato, viewport]) => ({
     donde: `modo pendientes, «Ver todos» en ${aparato}`,
-    viewport,
+    // Más baja en el teléfono: con 640 las nueve casi caben, y al irse una la lista no alcanza a bajar un renglón.
+    viewport: aparato === "teléfono" ? { ...viewport, height: 520 } : viewport,
     tipos: TIPOS,
     abrir: async (page: Page) => {
       await page.goto("/pendientes?vista=modo");
