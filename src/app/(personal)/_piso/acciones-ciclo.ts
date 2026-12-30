@@ -24,6 +24,7 @@ import {
   deshacerVuelta,
   ErrorCenso,
   fallaCenso,
+  leerCuentasDelPendiente,
   marcarSolicitudImpresa,
   registrarDonadores,
   solicitarSinImprimir,
@@ -38,6 +39,7 @@ import {
   MAX_LLEGARON,
   motivoCorregido,
   NOTA_CON_FOTO,
+  type CuentaDonadores,
   type LoVistoDelEmbudo,
   type MotivoCorregido,
   type ResultadoValoracion,
@@ -161,6 +163,16 @@ export async function registrarDonadoresAccion(
     });
     return { registroId: r.registroId, cerrado: r.cerrado, cambio: !r.repetido };
   });
+}
+
+/** Las cuentas de un pendiente de donadores, para la hoja abierta: la pantalla no se relee mientras tanto. */
+export async function cuentasDeDonadoresAccion(
+  estanciaId: string,
+  pendienteId: string,
+): Promise<Resultado<CuentaDonadores[]>> {
+  if (!UUID.test(estanciaId) || !UUID.test(pendienteId))
+    return { ok: false, error: "Pendiente desconocido." };
+  return conCaptura((c) => leerCuentasDelPendiente(c, estanciaId, pendienteId), false);
 }
 
 /** «Deshacer» de los donadores que se dijeron en 0: el pendiente ya seguía abierto. */

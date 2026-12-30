@@ -3,23 +3,26 @@
 /**
  * «¿Cuántos paquetes llegaron?» (pedido 127 e, 1501): los donadores se completan diciendo cuántos, con su
  * comentario, que empieza vacío. Círculo, número y Guardar. Con 0 el pendiente sigue abierto; con 1 o más
- * se completa. Si ya se había contestado 0, se ve qué se dijo; si otra persona contestó mientras esta hoja
- * estaba abierta, no se pisa: la base lo dice.
+ * se completa. Si ya se había contestado 0, se ve qué se dijo, siempre lo vigente aunque llegue con la hoja
+ * abierta; lo elegido y lo escrito no se tocan. Si otra persona contestó después de elegir el número, no se
+ * pisa: la base lo dice.
  */
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Aviso, Boton, clases, Modal } from "@/componentes/ui";
 import {
   cuantosDe,
+  cuentasVigentes,
   haceCuanto,
   MAX_LLEGARON,
   opcionesDeLlegada,
   type CuentaDonadores,
 } from "@/lib/dominio/censo";
-import { guardarAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 import type { Resultado } from "./acciones";
-import { registrarDonadoresAccion } from "./acciones-ciclo";
+import { cuentasDeDonadoresAccion, registrarDonadoresAccion } from "./acciones-ciclo";
 import { GrupoAjustes, RenglonCampo } from "./AjustesDelPendiente";
 import { BotonQuitar, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
+import { useCambiosEnVivo } from "./EnVivo";
 import { RecorteDeFoto, RenglonesDeFoto, useFotoDelPendiente } from "./FotoDelPendiente";
 
 /** Lo que se pidió en ese pendiente y lo que ya se había contestado. */
@@ -42,6 +45,7 @@ export interface DonadoresGuardados {
 export function HojaDonadores({
   abierta,
   de,
+  deshechas,
   alCerrar,
   alGuardado,
   alYaHecho,
@@ -49,8 +53,10 @@ export function HojaDonadores({
   quitar,
 }: {
   abierta: PendienteDeHoja | null;
-  /** Como estaba al abrirla: es lo que se compara al guardar. */
+  /** Lo que se leyó con la pantalla; con la hoja abierta ella no se relee, así que la hoja lee lo suyo. */
   de: DonadoresDelPendiente | null;
+  /** Lo que aquí se deshizo: no se enseña aunque la lectura todavía lo traiga. */
+  deshechas: ReadonlySet<string>;
   alCerrar: () => void;
   alGuardado: (p: PendienteDeHoja, r: DonadoresGuardados) => void;
   /** Otra persona contestó antes: la hoja se cierra y se avisa con quién y cuándo. */
@@ -60,20 +66,41 @@ export function HojaDonadores({
 }) {
   const [elegido, setElegido] = useState<number | "mas" | null>(null);
   const [escrito, setEscrito] = useState("");
+  /** La última cuenta que se veía al elegir el número: es lo que se compara al guardar. */
+  const [visto, setVisto] = useState<string | null>(null);
   const [comentario, setComentario] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, iniciar] = useTransition();
   const [antes, setAntes] = useState<string | null>(null);
+  const [leidas, setLeidas] = useState<readonly CuentaDonadores[] | null>(null);
   if ((abierta?.pendienteId ?? null) !== antes) {
     setAntes(abierta?.pendienteId ?? null);
     setElegido(null);
     setEscrito("");
+    setVisto(null);
     setComentario("");
     setError(null);
+    setLeidas(null);
   }
+  const pendienteId = abierta?.pendienteId;
+  const estanciaId = abierta?.estanciaId;
+  // Al abrirse y cada vez que algo cambia en el servicio. Si no se pudo leer, se queda lo que había.
+  const cambios = useCambiosEnVivo();
+  useEffect(() => {
+    if (!pendienteId || !estanciaId) return;
+    let vigente = true;
+    void cuentasDeDonadoresAccion(estanciaId, pendienteId)
+      .catch(fallaDeAccionCallada)
+      .then((r) => {
+        if (vigente && r?.ok) setLeidas(r.valor);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [pendienteId, estanciaId, cambios]);
   const foto = useFotoDelPendiente(abierta?.exigeFoto ? abierta : null);
   const pedidos = de?.pedidos ?? null;
-  const ultima = de?.cuentas.at(-1) ?? null;
+  const ultima = cuentasVigentes(leidas ?? de?.cuentas ?? [], deshechas).at(-1) ?? null;
   const n = elegido === "mas" ? (escrito ? Number(escrito) : null) : elegido;
   const cabe = n !== null && n <= MAX_LLEGARON;
   // La foto se pide para completarlo: con 0 sigue abierto y no hace falta.
@@ -91,11 +118,7 @@ export function HojaDonadores({
         nombre: "Guardar cuántos llegaron",
         sobre: `pendiente:${p.pendienteId}`,
         accion: registrarDonadoresAccion,
-        args: (clave) => [
-          p.pendienteId,
-          { llegaron: n, comentario: texto, visto: ultima?.id ?? null },
-          clave,
-        ],
+        args: (clave) => [p.pendienteId, { llegaron: n, comentario: texto, visto }, clave],
         repetible: true,
       },
       (r) => {
@@ -113,7 +136,10 @@ export function HojaDonadores({
       aria-checked={elegido === valor}
       disabled={guardando}
       data-llegaron={valor}
-      onClick={() => setElegido(valor)}
+      onClick={() => {
+        setElegido(valor);
+        setVisto(ultima?.id ?? null);
+      }}
       className={clases(
         "boton-resorte esquina-continua flex min-h-14 items-center justify-center rounded-2xl text-titulo-3 font-semibold tabular-nums disabled:opacity-50",
         "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco",
@@ -192,7 +218,10 @@ export function HojaDonadores({
                 inputMode="numeric"
                 placeholder="Ej. 6"
                 value={escrito}
-                onChange={(e) => setEscrito(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => {
+                  setEscrito(e.target.value.replace(/\D/g, ""));
+                  setVisto(ultima?.id ?? null);
+                }}
                 maxLength={2}
                 autoFocus
                 enterKeyHint="done"
