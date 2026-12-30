@@ -58,6 +58,31 @@ function medir(raiz: HTMLElement | null, renglon: string): Lugares {
       }),
   );
 }
+type Deslizado = Map<Element, readonly [x: number, y: number]>;
+const deslizadoDe = (e: Element) => [e.scrollLeft, e.scrollTop] as const;
+/**
+ * Lo que el navegador deslizó junto con el cambio (si arriba se va un renglón, compensa para que lo que se ve siga en
+ * su lugar): cada caja pasa a donde estaría hoy el punto de la pantalla que ocupaba.
+ */
+function comoSeVeia(habia: Lugares, deslizado: Deslizado): Lugares {
+  const saltos = [...deslizado].flatMap(([d, [x, y]]) => {
+    const [xx, yy] = deslizadoDe(d);
+    deslizado.set(d, [xx, yy]);
+    return xx === x && yy === y ? [] : [[d, xx - x, yy - y] as const];
+  });
+  if (!saltos.length) return habia;
+  return new Map(
+    [...habia].map(([n, { de, caja }]) => {
+      let [x, y] = caja;
+      for (const [d, dx, dy] of saltos)
+        if (d.contains(n) || !n.isConnected) {
+          x += dx;
+          y += dy;
+        }
+      return [n, { de, caja: [x, y, caja[2], caja[3]] as const }] as const;
+    }),
+  );
+}
 /** El punto del clic, en las medidas de `cajaDe`. */
 function puntoEn(e: MouseEvent, r: HTMLElement): readonly [number, number] {
   const [visto, [x, y]] = [r.getBoundingClientRect(), cajaDe(r)];
@@ -101,42 +126,53 @@ export function useRecienMovidos(
    * pantalla es parte del primer pintado, y antes de eso ningún toque servía. */
   const pintada = useRef(false);
   const crece = useRef<ResizeObserver | null>(null);
+  /** Cuánto llevaba deslizado cada parte la última vez que se deslizó. */
+  const deslizado = useRef<Deslizado>(new Map());
   const mirar = useCallback(
     (porque?: "datos" | "confirma") => {
       const previo = antes.current;
       if (!previo) return;
-      const [habia, donde] = [previo.donde, medir(raiz.current, renglon)];
+      const donde = medir(raiz.current, renglon);
+      const enPagina = previo.donde;
       previo.donde = donde;
-      for (const r of donde.keys()) if (!habia.has(r)) crece.current?.observe(r);
+      for (const r of donde.keys()) if (!enPagina.has(r)) crece.current?.observe(r);
       if (!pintada.current) return;
       const con: Motivo = porque ?? (gesto.current ? "gesto" : "otro");
       const igual = (a: Caja, b: Caja | undefined, desde: number) =>
         b && Math.hypot(a[desde] - b[desde], a[desde + 1] - b[desde + 1]) < CASI_NADA_PX;
-      const cambio = [...donde].filter(([n, { caja }]) => {
-        const era = habia.get(n)?.caja;
-        return !igual(caja, era, 0) || !igual(caja, era, 2);
+      // Casi siempre nada cambió.
+      const nadaCambio = [...donde].every(([n, { caja }]) => {
+        const era = enPagina.get(n)?.caja;
+        return igual(caja, era, 0) && igual(caja, era, 2);
       });
-      if (!cambio.length) {
+      if (nadaCambio) {
         // De poco en poco también se recorre.
-        if (donde.size === habia.size) previo.donde = habia;
+        if (donde.size === enPagina.size) previo.donde = enPagina;
         return;
       }
-      // El mismo pendiente puede pintarse de nuevo en su lugar.
-      const era = new Map(
-        [...habia].map(([n, { de, caja }]) => [
-          (n as HTMLElement).dataset.vigente === de ? de : n,
-          caja,
-        ]),
-      );
+      const habia = comoSeVeia(enPagina, deslizado.current);
+      const cajas = (l: Lugares) => {
+        // El mismo pendiente puede pintarse de nuevo en su lugar.
+        const suyas = new Map(
+          [...l].map(([n, { de, caja }]) => [
+            (n as HTMLElement).dataset.vigente === de ? de : n,
+            caja,
+          ]),
+        );
+        return (n: Element) => l.get(n)?.caja ?? suyas.get(donde.get(n)!.de);
+      };
+      const [enLaPagina, aLaVista] = [cajas(enPagina), cajas(habia)];
+      // Se movió si cambió de lugar en la página y también a la vista: deslizar o compensar no mueven nada.
+      const quieto = (n: Element, desde: number) =>
+        igual(donde.get(n)!.caja, enLaPagina(n), desde) ||
+        igual(donde.get(n)!.caja, aLaVista(n), desde);
+      const cambio = [...donde.keys()].filter((n) => !quieto(n, 0) || !quieto(n, 2));
+      if (!cambio.length) return;
       const ahora = performance.now();
       cambios.current = [
         ...cambios.current.filter((c) => ahora < c.hasta),
         {
-          movidos: new Set(
-            cambio
-              .filter(([n, { de, caja }]) => !igual(caja, habia.get(n)?.caja ?? era.get(de), 0))
-              .map(([n]) => n),
-          ),
+          movidos: new Set(cambio.filter((n) => !quieto(n, 0))),
           habia,
           con,
           hasta: ahora + (con === "gesto" ? RECIEN_ABIERTO_MS : DE_PASO_MS),
@@ -167,6 +203,11 @@ export function useRecienMovidos(
         gesto.current = false;
       });
     };
+    const alDeslizar = (e?: Event) => {
+      const d = e?.target instanceof Element ? e.target : document.scrollingElement;
+      if (d) deslizado.current.set(d, deslizadoDe(d));
+    };
+    alDeslizar();
     const cambia = new MutationObserver(enEsteCuadro);
     cambia.observe(document.body, {
       subtree: true,
@@ -182,6 +223,7 @@ export function useRecienMovidos(
     document.addEventListener("load", enEsteCuadro, true);
     document.fonts?.addEventListener("loadingdone", enEsteCuadro);
     window.addEventListener("resize", enEsteCuadro);
+    window.addEventListener("scroll", alDeslizar, { capture: true, passive: true });
     for (const g of GESTOS) window.addEventListener(g, alGesto, true);
     return () => {
       clearTimeout(alPintar);
@@ -192,6 +234,7 @@ export function useRecienMovidos(
       document.removeEventListener("load", enEsteCuadro, true);
       document.fonts?.removeEventListener("loadingdone", enEsteCuadro);
       window.removeEventListener("resize", enEsteCuadro);
+      window.removeEventListener("scroll", alDeslizar, { capture: true });
       for (const g of GESTOS) window.removeEventListener(g, alGesto, true);
     };
   }, [mirar]);

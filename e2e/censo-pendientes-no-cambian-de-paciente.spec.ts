@@ -1030,3 +1030,49 @@ for (const [aparato, viewport] of [
       }
       await page.context().close();
     });
+
+// Completar varios al hilo es lo que más se hace: con la lista desplazada, lo que se va arriba no mueve lo que se ve.
+for (const [aparato, viewport] of [
+  ["computadora", COMPUTADORA],
+  ["iPad", IPAD],
+  ["teléfono", TELEFONO],
+] as const)
+  test(`Pendientes por tipo en ${aparato}: ocho seguidos, uno cada 0.45 s; todos cuentan`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar", "ABCDEFGH");
+    const page = await aPendientes(browser, e, viewport);
+    await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+    await page.waitForTimeout(1_000);
+    const contaron = await page.evaluate(async () => {
+      const cuales: boolean[] = [];
+      for (let i = 0; i < 8; i++) {
+        const b = [
+          ...document.querySelectorAll<HTMLElement>("[data-vigente]:not([data-quieto])"),
+        ].find((r) => r.offsetParent && r.querySelector("[data-circulo]"));
+        const circulo = b?.querySelector("[data-circulo]");
+        if (!circulo) break;
+        circulo.scrollIntoView({ block: "nearest" });
+        const c = circulo.getBoundingClientRect();
+        const [clientX, clientY] = [c.x + c.width / 2, c.y + c.height / 2];
+        cuales.push(
+          document.elementFromPoint(clientX, clientY)!.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              detail: 1,
+              clientX,
+              clientY,
+            }),
+          ),
+        );
+        await new Promise((s) => setTimeout(s, 450));
+      }
+      return cuales;
+    });
+    expect(contaron).toEqual(Array(8).fill(true));
+    await expect
+      .poll(() => e.pacientes.map((_, n) => e.estado(n)), EN_VIVO)
+      .toEqual(Array(8).fill("resuelto"));
+    await page.context().close();
+  });
