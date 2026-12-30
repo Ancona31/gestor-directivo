@@ -261,11 +261,11 @@ export type Database = {
 "atencion_del_dia":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
-"atencion_dicho_al_suspendido":
-{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_persona": string }; Returns: string
-                           },
 "atencion_dice_su_cirugia":
 { Args: { "p_piso": Json }; Returns: boolean
+                           },
+"atencion_dicho_al_suspendido":
+{ Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_persona": string }; Returns: string
                            },
 "atencion_documento":
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
