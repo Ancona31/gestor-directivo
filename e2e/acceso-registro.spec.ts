@@ -72,9 +72,10 @@ async function pedirAcceso(
     await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
     await page.getByLabel("Tu matrícula").fill(matricula);
     if (process.env.CAPTURAS)
-      await page.screenshot({
-        path: `${process.env.CAPTURAS}/registro-${page.viewportSize()!.width}.png`,
-      });
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.screenshot({ path: `${process.env.CAPTURAS}/registro-${width}.png` });
+      }
   } else {
     await page.getByRole("radio", { name: /^Residente/ }).click();
     if (categoria.rotante)
