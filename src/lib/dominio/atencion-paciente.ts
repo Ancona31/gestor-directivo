@@ -152,8 +152,7 @@ export interface InicioDelPaciente {
   piso: {
     /** Lo de su cirugía; null, no espera ninguna. `actualizado`: «hoy, 7:40». */
     va: {
-      /** `en_programacion`: ya se programó y su lugar no está confirmado. */
-      estado: EstadoDeCirugia | "en_programacion";
+      estado: EstadoDeCirugia;
       actualizado: string;
       ya: Falta[];
       faltan: Falta[];
@@ -329,7 +328,7 @@ export function leerInicio(
       ? {
           va: siHay(piso.estado)
             ? {
-                estado: piso.estado as EstadoDeCirugia | "en_programacion",
+                estado: piso.estado as EstadoDeCirugia,
                 actualizado: `${cuandoFue(String(piso.actualizado).slice(0, 10), t.hoy)}, ${horaCorta(String(piso.actualizado).slice(11))}`,
                 ya: leerFaltas(piso.ya),
                 faltan: leerFaltas(piso.faltan),

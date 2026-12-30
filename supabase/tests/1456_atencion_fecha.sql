@@ -215,7 +215,7 @@ begin
   update public.cirugias set estancia_id = null where id = pg_temp.id_de('a');
   set local session_replication_role = origin;
   update public.programaciones_quirofano set autorizacion = 'por_autorizar' where id = pg_temp.id_de('a');
-  assert pg_temp.va('a') ->> 'estado' = 'espera', 'sin autorizar todavía no es su fecha';
+  assert pg_temp.va('a') ->> 'estado' = 'en_programacion' and pg_temp.va('a') -> 'fecha' = 'null', 'sin autorizar todavía no es su fecha';
 end $$;
 select pg_temp.entrar('a', 'proveedor');
 set local role authenticated;

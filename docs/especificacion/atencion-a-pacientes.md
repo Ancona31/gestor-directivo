@@ -43,7 +43,9 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
   - Con su lugar confirmado en Quirófano: «Su cirugía ya está programada», con el día, la hora y «Puede cambiar sin previo aviso, incluso un día antes».
   - Apartada, por autorizar o todavía sin lugar: «Su cirugía está en programación. Falta confirmar la fecha.» Sin el día.
   - Su día ya pasó y Quirófano no la ha cerrado ni movido: la misma frase de «Mi fecha de cirugía», sin «Quiero mi fecha».
-  - La urgencia ya programada, igual; en «Mi fecha de cirugía» no sale.
+  - Suspendida: «Su cirugía se suspendió. Jefatura está revisando su caso», como en «Mi fecha de cirugía».
+  - La urgencia ya programada, igual.
+  - **«Mi fecha de cirugía» dice lo mismo en todos los casos.** (PM, 30-dic)
   - La valoración de otra especialidad que siga abierta se sigue diciendo en «Falta», aunque para Piso ya no detenga.
 - Sin nada pendiente ni fecha, y solo si Piso lo da por listo: «Listo, en espera de que le asignen fecha». Si algo lo detiene y no se puede decir, queda solo el renglón de informes. (Á, 30-dic)
 - Si no hay nada que mostrar: «Revise bien el nombre y el número», con los que escribió ahí mismo para corregirlos, «Buscar otra vez» y «Si están bien, pregunte en el módulo de informes». (Á) Es igual en todos los casos: no dice por qué ni si esa persona existe. Al corregirlos no se le vuelven a pedir la CURP ni el teléfono que puso en esa página. En «Mi fecha de cirugía», lo mismo.

@@ -8,13 +8,16 @@ import {
   Ayuda,
   Cuando,
   Cuidado,
+  EnProgramacion,
+  EnRevision,
   Final,
   Informes,
   INFORMES,
   LoSuyo,
+  SE_SUSPENDIO,
   Solo,
-  Tarjeta,
   Titulo,
+  YA_PROGRAMADA,
   YaPasoSuDia,
 } from "./piezas";
 import { SinRed, useAlDia } from "./Revisar";
@@ -54,9 +57,10 @@ export function Piso({
       </>
     );
   const { va } = piso;
+  // Sin nada suyo que decir, solo que está en piso.
+  const hay = va && (va.estado !== "espera" || va.ya.length || va.faltan.length || va.listo);
   const enProgramacion = va?.estado === "en_programacion";
-  const hay =
-    va && (va.ya.length || va.faltan.length || va.listo || fecha || va.pasoEl || enProgramacion);
+  const suspendida = va?.estado === "suspendida";
   return (
     <>
       {atras}
@@ -68,19 +72,19 @@ export function Piso({
           </div>
           {fecha ? (
             <section className="flex flex-col gap-3">
-              <h2 className="px-1 text-titulo-3 font-semibold">Su cirugía ya está programada</h2>
+              <h2 className="px-1 text-titulo-3 font-semibold">{YA_PROGRAMADA}</h2>
               <Cuando que="Fecha probable" fecha={fecha} hora={hora} />
               <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
             </section>
           ) : enProgramacion ? (
-            <Tarjeta>
-              <p className="text-titulo-3 font-semibold text-balance">
-                Su cirugía está en programación.
-              </p>
-              <p className="text-cuerpo text-texto-secundario">Falta confirmar la fecha.</p>
-            </Tarjeta>
+            <EnProgramacion />
           ) : va.pasoEl ? (
             <YaPasoSuDia fecha={va.pasoEl} />
+          ) : suspendida ? (
+            <section className="flex flex-col gap-3">
+              <h2 className="px-1 text-titulo-3 font-semibold">{SE_SUSPENDIO}</h2>
+              <EnRevision />
+            </section>
           ) : null}
           {va.ya.length ? <LoSuyo titulo="Ya está" cuales={va.ya} ya /> : null}
           {va.faltan.length ? (

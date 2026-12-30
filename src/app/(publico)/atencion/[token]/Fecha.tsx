@@ -7,12 +7,16 @@ import {
   Atras,
   Cuando,
   Cuidado,
+  EnProgramacion,
+  EnRevision,
   Final,
   Informes,
   LoSuyo,
+  SE_SUSPENDIO,
   Tarjeta,
   Titulo,
   useEnvio,
+  YA_PROGRAMADA,
   YaPasoSuDia,
 } from "./piezas";
 import { SinRed, useAlDia } from "./Revisar";
@@ -66,11 +70,8 @@ export function Fecha({
     return (
       <>
         {atras}
-        <Titulo>Su cirugía se suspendió</Titulo>
-        <Tarjeta>
-          <p className="text-titulo-1 font-bold text-balance">Jefatura está revisando su caso</p>
-          <p className="text-cuerpo text-texto-secundario">Aquí va a ver su fecha nueva.</p>
-        </Tarjeta>
+        <Titulo>{SE_SUSPENDIO}</Titulo>
+        <EnRevision />
         {enPiso ? (
           loQueFalta()
         ) : faltan.length ? (
@@ -97,7 +98,7 @@ export function Fecha({
     return (
       <>
         {atras}
-        <Titulo>Su cirugía</Titulo>
+        <Titulo>{YA_PROGRAMADA}</Titulo>
         <Pasos va={3} />
         <Cuando que="Fecha probable" fecha={fecha} hora={hora} />
         <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
@@ -122,6 +123,12 @@ export function Fecha({
       <Titulo>Su cirugía</Titulo>
       {fecha ? (
         <YaPasoSuDia fecha={fecha}>{enPiso ? <Informes /> : null}</YaPasoSuDia>
+      ) : estado === "en_programacion" ? (
+        <>
+          <Pasos va={2} />
+          <EnProgramacion />
+          {loQueFalta("No le falta nada.")}
+        </>
       ) : (
         <>
           <Pasos va={faltan.length ? 1 : 2} />

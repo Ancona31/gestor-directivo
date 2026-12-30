@@ -3,7 +3,7 @@
 --
 --  · Estado nuevo, `en_programacion`: ya se programó, pero su lugar no está confirmado (apartado, por autorizar o todavía sin lugar).
 --    No trae el día. `paso_el`: el día que tenía, si ya pasó y Quirófano no la ha cerrado ni movido.
---  · La urgencia programada de esta estancia se dice igual, solo en piso.
+--  · La urgencia programada de una estancia abierta se dice igual. «Mi fecha de cirugía» dice lo mismo en todos los casos.
 --  · Ya programada, la valoración de otra especialidad que siga abierta se sigue diciendo.
 --  · app.especialidad_de: lo que se cuenta como antecedente («cirugía cardiaca hace 2 años») no es a quién se le pide.
 
@@ -21,40 +21,29 @@ begin
 end $$;
 
 do $$
-declare v text;
 begin
   execute pg_temp.cambiar_1520('app.especialidades_conocidas()', E'    (\'Radioterapia\', \'{}\'),\n', '');
   execute pg_temp.cambiar_1520('app.especialidad_de(uuid, text)',
     $a$and not starts_with(t.x, f.forma || ' previ')$a$,
     $b$and t.x !~ ('^' || f.forma || ' (en )?(previ|hace |anterior|recient|antigu|curso|prolongad|deficient|[12][0-9]{3}( |$))')$b$);
 
-  v := pg_temp.cambiar_1520('app.atencion_cirugia_de(public.atencion_personas, uuid)',
-    'p_cirugia uuid DEFAULT NULL::uuid)', 'p_cirugia uuid DEFAULT NULL::uuid, p_urgencia_de uuid DEFAULT NULL::uuid)',
-    $a$and x.origen <> 'urgencia' and$a$, $b$and (x.origen <> 'urgencia' or (x.estado = 'programada' and x.estancia_id = p_urgencia_de)) and$b$,
+  execute pg_temp.cambiar_1520('app.atencion_cirugia_de(public.atencion_personas, uuid)',
+    $a$and x.origen <> 'urgencia' and$a$,
+    $b$and (x.origen <> 'urgencia' or (x.estado = 'programada' and exists (select from public.estancias t
+             where t.id = x.estancia_id and t.servicio_id = x.servicio_id and t.egreso_en is null and t.invalidada_en is null))) and$b$,
     $a$from jsonb_array_elements(app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos') m loop$a$,
     $b$from jsonb_array_elements(app.atencion_motivos(e, app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos', c.estado = 'programada')) m loop$b$,
+    $a$when c.estado = 'suspendida' then 'suspendida' else 'espera' end$a$,
+    $b$when c.estado = 'suspendida' then 'suspendida' when c.estado = 'programada' then 'en_programacion' else 'espera' end$b$,
     $a$'programacion_id', case when v_puesta then g.id end,$a$, $b$'programacion_id', case when v_puesta then g.id end, 'cirugia_id', c.id,$b$);
-  drop function app.atencion_cirugia_de(public.atencion_personas, uuid);
-  execute v;
+
+  execute pg_temp.cambiar_1520('app.atencion_quiere_fecha(bytea, uuid)', $a$not in ('espera', 'pasada')$a$, $b$not in ('espera', 'en_programacion', 'pasada')$b$);
 
   execute pg_temp.cambiar_1520('app.atencion_en_piso(public.atencion_personas)',
     $a$and c.origen <> 'urgencia'$a$, $b$and (c.origen <> 'urgencia' or c.estado = 'programada')$b$,
-    $a$    -- La misma que «Mi fecha de cirugía».
-    x := app.atencion_cirugia_de(p);
-$a$, $b$    -- La misma que «Mi fecha de cirugía»; aquí, también la urgencia.
-    x := app.atencion_cirugia_de(p, null, e.id);
-    v_programada := x ->> 'cirugia_id' is not null and x ->> 'id' is null;
-    if v_programada and x ->> 'estado' = 'espera' then
-      x := x || '{"estado": "en_programacion"}';
-    end if;
-$b$,
-    $a$  v_cirugia uuid;
-$a$, $b$  v_cirugia uuid;
-  v_programada boolean;
-$b$,
     $a$  v_juicio := app.protocolo_juicio(e, v_semaforo);
 $a$, $b$  v_juicio := app.protocolo_juicio(e, v_semaforo);
-  v_juicio := jsonb_set(v_juicio, '{motivos}', app.atencion_motivos(e, v_juicio -> 'motivos', v_programada));
+  v_juicio := jsonb_set(v_juicio, '{motivos}', app.atencion_motivos(e, v_juicio -> 'motivos', x ->> 'estado' in ('con_fecha', 'en_programacion', 'pasada')));
 $b$,
     $a$coalesce((select g.cirugia_id from public.programaciones_quirofano g where g.id = (x ->> 'programacion_id')::uuid and g.servicio_id = e.servicio_id), (x ->> 'id')::uuid)$a$,
     $b$(x ->> 'cirugia_id')::uuid$b$,
@@ -69,7 +58,12 @@ $b$,
         (select z.solicitada_en from public.cirugia_urgencias z where z.cirugia_id = v_cirugia and z.servicio_id = e.servicio_id)) end,
       (select max(greatest(u.registrada_en, u.resuelta_en, u.anulada_en)) from public.cirugia_suspensiones u$b$);
   -- Lo que se le había dicho antes de esta entrega no traía el día que pasó: no cuenta como cambio.
-  execute pg_temp.cambiar_1520('app.atencion_decir_piso(public.atencion_personas)', '{"valoraciones": [], "listo": false}', '{"valoraciones": [], "listo": false, "paso_el": null}');
+  execute pg_temp.cambiar_1520('app.atencion_decir_piso(public.atencion_personas)', '{"valoraciones": [], "listo": false}', '{"valoraciones": [], "listo": false, "paso_el": null}',
+    -- Confirmar el lugar, o quitarle lo firme, no deja su hora en la programación: cuenta desde que se nota.
+    'case when v_igual then a.actualizado else',
+    $b$case when v_igual then a.actualizado
+                   when a.dicho ->> 'estado' <> v ->> 'estado' and a.dicho ->> 'estado' in ('con_fecha', 'en_programacion')
+                        and v ->> 'estado' in ('con_fecha', 'en_programacion') then now() else$b$);
 end $$;
 
 -- Piso deja de contar la valoración de otra especialidad al programar, porque ya no estorba. A la familia se le sigue diciendo.
@@ -81,9 +75,6 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 comment on function app.atencion_motivos(public.estancias, jsonb, boolean) is
   'Lo que falta según Piso y, ya programada la cirugía, también las valoraciones de otra especialidad que sigan abiertas (1520).';
-comment on function app.atencion_cirugia_de(public.atencion_personas, uuid, uuid) is
-  'En qué va su cirugía. Con una cirugía, la de ese paciente. Con una estancia al final, cuenta también su urgencia ya programada (1456, 1520).';
-revoke all on function app.atencion_motivos(public.estancias, jsonb, boolean), app.atencion_cirugia_de(public.atencion_personas, uuid, uuid)
-  from public, anon, authenticated, service_role;
+revoke all on function app.atencion_motivos(public.estancias, jsonb, boolean) from public, anon, authenticated, service_role;
 
 drop function pg_temp.cambiar_1520(regprocedure, text[]);

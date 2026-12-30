@@ -76,8 +76,11 @@ export const renglonesDeFaltas = (
       ? valoraciones.map((v) => (v ? `Valoración por ${v}` : FALTAS.int))
       : FALTAS[f],
   );
-/** `pasada`: su día ya pasó y Quirófano todavía no la cierra ni la mueve. */
-export type EstadoDeCirugia = "con_fecha" | "pasada" | "suspendida" | "espera";
+/**
+ * `en_programacion`: ya se programó y su lugar no está confirmado. `pasada`: su día ya pasó y Quirófano todavía no la
+ * cierra ni la mueve.
+ */
+export type EstadoDeCirugia = "con_fecha" | "en_programacion" | "pasada" | "suspendida" | "espera";
 
 /** Los que elige el jefe al agregar un turno. */
 export const MOTIVOS_AL_AGREGAR = ["otro", "incapacidad", "piso"] as const;

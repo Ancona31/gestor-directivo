@@ -708,6 +708,10 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await expect(casa.getByText("Su cirugía está en programación.")).toBeVisible();
   await expect(casa.getByText("Falta confirmar la fecha.")).toBeVisible();
   await expect(casa.getByText(diaCompleto(dia))).toHaveCount(0);
+  // «Mi fecha» dice lo mismo.
+  await verla(/^Mi fecha de cirugía/);
+  await expect(casa.getByText("Su cirugía está en programación.")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toHaveCount(0);
   psql(
     `update public.programaciones_quirofano set estado = 'programada' where id = '${programacion}'`,
   );
@@ -717,5 +721,10 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await expect(casa.getByText("8:00 de la mañana")).toBeVisible();
   await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
   await expect(casa.locator("body")).not.toContainText("Sala 1");
+  await verla(/^Mi fecha de cirugía/);
+  await expect(casa.getByRole("heading", { name: "Su cirugía ya está programada" })).toBeVisible();
+  await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
+  // En piso no se le llama: no se le habla del teléfono.
+  await expect(casa.getByText(/Esté atento al teléfono/)).toHaveCount(0);
   await calle.close();
 });

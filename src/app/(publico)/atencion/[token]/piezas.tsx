@@ -59,6 +59,21 @@ export const Cuando = ({
   </Tarjeta>
 );
 
+export const YA_PROGRAMADA = "Su cirugía ya está programada";
+/** Ya se programó y su lugar no está confirmado: no se dice el día. */
+export const EnProgramacion = () => (
+  <Tarjeta>
+    <p className="text-titulo-3 font-semibold text-balance">Su cirugía está en programación.</p>
+    <p className="text-cuerpo text-texto-secundario">Falta confirmar la fecha.</p>
+  </Tarjeta>
+);
+export const SE_SUSPENDIO = "Su cirugía se suspendió";
+export const EnRevision = () => (
+  <Tarjeta>
+    <p className="text-titulo-1 font-bold text-balance">Jefatura está revisando su caso</p>
+    <p className="text-cuerpo text-texto-secundario">Aquí va a ver su fecha nueva.</p>
+  </Tarjeta>
+);
 /** Su día ya pasó y Quirófano no la ha cerrado ni movido. */
 export const YaPasoSuDia = ({ fecha, children }: { fecha: string; children?: ReactNode }) => (
   <Tarjeta>
