@@ -56,6 +56,18 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 30-dic-2026 (quincuagésima tercera parte, 06:05 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+
+- **137, PR 424:** Ángel aprobó captura y textos; pasó con Acceso y Rendimiento; CI verde en `40517dba6`. **Entra después del bloque A (PR 423).** Al entrar el 423: traer `develop`, resolver los `import` de `Fecha.tsx`, incluir `db963b18b` y avisar al PM con el sha en verde y el visto de Rendimiento; Acceso ve solo lo de la queja.
+  - `db963b18b` está en `wt-123` y en la rama de respaldo `claude/piso-corregir-datos-menores` (sin PR; **no** en el 424 todavía): la queja recién mandada se queda si «Buscar otra vez» da la misma persona; sin internet sale «No se pudo abrir» con «Volver a intentar»; con fecha se pregunta una vez y no dos; el teléfono en memoria se borra si entra otra persona. Navegador 5 de 5.
+  - A Rendimiento falta contestarle: el número de afiliación en la sesión firmada es a propósito (para poder revisarlo).
+- **«Su turno»:** Rendimiento propone leer solo el turno, cada 30 s y cada 10 si ya es de los siguientes, esperar la respuesta anterior y dejar de preguntar mientras está con el jefe. **No tocar** hasta que Ángel diga que sí.
+- **`bloque-lista`** (copia `wt-lista`, `92fe2a0e8`, subida sin PR; trae `develop` hasta `3f2b1421e`): hechas la **138** (a y b) y la **135** con la **1505** (`atencion_del_dia` entrega `pasaron`). Código nuevo: `src/lib/dominio/atencion-dia.ts` y `atencion/ElDia.tsx`.
+  - Falta de la 135: en `e2e/atencion-paciente.spec.ts` tres toques por nombre (`/María Girasol Nube/`, cerca de los renglones 148, 294 y 385) encuentran también la casilla del número; acotarlos al renglón de la lista. Ver las capturas (`cap135/`) contra la maqueta, correr todo lo de «antes de entregar» y mandar a revisar: Quirófano «Pacientes», Acceso la tele.
+  - `1457_atencion_suspendidos.sql` falla en una base con la demo sembrada; no es de esto: correrla en una base sin demo.
+  - **142 (1508):** sin empezar, espera la 1507 de Piso. Idea: grupo nuevo `int` en `atencion_grupo_de`, también en el `case` de `atencion_cirugia_de` (si no, el jefe leería «¿Está listo? Sí»), y los nombres leídos por `pendiente_id`, solo los de `cat_servicios_interconsulta`.
+  - Después: juntar lo de Quirófano (139, aviso de vacaciones) y Piso (136, entrada, 141).
+
 RELEVO 30-dic-2026 (quincuagésima segunda parte, 05:50 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 
 - **Pedido 137:** PR **424** (`claude/piso-corregir-datos`, `40517dba6`, copia `wt-123`), sin base, todo en verde en local. Espera a Acceso, a Rendimiento y el sí de Ángel a la captura (https://claude.ai/artifact/GTJkPeUULFt6gvJbFPbhS1). Las páginas del paciente **no se actualizan solas** (Ángel): leen al entrar, al abrir la pantalla, con «Buscar otra vez» y al recargar. «Su turno» (cada 10 s) no se toca hasta que opine Rendimiento.
