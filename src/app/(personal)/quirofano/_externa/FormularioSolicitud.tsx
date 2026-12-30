@@ -81,6 +81,7 @@ import { esViejo } from "@/lib/material/guardado";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { ImprimirComprobante } from "@/componentes/quirofano/ImprimirComprobante";
 import { ImprimirVale } from "../../_material/ImprimirVale";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "./Eleccion";
@@ -349,8 +350,8 @@ export function FormularioSolicitud({
           titulo={`${enviada.paciente} ya está en la cola de consulta externa`}
           anunciar="cortes"
         >
-          La jefatura le da fecha. Su estado lo ves en «Mis solicitudes»: en cola, programada con
-          fecha o suspendida.
+          La jefatura le da fecha. Entrégale su comprobante: si trae código, con él revisa si ya
+          tiene fecha tentativa.
         </Aviso>
         {enviada.sinSubir.length ? (
           <Aviso tono="atencion" titulo="Algunos archivos no se subieron">
@@ -393,6 +394,14 @@ export function FormularioSolicitud({
           </Aviso>
         ) : null}
         <div className="flex flex-wrap gap-3">
+          <ImprimirComprobante
+            solicitudId={enviada.solicitudId}
+            disparador={
+              <Boton variante="primario" icono="imprimir" data-imprimir-comprobante="">
+                Imprimir comprobante
+              </Boton>
+            }
+          />
           {vale ? (
             <ImprimirVale
               destino={vale}
@@ -404,7 +413,7 @@ export function FormularioSolicitud({
               }
             />
           ) : null}
-          <Boton variante="primario" onClick={nueva} icono="mas">
+          <Boton variante="gris" onClick={nueva} icono="mas">
             Mandar otra
           </Boton>
           <EnlaceTransicion

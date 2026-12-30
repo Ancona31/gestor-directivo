@@ -87,6 +87,12 @@ Formulario corto, lista de ajustes:
   meses, preanestésica 3 meses, laboratorios 3 meses. Son más largas que en Piso (laboratorios 30
   días) porque son pacientes programados, no hospitalizados; la de Piso no cambia.
 - El médico ve sus solicitudes y su estado (en cola, programada con fecha, suspendida).
+- **Comprobante del paciente** (Ángel, 29-dic; 1491): al mandar la solicitud, el botón principal es «Imprimir comprobante»: una
+  media carta con el hospital y el servicio, el paciente, la cirugía como la escribió el médico, quién la solicitó y qué día.
+  Sin número de afiliación ni diagnóstico, y dice que no es una fecha de cirugía. Su código QR abre la entrada del paciente de
+  Administrativo (1483), donde revisa si ya tiene fecha tentativa; si el hospital aún no abre esa dirección, sale sin código. Se
+  vuelve a imprimir desde «Mis solicitudes» mientras la cirugía siga pendiente. Lo imprimen quien la mandó y la jefatura, y cada
+  impresión queda en la bitácora.
 - **«Mis solicitudes»** (Ángel, 26-dic): en la computadora (640 o más de ancho) es la misma tabla, los
   mismos filtros y el mismo panel que «Solicitudes» de la jefatura, sin el médico, con «Nueva
   solicitud» y, bajo el estado, lo que necesita del médico. En el teléfono, en grupos (Necesita algo
