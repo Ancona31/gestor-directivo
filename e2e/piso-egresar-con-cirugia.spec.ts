@@ -372,37 +372,42 @@ for (const [desde, entrar] of [
   ["su ficha", abrirEnSuFicha],
   ["su página", abrir],
 ] as const) {
-  test(`desde ${desde}, la mueven con la hoja abierta y nada relee: la base lo rechaza, avisa, lo escrito sigue y luego se guarda`, async ({
-    page,
-  }) => {
-    const e = await sembrarMiServicio();
-    const p = await programado(e, "Paciente Prueba Catorce", "354");
-    await entrarJefe(page, e.j);
-    await entrar(page, p.id);
-    await alerta(page).getByRole("button", { name: "Otra causa" }).click();
-    await alerta(page).getByRole("button", { name: "Escribir la causa" }).click();
-    await alerta(page).getByRole("textbox").fill("Causa de prueba escrita");
-    await alerta(page).getByRole("button", { name: "Continuar" }).click();
-    await expect(guardar(page)).toBeVisible();
-    await mover(e, p.prog);
-    await page.waitForTimeout(6_000);
-    await expect(hoja(page).locator("[data-cambio]")).toHaveCount(0);
-    // Aunque la relectura tarde más que el segundo de espera, un solo toque más basta.
-    await page.route(/./, async (r) => {
-      const { rsc } = r.request().headers();
-      if (rsc || r.request().url().includes("/api/censo/egreso"))
-        await new Promise((listo) => setTimeout(listo, 2_500));
-      await r.continue();
-    });
-    await avisaYLuegoGuarda(
+  // Lento: el aviso no se da por visto con lo de antes, y no pide un tercer toque.
+  for (const [como, tarda] of [
+    ["", 0],
+    [", aunque la relectura tarde 2.5 s", 2_500],
+  ] as const)
+    test(`desde ${desde}, la mueven con la hoja abierta y nada relee: la base lo rechaza, avisa, lo escrito sigue y otro toque guarda${como}`, async ({
       page,
-      p,
-      "cirugia",
-      "Su cirugía programada cambió mientras lo egresabas",
-      "Causa de prueba escrita",
-    );
-    expect(cirugia(p.cx)).toBe("suspendida|false");
-  });
+    }) => {
+      const e = await sembrarMiServicio();
+      const p = await programado(e, "Paciente Prueba Catorce", "354");
+      await entrarJefe(page, e.j);
+      await entrar(page, p.id);
+      await alerta(page).getByRole("button", { name: "Otra causa" }).click();
+      await alerta(page).getByRole("button", { name: "Escribir la causa" }).click();
+      await alerta(page).getByRole("textbox").fill("Causa de prueba escrita");
+      await alerta(page).getByRole("button", { name: "Continuar" }).click();
+      await expect(guardar(page)).toBeVisible();
+      await mover(e, p.prog);
+      await page.waitForTimeout(6_000);
+      await expect(hoja(page).locator("[data-cambio]")).toHaveCount(0);
+      if (tarda)
+        await page.route(/./, async (r) => {
+          const { rsc } = r.request().headers();
+          if (rsc || r.request().url().includes("/api/censo/egreso"))
+            await new Promise((listo) => setTimeout(listo, tarda));
+          await r.continue();
+        });
+      await avisaYLuegoGuarda(
+        page,
+        p,
+        "cirugia",
+        "Su cirugía programada cambió mientras lo egresabas",
+        "Causa de prueba escrita",
+      );
+      expect(cirugia(p.cx)).toBe("suspendida|false");
+    });
 
   test(`desde ${desde}, la mueven con la hoja abierta y la pantalla se relee por otra cosa: lo dice ahí y con eso se guarda`, async ({
     page,
