@@ -664,3 +664,31 @@ test("cambia su material con la tarjeta abierta: avisa, el toque inmediato no gu
   }).toPass({ timeout: 15_000 });
   expect(cirugia(p.cx)).toBe("cancelada|false");
 });
+
+test("la de consulta externa: lo dice antes, conserva su lugar y «Deshacer» la vuelve a ligar", async ({
+  page,
+}) => {
+  const e = await sembrarMiServicio();
+  const p = await programado(e, "Paciente Prueba Once", "351");
+  psql(`update public.cirugias set origen = 'externa' where id = '${p.cx}'`);
+  const ligada = () =>
+    psql(`select estancia_id is not null from public.cirugias where id = '${p.cx}'`).trim();
+  await entrarJefe(page, e.j);
+  await page.goto(`/censo?paciente=${p.id}`);
+  const ficha = page.getByRole("dialog", { name: p.nombre });
+  await ficha.getByRole("button", { name: "Más", exact: true }).click();
+  await ficha.getByRole("button", { name: /^Retirar por error/ }).click();
+  const modal = page.getByRole("dialog", { name: "Retirar por error" });
+  await expect(modal).toContainText(
+    "viene de consulta externa: conserva su fecha, su sala y su material",
+  );
+  await modal.getByRole("textbox").fill("Se capturó dos veces");
+  await modal.getByRole("button", { name: "Retirar del censo" }).click();
+  const deshacer = page.getByRole("button", { name: "Deshacer", exact: true });
+  await expect(deshacer).toBeVisible();
+  expect(cirugia(p.cx)).toBe("programada|true");
+  expect(ligada()).toBe("f");
+  await deshacer.click();
+  await expect.poll(ligada).toBe("t");
+  expect(cirugia(p.cx)).toBe("programada|true");
+});
