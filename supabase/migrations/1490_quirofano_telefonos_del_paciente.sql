@@ -1,4 +1,4 @@
--- 1490 · La solicitud de consulta externa lleva dos teléfonos de contacto del paciente (pedido 2026-12-29-128; número provisional;
+-- 1490 · La solicitud de consulta externa lleva dos teléfonos de contacto del paciente (pedido 2026-12-29-128;
 -- docs/especificacion/quirofano-servicio.md). Ángel, 29-dic: el primero es obligatorio y el segundo puede ir vacío.
 --
 --  · public.solicitudes_externa.telefono_contacto y telefono_contacto_2: 10 dígitos. Vacíos en las de antes.
