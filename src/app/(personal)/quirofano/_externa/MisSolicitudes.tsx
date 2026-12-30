@@ -5,6 +5,7 @@ import { Boton, EstadoVacio, Hoja, Icono, clases } from "@/componentes/ui";
 import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
+import { TelefonosContacto } from "@/componentes/quirofano/TelefonosContacto";
 import { RetirarSolicitud } from "@/componentes/quirofano/RetirarSolicitud";
 import "@/componentes/quirofano/formulario/formulario.css";
 import "@/componentes/quirofano/quirofano.css";
@@ -332,6 +333,11 @@ function HojaDetalle({
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-subencabezado">
           <dt className="text-texto-secundario">Estado</dt>
           <dd className="text-texto">{textoEstado(s, espera, zona)}</dd>
+          <TelefonosContacto
+            telefonos={s.telefonos}
+            claseTitulo="text-texto-secundario"
+            claseDato="text-texto"
+          />
           <dt className="text-texto-secundario">Diagnóstico</dt>
           <dd className="text-texto" data-diagnostico="">
             <CodigoYTexto codigo={s.diagnosticoCie10} texto={s.diagnostico} />

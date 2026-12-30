@@ -123,6 +123,7 @@ async function sembrar(): Promise<Sembrado> {
           nombre: CASOS[caso],
           edad: 30 + i,
           telefono: "9990000001",
+          telefono_2: "9990000002",
         },
         p_cirugia: {
           diagnostico_cie10: cie10,
@@ -248,6 +249,9 @@ for (const ancho of [390, 639, 640, 1280, 1440]) {
           await expect(detalle).toHaveCount(1);
           // Las cerradas ya no se actualizan.
           await expect(detalle.locator("[data-estudio]")).toHaveCount(caso === "quitada" ? 0 : 3);
+          await expect(detalle.locator("[data-telefonos]")).toHaveText(
+            "999 000 0001 · 999 000 0002",
+          );
           await page.waitForTimeout(350);
           await captura(page, `${ancho}-${tema}-detalle-${caso}`);
           expect(

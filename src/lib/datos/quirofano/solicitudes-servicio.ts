@@ -89,7 +89,9 @@ function estudiosDe(v: Json | undefined): EstudiosSolicitud | null {
 }
 
 /** Un renglón tal como lo arma la base (las lecturas de 1298 lo mandan dentro de un JSON). */
-type Fila = Database["app"]["Functions"]["solicitudes_del_servicio"]["Returns"][number];
+type Fila = Database["app"]["Functions"]["solicitudes_del_servicio"]["Returns"][number] & {
+  telefonos?: string[];
+};
 
 const objeto = (v: Json): Record<string, Json | undefined> =>
   v && typeof v === "object" && !Array.isArray(v) ? v : {};
@@ -172,6 +174,7 @@ function solicitudesDe(filas: Fila[]): SolicitudServicio[] {
         edad: r.edad,
         nss: r.nss ?? "",
         agregado: r.agregado ?? "",
+        telefonos: r.telefonos ?? [],
         estado,
         cerradaPor: CERRADA_POR.find((c) => c === r.cerrada_por) ?? null,
         motivo: texto(r.motivo),
