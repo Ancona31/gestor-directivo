@@ -46,4 +46,21 @@ do $$ begin
   assert app.atencion_valoraciones((select e from public.estancias e join visto v on v.estancia = e.id where v.h = 'a'),
     (select jsonb_build_array(jsonb_build_object('clave', 'falta_valoracion', 'pendiente_id', v.pendiente)) from visto v where v.h = 'b')) = '[null]', 'la vecina no se nombra';
 end $$;
+
+-- Los servicios que ya existían al publicar, en los dos hospitales: con lista, vacío, con todas apagadas y con Neumología apagada.
+insert into public.servicios (id, unidad_id, nombre, clave)
+  select pg_temp.k(c || h), pg_temp.k('u' || h), c, 'p1516-' || c || h from unnest(array['a', 'b']) h, unnest(array['lista', 'vacio', 'apagadas', 'neumo']) c;
+insert into public.cat_servicios_interconsulta (unidad_id, servicio_id, nombre, activo)
+  select pg_temp.k('u' || h), pg_temp.k(c || h), n, x from unnest(array['a', 'b']) h,
+    (values ('lista', 'Cardiología', true), ('apagadas', 'Cardiología', false), ('neumo', 'Cardiología', true), ('neumo', 'NEUMOLOGIA', false)) v (c, n, x);
+\ir ../migrations/1516_atencion_especialidades_de_valoracion.sql
+do $$ declare h text; begin
+  foreach h in array array['a', 'b'] loop
+    assert (select string_agg(x.c || ': ' || coalesce(x.l, '-'), ' | ' order by x.o) from (select c, o,
+        (select string_agg(i.nombre || case when i.activo then '' else ' (apagada)' end, ', ' order by i.nombre)
+           from public.cat_servicios_interconsulta i where i.servicio_id = pg_temp.k(c || h) and i.unidad_id = pg_temp.k('u' || h)) l
+        from unnest(array['lista', 'vacio', 'apagadas', 'neumo']) with ordinality y (c, o)) x)
+      = 'lista: Cardiología, Neumología | vacio: - | apagadas: Cardiología (apagada) | neumo: Cardiología, NEUMOLOGIA (apagada)', h;
+  end loop;
+end $$;
 rollback;

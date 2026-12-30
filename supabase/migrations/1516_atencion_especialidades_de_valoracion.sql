@@ -16,11 +16,11 @@ begin
   end if;
   execute replace(v, antes, antes || (select string_agg(', ' || quote_literal(n), '' order by o) from unnest(nuevas) with ordinality x (n, o)));
 
-  -- Servicio por servicio. Al que no tiene ninguna no se le agrega: su lista es la de fábrica completa y dejaría de verse.
+  -- Servicio por servicio. Al que no tiene ninguna activa no se le agrega: su lista es la de fábrica completa y dejaría de verse.
   -- La que un servicio ya tenga, aunque la haya apagado o la escriba distinto, se queda como está.
   insert into public.cat_servicios_interconsulta (unidad_id, servicio_id, nombre)
   select s.unidad_id, s.id, n from public.servicios s cross join unnest(nuevas) n
-   where exists (select from public.cat_servicios_interconsulta c where c.servicio_id = s.id)
+   where exists (select from public.cat_servicios_interconsulta c where c.servicio_id = s.id and c.activo)
   on conflict do nothing;
 end $$;
 
