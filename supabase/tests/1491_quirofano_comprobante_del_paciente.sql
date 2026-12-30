@@ -1,4 +1,4 @@
--- 1591 · El comprobante de cirugía solicitada: qué dice, quién lo imprime y hasta cuándo. Con dos hospitales (lib/quirofano_dos_personas.sql): en A,
+-- 1491 · El comprobante de cirugía solicitada: qué dice, quién lo imprime y hasta cuándo. Con dos hospitales (lib/quirofano_dos_personas.sql): en A,
 -- Ana (jefa), Dora y Elio (médicos de base); en B, Carla, la vecina. Todo ficticio.
 begin;
 \ir lib/sin_pantalla.sql

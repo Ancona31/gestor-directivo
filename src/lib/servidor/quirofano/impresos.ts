@@ -172,7 +172,7 @@ async function pdfHojasQuirurgicas(
 }
 
 /**
- * El comprobante que se lleva el paciente (1591): quien mandó la solicitud y la jefatura, mientras la cirugía siga pendiente (lo
+ * El comprobante que se lleva el paciente (1491): quien mandó la solicitud y la jefatura, mientras la cirugía siga pendiente (lo
  * decide la base). Si el servicio aún no tiene dirección para el paciente, sale sin código; si no se pudo leer, no sale: el
  * paciente se llevaría un papel con el que no puede revisar su fecha.
  */
@@ -235,7 +235,7 @@ export type PedidoImpresoQuirofano =
   | { tipo: "acta"; acta: string }
   /** Programación oficial (1246) de uno o varios días, o una versión de un día; solo moderadores. */
   | { tipo: "programacion_oficial"; dias: string[]; version: number | null; ver: boolean }
-  /** 1591: el comprobante que se lleva el paciente al solicitarse su cirugía. */
+  /** 1491: el comprobante que se lleva el paciente al solicitarse su cirugía. */
   | { tipo: "comprobante"; solicitud: string };
 
 export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofano | null {

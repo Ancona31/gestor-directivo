@@ -271,7 +271,7 @@ function GruposTelefono({
   );
 }
 
-/** «Imprimir comprobante» mientras siga pendiente (1591) y «Retirar solicitud» mientras esté en la cola. */
+/** «Imprimir comprobante» mientras siga pendiente (1491) y «Retirar solicitud» mientras esté en la cola. */
 function AccionesPropias({ s, alRetirar }: { s: SolicitudServicio; alRetirar: () => void }) {
   return (
     <div className="flex flex-col gap-3">

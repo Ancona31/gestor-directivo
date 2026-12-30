@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
 import { rutaComprobante } from "@/lib/dominio/quirofano/comprobante";
 
-/** «Imprimir comprobante»: el papel que se lleva el paciente al solicitarse su cirugía (1591). */
+/** «Imprimir comprobante»: el papel que se lleva el paciente al solicitarse su cirugía (1491). */
 export function ImprimirComprobante({
   solicitudId,
   disparador,

@@ -18,7 +18,7 @@ import {
 const CAPTURAS = process.env.CAPTURAS_COMPROBANTE;
 
 /**
- * El comprobante que se lleva el paciente (1591): se imprime al mandar la solicitud y otra vez desde «Mis solicitudes». Trae el
+ * El comprobante que se lleva el paciente (1491): se imprime al mandar la solicitud y otra vez desde «Mis solicitudes». Trae el
  * código solo si el hospital ya abrió su dirección para el paciente. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);

@@ -1,4 +1,4 @@
-/** El comprobante del paciente (1591): una sola media carta, con lo suyo y nada más. Datos ficticios. */
+/** El comprobante del paciente (1491): una sola media carta, con lo suyo y nada más. Datos ficticios. */
 import { execFileSync } from "node:child_process";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";

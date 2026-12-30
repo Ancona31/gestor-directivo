@@ -1,5 +1,5 @@
 /**
- * El comprobante de cirugía solicitada que se lleva el paciente (1591), con el cliente de la sesión. La base decide quién lo
+ * El comprobante de cirugía solicitada que se lleva el paciente (1491), con el cliente de la sesión. La base decide quién lo
  * imprime (quien la mandó y la jefatura), hasta cuándo, y lo anota en la bitácora.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";

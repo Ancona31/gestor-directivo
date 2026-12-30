@@ -1,6 +1,6 @@
 import { fechaDiaMes, mayuscula } from "./dia";
 
-/** El comprobante de cirugía solicitada que se lleva el paciente (1591). Sin número de afiliación. */
+/** El comprobante de cirugía solicitada que se lleva el paciente (1491). Sin número de afiliación. */
 export interface ComprobanteDelPaciente {
   paciente: string;
   /** La cirugía como la escribió el médico, con mayúscula inicial. */

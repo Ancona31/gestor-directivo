@@ -29,7 +29,7 @@ import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/p
  * guarda en caché (`no-store`). `{ tipo: "acta", acta: uuid }` (E4C): el acta o un anexo de la
  * colegiada, tal como se guardó; `{ tipo: "programacion_oficial", dias: ["AAAA-MM-DD"…], version?, ver? }`
  * (1246): la programación oficial de esos días, o una versión de uno. Los dos, SOLO moderadores: lo comprueba la
- * base con la sesión (403 si no). `{ tipo: "comprobante", solicitud: uuid }` (1591): el papel que se lleva el paciente; lo
+ * base con la sesión (403 si no). `{ tipo: "comprobante", solicitud: uuid }` (1491): el papel que se lleva el paciente; lo
  * imprimen quien mandó la solicitud y la jefatura. Vale y concentrado llegan con sus paquetes.
  *
  * FRONTERA: hojas en papel que se entregan en mano. Nada se envía a ningún sistema.
