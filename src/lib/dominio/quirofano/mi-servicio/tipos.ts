@@ -155,6 +155,8 @@ export interface FichaCola {
   puntos: PuntoFichaCola[] | null;
   /** Paquetes de sangre que se pidieron; null, no se pidió. */
   sangre: number | null;
+  /** En Piso ya dijeron que están los donadores. */
+  sangreLista?: boolean;
 }
 
 export interface ItemColaMs {

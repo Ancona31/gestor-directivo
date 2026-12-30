@@ -981,7 +981,8 @@ for (const tamano of [
           .last()
           .tap();
       else await page.keyboard.press("Escape");
-      await expect(ficha).toHaveCount(0);
+      // En celular la hoja cerrada conserva su contenido, oculto.
+      await expect(ficha).toBeHidden();
       await expect(boton).toBeVisible();
     });
   });

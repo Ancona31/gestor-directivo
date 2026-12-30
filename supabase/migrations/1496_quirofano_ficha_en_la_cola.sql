@@ -70,15 +70,18 @@ begin
       from dichos x where x.punto <> 'otro' or jsonb_array_length(x.textos) > 0);
 end $$;
 
--- La sangre que se pidió: paquetes de la cirugía o, si no los dice, los de los donadores de Piso.
-create function app.ms_sangre_de(p_estancia uuid, p_cirugia uuid) returns integer
+-- La sangre que se pidió: paquetes de la cirugía o, si no los dice, los de los donadores de Piso. «sangreLista»: en Piso ya se
+-- dijo que están los donadores.
+create function app.ms_sangre_de(p_estancia uuid, p_cirugia uuid) returns jsonb
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(
-    (select c.sangre_paquetes::integer from public.cirugias c where c.id = p_cirugia and c.servicio_id = app.servicio_id()),
-    (select case when p.datos ->> 'paquetes' ~ '^[0-9]{1,2}$' then (p.datos ->> 'paquetes')::integer end
-       from public.pendientes p
-      where p.estancia_id = p_estancia and p.servicio_id = app.servicio_id() and p.tipo = 'donadores' and p.estado <> 'cancelado'
-      order by p.creado_en desc, p.id limit 1))
+  select jsonb_build_object(
+    'sangre', coalesce(
+      (select c.sangre_paquetes::integer from public.cirugias c where c.id = p_cirugia and c.servicio_id = app.servicio_id()),
+      max(case when d.datos ->> 'paquetes' ~ '^[0-9]{1,2}$' then (d.datos ->> 'paquetes')::integer end)),
+    'sangreLista', coalesce(bool_or(d.estado = 'resuelto'), false))
+    from (select p.datos, p.estado from public.pendientes p
+           where p.estancia_id = p_estancia and p.servicio_id = app.servicio_id() and p.tipo = 'donadores' and p.estado <> 'cancelado'
+           order by p.creado_en desc, p.id limit 1) d
 $$;
 revoke all on function app.ms_puntos_externa(uuid), app.ms_puntos_piso(uuid), app.ms_sangre_de(uuid, uuid)
   from public, anon, authenticated, service_role;
@@ -93,8 +96,8 @@ begin
     ($a$      'subidaEn', app.ms_subida('estancia', e.id), 'urgente', false);$a$,
      $d$      'subidaEn', app.ms_subida('estancia', e.id), 'urgente', false,
       'ficha', jsonb_build_object('agregado', x -> 'agregado', 'cie10', nullif(x ->> 'diagnostico_cie10', ''),
-                                  'diagnostico', coalesce(x ->> 'diagnostico', ''), 'puntos', app.ms_puntos_piso(e.id),
-                                  'sangre', app.ms_sangre_de(e.id, (x ->> 'cirugia_id')::uuid)));$d$),
+                                  'diagnostico', coalesce(x ->> 'diagnostico', ''), 'puntos', app.ms_puntos_piso(e.id))
+               || app.ms_sangre_de(e.id, (x ->> 'cirugia_id')::uuid));$d$),
     ($a$      'subidaEn', app.ms_subida('cirugia', r.id), 'urgente',$a$,
      $d$      'ficha', jsonb_build_object('agregado', r.agregado, 'cie10', r.diagnostico_cie10, 'diagnostico', r.diagnostico,
                                   'puntos', app.ms_puntos_externa(r.id), 'sangre', r.sangre_paquetes),
@@ -104,8 +107,8 @@ begin
       'ficha', jsonb_build_object('agregado', x -> 'agregado', 'cie10', nullif(x ->> 'diagnostico_cie10', ''),
                                   'diagnostico', coalesce(x ->> 'diagnostico', ''),
                                   'puntos', case when x ->> 'estancia_id' is not null then app.ms_puntos_piso((x ->> 'estancia_id')::uuid)
-                                                 else app.ms_puntos_externa((x ->> 'cirugia_id')::uuid) end,
-                                  'sangre', app.ms_sangre_de((x ->> 'estancia_id')::uuid, (x ->> 'cirugia_id')::uuid)));$d$)) z (antes, ahora) loop
+                                                 else app.ms_puntos_externa((x ->> 'cirugia_id')::uuid) end)
+               || app.ms_sangre_de((x ->> 'estancia_id')::uuid, (x ->> 'cirugia_id')::uuid));$d$)) z (antes, ahora) loop
     if (length(v) - length(replace(v, c.antes, ''))) <> length(c.antes) then
       raise exception 'La función % ya no es la que se esperaba: %', f, c.antes;
     end if;

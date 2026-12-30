@@ -6,7 +6,7 @@
 --  · app.fn_prioritaria_externa(cirugía, sí o no): solo la jefatura (titular o suplente), mientras siga viva. Repetirla no cambia nada.
 --    Al marcarla pierde el lugar que tuviera a mano, para que suba; si después la acomodan a mano, vale ese lugar.
 --  · app.cola_externa: las marcadas, primero en el orden sugerido. app.ms_cola: «prioritaria» en cada renglón de externa.
---  · app.concentrado_solicitudes y app.concentrado_buscar traen «prioritaria_en».
+--  · app.concentrado_solicitudes y app.concentrado_buscar traen «prioritaria_en», solo a la jefatura: en «Mis solicitudes», vacía.
 --
 -- Varias unidades: la función toma el servicio de la sesión y busca con él; los renglones ya son de su servicio y unidad.
 
@@ -80,9 +80,11 @@ $d$),
       'prioritaria', exists (select from public.solicitudes_externa se
                               where se.id = r.solicitud_id and se.unidad_id = v_unidad and se.prioritaria_en is not null));$d$),
     ('app.concentrado_solicitudes(integer, boolean)', $a$jsonb_build_object('observaciones', ($a$, $d$jsonb_build_object('prioritaria_en', (
-                select se.prioritaria_en from public.solicitudes_externa se where se.id = d.solicitud_id and se.servicio_id = v_servicio), 'observaciones', ($d$),
+                select se.prioritaria_en from public.solicitudes_externa se where se.id = d.solicitud_id and se.servicio_id = v_servicio
+                   and not p_mias), 'observaciones', ($d$),
     ('app.concentrado_buscar(text, integer, boolean)', $a$jsonb_build_object('observaciones', ($a$, $d$jsonb_build_object('prioritaria_en', (
-                select se.prioritaria_en from public.solicitudes_externa se where se.id = d.solicitud_id and se.servicio_id = v_servicio), 'observaciones', ($d$)
+                select se.prioritaria_en from public.solicitudes_externa se where se.id = d.solicitud_id and se.servicio_id = v_servicio
+                   and not p_mias), 'observaciones', ($d$)
   ) v (f, antes, despues) loop
     def := pg_get_functiondef(x.f::regprocedure);
     if (length(def) - length(replace(def, x.antes, ''))) <> length(x.antes) then
