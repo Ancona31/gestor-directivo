@@ -318,13 +318,14 @@ test("la hoja sale a nombre del tratante, en su ausencia al de su suplente, y la
     return textoPDF(await imprimirYBajar(page, await hojaLista(page, titulo)));
   };
   // Quien imprime es el residente: sale en el pie, no en la firma, que lleva la matrícula de quien firma.
-  const firmada = (quien: string) =>
-    new RegExp(
-      `${quien} · Médico de base · Mat\\. ${psql(
-        `select m.matricula from public.medicos_base m join public.personal p on p.id = m.personal_id
-          where p.nombre_completo = '${quien}'`,
-      )}\\b`,
+  const firmada = (quien: string) => {
+    const matricula = psql(
+      `select m.matricula from public.medicos_base m join public.personal p on p.id = m.personal_id
+        where p.nombre_completo = '${quien}'`,
     );
+    expect(matricula).toMatch(/^\d+$/);
+    return new RegExp(`${quien} · Médico de base · Mat\\. ${matricula}\\b`);
+  };
   const primera = await imprimir(/^4-30-200/, /Imprimir · 4-30-200/);
   expect(primera).toMatch(firmada(tratante));
   expect(primera).toContain(`${j.residente}, R2`);
