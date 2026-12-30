@@ -9,6 +9,7 @@
 --    que ya miran lo suyo.
 -- Y al ingresar a un operado: el médico de fuera (1446) puede ser quien operó solo si suplía el día de la cirugía, no el día
 -- en que se captura (1448); si no se sabe la hora de la cirugía, el día del ingreso o el anterior. El de una cirugía ya registrada no se vuelve a mirar.
+-- La urgencia que se registra con ese ingreso (0967) decide igual.
 
 drop function app.fn_salida_operado(uuid, public.salida_operado, text, uuid);
 create function app.fn_salida_operado(
@@ -99,4 +100,21 @@ begin
       raise exception 'Ese médico no suplía ese día: elige a otro' using errcode = '22023', hint = 'cirujano';
     end if;
 $x$);
+end $$;
+
+-- Y al registrar la urgencia de ese mismo ingreso, igual: si entró ya operado, pudo operarse la noche anterior.
+do $$
+declare
+  f regprocedure := 'app.fn_solicitar_urgencia(jsonb, jsonb, uuid)';
+  v text := pg_get_functiondef(f);
+  a constant text := '  if not app.opera_ese_dia(v_servicio, v_cirujano, (v_entrada at time zone app.zona_horaria_unidad(v_unidad))::date) then';
+begin
+  if (length(v) - length(replace(v, a, ''))) <> length(a) then
+    raise exception 'La función % ya no es la que se esperaba', f;
+  end if;
+  execute replace(v, a, $x$  if not app.opera_ese_dia(v_servicio, v_cirujano, app.fecha_local(v_entrada, app.zona_horaria_unidad(v_unidad)))
+     and not (app.opera_ese_dia(v_servicio, v_cirujano, app.fecha_local(v_entrada, app.zona_horaria_unidad(v_unidad)) - 1)
+              and exists (select from public.estancias x
+                           where x.id::text = lower(p_paciente ->> 'estancia_id') and x.servicio_id = v_servicio and x.unidad_id = v_unidad
+                             and x.via_ingreso = 'posquirurgico' and x.ingreso_en = v_entrada)) then$x$);
 end $$;
