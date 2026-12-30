@@ -1124,7 +1124,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         // El jefe solo se ofrece como quien operó, nunca como tratante.
         const lista = titular
           ? cirujanosDelPosquirurgico(datos.medicos, []).filter((m) => m.id !== d.cirujano?.id)
-          : cirujanosDelPosquirurgico(datos.medicos, datos.jefes);
+          : cirujanosDelPosquirurgico(datos.medicos, datos.jefes, datos.cirujanosDeFuera);
         return {
           seccion: "Cirugía",
           pregunta: titular ? "¿Quién es su médico tratante?" : "¿Quién lo operó?",
@@ -1148,7 +1148,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     descripcion={
                       m.esJefe
                         ? "Jefe de servicio · después eliges a su médico tratante"
-                        : undefined
+                        : m.termino
+                          ? "Ya no está en el servicio"
+                          : undefined
                     }
                     icono="persona"
                     color="azul"

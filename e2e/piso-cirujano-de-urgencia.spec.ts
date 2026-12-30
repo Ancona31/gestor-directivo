@@ -21,6 +21,7 @@ test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
 });
 
+const CAPTURAS = process.env.CAPTURAS_CIRUJANO;
 const embudo = (page: Page) => page.getByRole("dialog");
 const actual = (page: Page) => embudo(page).locator("[data-paso]:not([data-saliente])");
 const opcion = (page: Page, nombre: string | RegExp) =>
@@ -28,18 +29,15 @@ const opcion = (page: Page, nombre: string | RegExp) =>
 const pregunta = (page: Page, texto: string) =>
   expect(actual(page).locator("[data-pregunta]")).toHaveText(texto);
 
-test("el cirujano ya no suplía ese día: regresa a «¿Quién lo operó?» con lo demás intacto", async ({
-  page,
-}) => {
-  const s = await sembrarCensoIngreso();
-  const [deBase, , deFuera] = s.medicos;
-  // El Dr. Tres es de fuera y hoy suple al Dr. Dos.
+/** El Dr. Tres es de fuera y suple al Dr. Dos; `hasta`: su último día, contado desde hoy. */
+const suplir = (s: Awaited<ReturnType<typeof sembrarCensoIngreso>>, hasta: number) =>
   psql(`update public.medicos_base set de_fuera = true, orden_rol = null
-         where personal_id = '${deFuera.id}';
+         where personal_id = '${s.medicos[2].id}';
         insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta, suplente_id)
-        select '${s.unidadId}', '${s.servicioId}', '${s.medicos[1].id}', 'vacaciones', h - 5, h, '${deFuera.id}'
+        select '${s.unidadId}', '${s.servicioId}', '${s.medicos[1].id}', 'vacaciones', h - 5, h + (${hasta}), '${s.medicos[2].id}'
           from app.hoy_del_servicio('${s.servicioId}') h;`);
-  await entrarComoResidente(page, s);
+
+async function hastaQuienLoOpero(page: Page) {
   await page.goto("/censo/ingresar");
   const via = page.getByRole("button", { name: /^Posquirúrgico/ });
   await esperarHidratacion(via);
@@ -47,9 +45,9 @@ test("el cirujano ya no suplía ese día: regresa a «¿Quién lo operó?» con 
   await pregunta(page, "¿De qué cirugía viene?");
   await opcion(page, /^Cirugía de urgencia sin programar/).click();
   await pregunta(page, "¿Quién lo operó?");
-  await opcion(page, deFuera.nombre).click();
+}
 
-  const nss = nssFicticio();
+async function identificar(page: Page, nss: string) {
   await embudo(page).getByLabel("NSS").fill(nss);
   await expect(embudo(page).getByText("NSS completo.")).toBeVisible();
   await opcion(page, "Continuar").click();
@@ -57,6 +55,45 @@ test("el cirujano ya no suplía ese día: regresa a «¿Quién lo operó?» con 
   await opcion(page, "Continuar").click();
   await page.getByLabel("Nombre completo").fill("Paciente Prueba Urgencia");
   await opcion(page, "Continuar").click();
+}
+
+test("terminó ayer: sale en «¿Quién lo operó?» con su nota, y no como tratante", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const deFuera = s.medicos[2];
+  suplir(s, -1);
+  await entrarComoResidente(page, s);
+  await hastaQuienLoOpero(page);
+  await expect(opcion(page, deFuera.nombre)).toContainText("Ya no está en el servicio");
+  await expect(opcion(page, s.medicos[0].nombre)).not.toContainText("Ya no está");
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/termino-ayer.png` });
+  await opcion(page, deFuera.nombre).click();
+  await identificar(page, nssFicticio());
+  await pregunta(page, "¿Quién es su médico tratante?");
+  await expect(opcion(page, s.medicos[0].nombre)).toBeVisible();
+  await expect(opcion(page, deFuera.nombre)).toHaveCount(0);
+
+  // Dos días después ya no se ofrece.
+  psql(`update public.ausentismos set hasta = hasta - 1 where servicio_id = '${s.servicioId}'`);
+  await page.evaluate(() => sessionStorage.clear());
+  await hastaQuienLoOpero(page);
+  await expect(opcion(page, s.medicos[0].nombre)).toBeVisible();
+  await expect(opcion(page, deFuera.nombre)).toHaveCount(0);
+});
+
+test("el cirujano ya no suplía ese día: regresa a «¿Quién lo operó?» con lo demás intacto", async ({
+  page,
+}) => {
+  const s = await sembrarCensoIngreso();
+  const [deBase, , deFuera] = s.medicos;
+  suplir(s, 0);
+  await entrarComoResidente(page, s);
+  await hastaQuienLoOpero(page);
+  await opcion(page, deFuera.nombre).click();
+
+  const nss = nssFicticio();
+  await identificar(page, nss);
   await pregunta(page, "¿Cuál es el diagnóstico?");
   await opcion(page, /Fractura del cuello del fémur/).click();
   await pregunta(page, "Complemento diagnóstico");
@@ -90,6 +127,7 @@ test("el cirujano ya no suplía ese día: regresa a «¿Quién lo operó?» con 
   await opcion(page, "Ingresar al censo").click();
   await pregunta(page, "¿Quién lo operó?");
   await expect(actual(page).getByText("Ese médico no suplía ese día: elige a otro")).toBeVisible();
+  if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/no-suplia.png` });
   expect(await estanciaDe(nss, s.unidadId)).toBeNull();
 
   // Un toque: otro médico, y otra vez en el resumen con todo lo escrito.

@@ -14,7 +14,11 @@ const BASE = {
   config: {},
 };
 
-function clienteFalso(personal: { data: unknown; error: unknown }, errorBase: unknown = null) {
+function clienteFalso(
+  personal: { data: unknown; error: unknown },
+  errorBase: unknown = null,
+  base: object = BASE,
+) {
   const consulta: unknown[][] = [];
   const cadena = {
     select: (...a: unknown[]) => (consulta.push(["select", ...a]), cadena),
@@ -23,7 +27,7 @@ function clienteFalso(personal: { data: unknown; error: unknown }, errorBase: un
   };
   const cliente = {
     schema: () => ({
-      rpc: async () => ({ data: errorBase ? null : BASE, error: errorBase }),
+      rpc: async () => ({ data: errorBase ? null : base, error: errorBase }),
     }),
     from: (tabla: string) => (consulta.push(["from", tabla]), cadena),
   } as unknown as ClienteSupabase;
@@ -56,5 +60,20 @@ describe("datos del ingreso: el jefe, aparte de los médicos", () => {
       { code: "XX000", message: "falla" },
     );
     await expect(leerDatosParaIngreso(cliente)).rejects.toThrow();
+  });
+});
+
+describe("datos del ingreso: los cirujanos de fuera (1595)", () => {
+  const sinJefe = { data: [], error: null };
+  it("pasan como los manda la base, sin entrar en `medicos`", async () => {
+    const cirujanos_de_fuera = [{ id: "f1", nombre: "Dr. Prueba De Fuera", termino: true }];
+    const { cliente } = clienteFalso(sinJefe, null, { ...BASE, cirujanos_de_fuera });
+    const d = await leerDatosParaIngreso(cliente);
+    expect(d.cirujanosDeFuera).toEqual(cirujanos_de_fuera);
+    expect(d.medicos.map((m) => m.id)).toEqual(["m1"]);
+  });
+  it("con la función de antes, que no los trae, la lista va vacía", async () => {
+    const { cliente } = clienteFalso(sinJefe);
+    expect((await leerDatosParaIngreso(cliente)).cirujanosDeFuera).toEqual([]);
   });
 });

@@ -612,18 +612,27 @@ export function medicoDelPosquirurgico(
     ? { ...medico, fuente: "elegido" }
     : null;
 }
+/** Un suplente de fuera que la base ofrece como cirujano; `termino`: ayer fue su último día. */
+export type CirujanoDeFuera = Persona & { termino: boolean };
 /**
  * «¿Quién lo operó?» en la urgencia sin registrar: el jefe del servicio primero (como en Quirófano)
- * y los médicos de base en su orden. Solo para el cirujano: el tratante y el titular suplido salen
- * de `medicos`, donde el jefe no va.
+ * y los médicos de base en su orden; al final, el suplente de fuera que terminó ayer (lo decide la
+ * base, 1595). Solo para el cirujano: el tratante y el titular suplido salen de `medicos`, donde ni
+ * el jefe ni él van.
  */
 export function cirujanosDelPosquirurgico(
   medicos: readonly Persona[],
   jefes: readonly Persona[],
-): (Persona & { esJefe: boolean })[] {
-  const lista = (personas: readonly Persona[], esJefe: boolean) =>
-    personas.map(({ id, nombre }) => ({ id, nombre, esJefe }));
-  return [...lista(jefes, true), ...lista(medicos, false)];
+  deFuera: readonly CirujanoDeFuera[] = [],
+): (Persona & { esJefe: boolean; termino: boolean })[] {
+  const lista = (personas: readonly Persona[], esJefe: boolean, termino = false) =>
+    personas.map(({ id, nombre }) => ({ id, nombre, esJefe, termino }));
+  const ya = new Set(medicos.map((m) => m.id));
+  return [
+    ...lista(jefes, true),
+    ...lista(medicos, false),
+    ...deFuera.filter((f) => !ya.has(f.id)).flatMap((f) => lista([f], false, f.termino)),
+  ];
 }
 /** Posquirúrgico cuyo tratante se elige porque quien operó no puede serlo (`medicoDelPosquirurgico`). */
 export const eligeTratante = (

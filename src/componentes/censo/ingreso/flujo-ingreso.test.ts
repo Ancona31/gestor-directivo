@@ -1292,13 +1292,31 @@ describe("posquirúrgico: quien operó no puede ser tratante (1242)", () => {
   });
   it("«¿Quién lo operó?» ofrece al jefe, primero y señalado; los médicos de base no cambian", () => {
     expect(cirujanosDelPosquirurgico(medicos, [jefe])).toEqual([
-      { ...jefe, esJefe: true },
-      { ...medicos[0], esJefe: false },
-      { ...medicos[1], esJefe: false },
+      { ...jefe, esJefe: true, termino: false },
+      { ...medicos[0], esJefe: false, termino: false },
+      { ...medicos[1], esJefe: false, termino: false },
     ]);
     // Sin el dato (o sin jefe activo): la lista de antes.
     expect(cirujanosDelPosquirurgico(medicos, []).map((m) => m.id)).toEqual(["m1", "m2"]);
     expect(medicos.map((m) => m.id)).toEqual(["m1", "m2"]);
+  });
+  it("«¿Quién lo operó?» ofrece también al suplente de fuera que terminó ayer; de tratante, no", () => {
+    const deFuera = [
+      // Hoy suple: ya viene en `medicos` y no se repite.
+      { ...medicos[1], termino: false },
+      { id: "f1", nombre: "Dr. Prueba De Fuera", termino: true },
+    ];
+    const lista = cirujanosDelPosquirurgico(medicos, [jefe], deFuera);
+    expect(lista.map((m) => [m.id, m.termino])).toEqual([
+      ["j1", false],
+      ["m1", false],
+      ["m2", false],
+      ["f1", true],
+    ]);
+    const d = posqx({ cirugia: "urgencia", cirujano: { id: "f1", nombre: "Dr. Prueba De Fuera" } });
+    expect(d.medico).toBeNull();
+    expect(eligeTratante(d)).toBe(true);
+    expect(tratanteOk(d)).toBe(false);
   });
   it("si la base no acepta al cirujano: vuelve a «¿Quién lo operó?», y con otro regresa al resumen", () => {
     const def = definicionIngreso();
