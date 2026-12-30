@@ -4825,7 +4825,7 @@ export type Database = {
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_avisos": Json,"p_repetido": boolean }; Returns: Json
                            },
 "ms_sangre_de":
-{ Args: { "p_cirugia": string,"p_estancia": string }; Returns: number
+{ Args: { "p_cirugia": string,"p_estancia": string }; Returns: Json
                            },
 "ms_semana":
 { Args: { "p_lunes": string }; Returns: Json
