@@ -240,7 +240,7 @@ for (const primero of ["la cerrada", "la abierta"] as const)
   });
 
 for (const [caso, titulo, motivo] of [
-  ["la base lo rechaza", "No se anotó como impresa", /501 · .*ya se cerró/],
+  ["la base lo rechaza", "No se anotó como impresa", /501 · Ya se cerró/],
   ["se pierde la respuesta", "No sabemos si se guardó", /501 · Revísalo antes de repetir/],
 ] as const)
   test(`teléfono: si ya se cerró la hoja y ${caso}, un aviso dice de quién`, async ({
