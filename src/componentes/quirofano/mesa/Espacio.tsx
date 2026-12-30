@@ -8,6 +8,7 @@ import { etiquetaAlergias } from "@/lib/dominio/quirofano/alergias";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { senalDeBloqueo, senalDeCirugia } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { CirugiaMesa, EspacioMesa, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import { enFecha } from "@/lib/dominio/quirofano/mesa/permisos";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { datosExtemporaneos, FlechaPorAutorizar } from "./autorizar/MarcaExtemporanea";
 import { ContadorCompromisos } from "./compromisos/ContadorCompromisos";
@@ -196,6 +197,7 @@ function Libre({
     : conQuedan
       ? `Libre · quedan ${duracionTexto(quedan)}`
       : "Libre";
+  const suya = enFecha(m.lectura, turno.fecha);
   const permiso = puedePonerEn(m.lectura, turno, m.hoy, e.espacio);
   const t: Tomada | null = m.tomada;
   const dueno = siglasDueno(m.lectura, turno);
@@ -219,8 +221,8 @@ function Libre({
     // propia, con candado y sus siglas; su dueño va a «Mi servicio» desde aquí.
     const conCandado = permiso.clase === "propia" || permiso.clase === "candado";
     const pista = conCandado
-      ? `${e.extra ? "Espacio extra libre" : "Libre"} · ${porQueNoAparta(m.lectura, permiso.motivo)}`
-      : `${marca ?? (e.extra ? "Espacio extra libre" : "Libre")} · ${porQueNoAparta(m.lectura, permiso.motivo)}`;
+      ? `${e.extra ? "Espacio extra libre" : "Libre"} · ${porQueNoAparta(suya, permiso.motivo)}`
+      : `${marca ?? (e.extra ? "Espacio extra libre" : "Libre")} · ${porQueNoAparta(suya, permiso.motivo)}`;
     const contenido = (
       <>
         {conCandado ? <Icono nombre="candado" tamano={grande ? 15 : 12} /> : null}
