@@ -38,12 +38,7 @@ import {
   type PersonaFormato,
 } from "@/lib/dominio/formatos";
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
-import {
-  CICLO_DE_SOLICITUD,
-  MINUTOS_RECIEN_IMPRESA,
-  type NodoHilo,
-  type TipoPendiente,
-} from "@/lib/dominio/censo";
+import { CICLO_DE_SOLICITUD, MINUTOS_RECIEN_IMPRESA } from "@/lib/dominio/censo";
 import { redaccionDelHilo } from "@/lib/dominio/censo/hilo";
 import { leerHilos, leerSolicitudesYHojas } from "@/lib/datos/censo/lectura";
 import { leerDetalleYaHecho, mensajeYaHecho, yaHechoDeHint } from "@/lib/dominio/censo/ya-hecho";
@@ -487,17 +482,6 @@ export async function leerPendienteDeFormato(
     .eq("estancia_id", estanciaId)
     .maybeSingle();
   if (!data || !pendienteAdmiteFormato(data.tipo, formato)) return null;
-  return comoPendienteDeFormato(data, formato, async () =>
-    (await leerHilos(cliente)).nodos.get(data.id),
-  );
-}
-
-/** Lo mismo, con la fila ya leída. `hilo` solo se pide si la hoja se redacta con él. */
-export async function comoPendienteDeFormato(
-  data: { id: string; tipo: TipoPendiente; descripcion: string | null; datos: unknown },
-  formato: Formato,
-  hilo: () => Promise<NodoHilo | undefined> | NodoHilo | undefined,
-): Promise<PendienteDeFormato> {
   const delHilo =
     ["vpo", "vpa", "interconsulta", "estudio_gabinete"].includes(data.tipo) &&
     formato === "servicios"
@@ -507,7 +491,7 @@ export async function comoPendienteDeFormato(
             descripcion: data.descripcion,
             datos: (data.datos ?? {}) as Record<string, unknown>,
           },
-          await hilo(),
+          (await leerHilos(cliente)).nodos.get(data.id),
         )
       : null;
   return {

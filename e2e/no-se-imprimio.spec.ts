@@ -723,65 +723,66 @@ async function abrirFormato(page: Page, estanciaId: string, formato: RegExp) {
   return hoja;
 }
 
-test("«Formatos»: con un pendiente de ese estudio, imprimir lo avanza", async ({ browser }) => {
-  const e = await escenario(["410"]);
-  const id = await e.crear("410", "ecg");
-  const ctx = await contexto(browser);
-  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
-  const hoja = await abrirFormato(page, e.estancias["410"], /^4-30-200/);
-  await expect(hoja.locator("[data-que-avanza]")).toHaveAttribute("data-que-avanza", "uno", {
-    timeout: 20_000,
-  });
-  const boton = hoja.locator("[data-imprimir-formato]");
-  await expect(boton).toBeEnabled({ timeout: 45_000 });
-  await boton.click();
-  await expect.poll(() => solicitudes(id), { timeout: 45_000 }).toBe("vigente 1");
-  await expect(aviso(page).getByRole("button", { name: "No se imprimió" })).toBeVisible();
-  await ctx.close();
-});
-
-test("«Formatos»: con varios pregunta de cuál; sin ninguno, imprime y no avanza nada", async ({
+test("«Formatos» solo imprime: el pendiente sigue en «Falta pedir», también al reimprimir", async ({
   browser,
 }) => {
-  const e = await escenario(["411", "412"]);
-  // Dos de laboratorio en el mismo paciente: la hoja puede ser de cualquiera.
-  const uno = await e.crear("411", "actualizar_labs");
-  const dos = psql(`insert into public.pendientes
-                      (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen)
-                    select unidad_id, servicio_id, id, 'labs_prequirurgicos', 'Laboratorios', 'manual'
-                      from public.estancias where id = '${uuid(e.estancias["411"])}' returning id`);
+  const e = await escenario(["410"]);
+  const id = await e.crear("410", "interconsulta", INTERCONSULTA);
   const ctx = await contexto(browser);
   const page = await entrar(ctx, e.j.servicioId, e.j.residente);
-  let hoja = await abrirFormato(page, e.estancias["411"], /^Laboratorio y rayos X/);
-  const bh = hoja.getByRole("button", { name: "Biometría hemática" });
-  if ((await bh.getAttribute("aria-pressed")) !== "true") await bh.click();
-  await page.waitForTimeout(700);
-  await expect(hoja.locator("[data-que-avanza]")).toHaveAttribute("data-que-avanza", "pregunta", {
-    timeout: 20_000,
-  });
-  await expect(hoja.locator("[data-imprimir-formato]")).toBeEnabled({ timeout: 45_000 });
-  await hoja.locator("[data-imprimir-formato]").click();
-  const cual = page.getByRole("dialog", { name: "¿De cuál pendiente es?" });
-  await expect(cual).toBeVisible();
-  // Preguntar no registra nada.
-  expect([hojasDe(uno), hojasDe(dos)]).toEqual(["0", "0"]);
-  await cual
-    .getByRole("button", { name: /ctualizar laboratorios/ })
-    .first()
-    .click();
-  await expect.poll(() => solicitudes(uno), { timeout: 45_000 }).toBe("vigente 1");
-  expect(solicitudes(dos)).toBe("ninguna");
+  const enBase = () =>
+    psql(`select estado || ' ' || (select count(*) from public.pendiente_solicitudes s
+                                    where s.pendiente_id = p.id)
+            from public.pendientes p where id = '${uuid(id)}'`);
+  /** Sin nada que mover: ni «ahora a recabar» ni cómo regresarla. */
+  const soloSeImprimio = async (veces: number) => {
+    await expect.poll(() => cuantasImpresiones(page), { timeout: 45_000 }).toBe(veces);
+    const dice = page.getByRole("status").filter({ hasText: "Solicitud impresa" });
+    await expect(dice).toContainText("folio 000001");
+    await expect(dice).not.toContainText("ahora a recabar");
+    await expect(page.locator("[data-acciones]")).toHaveCount(0);
+    expect(enBase()).toBe("abierto 0");
+  };
 
-  hoja = await abrirFormato(page, e.estancias["412"], /^4-30-200/);
+  // La misma hoja que pide su pendiente.
+  const hoja = await abrirFormato(page, e.estancias["410"], /^4-30-200/);
   await hoja.locator('[data-renglon="para"] > button').click();
-  await hoja.getByRole("radio", { name: "Cardiología", exact: true }).click();
+  await hoja.getByRole("radio", { name: "Neumología", exact: true }).click();
+  await expect(hoja.getByRole("button", { name: "Cerrar sin imprimir" })).toBeVisible();
+  await expect(hoja.locator("[data-sin-imprimir]")).toHaveCount(0);
+  const imprimir = hoja.locator("[data-imprimir-formato]");
   await page.waitForTimeout(700);
-  await expect(hoja.locator("[data-imprimir-formato]")).toBeEnabled({ timeout: 45_000 });
-  await hoja.locator("[data-imprimir-formato]").click();
-  await expect(page.getByText("Solicitud impresa", { exact: true })).toBeVisible({
-    timeout: 45_000,
-  });
-  await expect(page.getByRole("button", { name: "No se imprimió" })).toHaveCount(0);
+  await expect(imprimir).toBeEnabled({ timeout: 45_000 });
+  await imprimir.click();
+  await soloSeImprimio(1);
+  expect(
+    psql(`select count(*) || ' ' || count(pendiente_id) from public.formatos_emitidos
+           where estancia_id = '${uuid(e.estancias["410"])}'`),
+  ).toBe("1 0");
+
+  // En pantalla sigue por pedir.
+  await page.goto("/pendientes");
+  await esperarHidratacion(circulo(page, id));
+  await expect(renglon(page, id)).toContainText("Falta pedir");
+  await expect(renglon(page, id)).not.toContainText("Solicitud impresa");
+  await expect(renglon(page, id).locator("[data-no-salio]")).toHaveCount(0);
+
+  await page.goto(`/censo?paciente=${e.estancias["410"]}`);
+  const f = page.getByRole("dialog", { name: /Paciente Prueba Sin Salir/ });
+  const todo = f.getByRole("button", { name: "Abrir todo" });
+  await esperarHidratacion(todo);
+  await todo.click();
+  await f.getByRole("button", { name: /^Formatos/ }).click();
+  await page
+    .getByRole("dialog", { name: "Formatos" })
+    .getByRole("button", { name: /folio 000001/ })
+    .click();
+  const otra = page
+    .getByRole("dialog", { name: /^Reimprimir / })
+    .locator("[data-imprimir-formato]");
+  await expect(otra).toBeEnabled({ timeout: 45_000 });
+  await otra.click();
+  await soloSeImprimio(1);
   await ctx.close();
 });
 

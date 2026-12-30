@@ -227,4 +227,19 @@ es "Carla regresa la suya" "$(solicitudes)" "regresada Carla"
 dice "la misma clave en otro hospital no estorba" "$(guarda "$ANA" "$(no_salio "$SA_ANA" "$K")")" '"repetida": false'
 es "ni las de ella se mezclan con las de Ana" "$(estado "$ANA" "$H" id) $(estado "$CARLA" "$H" id)" "nada $H"
 dice "ni reimprime la de Ana" "$(pide "$CARLA" "$(reimprime "$H1")")" 'no encontrada'
+
+# ── Desde «Formatos» solo se imprime: no mueve ningún pendiente (Ángel, 30 dic), en los dos hospitales ─────────
+pendiente() { q -c "select estado || ' ' || (select count(*) from public.pendiente_solicitudes s where s.pendiente_id = p.id) from public.pendientes p where p.id = '$1'"; }
+sin_pendiente() { # persona → H: el mismo formato que pide su pendiente, emitido sin él
+  P="$(guarda "$1" "(app.fn_crear_pendiente('$E', 'interconsulta', 'Neumología', p_datos => '{\"servicio\": \"Neumología\", \"ambito\": \"dentro\"}')).id")"
+  H="$(guarda "$1" "(app.fn_emitir_formato('$E', 'servicios', '{\"para\": \"Neumología\", \"motivo\": \"Prueba\"}', null, gen_random_uuid(), false)).id")"
+}
+sin_pendiente "$CARLA"; P_DE_CARLA="$P"
+otro_paciente
+sin_pendiente "$ANA"
+es "impresa desde «Formatos», el de Ana y el de Carla siguen en «Falta pedir»" "$(pendiente "$P"), $(pendiente "$P_DE_CARLA")" "abierto 0, abierto 0"
+dice "ni marcándola avanza alguno" "$(pide "$ANA" "$(marca)")" 'no es la solicitud de un pendiente'
+guarda "$ANA" "$(reimprime "$H")" >/dev/null
+dice "Carla no la reimprime" "$(pide "$CARLA" "$(reimprime "$H")")" 'no encontrada'
+es "reimprimirla tampoco los mueve" "$(pendiente "$P"), $(pendiente "$P_DE_CARLA")" "abierto 0, abierto 0"
 exit $fallas

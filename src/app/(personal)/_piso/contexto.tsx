@@ -106,7 +106,6 @@ import {
 } from "@/lib/dominio/pendientera/reabiertos";
 import { useRegreso } from "./regreso";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
-import { porPedirConHoja } from "@/lib/dominio/formatos-pendiente";
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import type { PorRevisar } from "./formatos/pedir";
 import { useImpresiones, type Impresiones } from "./formatos/useImpresiones";
@@ -1693,14 +1692,6 @@ export function ProveedorPiso({
     );
   };
 
-  /** Lo que el paciente tiene en «Falta pedir», con la hoja de cada uno: «Formatos» lo avanza. */
-  const porPedirDe = (estanciaId: string) =>
-    porPedirConHoja(
-      [...abiertosPorId.values()].flatMap(({ x, estancia }) =>
-        estancia === estanciaId && !ocultos.has(x.id) ? [x] : [],
-      ),
-    );
-
   /** Una nota para lo ya hecho: desde la evidencia o desde «Agregar comentario». */
   const guardarNota = async (o: ObjetivoFoto, texto: string, clave: string) => {
     const r = await agregarResultadoAccion(o.pendienteId, texto, clave).catch(noSabemos);
@@ -1806,13 +1797,7 @@ export function ProveedorPiso({
       <HojaFormatos
         abierta={formatosDe}
         alCerrar={() => setFormatosDe(null)}
-        porPedir={formatosDe ? porPedirDe(formatosDe.estanciaId) : []}
-        alElegir={(x) =>
-          imprimirSolicitud(
-            // Lo que se acaba de dar por hecho y aún se guarda ya no cuenta.
-            x.hojaId ? x : { ...x, desdeFormatos: { omitir: [...ocultos] } },
-          )
-        }
+        alElegir={imprimirSolicitud}
       />
       <HojaSolicitud
         abierta={solicitud}
@@ -1821,10 +1806,7 @@ export function ProveedorPiso({
           if (!x.pendienteId) return null;
           const { pendienteId } = x;
           // Solo la suya: si mientras tanto se abrió la de otro, esa se queda.
-          const cerrarla = () =>
-            setSolicitud((s) =>
-              s?.estanciaId === x.estanciaId && s.formato === x.formato ? null : s,
-            );
+          const cerrarla = () => setSolicitud((s) => (s === x ? null : s));
           const r = await enviarAccion({
             nombre: "Ya la entregué sin imprimir",
             sobre: `pendiente:${pendienteId}`,
