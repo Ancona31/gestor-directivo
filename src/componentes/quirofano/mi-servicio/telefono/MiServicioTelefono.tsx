@@ -172,7 +172,7 @@ import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
 import type { OpSinPisar } from "@/lib/dominio/quirofano/mi-servicio/sin-pisar";
 import { useAlSoltarLlegada } from "../useAlSoltarLlegada";
 import { useEnCurso } from "../useEnCurso";
-import { trasElDobleToque } from "../util";
+import { porQueNoQuedo, trasElDobleToque } from "../util";
 import {
   SelectorDias,
   VistaDiaTel,
@@ -476,6 +476,7 @@ export function MiServicioTelefono({
       o: SoloRevisar & {
         pista?: PistaMs;
         adelanto?: Adelanto | null;
+        /** De quién es: si otra persona ya la programó, no está en lo leído. */
         nombre?: string;
         deshaciendo?: boolean;
         visto?: LoVisto;
@@ -491,7 +492,12 @@ export function MiServicioTelefono({
             dudas: dudas.current,
             soloRevisar: o.soloRevisar,
             alRevisar: () =>
-              avisar({ titulo: REVISANDO, deQuien: deQuien(op), tono: "naranja", fijo: true }),
+              avisar({
+                titulo: REVISANDO,
+                deQuien: o.nombre ?? deQuien(op),
+                tono: "naranja",
+                fijo: true,
+              }),
           }),
         ),
       ),
@@ -652,10 +658,12 @@ export function MiServicioTelefono({
   }, [deshacer]);
   /** Un toque deshace uno: el segundo de un doble toque no sigue con el de antes. */
   const deshaciendo = useRef(false);
+  const [seDeshace, setSeDeshace] = useState(false);
   const deshacerUltimo = useCallback(async () => {
     const paso = pila[pila.length - 1];
     if (!paso || deshaciendo.current) return;
     deshaciendo.current = true;
+    setSeDeshace(true);
     const inicio = Date.now();
     setPila((p) => p.slice(0, -1));
     try {
@@ -663,6 +671,7 @@ export function MiServicioTelefono({
     } finally {
       await trasElDobleToque(inicio);
       deshaciendo.current = false;
+      setSeDeshace(false);
     }
   }, [pila, deshacer]);
 
@@ -707,6 +716,7 @@ export function MiServicioTelefono({
     }
     const op = { op: "programar", ref: item.ref, lugar, duracionMin } as const;
     const visto = o.visto ?? {};
+    const quien = nombreDe(item.paciente);
     const guardado = guardar(
       op,
       (_version, v) =>
@@ -730,7 +740,7 @@ export function MiServicioTelefono({
       {
         soloRevisar: o.soloRevisar,
         visto,
-        nombre: item.paciente.nombre ?? item.paciente.iniciales,
+        nombre: quien,
         adelanto: adelantoDeProgramar(
           crypto.randomUUID(),
           item,
@@ -751,11 +761,11 @@ export function MiServicioTelefono({
         if (r.choque) return;
         // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
         if (suya !== llegadaDeAhora.current && !seQueda(r))
-          return fallo(r, undefined, true, deQuien(op));
+          return fallo({ ...r, mensaje: porQueNoQuedo(r) }, undefined, true, quien);
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
-            mensaje: preguntaDe(nombreDe(item.paciente), "Se puede, pero confírmalo."),
+            mensaje: preguntaDe(quien, "Se puede, pero confírmalo."),
             etiqueta: "Programar",
             hacer: () => programarItem(item, lugar, duracionMin, { ...o, festivoOk: true, visto }),
           });
@@ -763,10 +773,7 @@ export function MiServicioTelefono({
           return setPregunta({
             titulo:
               r.codigo === "labs_alterados" ? "Laboratorios alterados" : "Sin protocolo completo",
-            mensaje: preguntaDe(
-              nombreDe(item.paciente),
-              `${r.mensaje} ¿La programas de todos modos?`,
-            ),
+            mensaje: preguntaDe(quien, `${r.mensaje} ¿La programas de todos modos?`),
             etiqueta: "Programar",
             hacer: () =>
               programarItem(item, lugar, duracionMin, { ...o, sinProtocolo: true, visto }),
@@ -786,7 +793,7 @@ export function MiServicioTelefono({
           r,
           () => programarItem(item, lugar, duracionMin, { ...o, visto, soloRevisar: true }),
           true,
-          deQuien(op),
+          quien,
         );
       }
       hecho(
@@ -803,7 +810,7 @@ export function MiServicioTelefono({
         "Programada",
         `${sala(lugar.salaId)} · ${r.inicio ? textoHorasIso(r.inicio, r.fin, lectura.zona) : ""}`,
         r.avisos,
-        nombreDe(item.paciente),
+        quien,
       );
     });
   }
@@ -837,7 +844,7 @@ export function MiServicioTelefono({
       {
         soloRevisar: o.soloRevisar,
         visto,
-        nombre: m.c.paciente.nombre ?? m.c.paciente.iniciales,
+        nombre: nombreDe(m.c.paciente),
         adelanto: adelantoDeMover(crypto.randomUUID(), m.c, lugar),
       },
     );
@@ -849,7 +856,12 @@ export function MiServicioTelefono({
         if (r.choque) return;
         // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
         if (suya !== llegadaDeAhora.current && !seQueda(r))
-          return fallo(r, undefined, true, nombreDe(m.c.paciente));
+          return fallo(
+            { ...r, mensaje: porQueNoQuedo(r) },
+            undefined,
+            true,
+            nombreDe(m.c.paciente),
+          );
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
@@ -1435,7 +1447,7 @@ export function MiServicioTelefono({
       type="button"
       className="mt-ib"
       onClick={() => void deshacerUltimo()}
-      disabled={!pila.length || ocupado || guardando}
+      disabled={!pila.length || ocupado || guardando || seDeshace}
       aria-label="Deshacer el último cambio"
       data-pista="Deshacer el último cambio"
       data-ms-deshacer=""
@@ -1904,7 +1916,7 @@ export function MiServicioTelefono({
       duracion={aviso?.fijo ? 0 : 5000}
       posicion={avisoAbajo ? "abajo" : "pantalla"}
       accion={
-        aviso?.deshacer
+        aviso?.deshacer && !seDeshace
           ? {
               etiqueta: "Deshacer",
               alElegir: () => {
@@ -1973,7 +1985,7 @@ export function MiServicioTelefono({
                     icono="deshacer"
                     etiqueta="Deshacer el último cambio"
                     onClick={() => void deshacerUltimo()}
-                    disabled={!pila.length || ocupado || guardando}
+                    disabled={!pila.length || ocupado || guardando || seDeshace}
                     data-ms-deshacer=""
                   />
                 ) : null}
