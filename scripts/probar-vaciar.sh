@@ -67,7 +67,7 @@ CONSERVADAS+=" public.colegiada_asistencias"
 # 0990 · Quirófano: el directorio de la colegiada (sin pacientes).
 CONSERVADAS+=" public.colegiada_personas"
 # 1265 · Material: catálogo de claves.
-CONSERVADAS+=" public.claves_material_nacional public.claves_material public.claves_equivalentes"
+CONSERVADAS+=" public.claves_material_nacional public.claves_material public.claves_equivalentes public.claves_material_propias"
 # 1271 · Material: sistemas de osteosíntesis y juegos completos.
 CONSERVADAS+=" public.juegos_material public.juego_claves public.sistemas_material public.sistema_renglones"
 # 1268 · Material: proveedores y contratos.

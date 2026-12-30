@@ -602,6 +602,14 @@ export type Database = {
 "casillas_visto":
 { Args: { "p_casillas": (string)[] }; Returns: Json
                            },
+"catalogo_material":
+{ Args: { "p_servicio": string }; Returns: Database["public"]['Tables']["claves_material_nacional"]['Row'][]
+                          SetofOptions: {
+        from: "*"
+        to: "claves_material_nacional"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "categorias_claves_material":
 { Args: Record<PropertyKey, never>; Returns: {
               "categoria": string,"claves": number,"orden": number
@@ -831,6 +839,9 @@ export type Database = {
 "clave_de_contrato_repetida":
 { Args: { "k": Omit<Database["public"]['Tables']["contrato_claves"]['Row'], Database["public"]['Tables']["contrato_claves"]['ComputedFields']>,"p_dejo": Json,"p_en_contrato": boolean,"p_hoy": string,"p_version": number,"p_visto": Json }; Returns: undefined
                            },
+"clave_de_material":
+{ Args: { "t": string }; Returns: string
+                           },
 "clave_material":
 { Args: { "p_clave": string }; Returns: {
               "categoria": string,"clave": string,"descripcion": string,"descripcion_completa": string,"distintas": (string)[],"edicion": string,"equivalentes": Json,"excluida_en": string,"nombre_corto": string,"nombre_corto_fabrica": string,"nombre_propio": boolean,"nota_nombre": string,"oculta": boolean,"otros_nombres": (string)[],"otros_nombres_fabrica": (string)[],"otros_propios": boolean,"pagina": number,"por_revisar": boolean,"region": string,"seccion": string,"subgrupo": string,"tipo": string,"tornilleria": string,"unidad_medida": string,"version": number
@@ -839,8 +850,16 @@ export type Database = {
 "clave_material_canonica":
 { Args: { "t": string }; Returns: string
                            },
+"clave_material_comparable":
+{ Args: { "t": string }; Returns: string
+                           },
 "clave_material_reemplazo":
 { Args: { "p_antes": Omit<Database["public"]['Tables']["claves_material"]['Row'], Database["public"]['Tables']["claves_material"]['ComputedFields']>,"p_clave": string,"p_servicio": string,"p_version": number }; Returns: Json
+                           },
+"clave_propia_material":
+{ Args: { "p_clave": string }; Returns: {
+              "agregada_en": string,"agregada_por": string
+            }[]
                            },
 "claves_contratadas_material":
 { Args: { "p_fecha"?: string }; Returns: {
@@ -850,6 +869,11 @@ export type Database = {
 "claves_de_juego":
 { Args: { "p_juego": string,"p_servicio": string }; Returns: {
               "clave": string
+            }[]
+                           },
+"claves_parecidas_material":
+{ Args: { "p_clave": string,"p_descripcion": string }; Returns: {
+              "clave": string,"motivo": string,"nombre": string,"oculta": boolean,"propia": boolean
             }[]
                            },
 "claves_pedidas_material":
@@ -1945,6 +1969,9 @@ export type Database = {
 "fn_acusar_entrega":
 { Args: { "p_entrega": string }; Returns: Json
                            },
+"fn_agregar_clave_propia":
+{ Args: { "p_clave": string,"p_descripcion": string,"p_guardado"?: string,"p_vistas"?: (string)[] }; Returns: Json
+                           },
 "fn_agregar_contrato_material":
 { Args: { "p_clave"?: string,"p_contrato": Json,"p_empresa": string,"p_grupos": Json,"p_proveedor": Json }; Returns: {
               "contrato_id": string,"empresa_id": string
@@ -2408,6 +2435,9 @@ export type Database = {
                            },
 "fn_deshacer_cambio_servicio":
 { Args: { "p_cambio": string }; Returns: Json
+                           },
+"fn_deshacer_clave_propia":
+{ Args: { "p_clave": string }; Returns: undefined
                            },
 "fn_deshacer_con_fotos":
 { Args: { "p_clave"?: string,"p_pendiente": string }; Returns: Json
@@ -5176,6 +5206,11 @@ export type Database = {
                            },
 "parametro_de":
 { Args: { "b": Json,"clave": string,"defecto": number }; Returns: number
+                           },
+"parecidas_a_clave_material":
+{ Args: { "p_clave": string,"p_descripcion": string,"p_servicio": string }; Returns: {
+              "clave": string,"motivo": string,"nombre": string,"oculta": boolean,"propia": boolean
+            }[]
                            },
 "parecido_material":
 { Args: { "a": (string)[],"b": (string)[] }; Returns: number
@@ -8314,12 +8349,6 @@ isOneToOne: false
       referencedRelation: "personal"
       referencedColumns: ["id","servicio_id"]
     },{
-      foreignKeyName: "claves_material_clave_fkey"
-      columns: ["clave"]
-isOneToOne: false
-      referencedRelation: "claves_material_nacional"
-      referencedColumns: ["clave"]
-    },{
       foreignKeyName: "claves_material_creado_por_servicio_id_fkey"
       columns: ["creado_por","servicio_id"]
 isOneToOne: false
@@ -8358,6 +8387,50 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"claves_material_propias": {
+                  Row: {
+                    "actualizado_en": string,"clave": string,"comparable": string | null,"creado_en": string,"creado_por": string,"descripcion": string,"id": string,"retirada_en": string | null,"retirada_por": string | null,"servicio_id": string,"texto_nombre": string | null,"texto_otros": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"clave": string,"comparable"?: never,"creado_en"?: string,"creado_por": string,"descripcion": string,"id"?: string,"retirada_en"?: string | null,"retirada_por"?: string | null,"servicio_id": string,"texto_nombre"?: never,"texto_otros"?: never,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"clave"?: string,"comparable"?: never,"creado_en"?: string,"creado_por"?: string,"descripcion"?: string,"id"?: string,"retirada_en"?: string | null,"retirada_por"?: string | null,"servicio_id"?: string,"texto_nombre"?: never,"texto_otros"?: never,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "claves_material_propias_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "claves_material_propias_retirada_por_servicio_id_fkey"
+      columns: ["retirada_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "claves_material_propias_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "claves_material_propias_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "claves_material_propias_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"cola_orden": {
                   Row: {
@@ -10718,12 +10791,6 @@ isOneToOne: false
       referencedRelation: "personal"
       referencedColumns: ["id","servicio_id"]
     },{
-      foreignKeyName: "juego_claves_clave_fkey"
-      columns: ["clave"]
-isOneToOne: false
-      referencedRelation: "claves_material_nacional"
-      referencedColumns: ["clave"]
-    },{
       foreignKeyName: "juego_claves_creado_por_servicio_id_fkey"
       columns: ["creado_por","servicio_id"]
 isOneToOne: false
@@ -11242,12 +11309,6 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "material_usado_renglones_clave_fkey"
-      columns: ["clave"]
-isOneToOne: false
-      referencedRelation: "claves_material_nacional"
-      referencedColumns: ["clave"]
-    },{
       foreignKeyName: "material_usado_renglones_creado_por_servicio_id_fkey"
       columns: ["creado_por","servicio_id"]
 isOneToOne: false
@@ -14134,12 +14195,6 @@ isOneToOne: false
       referencedRelation: "personal"
       referencedColumns: ["id","servicio_id"]
     },{
-      foreignKeyName: "sistema_renglones_clave_fkey"
-      columns: ["clave"]
-isOneToOne: false
-      referencedRelation: "claves_material_nacional"
-      referencedColumns: ["clave"]
-    },{
       foreignKeyName: "sistema_renglones_creado_por_servicio_id_fkey"
       columns: ["creado_por","servicio_id"]
 isOneToOne: false
@@ -14278,12 +14333,6 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "solicitud_material_claves_clave_fkey"
-      columns: ["clave"]
-isOneToOne: false
-      referencedRelation: "claves_material_nacional"
-      referencedColumns: ["clave"]
-    },{
       foreignKeyName: "solicitud_material_claves_contrato_id_servicio_id_fkey"
       columns: ["contrato_id","servicio_id"]
 isOneToOne: false
@@ -14470,12 +14519,6 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "solicitud_material_renglones_clave_fkey"
-      columns: ["clave"]
-isOneToOne: false
-      referencedRelation: "claves_material_nacional"
-      referencedColumns: ["clave"]
-    },{
       foreignKeyName: "solicitud_material_renglones_juego_id_servicio_id_fkey"
       columns: ["juego_id","servicio_id"]
 isOneToOne: false

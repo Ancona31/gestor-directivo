@@ -1435,6 +1435,16 @@ begin
     ('app.clave_material(text)', '{authenticated}'),
     ('app.fn_editar_clave_material(text, text, text[], boolean, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_marcar_equivalencia(text, text, text, jsonb, uuid)', '{authenticated}'),
+    -- 1485 · Material: claves propias del servicio (el catálogo de cada servicio, interno; avisar de parecidas, agregar, deshacer y
+    -- su ficha, solo de la jefatura).
+    ('app.clave_de_material(text)', '{}'),
+    ('app.clave_material_comparable(text)', '{authenticated,service_role}'),
+    ('app.catalogo_material(uuid)', '{}'),
+    ('app.parecidas_a_clave_material(uuid, text, text)', '{}'),
+    ('app.claves_parecidas_material(text, text)', '{authenticated}'),
+    ('app.fn_agregar_clave_propia(text, text, text[], uuid)', '{authenticated}'),
+    ('app.fn_deshacer_clave_propia(text)', '{authenticated}'),
+    ('app.clave_propia_material(text)', '{authenticated}'),
     -- 1271–1273 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
     -- prefijos CIE-9 en columnas generadas y CHECK; siembra interna por servicio; lecturas para
     -- jefe, personal y quirófano; escrituras solo de la jefatura).

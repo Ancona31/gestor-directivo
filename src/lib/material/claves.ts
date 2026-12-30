@@ -14,8 +14,11 @@ export const OTRO_NOMBRE_MIN = 2;
 export const OTRO_NOMBRE_MAX = 60;
 export const OTROS_NOMBRES_MAX = 20;
 
-/** Las 14 categorías de la pantalla, en el orden de la maqueta (las mismas de la base). */
+/** Lo que agregó la jefatura de este servicio (1485); las demás son del catálogo nacional. */
+export const CATEGORIA_PROPIA = "Propias del servicio";
+/** Las categorías de la pantalla, en el orden de la maqueta (las mismas de la base). */
 export const CATEGORIAS_MATERIAL = [
+  CATEGORIA_PROPIA,
   "Placas",
   "Tornillos y rondanas",
   "Clavos intramedulares",
@@ -69,6 +72,22 @@ export function formatearClave(texto: unknown): string | null {
 }
 
 export const CLAVE_MATERIAL = /^\d{3}\.\d{3}\.\d{4}$/;
+
+export const CLAVE_PROPIA_MAX = 20;
+export const DESCRIPCION_PROPIA_MIN = 4;
+export const DESCRIPCION_PROPIA_MAX = 200;
+
+/**
+ * Cualquier clave del catálogo del servicio, nacional o propia, como la guarda la base (app.clave_de_material): diez dígitos,
+ * con sus puntos; otra, en mayúsculas y sin espacios de más. null si no puede ser una clave.
+ */
+export function claveDeMaterial(texto: unknown): string | null {
+  if (typeof texto !== "string") return null;
+  const nacional = /[^0-9.\s-]/.test(texto) ? null : formatearClave(texto);
+  if (nacional) return nacional;
+  const t = limpiarTexto(texto).toUpperCase();
+  return /^[A-Z0-9][A-Z0-9 ./-]{0,18}[A-Z0-9]$/.test(t) ? t : null;
+}
 
 /** Nombre corto listo para guardar, o el error en llano. Vacío = volver al de fábrica. */
 export function validarNombreCorto(
