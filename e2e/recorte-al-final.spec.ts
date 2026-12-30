@@ -599,3 +599,125 @@ for (const [aparato, viewport, dedo] of [
     await page.context().close();
   });
 }
+
+// iPad, por cama: cerrar «N hechos» estando hasta abajo acorta la lista. Es de quien mira: espera 0.3 s, y la lista de
+// camas, que no se movió, nada. Si en ese instante se va uno que completó otra persona, 0.6 s.
+for (const [que, en, ms, cuenta] of [
+  ["cerrar «N hechos»", "panel", 400, true],
+  ["cerrar «N hechos»", "panel", 700, true],
+  ["cerrar «N hechos»", "camas", 100, true],
+  ["cerrar «N hechos»", "camas", 400, true],
+  ["cerrarlo justo cuando otra persona quita uno", "panel", 100, false],
+  ["cerrarlo justo cuando otra persona quita uno", "panel", 400, false],
+  ["cerrarlo justo cuando otra persona quita uno", "panel", 540, false],
+  ["cerrarlo justo cuando otra persona quita uno", "panel", 1_000, true],
+] as const)
+  test(`Pendientes por cama en iPad, al final: ${que}; a los ${ms} ms el toque en ${en === "camas" ? "otra cama" : "la lista"} ${cuenta ? "sí cuenta" : "no completa a otro"}`, async ({
+    browser,
+  }) => {
+    const ajeno = que !== "cerrar «N hechos»";
+    const e = await escenario("otro", "Avisar 30", "ABCD");
+    const ids = [e.pacientes[0].pendiente];
+    for (let i = 1; i < 16; i++)
+      ids.push(((await e.agregar(0, "otro", `Avisar 3${i + 10}`)) as { id: string }).id);
+    const completar = (id: string) => {
+      e.pacientes[0].pendiente = id;
+      return e.resolver(0);
+    };
+    const abiertos = () =>
+      ids.filter(
+        (id) => psql(`select estado from public.pendientes where id = '${id}'`) === "abierto",
+      );
+    for (const id of ids.slice(10)) await completar(id);
+    const page = await comoResidente(browser, e, { width: 820, height: 560 });
+    await page.goto("/pendientes");
+    await sinAvisoTardio(page);
+    const todos = page.locator('[data-filtro="todos"]');
+    await esperarHidratacion(todos);
+    await todos.click();
+    await page.locator('[data-elegir-grupo][aria-label*="Paciente Prueba A"]').click();
+    await page.locator("[data-panel-detalle] [data-plegados]").click();
+    await expect(page.locator("[data-panel-detalle] [data-cerrados] [data-vigente]")).toHaveCount(
+      6,
+    );
+    await page.waitForTimeout(2_500); // el canal ya escucha
+    await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
+    await page.waitForTimeout(1_000);
+    const { cerrar, primero } = await page.evaluate((ajeno) => {
+      const s: Sonda = ((window as unknown as { sonda: Sonda }).sonda = { cambio: 0 });
+      const b = document.querySelector<HTMLElement>("[data-panel-detalle] [data-plegados]")!;
+      const suyo = document.querySelector<HTMLElement>(
+        "[data-panel-detalle] ul:not([data-cerrados]) [data-vigente]",
+      )!;
+      const antes = window.scrollY;
+      const mirar = () => {
+        if (window.scrollY < antes - 8) s.cambio = performance.now();
+        else requestAnimationFrame(mirar);
+      };
+      mirar();
+      // El gesto, en el mismo instante en que se va lo ajeno.
+      if (ajeno) {
+        const o = new MutationObserver(() => {
+          if (suyo.isConnected) return;
+          o.disconnect();
+          b.click();
+        });
+        o.observe(document.body, { subtree: true, childList: true });
+      }
+      window.addEventListener(
+        "click",
+        (c) => {
+          if (c.isTrusted && s.cambio)
+            s.toco ??= {
+              ms: Math.round(performance.now() - s.cambio),
+              en:
+                (c.target as Element).closest<HTMLElement>("[data-vigente]")?.dataset.vigente ??
+                (c.target as Element).closest("[data-elegir-grupo]")?.getAttribute("aria-label") ??
+                null,
+            };
+        },
+        true,
+      );
+      const r = b.getBoundingClientRect();
+      return {
+        cerrar: [r.x + r.width / 2, r.y + r.height / 2] as const,
+        primero: suyo.dataset.vigente!,
+      };
+    }, ajeno);
+    if (ajeno) await completar(primero);
+    else await page.touchscreen.tap(...cerrar);
+    const habia = abiertos();
+    await page.waitForFunction(() => (window as unknown as { sonda: Sonda }).sonda.cambio, null, {
+      polling: "raf",
+      ...EN_VIVO,
+    });
+    const punto = await page.evaluate(
+      (sel) => {
+        const vistos = [...document.querySelectorAll(sel)].flatMap((c) => {
+          const r = c.getBoundingClientRect();
+          const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+          return r.width && y > 0 && y < innerHeight && c.contains(document.elementFromPoint(x, y))
+            ? [[x, y] as const]
+            : [];
+        });
+        return vistos[0] ?? null;
+      },
+      en === "camas"
+        ? "[data-elegir-grupo]:not([aria-current=true])"
+        : "[data-panel-detalle] [data-vigente] [data-circulo]",
+    );
+    expect(punto).not.toBeNull();
+    const toco = await tocarTras(page, punto!, ms, true);
+    expect(toco.en).not.toBeNull();
+    if (!cuenta) expect(toco.ms).toBeLessThan(600);
+    await page.waitForTimeout(2_000);
+    if (en === "camas")
+      await expect(page.locator("[data-elegir-grupo][aria-current=true]")).toHaveAttribute(
+        "aria-label",
+        toco.en!,
+      );
+    expect(abiertos()).toEqual(
+      en === "panel" && cuenta ? habia.filter((id) => id !== toco.en) : habia,
+    );
+    await page.context().close();
+  });

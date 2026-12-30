@@ -60,3 +60,36 @@ export function loDeslizado<E extends Desliza>() {
       }),
   };
 }
+
+/** Un gesto puede acortar la lista un momento después: el navegador la regresa en otro cuadro, o al acabar de plegarse. */
+const DEL_GESTO_MS = 600;
+
+/**
+ * ¿Lo que se movió es del gesto de quien mira (plegar, filtrar)? Si con el gesto llegó algo de otra persona, no: ante la
+ * duda es ajeno.
+ */
+export function esDelGesto({
+  ahora,
+  gesto,
+  ajeno,
+  enElGesto,
+  soloRecorte,
+}: {
+  ahora: number;
+  /** Cuándo empezó el último gesto. */
+  gesto: number;
+  /** Cuándo llegaron datos, o cambió la página, sin un gesto. */
+  ajeno: number;
+  /** Todavía es el instante del gesto. */
+  enElGesto: boolean;
+  /** Nada cambió de lugar en la página: solo se acortó. */
+  soloRecorte: boolean;
+}): boolean {
+  if (enElGesto) return ajeno < gesto;
+  return soloRecorte && ahora - gesto < DEL_GESTO_MS && ajeno < gesto - DEL_GESTO_MS;
+}
+
+type Contiene = Pick<Node, "contains" | "isConnected">;
+/** Si deslizar `s` mueve a `n` a la vista. A lo que está en algo pegado a la pantalla solo lo mueve deslizar eso mismo. */
+export const loDesliza = (s: Contiene, n: Contiene, pegado: Contiene | null): boolean =>
+  (s.contains(n as Node) || !n.isConnected) && (!pegado || pegado.contains(s as Node));
