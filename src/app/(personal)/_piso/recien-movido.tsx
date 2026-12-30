@@ -264,12 +264,20 @@ export function useRecienMovidos(
       const deOtro = vigentes.some(({ movidos, habia, con }) => {
         const movido = movidos.has(suyo);
         const era = habia.get(suyo)?.caja;
-        // En su tarjeta abierta hay varios botones: del que se movió, solo cuenta el que ya estaba en ese punto.
+        // Del que se movió no cuenta otro de sus botones: donde estaba «Sigue igual» no se abre su ficha. En su tarjeta
+        // abierta, que tiene varios, solo cuenta el que ya estaba en ese punto.
         const otroBoton = () => {
-          if (con === "gesto" || con === "confirma" || !b?.closest("[data-panel-pendiente]"))
-            return false;
-          const [[x, y, ancho, alto], es] = [cajaDe(b), cajaDe(suyo)];
-          return !era || !dentro([x + era[0] - es[0], y + era[1] - es[1], ancho, alto], punto);
+          if (con === "gesto" || con === "confirma" || !b) return false;
+          const es = cajaDe(suyo);
+          const estabaAhi = (uno: HTMLElement) => {
+            const [x, y, ancho, alto] = cajaDe(uno);
+            return !!era && dentro([x + era[0] - es[0], y + era[1] - es[1], ancho, alto], punto);
+          };
+          if (b.closest("[data-panel-pendiente]")) return !estabaAhi(b);
+          return (
+            !estabaAhi(b) &&
+            [...suyo.querySelectorAll<HTMLElement>(BOTON)].some((o) => o !== b && estabaAhi(o))
+          );
         };
         // El foco va con su renglón: solo con datos nuevos pudo pasar a otro.
         if (sinPunto(e)) return movido && con === "datos";

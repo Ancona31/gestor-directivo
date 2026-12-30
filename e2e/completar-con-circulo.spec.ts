@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { esperarHidratacion, seAlcanzaALeer } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -257,7 +257,8 @@ test("la tarjeta se abre ahí mismo: sus fotos y Completar · Foto; una a la vez
   // Asignar es del jefe y del médico de base (0401).
   await expect(panel.locator("[data-asignar]")).toHaveCount(0);
 
-  // «Foto» guarda sin completar, y también se deshace.
+  // «Foto» guarda sin completar, y también se deshace. Ahí estaba «Avisar al familiar».
+  await seAlcanzaALeer(page);
   await tomar(page, () => panel.locator("[data-foto]").click());
   await expect(page.getByRole("status").filter({ hasText: "Foto guardada" })).toBeVisible({
     timeout: 30_000,
@@ -288,6 +289,8 @@ test("la tarjeta se abre ahí mismo: sus fotos y Completar · Foto; una a la vez
   await abrir(renglon(page, "Avisar al familiar"));
   await expect(page.locator("[data-panel-pendiente]")).toHaveCount(1);
   await expect(panel).toHaveCount(0);
+  // Al plegarse la primera, subió a donde estaba ella.
+  await seAlcanzaALeer(page);
   await abrir(renglon(page, "Avisar al familiar"));
   await expect(page.locator("[data-panel-pendiente]")).toHaveCount(0);
   await page.context().close();
@@ -655,7 +658,10 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   expect(await alturas()).toBe(antes);
   // La lista se asienta; en «4 hechos», cada uno el suyo.
   await expect(filas).toHaveCount(1);
+  // La lista se acaba de asentar (0.6 s): en ese punto estaba otro de los hechos.
+  await page.waitForTimeout(350);
   await page.locator("[data-plegados]").click();
+  await seAlcanzaALeer(page);
   const suyos = page.locator("[data-cerrados] [data-deshacer-hecho]");
   await expect(suyos).toHaveCount(4);
   await captura(page, "6-varios-hechos");

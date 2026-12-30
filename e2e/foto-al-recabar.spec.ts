@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
 import { perderLaSiguienteRespuesta } from "./apoyo/red";
-import { esperarHidratacion, recibeToques } from "./apoyo/reposo";
+import { esperarHidratacion, recibeToques, seAlcanzaALeer } from "./apoyo/reposo";
 import {
   clienteAnonimo,
   crearEnlacePersona,
@@ -251,6 +251,7 @@ for (const t of ["tel", "pc"] as Tam[])
 
     await test.step("Pendientes, desde la tarjeta: «Completar»", async () => {
       await enLista(page, s.ids.ecg).locator("[data-abrir-pendiente]").first().click();
+      await seAlcanzaALeer(page); // ahí estaba el pendiente de abajo
       await page.locator('[data-panel-pendiente] [data-paso="completar"]:visible').click();
       await esSuHoja(page, "ecg");
     });
