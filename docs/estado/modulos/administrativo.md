@@ -4,6 +4,16 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 ## Relevo, 30-dic, 16:05 UTC (lo más nuevo; manda sobre lo de abajo)
 
+**Después, 18:15 UTC. Vale esto sobre lo que sigue:**
+- **151: terminado del todo.** Unido (447) y las pruebas completas sobre el commit final pasaron: base 457 de 457, 5569 unitarias y vaciar.
+- **153, botón de apagado: ESCRITO, en pruebas.** `$SP/wt-apagar`, rama `adm-apagar-atencion`, commit local `8dfad1a9d`, sin subir ni PR. Migración `1526_atencion_apagar.sql` y su prueba con tres servicios de dos hospitales.
+  - Base: `privado.atencion_pagina` (historia por servicio; sin renglón, encendida), `app.atencion_apagada`; la revisan `atencion_canal`, `atencion_entrar`, `atencion_documento`, `atencion_canal_de_la_tele`, `fn_direccion_para_el_paciente` y `atencion_persona_de` (de ahí parten las doce funciones del paciente). El jefe: `fn_pagina_de_pacientes(encendida, visto, clave)` y `fn_hoja_del_paciente`; `atencion_del_dia` trae `pagina`; la huella en vivo la cuenta.
+  - App: `PaginaDePacientes.tsx` (la tarjeta de arriba), `DireccionFija` con `renovar` y `apagada`, ruta nueva `api/atencion/solicitud/[token]` con la sesión del jefe, `usePaciente` (si se apaga a medio escribir, el aviso sale ahí y no se pierde), `HojaPorDireccion`. Especificación §5.1. Navegador: prueba «Apagada» en `e2e/atencion-paciente.spec.ts`.
+  - Los renglones 09, 14 y 24 de `separacion_por_grupo.sql` cambiaron: decirlo en el PR (nombre de quien la apagó y médico de la hoja, por hospital; la hoja se separó en su función).
+  - PM (18:08): la tele sin QR se queda con «Pida su turno en jefatura». A Quirófano se le avisó del comprobante impreso (no se toca su archivo); falta su respuesta.
+  - Hecho: SQL 1526, 999, 1487, 590, 690, 701, 1309, 1432, 1439, 1440, 1451, 1456, 1457, 1458, 1483 y 1523; unitarias de lo que toca, tipos y eslint. `bash $SP/bapag.sh <números>` recrea la base `bapag` y las corre.
+  - Falta: `nav.sh` con `atencion-paciente`, `atencion-turnos` y `quirofano-comprobante`; `supa.sh`; unitarias completas, vaciar y `bd:todo`; mirar las pantallas (claro, oscuro, teléfono); subir, PR a `develop`; Acceso revisa (navegador y MCP), Base ensaya; sha en verde al PM. Qué frena y qué no ante una saturación, solo por mensaje al PM. Nada nuevo después de esto.
+
 **Después, 17:40 UTC. Vale esto sobre lo que sigue:**
 - **146: unido** (443, `233ae746f`).
 - **151: Ángel aprobó las frases («Quedan así», 17:11 UTC). No cambiar ningún texto;** si una revisión lo pide, decírselo antes al PM. **Unido por el PM (447, `4ea280832`), sobre `1f3aadf79`;** las cuatro revisiones y el ensayo pasaron, con MCP. CI en verde y sha mandado al PM (17:50 UTC); unir lo hace él. Página en el mismo enlace, 30 frases en una sola vista: https://claude.ai/artifact/4kgmyXx9Qkvn6gkLBgJpG9 . `wt-prog`, rama `adm-piso-ya-programada`, `1f3aadf79`, con `develop` hasta el 443, sin PR, migración 1523.
