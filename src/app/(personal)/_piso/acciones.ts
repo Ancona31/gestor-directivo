@@ -505,11 +505,13 @@ export async function diferirAltaAccion(
   );
 }
 
-/** «Deshacer» de «Diferir alta»: regresa al estado de alta de antes. */
-export async function deshacerDiferirAltaAccion(diferidaId: string): Promise<Resultado> {
+/** «Deshacer» de «Diferir alta»: regresa al estado de alta de antes. `graveDeOtro`: el grave que alguien cambió después. */
+export async function deshacerDiferirAltaAccion(
+  diferidaId: string,
+): Promise<Resultado<{ graveDeOtro: boolean | null }>> {
   if (!UUID_ALTA.test(diferidaId)) return { ok: false, error: "No válido." };
   return conCaptura(async (c) => {
-    await deshacerDiferirAlta(c, diferidaId);
-    return undefined;
+    const { graveDeOtro } = await deshacerDiferirAlta(c, diferidaId);
+    return { graveDeOtro };
   });
 }
