@@ -153,9 +153,9 @@ create function pg_temp.reimprime(nombre text, de text) returns text language sq
   returning concat((right(firma ->> 'persona', 4))::int, ' ', firma ->> 'por') $$;
 create function pg_temp.tratante_falta(si boolean) returns void language plpgsql security definer set search_path = pg_catalog, public as $$
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  set local session_replication_role = replica;
   if si then perform pg_temp.falta('a', 4, 0, 0, 9); else delete from public.ausentismos where servicio_id = pg_temp.id_de('a'); end if;
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
 end $$;
 
 grant execute on all functions in schema pg_temp to public;
