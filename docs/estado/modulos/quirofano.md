@@ -906,3 +906,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   2. **PR 449, «atrás» en Mi servicio (`qx-atras-semana`, a2fb79729):** abierto y suscrito, propio por decisión del Project Manager. Revisa **Material**, con MCP. Falta su dictamen, el CI y avisar con el sha en verde. Lo une el Project Manager con el sí de Ángel.
   3. La prueba «prioritaria» va igual en los dos; no choca. La de la 1515 ya estaba en `develop`.
   4. **154:** contestado; espera la decisión de Ángel y número de migración. **151:** entregado.
+- **30-dic, 18:30 UTC:** **448:** Rendimiento lo pasa, MCP sí; solo falta avisar al Project Manager en cuanto su CI quede en verde (él lo une). **154:** el Project Manager le lleva las decisiones a Ángel; **migración apartada: 1525**. No construir hasta su sí.
