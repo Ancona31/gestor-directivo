@@ -3158,7 +3158,7 @@ export type Database = {
 { Args: { "p_ranura": string,"p_ruta": string }; Returns: Json
                            },
 "fn_registrar_solicitud":
-{ Args: { "p_categoria": string,"p_codigo": string,"p_equipo": string,"p_grado": string,"p_id": string,"p_nombre": string,"p_prehash": string,"p_rotante": boolean,"p_servicio_hospital"?: string }; Returns: string
+{ Args: { "p_categoria": string,"p_codigo": string,"p_equipo": string,"p_grado": string,"p_id": string,"p_matricula"?: string,"p_nombre": string,"p_prehash": string,"p_rotante": boolean,"p_servicio_hospital"?: string }; Returns: string
                            },
 "fn_regresa_ortopedia":
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_estancia": string,"p_misma"?: boolean,"p_nota"?: string }; Returns: Json
@@ -6375,7 +6375,7 @@ export type Database = {
                            },
 "solicitudes_de_mi_servicio":
 { Args: Record<PropertyKey, never>; Returns: {
-              "categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean,"servicio_hospital": string
+              "categoria": string,"creada_en": string,"estado": string,"grado": string,"id": string,"matricula": string,"matricula_de": string,"nombre": string,"parecido_desde": string,"parecido_es_solicitud": boolean,"parecido_nombre": string,"parecido_tipo": string,"resuelta_en": string,"rotante": boolean,"servicio_hospital": string
             }[]
                            },
 "solicitudes_de_pendientes":

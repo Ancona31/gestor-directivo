@@ -19,7 +19,7 @@ insert into auth.users (id, is_anonymous) values (pg_temp.k('c-luz'), false), (p
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   (pg_temp.k('luz'), pg_temp.k('ua'), pg_temp.k('sa'), 'jefe', 'Luz Ficticia', pg_temp.k('c-luz')),
   (pg_temp.k('dora'), pg_temp.k('ua'), pg_temp.k('sa'), 'medico_base', 'Dora Ficticia', pg_temp.k('c-dora'));
-insert into public.medicos_base (personal_id, unidad_id, servicio_id) values (pg_temp.k('dora'), pg_temp.k('ua'), pg_temp.k('sa'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values (pg_temp.k('dora'), pg_temp.k('ua'), pg_temp.k('sa'), '13370900');
 insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
   values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('dora'), current_date - 20, current_date - 10);
 select pg_temp.telefono_de_residente();

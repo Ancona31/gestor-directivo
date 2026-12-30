@@ -177,18 +177,18 @@ begin
   end loop;
   assert n = 3;
   assert (select array_agg(nombre order by orden) from app.fn_agregar_personas(
-            array['Darío Cuatro', 'Lía Base'], array[pg_temp.h('CCCCCCCC'), pg_temp.h('DDDDDDDD')], 'medico_base', null))
-       = array['Darío Cuatro', 'Lía Base'];
+            array['Darío Cuatro'], array[pg_temp.h('CCCCCCCC')], 'medico_base', null)) = array['Darío Cuatro'];
+  assert pg_temp.error_de(format('select * from app.fn_agregar_personas(array[%L], array[%L::bytea], %L, null)',
+    'Lía Base', pg_temp.h('DDDDDDDD'), 'medico_base')) = '23502', 'un médico nuevo, solo con su matrícula (1481)';
 end $$;
 reset role;
 do $$
 declare
   pedro uuid := pg_temp.persona('Pedro Nuevo', pg_temp.u('b1'));
-  lia uuid := pg_temp.persona('Lía Base', pg_temp.u('b1'));
 begin
   assert (select rotante and fin_rotacion = app.hoy_del_servicio(pg_temp.u('b1')) + 60 and grado is null
             from public.residentes where personal_id = pedro), 'residente con lo mínimo y su fin';
-  assert (select matricula is null from public.medicos_base where personal_id = lia), 'matrícula pendiente';
+  assert pg_temp.persona('Lía Base', pg_temp.u('b1')) is null, 'sin matrícula no quedó';
   assert pg_temp.vigentes(pg_temp.u('c1')) = 0, 'a quien ya estaba no se le da código';
   assert pg_temp.vigentes(pg_temp.u('c4')) = 0;
   assert pg_temp.eventos(pg_temp.u('b1'), 'codigo_alta_creado', pedro) = 1;

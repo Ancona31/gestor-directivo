@@ -10,7 +10,7 @@
 import { haceCuanto } from "@/lib/dominio/censo/antiguedad";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { sumarDias } from "@/lib/dominio/guardias";
-import { fechaCorta, GRADOS, type Grado } from "@/lib/dominio/plantilla";
+import { fechaCorta, GRADOS, matriculaValida, type Grado } from "@/lib/dominio/plantilla";
 import { quienYCuando, type Choque } from "@/lib/dominio/guardado";
 import { RUTA_SOLICITUDES } from "@/lib/navegacion/configuracion";
 
@@ -75,6 +75,8 @@ export interface DatosSolicitud {
   rotante: boolean;
   /** Solo la colegiada: su servicio del hospital (de la lista cerrada). */
   servicioHospital?: string | null;
+  /** Solo el médico de base, y obligatoria (1481). */
+  matricula?: string;
 }
 
 /** El nombre como se guarda: sin espacios de más. */
@@ -97,6 +99,8 @@ export function problemaSolicitud(d: DatosSolicitud): string | null {
   if (nombre.length > 200) return "El nombre es demasiado largo.";
   if (!d.categoria) return "Elige tu categoría.";
   if (d.categoria === "residente" && !d.grado) return "Elige tu grado.";
+  if (d.categoria === "medico_base" && !matriculaValida(d.matricula ?? ""))
+    return "Escribe tu matrícula: de 5 a 12 números.";
   if (esDeColegiada(d.categoria) && !d.servicioHospital) return "Elige tu servicio del hospital.";
   return null;
 }
@@ -159,8 +163,22 @@ export interface SolicitudBandeja {
     desde: string | null;
     esSolicitud: boolean;
   } | null;
+  /** La que escribió el médico de base al registrarse. */
+  matricula: string | null;
+  /** De quién es ya esa matrícula (el nombre va en `parecido`, menos el de otro servicio), o null. */
+  matriculaDe: "persona" | "baja" | "solicitud" | "otro_servicio" | null;
   /** Se resuelve sola: no entra en «Autorizar a todos». La base no dice por qué. */
   aparte: boolean;
+}
+
+/** Un médico de base sin matrícula, o con la de alguien que ya está: la base no lo deja entrar. */
+export function noSePuedeAutorizar(
+  s: Pick<SolicitudBandeja, "categoria" | "matricula" | "matriculaDe">,
+): boolean {
+  return (
+    s.categoria === "medico_base" &&
+    (!s.matricula || (s.matriculaDe !== null && s.matriculaDe !== "solicitud"))
+  );
 }
 
 /** El estado con que se veía cada solicitud al tocarla, por id. */
@@ -356,6 +374,9 @@ export interface FilaSolicitud {
   servicio_hospital?: string | null;
   /** Solo la bandeja de la colegiada (1478). */
   aparte?: boolean;
+  /** Solo la bandeja de la jefatura (1481). */
+  matricula?: string | null;
+  matricula_de?: string | null;
 }
 
 const ESTADOS = new Set<EstadoSolicitud>([
@@ -367,6 +388,7 @@ const ESTADOS = new Set<EstadoSolicitud>([
 ]);
 
 export function solicitudDeFila(f: FilaSolicitud): SolicitudBandeja {
+  const matricula = f.matricula ?? null;
   return {
     id: f.id,
     nombre: f.nombre,
@@ -387,11 +409,18 @@ export function solicitudDeFila(f: FilaSolicitud): SolicitudBandeja {
           esSolicitud: f.parecido_es_solicitud === true,
         }
       : null,
-    aparte: f.aparte === true || !!f.parecido_nombre,
+    matricula,
+    matriculaDe: (f.matricula_de ?? null) as SolicitudBandeja["matriculaDe"],
+    aparte:
+      f.aparte === true ||
+      !!f.parecido_nombre ||
+      !!f.matricula_de ||
+      (f.categoria === "medico_base" && !matricula),
   };
 }
 
-const DE_RESIDENTE: Record<string, string> = {
+const POR_PISTA: Record<string, string> = {
+  falta_matricula: "No trae su matrícula. No la autorices y pídele que mande otra con el enlace.",
   falta_grado: "Elige su grado antes de autorizar.",
   periodo: "Revisa el primer y el último día de su rotación.",
   guardia: "Esa guardia ya no está activa. Elige otra.",
@@ -407,9 +436,12 @@ export function mensajeAlAutorizar(
   error: { code?: string; message?: string; hint?: string | null },
   sinSesion: string,
 ): string {
-  if (codigoDeSqlstate(error.code) === "sin_permiso") return sinSesion;
+  const codigo = codigoDeSqlstate(error.code);
+  if (codigo === "sin_permiso") return sinSesion;
   const m = error.message ?? "";
-  const p = error.hint ? DE_RESIDENTE[error.hint] : undefined;
+  if (codigo === "repetido" && /matricula/.test(m))
+    return "No se autorizó: esa matrícula ya es de otra persona. Actualiza la página para ver de quién.";
+  const p = error.hint ? POR_PISTA[error.hint] : undefined;
   if (p) return p;
   if (error.code === "P0002" && /no tiene colegiada/.test(m))
     return "El hospital ya no tiene programación colegiada: no se puede autorizar a esta persona.";
