@@ -20,7 +20,7 @@ import {
   YaPasoSuDia,
 } from "./piezas";
 import { SinRed, useAlDia } from "./Revisar";
-import { SuPaciente, YaSeFue } from "./SuPaciente";
+import { SuPaciente, YaSeFue, yaSeFue } from "./SuPaciente";
 import type { Pedir } from "./usePaciente";
 
 const SIN_FECHA = "Todavía no tiene fecha";
@@ -86,7 +86,7 @@ export function Fecha({
         </Final>
       </>
     ) : null;
-  if (piso && !(cirugia && piso.aviso === "egreso"))
+  if (piso && !(cirugia && yaSeFue(piso)))
     return (
       <>
         {atras}
@@ -119,7 +119,7 @@ export function Fecha({
   const arriba = (
     <>
       {atras}
-      {piso?.aviso === "egreso" ? <YaSeFue egreso={piso.egreso} /> : null}
+      {piso ? <YaSeFue piso={piso} servicio={servicio} /> : null}
     </>
   );
   if (estado === "suspendida")

@@ -206,7 +206,7 @@ create function pg_temp.su_estado(h text) returns void language plpgsql as $$
 declare
   e uuid := (select v.estancia from visto v where v.h = su_estado.h); s uuid := pg_temp.k('s' || h); u uuid := pg_temp.k('u' || h);
   b uuid := pg_temp.k('p-base' || h); z uuid := pg_temp.k('p-otro' || h); c uuid := (select id from public.cirugias where servicio_id = pg_temp.k('s' || h));
-  hoy date := app.hoy_del_servicio(s); d date := app.hoy_del_servicio(s) + 3; i uuid; r jsonb;
+  hoy date := app.hoy_del_servicio(s); d date := app.hoy_del_servicio(s) + 3; i uuid; r jsonb; dias int;
   est constant text := 'update public.estancias set estado = %1$L, estado_manual = true, estado_motivo = %2$L,
     prealta_hasta = case when %1$L = ''prealta'' then now() + interval ''1 day'' end where id = %3$L';
 begin
@@ -342,10 +342,20 @@ begin
      and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
   -- Pasados los 30 días tampoco regresa la que tenía; la que le pidieron después, sí.
   perform pg_temp.pone(format('update public.cirugias set estancia_id = null, origen = ''externa'', solicitada_en = now() - interval ''50 days'' where id = %L', c));
+  perform pg_temp.pone(format('update public.programaciones_quirofano set programada_en = now() - interval ''45 days'' where cirugia_id = %L', c));
   foreach r in array array['{"t": "traslado", "g": false}', '{"t": "cambio_servicio", "g": false}', '{"t": "alta", "g": true}']::jsonb[] loop
     perform pg_temp.pone(format('update public.estancias set egreso_en = now() - interval ''31 days'', egreso_tipo = %L, grave = %L, grave_motivo = %L where id = %L', r ->> 't', r ->> 'g', case when r ->> 'g' = 'true' then 'Reservado' end, e));
     assert pg_temp.inicio(h) -> 'piso' = 'null' and pg_temp.inicio(h) -> 'cirugia' = 'null' and (pg_temp.inicio(h) -> 'conocido')::boolean, (pg_temp.inicio(h) -> 'cirugia')::text;
   end loop;
+  -- Pedida antes, y con fecha puesta después de irse: sí, los 30 días y luego.
+  perform pg_temp.pone(format('update public.programaciones_quirofano set programada_en = now() where cirugia_id = %L', c));
+  foreach r in array array['{"t": "traslado"}', '{"t": "cambio_servicio"}']::jsonb[] loop
+    foreach dias in array array[31, 2] loop
+      perform pg_temp.pone(format('update public.estancias set egreso_en = now() - make_interval(days => %s), egreso_tipo = %L, grave = false, grave_motivo = null where id = %L', dias, r ->> 't', e));
+      assert pg_temp.inicio(h) -> 'cirugia' ->> 'estado' = 'con_fecha' and pg_temp.inicio(h) -> 'cirugia' ->> 'fecha' = d::text, r || (pg_temp.inicio(h) -> 'piso')::text;
+    end loop;
+  end loop;
+  perform pg_temp.pone(format('update public.estancias set egreso_en = now() - interval ''31 days'', egreso_tipo = ''traslado'' where id = %L', e));
   perform pg_temp.pone(format('update public.cirugias set solicitada_en = now() where id = %L', c));
   assert pg_temp.inicio(h) -> 'cirugia' ->> 'estado' = 'con_fecha', (pg_temp.inicio(h) -> 'cirugia')::text;
   perform pg_temp.pone(format('update public.cirugias set estancia_id = %L, origen = ''piso'' where id = %L', e, c));
@@ -386,6 +396,49 @@ begin
   raise exception 'deshace' using errcode = 'GT999';
 exception when sqlstate 'GT999' then null;
 end $$;
+
+-- La defunción registrada por error: no cuenta si el mismo expediente ingresó después y sigue internado. En cada hospital, sin tocar al otro.
+create function pg_temp.mete(t regclass, x jsonb) returns void language plpgsql as $$
+begin
+  execute (select format('insert into %s (%s) select %2$s from jsonb_populate_record(null::%1$s, $1)', t, string_agg(quote_ident(attname), ', '))
+             from pg_attribute where attrelid = t and attnum > 0 and not attisdropped and attgenerated = '') using x;
+end $$;
+create function pg_temp.por_error(h text, vecina text) returns void language plpgsql as $$
+declare
+  e public.estancias; k public.pacientes; otra uuid := gen_random_uuid(); antes jsonb := pg_temp.inicio(vecina);
+begin
+  select y.* into e from public.estancias y join visto v on v.estancia = y.id where v.h = por_error.h;
+  select y.* into k from public.pacientes y where y.id = e.paciente_id;
+  set local session_replication_role = replica;
+  assert pg_temp.inicio(h) -> 'general' is null;
+  update public.estancias set ingreso_en = now() - interval '9 days', egreso_en = now() - interval '5 days', egreso_tipo = 'defuncion' where id = e.id;
+  assert pg_temp.inicio(h) -> 'general' = 'true' and pg_temp.inicio(h) -> 'piso' = 'null', 'sin estancia abierta';
+  -- Volvió a ingresar: se le dice cómo va.
+  e.id := otra; e.ingreso_en := now() - interval '1 day'; e.egreso_en := null; e.egreso_tipo := null; e.clave_idempotencia := gen_random_uuid();
+  perform pg_temp.mete('public.estancias', to_jsonb(e));
+  assert pg_temp.inicio(h) -> 'general' is null and pg_temp.inicio(h) -> 'piso' <> 'null', (pg_temp.inicio(h))::text;
+  -- Abierta pero de antes, ya cerrada o anulada: no.
+  update public.estancias set ingreso_en = now() - interval '6 days' where id = otra;
+  assert pg_temp.inicio(h) -> 'general' = 'true', 'no es posterior';
+  update public.estancias set ingreso_en = now() - interval '1 day', egreso_en = now(), egreso_tipo = 'alta' where id = otra;
+  assert pg_temp.inicio(h) -> 'general' = 'true', 'ya no está abierta';
+  update public.estancias set egreso_en = null, egreso_tipo = null where id = otra;
+  assert pg_temp.inicio(h) -> 'general' is null;
+  -- Quien falleció en quirófano, igual: solo cuenta la que es de después.
+  update public.cirugias set estado = 'realizada', destino_tras_cirugia = 'defuncion', defuncion_en = now() where paciente_id = k.id;
+  assert pg_temp.inicio(h) -> 'general' = 'true', 'falleció en esta';
+  update public.cirugias set estado = 'programada', destino_tras_cirugia = null, defuncion_en = null where paciente_id = k.id;
+  -- Otro expediente fallecido que también coincide: sigue callando.
+  k.id := gen_random_uuid(); k.agregado := '2F1990OR';
+  perform pg_temp.mete('public.pacientes', to_jsonb(k));
+  e.id := gen_random_uuid(); e.paciente_id := k.id; e.ingreso_en := now() - interval '9 days'; e.egreso_en := now() - interval '5 days'; e.egreso_tipo := 'defuncion'; e.clave_idempotencia := gen_random_uuid();
+  perform pg_temp.mete('public.estancias', to_jsonb(e));
+  assert pg_temp.inicio(h) -> 'general' = 'true' and pg_temp.inicio(h) -> 'piso' = 'null', 'es otro expediente';
+  assert pg_temp.inicio(vecina) = antes, 'la vecina, igual';
+  raise exception 'deshace' using errcode = 'GT999';
+exception when sqlstate 'GT999' then null;
+end $$;
+select pg_temp.por_error('a', 'b'), pg_temp.por_error('b', 'a');
 
 do $$
 declare r record;

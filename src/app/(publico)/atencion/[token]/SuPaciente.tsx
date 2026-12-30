@@ -57,13 +57,7 @@ export function SuPaciente({
         medico={medico}
       />
     );
-  if (aviso === "otro_servicio")
-    return (
-      <Solo
-        titulo={`El paciente actualmente no está con ${servicio}.`}
-        texto="Acuda al servicio en donde se encuentra internado para más información."
-      />
-    );
+  if (aviso === "otro_servicio") return <Solo titulo={noEstaCon(servicio)} texto={A_SU_SERVICIO} />;
   if (aviso === "egreso") return <Solo titulo={YA_NO_ESTA} texto={suEgreso(egreso)} />;
 
   const suCirugia = va && va.estado !== "espera";
@@ -112,14 +106,24 @@ export function SuPaciente({
   );
 }
 
+const noEstaCon = (servicio: string) => `El paciente actualmente no está con ${servicio}.`;
+const A_SU_SERVICIO = "Acuda al servicio en donde se encuentra internado para más información.";
 const YA_NO_ESTA = "El paciente ya no está en piso.";
 const suEgreso = (dia: string | null) => (dia ? `Fecha de egreso: ${diaConAnio(dia)}.` : "");
 
+/** Ya se fue, o lo lleva otro servicio. */
+export const yaSeFue = (piso: EnPiso | null) =>
+  piso?.aviso === "egreso" || piso?.aviso === "otro_servicio";
+
 /** Ya se fue, y tiene otra cirugía de consulta externa: va arriba de ella. */
-export const YaSeFue = ({ egreso }: { egreso: string | null }) => (
+export const YaSeFue = ({ piso, servicio }: { piso: EnPiso; servicio: string }) => (
   <Tarjeta>
-    <p className="text-titulo-3 font-semibold text-balance">{YA_NO_ESTA}</p>
-    <p className="text-cuerpo text-texto-secundario">{suEgreso(egreso)}</p>
+    <p className="text-titulo-3 font-semibold text-balance">
+      {piso.aviso === "egreso" ? YA_NO_ESTA : noEstaCon(servicio)}
+    </p>
+    <p className="text-cuerpo text-texto-secundario">
+      {piso.aviso === "egreso" ? suEgreso(piso.egreso) : A_SU_SERVICIO}
+    </p>
   </Tarjeta>
 );
 

@@ -170,6 +170,13 @@ describe("internado: las dos pantallas dicen lo mismo", () => {
     );
   });
 
+  it("lo lleva otro servicio y aquí le pusieron fecha después: las dos cosas", () => {
+    const x = { piso: { aviso: "otro_servicio" }, cirugia: { estado: "con_fecha", ...dia } };
+    expect(leido(suFecha(x))).toMatch(
+      /^Atrás El paciente actualmente no está con Traumatología\. .*Miércoles 6 de enero/,
+    );
+  });
+
   it("nunca se le pide traer nada, aunque le falte: sus estudios los hace el hospital", () => {
     const faltan = ["lab", "rx", "val", "int", "don", "mat"];
     for (const estado of ["espera", "en_programacion", "con_fecha", "pasada", "suspendida"])

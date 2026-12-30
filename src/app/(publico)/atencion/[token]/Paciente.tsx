@@ -21,6 +21,7 @@ import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
 import { Piso } from "./Piso";
 import { Cambio, Queja, Registrada, Solicitud, Venga } from "./Queja";
 import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
+import { yaSeFue } from "./SuPaciente";
 import { Revisar, SinRed, useAlDia } from "./Revisar";
 import { seQuedoEnSuTurno, usePaciente, type Pedir } from "./usePaciente";
 
@@ -251,7 +252,7 @@ export function Paciente({ token }: { token: string }) {
       return suFecha;
     case "piso":
       // De consulta externa: lo mismo que en su fecha.
-      if (inicio.cirugia && (!inicio.piso || inicio.piso.aviso === "egreso")) return suFecha;
+      if (inicio.cirugia && (!inicio.piso || yaSeFue(inicio.piso))) return suFecha;
       return (
         <Piso
           inicio={inicio}

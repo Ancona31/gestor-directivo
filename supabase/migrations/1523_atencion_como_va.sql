@@ -155,12 +155,26 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 comment on function app.atencion_tratante(public.estancias) is 'El médico tratante de un internado, o su suplente si hoy está ausente (1523).';
 
--- Su última estancia terminó en traslado o en otro servicio, o se fue estando grave. La cirugía que le pidieron después sí se dice.
+-- El mismo expediente volvió a ingresar después y sigue internado: esa defunción se registró por error y no cuenta.
+create or replace function app.atencion_defuncion(p_unidad uuid, p_pacientes uuid[]) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select exists (select from (select x.paciente_id, x.egreso_en as en from public.estancias x
+                               where x.unidad_id = p_unidad and x.paciente_id = any (p_pacientes) and x.invalidada_en is null and x.egreso_tipo = 'defuncion'
+                              union all
+                              select x.paciente_id, x.defuncion_en from public.cirugias x
+                               where x.unidad_id = p_unidad and x.paciente_id = any (p_pacientes) and x.defuncion_en is not null) d
+                  where not exists (select from public.estancias y where y.unidad_id = p_unidad and y.paciente_id = d.paciente_id
+                                       and y.egreso_en is null and y.invalidada_en is null and y.ingreso_en > d.en))
+$$;
+
+-- Su última estancia terminó en traslado o en otro servicio, o se fue estando grave. La cirugía que le pidieron o le programaron después sí se dice.
 create function app.atencion_calla_su_cirugia(p public.atencion_personas) returns boolean
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select coalesce((select t.egreso_en is not null and (t.grave or t.egreso_tipo in ('traslado', 'cambio_servicio'))
                           and not exists (select from public.cirugias y where y.id = (app.atencion_cirugia_de(p) ->> 'cirugia_id')::uuid
-                                             and y.servicio_id = p.servicio_id and y.solicitada_en > t.egreso_en)
+                                             and y.servicio_id = p.servicio_id
+                                             and (y.solicitada_en > t.egreso_en or exists (select from public.programaciones_quirofano g
+                                                    where g.id = y.programacion_actual_id and g.servicio_id = y.servicio_id and g.liberada_en is null and g.programada_en > t.egreso_en)))
                      from (select y.* from public.estancias y
                             where y.servicio_id = p.servicio_id and y.paciente_id in (select app.atencion_pacientes_de(p)) and y.invalidada_en is null
                             order by y.egreso_en is null desc, coalesce(y.egreso_en, y.ingreso_en) desc limit 1) t), false)
@@ -219,7 +233,7 @@ begin
       return null;
     end if;
     -- `solo`: trasladado, o se fue estando grave. Ni a dónde ni por qué, y ninguna cirugía, salvo la que le pidieron después.
-    return case when e.egreso_tipo = 'cambio_servicio' then '{"estado": null, "aviso": "otro_servicio"}'::jsonb
+    return case when e.egreso_tipo = 'cambio_servicio' then jsonb_build_object('estado', null, 'aviso', 'otro_servicio', 'solo', app.atencion_calla_su_cirugia(p))
                 when e.egreso_tipo in ('alta', 'alta_voluntaria', 'traslado')
                   then jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', (e.egreso_en at time zone v_zona)::date,
                                           'solo', app.atencion_calla_su_cirugia(p)) end;
