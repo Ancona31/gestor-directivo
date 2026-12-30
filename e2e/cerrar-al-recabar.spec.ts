@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { recibeToques } from "./apoyo/reposo";
 import { randomUUID } from "node:crypto";
 import { nssFicticio } from "./apoyo/censo";
 import {
@@ -148,6 +149,7 @@ async function abrirDesdeElModo(page: Page, accion: string | RegExp): Promise<Lo
   const mio = mesa.locator('[data-caja="mio"]');
   await expect(mio).toContainText(/Lo mío, en curso/i, { timeout: 20_000 });
   await expect(mio.locator("[data-hacer]")).toContainText(accion);
+  await recibeToques(page);
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Enter");
   return mio;

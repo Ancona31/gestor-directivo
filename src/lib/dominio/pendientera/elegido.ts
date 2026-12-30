@@ -20,6 +20,8 @@ import { loHizoQuienMira, type Actos } from "./propio";
 export interface Objetivo {
   clave: string;
   pacientes: readonly string[];
+  /** Lo que dice su botón: puede cambiar sin que cambie el pendiente («Voy yo» por «Hecho»). */
+  boton?: string;
   /** Lo que quien mira ya había hecho aquí con cada uno de sus pendientes. */
   actos: Actos;
   /** Desde cuándo lo lleva quien mira. */

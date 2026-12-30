@@ -30,7 +30,7 @@ import {
   UA_IPAD,
   type Aparato,
 } from "./apoyo/impresion";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { esperarHidratacion, recibeToques } from "./apoyo/reposo";
 import { completarProtocolo, pacienteEn } from "./apoyo/salidas";
 import {
   crearEnlacePersona,
@@ -206,6 +206,7 @@ test("escritorio, desde el modo pendientes: «Imprimir» llama a window.print y,
   await empezar.click();
   const hacer = modo.locator("[data-hacer]").filter({ visible: true }).first();
   await expect(hacer).toContainText("Imprimir solicitud", { timeout: 20_000 });
+  await recibeToques(page);
   await hacer.click();
   const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
   await expect(hoja).toBeVisible();
@@ -858,6 +859,7 @@ for (const motor of motoresIPad) {
       await empezar.click();
       const hacer = modo.locator("[data-hacer]").filter({ visible: true }).first();
       await expect(hacer).toContainText("Imprimir solicitud", { timeout: 20_000 });
+      await recibeToques(page);
       await hacer.click();
       const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
       await expect(hoja).toBeVisible();
