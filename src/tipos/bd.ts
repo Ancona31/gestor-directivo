@@ -6964,6 +6964,9 @@ export type Database = {
 "valoraciones_del_protocolo":
 { Args: { "p_cfg": Json,"p_comorbilidades": (string)[],"p_edad": number }; Returns: (string)[]
                            },
+"valoraciones_que_faltan":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
 "ve_colegiada":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },

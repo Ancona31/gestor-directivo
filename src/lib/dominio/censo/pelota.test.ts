@@ -44,6 +44,27 @@ const pend = (x: Partial<PacienteConPelota["pendientes"][number]>) => ({
 });
 
 describe("pelota a la vista (entrega 6)", () => {
+  it("la interconsulta que detiene (1507): nos toca pedirla; ya pedida, la tiene el servicio", () => {
+    const protocolo = {
+      motivos: [
+        {
+          clave: "falta_valoracion",
+          nivel: "amarillo",
+          texto: "Falta valoración de Cardiología",
+          pendiente_id: "i",
+        },
+      ],
+    };
+    const i = pend({ id: "i", tipo: "interconsulta", descripcion: "Cardiología" });
+    expect(pelotaDelPaciente({ pendientes: [i], protocolo }, AHORA)?.pelota).toBe("residente");
+    const solicitud = { desde: "2026-12-07T12:00:00Z" } as (typeof i)["solicitud"];
+    expect(pelotaDelPaciente({ pendientes: [{ ...i, solicitud }], protocolo }, AHORA)?.texto).toBe(
+      "Lo tiene Cardiología · 3 días",
+    );
+    // La que no detiene (una de seguimiento) no cuenta.
+    expect(pelotaDelPaciente({ pendientes: [i], protocolo: { motivos: [] } }, AHORA)).toBeNull();
+  });
+
   it("la de la VPO viva la dice la base: interconsultante, con su tiempo y el total", () => {
     const p = pelotaDelPaciente(
       {
