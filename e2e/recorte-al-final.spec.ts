@@ -600,19 +600,21 @@ for (const [aparato, viewport, dedo] of [
   });
 }
 
-// iPad, por cama: cerrar «N hechos» estando hasta abajo acorta la lista. Es de quien mira: espera 0.3 s, y la lista de
-// camas, que no se movió, nada. Si en ese instante se va uno que completó otra persona, 0.6 s.
-for (const [que, en, ms, cuenta] of [
-  ["cerrar «N hechos»", "panel", 400, true],
-  ["cerrar «N hechos»", "panel", 700, true],
-  ["cerrar «N hechos»", "camas", 100, true],
-  ["cerrar «N hechos»", "camas", 400, true],
-  ["cerrarlo justo cuando otra persona quita uno", "panel", 100, false],
-  ["cerrarlo justo cuando otra persona quita uno", "panel", 400, false],
-  ["cerrarlo justo cuando otra persona quita uno", "panel", 540, false],
-  ["cerrarlo justo cuando otra persona quita uno", "panel", 1_000, true],
+// iPad, por cama y por tipo: cerrar «N hechos» estando hasta abajo acorta la lista. Es de quien mira: espera
+// 0.3 s, y la lista de camas, que no se movió, nada. Si en ese instante se va uno que completó otra persona, 0.6 s.
+for (const [por, que, en, ms, cuenta] of [
+  ["cama", "cerrar «N hechos»", "panel", 400, true],
+  ["cama", "cerrar «N hechos»", "panel", 700, true],
+  ["cama", "cerrar «N hechos»", "camas", 100, true],
+  ["cama", "cerrar «N hechos»", "camas", 400, true],
+  ["tipo", "cerrar «N hechos»", "panel", 200, false],
+  ["tipo", "cerrar «N hechos»", "panel", 450, true],
+  ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 100, false],
+  ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 400, false],
+  ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 540, false],
+  ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 1_000, true],
 ] as const)
-  test(`Pendientes por cama en iPad, al final: ${que}; a los ${ms} ms el toque en ${en === "camas" ? "otra cama" : "la lista"} ${cuenta ? "sí cuenta" : "no completa a otro"}`, async ({
+  test(`Pendientes por ${por} en iPad, al final: ${que}; a los ${ms} ms el toque en ${en === "camas" ? "otra cama" : "la lista"} ${cuenta ? "sí cuenta" : "no completa a otro"}`, async ({
     browser,
   }) => {
     const ajeno = que !== "cerrar «N hechos»";
@@ -629,13 +631,18 @@ for (const [que, en, ms, cuenta] of [
         (id) => psql(`select estado from public.pendientes where id = '${id}'`) === "abierto",
       );
     for (const id of ids.slice(10)) await completar(id);
+    // Por tipo, en el mismo panel están también los de los demás.
+    if (por === "tipo") ids.push(...e.pacientes.slice(1).map((p) => p.pendiente));
     const page = await comoResidente(browser, e, { width: 820, height: 560 });
     await page.goto("/pendientes");
     await sinAvisoTardio(page);
     const todos = page.locator('[data-filtro="todos"]');
     await esperarHidratacion(todos);
     await todos.click();
-    await page.locator('[data-elegir-grupo][aria-label*="Paciente Prueba A"]').click();
+    if (por === "tipo") {
+      await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+      await expect(page.getByRole("navigation", { name: "Tipos de pendiente" })).toBeVisible();
+    } else await page.locator('[data-elegir-grupo][aria-label*="Paciente Prueba A"]').click();
     await page.locator("[data-panel-detalle] [data-plegados]").click();
     await expect(page.locator("[data-panel-detalle] [data-cerrados] [data-vigente]")).toHaveCount(
       6,
@@ -709,7 +716,7 @@ for (const [que, en, ms, cuenta] of [
     expect(punto).not.toBeNull();
     const toco = await tocarTras(page, punto!, ms, true);
     expect(toco.en).not.toBeNull();
-    if (!cuenta) expect(toco.ms).toBeLessThan(600);
+    if (!cuenta) expect(toco.ms).toBeLessThan(ajeno ? 600 : 300);
     await page.waitForTimeout(2_000);
     if (en === "camas")
       await expect(page.locator("[data-elegir-grupo][aria-current=true]")).toHaveAttribute(
