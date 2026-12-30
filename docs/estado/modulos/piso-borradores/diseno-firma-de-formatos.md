@@ -74,8 +74,8 @@ app.firma_de_formato(p_servicio uuid, p_estancia uuid, p_cirugia uuid) returns j
 **Material**
 - `app.vale_material` (1284:824-846): `solicita` = `coalesce(firma guardada, app.firma_de_formato(v_servicio, (d.e).id, (d.c).id))`. Quita su lectura de `medicos_base`. Sirve igual con internado, externa o urgencia.
 - Dónde guardar: `solicitud_material_pedidos.firma jsonb` (tabla 1283:31), una por folio. La escribe `fn_marcar_vale_impreso` (vigente 1414:39) si está vacía. Al deshacer la única impresión con `fn_quitar_vale_impreso` (1414:75), se vacía. Un folio nuevo empieza de cero.
-- src/lib/servidor/material/vale.ts:33 y 46-56 (`firmaDe` fija `suplente: false`: debe tomar el de la función), src/lib/material/pedido.ts (`ValeMaterial.solicita`) y src/app/(personal)/_material/ImprimirVale.tsx para el aviso.
-- Se pierde del papel quién pidió el material. Sigue en la app (`solicitada_por`, 1284:723).
+- src/lib/servidor/material/vale.ts:33 y 46-56 (`firmaDe` fija `suplente: false`: debe tomar el de la función), src/lib/material/pedido.ts (`ValeMaterial.solicita`).
+- Del papel sale quién pidió el material (decidido por Ángel). Sigue en la app (`solicitada_por`, 1284:723).
 
 **Quirófano**
 - Paquete de urgencia, solo los dos renglones «Solicita · matrícula y firma»: src/lib/pdf/plantillas/quirofano/paquete-urgencia.tsx:867 y 1066.
@@ -84,18 +84,13 @@ app.firma_de_formato(p_servicio uuid, p_estancia uuid, p_cirugia uuid) returns j
 - **No cambian** «Cirujano» del paquete (:751-758 y :793) ni de la hoja quirúrgica (hojas.tsx:1007-1012): dicen quién opera, no a nombre de quién sale. Tampoco «Jefe de servicio · firma» (:796).
 - Aparte, y suyo: leen la matrícula directo de `medicos_base` en 1136:335-340, 0965:127 y 0989:506; conviene pasarlos a `matricula_de`.
 
-## 7. Sin matrícula: dónde se captura y el aviso
+## 7. Sin matrícula: dónde se captura
 Comprobado en el código:
 - **Médico de base:** Configuración › Personas y acceso › **Médicos de base** › la persona › «Matrícula» (configuracion/personas/_personas/FichaPersona.tsx:419). La pone el jefe o quien suple la jefatura. Puede faltar desde 0805.
 - **Jefe:** Configuración › **Mi cuenta** › «Matrícula» (cuenta/MiMatricula.tsx, PR 409). La pone él mismo; **no está** en Personas y acceso. El borrador no servía para este caso.
 - **Suplente de fuera:** se escribe al guardar la ausencia (componentes/calendario/servicio/captura/DeFuera.tsx:54) y es obligatoria.
 
-Textos propuestos:
-- Médico: «Falta la matrícula de <nombre>. La hoja sale con ese renglón en blanco: escríbela a mano. El jefe la agrega en Configuración, Personas y acceso, Médicos de base.»
-- Jefe: «Falta la matrícula de <nombre>. La hoja sale con ese renglón en blanco: escríbela a mano. La agrega en Configuración, Mi cuenta.»
-
-En el papel: «<nombre> · Médico de base · Mat. ________». Hoy `personaEnFirma` omite «Mat.» y no deja dónde escribirla.
-El aviso se ve antes de imprimir, junto al botón: HojaSolicitud.tsx:653 (el dato viaja en `Preparado`, formatos/acciones.ts:34) y en «Imprimir todas» (pendientes/vista/ImprimirTodas.tsx), una vez por persona. No bloquea ni agrega toques.
+**Sin aviso (Ángel):** no se construye el texto «Falta la matrícula». En el papel queda la raya para escribirla: «<nombre> · Médico de base · Mat. ________». Nunca la de otra persona.
 
 ## 8. Migración, MCP y pruebas
 - Una de Piso, después de la 1480: función, columna, `persona_de_formato`, `fn_datos_formato`, `fn_emitir_formato` y `fn_reimprimir_formato` (parten de su versión vigente). Material y Quirófano, cada uno la suya, después.
@@ -103,14 +98,15 @@ El aviso se ve antes de imprimir, junto al botón: HojaSolicitud.tsx:653 (el dat
 - Pruebas SQL con **dos unidades en zonas distintas**: tratante; cada tipo de ausencia; primer día, último y el siguiente; suplente; suplente de fuera; suplente ausente; sin suplente; ausencia anulada; sin tratante (externa, urgencia, ninguna); tratante de baja y suplente de fuera terminado, cada uno con y sin ausencia vigente con suplente; jefe y jefatura suplida; matrícula nula sin tomar la de otro; reimpresión antes, durante y después de la ausencia; hoja vieja sin firma; la vecina no ve ni toca nada; nadie ejecuta la función desde fuera.
 - Unitarias: cada formato con un residente imprimiendo no lleva su nombre en la firma y sí en el pie; «Mat. ________»; el suplente del médico no dice «Encargado de la jefatura».
 
-## 9. Por decidir
-Abierto:
-1. **Vale de Material:** deja de decir en el papel quién lo pidió; seguiría en la app. Propongo sí. (Lo ve Ángel.)
-2. **Texto del aviso de matrícula** (§7). (Lo ve Ángel.)
-3. **Paquete de urgencia:** solo cambia «Solicita», no «Cirujano». (Lo confirma Quirófano.)
+## 9. Decidido y abierto
+- **Vale de Material (Ángel):** en papel solo el tratante, o a quien le toque por la regla. Quién lo pidió se ve en la app.
+- **Aviso de matrícula (Ángel):** no va (§7).
+- **Tratante de baja o suplente de fuera que ya terminó (PM):** §1.
+- **`matricula_de` da la del suplente de fuera (Acceso):** §3.
+- **Abierto, Quirófano:** en el paquete de urgencia cambia solo «Solicita», no «Cirujano».
 
-Cerrado:
-- Tratante de baja o suplente de fuera que ya terminó: §1. (PM.)
-- `matricula_de` da la del suplente de fuera: §3. (Acceso.)
-
-No se construye hasta que Ángel vea 1 y 2.
+## 10. Lo construido (Piso, rama `piso/firma-de-formatos`, migración provisional 1593)
+- `app.firma_de_formato(servicio, estancia, cirugia)`: la que llaman Material y Quirófano. Con solo la estancia, sin tratante, busca la cirugía de ese internamiento: la viva y, si no hay, la última no cancelada.
+- `app.firma_de_hoja(servicio, hoja)` interna y `app.fn_firma_de_hoja(hoja)` para la vista previa de la reimpresión.
+- `app.jefatura_de_hoy(servicio)` y `app.firma_ese_dia(servicio, persona, día)`, internas.
+- `formatos_emitidos.firma`. En la app, `personaEnFirma(p, enUnRenglon, aMano)`: con `aMano` deja la raya de la matrícula; Material la pide en su vale.
