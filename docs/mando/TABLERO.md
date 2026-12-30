@@ -243,13 +243,13 @@ La última en `develop` es la 1468 (398, la tele, unido); la 1462 no se usa. **P
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1481 | 1483 | Administrativo | Pedido 129: calendario y hora de la cirugía (1481 y 1482; terminado en 2652b3875, lo pasan Acceso y Quirófano; sin PR hasta su turno) y la dirección del QR (1483, 2fb3be4a3; la pasa Acceso y la toma Quirófano para su comprobante); MCP sí. Tras los teléfonos del 128: sin teléfono en la solicitud, no sale el aviso |
 | 1492 | 1492 | Administrativo | Pedido 129: sin teléfono en la solicitud no sale el aviso; lo pasa Acceso en 62ccb5421, con MCP sí; después de la 1490 |
-| 1490 | 1491 | Quirófano | Pedido 128: teléfonos, ya también en el detalle (1490; los pasa Material en 1a251eb88, con MCP sí; sin PR) y comprobante con QR (1491, después de la 1483 y la 1490) |
+| 1490 | 1491 | Quirófano | Pedido 128: teléfonos, ya también en el detalle (1490; los pasa Material en 835ba7327, con MCP sí; una menor a 320 px que no detiene; sin PR); d y e, los pasa Material en 19c0e53c2, con MCP sí (falta que Quirófano reporte y pida número); y comprobante con QR (1491, después de la 1483 y la 1490) |
 | 1489 | 1489 | Quirófano | Pedido 128 j, deshacer lo recién programado para hoy; la pasa Material en f8c016d10, con MCP sí; después de la 1485 |
 | 1485 | 1485 | Material | PR 410 (3d2904a25), pedido 130, clave propia del catálogo; la pasa Quirófano, con MCP sí; maqueta aprobada; archivos por ver. El vale a nombre del tratante va en otro PR, tras el 127 y el 132 |
 | 1484 | 1484 | Quirófano | Pedido 131, alerta en una cirugía ya realizada; la pasa Material en e8a6a0aba, con MCP sí; sin PR todavía; detrás de la 1477 |
 | 1480 | 1480 | Acceso | PR 409 (f753702b3, en verde), pedido 132; captura aprobada por Ángel; lo pasa Base, con MCP sí; faltan ver archivos y su turno, después del 407. Las de Piso (127) y Material (130) que la usan van después |
 | 1464 | 1464 | Piso | Egreso de un programado (72), PR 408, pantallas aprobadas por Ángel. Material no lo pasa en 0fb8a7294 por una sola cosa: si la cirugía cambia mientras se espera la ambulancia, se guarda «Por sus medios»; y dos pruebas por ajustar. Lo anterior ya quedó; corrige Piso; MCP sí |
-| 1473 | 1473 | Quirófano | «Salida del operado», y que la base no acepte como cirujano a un suplente de fuera que no cubría el día de la cirugía; revisa Piso |
+| 1473 | 1473 | Quirófano | «Salida del operado», y que la base no acepte como cirujano a un suplente de fuera que no cubría el día de la cirugía; la pasó Piso en 19f7f51e4 y Material su último commit, 92af0c738, con MCP sí |
 | 1475 | 1475 | Quirófano | Su parte del 124: quitar la cirugía al retirar o anular un ingreso; la pasa Material en 09eb29eb4, con MCP sí; después del 72, la parte 2 del 121 y la 1473 |
 | 1476 | 1476 | Piso | Su parte del 124, justo después de la 1475: sin ella, la 1475 no se nota; faltan capturas para Ángel; revisa Material |
 | 1474 | 1474 | Piso | PR 361 (pedido 102), sí lleva migración; lo pasa Material en 212b6a9b2, con MCP sí; al final de la fila |
