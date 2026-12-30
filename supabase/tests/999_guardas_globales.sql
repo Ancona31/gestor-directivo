@@ -1626,7 +1626,7 @@ begin
     ('app.fn_pedir_material(uuid, uuid, jsonb, text, integer, uuid, jsonb)', '{authenticated}'),
     ('app.material_folio(integer)', '{}'),
     ('app.material_nota_de_vale(integer)', '{}'),
-    ('app.fn_marcar_vale_impreso(uuid, uuid, uuid)', '{authenticated}'),
+    ('app.fn_marcar_vale_impreso(uuid, uuid, uuid, jsonb)', '{authenticated}'),
     ('app.fn_quitar_vale_impreso(uuid)', '{authenticated}'),
     ('app.material_impresion_mia(solicitud_material_pedidos)', '{}'),
     ('app.material_firma_del_vale(uuid, jsonb, uuid, uuid)', '{}'),

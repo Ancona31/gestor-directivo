@@ -57,6 +57,7 @@ export type DestinoMaterial = { cirugiaId: string } | { estanciaId: string };
 
 const NO_LEYO = "No se pudo leer el material. Vuelve a intentarlo.";
 const NO_SE_PUDO = "No se pudo guardar. Vuelve a intentarlo.";
+const VALE_CON_OTRA_PERSONA = "La hoja salió con el médico de antes. Imprímela otra vez.";
 
 function mensaje(error: ErrorDeBase, otro: string): string {
   switch (codigoDeSqlstate(error.code)) {
@@ -205,18 +206,26 @@ const impresionDe = (v: unknown): Impresion => {
 
 /**
  * El vale salió a imprimir: queda en su pedido y en el historial de Piso (1291). `clave`: el id de esta impresión, lo pone
- * la pantalla; con ella no se anota dos veces y se puede quitar (`quitarValeImpreso`).
+ * la pantalla; con ella no se anota dos veces y se puede quitar (`quitarValeImpreso`). `enElPapel`: a nombre de quién
+ * salió esa hoja (null, de nadie); si ya no es quien toca, no se anota (1516).
  */
 export async function marcarValeImpreso(
   cliente: ClienteSupabase,
   destino: DestinoMaterial,
   clave?: string,
+  enElPapel?: string | null,
 ): Promise<Salida<Impresion>> {
   const args = argsDe(destino);
-  if (!args || (clave !== undefined && !esId(clave))) return mal(DATOS);
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_marcar_vale_impreso", { ...args, p_clave: clave });
+  if (!args || (clave !== undefined && !esId(clave)) || (enElPapel && !esId(enElPapel)))
+    return mal(DATOS);
+  const { data, error } = await cliente.schema("app").rpc("fn_marcar_vale_impreso", {
+    ...args,
+    p_clave: clave,
+    p_visto: enElPapel === undefined ? undefined : { persona: enElPapel },
+  });
+  // Sin refrescar: lo guardado no cambió y puede haber una ventana abierta.
+  if (error && codigoDeSqlstate(error.code) === "conflicto_version")
+    return lectura({ ok: false, error: VALE_CON_OTRA_PERSONA, viejo: true });
   if (error) return fallo(error, mensaje(error, NO_SE_PUDO));
   return lectura({ ok: true, valor: impresionDe(data) });
 }
@@ -365,6 +374,23 @@ export async function leerVale(
   if (error) return fallo(error, mensaje(error, NO_LEYO));
   const vale = valeDe(data);
   return vale ? lectura({ ok: true, valor: vale }) : mal(NO_LEYO);
+}
+
+/**
+ * ¿El vale que se está viendo sigue a nombre de quien toca? null: sí. Si no, a nombre de quién sale ahora.
+ */
+export async function valeConOtraPersona(
+  cliente: ClienteSupabase,
+  destino: DestinoMaterial,
+  enElPapel: string | null,
+): Promise<Salida<{ ahora: string } | null>> {
+  const { resultado } = await leerVale(cliente, destino);
+  if (!resultado.ok) return lectura(resultado);
+  const { solicita } = resultado.valor;
+  return lectura({
+    ok: true,
+    valor: (solicita?.persona ?? null) === enElPapel ? null : { ahora: solicita?.nombre ?? "" },
+  });
 }
 
 // ── El catálogo, como lo usa quien pide ──────────────────────────────────────────────────────────
