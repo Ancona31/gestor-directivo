@@ -50,12 +50,11 @@ export function SuPaciente({
 }) {
   if (aviso === "delicado")
     return (
-      <Solo
+      <AlCentro
         titulo="El paciente está delicado."
         texto="Pase con su médico tratante a recibir informes."
-      >
-        <SuMedico nombre={medico} />
-      </Solo>
+        medico={medico}
+      />
     );
   if (aviso === "otro_servicio")
     return (
@@ -76,10 +75,7 @@ export function SuPaciente({
   if (!aviso && !suCirugia && !incompleto && !faltan.length && !va?.listo && !va?.ya.length)
     return (
       <>
-        <div className="my-auto text-center" role="status">
-          <Titulo>{`${nombre} está en piso`}</Titulo>
-        </div>
-        <SuMedico nombre={medico} />
+        <AlCentro titulo={`${nombre} está en piso`} medico={medico} />
         <Informes />
       </>
     );
@@ -120,6 +116,25 @@ export function SuPaciente({
     </>
   );
 }
+
+/** Una sola cosa que decir, y junto a ella con quién ir. */
+const AlCentro = ({
+  titulo,
+  texto,
+  medico,
+}: {
+  titulo: string;
+  texto?: string;
+  medico: string | null;
+}) => (
+  <div className="my-auto flex flex-col gap-6">
+    <div className="text-center" role="status">
+      <Titulo>{titulo}</Titulo>
+      {texto ? <Ayuda>{texto}</Ayuda> : null}
+    </div>
+    <SuMedico nombre={medico} />
+  </div>
+);
 
 function SuCirugia({ va }: { va: NonNullable<EnPiso["va"]> }) {
   switch (va.estado) {
