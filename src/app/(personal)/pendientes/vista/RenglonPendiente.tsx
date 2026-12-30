@@ -300,7 +300,10 @@ export function RenglonPendiente({
   }
 
   const puedeAbrirse = !!paso || conFoto || !!alAsignar || fotos > 0;
-  const desplegada = puedeAbrirse && !quieto && v.abierta === p.id;
+  // Abierta en el que se acaba de deshacer: sigue abierta al llegar con su id nuevo.
+  const esLaAbierta =
+    v.abierta === p.id || (v.abierta !== null && piso.elDeAhora(v.abierta) === p.id);
+  const desplegada = puedeAbrirse && !quieto && esLaAbierta;
   return (
     <li
       ref={refRenglon}

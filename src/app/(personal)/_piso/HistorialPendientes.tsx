@@ -326,6 +326,7 @@ export function DetallePendiente({
           setError(d.error);
           return;
         }
+        piso.seReabrio(r.id, d.valor.pendienteId);
         piso.avisar({
           ...avisoDeDeshecho(d.valor.fotoSeQueda, texto),
           icono: "deshacer",

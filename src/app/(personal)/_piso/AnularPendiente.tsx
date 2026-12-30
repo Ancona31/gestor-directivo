@@ -186,13 +186,14 @@ function ModalAnular({
         repetible: true,
       },
       (d) => {
-        if (piso.revisar(d))
-          piso.avisar({
-            titulo: "Se deshizo",
-            mensaje: texto,
-            icono: "deshacer",
-            tono: "acento",
-          });
+        if (!piso.revisar(d)) return;
+        piso.seReabrio(p.id, d.valor.pendienteId);
+        piso.avisar({
+          titulo: "Se deshizo",
+          mensaje: texto,
+          icono: "deshacer",
+          tono: "acento",
+        });
       },
     );
 
