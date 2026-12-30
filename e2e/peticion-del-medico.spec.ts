@@ -99,6 +99,14 @@ for (const ancho of [390, 1280]) {
       await expect(pregunta(page)).toHaveText("¿Por qué queda en evolución?");
       await opcion(page, OPCION).click();
       await expect(opcion(page, "Continuar")).toBeDisabled();
+      // Sin tocarlo, el campo queda completo y libre del degradado del pie (20 px).
+      await expect
+        .poll(async () => {
+          const campo = await razon(page).boundingBox();
+          const pie = await embudo(page).locator("[data-pie]").boundingBox();
+          return pie!.y - (campo!.y + campo!.height);
+        })
+        .toBeGreaterThanOrEqual(23);
       await razon(page).fill("Vigilar el colgajo");
       await foto(page, "ingreso-razon", razon(page));
       await opcion(page, "Continuar").click();

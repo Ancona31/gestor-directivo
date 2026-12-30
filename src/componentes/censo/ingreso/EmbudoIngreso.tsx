@@ -50,6 +50,7 @@ import {
   marcarPaso,
   pasosRestantes,
   posicionEnFlujo,
+  prefiereMenosMovimiento,
   quitarBorrador,
   retrocederFlujo,
   type Borrador,
@@ -2993,18 +2994,20 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 ))}
               </GrupoOpcionesEmbudo>
               {d.motivoEvol === PETICION_DEL_BASE ? (
-                <CampoEmbudo
-                  etiqueta="Razón del médico de base"
-                  nombreCampo="razonBase"
-                  enfocar
-                  valor={d.razonBase ?? ""}
-                  maxLength={TOPE_RAZON_DEL_BASE}
-                  placeholder="La razón, en pocas palabras"
-                  autoCapitalize="sentences"
-                  enterKeyHint="next"
-                  alEnter={() => !!motivoDeEvolucion(d) && listo()}
-                  alCambiar={(v) => cambiar((x) => ({ ...x, razonBase: v }))}
-                />
+                <CampoQueAparece>
+                  <CampoEmbudo
+                    etiqueta="Razón del médico de base"
+                    nombreCampo="razonBase"
+                    enfocar
+                    valor={d.razonBase ?? ""}
+                    maxLength={TOPE_RAZON_DEL_BASE}
+                    placeholder="La razón, en pocas palabras"
+                    autoCapitalize="sentences"
+                    enterKeyHint="next"
+                    alEnter={() => !!motivoDeEvolucion(d) && listo()}
+                    alCambiar={(v) => cambiar((x) => ({ ...x, razonBase: v }))}
+                  />
+                </CampoQueAparece>
               ) : null}
             </>
           ),
@@ -4325,6 +4328,28 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
 }
 
 // ── Auxiliares ─────────────────────────────────────────────────────────────────
+/**
+ * Un campo que sale debajo de las opciones: la pantalla baja hasta que se ve completo, por encima del degradado del pie. Mueve solo
+ * la pantalla del paso y no toca el foco.
+ */
+function CampoQueAparece({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const pantalla = ref.current?.closest("[data-paso]");
+    if (!ref.current || !pantalla) return;
+    const falta =
+      ref.current.getBoundingClientRect().bottom - pantalla.getBoundingClientRect().bottom;
+    if (falta > 0)
+      pantalla.scrollBy({ top: falta, behavior: prefiereMenosMovimiento() ? "auto" : "smooth" });
+  }, []);
+  // El espacio de abajo: lo que ocupan el degradado y el borde del foco.
+  return (
+    <div ref={ref} className="pb-6">
+      {children}
+    </div>
+  );
+}
+
 function Despues({ onClick }: { onClick: () => void }) {
   return (
     <BotonPie variante="despues" id="f-later" icono="reloj" onClick={onClick}>
