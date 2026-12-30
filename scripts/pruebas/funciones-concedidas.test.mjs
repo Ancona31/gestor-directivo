@@ -57,6 +57,9 @@ const SIN_LLAMADA_EN_SRC = {
   fn_retirar_por_error:
     "la app llama a fn_retirar_del_censo (1497), que además dice qué cirugía se canceló; esta la llama por " +
     "dentro y sigue concedida para la versión de la app que aún corre mientras se publica",
+  fn_programar_sin_protocolo:
+    "la app programa sin protocolo con app.fn_programar_directo (1509), para los mismos roles; la usan pruebas " +
+    "SQL (641 y otras) y la versión anterior mientras se publica; se retira en otra migración",
   fn_guardar_compromiso: MESA_RETIRO,
 };
 

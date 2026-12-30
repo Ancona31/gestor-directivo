@@ -456,9 +456,10 @@ Origen y citas: `docs/especificacion/origen/fallas-de-fondo-6-dic.md`. Migracion
     urgencia» de Quirófano con el paciente ya puesto (`/quirofano/urgencia?paciente=<estancia>`). La
     urgencia conserva su motivo y guarda lo suyo; Piso no guarda nada más.
   - **Sin estar grave**: en «Acciones», «Programar sin protocolo quirúrgico». Una advertencia dice
-    que no tiene protocolo completo y lo que falta, también el material sin elegir; «Continuar» sigue
-    a «Mi servicio» con el paciente puesto (`/quirofano?programar=<estancia>`) para darle día y sala.
-    El médico de base no da día: se le dice que quedó en «Por programar» y que la jefatura le da día
+    que no tiene protocolo completo y lo que falta, también el material sin elegir, o «Falta decir si
+    lleva material» si nadie lo ha contestado para esta cirugía (lo dicho para la primera no cuenta);
+    «Continuar» sigue a «Mi servicio» con el paciente puesto (`/quirofano?programar=<estancia>`) para
+    darle día y sala. El médico de base no da día: se le dice que quedó en «Por programar» y que la jefatura le da día
     y sala. Vale también para el operado en evolución, sin iniciar otra vez el protocolo.
   - Se guarda quién, cuándo y qué faltaba (`public.programaciones_directas`). Tocar el botón no
     cambia el estado, los pendientes ni la primera cirugía. La ficha lo dice, con «Deshacer» para
