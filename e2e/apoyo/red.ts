@@ -80,3 +80,44 @@ export async function demorarViajes(page: Page, ms: number) {
     await ruta.fallback();
   });
 }
+
+/**
+ * La lista se queda como está hasta soltarla: cada acción contesta lo suyo sin la pantalla releída que viene con ella
+ * (`t`), y nada llega en vivo. Así pasa un momento con la red lenta. `sinId`: la base no dijo cuál quedó abierto.
+ */
+export async function conLaListaDeAntes(page: Page, sinId = false) {
+  let soltar = () => {};
+  const suelta = new Promise<void>((ok) => (soltar = ok));
+  let detenida = true;
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    if (!detenida) return ruta.fallback();
+    if (r.method() === "GET" && r.headers()["rsc"]) {
+      await suelta;
+      return ruta.fallback();
+    }
+    if (!esAccion(r)) return ruta.fallback();
+    const respuesta = await ruta.fetch().catch(() => null);
+    if (!respuesta) return ruta.abort().catch(() => {});
+    const headers = respuesta.headers();
+    delete headers["x-action-revalidated"];
+    // Lo que contesta cuando la prueba ya cerró su página no se lee.
+    const texto = await respuesta.text().catch(() => null);
+    if (texto === null) return ruta.abort().catch(() => {});
+    const body = texto.replace(/^0:(\{.*\})$/m, (_, fila: string) => {
+      return `0:${JSON.stringify({ ...JSON.parse(fila), t: undefined })}`;
+    });
+    return ruta.fulfill({
+      status: respuesta.status(),
+      headers,
+      body: sinId ? body.replace(/"pendienteId":"[^"]+"/g, '"pendienteId":null') : body,
+    });
+  });
+  return () => {
+    detenida = false;
+    soltar();
+  };
+}
+
+export const sinEnVivo = (page: Page) =>
+  page.context().routeWebSocket(/\/realtime\//, () => undefined);

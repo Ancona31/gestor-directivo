@@ -3,6 +3,7 @@ import { SEGUNDO_TOQUE_MS } from "../src/componentes/ui/segundo-toque";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { impresiones, simularImpresora, sinDialogo } from "./apoyo/impresion";
+import { conLaListaDeAntes, sinEnVivo } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -255,6 +256,41 @@ test("el círculo pregunta los primeros 10 minutos; a los 11 recaba, y la pregun
   await ctx.close();
 });
 
+test("recién deshecho, con la lista de antes: «No se imprimió» regresa la solicitud del que quedó abierto", async ({
+  browser,
+}) => {
+  const e = await escenario(["417"]);
+  const id = await e.crear("417", "ecg");
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await sinEnVivo(page);
+  await page.goto("/pendientes");
+  await imprimirUno(page, id);
+  await aviso(page).press("Escape");
+  await expect(renglon(page, id).locator("[data-no-salio]")).toBeVisible({ timeout: 20_000 });
+  const soltar = await conLaListaDeAntes(page);
+  await circulo(page, id).click();
+  await renglon(page, id).getByRole("button", { name: "Ya lo recabé" }).click();
+  await page.getByRole("button", { name: "Ya está, sin foto" }).click();
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Se deshizo" })).toBeVisible();
+  const nuevo = psql(`select id from public.pendientes where anterior_id = '${uuid(id)}'`);
+  expect(solicitudes(nuevo)).toBe("vigente 1");
+
+  // En la pantalla sigue el renglón con el id de antes: sale la misma hoja y se marca el que quedó abierto.
+  await renglon(page, id)
+    .locator("[data-no-salio]")
+    .getByRole("button", { name: "No se imprimió" })
+    .click();
+  await expect.poll(() => cuantasImpresiones(page), { timeout: 45_000 }).toBe(2);
+  await expect.poll(() => solicitudes(nuevo)).toBe("regresada 1, vigente 1");
+  expect(solicitudes(id)).toBe("vigente 1");
+  soltar();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(renglon(page, nuevo)).toBeVisible({ timeout: 60_000 });
+  await ctx.close();
+});
+
 test("donadores recién impresos: primero si salió la hoja y luego cuántos llegaron; a los 11 minutos, directo", async ({
   browser,
 }) => {
@@ -411,6 +447,8 @@ test("todas: la que ya no dice lo de hoy queda aparte; «Usar los datos de hoy»
   expect(solicitudes(ids[2])).toBe(`regresada ${antes[2]}, vigente ${antes[2]}`);
   expect(solicitudes(ids[1])).toBe(`regresada ${antes[1]}`);
   await capturar(page, "falta-revisar", [1280]);
+  await aviso(page).locator("[data-mensaje]").click();
+  await expect(aviso(page)).toBeHidden();
 
   await aparte.getByRole("button", { name: /^Revisar/ }).click();
   const una = hojaDe(page);

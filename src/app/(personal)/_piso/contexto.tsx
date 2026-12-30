@@ -96,6 +96,13 @@ import {
 import { mostrarSigue } from "./barra-sigue";
 import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import { useCrearEsperados, type Esperados } from "./esperados";
+import {
+  alLeerDeNuevo,
+  alReabrir,
+  elDeAhora,
+  elQueSeVe,
+  type Reabiertos,
+} from "@/lib/dominio/pendientera/reabiertos";
 import { useRegreso } from "./regreso";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
 import { porPedirConHoja } from "@/lib/dominio/formatos-pendiente";
@@ -170,7 +177,9 @@ interface AvisoPiso {
 /** Cómo se deshace lo que se acaba de guardar (`piso.conDeshacer`). */
 export interface LoQueSeDeshace<A extends unknown[]> {
   nombre: string;
-  accion: (...args: A) => Promise<Resultado<{ fotoSeQueda: boolean } | undefined>>;
+  accion: (
+    ...args: A
+  ) => Promise<Resultado<{ fotoSeQueda?: boolean; pendienteId?: string | null } | undefined>>;
   args: (clave: string) => [...NoInfer<A>];
   sobre?: string;
   /** El segundo renglón de «Se deshizo». */
@@ -240,6 +249,10 @@ interface ValorPiso {
   pedidos: (pendienteId: string) => number;
   /** Los cambios que producen los actos de esta pantalla (`pendientera/esperados.ts`): lo demás es ajeno. */
   esperados: Esperados;
+  /** El pendiente de ahora: al deshacer, la base lo abre con otro id. `null`: aún no se sabe cuál es. */
+  elDeAhora: (pendienteId: string) => string | null;
+  /** Aquí se deshizo: `nuevo`, el que contestó la base. */
+  seReabrio: (pendienteId: string, nuevo: string | null | undefined) => void;
   /** ¿Acaba de regresar a la lista porque aquí se tocó «Deshacer»? */
   regreso: (pendienteId: string | undefined) => boolean;
   /**
@@ -491,6 +504,11 @@ export function ProveedorPiso({
   const { alDeshacer: seDeshizo, regreso } = useRegreso(registro);
   const esperados = useCrearEsperados();
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(() => new Set());
+  const [reabiertos, setReabiertos] = useState<Reabiertos>(() => new Map());
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- llegó una lectura nueva del servidor
+    setReabiertos(alLeerDeNuevo);
+  }, [pacientes, versionDatos]);
   const [pedidosAqui, setPedidosAqui] = useState<readonly string[]>([]);
   const [tareas, setTareas] = useState<TareasOptimistas>(() => new Map());
   const toques = useRef(0);
@@ -652,8 +670,10 @@ export function ProveedorPiso({
   /** Se tocó «Deshacer»: regresa a la vista cuando la base lo confirma. */
   const deshaciendo = useCallback(
     (id: string) => {
-      const espera = esperados.esperar({ acto: "vuelve", id });
-      const regresa = seDeshizo(id);
+      // Regresa el renglón que se ve: hasta la siguiente lectura, con el id de antes.
+      const visto = elQueSeVe(reabiertos, id, registro);
+      const espera = esperados.esperar({ acto: "vuelve", id: visto });
+      const regresa = seDeshizo(visto);
       return {
         guardado: () => {
           espera.guardado();
@@ -666,7 +686,7 @@ export function ProveedorPiso({
         },
       };
     },
-    [esperados, seDeshizo, quitar],
+    [esperados, seDeshizo, quitar, reabiertos, registro],
   );
   const sePidio = useCallback(
     (id: string) => {
@@ -687,15 +707,47 @@ export function ProveedorPiso({
     [esperados],
   );
   const releer = useCallback(() => iniciar(() => router.refresh()), [router]);
+
+  const anotarReabierto = useCallback(
+    (id: string, nuevo: string | null | undefined) => setReabiertos((r) => alReabrir(r, id, nuevo)),
+    [],
+  );
+  const seReabrio = useCallback<ValorPiso["seReabrio"]>(
+    (id, nuevo) => {
+      deshaciendo(id).guardado();
+      anotarReabierto(id, nuevo);
+    },
+    [deshaciendo, anotarReabierto],
+  );
+  /** Sobre cuál se actúa. Si aún no se sabe, sobre ninguno: se dice y se pide la lectura que lo trae. */
+  const alDeAhora = useCallback(
+    (id: string) => {
+      const ahora = elDeAhora(reabiertos, id);
+      if (!ahora) {
+        mostrar({
+          titulo: "Se está poniendo al día",
+          mensaje: "Acabas de deshacerlo. Toca otra vez en un momento.",
+          icono: "reloj",
+          tono: "acento",
+        });
+        router.refresh();
+      }
+      return ahora;
+    },
+    [reabiertos, mostrar, router],
+  );
+
   // Formatos imprimibles: «Imprimir solicitud» tras «Hecho» y «Formatos» de la ficha.
   const [solicitud, setSolicitud] = useState<SolicitudAbierta | null>(null);
   const [formatosDe, setFormatosDe] = useState<FormatosAbiertos | null>(null);
   /** La hoja que ya no dice lo de hoy se abre como la de siempre: ahí se ve y se elige con qué sale. */
   const revisarHoja = useCallback(
     (h: PorRevisar) => {
-      const de = registro.get(h.pendienteId);
+      // Recién deshecho, la pantalla todavía lo trae con el id de antes.
+      const visto = elQueSeVe(reabiertos, h.pendienteId, registro);
+      const de = registro.get(visto);
       const ciclo = de && CICLO_DE_SOLICITUD[de.tipo];
-      const x = pacientes?.flatMap((p) => p.pendientes).find((y) => y.id === h.pendienteId);
+      const x = pacientes?.flatMap((p) => p.pendientes).find((y) => y.id === visto);
       if (!de || !ciclo || !x)
         return mostrar({
           titulo: "Distinta a lo de hoy",
@@ -715,7 +767,7 @@ export function ProveedorPiso({
         texto: textoPendiente(x),
       });
     },
-    [mostrar, pacientes, registro],
+    [mostrar, pacientes, reabiertos, registro],
   );
   const impresion = useImpresiones({
     mostrar,
@@ -841,22 +893,26 @@ export function ProveedorPiso({
   );
   const evidencia = useCallback(
     (objetivo: ObjetivoEvidencia) => {
-      const o = imagenDe(objetivo);
+      const pendienteId = alDeAhora(objetivo.pendienteId);
+      if (!pendienteId) return;
+      const o = { ...imagenDe(objetivo), pendienteId };
       // La foto de la lesión o del control va con su vista y cierra su pendiente. En lo hecho se ofrece
       // además la nota: primero la hoja de siempre.
       if (esEstudioConVista(o.tipo) && !o.conNota) setEstudio({ ...o, tipo: o.tipo });
       else setEvidenciaDe({ o, abierto: true });
     },
-    [imagenDe],
+    [imagenDe, alDeAhora],
   );
   const tomarFoto = useCallback((o: ObjetivoFoto) => evidencia(o), [evidencia]);
   const abrirCamaraDe = useCallback(
     (objetivo: ObjetivoFoto) => {
-      const o = imagenDe(objetivo);
+      const pendienteId = alDeAhora(objetivo.pendienteId);
+      if (!pendienteId) return;
+      const o = { ...imagenDe(objetivo), pendienteId };
       if (esEstudioConVista(o.tipo)) setEstudio({ ...o, tipo: o.tipo });
       else foto.current?.tomar(o, "camara");
     },
-    [imagenDe],
+    [imagenDe, alDeAhora],
   );
   const [recien, setRecien] = useState<PendienteDeHoja | null>(null);
   const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
@@ -931,6 +987,7 @@ export function ProveedorPiso({
               return;
             }
             vuelve?.guardado();
+            if (pendienteId) anotarReabierto(pendienteId, d.valor?.pendienteId);
             alDeshacer?.();
             mostrar({
               ...avisoDeDeshecho(Boolean(d.valor?.fotoSeQueda), mensaje),
@@ -942,7 +999,7 @@ export function ProveedorPiso({
         );
       },
     }),
-    [mostrar, revisar, deshaciendo],
+    [mostrar, revisar, deshaciendo, anotarReabierto],
   );
   /**
    * Aviso con «Deshacer» del pendiente (regresa al tiempo anterior o reabre lo cerrado). Sin `cambio` (ya
@@ -1020,6 +1077,9 @@ export function ProveedorPiso({
     ) => {
       // Lo que no diga quien llama (tiempo, asignación, ingreso) sale del censo a la vista.
       const delCenso = registro.get(pendienteId);
+      const ahora = alDeAhora(pendienteId);
+      if (!ahora) return;
+      pendienteId = ahora;
       if (deLlamada && delCenso) deLlamada = { ...delCenso, ...deLlamada };
       const de = deLlamada;
       // Asignar va aparte (jefe o médico de base); tocar el pendiente hace lo que sigue, a los tres (26 dic).
@@ -1353,6 +1413,7 @@ export function ProveedorPiso({
                         return d.error;
                       }
                       vuelve.guardado();
+                      anotarReabierto(pendienteId, d.valor.pendienteId);
                       return null;
                     },
                   }
@@ -1401,6 +1462,8 @@ export function ProveedorPiso({
       elegirMaterial,
       avisarConDeshacer,
       deshacerPendiente,
+      anotarReabierto,
+      alDeAhora,
       rolEfectivo,
       registro,
       tomarFoto,
@@ -1442,7 +1505,9 @@ export function ProveedorPiso({
     () => ({
       regreso,
       esperados,
-      oculto: (id) => ocultos.has(id),
+      oculto: (id) => ocultos.has(id) || ocultos.has(elDeAhora(reabiertos, id) ?? id),
+      elDeAhora: (id) => elDeAhora(reabiertos, id),
+      seReabrio,
       pedidos: (id) => pedidosAqui.filter((x) => x === id).length,
       resolver,
       asignar: (id, texto, de, o) => resolver(id, texto, de, { ...o, asignar: true }),
@@ -1483,6 +1548,8 @@ export function ProveedorPiso({
     [
       regreso,
       esperados,
+      reabiertos,
+      seReabrio,
       ocultos,
       pedidosAqui,
       resolver,
