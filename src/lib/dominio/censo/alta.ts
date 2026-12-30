@@ -203,3 +203,9 @@ export function tituloDeAlta(estado: EstadoEstancia): string {
 export function avisoDiferida(grave: boolean): string {
   return grave ? "En evolución · grave" : "En evolución";
 }
+
+/** El aviso al deshacerlo. `graveDeOtro`: alguien cambió después el grave y se queda como lo dejó; null, volvió al de antes. */
+export function avisoSigueDeAlta(graveDeOtro: boolean | null): string {
+  if (graveDeOtro === null) return "Sigue de alta";
+  return `Sigue de alta · ${graveDeOtro ? "Sigue grave" : "Ya no está grave"}`;
+}
