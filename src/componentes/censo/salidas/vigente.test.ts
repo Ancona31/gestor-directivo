@@ -96,6 +96,19 @@ describe("lo que cambió desde que se abrió el embudo", () => {
     ]);
     expect(JSON.stringify(r)).not.toContain("301");
   });
+  it("si requiere cirugía y material; un borrador de antes, que no lo trae, no avisa", () => {
+    const abierta = { ...base, cirugia: null, material: null };
+    const contestada = { ...base, cirugia: false, material: true };
+    const datos = ["cirugia", "material"] as const;
+    expect(loQueCambio(abierta, contestada, datos).map((x) => [x.titulo, x.ahora])).toEqual([
+      ["Ya contestaron si requiere cirugía", "Ahora: No requiere cirugía"],
+      ["Ya contestaron si requiere material", "Ahora: Sí requiere material"],
+    ]);
+    expect(loQueCambio(abierta, { ...abierta }, datos)).toEqual([]);
+    expect(loQueCambio(base, contestada, datos)).toEqual([]);
+    expect(vigenteValido(structuredClone(abierta))).toEqual(abierta);
+    expect(vigenteValido(structuredClone(base))).toEqual(base);
+  });
   it("los mismos pendientes en otro orden no son un cambio", () => {
     const dos = { ...base, pendientes: ["a", "b"] };
     const reacomodados = { ...base, pendientes: ["b", "a"] };

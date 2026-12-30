@@ -38,6 +38,7 @@ import {
   ETIQUETA_RESULTADO_VALORACION,
   porQueNoSePide,
   cirugiaPorCerrar,
+  tieneCirugiaPorDelante,
   destinoDePendiente,
   ofreceNoAplica,
   ANTECEDENTES,
@@ -131,6 +132,7 @@ import {
 } from "./HistorialPendientes";
 import { FilaDesdeElPase } from "./ResultadoDePendiente";
 import { ProveedorImagenes } from "@/componentes/censo/fotos/imagenes";
+import { useEgresoEnLaFicha } from "@/componentes/censo/salidas/EgresoEnLaFicha";
 import { serieDePendiente } from "@/lib/dominio/evolucion-fotos";
 import {
   agruparSeries,
@@ -297,6 +299,8 @@ export function Ficha({
   // «Dar de alta» (0530): solo al corriente; abre «¿Para cuándo?».
   const [paraCuando, setParaCuando] = useState(false);
   const darDeAltaALaVista = useDarDeAltaALaVista(p);
+  // Con cirugía programada, su egreso se abre aquí mismo (1475).
+  const alEgreso = useEgresoEnLaFicha(p.estancia_id, tieneCirugiaPorDelante(p), p);
   // Prioritarios del jefe (0380): «Agregar pendiente prioritario» y «Marcar como prioritario».
   const [hojaPrioritario, setHojaPrioritario] = useState<ObjetivoPrioritario | null>(null);
   // Lo que era nuevo al abrir la ficha se sigue marcando mientras esté abierta, aunque el
@@ -1620,7 +1624,12 @@ export function Ficha({
   const clavesBloques = bloques.map((b) => b.clave as SeccionFicha);
 
   return (
-    <div className="flex flex-col" data-ficha-tarjeta={p.estancia_id}>
+    <div
+      className="flex flex-col"
+      data-ficha-tarjeta={p.estancia_id}
+      onClickCapture={alEgreso.alTocar}
+      aria-busy={alEgreso.leyendo || undefined}
+    >
       {/* Arriba: quién es, qué tiene y su placa (maqueta: «Antes/después arriba»). En lo angosto
           (Ángel, 18 dic, maqueta «A · Placa arriba»): identificación, placas y luego el botón azul
           con las acciones rápidas; todo cabe en la primera pantalla del teléfono, así que
@@ -2092,6 +2101,7 @@ export function Ficha({
           <Retirar abierto={modalRetirar} alCerrar={() => setModalRetirar(false)} p={p} />
         </>
       ) : null}
+      {alEgreso.egreso}
     </div>
   );
 }

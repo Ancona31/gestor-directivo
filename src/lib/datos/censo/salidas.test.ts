@@ -9,6 +9,8 @@ import {
   egresarCaso,
   otroServicioCaso,
   guardarSalidaCaso,
+  iniciarProtocoloCaso,
+  responderCirugiaCaso,
   tercerNivelCaso,
   volverAEstadoCaso,
 } from "./salidas";
@@ -117,6 +119,72 @@ describe("egreso: se va sin operarse, clave y reintento", () => {
   });
 });
 
+describe("egreso con cirugía programada (1475)", () => {
+  const VISTA = {
+    id: "22222222-2222-4222-8222-222222222222",
+    sala: "Sala 2",
+    fecha: "2027-01-08",
+    hora: "08:00",
+  };
+  const ALTA = { tipo: "alta", medio: "propios_medios" } as const;
+
+  it("manda el material que se veía, y que no había; sin él, la base no lo compara", async () => {
+    const material = { que: "Placa", confirmado: false };
+    const f = clienteFalso({ fn_egresar_censo: EGRESO });
+    const vistas = [{ ...VISTA, material }, { ...VISTA, material: null }, VISTA];
+    const cirugia = { motivo: "no_quiere", vistas } as const;
+    await egresarCaso(f.cliente, ESTANCIA, { ...ALTA, cirugia }, CLAVE);
+    const { id, ...lugar } = VISTA;
+    const suya = { cirugia_id: id, ...lugar };
+    const args = f.llamadas[0].args as { p_cirugia: { vistas: object[] } };
+    expect(args.p_cirugia).toMatchObject({
+      vistas: [{ ...suya, material }, { ...suya, material: null }, suya],
+    });
+    expect(args.p_cirugia.vistas[2]).not.toHaveProperty("material");
+  });
+  it("manda el motivo y lo que se veía, y dice qué quitó", async () => {
+    const quitada = { que: "Clavo", sala: "Sala 2", fecha: "2027-01-08", hora: "08:00" };
+    const f = clienteFalso({
+      fn_egresar_censo: {
+        data: {
+          ...(EGRESO.data as object),
+          quirofano: { quitadas: [{ ...quitada, material: { que: "Placa", cancelado: true } }] },
+        },
+        error: null,
+      },
+    });
+    const cirugia = { motivo: "otra", detalle: " Se va a su pueblo ", vistas: [VISTA] } as const;
+    const r = await egresarCaso(f.cliente, ESTANCIA, { ...ALTA, cirugia }, CLAVE);
+    expect(f.llamadas[0].args).toMatchObject({
+      p_cirugia: {
+        motivo: "otra",
+        detalle: "Se va a su pueblo",
+        vistas: [{ cirugia_id: VISTA.id, sala: "Sala 2", fecha: "2027-01-08", hora: "08:00" }],
+      },
+    });
+    expect(r.respuesta).toMatchObject({
+      ok: true,
+      valor: { quitadas: [{ ...quitada, material: { que: "Placa", cancelado: true } }] },
+    });
+  });
+
+  it("sin cirugía a la vista lo dice: si alguien la programó mientras tanto, la base no guarda", async () => {
+    const f = clienteFalso({ fn_egresar_censo: EGRESO, fn_egresar_cambio_servicio: EGRESO });
+    await egresarCaso(f.cliente, ESTANCIA, ALTA, CLAVE);
+    const cambio = { tipo: "cambio_servicio", destino: "Medicina interna" } as const;
+    await egresarCaso(f.cliente, ESTANCIA, cambio, CLAVE);
+    for (const l of f.llamadas)
+      expect(l.args).toMatchObject({ p_cirugia: { motivo: null, detalle: null, vistas: [] } });
+  });
+
+  it("lo que llega mal formado del navegador no pasa a la base", async () => {
+    const f = clienteFalso({ fn_egresar_censo: EGRESO });
+    const cirugia = { motivo: "constructor", vistas: [{ ...VISTA, id: "x" }, null] };
+    await egresarCaso(f.cliente, ESTANCIA, { ...ALTA, cirugia: cirugia as never }, CLAVE);
+    expect(f.llamadas[0].args).toMatchObject({ p_cirugia: { motivo: null, vistas: [] } });
+  });
+});
+
 describe("candado de alta: se va sin operarse y luego la salida", () => {
   it("si la salida falla, reabre el protocolo que cerró; si reabrir falla, el error es el de la salida", async () => {
     const falla = clienteFalso({
@@ -196,11 +264,11 @@ describe("egreso: lo que contesta", () => {
 });
 
 describe("«Deshacer» un egreso (1376)", () => {
-  const VUELVE = { data: { id: ESTANCIA, cama: null }, error: null };
+  const VUELVE = { data: { estancia_id: ESTANCIA, cama: null }, error: null };
   const egreso = "2026-12-01T14:30:00.123456+00:00";
 
   it("desde el aviso nunca va como de otra persona, aunque se pida", async () => {
-    const f = clienteFalso({ fn_deshacer_egreso: VUELVE });
+    const f = clienteFalso({ fn_regresar_al_censo: VUELVE });
     const r = await deshacerEgresoCaso(f.cliente, ESTANCIA, {
       egreso,
       desde: "aviso",
@@ -212,13 +280,53 @@ describe("«Deshacer» un egreso (1376)", () => {
       p_egreso: egreso,
       p_de_otra_persona: false,
     });
-    expect(r.respuesta).toEqual({ ok: true, valor: { cama: null } });
+    expect(r.respuesta).toEqual({ ok: true, valor: { cama: null, cirugias: [] } });
+  });
+
+  it("dice qué pasó con la cirugía que el egreso había quitado (1475)", async () => {
+    const cirugia = { que: "Clavo", sala: "Sala 2", fecha: "2027-01-08", hora: "08:00" };
+    const f = clienteFalso({
+      fn_regresar_al_censo: {
+        data: {
+          estancia_id: ESTANCIA,
+          cama: "305",
+          quirofano: {
+            cirugias: [
+              {
+                ...cirugia,
+                resultado: "por_programar",
+                motivo: "ocupado",
+                texto: "Su lugar ya se ocupó: quedó por programar",
+                material: { que: "Placa", resultado: "solicitado" },
+              },
+            ],
+          },
+        },
+        error: null,
+      },
+    });
+    const r = await deshacerEgresoCaso(f.cliente, ESTANCIA, { egreso, desde: "aviso" });
+    expect(r.respuesta).toEqual({
+      ok: true,
+      valor: {
+        cama: "305",
+        cirugias: [
+          {
+            ...cirugia,
+            resultado: "por_programar",
+            motivo: "ocupado",
+            texto: "Su lugar ya se ocupó: quedó por programar",
+            material: { que: "Placa", igual: false },
+          },
+        ],
+      },
+    });
   });
 
   it("pasado el corte, a quien no es el jefe se le dice la regla, no que terminó su sesión", async () => {
     const message = "Ya pasó el corte de las 07:00: solo el jefe puede regresarlo al censo.";
     const f = clienteFalso({
-      fn_deshacer_egreso: {
+      fn_regresar_al_censo: {
         data: null,
         error: { code: "42501", message, hint: "pasado_el_corte" },
       },
@@ -231,7 +339,7 @@ describe("«Deshacer» un egreso (1376)", () => {
   });
 
   it("desde «Egresos de hoy», confirmado; sin motivo inventado y con el egreso que se vio", async () => {
-    const f = clienteFalso({ fn_deshacer_egreso: VUELVE });
+    const f = clienteFalso({ fn_regresar_al_censo: VUELVE });
     await deshacerEgresoCaso(f.cliente, ESTANCIA, {
       egreso,
       desde: "egresos_de_hoy",
@@ -395,28 +503,116 @@ describe("estado y grave con lo que se veía (1419)", () => {
     expect(f.nombres()).toEqual(["fn_cambiar_estado"]);
   });
 
-  it("salida del operado: grave va primero, y cada pendiente con su clave", async () => {
+  it("salida del operado: con lo que se veía y lo grave en un solo guardado, y cada pendiente con su clave", async () => {
     const ops = [
       { tipo: "salida", salida: "en_evolucion", motivo: "Se agravó" },
       { tipo: "grave", motivo: "Sangrado" },
       { tipo: "pendiente_libre", texto: "Curación" },
     ] as const;
-    const d = { visto: congelar({ grave: { grave: false, motivo: null } }), clave: CLAVE };
-    const choca = clienteFalso({ fn_marcar_grave: FALLO });
+    const estado = { estado: "en_evolucion", motivo: "Vigilancia" };
+    const d = {
+      visto: congelar({ grave: { grave: false, motivo: null } }),
+      loVisto: { estado, otra: 1 },
+      clave: CLAVE,
+    };
+    const choca = clienteFalso({ fn_salida_operado: FALLO });
     await guardarSalidaCaso(choca.cliente, ESTANCIA, null, [...ops], d);
-    expect(choca.nombres()).toEqual(["fn_marcar_grave"]);
+    expect(choca.nombres()).toEqual(["fn_salida_operado"]);
 
     const f = clienteFalso({
       fn_salida_operado: { data: { estado: "en_evolucion" }, error: null },
     });
     await guardarSalidaCaso(f.cliente, ESTANCIA, null, [...ops], d);
-    expect(f.nombres()).toEqual(["fn_marcar_grave", "fn_salida_operado", "fn_crear_pendiente"]);
-    expect(f.llamadas[0].args).toMatchObject({
-      p_visto: { grave: { grave: false, motivo: null } },
+    expect(f.nombres()).toEqual(["fn_salida_operado", "fn_crear_pendiente"]);
+    const [salida, pendiente] = f.llamadas.map((x) => x.args as { p_clave: string });
+    expect(salida).toMatchObject({
+      p_grave: "Sangrado",
+      p_visto: { estado, grave: { grave: false, motivo: null } },
     });
-    const clave = (f.llamadas[2].args as { p_clave: string }).p_clave;
-    expect(clave).toMatch(/^22222222-2222-4222-8222-2222222222/);
-    expect(clave).not.toBe(CLAVE);
+    expect((salida as unknown as { p_visto: object }).p_visto).not.toHaveProperty("otra");
+    for (const x of [salida, pendiente])
+      expect(x.p_clave).toMatch(/^22222222-2222-4222-8222-2222222222/);
+    expect(pendiente.p_clave).not.toBe(salida.p_clave);
+  });
+
+  it("salida del operado sin marcarlo grave: lo grave no se compara, y sin el estado visto tampoco", async () => {
+    const ops = [{ tipo: "salida", salida: "alta" }] as const;
+    const visto = congelar({ grave: { grave: false, motivo: null } });
+    const f = clienteFalso({ fn_salida_operado: { data: {}, error: null } });
+    await guardarSalidaCaso(f.cliente, ESTANCIA, null, [...ops], { visto, clave: CLAVE });
+    expect(f.llamadas[0].args).not.toHaveProperty("p_visto");
+    expect(f.llamadas[0].args).not.toHaveProperty("p_grave");
+  });
+});
+
+describe("requiere cirugía, material e iniciar protocolo con lo que se veía (1474)", () => {
+  const VISTO = {
+    cirugia: null,
+    material: null,
+    estado: { estado: "en_evolucion" as const, motivo: null },
+  };
+  const visto = congelar(VISTO);
+  const RESPUESTA = { data: { estado: "recien_ingresado", inicio_id: CLAVE }, error: null };
+
+  it("las dos respuestas van en un solo guardado, también si el material es «No»", async () => {
+    const f = clienteFalso({ fn_responder_cirugia: RESPUESTA });
+    const d = { requiere: true, requiereMaterial: false, visto, clave: CLAVE };
+    expect((await responderCirugiaCaso(f.cliente, ESTANCIA, d)).respuesta.ok).toBe(true);
+    expect(f.llamadas).toEqual([
+      {
+        nombre: "fn_responder_cirugia",
+        args: {
+          p_estancia: ESTANCIA,
+          p_requiere: true,
+          p_material: false,
+          p_visto: VISTO,
+          p_clave: CLAVE,
+        },
+      },
+    ]);
+  });
+
+  it("con «No» a la cirugía no se manda el material", async () => {
+    const f = clienteFalso({ fn_responder_cirugia: RESPUESTA });
+    const d = { requiere: false, requiereMaterial: true, visto, clave: CLAVE };
+    await responderCirugiaCaso(f.cliente, ESTANCIA, d);
+    expect(f.llamadas[0].args).not.toHaveProperty("p_material");
+  });
+
+  it("iniciar el protocolo también es una sola llamada; lo ya contestado no se manda", async () => {
+    const f = clienteFalso({ fn_iniciar_protocolo: RESPUESTA });
+    const d = { tipos: ["ecg", "ecg"], requiereMaterial: true, visto, clave: CLAVE };
+    await iniciarProtocoloCaso(f.cliente, ESTANCIA, d);
+    await iniciarProtocoloCaso(f.cliente, ESTANCIA, { ...d, requiereMaterial: null });
+    expect(f.nombres()).toEqual(["fn_iniciar_protocolo", "fn_iniciar_protocolo"]);
+    expect(f.llamadas[0].args).toEqual({
+      p_estancia: ESTANCIA,
+      p_tipos: ["ecg"],
+      p_requiere_material: true,
+      p_visto: VISTO,
+      p_clave: CLAVE,
+    });
+    expect(f.llamadas[1].args).not.toHaveProperty("p_requiere_material");
+  });
+
+  it("sin lo visto no se guarda", async () => {
+    const f = clienteFalso({});
+    const nada = null as never;
+    for (const r of [
+      await responderCirugiaCaso(f.cliente, ESTANCIA, {
+        requiere: true,
+        visto: nada,
+        clave: CLAVE,
+      }),
+      await iniciarProtocoloCaso(f.cliente, ESTANCIA, {
+        tipos: ["ecg"],
+        requiereMaterial: null,
+        visto: nada,
+        clave: CLAVE,
+      }),
+    ])
+      expect(r.respuesta).toMatchObject({ ok: false, codigo: "dato" });
+    expect(f.nombres()).toEqual([]);
   });
 });
 
