@@ -1,4 +1,4 @@
--- 1481 · La matrícula del médico de base es obligatoria al registrarse; al autorizar entra con la persona. Si ya es de
+-- 1493 · La matrícula del médico de base es obligatoria al registrarse; al autorizar entra con la persona. Si ya es de
 -- alguien, no se le dice a quien se registra y sí a la jefatura. Hospital a: Ana (titular), Beto (suplente), Caro (de base) y
 -- otro servicio (Sara, med-o). Hospital b: Vera (titular).
 begin;

@@ -1,4 +1,4 @@
--- 1481 · Acceso: la matrícula del médico de base es obligatoria al registrarse (pedido 2026-12-30-133).
+-- 1493 · Acceso: la matrícula del médico de base es obligatoria al registrarse (pedido 2026-12-30-133).
 -- El alta de la jefatura (0171) y la del suplente de fuera ya la pedían; faltaba el registro con enlace.
 -- A quien se registra no se le dice si esa matrícula ya es de alguien; lo ve la jefatura en su bandeja.
 -- Los médicos que ya existen sin matrícula se quedan como están.

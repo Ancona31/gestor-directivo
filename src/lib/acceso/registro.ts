@@ -75,7 +75,7 @@ export interface DatosSolicitud {
   rotante: boolean;
   /** Solo la colegiada: su servicio del hospital (de la lista cerrada). */
   servicioHospital?: string | null;
-  /** Solo el médico de base, y obligatoria (1481). */
+  /** Solo el médico de base, y obligatoria (1493). */
   matricula?: string;
 }
 
@@ -374,7 +374,7 @@ export interface FilaSolicitud {
   servicio_hospital?: string | null;
   /** Solo la bandeja de la colegiada (1478). */
   aparte?: boolean;
-  /** Solo la bandeja de la jefatura (1481). */
+  /** Solo la bandeja de la jefatura (1493). */
   matricula?: string | null;
   matricula_de?: string | null;
 }

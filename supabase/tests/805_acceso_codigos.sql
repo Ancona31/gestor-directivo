@@ -179,7 +179,7 @@ begin
   assert (select array_agg(nombre order by orden) from app.fn_agregar_personas(
             array['Darío Cuatro'], array[pg_temp.h('CCCCCCCC')], 'medico_base', null)) = array['Darío Cuatro'];
   assert pg_temp.error_de(format('select * from app.fn_agregar_personas(array[%L], array[%L::bytea], %L, null)',
-    'Lía Base', pg_temp.h('DDDDDDDD'), 'medico_base')) = '23502', 'un médico nuevo, solo con su matrícula (1481)';
+    'Lía Base', pg_temp.h('DDDDDDDD'), 'medico_base')) = '23502', 'un médico nuevo, solo con su matrícula (1493)';
 end $$;
 reset role;
 do $$
