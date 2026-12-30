@@ -1,4 +1,4 @@
--- 1578 · En Quirófano, primero se comprueba de quién es la cirugía y después se aparta. Dos hospitales y dos servicios
+-- 1477 · En Quirófano, primero se comprueba de quién es la cirugía y después se aparta. Dos hospitales y dos servicios
 -- (lib/quirofano_mover.sql). Una internada de Ortopedia, programada en su sala. Dani, de Cirugía del mismo hospital, y Carla, la
 -- vecina, prueban cada guardado con su id: contesta que no la encuentra y no queda apartada. Todo ficticio.
 begin;

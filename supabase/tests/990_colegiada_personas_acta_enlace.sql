@@ -265,7 +265,7 @@ begin
                        'servicio_hospital_id', pg_temp.sh('a1', 'ALM'), 'huella', pg_temp.hx('2'))));
   assert jsonb_array_length(p) = 2 and not (p -> 0 ->> 'ya_existia')::boolean and p -> 0 ->> 'vence_en' is not null, p::text;
   insert into ids values ('pm', (p -> 0 ->> 'personal_id')::uuid), ('pa', (p -> 1 ->> 'personal_id')::uuid);
-  -- La misma lista no duplica a nadie. El id de la ficha lo pone la base (1578).
+  -- La misma lista no duplica a nadie. El id de la ficha lo pone la base (1477).
   p := app.fn_agregar_personas_colegiada(jsonb_build_array(
     jsonb_build_object('referencia', pg_temp.u('51'), 'nombre', 'Dra. Ana Chablé Pech',
                        'servicio_hospital_id', pg_temp.sh('a1', 'URO'), 'huella', pg_temp.hx('3'))));

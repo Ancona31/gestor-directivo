@@ -1,4 +1,4 @@
--- 1578 · Quirófano: primero se comprueba de quién es la cirugía y después se aparta (pedido 2026-12-29-125; número provisional).
+-- 1477 · Quirófano: primero se comprueba de quién es la cirugía y después se aparta.
 --
 --  · app.apartar_internamiento y app.programacion_formar reciben el servicio de quien guarda y solo apartan lo suyo. Vacío, el de
 --    cualquier servicio del hospital: solo quien modera la colegiada (apartar en lote y autorizar).
@@ -38,7 +38,7 @@ begin
   ) v (f, antes, despues) loop
     def := pg_get_functiondef(x.f::regprocedure);
     if strpos(def, x.antes) = 0 then
-      raise exception '1578: % cambió: %', x.f, x.antes;
+      raise exception '1477: % cambió: %', x.f, x.antes;
     end if;
     execute format('drop function %s', x.f::regprocedure);
     execute replace(def, x.antes, x.despues);
@@ -113,7 +113,7 @@ begin
     cross join lateral (select p.oid::regprocedure as fn from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = z.f) y loop
     def := pg_get_functiondef(x.fn);
     if (length(def) - length(replace(def, x.antes, ''))) / length(x.antes) <> 1 then
-      raise exception '1578: % cambió: %', x.f, x.antes;
+      raise exception '1477: % cambió: %', x.f, x.antes;
     end if;
     execute replace(def, x.antes, x.despues);
   end loop;
