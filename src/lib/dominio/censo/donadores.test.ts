@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cuantosDe,
+  cuentasVigentes,
   donadoresDesdeBase,
   notaDelCierre,
   opcionesDeLlegada,
@@ -124,5 +125,20 @@ describe("los donadores ya completados", () => {
       "en el banco",
     ]);
     expect(notaDelCierre("Ya están los donadores", {})).toBe("Ya están los donadores");
+  });
+});
+
+describe("cuentas que se ven en la hoja", () => {
+  const cuenta = (id: string) => ({
+    id,
+    llegaron: 0,
+    comentario: null,
+    en: "2027-01-04",
+    por: null,
+  });
+  it("quita solo lo que se deshizo aquí, aunque la lectura todavía lo traiga", () => {
+    const todas = [cuenta("a"), cuenta("b")];
+    expect(cuentasVigentes(todas, new Set(["b"])).map((c) => c.id)).toEqual(["a"]);
+    expect(cuentasVigentes(todas, new Set())).toEqual(todas);
   });
 });

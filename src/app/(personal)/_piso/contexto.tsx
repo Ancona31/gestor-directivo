@@ -163,6 +163,10 @@ export interface LoQueSeDeshace<A extends unknown[]> {
   /** El pendiente que vuelve a la lista. */
   pendienteId?: string;
   alDeshacer?: () => void;
+  /** Al tocar «Deshacer», antes de la respuesta. */
+  alPedir?: () => void;
+  /** No se deshizo, o no se supo. */
+  alFallar?: () => void;
 }
 
 /** Del pendiente que se resuelve, lo necesario para ofrecer su foto (VPO, VPA, ECG). */
@@ -730,6 +734,15 @@ export function ProveedorPiso({
     hoja: PendienteDeHoja;
     de: DonadoresDelPendiente;
   } | null>(null);
+  /** Las cuentas de donadores que se deshacen aquí: no se enseñan mientras llega la lectura sin ellas. */
+  const [cuentasDeshechas, setCuentasDeshechas] = useState<ReadonlySet<string>>(() => new Set());
+  const ocultarCuenta = (id: string, deshecha: boolean) =>
+    setCuentasDeshechas((s) => {
+      const n = new Set(s);
+      if (deshecha) n.add(id);
+      else n.delete(id);
+      return n;
+    });
   // «Agregar comentario» del aviso, tras completar de un toque.
   const [comentarioDe, setComentarioDe] = useState<{ o: ObjetivoFoto; clave: string } | null>(null);
   const comentar = useCallback(
@@ -772,19 +785,26 @@ export function ProveedorPiso({
     if (deAlta(p)) setDiferir({ p, desdePendiente: false });
   }, []);
   const conDeshacer = useCallback<ValorPiso["conDeshacer"]>(
-    ({ nombre, accion, args, sobre, mensaje, pendienteId, alDeshacer }) => ({
+    ({ nombre, accion, args, sobre, mensaje, pendienteId, alDeshacer, alPedir, alFallar }) => ({
       etiqueta: "Deshacer",
-      alElegir: () =>
-        guardarAccion(iniciar, { nombre, sobre, accion, args, repetible: true }, (d) => {
-          if (!revisar(d)) return;
-          if (pendienteId) quitar(pendienteId);
-          alDeshacer?.();
-          mostrar({
-            ...avisoDeDeshecho(Boolean(d.valor?.fotoSeQueda), mensaje),
-            icono: "deshacer",
-            tono: "acento",
-          });
-        }),
+      alElegir: () => {
+        alPedir?.();
+        guardarAccion(
+          iniciar,
+          { nombre, sobre, accion, args, repetible: true },
+          (d) => {
+            if (!revisar(d)) return alFallar?.();
+            if (pendienteId) quitar(pendienteId);
+            alDeshacer?.();
+            mostrar({
+              ...avisoDeDeshecho(Boolean(d.valor?.fotoSeQueda), mensaje),
+              icono: "deshacer",
+              tono: "acento",
+            });
+          },
+          alFallar,
+        );
+      },
     }),
     [mostrar, revisar, quitar],
   );
@@ -1684,6 +1704,7 @@ export function ProveedorPiso({
       <HojaDonadores
         abierta={llegada?.hoja ?? null}
         de={llegada?.de ?? null}
+        deshechas={cuentasDeshechas}
         alCerrar={() => setLlegada(null)}
         quitar={quitarDe(llegada?.hoja, () => setLlegada(null))}
         alYaHecho={(r) => {
@@ -1721,6 +1742,9 @@ export function ProveedorPiso({
                   accion: deshacerDonadoresAccion,
                   args: () => [r.registroId],
                   mensaje: p.paciente,
+                  alPedir: () => ocultarCuenta(r.registroId, true),
+                  alDeshacer: () => ocultarCuenta(r.registroId, true),
+                  alFallar: () => ocultarCuenta(r.registroId, false),
                 })
               : undefined,
           });
