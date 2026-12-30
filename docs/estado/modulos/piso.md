@@ -83,6 +83,14 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+    - **RELEVO 30-dic, 21:08 UTC (vale sobre todo lo de abajo):**
+      - **Unidos hoy además:** 97 (PR 439, 1527), 156-A (PR 456, copiar solo la afiliación). develop = 90b85dab2.
+      - **442** (78a076199): PASA con Rendimiento, entregado al PM para unir.
+      - **454** («atrás» y «Marcar grave»): Material lo regresó por una falla: pasados 30 min, «Continuar» abre en blanco sin recargar (lo escrito no se pierde). a9273f185b7d84cc5 la corrige en `/home/user/piso-151` y afirma la prueba «otra persona lo marcó mientras tanto». Falta sha, verde, Material y REPORTE.
+      - **154** (PR 455, e3a75e2fe): PASA en el ingreso; menor anotada con Quirófano (dos respuestas de material en el mismo instante). El egreso espera a Ángel.
+      - **156-B:** tres maquetas de la tarjeta con Ángel; se recomendó la A. Nada se construye hasta que elija.
+      - **97 en Safari:** lista marcable para Ángel (40 pasos Mac, 4 iPhone) entregada al PM. Si falla un paso, se corrige enseguida (ab2359c456d51fa6d).
+      - Se borraron las copias de trabajo viejas de Piso (todo está en sus ramas); quedan `piso-151`, `piso-impresion`, `piso-freno` y `piso-freno-gesto`. Disco: 30 GB libres.
     - **RELEVO 30-dic, 20:23 UTC (vale sobre todo lo de abajo):**
       - **Unidos:** 445 y 452 (149). develop = d9e8ad4f6.
       - **97** (PR 439 en 45ab49f28; local 5b5e4ab25 en `/home/user/piso-impresion`): ya sin lo de «Formatos», con la 1527, el 445 y la menor de Rendimiento (la app no se recarga con la hoja de compartir abierta). ab2359c456d51fa6d corre la tanda de navegador. Luego subir, descripción, verde, que Base y Quirófano vean solo la diferencia desde 45ab49f28, y sha al PM. Después, los pasos de Safari (`scratchpad/pasos-safari-97.md`).
