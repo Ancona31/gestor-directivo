@@ -31,7 +31,7 @@ end $$;
 create function app.especialidades_conocidas() returns table (nombre text, otras text[])
 language sql immutable set search_path = pg_catalog, pg_temp as $$
   values
-    ('Alergología', array['Alergia']),
+    ('Alergología', '{}'),
     ('Anestesiología', array['Anestesia']),
     ('Angiología y cirugía vascular', array['Angiología', 'Cirugía vascular']),
     ('Audiología', '{}'),
@@ -49,13 +49,13 @@ language sql immutable set search_path = pg_catalog, pg_temp as $$
     ('Coloproctología', array['Proctología']),
     ('Cuidados paliativos', array['Medicina paliativa']),
     ('Dermatología', '{}'),
-    ('Endocrinología', '{}'),
+    ('Endocrinología', array['Endocrino']),
     ('Epidemiología', '{}'),
     ('Estomatología', array['Odontología']),
     ('Gastroenterología', array['Gastro']),
     ('Genética', '{}'),
     ('Geriatría', '{}'),
-    ('Ginecología y obstetricia', array['Ginecología', 'Obstetricia']),
+    ('Ginecología y obstetricia', array['Ginecología', 'Gineco', 'Obstetricia']),
     ('Hematología', '{}'),
     ('Hepatología', '{}'),
     ('Infectología', array['Infecto']),
@@ -91,7 +91,7 @@ comment on function app.especialidades_conocidas() is
 
 create function app.especialidad_de(p_servicio uuid, p_texto text) returns text
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
-  with t as (select regexp_replace(app.normalizar_busqueda(p_texto), '^(solicitar )?((interconsulta|valoracion|revaloracion) )?(servicio )?', '') as x),
+  with t as (select regexp_replace(app.normalizar_busqueda(p_texto), '^((solicitar|interconsulta|ic|i c|valorar|valoracion|revaloracion|urgente|servicio) )*', '') as x),
   formas as (
     select c.nombre, app.normalizar_busqueda(c.nombre) as forma, 1 as orden from public.cat_servicios_interconsulta c where c.servicio_id = p_servicio
     union all
@@ -101,6 +101,8 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
       left join public.cat_servicios_interconsulta c on c.servicio_id = p_servicio and app.normalizar_busqueda(c.nombre) = app.normalizar_busqueda(k.nombre))
   select f.nombre from formas f, t
    where f.forma <> '' and starts_with(t.x || ' ', f.forma || ' ')
+     -- «Por cirugía cardiaca previa» es un antecedente, no a quién se le pide.
+     and not starts_with(t.x, f.forma || ' previ')
    order by length(f.forma) desc, f.orden limit 1
 $$;
 comment on function app.especialidad_de(uuid, text) is

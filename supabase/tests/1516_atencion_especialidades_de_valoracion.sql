@@ -59,6 +59,10 @@ do $$ declare r record; begin
     ('INFECTOLOGIA', 'Infectología'), ('Solicitar valoración por Oncología', 'Oncología'), ('interconsulta al servicio de urología', 'Urología'),
     ('Medicina interna, por la presión', 'Medicina interna'), ('cirugia vascular', 'Angiología y cirugía vascular'), ('la UCI', 'Terapia intensiva'),
     ('Neurocirugía', 'Neurocirugía'), ('Cirugía plástica y reconstructiva', 'Cirugía plástica'), ('Medicina fisica y rehabilitacion', 'Medicina física y rehabilitación'),
+    ('Valorar por cardiología', 'Cardiología'), ('Interconsulta urgente a infectología', 'Infectología'), ('IC Nefrología', 'Nefrología'), ('I.C. a Gineco', 'Ginecología y obstetricia'),
+    ('Endocrino', 'Endocrinología'), ('Cirugía cardiaca', 'Cirugía cardiovascular'),
+    -- El motivo o un antecedente no son la especialidad.
+    ('Interconsulta por alergia a la penicilina', null), ('Interconsulta por cirugía cardiaca previa', null),
     ('Cirugía', null), ('Dra. Neumología', null), ('Cardiologíaz', null), ('Absceso, Infectología', null), ('', null), (null, null)) v (escrito, dice) loop
     assert app.especialidad_de(pg_temp.k('sa'), r.escrito) is not distinct from r.dice, format('%s: %s', r.escrito, app.especialidad_de(pg_temp.k('sa'), r.escrito));
   end loop;
