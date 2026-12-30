@@ -68,6 +68,7 @@ import { paredEnZona } from "@/lib/dominio/fechas";
 import { useQuietoBajoElDedo } from "./dedo-en-pantalla";
 import { TiraEvidencia } from "./Evidencia";
 import { SeccionPendientes } from "./PendientesDelPase";
+import type { EscritosDelPase } from "./escritos";
 import { SeccionResultados } from "./ResultadosDelPase";
 import { SeccionHistorial } from "./HistorialDelPase";
 
@@ -102,8 +103,10 @@ export interface PropsTarjeta {
   seccion: SeccionTarjeta;
   alSeccion: (s: SeccionTarjeta) => void;
   alAbrirFicha: () => void;
-  /** «Tipo, para quién y más opciones…»: la hoja completa de agregar, con lo ya escrito. */
+  /** «Agregar» del renglón: la hoja completa, con lo ya escrito. */
   alAgregar: (texto: string) => void;
+  /** Lo escrito en ese renglón, por paciente. */
+  escritos: EscritosDelPase;
   alDeshacerVisto?: (() => void) | null;
   /** Botones fijos (en el iPad y la computadora; en el teléfono van al pie de la pantalla). */
   pie?: ReactNode;
@@ -134,6 +137,7 @@ export function TarjetaPase({
   alSeccion,
   alAbrirFicha,
   alAgregar,
+  escritos,
   alDeshacerVisto,
   pie,
   resaltados,
@@ -487,6 +491,7 @@ export function TarjetaPase({
       conTitulo={comp}
       alAbrirFicha={alAbrirFicha}
       alAgregar={alAgregar}
+      escritos={escritos}
       alCorregir={() => setDx(true)}
       resaltados={resaltados}
       ahora={ahora}

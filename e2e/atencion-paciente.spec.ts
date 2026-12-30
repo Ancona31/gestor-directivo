@@ -206,7 +206,7 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   // El jefe le contesta con una de sus respuestas.
   await page.reload();
   await expect(page.getByText("Escribieron desde su casa")).toBeVisible();
-  await page.getByRole("button", { name: /María Girasol Nube/ }).click();
+  await page.getByRole("button", { name: /^(\d+ ?)?María Girasol Nube/ }).click();
   await expect(page.getByRole("link", { name: "55 0000 0099" })).toBeVisible();
   await expect(page.getByText("Desde otro teléfono dejaron: 55 0000 0014")).toBeVisible();
   await page.getByRole("button", { name: "Contestar" }).click();
@@ -299,7 +299,7 @@ test("Incapacidad: hace su comprobante, se abre con su código y el jefe cambia 
   // El jefe ve a qué viene y con quién, y cambia lo que lee el paciente.
   await page.goto("/administrativo/atencion");
   await page.getByRole("button", { name: "Incapacidad 1" }).click();
-  await page.getByRole("button", { name: /María Girasol Nube/ }).click();
+  await page.getByRole("button", { name: /^(\d+ ?)?María Girasol Nube/ }).click();
   await expect(page.getByText("Su médico", { exact: true })).toBeVisible();
   await expect(page.getByText(medicos[0])).toBeVisible();
   await page.getByText("Textos", { exact: true }).click({ force: true });
@@ -390,7 +390,7 @@ test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve e
 
   await page.goto("/administrativo/atencion");
   await page.getByRole("button", { name: "Quejas 1" }).click();
-  await page.getByRole("button", { name: /María Girasol Nube/ }).click();
+  await page.getByRole("button", { name: /^(\d+ ?)?María Girasol Nube/ }).click();
   await expect(page.getByText(`Queja con ${medicos[0]}`, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Que pase" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Contestar" })).toHaveCount(0);
@@ -569,6 +569,15 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await solicitar(browser, servicioId, medicos[0], "Girasol Nube María");
   const cirugia = uuid(psql(`select id from public.cirugias where servicio_id = '${servicioId}'`));
 
+  // Nadie espera: al jefe le salen los que ya se pueden programar.
+  await page.goto("/administrativo/atencion");
+  const listo = page.getByRole("listitem").filter({ hasText: "Girasol Nube María" });
+  await expect(listo).toContainText("Consulta externa. No le falta nada.");
+  await expect(listo.getByRole("link")).toHaveAttribute(
+    "href",
+    `/quirofano?programar=${cirugia}&regreso=${cirugia}`,
+  );
+
   await entrarPaciente(tel, conQr, "María Girasol Nube");
   await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
   await tel.getByLabel(/Teléfono/).fill("5500000014");
@@ -636,5 +645,45 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await expect(sala.getByText("Es el siguiente")).toBeVisible();
   await page.goto("/administrativo/atencion");
   await expect(page.getByRole("button", { name: "En piso 1" })).toBeVisible();
+
+  // Con todo lo suyo y una interconsulta abierta: dice de qué servicio, nunca lo escrito.
+  const estancia = uuid(
+    psql(`select id from public.estancias where servicio_id = '${servicioId}' and cama = '412'`),
+  );
+  const suyo = "unidad_id, servicio_id, estancia_id";
+  const deEsta = `from public.estancias e where e.id = '${estancia}'`;
+  psql(`insert into public.laboratorios (${suyo}, tomado_en, contexto, hb, tp_seg, plaquetas, glucosa, tsh)
+          select unidad_id, servicio_id, id, now(), 'prequirurgico', 14, 12, 250000, 90, 2 ${deEsta};
+        insert into public.valoraciones (${suyo}, tipo, resultado, fecha)
+          select unidad_id, servicio_id, id, t::public.tipo_valoracion, 'apto', current_date
+            from unnest(array['vpo', 'vpa']) t, public.estancias e where e.id = '${estancia}';
+        update public.pendientes set estado = 'resuelto', cierre_decision = 'hecho', cerrado_en = now()
+         where estancia_id = '${estancia}' and estado = 'abierto' and tipo <> 'programar_cirugia';
+        insert into public.pendientes (${suyo}, tipo, origen, estado, cierre_decision, cerrado_en)
+          select unidad_id, servicio_id, id, t::public.tipo_pendiente, 'manual', 'resuelto', 'hecho', now()
+            from unnest(array['ecg', 'rx_torax', 'rx_lesion']) t, public.estancias e where e.id = '${estancia}';
+        insert into public.cat_servicios_interconsulta (unidad_id, servicio_id, nombre)
+          values ('${unidadId}', '${servicioId}', 'Cardiología') on conflict do nothing;
+        insert into public.pendientes (${suyo}, tipo, origen, descripcion, datos)
+          select unidad_id, servicio_id, id, 'interconsulta', 'manual', 'Soplo por estudiar', '{"servicio": "Cardiología"}' ${deEsta};
+        select app.recalcular_estado('${estancia}')`);
+  const verla = async (cual: RegExp) => {
+    await casa.reload();
+    await casa.getByRole("button", { name: cual }).click();
+  };
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Valoración por Cardiología")).toBeVisible();
+  await expect(casa.getByText(/^Listo, en espera/)).toHaveCount(0);
+  await expect(casa.locator("body")).not.toContainText("Soplo");
+  await verla(/^Mi fecha de cirugía/);
+  await expect(casa.getByText("Valoración por Cardiología")).toBeVisible();
+
+  // La contestan: ya solo espera fecha.
+  psql(`update public.pendientes set estado = 'resuelto', cierre_decision = 'hecho', cerrado_en = now()
+         where estancia_id = '${estancia}' and tipo = 'interconsulta';
+        select app.recalcular_estado('${estancia}')`);
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Listo, en espera de que le asignen fecha")).toBeVisible();
+  await expect(casa.getByText("Valoración por Cardiología")).toHaveCount(0);
   await calle.close();
 });

@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   Aviso,
   Boton,
+  clases,
   clasesBoton,
   ControlSegmentado,
   EstadoVacio,
@@ -32,7 +33,6 @@ import {
   filtroDe,
   FILTROS,
   MOTIVOS,
-  resumenDeTurnos,
   telefonoLegible,
   type Atencion as DatosDeAtencion,
   type Caso,
@@ -47,6 +47,7 @@ import { darPasoDelTurno, llamarTurno } from "./acciones";
 import { AgregarTurno } from "./AgregarTurno";
 import { Contestar } from "./Contestar";
 import type { AnuncioAbierto } from "./EditarAnuncio";
+import { ElDia, ListosSinFecha, YaPasaron } from "./ElDia";
 import { HorarioDeTurnos } from "./HorarioDeTurnos";
 import { ParteQuejas, VerSolicitud } from "./ParteQuejas";
 import { ParteTele } from "./ParteTele";
@@ -75,6 +76,8 @@ export function Atencion({
   const [hoja, setHoja] = useState<"agregar" | "horario" | null>(null);
   const [elegido, setElegido] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [veListos, setVeListos] = useState(false);
+  const [vePasaron, setVePasaron] = useState(false);
   const [contesta, setContesta] = useState<Caso | null>(null);
   const [anuncio, setAnuncio] = useState<AnuncioAbierto | null>(null);
   const cambios = useCambios();
@@ -84,7 +87,7 @@ export function Atencion({
   const ancha = usePantallaAncha();
   const zona = useZona();
 
-  const { turnos, casa, suspendidos, hoy } = atencion;
+  const { turnos, pasaron, casa, suspendidos, listos, hoy } = atencion;
   const conUsted = turnos.find((t) => t.llamado) ?? null;
   const esperan = turnos.length - (conUsted ? 1 : 0);
   const afuera = conUsted ? [conUsted, ...turnos.filter((t) => t !== conUsted)] : turnos;
@@ -95,10 +98,13 @@ export function Atencion({
   const casaVisibles = casa.filter(pasa);
   const suspendidosVisibles = suspendidos.filter(pasa);
   if (buscanFecha) casaVisibles.sort((a, b) => (b.cirugia?.dias ?? 0) - (a.cirugia?.dias ?? 0));
+  const casos = [...turnos, ...suspendidos, ...casa];
+  // Sin nadie en la lista no hay filtros: el que estaba puesto ya no cuenta.
+  const verTodo = filtro === "todos" || casos.length === 0;
   // Lo que se tocó: alguien de afuera, o quien escribió desde su casa. Sin tocar nada, quien está con el jefe.
   const deTurno = (t: TurnoAfuera): Abierto => ({ id: t.id, turno: t, caso: t.caso });
   const abiertos = [
-    ...turnos.map(deTurno),
+    ...[...turnos, ...pasaron].map(deTurno),
     ...[...suspendidos, ...casa].map((c) => ({ id: c.id, turno: null, caso: c })),
   ];
   const tocado = abiertos.find((a) => a.id === elegido) ?? null;
@@ -141,26 +147,7 @@ export function Atencion({
     <Pantalla titulo="Atención a pacientes" ancho="amplio" compactoEscritorio>
       <div className="flex flex-col gap-4 pb-8">
         <div className="flex flex-wrap items-center gap-2">
-          {parte === "pacientes" ? (
-            <>
-              <Boton
-                variante="gris"
-                tamano="compacto"
-                icono="engrane"
-                onClick={() => setHoja("horario")}
-              >
-                {resumenDeTurnos(atencion)}
-              </Boton>
-              <Boton
-                variante="tintado"
-                tamano="compacto"
-                icono="mas"
-                onClick={() => setHoja("agregar")}
-              >
-                Agregar turno
-              </Boton>
-            </>
-          ) : parte === "tele" ? (
+          {parte === "tele" ? (
             <Boton
               variante="tintado"
               tamano="compacto"
@@ -180,6 +167,15 @@ export function Atencion({
           />
         </div>
         {avisos}
+        {parte === "pacientes" ? (
+          <ElDia
+            atencion={atencion}
+            elegido={abierto?.id ?? null}
+            alTocar={setElegido}
+            alVerHorario={() => setHoja("horario")}
+            alAgregar={() => setHoja("agregar")}
+          />
+        ) : null}
         {conUsted ? (
           <SiguesAqui
             key={conUsted.entro ?? conUsted.id}
@@ -200,7 +196,7 @@ export function Atencion({
           <ParteQuejas quejas={atencion.quejas} hoy={atencion.hoy} cambios={cambios} />
         ) : parte === "textos" ? (
           <ParteTextos guardados={atencion.textos} cambios={cambios} />
-        ) : abiertos.length === 0 ? (
+        ) : abiertos.length + listos.length === 0 ? (
           <EstadoVacio
             icono="personas"
             titulo="Nadie por atender"
@@ -208,12 +204,13 @@ export function Atencion({
           />
         ) : (
           <>
-            <Filtros
-              casos={[...turnos, ...suspendidos, ...casa]}
-              valor={filtro}
-              alCambiar={setFiltro}
-            />
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+            {casos.length ? <Filtros casos={casos} valor={filtro} alCambiar={setFiltro} /> : null}
+            <div
+              className={clases(
+                "grid items-start gap-4",
+                abiertos.length > 0 && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]",
+              )}
+            >
               <div className="flex min-w-0 flex-col gap-4">
                 {turnos.length ? (
                   <Mando
@@ -282,7 +279,23 @@ export function Atencion({
                     ))}
                   </Lista>
                 ) : null}
-                {afueraVisibles.length + suspendidosVisibles.length + casaVisibles.length === 0 ? (
+                {verTodo ? (
+                  <>
+                    <ListosSinFecha
+                      listos={listos}
+                      todos={veListos}
+                      alVerTodos={() => setVeListos(true)}
+                    />
+                    <YaPasaron
+                      turnos={pasaron}
+                      abierto={vePasaron}
+                      alAbrir={() => setVePasaron(!vePasaron)}
+                      elegido={abierto?.id ?? null}
+                      alTocar={setElegido}
+                    />
+                  </>
+                ) : afueraVisibles.length + suspendidosVisibles.length + casaVisibles.length ===
+                  0 ? (
                   <p className="py-6 text-center text-cuerpo text-texto-secundario">
                     Nadie por atender
                   </p>
@@ -514,6 +527,11 @@ function Ficha({
         {c?.queja?.cambio ? <Insignia tono="acento">Pide cambiar de médico</Insignia> : null}
         {s ? <Insignia>{`${mayuscula(cuandoFue(s.fecha, hoy))} · ${s.de}`}</Insignia> : null}
         {t ? <Insignia>{llego(t, zona).replace("ll", "Ll")}</Insignia> : null}
+        {t?.cierre ? (
+          <Insignia tono={t.cierre === "paso" ? undefined : "rojo"}>
+            {t.cierre === "paso" ? "Ya pasó" : "No llegó"}
+          </Insignia>
+        ) : null}
         {t?.fueraDeCupo ? <Insignia tono="naranja">Fuera de cupo</Insignia> : null}
       </div>
       {c ? <Detalle caso={c} /> : null}
@@ -534,9 +552,9 @@ function Ficha({
         </Lista>
       ) : null}
       {c?.queja?.solicitud ? <VerSolicitud token={c.queja.solicitud} /> : null}
-      {t?.llamado && !c ? null : (
+      {(t?.llamado || t?.cierre) && !c ? null : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
-          {t && !t.llamado ? (
+          {t && !t.llamado && !t.cierre ? (
             <Boton variante="tintado" cargando={ocupado} onClick={alPasar}>
               Que pase
             </Boton>
@@ -555,8 +573,8 @@ function Ficha({
               {s ? "Reprogramar" : "Programar"}
             </EnlaceTransicion>
           ) : null}
-          {/* Ni una queja ni a quien falleció se le contesta por escrito. */}
-          {c && !c.queja && !c.cerrado && (!s || s.persona) ? (
+          {/* Ni una queja, ni a quien falleció, ni a quien ya habló con el jefe se le contesta por escrito. */}
+          {c && t?.cierre !== "paso" && !c.queja && !c.cerrado && (!s || s.persona) ? (
             <Boton variante={t || programar ? "gris" : "tintado"} onClick={() => alContestar(c)}>
               Contestar
             </Boton>

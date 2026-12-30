@@ -1549,7 +1549,7 @@ export function pasosDetener(a: Respuestas): PasoSalida[] {
     {
       id: "motivo",
       pregunta: "¿Qué lo detiene?",
-      ayuda: "Su protocolo está completo. Esto es para quien programa.",
+      ayuda: "Ya se puede programar. Esto es para quien programa.",
       resumen: "Lo detiene",
       opciones: MOTIVOS_DETENCION.map((m) => ({
         valor: m.motivo,

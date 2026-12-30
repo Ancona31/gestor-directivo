@@ -151,8 +151,8 @@ async function capturas(ancho: number, j: Jefatura, paciente: string, estancia: 
     await hoja.getByRole("button", { name: "Enterado" }).click();
     await expect(hoja).toBeHidden();
     await foto(page, `${sfx}-franja`);
-    await page.locator("[data-y-mas]").click();
-    await expect(page.locator("[data-cola-prioritarios]")).toBeVisible();
+    await page.locator("[data-ver-prioritarios]").click();
+    await expect(page.locator("[data-pendientes-de-hoy]")).toBeVisible();
     await foto(page, `${sfx}-cola`);
     await page.goto(`/censo?paciente=${estancia}`);
     await expect(page.locator("[data-prioritarios-ficha]").first()).toBeVisible();

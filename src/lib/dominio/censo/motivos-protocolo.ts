@@ -19,7 +19,7 @@
  * base eligen «Programar de todos modos».
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
-import type { JuicioProtocolo, MotivoProtocolo } from "./fila";
+import type { FilaCenso, JuicioProtocolo, MotivoProtocolo } from "./fila";
 
 /** Las claves que el semáforo calcula: el resumen del embudo ya predice cómo quedan. */
 const DEL_SEMAFORO = new Set([
@@ -73,6 +73,111 @@ export const GRAVES_DEL_PROTOCOLO: ReadonlySet<string> = new Set(["hb_baja", "gl
 /** ¿El motivo es un valor grave de laboratorio? */
 export function esGraveDelProtocolo(clave: string): boolean {
   return GRAVES_DEL_PROTOCOLO.has(clave);
+}
+
+/**
+ * La valoración de otra especialidad que sigue abierta (1507, Ángel): «Falta valoración de
+ * Cardiología», con su pendiente. No está en `DEL_SEMAFORO`: el embudo no la captura y su resumen la
+ * toma de la base, así que con una abierta no dice «Tiene protocolo completo».
+ */
+const FALTA_VALORACION = "falta_valoracion";
+
+/**
+ * «Falta hemoglobina» → «hemoglobina»: el título ya dice «Falta» o «Le falta», no se repite.
+ */
+export function sinPrefijoFalta(texto: string): string {
+  // 1509: lo que se dice al programar sin protocolo no empieza con «Falta».
+  const anteriores = /^laboratorios de antes de la última cirugía: (.+)$/i.exec(texto.trim());
+  if (anteriores) return `laboratorios posteriores a la última cirugía (${anteriores[1]})`;
+  const limpio = texto
+    .trim()
+    .replace(/^no hay (?=valoración)/i, "")
+    .replace(/^(le\s+)?faltan?\s+(el\s+|la\s+|los\s+|las\s+)?/i, "");
+  return limpio || texto.trim();
+}
+
+/** Lo mismo, para un renglón propio bajo «Le falta»: con mayúscula. */
+export function faltaEnRenglon(texto: string): string {
+  const t = sinPrefijoFalta(texto);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** Las interconsultas que hoy detienen al paciente, según la base (una por servicio). */
+export function valoracionesQueFaltan(f: {
+  protocolo?: Pick<JuicioProtocolo, "motivos"> | null;
+}): MotivoProtocolo[] {
+  return (f.protocolo?.motivos ?? []).filter((m) => m.clave === FALTA_VALORACION);
+}
+
+/** ¿Este pendiente es una interconsulta que hoy detiene al paciente? */
+export function esValoracionQueFalta(
+  f: { protocolo?: Pick<JuicioProtocolo, "motivos"> | null },
+  pendienteId: string,
+): boolean {
+  return valoracionesQueFaltan(f).some((m) => m.pendiente_id === pendienteId);
+}
+
+/** Lo que de verdad falta: lo que lo detiene y lo que se dejó pasar con «Sin protocolo completo». */
+function faltasDelJuez(
+  j: Pick<JuicioProtocolo, "motivos" | "sin_protocolo_completo"> | null | undefined,
+): MotivoProtocolo[] {
+  return [...(j?.motivos ?? []), ...(j?.sin_protocolo_completo?.faltan ?? [])].filter(
+    (m) => m.clave !== "estado" && m.clave !== "detencion",
+  );
+}
+
+/**
+ * Lo que el juez dice que falta, para el encabezado «Protocolo prequirúrgico» de la ficha: nunca
+ * «Completo» con algo pendiente (1507). Solo antes de programarse; después ya no lo detiene.
+ * `valoraciones` no tienen renglón en esa sección; `otras`, lo demás, tal cual lo dice la base.
+ */
+export function faltaSegunElJuez(
+  f: {
+    estado: string;
+    protocolo?: Pick<JuicioProtocolo, "motivos" | "sin_protocolo_completo"> | null;
+  },
+  /** Lo que se acaba de resolver en la pantalla y la base aún no relee. */
+  resuelto: (pendienteId: string) => boolean = () => false,
+): { valoraciones: string[]; otras: string[] } {
+  if (f.estado !== "recien_ingresado" && f.estado !== "listo_para_programar")
+    return { valoraciones: [], otras: [] };
+  const faltan = faltasDelJuez(f.protocolo).filter(
+    (m) => !(m.pendiente_id && resuelto(m.pendiente_id)),
+  );
+  const es = (m: MotivoProtocolo) => m.clave === FALTA_VALORACION;
+  return {
+    valoraciones: faltan.filter(es).map((m) => faltaEnRenglon(m.texto)),
+    otras: faltan.filter((m) => !es(m)).map((m) => m.texto),
+  };
+}
+
+/** El servicio que falta de un motivo así: «Cardiología». */
+export function servicioQueFalta(m: Pick<MotivoProtocolo, "texto">): string {
+  return m.texto.replace(/^Falta (la )?valoración de /, "");
+}
+
+/**
+ * El renglón con su semáforo diciendo lo mismo que el juez: las valoraciones que faltan van con lo
+ * demás que falta y el verde pasa a amarillo. Así la burbuja del Censo, el siguiente paso y
+ * «Ingresos nuevos» no dicen «Listo» de quien espera una interconsulta.
+ */
+export function conValoracionesQueFaltan<T extends Pick<FilaCenso, "semaforo" | "protocolo">>(
+  f: T,
+): T {
+  // También la que se dejó pasar: el semáforo dice lo que falta, aunque ya se pueda programar.
+  const faltan = faltasDelJuez(f.protocolo).filter((m) => m.clave === FALTA_VALORACION);
+  if (!faltan.length) return f;
+  return {
+    ...f,
+    semaforo: {
+      ...f.semaforo,
+      color: f.semaforo.color === "verde" ? "amarillo" : f.semaforo.color,
+      motivos: [
+        ...f.semaforo.motivos,
+        ...faltan.map((m) => ({ clave: m.clave, nivel: "amarillo" as const, texto: m.texto })),
+      ],
+    },
+  };
 }
 
 /** Laboratorios abiertos (su clave es el tipo del pendiente): se resuelven capturando una toma. */
@@ -184,6 +289,11 @@ export function accesoMotivoProtocolo(
       return {
         href: m.pendiente_id ? `${ficha}&pendiente=${m.pendiente_id}` : ficha,
         etiqueta: "Ver lo que lo detiene",
+      };
+    case FALTA_VALORACION:
+      return {
+        href: m.pendiente_id ? `${ficha}&pendiente=${m.pendiente_id}` : ficha,
+        etiqueta: "Ver la interconsulta",
       };
     case "vpo_no_apto":
     case "vpa_no_apto":

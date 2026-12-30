@@ -11,8 +11,8 @@ import { fechaHora, identidadImpresa } from "../formatos";
 
 /**
  * El vale de un pedido de material, con la sesión de quien lo imprime: la base (app.vale_material)
- * busca el pedido dentro de su servicio. No se guarda: cada vez sale lo pedido en ese momento, con el
- * mismo folio. Generarlo no cambia nada: cuando sale a imprimir, la pantalla llama a `marcarValeImpreso`.
+ * busca el pedido dentro de su servicio y dice a nombre de quién sale. No se guarda: cada vez sale lo
+ * pedido en ese momento, con el mismo folio. Generarlo no cambia nada: cuando sale a imprimir, la pantalla llama a `marcarValeImpreso`.
  */
 export async function generarVale(
   cliente: ClienteSupabase,
@@ -43,14 +43,19 @@ export async function generarVale(
   return { ok: true, pdf, archivo: `vale-material-${folioDeVale(vale.folio)}.pdf` };
 }
 
-function firmaDe(s: ValeMaterial["solicita"]): string | null {
+/** Sin matrícula queda la raya para escribirla a mano. */
+export function firmaDe(s: ValeMaterial["solicita"]): string | null {
   if (!s) return null;
-  const tipo = s.tipo;
-  return personaEnFirma({
-    nombre: s.nombre,
-    matricula: s.matricula,
-    tipo: tipo === "jefe" || tipo === "medico_base" || tipo === "residente" ? tipo : null,
-    grado: s.grado,
-    suplente: false,
-  });
+  const { tipo } = s;
+  return personaEnFirma(
+    {
+      nombre: s.nombre,
+      matricula: s.matricula,
+      tipo: tipo === "jefe" || tipo === "medico_base" || tipo === "residente" ? tipo : null,
+      grado: s.grado,
+      suplente: s.suplente,
+    },
+    false,
+    true,
+  );
 }

@@ -137,6 +137,7 @@ begin
     p_diagnostico_texto => 'Fractura de tobillo derecho',
     p_sin_alergias_conocidas => true);
   perform app.fn_crear_pendiente(v_estancia, 'otro', 'Revisar la herida');
+  perform app.fn_programar_directo(v_estancia);  -- 1509
   perform app.registrar_lectura('censo_impreso', '5e3d0000-0000-4000-8000-0000000dbb01', 'exportar');
   perform app.registrar_lectura('formato_impreso', v_estancia, 'exportar');
   v_archivo := (app.fn_reservar_archivo('otro', 'image/jpeg', 1000, 'estancia', v_estancia)).id;
@@ -157,12 +158,13 @@ begin
   insert into privado.segundo_factor_sesiones (sesion_auth, user_id) values (v_sesion, v_usuario_a);
   perform set_config('request.jwt.claim.sub', v_usuario_a::text, true);
   perform set_config('request.jwt.claims', jsonb_build_object('sub', v_usuario_a, 'session_id', v_sesion)::text, true);
-  perform app.fn_ingresar_paciente(
+  v_estancia := (app.fn_ingresar_paciente(
     p_clave_idempotencia => '5e3d0000-0000-4000-8000-0000000da103', p_nombre_completo => 'Paciente Otro A Mano',
     p_via_ingreso => 'urgencias', p_nss => '9911223355', p_agregado => '1F1985OR',
     p_ingreso_en => now() - interval '3 hours', p_diagnostico_cie10 => 'S82.6', p_lado => 'izquierdo',
     p_diagnostico_texto => 'Fractura de tobillo izquierdo',
-    p_sin_alergias_conocidas => true);
+    p_sin_alergias_conocidas => true) ->> 'estancia_id')::uuid;
+  perform app.fn_programar_directo(v_estancia);
   perform app.registrar_lectura('pendientes_de_hoy_impreso', (select id from public.servicios
                                 where id <> '5e3d0000-0000-4000-8000-0000000dbb01'), 'exportar');
   delete from privado.segundo_factor_sesiones where sesion_auth = v_sesion;
@@ -198,6 +200,7 @@ begin
   assert (select count(distinct unidad_id) from public.depuraciones_censos) = 2, 'depuraciones de las dos unidades';
   assert (select count(*) from auditoria.lecturas) >= 3, 'lecturas';
   assert exists (select from public.archivos), 'archivo';
+  assert (select count(distinct unidad_id) from public.programaciones_directas) = 2, '«Programar sin protocolo quirúrgico» de las dos unidades';
   assert exists (select from public.entregas_pedidas), 'entrega pedida';
   assert (select count(*) from public.notificaciones) >= 2, 'avisos';
   assert (select count(*) from public.telegram_vinculos) = 2, 'vínculos';

@@ -4,6 +4,12 @@ import {
   GRAVES_DEL_PROTOCOLO,
   esGraveDelProtocolo,
   accesoMotivoProtocolo,
+  conValoracionesQueFaltan,
+  faltaEnRenglon,
+  sinPrefijoFalta,
+  faltaSegunElJuez,
+  esValoracionQueFalta,
+  servicioQueFalta,
   avisosDelProtocolo,
   esAvisoDelProtocolo,
   leyendaAvisos,
@@ -13,7 +19,9 @@ import {
   sugerenciaReprogramar,
   textoMotivoProtocolo,
 } from "./motivos-protocolo";
-import type { JuicioProtocolo } from "./fila";
+import { resumenProtocolo } from "../secciones-ficha";
+import type { JuicioProtocolo, ProgramarCirugia } from "./fila";
+import { lineaProgramar } from "./recomendaciones";
 
 const E = "00000000-0000-0000-0000-000000000640";
 const juicio = (...motivos: JuicioProtocolo["motivos"]): JuicioProtocolo => ({
@@ -90,6 +98,86 @@ describe("un solo juez del protocolo (0640)", () => {
     ]);
     // Si el embudo pide toma, el laboratorio abierto se resuelve ahí.
     expect(motivosFueraDelEmbudo(m, true).map((x) => x.clave)).toEqual(["detencion"]);
+  });
+
+  it("la valoración de otra especialidad (1507): acceso, resumen del embudo y semáforo", () => {
+    const falta = {
+      clave: "falta_valoracion",
+      nivel: "amarillo",
+      texto: "Falta valoración de Cardiología",
+      pendiente_id: "i1",
+    };
+    const j = juicio(falta);
+    const m = motivosDelProtocolo(j, E, {});
+    expect(m[0].acceso).toEqual({
+      href: `/censo?paciente=${E}&pendiente=i1`,
+      etiqueta: "Ver la interconsulta",
+    });
+    // El embudo no la captura: su resumen no puede decir «Tiene protocolo completo».
+    expect(motivosFueraDelEmbudo(m, true).map((x) => x.texto)).toEqual([falta.texto]);
+    expect(servicioQueFalta(falta)).toBe("Cardiología");
+    expect(esValoracionQueFalta({ protocolo: j }, "i1")).toBe(true);
+    expect(esValoracionQueFalta({ protocolo: j }, "otro")).toBe(false);
+    const semaforo = (color: "verde" | "rojo") => ({ color, motivos: [] });
+    const con = (color: "verde" | "rojo", protocolo: JuicioProtocolo) =>
+      conValoracionesQueFaltan({ semaforo: semaforo(color), protocolo }).semaforo;
+    expect(con("verde", j)).toEqual({
+      color: "amarillo",
+      motivos: [{ clave: falta.clave, nivel: "amarillo", texto: falta.texto }],
+    });
+    expect(con("rojo", j).color).toBe("rojo");
+    expect(con("verde", juicio())).toEqual(semaforo("verde"));
+    // La que se dejó pasar con «Sin protocolo completo» sigue faltando: tampoco en verde.
+    const pasada = {
+      ...juicio(),
+      sin_protocolo_completo: { faltan: [falta] },
+    } as unknown as JuicioProtocolo;
+    expect(con("verde", pasada).color).toBe("amarillo");
+
+    // El encabezado «Protocolo prequirúrgico» no dice «Completo» con una abierta.
+    const dice = (estado: string, protocolo: JuicioProtocolo, resuelto?: (id: string) => boolean) =>
+      resumenProtocolo([], faltaSegunElJuez({ estado, protocolo }, resuelto));
+    expect(dice("recien_ingresado", j)).toBe("Falta 1: Valoración de Cardiología");
+    expect(dice("listo_para_programar", pasada)).toBe("Falta 1: Valoración de Cardiología");
+    expect(dice("recien_ingresado", j, (id) => id === "i1")).toBe("Completo");
+    expect(dice("listo_para_programar", juicio())).toBe("Completo");
+    expect(dice("programado", j)).toBe("Completo");
+    expect(
+      resumenProtocolo(
+        [{ tipo: "ecg" }],
+        faltaSegunElJuez({ estado: "recien_ingresado", protocolo: j }),
+      ),
+    ).toBe("Faltan 2: ECG, Valoración de Cardiología");
+    // Lo que no es un renglón pendiente se dice como lo dice la base.
+    const hb = juicio({ clave: "hb_baja", nivel: "rojo", texto: "Corregir Hb 5, menor de 10" });
+    expect(dice("recien_ingresado", hb)).toBe("Corregir Hb 5, menor de 10");
+  });
+
+  it("«Falta» se dice una sola vez (1507)", () => {
+    const programar = {
+      condicion: "le_falta" as const,
+      motivos: ["Falta valoración de Cardiología", "Falta la valoración de otro servicio", "VPA"],
+      detenciones: [],
+    } as unknown as ProgramarCirugia;
+    expect(lineaProgramar(programar, "2026-12-30T12:00:00Z")).toBe(
+      "Completar protocolo · Falta: valoración de Cardiología, valoración de otro servicio, VPA",
+    );
+    expect(faltaEnRenglon("Falta valoración de Cardiología")).toBe("Valoración de Cardiología");
+    expect(faltaEnRenglon("Corregir Hb 5, menor de 10")).toBe("Corregir Hb 5, menor de 10");
+  });
+
+  it("lo que faltaba al programar sin protocolo se lee tras «Le faltaba:» y bajo «Le falta»", () => {
+    const valoracion = "No hay valoración para esta cirugía";
+    const labs = "Laboratorios de antes de la última cirugía: Hb, TP, plaquetas";
+    expect([valoracion, labs, "Falta decir si lleva material"].map(sinPrefijoFalta)).toEqual([
+      "valoración para esta cirugía",
+      "laboratorios posteriores a la última cirugía (Hb, TP, plaquetas)",
+      "decir si lleva material",
+    ]);
+    expect(faltaEnRenglon(valoracion)).toBe("Valoración para esta cirugía");
+    expect(faltaEnRenglon(labs)).toBe(
+      "Laboratorios posteriores a la última cirugía (Hb, TP, plaquetas)",
+    );
   });
 
   it("falta y aviso: una sola lista, espejo de app.protocolo_es_aviso", () => {

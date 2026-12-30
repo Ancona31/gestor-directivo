@@ -11,7 +11,7 @@ import {
   textoRecomendaciones,
 } from "./recomendaciones";
 import { rutaProgramar } from "./programacion";
-import type { DetencionProgramar } from "./fila";
+import type { DetencionProgramar, JuicioProtocolo } from "./fila";
 import type { VigenciaLabs } from "./vigencia";
 
 const val = (
@@ -76,6 +76,13 @@ describe("programar sin pregunta (entrega 2)", () => {
     ).toBe("VPO apto 2 dic · VPA apto c/rec. 3 dic · labs vigentes hasta el 28 dic");
     expect(evidenciaProgramar({ valoraciones: { vpo: null, vpa: null } })).toBe(
       "Protocolo completo",
+    );
+    const protocolo = { sin_protocolo_completo: {} } as Pick<
+      JuicioProtocolo,
+      "sin_protocolo_completo"
+    >;
+    expect(evidenciaProgramar({ valoraciones: { vpo: null, vpa: null }, protocolo })).toBe(
+      "Sin protocolo completo",
     );
   });
   it("aviso de labs que vencen pronto (vencidos no: eso ya lo hace la base)", () => {

@@ -143,6 +143,8 @@ export interface InicioDelPaciente {
     /** Su solicitud trae un teléfono al cual llamarle; no se dice cuál. */
     llamar: boolean;
     faltan: Falta[];
+    /** De qué servicios, si falta `int`; nulo, no está en el catálogo. */
+    valoraciones: (string | null)[];
     /** Hoy ya dijo que la quiere. */
     pidio: boolean;
   } | null;
@@ -153,6 +155,9 @@ export interface InicioDelPaciente {
       actualizado: string;
       ya: Falta[];
       faltan: Falta[];
+      valoraciones: (string | null)[];
+      /** Piso lo da por listo, no le falta nada y espera fecha. */
+      listo: boolean;
       fecha: string | null;
       hora: string | null;
     } | null;
@@ -284,6 +289,7 @@ export function leerInicio(
   const [turno] = lista([o.turno].filter(Boolean));
   const [cirugia] = lista([o.cirugia].filter(Boolean));
   const [piso] = lista([o.piso].filter(Boolean));
+  const valoraciones = (Array.isArray(piso?.valoraciones) ? piso.valoraciones : []).map(siHay);
   // Lo decide la base, y no se dice por qué.
   const general = o.general === true;
   const sinTurno = general && o.con_turno !== true;
@@ -311,6 +317,7 @@ export function leerInicio(
           hora: siHay(cirugia.hora),
           llamar: cirugia.llamar === true,
           faltan: leerFaltas(cirugia.faltan),
+          valoraciones,
           pidio: cirugia.pidio === true,
         }
       : null,
@@ -321,6 +328,8 @@ export function leerInicio(
                 actualizado: `${cuandoFue(String(piso.actualizado).slice(0, 10), t.hoy)}, ${horaCorta(String(piso.actualizado).slice(11))}`,
                 ya: leerFaltas(piso.ya),
                 faltan: leerFaltas(piso.faltan),
+                valoraciones,
+                listo: piso.listo === true,
                 fecha: siHay(piso.fecha),
                 hora: siHay(piso.hora),
               }

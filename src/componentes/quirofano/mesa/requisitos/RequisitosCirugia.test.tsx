@@ -56,6 +56,27 @@ describe("RequisitosCirugia", () => {
     expect(html).toMatch(/data-requisito="donacion"[\s\S]*data-tono="aviso"/);
   });
 
+  it("junto a los donadores de la mesa dice los que cuenta Piso", () => {
+    const pinta = (contestado: boolean, compacto: boolean) =>
+      renderToStaticMarkup(
+        <RequisitosCirugia
+          zona="America/Tijuana"
+          cirugia={pendiente}
+          protocolo={{
+            ...P,
+            donadoresPiso: { pedidos: 2, llegaron: 1, sinNumero: false, contestado },
+          }}
+          version={1}
+          compacto={compacto}
+        />,
+      );
+    for (const compacto of [false, true]) {
+      expect(pinta(true, compacto)).toContain("En Piso · Donadores: 1 de 2");
+      expect(pinta(false, compacto)).not.toContain("En Piso");
+    }
+    expect(pinta(true, false)).toContain("<b>0</b> donadores");
+  });
+
   it("el servicio dueño palomea el protocolo y los donadores (0 · 1 · 2)", () => {
     const html = renderToStaticMarkup(
       <RequisitosCirugia

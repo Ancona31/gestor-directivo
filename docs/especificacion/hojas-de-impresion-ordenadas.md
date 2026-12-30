@@ -74,8 +74,9 @@ conserva su texto. Para lectores de pantalla, «Se ve en» sigue llamándose «C
 - **Sin tratante:** en consulta externa, el médico que la manda; en urgencia, su cirujano. Con la misma regla.
 - **Tratante de baja, o suplente de fuera que ya terminó, con el paciente todavía a su nombre:** su suplente, si tiene
   una ausencia vigente con uno; si no, el jefe, hasta que se reasigne.
-- **Quien imprime no firma:** sigue en el pie. En el 4-30-8, «Médico directivo que autoriza» sigue siendo el jefe.
-- **La reimpresión conserva el nombre de la primera vez.** Una hoja de antes de esta regla toma el del día en que se
+- **Quien imprime no firma:** sigue en el pie. En el 4-30-8, «Médico directivo que autoriza» es el jefe (o quien suple la
+  jefatura) del día en que se emitió.
+- **La reimpresión conserva los nombres de la primera vez**, también el de quien autoriza el 4-30-8 (1512). Una hoja de antes de esta regla toma el del día en que se
   reimprime por primera vez, y lo conserva.
 - **Sin matrícula**, el renglón deja una raya para escribirla. Nunca sale la de otra persona. Si se captura después, la
   reimpresión ya la lleva.
