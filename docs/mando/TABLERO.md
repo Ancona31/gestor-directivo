@@ -235,7 +235,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1468 (398, la tele, unido); la 1462 no se usa. **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Sigue el 400 (1469); la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1469 (400, unido); la 1462 no se usa. **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen la 1470 de Quirófano y luego 394 (1471) y 395 (1472) de Acceso, ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
@@ -243,6 +243,7 @@ La última en `develop` es la 1468 (398, la tele, unido); la 1462 no se usa. **P
 | 1478 | 1478 | Acceso | Pedido 125, PR 407 (58c1b7428, en verde); lo pasa Base, con MCP sí; texto aprobado por Ángel; archivos por ver y su turno |
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1481 | 1483 | Administrativo | Pedido 129: calendario y hora de la cirugía (1481 y 1482; terminado en 2652b3875, lo pasan Acceso y Quirófano; sin PR hasta su turno) y la dirección del QR (1483, 2fb3be4a3; la pasa Acceso y la toma Quirófano para su comprobante); MCP sí. Tras los teléfonos del 128: sin teléfono en la solicitud, no sale el aviso |
+| 1494 | 1496 | Quirófano | Pedido 128: observaciones del médico (1494) y prioritaria (1495), las revisa Material; detalles desde la cola (1496), faltan sus pruebas de navegador. Sin SQL y ya revisado: filtro de protocolo y «no requiere» (c1b63d01d), abre PR |
 | 1493 | 1493 | Acceso | Pedido 133: matrícula obligatoria al registrarse; construido; **captura aprobada por Ángel** (https://claude.ai/artifact/A7bWnTCeZVTYKWWbuWKD4u); falta que Base la revise |
 | 1492 | 1492 | Administrativo | Pedido 129: sin teléfono en la solicitud no sale el aviso; lo pasa Acceso en 62ccb5421, con MCP sí; después de la 1490 |
 | 1490 | 1491 | Quirófano | Pedido 128: teléfonos, ya también en el detalle (1490; los pasa Material en 835ba7327, con MCP sí; una menor a 320 px que no detiene; sin PR); d y e, los pasa Material en 19c0e53c2, con MCP sí (falta que Quirófano reporte y pida número); y comprobante con QR (1491, después de la 1483 y la 1490; lo pasa Material en 726718614, con MCP sí; Acceso pasa lo público en el mismo sha; falta que Quirófano corrija dos avisos que hablan del código cuando no sale) |
@@ -258,9 +259,9 @@ La última en `develop` es la 1468 (398, la tele, unido); la 1462 no se usa. **P
 | 1463 | 1463 | Piso | El «No apto» que podría quedar tapado, primero de los 18 casos; detrás de la 1459 |
 | 1471 | 1472 | Acceso | Cierre de fases 1 y 2: `rol_del_servicio` (1471, revisa Piso) y 13 funciones (1472, revisa Base) |
 | 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931, con MCP sí; al día con el 389 y en verde en 822b28de8; entra después del 397, el 411 y el 391 |
-| 1469 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, PR 400; lo pasa Material en be1a28c30, con MCP sí; archivos por ver) y la copia de la programación (1470; la pasa Material en d30900932, con MCP sí; sin PR todavía); en su turno. La hora del hospital de Quirófano, PR 405, **unido** (6af35fa8), sin migración. Los compromisos, la semana con dos juntas, ya van corregidos en la parte 1 |
+| 1470 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, PR 400, **unido**) y la copia de la programación (1470, fcc390e62; la pasa Material, con MCP sí; abre PR); es su turno. La hora del hospital de Quirófano, PR 405, **unido** (6af35fa8), sin migración. Los compromisos, la semana con dos juntas, ya van corregidos en la parte 1 |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1494 en adelante (la 1486, la 1487 y la 1488 son pruebas): el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1497 en adelante (la 1486, la 1487 y la 1488 son pruebas): el número se da al ir a unir, en el orden en que cada PR quede listo.
