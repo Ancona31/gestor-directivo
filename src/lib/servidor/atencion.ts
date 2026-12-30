@@ -126,16 +126,19 @@ export async function logoDelDocumento(
   return logoConToken(token, ip, cual);
 }
 
-/** La misma hoja en PDF, tamaño carta, con los logos de Configuración; null, ya no abre. */
+/** La misma hoja en PDF, tamaño carta, con los logos de Configuración; null, ya no abre. `jefe`: con su sesión. */
 export async function documentoEnPDF(
   token: string,
   ip: string | null,
   origen: string,
+  jefe?: SesionJefe,
 ): Promise<{ bytes: Buffer; nombre: string } | null> {
-  const la = await documentoConToken(token, ip, origen);
+  const la = await documentoConToken(token, ip, origen, jefe);
   if (la.estado !== "abierta") return null;
   const logo = async (cual: CualLogo) => {
-    const png = la.hoja.logos[cual] ? await logoConToken(token, ip, cual).catch(() => null) : null;
+    const png = la.hoja.logos[cual]
+      ? await logoConToken(token, ip, cual, jefe).catch(() => null)
+      : null;
     return png ? `data:image/png;base64,${Buffer.from(png).toString("base64")}` : null;
   };
   const [principal, secundario] = await Promise.all([logo("principal"), logo("secundario")]);

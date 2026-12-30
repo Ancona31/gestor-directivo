@@ -16,6 +16,8 @@ export function DireccionFija({
   instruccion,
   sinCrear,
   botones,
+  renovar,
+  apagada = false,
   alCambiar,
   lista,
   nueva,
@@ -31,6 +33,10 @@ export function DireccionFija({
   sinCrear: string;
   /** Lo primero que se hace con ella, además de copiarla. */
   botones: (url: string) => ReactNode;
+  /** Cómo se dice cambiarla: el botón, la pregunta y su «sí». */
+  renovar: { boton: string; pregunta: string; si: string };
+  /** La página de los pacientes está apagada: no se copia ni se imprime; sí se renueva. */
+  apagada?: boolean;
   /** Qué pasa con la de ahora, en la pregunta. */
   alCambiar: string;
   /** Lo que se avisa al crearla y al cambiarla. */
@@ -57,9 +63,23 @@ export function DireccionFija({
 
   return (
     <>
-      <Lista titulo={titulo} pie={pie}>
+      <Lista titulo={titulo} pie={apagada ? undefined : pie}>
         <li className="flex flex-col gap-3 p-4">
-          {enlace?.url ? (
+          {apagada ? (
+            <>
+              <p>Apagada. No va a abrir hasta que la enciendas.</p>
+              {enlace?.id ? (
+                <Boton
+                  variante="gris"
+                  tamano="compacto"
+                  className="self-start"
+                  onClick={() => setCambiar(true)}
+                >
+                  {renovar.boton}
+                </Boton>
+              ) : null}
+            </>
+          ) : enlace?.url ? (
             <>
               <p>{instruccion}</p>
               <p
@@ -79,7 +99,7 @@ export function DireccionFija({
                   Copiar
                 </Boton>
                 <Boton variante="gris" tamano="compacto" onClick={() => setCambiar(true)}>
-                  Cambiar dirección
+                  {renovar.boton}
                 </Boton>
               </div>
             </>
@@ -87,7 +107,7 @@ export function DireccionFija({
             <>
               <p>Esta dirección ya no se puede copiar. Cámbiala para tener otra.</p>
               <Boton tamano="compacto" className="self-start" onClick={() => setCambiar(true)}>
-                Cambiar dirección
+                {renovar.boton}
               </Boton>
             </>
           ) : enlace ? (
@@ -110,11 +130,11 @@ export function DireccionFija({
       <Alerta
         abierto={cambiar}
         alCerrar={() => setCambiar(false)}
-        titulo="¿Cambiar la dirección?"
+        titulo={renovar.pregunta}
         mensaje={alCambiar}
         acciones={[
           { etiqueta: "Cancelar", estilo: "cancelar", alElegir: () => setCambiar(false) },
-          { etiqueta: "Cambiar", estilo: "destructiva", alElegir: () => hacer("cambiar", nueva) },
+          { etiqueta: renovar.si, estilo: "destructiva", alElegir: () => hacer("cambiar", nueva) },
         ]}
       />
     </>

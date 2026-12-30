@@ -266,8 +266,8 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await page.emulateMedia({ media: "print" });
   await expect(hojaImpresa.getByText("Con este código no se saca turno.")).toBeVisible();
   await page.emulateMedia({ media: "screen" });
-  await page.getByRole("button", { name: "Cambiar dirección" }).last().click();
-  await page.getByRole("button", { name: "Cambiar", exact: true }).click();
+  await page.getByRole("button", { name: "Renovar enlace y QR" }).click();
+  await page.getByRole("button", { name: "Renovar", exact: true }).click();
   await expect(suya).not.toContainText(fija);
   await vuelve.goto(fija);
   await expect(vuelve.getByText("Esta dirección no abre")).toBeVisible();
@@ -441,6 +441,110 @@ test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve e
   await expect(page.getByText(/^Sin quejas en/)).toBeVisible();
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(page.getByRole("button", { name: /pide cambiar de médico/ })).toBeVisible();
+  await calle.close();
+});
+
+test("Apagada: nada abre sin cuenta, el jefe sigue trabajando, y al encender todo regresa", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { calle, tel, fija, conQr, medicos } = await conTele(page, browser);
+  const tele = await calle.newPage();
+  await tele.goto(new URL(tel.url()).pathname);
+  await expect(tele.locator(".tele-qr path")).toBeVisible();
+
+  // Con turno, queja y solicitud; y a medio escribir otro asunto.
+  await entrarPaciente(tel, conQr, "María Girasol Nube");
+  await tel.getByRole("button", { name: /^Tuve un problema con mi médico/ }).click();
+  await tel.getByLabel(/Teléfono/).fill("5500000014");
+  await tel.getByRole("button", { name: "Seguir" }).click();
+  await tel.getByLabel("¿Con qué médico?").selectOption({ label: medicos[0] });
+  await tel.getByLabel("Cuéntenos qué pasó").fill("No me explicó por qué cambió mi fecha");
+  await tel.getByRole("button", { name: "Enviar" }).click();
+  await tel.getByRole("button", { name: /^Cambiar de médico tratante/ }).click();
+  await tel.getByLabel("Escríbalo con sus palabras").fill("Quiero otra opinión");
+  await tel.getByRole("button", { name: "Hacer mi solicitud" }).click();
+  const descarga = await tel.getByRole("link", { name: "Descargar" }).getAttribute("href");
+  const comprobante = `/atencion/documento/${descarga!.split("/").at(-1)}`;
+  await tel.getByRole("button", { name: "Terminar" }).click();
+  await tel.getByRole("button", { name: /^Tuve un problema con mi médico/ }).click();
+  await tel.getByRole("button", { name: /^Hablar con el jefe/ }).click();
+  await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  await tel.getByRole("button", { name: "Atrás" }).click();
+  await tel.getByRole("button", { name: /Otro asunto/ }).click();
+  await tel.getByRole("button", { name: "No, es otra cosa" }).click();
+  await tel.getByLabel("Escríbalo con sus palabras").fill("¿Ya está mi hoja?");
+
+  await page.goto("/administrativo/atencion");
+  const boton = page.getByRole("region", { name: "Página de pacientes" });
+  await expect(boton.getByText("Página de pacientes encendida")).toBeVisible();
+  await boton.getByRole("button", { name: "Apagar" }).click();
+  const pregunta = page.getByRole("alertdialog", { name: "¿Apagar la página de los pacientes?" });
+  await pregunta.getByRole("button", { name: "Cancelar" }).click();
+  await expect(boton.getByText("Página de pacientes encendida")).toBeVisible();
+  await boton.getByRole("button", { name: "Apagar" }).click();
+  await pregunta.getByRole("button", { name: "Apagar" }).click();
+  await expect(boton.getByText("Página de pacientes apagada")).toBeVisible();
+  await expect(boton.getByText(/^La apagó .+, hoy a las \d{2}:\d{2}\.$/)).toBeVisible();
+
+  // Lo que escribía no se pierde ni se manda.
+  const NO = "Por el momento esta página no está disponible";
+  await tel
+    .getByRole("button", { name: /^(Enviar|Sacar turno|Agregar)/ })
+    .first()
+    .click();
+  await expect(tel.getByText(`${NO}. Pregunte en jefatura.`)).toBeVisible();
+  await expect(tel.getByLabel("Escríbalo con sus palabras")).toHaveValue("¿Ya está mi hoja?");
+  // Los dos caminos, el comprobante y la tele.
+  const otra = await calle.newPage();
+  for (const ruta of [fija, conQr]) {
+    await otra.goto(ruta);
+    await expect(otra.getByRole("heading", { name: NO })).toBeVisible();
+    await expect(otra.getByText("Pregunte en jefatura.")).toBeVisible();
+  }
+  const papel = await calle.newPage();
+  await papel.goto(comprobante);
+  await expect(
+    papel.getByRole("heading", { name: "Por el momento no se puede consultar este comprobante" }),
+  ).toBeVisible();
+  await expect(papel.getByText("María Girasol Nube")).toHaveCount(0);
+  expect((await papel.request.get(descarga!)).status()).toBe(404);
+  await tele.reload();
+  await expect(tele.getByText("María G.")).toBeVisible();
+  await expect(tele.locator(".tele-qr path")).toHaveCount(0);
+
+  // El jefe llama al que ya tenía turno, abre la solicitud, y renovar no la enciende.
+  await page.getByRole("button", { name: "Siguiente paciente" }).click();
+  await expect(page.getByRole("button", { name: "Ya entró" })).toBeVisible();
+  await page.getByText("Quejas", { exact: true }).click({ force: true });
+  await page.getByRole("button", { name: /pide cambiar de médico/ }).click();
+  await page.getByRole("button", { name: "Ver solicitud" }).click();
+  const vista = page.getByRole("dialog", { name: "Solicitud de cambio de médico" });
+  await expect(vista.locator("canvas, img").first()).toBeVisible({ timeout: 30_000 });
+  await vista.getByRole("button", { name: "Cerrar" }).click();
+  await expect(vista).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Cerrar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByText("Tele", { exact: true }).click({ force: true });
+  await expect(page.getByText("Apagada. No va a abrir hasta que la enciendas.")).toBeVisible();
+  await expect(page.locator("[data-direccion=paciente]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Renovar enlace y QR" }).click();
+  await page.getByRole("button", { name: "Renovar", exact: true }).click();
+  await expect(page.getByText("Dirección nueva. Imprime otra vez su QR.")).toBeVisible();
+  await expect(boton.getByText("Página de pacientes apagada")).toBeVisible();
+
+  await boton.getByRole("button", { name: "Encender" }).click();
+  await expect(boton.getByText("Página de pacientes encendida")).toBeVisible();
+  await papel.reload();
+  await expect(papel.getByRole("article")).toContainText("Quiero otra opinión");
+  await tele.reload();
+  await expect(tele.locator(".tele-qr path")).toBeVisible();
+  const nueva = new URL((await page.locator("[data-direccion=paciente]").textContent())!.trim())
+    .pathname;
+  expect(nueva).not.toBe(fija);
+  await entrarPaciente(otra, nueva, "María Girasol Nube");
+  await expect(otra.getByRole("button", { name: /^Ver mi turno/ })).toBeVisible();
   await calle.close();
 });
 

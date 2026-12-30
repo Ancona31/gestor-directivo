@@ -211,8 +211,14 @@ export interface SuQueja {
   solicitud: string | null;
 }
 
+export const PAGINA_APAGADA = {
+  titulo: "Por el momento esta página no está disponible",
+  texto: "Pregunte en jefatura.",
+};
+
 export type LoDelPaciente =
-  | { estado: "no_disponible" | "espera" }
+  /** «apagada»: la jefatura la apagó (1526). */
+  | { estado: "no_disponible" | "espera" | "apagada" }
   | { estado: "abierta"; servicio: string; hospital: string; inicio: InicioDelPaciente | null };
 
 /** Lo que la pantalla del paciente le pide al servidor. `sesion`: la que contestó la vez anterior. */
