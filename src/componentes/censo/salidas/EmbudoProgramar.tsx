@@ -45,6 +45,7 @@ import {
   quitarDetencionAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { Recomendaciones } from "../Recomendaciones";
+import { leerAMedias } from "./a-medias";
 import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import { ConHecho, type PacienteSalida } from "./EmbudosSalida";
 import { pasosDetener, planDetencion } from "./flujo-salidas";
@@ -65,6 +66,11 @@ export function EmbudoProgramar({
   avisos?: readonly string[];
 }) {
   const [detener, setDetener] = useState(false);
+  // «Algo lo detiene» quedó a medias: se vuelve ahí.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
+    if (leerAMedias({ espacio: p.espacio, id: `detener:${p.estanciaId}` })) setDetener(true);
+  }, [p.espacio, p.estanciaId]);
   useEffect(
     () =>
       decirDeQuien(() => [

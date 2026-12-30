@@ -145,7 +145,6 @@ const pregunta = (page: Page) => actual(page).locator("[data-pregunta]");
 const aviso = (page: Page, dato?: string) =>
   actual(page).locator(dato ? `[data-cambio="${dato}"]` : "[data-cambio]");
 const MATERIAL = "¿Requiere material de osteosíntesis?";
-const CIRUGIA = "¿Va a requerir cirugía?";
 const YA_CIRUGIA = "Ya contestaron si requiere cirugía";
 
 /** Dentro de la app, sin volver a cargarla. */
@@ -160,12 +159,6 @@ async function volver(page: Page) {
   await page.goBack();
   await expect(page).toHaveURL(/\/requiere-cirugia$/, T);
   await expect(page.locator("[data-actualizando]")).toHaveCount(0, T);
-}
-
-async function contestarSiSinMaterial(page: Page) {
-  await opcion(page, /^Sí, se va a operar/).click();
-  await expect(pregunta(page)).toHaveText(MATERIAL);
-  await opcion(page, /^No requiere material/).click();
 }
 
 for (const ancho of [390, 1280]) {
@@ -224,8 +217,8 @@ for (const ancho of [390, 1280]) {
     expect(respuestas(d.estanciaId)).toBe("t false");
   });
 
-  // Con «atrás» el embudo empieza de cero (Reiniciable), con lo que hay ahora: lo contestado a medias se contesta otra vez.
-  test(`a medias, volver con «atrás», ${ancho} px: avisa y, ya visto, guarda lo que se elige`, async ({
+  // Con «atrás» sigue lo contestado a medias, igual que tras recargar.
+  test(`a medias, volver con «atrás», ${ancho} px: avisa, lo contestado sigue y no se pisa sin elegir`, async ({
     page,
   }) => {
     const d = await abrir(page, true);
@@ -233,12 +226,16 @@ for (const ancho of [390, 1280]) {
     await d.contestaQueNo();
     await volver(page);
     await expect(aviso(page, "cirugia")).toContainText("Ahora: No requiere cirugía", T);
-    await expect(pregunta(page)).toHaveText(CIRUGIA);
+    await expect(pregunta(page)).toHaveText(MATERIAL);
     expect(respuestas(d.estanciaId)).toBe("f sin contestar");
-    await page.waitForTimeout(1_500); // ya lo vio
-    await contestarSiSinMaterial(page);
+    await page.waitForTimeout(1_500); // aunque ya se haya visto, lo que contestó es de antes
+    await opcion(page, /^No requiere material/).click();
+    const t = tarjeta(page, YA_CIRUGIA);
+    await expect(renglon(t, "ahora")).toContainText("No requiere cirugía", T);
+    expect(respuestas(d.estanciaId)).toBe("f sin contestar");
+    await tarjetaVista(page);
+    await t.getByRole("button", { name: "Poner que sí" }).click();
     await expect(resultado(page)).toHaveText("Entra al protocolo prequirúrgico", T);
-    await expect(choque(page)).toHaveCount(0);
     expect(respuestas(d.estanciaId)).toBe("t false");
   });
 
@@ -254,9 +251,9 @@ for (const ancho of [390, 1280]) {
       await ruta.fallback();
     });
     await page.goBack();
-    await expect(pregunta(page)).toHaveText(CIRUGIA, T);
+    await expect(pregunta(page)).toHaveText(MATERIAL, T);
     await expect(aviso(page)).toHaveCount(0);
-    await contestarSiSinMaterial(page);
+    await opcion(page, /^No requiere material/).click();
     const t = tarjeta(page, YA_CIRUGIA);
     await expect(renglon(t, "ahora")).toContainText("No requiere cirugía", T);
     expect(respuestas(d.estanciaId)).toBe("f sin contestar");
@@ -272,9 +269,9 @@ for (const ancho of [390, 1280]) {
     const d = await abrir(page, true);
     await irAMas(page);
     await volver(page);
-    await expect(pregunta(page)).toHaveText(CIRUGIA, T);
+    await expect(pregunta(page)).toHaveText(MATERIAL, T);
     await expect(aviso(page)).toHaveCount(0);
-    await contestarSiSinMaterial(page);
+    await opcion(page, /^No requiere material/).click();
     await expect(resultado(page)).toHaveText("Entra al protocolo prequirúrgico", T);
     await expect(choque(page)).toHaveCount(0);
     expect(respuestas(d.estanciaId)).toBe("t false");

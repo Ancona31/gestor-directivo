@@ -11,6 +11,7 @@ import {
   ladoContradice,
   porCompletarDesdeBase,
   textoAnotado,
+  YA_LO_CONTESTARON,
   type FaltaIngreso,
   type FilaCenso,
   type IngresoPorCompletar,
@@ -114,7 +115,7 @@ export async function completarDatoDelIngreso(
     const nombre = r.dato === "tratante" ? await tratanteDeAhora(cliente, estanciaId) : null;
     return {
       guardado: false,
-      aviso: nombre ? yaElegido(nombre) : "Alguien más ya lo contestó. No se cambió nada.",
+      aviso: nombre ? yaElegido(nombre) : YA_LO_CONTESTARON,
       faltan: faltaban,
     };
   }

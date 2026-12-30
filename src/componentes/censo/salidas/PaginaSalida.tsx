@@ -204,7 +204,7 @@ const NoEstaEnElCenso = () => (
 
 /** «Completar ingreso»: lee solo a este paciente, no el censo. */
 async function CuerpoCompletar({ estancia }: { estancia: string }) {
-  const { cliente } = await exigirCaptura();
+  const { cliente, captura } = await exigirCaptura();
   const f = await leerEstanciaPorCompletar(cliente, estancia).catch(() => "sin_respuesta" as const);
   if (f === "sin_respuesta") return <SinRespuestaDelServidor />;
   if (!f) return <NoEstaEnElCenso />;
@@ -218,6 +218,7 @@ async function CuerpoCompletar({ estancia }: { estancia: string }) {
   return (
     <EmbudoCompletar
       p={identidad(f)}
+      espacio={`salidas:${captura.personalId ?? "jefe"}`}
       datos={{
         faltan,
         diagnostico: { cie10: f.diagnostico.cie10, texto: f.diagnostico.texto },

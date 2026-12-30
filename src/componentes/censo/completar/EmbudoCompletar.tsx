@@ -5,7 +5,7 @@
  * Pregunta solo lo que falta, con las piezas del ingreso, y guarda cada respuesta al tocarla: se
  * puede dejar en cualquier paso sin perder lo contestado. La cama va aparte (espera de cama).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertaEnLinea,
@@ -37,12 +37,20 @@ import {
   ETIQUETA_FALTA_INGRESO,
   ETIQUETA_LADO,
   ladoDeTexto,
+  YA_LO_CONTESTARON,
   type FaltaIngreso,
   type RespuestaIngreso,
 } from "@/lib/dominio/censo";
 import { MAX_MOTIVO_SIN_ESTUDIO, motivoOtroValido } from "@/lib/dominio/censo/estudios-de-imagen";
 import { tituloDeError, noSabemos } from "@/lib/navegacion/acciones";
-import { cierreDelRecorrido, faltaAnterior, siguienteFalta } from "./flujo-completar";
+import { useAMedias } from "@/componentes/censo/salidas/a-medias";
+import {
+  cierreDelRecorrido,
+  faltaAnterior,
+  retomarCompletar,
+  siguienteFalta,
+  type EscritoAMedias,
+} from "./flujo-completar";
 
 export interface DatosCompletar {
   faltan: readonly FaltaIngreso[];
@@ -55,7 +63,16 @@ export interface DatosCompletar {
   medicos: readonly { id: string; nombre: string; ausente: boolean }[] | null;
 }
 
-export function EmbudoCompletar({ p, datos }: { p: IdentidadSalida; datos: DatosCompletar }) {
+export function EmbudoCompletar({
+  p,
+  datos,
+  espacio,
+}: {
+  p: IdentidadSalida;
+  datos: DatosCompletar;
+  /** Espacio de borradores de quien captura (`salidas:<persona>`). */
+  espacio: string;
+}) {
   const router = useRouter();
   /** Se mandó algo desde la última lectura fresca: lo que guardan Censo y Hoy ya no vale. */
   const tocado = useRef(false);
@@ -90,6 +107,7 @@ export function EmbudoCompletar({ p, datos }: { p: IdentidadSalida; datos: Datos
         <Recorrido
           p={p}
           datos={datos}
+          espacio={espacio}
           guardando={guardando}
           // Una sola vez y ANTES de regresar: descarta lo guardado en memoria y la pantalla a la que
           // se vuelve llega fresca, sin enseñar la marca «Por completar» vieja.
@@ -110,12 +128,14 @@ export function EmbudoCompletar({ p, datos }: { p: IdentidadSalida; datos: Datos
 function Recorrido({
   p,
   datos,
+  espacio,
   guardando,
   listo,
   salir,
 }: {
   p: IdentidadSalida;
   datos: DatosCompletar;
+  espacio: string;
   /** Envuelve cada envío: deja anotado que hay que pedir datos frescos al salir. */
   guardando: <T>(mandar: () => Promise<T>) => Promise<T>;
   listo: (h: DatosHecho) => void;
@@ -140,6 +160,31 @@ function Recorrido({
   const subida = useFotosDeEstudio({ refrescar: false });
   /** Contra el doble toque: el segundo se compararía con lo que el primero ya guardó. */
   const enCurso = useRef(false);
+  /** Lo que se escribió y no se ha guardado. Las fotos no se guardan en el equipo: se vuelven a tomar. */
+  const aMedias = useAMedias<EscritoAMedias>({
+    lugar: useMemo(
+      () => ({
+        espacio,
+        id: `completar:${p.estanciaId}`,
+        titulo: "Borrador · Completar ingreso",
+        detalle: p.nombre,
+      }),
+      [espacio, p.estanciaId, p.nombre],
+    ),
+    hay: !!paso && (marcadas.length > 0 || otroMotivo !== null),
+    datos: () => ({ paso, marcadas, otroMotivo }),
+    alRetomar: (d) => {
+      const r = retomarCompletar(d, datos.faltan);
+      if (r === "ya_contestado") {
+        aMedias.soltar();
+        setAviso(YA_LO_CONTESTARON);
+      } else if (r) {
+        setPaso(r.paso);
+        setMarcadas(r.marcadas);
+        setOtroMotivo(r.otroMotivo);
+      }
+    },
+  });
 
   if (!paso)
     return (
@@ -184,10 +229,13 @@ function Recorrido({
     enCurso.current = true;
     setEnviando(true);
     setError(null);
+    const llego = aMedias.empezar();
     const r = await guardando(() =>
       completarIngresoAccion(p.estanciaId, respuesta).catch(noSabemos),
     );
     enCurso.current = false;
+    if (r.ok) aMedias.soltar();
+    llego(r.ok);
     setEnviando(false);
     if (!r.ok) {
       setError({
@@ -432,6 +480,7 @@ function Recorrido({
       }}
       alCerrar={() => !ocupado && setAbierto(false)}
       alCerrado={() => {
+        aMedias.olvidar();
         for (const f of fotos) URL.revokeObjectURL(f.url);
         salir();
       }}
