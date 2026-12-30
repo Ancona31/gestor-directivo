@@ -235,7 +235,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1469 (400, unido); la 1462 no se usa. **El «No apto» de Piso no tiene número fijo: se le da al quedar listo.** Siguen la 1470 de Quirófano y luego 394 (1471) y 395 (1472) de Acceso, ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1470 (416, unido); la 1462 no se usa. **El «No apto» de Piso no tiene número fijo: se le da al quedar listo.** Siguen 394 (1471) y 395 (1472) de Acceso, ya avisados, y la 1473 de Quirófano; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
@@ -259,7 +259,7 @@ La última en `develop` es la 1469 (400, unido); la 1462 no se usa. **El «No ap
 | 1463 | 1463 | Piso | El «No apto» que podría quedar tapado, primero de los 18 casos; detrás de la 1459 |
 | 1471 | 1472 | Acceso | Cierre de fases 1 y 2: `rol_del_servicio` (1471, revisa Piso) y 13 funciones (1472, revisa Base) |
 | 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931, con MCP sí; al día con el 389 y en verde en 822b28de8; entra después del 397, el 411 y el 391 |
-| 1470 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, PR 400, **unido**) y la copia de la programación (1470, fcc390e62; la pasa Material, con MCP sí; abre PR); es su turno. La hora del hospital de Quirófano, PR 405, **unido** (6af35fa8), sin migración. Los compromisos, la semana con dos juntas, ya van corregidos en la parte 1 |
+| 1470 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, PR 400, **unido**) y la copia de la programación (1470, PR 416, **unido**). La hora del hospital de Quirófano, PR 405, **unido** (6af35fa8), sin migración. Los compromisos, la semana con dos juntas, ya van corregidos en la parte 1 |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
