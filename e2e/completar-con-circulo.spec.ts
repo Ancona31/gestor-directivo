@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
-import { esperarHidratacion, seAlcanzaALeer } from "./apoyo/reposo";
+import { esperarHidratacion, recibeToques, seAlcanzaALeer } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -279,6 +279,9 @@ test("la tarjeta se abre ahí mismo: sus fotos y Completar · Foto; una a la vez
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-foto-visor]")).toHaveCount(0);
 
+  // La tira de la primera foto empujó «Foto» a donde estaba «Avisar al familiar»: por 0.6 s ahí no cuenta
+  // (`DE_PASO_MS`).
+  await recibeToques(page);
   await tomar(page, () => panel.locator("[data-foto]").click());
   await expect(panel.locator('[data-fotos-pendiente="2"]')).toBeVisible({ timeout: 30_000 });
   await deshacer(page).click();
