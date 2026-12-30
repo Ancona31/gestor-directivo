@@ -16,6 +16,7 @@ import { quitarSesion } from "./apoyo/sesion";
 import { cajaVisible } from "./apoyo/caja-visible";
 import { abrirPorProgramar } from "./apoyo/mi-servicio";
 import { detenerScripts, ponerAlHidratar } from "./apoyo/antes-de-hidratar";
+import { esperarHidratacion } from "./apoyo/reposo";
 
 /**
  * E4D · «Solicitudes de cirugía» (maqueta aprobada quirofano-solicitudes-concentrado.html): el
@@ -886,8 +887,10 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
     const fila = filas(page).filter({ hasText: nombre });
     await expect(fila).toBeVisible();
     await expect(page.locator("[data-tabla] [data-prioritaria]")).toHaveCount(0);
+    await esperarHidratacion(fila);
     await fila.click();
     const detalle = page.locator("[data-detalle]");
+    await expect(detalle).toHaveAttribute("data-abierto", "");
     await expect(detalle).toContainText("Prioridad del médico");
     const marca = detalle.getByRole("switch", { name: "Marcar como prioritaria" });
     await expect(marca).not.toBeChecked();
@@ -910,7 +913,9 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
     await expect(await primeraEnCola()).toContainText(nombre);
 
     await page.goto("/quirofano/solicitudes");
+    await esperarHidratacion(fila);
     await fila.click();
+    await expect(detalle).toHaveAttribute("data-abierto", "");
     await marca.click();
     await expect(detalle.getByText("Va al principio de consulta externa.")).toBeVisible();
     await expect(marca).not.toBeChecked();
