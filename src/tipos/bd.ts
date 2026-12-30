@@ -2526,6 +2526,9 @@ export type Database = {
 "fn_fijar_rotacion":
 { Args: { "p_clave"?: string,"p_desde": string,"p_orden": (string)[],"p_visto"?: Json }; Returns: string
                            },
+"fn_firma_de_hoja":
+{ Args: { "p_formato_emitido": string }; Returns: Json
+                           },
 "fn_formatos_config":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -10055,14 +10058,14 @@ isOneToOne: false
                   ]
                 },"formatos_emitidos": {
                   Row: {
-                    "clave_idempotencia": string,"contenido": NonNullable<Json>,"emitido_en": string,"emitido_por": string,"estancia_id": string,"folio": number,"formato": string,"id": string,"pendiente_id": string | null,"reimpresion_de": string | null,"servicio_id": string,"unidad_id": string
+                    "clave_idempotencia": string,"contenido": NonNullable<Json>,"emitido_en": string,"emitido_por": string,"estancia_id": string,"firma": Json | null,"folio": number,"formato": string,"id": string,"pendiente_id": string | null,"reimpresion_de": string | null,"servicio_id": string,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "clave_idempotencia": string,"contenido": NonNullable<Json>,"emitido_en"?: string,"emitido_por": string,"estancia_id": string,"folio": number,"formato": string,"id"?: string,"pendiente_id"?: string | null,"reimpresion_de"?: string | null,"servicio_id": string,"unidad_id": string
+                    "clave_idempotencia": string,"contenido": NonNullable<Json>,"emitido_en"?: string,"emitido_por": string,"estancia_id": string,"firma"?: Json | null,"folio": number,"formato": string,"id"?: string,"pendiente_id"?: string | null,"reimpresion_de"?: string | null,"servicio_id": string,"unidad_id": string
                   }
                   Update: {
-                    "clave_idempotencia"?: string,"contenido"?: NonNullable<Json>,"emitido_en"?: string,"emitido_por"?: string,"estancia_id"?: string,"folio"?: number,"formato"?: string,"id"?: string,"pendiente_id"?: string | null,"reimpresion_de"?: string | null,"servicio_id"?: string,"unidad_id"?: string
+                    "clave_idempotencia"?: string,"contenido"?: NonNullable<Json>,"emitido_en"?: string,"emitido_por"?: string,"estancia_id"?: string,"firma"?: Json | null,"folio"?: number,"formato"?: string,"id"?: string,"pendiente_id"?: string | null,"reimpresion_de"?: string | null,"servicio_id"?: string,"unidad_id"?: string
                   }
                   Relationships: [
                     {
