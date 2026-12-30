@@ -86,7 +86,15 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 30-dic, 08:35 UTC (manda sobre lo de abajo)
+## AHORA: 30-dic, 16:50 UTC (manda sobre lo de abajo)
+Instaladas en staging: hasta la **1521** (sin 1518 ni 1520, que no se usan). Orden: 1522 (el 97 de Piso, PR 439, 839d9b11c: pasa en lo de Base) y 1523. Una con número menor que la última instalada, staging la rechaza: comprobado. Si la 1523 entra antes, la 1522 se renumera.
+- **PR 444** (`base/reloj-fin-de-mes`, a17a41cec): la suite a fin de mes empieza a las 23:30; cruzaba la medianoche (corrida 52780628406, aviso de Rendimiento). Causa reproducida; 456 de 456 a la hora nueva. **Falta reportarlo** al PM y a Rendimiento.
+- **Rama `base/en-vivo-boton-cerrado`** (carpeta `scratchpad/boton`, commit local, **sin subir ni PR**): `momento-seguro.ts`, un botón «cargando» dentro de una hoja ya cerrada no detiene el en vivo; para recargar la app sí cuenta, porque hay pantallas que guardan sin `llamarAccion`. Lo pidió Piso, que arregla la causa en `HojaSolicitud.tsx`. 213 unitarias, tipos y lint bien; navegador 33 bien y 3 mal.
+- **Esas 3 de `pase-en-vivo.spec.ts`** (:167, :318, :369) caen igual en develop cefa9d9e2: «Agregar» se queda desactivado en «Agregar pendiente». Falta ver si es la prueba o la app y avisar al PM antes de corregir (Piso).
+- **Ensayo pedido por Administrativo (151, `adm-piso-ya-programada`, 687322d5e, migración 1523, sin PR):** hecho: 31 pruebas de base bien, tipos y capas bien. **Caen 1439, 1440 y 1451**, que en develop pasan: comparan la lista exacta de llaves de `atencion_inicio` y la 1523 agrega `conocido`; faltaba actualizarlas. Falta: ensayo como en staging sobre la 1521 (`sb430` está en 1519 y 1522: sacar la 1522, poner la 1521, `db reset`, demo, 1523; también con la 1522 delante) y contestarle.
+- **Trampa:** tras reiniciarse la máquina, `supabase_db_alinst` puede quedar apagado aunque `levantar.sh` termine («auth 503»): `docker start supabase_db_alinst` y esperar «auth 200».
+
+## AHORA: 30-dic, 08:35 UTC (anterior)
 - **Unidos y aplicados en staging:** bloque A (423), 426 (la 1485 corregida), bloque B (425) y Piso (427, 1500 a 1504). develop 33bf3bb6. **125 cerrado**; separación de claves y llaves completa. 399 cerrado.
 - **PR 428 unido** (los dos menores del 399). Rendimiento anotó un menor, sin corregir: si el dedo baja antes de los 0.8 s y se levanta después, ese clic pasa.
 - **1513 de Quirófano** (02f8f0375): pasa, enviado a Quirófano y a Administrativo.
