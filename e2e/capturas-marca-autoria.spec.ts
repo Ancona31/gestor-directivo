@@ -3,13 +3,7 @@ import { resolve } from "node:path";
 import { devices, expect, test, webkit, type Browser, type Page } from "@playwright/test";
 import { TEXTO_MARCA } from "../src/lib/marca";
 import { entrarJefeSemilla } from "./apoyo/semilla";
-import {
-  ampliarDispositivos,
-  crearEnlace,
-  crearEnlacePersona,
-  haySupabase,
-  ipDePrueba,
-} from "./apoyo/supabase";
+import { ampliarDispositivos, crearEnlacePersona, haySupabase, ipDePrueba } from "./apoyo/supabase";
 
 /**
  * Marca de autoría (f1-marca-autoria): capturas 390 (WebKit) y 1440 (Chromium), claro y oscuro,
@@ -105,18 +99,6 @@ for (const tema of ["light", "dark"] as const) {
       await foto(publico, `390-${t}-${n}`);
     }
     await ctxPublico.close();
-
-    // Canje de un enlace sin nombre: elige tu nombre.
-    const ctxNombre = await contexto(navegador, 390, tema);
-    const nombre = await ctxNombre.newPage();
-    await nombre.goto(`/e/${await crearEnlace(SERVICIO, "quirofano")}`);
-    await nombre.waitForLoadState("networkidle");
-    if (new URL(nombre.url()).pathname === "/elige-nombre") {
-      await nombre.waitForTimeout(700);
-      mediciones[`390-${t}-elige-nombre`] = await medir(nombre);
-      await foto(nombre, `390-${t}-elige-nombre`);
-    }
-    await ctxNombre.close();
 
     // Residente: Hoy, Censo, Más.
     const ctx = await contexto(navegador, 390, tema);

@@ -97,11 +97,17 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values ('$RES', '$UNIDAD', '$SERVICIO', 'R2');
 commit;
 SQL
-TOKEN="$(q -c "select app.crear_enlace('$SERVICIO', 'personal')")"
+TOKEN="$(q -c "select app.crear_enlace_piso('$SERVICIO')")"
 for i in 0 1 2 3; do
   q -c "select (app.canjear_enlace('$TOKEN', '${D[$i]}', 'concurrencia', null)).id" >/dev/null
 done
-q -c "update public.sesiones_dispositivo set personal_declarado_id = '$RES' where servicio_id = '$SERVICIO'" >/dev/null
+# Entra la residente en cada computadora del piso (el PIN se prueba en 080 y 801).
+q <<SQL >/dev/null
+update public.sesiones_dispositivo set personal_declarado_id = '$RES' where servicio_id = '$SERVICIO';
+insert into privado.actividad_sesiones as a (sesion_id, actividad_en, desbloqueada_en)
+  select id, now(), now() from public.sesiones_dispositivo where unidad_id in ('$UNIDAD')
+  on conflict (sesion_id) do update set actividad_en = now(), desbloqueada_en = now(), bloqueada_en = null;
+SQL
 
 BARRERA=$((RANDOM + 300000))
 abrir_barrera_en() { q -c "select pg_advisory_lock($BARRERA)" -c "select pg_sleep($1)" >/dev/null & }

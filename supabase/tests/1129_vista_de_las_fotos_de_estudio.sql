@@ -3,6 +3,7 @@
 -- proyección basta), sin estudio (abierto, con motivo), no aplica o en espera. Dos unidades: la
 -- vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -72,8 +73,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000001129c1', '00000000-0000-0000-0000-0000001129a1', '00000000-0000-0000-0000-0000001129b1', null, 'R2');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000001129c2', '00000000-0000-0000-0000-0000001129a2', '00000000-0000-0000-0000-0000001129b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000001129b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000001129b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000001129b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000001129b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000001129d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000001129d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -89,10 +90,10 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000001129d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001129c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001129c2');
 select pg_temp.guardar('eb', pg_temp.ingresar('Vecino', '1129000009'));
 select pg_temp.como('00000000-0000-0000-0000-0000001129d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001129c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001129c1');
 
 -- ── 1. Lesión sin protocolo: AP y lateral, y cierra con fotos ─────────────────────
 do $$
@@ -212,7 +213,7 @@ select pg_temp.guardar('c5', pg_temp.operar(pg_temp.k('e1')));
 select pg_temp.guardar('c6', pg_temp.operar(pg_temp.k('e2')));
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000001129d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001129c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001129c1');
 
 do $$
 declare r jsonb; p uuid; a uuid; j jsonb;
@@ -257,7 +258,7 @@ end $$;
 
 -- ── 5. La vecina (B) no ve ni toca nada de A ────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000001129d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001129c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001129c2');
 do $$
 begin
   assert not exists (select from public.adjuntos where estancia_id = pg_temp.k('e1'));

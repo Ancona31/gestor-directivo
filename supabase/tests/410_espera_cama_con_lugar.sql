@@ -12,6 +12,7 @@
 --  · Formatos: la casilla de la cama sabe dónde espera.
 -- Dos unidades: la vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -69,8 +70,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000410c1', '00000000-0000-0000-0000-0000000410a1', '00000000-0000-0000-0000-0000000410b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000410c2', '00000000-0000-0000-0000-0000000410a2', '00000000-0000-0000-0000-0000000410b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000410b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000410b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000410b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000410b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000410d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000410d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -88,7 +89,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000410d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000410c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000410c1');
 
 -- ── 1. De fábrica: urgencias, sin detalle; el detalle no abre tramo ──────────────
 do $$
@@ -204,7 +205,7 @@ begin
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000410d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000410c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000410c1');
 
 -- ── 5. Fuera y de regreso: mismo lugar; con cama, la espera de recuperación se cierra ─
 do $$
@@ -226,7 +227,7 @@ end $$;
 
 -- ── 6. La vecina no ve ni toca nada ───────────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000410d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000410c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000410c2');
 do $$
 declare o record;
 begin

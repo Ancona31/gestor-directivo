@@ -97,6 +97,7 @@ describe("errores de la base", () => {
     expect(fallaCenso(cerrado)).toEqual({
       ok: false,
       error: "Ya lo cerró Dra. Cámara · hace 2 min",
+      regla: true,
       yaHecho: "cerrado",
     });
     // Sin detail legible se queda el mensaje de la base.
@@ -113,6 +114,7 @@ describe("errores de la base", () => {
     expect(fallaCenso(errorCenso({ code: "P0001", message: "x" }))).toEqual({
       ok: false,
       error: "x",
+      regla: true,
     });
   });
 });
@@ -661,7 +663,10 @@ describe("ronda 2: envoltorios", () => {
     await restituirEstancia(cliente, "e");
     expect(await marcarPendientesVistos(cliente, "e")).toBe(2);
     await configurarTratanteModo(cliente, "rol_al_asignar_cama");
-    expect((await leerCargaPorMedico(cliente)).modo).toBe("quien_ingresa");
+    expect(await leerCargaPorMedico(cliente)).toMatchObject({
+      modo: "quien_ingresa",
+      ya_no_estan: [],
+    });
     await crearPendienteLibre(cliente, "e", "Solicitar interconsulta a Hematología");
     await altaCamas(cliente, ["301-A", "301-B"]);
     await activarCama(cliente, "c", false);

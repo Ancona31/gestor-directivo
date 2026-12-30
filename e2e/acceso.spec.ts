@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Response } from "@playwright/test";
 import {
-  crearEnlace,
   crearEnlacePersona,
+  enlaceSinPersona,
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
@@ -204,41 +204,21 @@ test("regenerar el enlace de una persona saca solo sus dispositivos", async ({ p
   await otro.close();
 });
 
-test("el dispositivo compartido de quirófano sigue eligiendo nombre", async ({ page }) => {
-  const { servicioId, residente } = await sembrarServicio();
-  await page.goto(`/e/${await crearEnlace(servicioId, "quirofano")}`);
-  await expect(page).toHaveURL(/\/elige-nombre$/);
-  await page.getByText(residente, { exact: true }).click();
-  // Quirófano aún no tiene pantallas del piso: se queda en el saludo de /inicio.
-  await expect(page).toHaveURL(/\/inicio$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${residente}`);
-  await expect(page.getByRole("link", { name: "No soy yo" })).toBeVisible();
-
-  // La elección vive en la sesión y la bitácora lleva el navegador real del dispositivo.
-  const sesiones = await sesionesDe(servicioId);
-  const bitacora = ultimaBitacoraDeSesion(sesiones[0].id);
-  expect(bitacora).toMatchObject({
-    operacion: "U",
-    navegador: await page.evaluate(() => navigator.userAgent),
-    contexto_origen: "cabeceras_app",
-  });
-  expect(bitacora?.campos).toContain("personal_declarado_id");
-});
-
-for (const ambito of ["kiosko", "pantalla"] as const) {
-  test(`un enlace de ${ambito} lleva a su marcador, sin datos ni /inicio`, async ({ page }) => {
+for (const ambito of ["personal", "quirofano", "kiosko", "pantalla"] as const) {
+  test(`un enlace sin persona (${ambito}) no abre: lleva a la entrada sin acceso`, async ({
+    page,
+  }) => {
     const { servicioId, residente } = await sembrarServicio();
-    await page.goto(`/e/${await crearEnlace(servicioId, ambito)}`);
-    await expect(page).toHaveURL(/\/dispositivo$/);
-    await expect(page.getByText("Este dispositivo no tiene pantallas todavía")).toBeVisible();
+    await page.goto(`/e/${enlaceSinPersona(servicioId, ambito)}`);
+    await expect(page).toHaveURL(/\/sin-acceso$/);
+    await expect(page.getByText(SIN_ACCESO)).toBeVisible();
     await expect(page.getByText(residente)).toHaveCount(0);
-
-    // Las páginas de personal lo devuelven a su marcador.
-    for (const ruta of ["/inicio", "/elige-nombre"]) {
+    expect(await sesionesDe(servicioId)).toHaveLength(0);
+    for (const ruta of ["/inicio", "/elige-nombre", "/dispositivo", "/hoy"]) {
       await page.goto(ruta);
-      await expect(page).toHaveURL(/\/dispositivo$/);
+      await expect(page).toHaveURL(/\/(sin-acceso|entrar)(\?|$)/);
+      await expect(page.getByText(residente)).toHaveCount(0);
     }
-    await expect(page.getByText(residente)).toHaveCount(0);
   });
 }
 

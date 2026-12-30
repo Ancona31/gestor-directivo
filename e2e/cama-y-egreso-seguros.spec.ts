@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { tarjetaVista } from "./apoyo/avisos";
 import {
   dispositivoDe,
   haySupabase,
@@ -66,6 +67,7 @@ test("ya pasó a otro servicio: la pantalla de antes no le pone una cama de aqu�
   await expect(tarjeta.getByRole("button", { name: "Regresarlo a Ortopedia" })).toBeVisible();
   await expect(tarjeta.getByRole("button", { name: /102/ })).toHaveCount(0);
   await expect(resultado(page)).toHaveCount(0);
+  await tarjetaVista(page);
   await tarjeta.getByRole("button", { name: "Dejar la MI-4" }).click();
   await page.waitForURL(/\/censo(\?|$)/);
   expect(await estancia(estanciaId)).toMatchObject({ cama: "MI-4", cama_ajena: true });
@@ -196,6 +198,7 @@ test("«Liberar la 301» no libera la 302: dice en cuál está y la ficha se pon
   await tarjeta.getByRole("button", { name: "Liberar la 301" }).click();
   const pregunta = page.getByRole("dialog", { name: "Ya lo cambiaron de cama" });
   await expect(pregunta).toContainText("302");
+  await tarjetaVista(page);
   await pregunta.getByRole("button", { name: "Dejar la 302" }).click();
   await page.unroute("**/*");
   expect(await estancia(estanciaId)).toMatchObject({ cama: "302" });

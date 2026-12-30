@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clienteJefe } from "./apoyo/mi-servicio-bloques";
+import { esAccion, seguirPeticiones } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   haySupabase,
@@ -155,9 +156,9 @@ for (const ancho of [390, 1280]) {
       });
       await expect(ana).toHaveURL(/\/mas$/);
       await ana.waitForTimeout(1_000);
-      const releida = ana.waitForResponse((r) => !!r.request().headers()["next-action"]);
+      const releida = seguirPeticiones(ana, esAccion);
       await ana.goBack();
-      await (await releida).finished();
+      await releida();
       await expect(tarjeta(ana)).toContainText("Nombre de Beto");
       await expect(nombre).toHaveValue("Nombre de Ana");
       // Cerrar el aviso no lo pierde, y guardarlo vuelve a avisar.
