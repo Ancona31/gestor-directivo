@@ -402,7 +402,7 @@ describe("censo del día armado", () => {
       { esquema: "app", nombre: "ingresos_por_completar", args: {} },
       // Preguntas cerradas con «No aplica» (1345): no se leen como «Ninguna» ni «No toma».
       { esquema: "app", nombre: "antecedentes_sin_contestar", args: {} },
-      // Cuántos donadores llegaron (1596).
+      // Cuántos donadores llegaron (1502).
       { esquema: "app", nombre: "donadores_de_pacientes", args: {} },
     ]);
     expect(c.config.glucosa_no_operable).toBe(180);

@@ -579,7 +579,7 @@ export interface DatosFormato {
     duracionMin: number | null;
   } | null;
   /**
-   * A nombre de quién sale la hoja (app.firma_de_formato, 1593): el tratante, su suplente o el jefe.
+   * A nombre de quién sale la hoja (app.firma_de_formato, 1503): el tratante, su suplente o el jefe.
    * En una hoja emitida o reimpresa es la que guardó la base. Null: nadie; el renglón sale en blanco.
    */
   firma: PersonaFormato | null;

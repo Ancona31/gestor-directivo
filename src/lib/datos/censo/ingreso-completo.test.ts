@@ -309,7 +309,7 @@ describe("ingreso completo (sin pantalla)", () => {
     });
   });
 
-  it("1594: el agregado no se pudo cambiar: da el aviso, no ingresa a nadie y se repite con lo mismo", async () => {
+  it("1504: el agregado no se pudo cambiar: da el aviso, no ingresa a nadie y se repite con lo mismo", async () => {
     const conAgregadoNuevo = datos({
       conocido: {
         nombre: "Paciente Prueba 20",

@@ -1,4 +1,4 @@
--- 1593 · A nombre de quién sale cada formato y qué conserva la reimpresión. Dos hospitales, cada uno en su día: el «a» siempre
+-- 1503 · A nombre de quién sale cada formato y qué conserva la reimpresión. Dos hospitales, cada uno en su día: el «a» siempre
 -- va un día o dos adelante del «b». Personas: 1 jefe, 2 suplente de jefatura, 4 tratante, 5 residente (imprime), 9 suplente del
 -- tratante, 10 otra médica, 11 suplente de fuera.
 begin;

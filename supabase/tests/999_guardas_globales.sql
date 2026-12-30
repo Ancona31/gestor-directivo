@@ -1071,7 +1071,7 @@ begin
     ('app.cuota_de_fabrica_al_dia()', '{}'),
     -- Resultado agregado después al laboratorio especial (0671, g1).
     ('app.fn_agregar_resultado_pendiente(uuid, text, uuid)', '{authenticated}'),
-    -- 1596: cuántos paquetes llegaron de los donadores.
+    -- 1502: cuántos paquetes llegaron de los donadores.
     ('app.pendiente_donadores_solo_se_anula()', '{}'),
     ('app.donadores_cuenta(uuid, uuid)', '{authenticated}'),
     ('app.donadores_de_pacientes(uuid[])', '{authenticated}'),
@@ -1224,7 +1224,7 @@ begin
     ('app.fn_reimprimir_formato(uuid, uuid)', '{authenticated}'),
     ('app.fn_formatos_de_estancia(uuid)', '{authenticated}'),
     ('app.persona_de_formato(uuid, uuid)', '{}'),
-    -- A nombre de quién sale cada formato (1593).
+    -- A nombre de quién sale cada formato (1503).
     ('app.jefatura_de_hoy(uuid)', '{}'),
     ('app.firma_ese_dia(uuid, uuid, date)', '{}'),
     ('app.firma_de_formato(uuid, uuid, uuid)', '{}'),

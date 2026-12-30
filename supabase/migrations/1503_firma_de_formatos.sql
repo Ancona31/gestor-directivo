@@ -1,4 +1,4 @@
--- 1593 · Piso: a nombre de quién sale cada formato (pedido 127 c). Necesita app.matricula_de (1480).
+-- 1503 · Piso: a nombre de quién sale cada formato (pedido 127 c). Necesita app.matricula_de (1480).
 --   1. Una sola regla, app.firma_de_formato: el médico tratante; si hoy no está, su suplente; si no hay, el jefe.
 --      Sin tratante, el médico que manda la consulta externa o el cirujano de la urgencia, con la misma regla.
 --      La usan también el vale de Material y el paquete de urgencia de Quirófano: se llama, no se copia.

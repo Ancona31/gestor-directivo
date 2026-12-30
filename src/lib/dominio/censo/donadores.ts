@@ -1,5 +1,5 @@
 /**
- * Cuántos donadores llegaron (pedido 127 e y f, 1596). «Donadores» no se palomea: siempre pregunta
+ * Cuántos donadores llegaron (pedido 127 e y f, 1502). «Donadores» no se palomea: siempre pregunta
  * cuántos paquetes llegaron. Con 0 sigue abierto, con su comentario; con 1 o más se completa, aunque
  * falten. Lo que se pida después cubre primero lo que faltaba («1 de 2» → «2 de 2»). Lo completado antes
  * de preguntarlo se lee «confirmados, sin número». Puro.

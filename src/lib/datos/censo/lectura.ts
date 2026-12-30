@@ -373,7 +373,7 @@ export function armarCenso(
     const alta = altas.get(crudo.estancia_id);
     // Y su alta demorada guardada con quién y cuándo (1126).
     const demora = crudo.estado === "alta_demorada" ? demoras.get(crudo.estancia_id) : undefined;
-    // Y cuántos donadores llegaron (1596).
+    // Y cuántos donadores llegaron (1502).
     const suyos = donadores.get(crudo.estancia_id);
     const f =
       suyos ||

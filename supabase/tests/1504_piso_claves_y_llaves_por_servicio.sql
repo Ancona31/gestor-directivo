@@ -1,4 +1,4 @@
--- 1594: en Piso, las claves de guardado, las llaves entre tablas y las tareas van por servicio.
+-- 1504: en Piso, las claves de guardado, las llaves entre tablas y las tareas van por servicio.
 -- Dos hospitales con dos servicios cada uno (lib/dos_hospitales.sql):
 --  1. Cambiar el agregado: los dos avisos, y lo que no se pudo cambiar queda igual y se puede repetir.
 --  2. La misma clave en los cuatro servicios guarda en cada uno lo suyo; repetida en el mismo, no repite nada.

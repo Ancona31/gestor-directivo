@@ -1,4 +1,4 @@
--- 1594 · Piso: las claves de guardado, las llaves entre tablas y las tareas van por servicio.
+-- 1504 · Piso: las claves de guardado, las llaves entre tablas y las tareas van por servicio.
 --
 --  · La clave de un guardado se busca y se cuida dentro de su servicio.
 --  · Una llave entre tablas de Piso incluye el servicio; la que va al paciente, que es de todo el hospital, la unidad.
@@ -72,7 +72,7 @@ begin
 ')) x (funcion, antes, despues) loop
     select pg_get_functiondef(p.oid) into strict v from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = c.funcion;
     if (length(v) - length(replace(v, c.antes, ''))) / length(c.antes) <> 1 then
-      raise exception '1594: app.% cambió; revisa dónde entra el servicio', c.funcion;
+      raise exception '1504: app.% cambió; revisa dónde entra el servicio', c.funcion;
     end if;
     execute replace(v, c.antes, c.despues);
   end loop;

@@ -230,7 +230,7 @@ interface FilaEmitida {
   estancia_id: string;
   emitido_en: string;
   reimpresion_de: string | null;
-  /** A nombre de quién salió (1593). */
+  /** A nombre de quién salió (1503). */
   firma: Json | null;
 }
 

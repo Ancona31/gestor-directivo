@@ -1,5 +1,5 @@
 /**
- * Cuántos donadores llegaron (1596): lo que se lee de cada paciente y decir cuántos llegaron. Con la
+ * Cuántos donadores llegaron (1502): lo que se lee de cada paciente y decir cuántos llegaron. Con la
  * sesión de quien mira; el servicio, los permisos y las reglas los pone la base. Quirófano usa
  * `leerDonadores` con sus pacientes y `textoDonadores` (dominio) para decirlo igual.
  */

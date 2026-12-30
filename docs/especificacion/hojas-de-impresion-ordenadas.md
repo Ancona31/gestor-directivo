@@ -79,4 +79,4 @@ conserva su texto. Para lectores de pantalla, «Se ve en» sigue llamándose «C
   reimprime por primera vez, y lo conserva.
 - **Sin matrícula**, el renglón deja una raya para escribirla. Nunca sale la de otra persona. Si se captura después, la
   reimpresión ya la lleva.
-- «Hoy» es el día de cada hospital. La regla vive en la base: `app.firma_de_formato` (1593).
+- «Hoy» es el día de cada hospital. La regla vive en la base: `app.firma_de_formato` (1503).

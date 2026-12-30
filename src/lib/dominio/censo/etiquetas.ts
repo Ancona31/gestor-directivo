@@ -160,7 +160,7 @@ export function textoBasePendiente(p: {
     (p.resultado as { llegada?: unknown } | null | undefined)?.llegada === true
   )
     return CICLO_DE_SOLICITUD.material_osteosintesis!.recabar;
-  // Ya completados, los donadores dicen cuántos iban (1596).
+  // Ya completados, los donadores dicen cuántos iban (1502).
   if (p.tipo === "donadores") {
     const d = llegadaDesdeBase(
       (p.resultado as { donadores?: unknown } | null | undefined)?.donadores,

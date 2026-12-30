@@ -171,7 +171,7 @@ describe("formatos imprimibles: hoja carta vertical", { timeout: 60_000 }, () =>
     expect(CATALOGOS_FABRICA.riesgos.match(/(^|, )sangrado,/g)?.length).toBe(1);
   });
 
-  // 1593: la hoja sale a nombre de quien dice la base; quien la imprime solo va en el pie.
+  // 1503: la hoja sale a nombre de quien dice la base; quien la imprime solo va en el pie.
   it("firma quien dice la regla, nunca quien imprime", async () => {
     const persona = { matricula: null, tipo: "medico_base", grado: null } as const;
     const datos = {

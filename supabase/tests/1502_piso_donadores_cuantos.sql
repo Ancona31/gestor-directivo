@@ -1,4 +1,4 @@
--- Pruebas de 1596: cuántos paquetes llegaron de los donadores. Con 0 sigue abierto; con 1 o más se cierra; lo que se pide
+-- Pruebas de 1502: cuántos paquetes llegaron de los donadores. Con 0 sigue abierto; con 1 o más se cierra; lo que se pide
 -- después cubre primero lo que faltaba; lo de antes queda «sin número». Dos hospitales («a» y «b»). Todo inventado.
 begin;
 \ir lib/dos_hospitales.sql
@@ -16,7 +16,7 @@ exception when others then
   return sqlstate || ': ' || sqlerrm;
 end $$;
 create function pg_temp.ingresar(nss text) returns uuid language sql as $$
-  select (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente de Prueba 1596', 'urgencias', nss, '1M1985OR', 'S52.3',
+  select (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente de Prueba 1502', 'urgencias', nss, '1M1985OR', 'S52.3',
     'Fractura en tres partes', p_lado => 'derecho', p_requiere_protocolo => false) ->> 'estancia_id')::uuid $$;
 -- Todo corre en una transacción, con una sola hora: cada pedido lleva la suya, para que se sepa cuál fue primero.
 create function pg_temp.con_su_hora(p uuid) returns uuid language plpgsql security definer as $$

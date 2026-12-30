@@ -193,7 +193,7 @@ Igual para el residente, el jefe y el médico de base.
 
 Alergias, crónicas y anticoagulante se contestan en su renglón (§1).
 
-### Donadores: cuántos llegaron (Ángel, 29-dic; 1596)
+### Donadores: cuántos llegaron (Ángel, 29-dic; 1502)
 
 - **Completar «Donadores» siempre pregunta «¿Cuántos paquetes llegaron?»**, desde cualquier lugar: el círculo, la ficha, el pase, el modo pendientes. Tres toques: círculo, número y Guardar. El comentario es opcional y empieza vacío. Hasta 20 paquetes.
 - **Con 0 no se completa:** se guarda la cuenta con su comentario y el pendiente sigue abierto. «Deshacer» la quita en 10 minutos, solo la propia.

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * «¿Cuántos paquetes llegaron?» (pedido 127 e, 1596): los donadores se completan diciendo cuántos, con su
+ * «¿Cuántos paquetes llegaron?» (pedido 127 e, 1502): los donadores se completan diciendo cuántos, con su
  * comentario, que empieza vacío. Círculo, número y Guardar. Con 0 el pendiente sigue abierto; con 1 o más
  * se completa. Si ya se había contestado 0, se ve qué se dijo; si otra persona contestó mientras esta hoja
  * estaba abierta, no se pisa: la base lo dice.

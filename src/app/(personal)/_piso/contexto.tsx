@@ -192,7 +192,7 @@ export interface ContextoPendiente {
   formato?: "servicios" | "referencia";
   /** Vuelta de una serie que pide foto (0599): no se marca hecha sin ella. */
   exigeFoto?: boolean;
-  /** De los donadores: cuántos se pidieron y lo que ya se contestó (1596). */
+  /** De los donadores: cuántos se pidieron y lo que ya se contestó (1502). */
   donadores?: DonadoresDelPendiente;
   /** Sus laboratorios ya se capturaron y solo le falta la foto que se pidió (1315). */
   resultadoCapturado?: boolean;

@@ -142,7 +142,7 @@ export async function cerrarPendienteAccion(
   });
 }
 
-/** «¿Cuántos paquetes llegaron?» de los donadores (1596): con 1 o más se completa; con 0 sigue abierto. */
+/** «¿Cuántos paquetes llegaron?» de los donadores (1502): con 1 o más se completa; con 0 sigue abierto. */
 export async function registrarDonadoresAccion(
   pendienteId: string,
   d: { llegaron: number; comentario?: string; visto?: string | null },
