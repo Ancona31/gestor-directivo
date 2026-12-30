@@ -83,8 +83,10 @@ Usa la app completa y los datos de demostración. Todos los módulos usan sus me
 RELEVO 30-dic-2026 (03:25 UTC; manda sobre todo lo de abajo)
 - **339 en a93f1e94d: no pasa**, dictamen entregado a Piso y PM. Falta: «Deshacer» de la foto propia en «Por tipo» (toque inmediato cae en otro paciente; también en `develop`) y 5 e2e de `completar-con-circulo` (:242 y :518). Con el sha nuevo se repite solo eso y lo que toque el cambio (ayudante a668e3a1589c2f86e, guiones en `r339c`). Todo lo demás pasa; compatible con MCP.
 - **Decidido por el PM (30-dic, 03:27 UTC):** el doble toque propio en «Hecho» del modo pendientes, que completa también al siguiente paciente, va en otro PR de Piso, enseguida; lo reviso con la misma medición (guiones en `r339c`). La completa espera al 339, a ese PR y al 399.
-- **399 en f48a106e7: reanudado** (ayudante a333601eb5979fb6a, `r399/avance.txt`). Hechos «Deshacer» y `TarjetaModal`, sin fallas nuevas. Dictamen a PM y Base, con respuesta a la pregunta de Base.
-- **Sigue:** copias de la programación (la rama `qx-copia-programacion` ya va en 678ed602d: ver qué cambió desde 2c8aa754d), luego Material. La completa se pide solo cuando el PM avise.
+- **399 en f48a106e7: pasa**, entregado a PM y Base. Menor, también en `develop`: el segundo toque (menos de 0.1 s) en el «Deshacer» del aviso cae en lo que hay detrás.
+- **Piso pidió los guiones del 339:** rama `rendimiento-guiones-339` (sin PR, no unir). Al llegar el sha nuevo, revisar además que abrir A y tocar enseguida donde estaba B no complete A.
+- **Copias de la programación (678ed602d): midiéndose**, notas en `copias/avance.txt`; ceden el equipo al 339. Respuesta a Quirófano y PM.
+- **Sigue:** Material. La completa se pide solo cuando el PM avise.
 
 RELEVO 29-dic-2026 (23:59 UTC; manda sobre todo lo de abajo)
 - **339 en dab3fbc6b: no pasa todavía**, dictamen entregado a Piso y PM. Graves, bien. Falta la foto (propia o ajena) en «Por tipo» y 19 pruebas nuevas mal hechas. Al llegar el sha nuevo solo se repite eso y lo que toque el cambio: guiones en `r339c/nuevo.sh` (ayudante a668e3a1589c2f86e). Costos aceptados: el toque al círculo de B antes de 0.6 s y los toques propios muy seguidos.
