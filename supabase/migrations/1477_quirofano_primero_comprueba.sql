@@ -1,6 +1,6 @@
 -- 1477 · Quirófano: primero se comprueba de quién es la cirugía y después se aparta.
 --
---  · app.apartar_internamiento y app.programacion_formar reciben el servicio de quien guarda y solo apartan lo suyo. Vacío, el de
+--  · app.apartar_internamiento y app.programacion_formar reciben el servicio de quien guarda y solo apartan lo suyo, y su turno. Vacío, el de
 --    cualquier servicio del hospital: solo quien modera la colegiada (apartar en lote y autorizar).
 --  · app.mesa_alcance dice, sin apartar, si la sesión puede tocar una cirugía de la mesa, y de qué servicio es.
 --  · Lo que no es suyo contesta siempre lo mismo que si no existiera.
@@ -50,6 +50,11 @@ begin
     ('apartar_internamiento', $a$app.servicios_del_hospital(p_unidad);$a$,
      $d$case when p_servicio is null then app.servicios_del_hospital(p_unidad) else array[p_servicio] end;$d$),
     ('programacion_formar', $a$'programacion', p_programacion);$a$, $d$'programacion', p_programacion, p_servicio);$d$),
+    ('programacion_formar', $a$     where x.id = p_programacion and x.unidad_id = p_unidad;$a$,
+     $d$     where x.id = p_programacion and x.unidad_id = p_unidad and (p_servicio is null or x.servicio_id = p_servicio);$d$),
+    ('programacion_formar', $a$where x.id = p_programacion and x.unidad_id = p_unidad
+$a$, $d$where x.id = p_programacion and x.unidad_id = p_unidad and (p_servicio is null or x.servicio_id = p_servicio)
+$d$),
     -- ── Mi servicio ──
     ('ms_tomar', $a$'programacion', p_programacion);$a$, $d$'programacion', p_programacion, (c ->> 'servicio')::uuid);$d$),
     ('fn_ms_programar', $a$  r := app.mesa_ref_normal(v_unidad, p_ref_tipo, p_ref_id);$a$,

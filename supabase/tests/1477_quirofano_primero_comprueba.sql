@@ -64,6 +64,27 @@ create function pg_temp.guardados(p_sala uuid, p_mesa uuid, p_dia date) returns 
     format('select app.fn_pedir_material(%L, null, ''[]'')', pg_temp.t('c'))] $$;
 grant execute on all functions in schema pg_temp to public;
 insert into t values ('pet', pg_temp.pide());
+set local session_replication_role = replica;
+-- El turno: se pasa a otra fecha, porque programarla ya apartó el suyo. Con el servicio de otro no se aparta; con el propio, sí.
+create function pg_temp.turnos() returns bigint language sql as
+  $$ select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() $$;
+do $$
+declare n bigint; f date := (select fecha from public.programaciones_quirofano where id = pg_temp.t('p'));
+begin
+  update public.programaciones_quirofano set fecha = f + 40 where id = pg_temp.t('p');
+  n := pg_temp.turnos();
+  perform app.programacion_formar(pg_temp.k('ua'), pg_temp.t('p'), pg_temp.k('sc'));
+  perform app.programacion_formar(pg_temp.k('ub'), pg_temp.t('p'), pg_temp.k('sb'));
+  assert pg_temp.turnos() = n, 'apartó el turno de la ajena';
+  begin
+    perform app.programacion_formar(pg_temp.k('ua'), pg_temp.t('p'), pg_temp.k('sa'));
+    assert pg_temp.turnos() > n, 'la propia sí aparta su turno';
+    raise exception 'se deshace' using errcode = 'QX009';
+  exception when sqlstate 'QX009' then null;
+  end;
+  update public.programaciones_quirofano set fecha = f where id = pg_temp.t('p');
+end $$;
+set local session_replication_role = origin;
 -- Los tres renglones se vuelven a escribir para que queden sin apartar, como si todo lo anterior fuera de otro momento: así, apartar uno
 -- en esta misma transacción sí deja rastro.
 set local session_replication_role = replica;
