@@ -93,10 +93,5 @@ export function anclaVisible(ancla: Caja, ventana: { ancho: number; alto: number
   );
 }
 
-/**
- * «Falta hemoglobina» → «hemoglobina»: el título ya dice «Le falta», la lista no lo repite.
- */
-export function sinPrefijoFalta(texto: string): string {
-  const limpio = texto.trim().replace(/^(le\s+)?faltan?\s+(el\s+|la\s+|los\s+|las\s+)?/i, "");
-  return limpio || texto.trim();
-}
+// Vive en el dominio: también arma los textos de «Programar cirugía».
+export { sinPrefijoFalta } from "@/lib/dominio/censo/motivos-protocolo";

@@ -82,6 +82,20 @@ export function esGraveDelProtocolo(clave: string): boolean {
  */
 const FALTA_VALORACION = "falta_valoracion";
 
+/**
+ * «Falta hemoglobina» → «hemoglobina»: el título ya dice «Falta» o «Le falta», no se repite.
+ */
+export function sinPrefijoFalta(texto: string): string {
+  const limpio = texto.trim().replace(/^(le\s+)?faltan?\s+(el\s+|la\s+|los\s+|las\s+)?/i, "");
+  return limpio || texto.trim();
+}
+
+/** Lo mismo, para un renglón propio bajo «Le falta»: con mayúscula. */
+export function faltaEnRenglon(texto: string): string {
+  const t = sinPrefijoFalta(texto);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 /** Las interconsultas que hoy detienen al paciente, según la base (una por servicio). */
 export function valoracionesQueFaltan(f: {
   protocolo?: Pick<JuicioProtocolo, "motivos"> | null;
@@ -97,6 +111,40 @@ export function esValoracionQueFalta(
   return valoracionesQueFaltan(f).some((m) => m.pendiente_id === pendienteId);
 }
 
+/** Lo que de verdad falta: lo que lo detiene y lo que se dejó pasar con «Sin protocolo completo». */
+function faltasDelJuez(
+  j: Pick<JuicioProtocolo, "motivos" | "sin_protocolo_completo"> | null | undefined,
+): MotivoProtocolo[] {
+  return [...(j?.motivos ?? []), ...(j?.sin_protocolo_completo?.faltan ?? [])].filter(
+    (m) => m.clave !== "estado" && m.clave !== "detencion",
+  );
+}
+
+/**
+ * Lo que el juez dice que falta, para el encabezado «Protocolo prequirúrgico» de la ficha: nunca
+ * «Completo» con algo pendiente (1507). Solo antes de programarse; después ya no lo detiene.
+ * `valoraciones` no tienen renglón en esa sección; `otras`, lo demás, tal cual lo dice la base.
+ */
+export function faltaSegunElJuez(
+  f: {
+    estado: string;
+    protocolo?: Pick<JuicioProtocolo, "motivos" | "sin_protocolo_completo"> | null;
+  },
+  /** Lo que se acaba de resolver en la pantalla y la base aún no relee. */
+  resuelto: (pendienteId: string) => boolean = () => false,
+): { valoraciones: string[]; otras: string[] } {
+  if (f.estado !== "recien_ingresado" && f.estado !== "listo_para_programar")
+    return { valoraciones: [], otras: [] };
+  const faltan = faltasDelJuez(f.protocolo).filter(
+    (m) => !(m.pendiente_id && resuelto(m.pendiente_id)),
+  );
+  const es = (m: MotivoProtocolo) => m.clave === FALTA_VALORACION;
+  return {
+    valoraciones: faltan.filter(es).map((m) => faltaEnRenglon(m.texto)),
+    otras: faltan.filter((m) => !es(m)).map((m) => m.texto),
+  };
+}
+
 /** El servicio que falta de un motivo así: «Cardiología». */
 export function servicioQueFalta(m: Pick<MotivoProtocolo, "texto">): string {
   return m.texto.replace(/^Falta (la )?valoración de /, "");
@@ -110,7 +158,8 @@ export function servicioQueFalta(m: Pick<MotivoProtocolo, "texto">): string {
 export function conValoracionesQueFaltan<T extends Pick<FilaCenso, "semaforo" | "protocolo">>(
   f: T,
 ): T {
-  const faltan = valoracionesQueFaltan(f);
+  // También la que se dejó pasar: el semáforo dice lo que falta, aunque ya se pueda programar.
+  const faltan = faltasDelJuez(f.protocolo).filter((m) => m.clave === FALTA_VALORACION);
   if (!faltan.length) return f;
   return {
     ...f,
