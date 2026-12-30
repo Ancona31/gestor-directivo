@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -42,9 +43,14 @@ const A_LA_VISTA: SeccionResumen[] = ["piso", "atencion", "salidas", "pendientes
 
 const seccion = (page: Page, clave: SeccionResumen) => page.locator(`[data-seccion="${clave}"]`);
 
-/** Todo a la vista: los bloques sin plegar y una sola pestaña de Quirófano elegida. */
-async function todoALaVista(page: Page) {
-  for (const c of A_LA_VISTA) await expect(seccion(page, c)).toBeVisible();
+/**
+ * Todo a la vista: los bloques sin plegar y una sola pestaña de Quirófano elegida. «Pendientes del
+ * piso» sale solo si hay alguno abierto (pedido 136).
+ */
+async function todoALaVista(page: Page, { conPendientes = true } = {}) {
+  for (const c of A_LA_VISTA)
+    if (c !== "pendientes" || conPendientes) await expect(seccion(page, c)).toBeVisible();
+  await expect(seccion(page, "pendientes")).toHaveCount(conPendientes ? 1 : 0);
   await expect(page.locator("[data-seccion][aria-expanded]")).toHaveCount(0);
   await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
   await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1);
@@ -62,13 +68,27 @@ async function captura(page: Page, nombre: string) {
   await page.screenshot({ path: `${RAIZ}/${nombre}.png`, fullPage: true });
 }
 
-/** Un servicio con un grave (rojo en «Requiere atención») a cargo del primer médico de base. */
+/**
+ * Un servicio con un grave (rojo en «Requiere atención») a cargo del primer médico de base, y otro
+ * paciente estable con un pendiente abierto.
+ */
 async function conUnGrave(): Promise<{ s: ServicioCenso; nombre: string }> {
   const s = await sembrarCensoIngreso();
   const nombre = `Paciente Prueba Grave ${s.sufijo}`;
   const { estanciaId } = await pacienteEn(s, { nombre, cama: "301", ingresoHaceHoras: 30 });
-  await pacienteEn(s, { nombre: `Paciente Prueba Estable ${s.sufijo}`, cama: "302" });
+  const estable = await pacienteEn(s, {
+    nombre: `Paciente Prueba Estable ${s.sufijo}`,
+    cama: "302",
+  });
   const c = await dispositivoDe(s.servicioId, s.residente);
+  const pedido = await c.schema("app").rpc("fn_crear_pendiente", {
+    p_estancia: estable.estanciaId,
+    p_tipo: "otro",
+    p_descripcion: "Pendiente de prueba",
+    p_datos: {},
+    p_clave: randomUUID(),
+  } as never);
+  if (pedido.error) throw new Error(`pendiente: ${pedido.error.message}`);
   const { error } = await c.schema("app").rpc("fn_marcar_grave", {
     p_estancia: estanciaId,
     p_grave: true,
@@ -95,8 +115,8 @@ for (const ancho of [390, 1280]) {
       await entrarComoResidente(page, s);
       await page.goto("/hoy");
       await esperarHidratacion(tituloDeSeccion(page, "atencion"));
-      // La tarjeta «Ahora» sigue arriba, fuera de los bloques.
-      await expect(page.locator("[data-ahora]")).toBeVisible();
+      // La entrada a «Pendientes» va arriba, fuera de los bloques.
+      await expect(page.locator("[data-entrada-pendientes]")).toBeVisible();
       await todoALaVista(page);
       await expect(seccion(page, "atencion")).toContainText(nombre);
       await captura(page, `${ancho}-residente`);
@@ -139,6 +159,7 @@ for (const ancho of [390, 1280]) {
       // Un renglón por cosa (cada quien que falta en la guardia es su propio renglón).
       await expect(region.locator("[data-atencion]")).toHaveCount(cuenta);
       // «Pendientes del piso» nunca se pone en rojo por antigüedad; las vacías, en gris.
+      await expect(seccion(page, "pendientes")).toBeVisible();
       await expect(seccion(page, "pendientes")).not.toHaveAttribute("data-rojo", "si");
       await expect(seccion(page, "listos")).toHaveAttribute("data-vacia", "si");
       await abrirSeccion(page, "listos");
@@ -204,7 +225,8 @@ test.describe("jefe", () => {
     await expect(page).toHaveURL(/\/jefatura$/);
     await page.goto("/hoy");
     await esperarHidratacion(tituloDeSeccion(page, "atencion"));
-    await todoALaVista(page);
+    // Hospital sin pacientes: sin pendientes, su bloque no sale y lo demás sí.
+    await todoALaVista(page, { conPendientes: false });
     await expect(page.getByRole("region", { name: /Cómo va la guardia/ })).toBeVisible();
     await captura(page, "1280-jefe");
   });

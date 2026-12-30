@@ -90,6 +90,10 @@ begin
     end loop;
     -- La detención apunta al primer renglón de «Programar», no al de ahora: así se lee.
     v := regexp_replace(v, '("programar_id": "pendiente \S+) (abierto|cerrado)"', '\1"');
+    -- Lo que faltaba al poner «Sin protocolo completo» es constancia de ese momento (1507): la interconsulta de entonces es la misma.
+    if x.tabla = 'protocolo_excepciones' then
+      v := regexp_replace(v, '("pendiente_id": "pendiente \S+) (abierto|cerrado)"', '\1"', 'g');
+    end if;
     return next case when x.sobra then '~' else '' end || x.tabla || ' ' || x.quien || v;
   end loop;
 end $$;

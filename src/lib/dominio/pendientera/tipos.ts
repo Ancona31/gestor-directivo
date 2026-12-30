@@ -42,6 +42,8 @@ export interface PendienteDelPiso {
   prioritario: boolean;
   /** «Cerrar la cirugía» de Quirófano (p1): la cirugía; se cumple en su cierre, no se palomea. */
   cirugiaPorCerrar?: string | null;
+  /** Interconsulta que hoy detiene «Listo para programar» (1507): pesa como lo del protocolo. */
+  detieneProtocolo?: boolean;
 }
 
 /** Un paciente del piso, con lo que el orden necesita saber de él. */

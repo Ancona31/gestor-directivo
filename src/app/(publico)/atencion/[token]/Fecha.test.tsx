@@ -11,6 +11,7 @@ const verla = (enPiso: boolean, llamar = true) =>
         hora: "08:00",
         llamar,
         faltan: [],
+        valoraciones: [],
         pidio: false,
       }}
       revisar={null}

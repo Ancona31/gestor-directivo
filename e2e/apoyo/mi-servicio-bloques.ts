@@ -280,15 +280,21 @@ export async function recargar(page: Page, tarjeta: Locator) {
   await esperarHidratacion(tarjeta);
 }
 
-/** Que terminen las animaciones (cajón, aviso, chips) antes de medir. */
+/**
+ * Que terminen las animaciones (cajón, aviso, chips) antes de medir. Solo las que corren con el reloj: el título que se encoge al
+ * desplazar la página no termina hasta que alguien la desplaza.
+ */
 export async function quieto(page: Page) {
   await page.evaluate(
     () =>
       new Promise<void>((r) =>
         requestAnimationFrame(() =>
-          Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))).then(
-            () => r(),
-          ),
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((a) => a.timeline === document.timeline)
+              .map((a) => a.finished.catch(() => undefined)),
+          ).then(() => r()),
         ),
       ),
   );

@@ -161,6 +161,19 @@
   color: var(--color-texto-secundario);
   overflow-wrap: break-word;
 }
+/* Lo que cuenta Piso de los donadores (1515). */
+.rq-en-piso {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-texto-secundario);
+}
+.rq-en-piso[data-tono="verde"] {
+  color: var(--color-verde-texto);
+}
+.rq-en-piso[data-tono="naranja"] {
+  color: var(--color-naranja-texto);
+}
 .rq-error {
   margin: 0;
   font-size: 13px;

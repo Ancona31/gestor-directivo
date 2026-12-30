@@ -49,7 +49,8 @@ import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import { ConHecho, type PacienteSalida } from "./EmbudosSalida";
 import { pasosDetener, planDetencion } from "./flujo-salidas";
 
-type Evidencia = Pick<FilaCenso, "valoraciones"> & Partial<Pick<FilaCenso, "vigencia_labs">>;
+type Evidencia = Pick<FilaCenso, "valoraciones"> &
+  Partial<Pick<FilaCenso, "vigencia_labs" | "protocolo">>;
 
 export function EmbudoProgramar({
   p,

@@ -20,6 +20,7 @@ import {
   motivosDelProtocolo,
   motivosFueraDelEmbudo,
   accionSinProtocolo,
+  caminoSinProtocolo,
   ofrecerSinProtocolo,
   protocoloCompleto,
   type ResultadoValoracion,
@@ -225,8 +226,8 @@ async function Contenido({
             ))}
           </Lista>
         ) : null}
-        {/* Camino 2 (0641): la única salida, discreta, para jefe y médicos de base. */}
-        {ofrecerSinProtocolo(f.protocolo, rol) ? (
+        {/* Programar sin protocolo (1509), discreto, para jefe y médicos de base; el grave, a su urgencia. */}
+        {ofrecerSinProtocolo(f.protocolo, rol) && caminoSinProtocolo(f, rol) ? (
           <Link
             href={`/censo/${f.estancia_id}/sin-protocolo`}
             data-programar-sin-protocolo=""

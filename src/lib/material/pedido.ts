@@ -805,11 +805,14 @@ export interface ValeMaterial {
   solicitadaEn: string;
   /** Zona horaria del hospital. */
   zona: string | null;
+  /** A nombre de quién sale: el médico tratante, su suplente o el jefe (1514). No es quien lo pidió. */
   solicita: {
     nombre: string;
     tipo: string | null;
     grado: string | null;
     matricula: string | null;
+    /** Suple la jefatura; el suplente de un médico, no. */
+    suplente: boolean;
   } | null;
   observaciones: string | null;
   dia: string | null;
@@ -844,6 +847,7 @@ export function valeDe(v: unknown): ValeMaterial | null {
           tipo: textoONulo(quien.tipo),
           grado: textoONulo(quien.grado),
           matricula: textoONulo(quien.matricula),
+          suplente: quien.suplente === true,
         }
       : null,
     observaciones: textoONulo(x.observaciones),

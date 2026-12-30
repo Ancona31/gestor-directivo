@@ -6,6 +6,7 @@
  * Minutos: desde las 00:00 del día quirúrgico (`fecha`); ≥ 1440 es del día siguiente (nocturno).
  */
 import type { AlergiasQx } from "../alergias";
+import type { DonadoresPaciente } from "@/lib/dominio/censo/donadores";
 import type { Choque } from "@/lib/dominio/guardado";
 
 export type Turno = "matutino" | "vespertino" | "nocturno";
@@ -54,6 +55,8 @@ export interface ServicioMesa {
   version?: number;
 }
 export type MaterialMesa = "no_requiere" | "confirmado" | "sin_confirmar";
+/** Los paquetes que pidió Piso y los que llegaron, con la cuenta de Piso (`dominio/censo/donadores`). */
+export type DonadoresDePiso = Omit<DonadoresPaciente, "abiertos">;
 export interface ProtocoloMesa {
   completo: boolean;
   falta: string[];
@@ -64,6 +67,8 @@ export interface ProtocoloMesa {
   editable: boolean;
   /** Donación de hemocomponentes: cumplida con ≥ 1; no cuenta para «completo». */
   donadores: 0 | 1 | 2;
+  /** Lo que cuenta Piso de sus donadores (1515): solo a su servicio, y si se pidieron. */
+  donadoresPiso?: DonadoresDePiso | null;
   material: MaterialMesa;
 }
 export interface PacienteMesa {

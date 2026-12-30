@@ -1,15 +1,13 @@
 "use client";
 
 /**
- * Camino 2: «Programar sin protocolo / de urgencia» (0641), la única salida de lo que detiene el
- * camino normal. Ángel: «evidentemente con un aviso de que al paciente le hacen falta cosas…
- * el motivo sí obligatorio». Primero, TODO lo que falta (de la base); luego el motivo de un toque
- * (Urgencia · Indicación de la dirección o del servicio · No hay especialista en la unidad · Otro
- * con texto) y un solo botón. Con la marca puesta: quién, cuándo, lo que falta y «Deshacer».
+ * Las excepciones del protocolo que llevan motivo (0641, 0960). Con Hb para transfundir o glucosa no
+ * operable, «Programar de todos modos» (Ángel, 11 dic): lo que lo detiene, el motivo de un toque
+ * (obligatorio) y un solo botón; lo registrado lleva el valor. Si además falta protocolo, la misma
+ * decisión pone las dos marcas. Con una marca puesta: quién, cuándo, lo que falta y «Deshacer».
  *
- * «Programar de todos modos» (0960; Ángel, 11 dic): con Hb para transfundir o glucosa no operable,
- * la misma pantalla con su título; lo registrado lleva el valor. Si además falta protocolo, la
- * misma decisión pone las dos marcas.
+ * A quien solo le falta protocolo ya no se le pide aquí: es «Programar sin protocolo quirúrgico»,
+ * una advertencia sin motivo (1509, `ProgramarDirecto`).
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -18,12 +16,12 @@ import {
   ETIQUETA_MOTIVO_SIN_PROTOCOLO,
   MOTIVOS_SIN_PROTOCOLO,
   type MotivoSinProtocolo,
+  faltaEnRenglon,
 } from "@/lib/dominio/censo";
 import {
   deshacerLabsAlteradosAccion,
   deshacerSinProtocoloAccion,
   programarConLabsAlteradosAccion,
-  programarSinProtocoloAccion,
 } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { decirDeQuien, guardarAccion } from "@/lib/navegacion/acciones";
 
@@ -46,16 +44,13 @@ export function ProgramarSinProtocolo({
   nombre,
   faltan,
   marcas,
-  graves = false,
 }: {
   estanciaId: string;
   nombre: string;
   /** Lo que falta o detiene (de la base), con su número. */
   faltan: readonly FaltaSinProtocolo[];
-  /** Las marcas vigentes; vacío para pedirla. */
+  /** Las marcas vigentes; vacío para pedir «Programar de todos modos». */
   marcas: readonly MarcaSinProtocolo[];
-  /** Lo detiene un valor grave (Hb para transfundir, glucosa no operable): «de todos modos». */
-  graves?: boolean;
 }) {
   const router = useRouter();
   const [motivo, setMotivo] = useState<MotivoSinProtocolo | null>(null);
@@ -73,8 +68,8 @@ export function ProgramarSinProtocolo({
     guardarAccion(
       iniciar,
       {
-        nombre: "Programar sin su protocolo",
-        accion: graves ? programarConLabsAlteradosAccion : programarSinProtocoloAccion,
+        nombre: "Programar de todos modos",
+        accion: programarConLabsAlteradosAccion,
         args: (clave) => [estanciaId, { motivo, nota, clave }],
         repetible: true,
       },
@@ -107,22 +102,19 @@ export function ProgramarSinProtocolo({
           key={`${f.texto}-${i}`}
           icono={f.rojo ? "error" : "atencion"}
           colorIcono={f.rojo ? "rojo" : "naranja"}
-          titulo={f.texto}
+          titulo={faltaEnRenglon(f.texto)}
         />
       ))}
     </Lista>
   );
 
-  const accion = graves ? "Programar de todos modos" : "Programar sin protocolo";
   const puesta = marcas.length > 0;
   return (
     <Pantalla
       titulo={
-        !puesta
-          ? accion
-          : marcas.some((m) => m.tipo === "labs")
-            ? "Programar de todos modos"
-            : "Sin protocolo completo"
+        !puesta || marcas.some((m) => m.tipo === "labs")
+          ? "Programar de todos modos"
+          : "Sin protocolo completo"
       }
       subtitulo={nombre}
       izquierda={
@@ -135,7 +127,7 @@ export function ProgramarSinProtocolo({
         className="flex flex-col gap-5 pb-8"
         data-sin-protocolo={puesta ? "puesta" : "pedir"}
         data-labs-alterados={
-          graves ? "pedir" : marcas.some((m) => m.tipo === "labs") ? "puesta" : undefined
+          !puesta ? "pedir" : marcas.some((m) => m.tipo === "labs") ? "puesta" : undefined
         }
       >
         {puesta ? (
@@ -176,17 +168,10 @@ export function ProgramarSinProtocolo({
           </>
         ) : (
           <>
-            {graves ? (
-              <Aviso tono="error" titulo="Tiene laboratorios alterados">
-                Se programa por excepción. Queda registrado quién, cuándo, el motivo y el valor
-                alterado.
-              </Aviso>
-            ) : (
-              <Aviso tono="atencion" titulo="Al paciente le hacen falta cosas">
-                Se programa por excepción. Queda registrado quién, cuándo, el motivo y lo que
-                faltaba.
-              </Aviso>
-            )}
+            <Aviso tono="error" titulo="Tiene laboratorios alterados">
+              Se programa por excepción. Queda registrado quién, cuándo, el motivo y el valor
+              alterado.
+            </Aviso>
             {listaFaltan}
             <Lista titulo="Motivo (obligatorio)">
               {MOTIVOS_SIN_PROTOCOLO.map((m) => (
@@ -221,7 +206,7 @@ export function ProgramarSinProtocolo({
               disabled={!motivo || (motivo === "otro" && !nota.trim())}
               onClick={programar}
             >
-              {accion}
+              Programar de todos modos
             </Boton>
           </>
         )}

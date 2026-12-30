@@ -126,21 +126,24 @@ export function TarjetaAhoraVista({
   t,
   alAbrirFicha,
   alAbrirLista,
-  soloLectura,
+  suave,
 }: {
   t: TarjetaAhora;
   alAbrirFicha: (estanciaId: string) => void;
   /** Abre una lista de Resumen de piso (lo atorado del jefe). */
   alAbrirLista?: (clave: string) => void;
-  /** El jefe la ve en lectura: el botón no se rellena (su acción principal está en el tablero). */
-  soloLectura?: boolean;
+  /**
+   * El botón no se rellena: el jefe la ve en lectura (su acción principal está en el tablero) y el
+   * residente con pendientes ya tiene el suyo en «Ir a Pendientes».
+   */
+  suave?: boolean;
 }) {
   // Nunca un botón que no hace nada: una lista sin quien la abra no se ofrece.
   const b = t.boton?.destino.tipo === "lista" && !alAbrirLista ? null : t.boton;
   const { recibiendo, errorRecibir, recibir } = useRecibir();
   const claseBoton = clases(
     "boton-resorte inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-5 lg:self-start lg:min-w-40 xl:self-auto text-encabezado font-semibold lg:h-9 lg:px-4 lg:text-subencabezado",
-    soloLectura ? "bg-acento-suave text-acento" : "bg-acento-solido text-sobre-acento",
+    suave ? "bg-acento-suave text-acento" : "bg-acento-solido text-sobre-acento",
   );
   const icono: NombreIcono =
     t.escalon === "entrega"

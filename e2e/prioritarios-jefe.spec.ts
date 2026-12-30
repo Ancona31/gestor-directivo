@@ -187,7 +187,7 @@ test("el jefe marca desde la ficha → aviso a todos con «Enterado» → «Voy 
   await expect(franja).toContainText(e.texto);
   await expect(franja).toContainText("«antes del pase»");
   await expect(aviso(dos)).toHaveCount(0);
-  // La franja ES la tarjeta «Ahora»: un solo botón relleno en la pantalla.
+  // El panel ES la tarjeta «Ahora»; el único botón relleno es «Ir a Pendientes».
   await expect(dos.locator("[data-ahora]")).toHaveCount(1);
   await expect(rellenos(dos)).toHaveCount(1);
 

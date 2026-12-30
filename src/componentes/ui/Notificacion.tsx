@@ -221,7 +221,12 @@ export function Notificacion({
         </span>
         {mensaje || deQuien ? (
           <span className="text-subencabezado wrap-anywhere text-texto-secundario" data-mensaje="">
-            {mensaje ? <span className={clases(deQuien && "line-clamp-2")}>{mensaje}</span> : null}
+            {/* Una advertencia se lee entera: solo el mensaje corriente se corta para dejar ver de quién es. */}
+            {mensaje ? (
+              <span className={clases(deQuien && tono !== "naranja" && "line-clamp-2")}>
+                {mensaje}
+              </span>
+            ) : null}
             {mensaje && deQuien ? <span className="sr-only"> · </span> : null}
             {deQuien ? (
               <span className="block font-medium text-texto" data-de-quien="">

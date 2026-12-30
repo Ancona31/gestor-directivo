@@ -187,7 +187,12 @@ export async function apartarLote(
   });
   if (error) return fallo(error);
   const lista = (data as { programaciones?: unknown[] } | null)?.programaciones ?? [];
-  return { ok: true, avisos: lista.flatMap((x) => avisosDe(x)), colocadas: lista.map(colocada) };
+  // El mismo aviso de varias se dice una vez.
+  return {
+    ok: true,
+    avisos: [...new Set(lista.flatMap((x) => avisosDe(x)))],
+    colocadas: lista.map(colocada),
+  };
 }
 
 export async function mover(

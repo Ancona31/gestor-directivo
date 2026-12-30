@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Boton } from "@/componentes/ui";
+import { Boton, Icono } from "@/componentes/ui";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import {
   Atras,
@@ -52,7 +52,7 @@ export function Piso({
       </>
     );
   const { va } = piso;
-  const hay = va && (va.ya.length || va.faltan.length || fecha);
+  const hay = va && (va.ya.length || va.faltan.length || va.listo || fecha);
   return (
     <>
       {atras}
@@ -63,7 +63,15 @@ export function Piso({
             <Ayuda>{`Actualizado ${va.actualizado}`}</Ayuda>
           </div>
           {va.ya.length ? <LoSuyo titulo="Ya está" cuales={va.ya} ya /> : null}
-          {va.faltan.length ? <LoSuyo titulo="Falta" cuales={va.faltan} /> : null}
+          {va.faltan.length ? (
+            <LoSuyo titulo="Falta" cuales={va.faltan} valoraciones={va.valoraciones} />
+          ) : null}
+          {va.listo ? (
+            <p className="esquina-continua flex gap-2.5 rounded-grupo bg-verde-suave px-4 py-3.5 text-titulo-3 font-semibold text-verde-texto">
+              <Icono nombre="cheque" tamano={24} className="mt-0.5 shrink-0" />
+              Listo, en espera de que le asignen fecha
+            </p>
+          ) : null}
           {fecha ? (
             <>
               <Cuando que="Fecha probable de su cirugía" fecha={fecha} hora={hora} />

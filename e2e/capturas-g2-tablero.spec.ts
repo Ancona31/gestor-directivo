@@ -164,7 +164,7 @@ test("Resumen de piso (residente): 1280 y 390, claro y oscuro; primera vista a 1
     await page.goto(`/e/${await crearEnlacePersona(servicio, nombre)}`);
     await page.waitForURL(/\/(hoy|inicio)$/);
     await page.goto("/hoy");
-    await page.locator("[data-ahora]").waitFor();
+    await page.locator("[data-entrada-pendientes]").waitFor();
     const sufijo = `${ancho}${oscuro ? "-oscuro" : ""}`;
     await foto(page, `resumen-${sufijo}`);
     if (ancho === 1280) {
@@ -195,7 +195,7 @@ test("Resumen de piso (residente): 1280 y 390, claro y oscuro; primera vista a 1
       const v = await ctx.newPage();
       await relojEnVentanaEntrega(v, servicio);
       await v.goto("/hoy");
-      await v.locator("[data-ahora]").waitFor();
+      await v.locator("[data-entrada-pendientes]").waitFor();
       await v.locator("[data-acceso-entrega]").first().waitFor();
       primeraVista["resumen-1280-ventana-encabezado"] = await medirEncabezado(v);
       await foto(v, "resumen-1280-ventana");
