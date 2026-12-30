@@ -4,9 +4,11 @@ import {
   avisarSoltado,
   campoAMedioEscribir,
   esMomentoSeguro,
+  leerSenales,
   motivosNoSeguro,
   ocupacionesEnCurso,
   ocupar,
+  OPCIONES_EN_VIVO,
   type SenalesPantalla,
 } from "./momento-seguro";
 
@@ -16,6 +18,7 @@ const QUIETO: SenalesPantalla = {
   enviosEnCurso: 0,
   capturasEnCurso: 0,
   arrastresEnCurso: 0,
+  impresionesEnCurso: 0,
 };
 
 describe("momento seguro para recargar sola", () => {
@@ -43,8 +46,9 @@ describe("momento seguro para recargar sola", () => {
         enviosEnCurso: 1,
         capturasEnCurso: 1,
         arrastresEnCurso: 1,
+        impresionesEnCurso: 1,
       }),
-    ).toEqual(["dialogo", "texto", "envio", "captura", "arrastre"]);
+    ).toEqual(["dialogo", "texto", "envio", "captura", "arrastre", "impresion"]);
   });
 
   it("una cirugía levantada: no, y al soltarla se avisa a quien esperaba", () => {
@@ -109,4 +113,44 @@ describe("ocupaciones (envíos y capturas fuera del DOM)", () => {
     expect(avisos).toBe(2);
     dejar();
   });
+});
+
+describe("un botón «cargando» que se quedó en una hoja cerrada", () => {
+  /** Una página con un botón «cargando» en cada lugar: suelto, en una hoja abierta o en una cerrada. */
+  const pagina = (...donde: ("suelto" | "abierta" | "cerrada")[]) =>
+    ({
+      querySelectorAll: (selector: string) =>
+        selector === 'button[aria-busy="true"]'
+          ? donde.map((d) => ({
+              closest: (s: string) => (s === "dialog:not([open])" && d === "cerrada" ? {} : null),
+            }))
+          : [],
+    }) as unknown as Document;
+  const envios = (doc: Document, enVivo: boolean) =>
+    leerSenales(doc, enVivo ? OPCIONES_EN_VIVO : {}).enviosEnCurso;
+
+  it("no detiene lo que llega en vivo; los demás botones sí", () => {
+    expect(envios(pagina("cerrada"), true)).toBe(0);
+    expect(envios(pagina("abierta"), true)).toBe(1);
+    expect(envios(pagina("suelto", "cerrada"), true)).toBe(1);
+  });
+
+  it("un envío registrado cuenta aunque su hoja ya se haya cerrado", () => {
+    const soltar = ocupar("envio");
+    expect(envios(pagina("cerrada"), true)).toBe(1);
+    soltar();
+    expect(envios(pagina("cerrada"), true)).toBe(0);
+  });
+
+  it("para recargar la app sí cuenta: puede ser un guardado en camino", () => {
+    expect(envios(pagina("cerrada"), false)).toBe(1);
+  });
+});
+
+it("el papel que sigue en la página detiene la recarga de la app, no lo que llega en vivo", () => {
+  const doc = {
+    querySelectorAll: (s: string) => (s === "div[data-impresion-argus]" ? [{}] : []),
+  } as unknown as Document;
+  expect(motivosNoSeguro(leerSenales(doc))).toEqual(["impresion"]);
+  expect(esMomentoSeguro(leerSenales(doc, OPCIONES_EN_VIVO))).toBe(true);
 });

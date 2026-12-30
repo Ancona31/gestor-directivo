@@ -99,6 +99,24 @@ describe("salida del operado", () => {
     expect(despues).toContainEqual({ tipo: "pendiente_libre", texto: "Registrar la complicación" });
   });
 
+  it("«Por petición del médico de base» exige escribir la razón, y va con la frase del cierre", () => {
+    const a = { salida: "en_evolucion", motivo: "Por petición del médico de base" };
+    const pasos = pasosSalida(a, salida);
+    expect(ids(pasos)).toEqual(["salida", "motivo", "razon"]);
+    expect(pasos[2].entrada).toMatchObject({ contador: 250 });
+    for (const razon of [undefined, "  "])
+      expect(faltaContestar(pasos, { ...a, ...(razon ? { razon } : {}) })?.id).toBe("razon");
+    expect(planSalida({ ...a, razon: " Vigilar el colgajo " }, salida)).toEqual([
+      {
+        tipo: "salida",
+        salida: "en_evolucion",
+        motivo: "Por petición del médico de base: Vigilar el colgajo",
+      },
+    ]);
+    // Las demás razones no llevan paso de más.
+    expect(ids(pasosSalida({ ...a, motivo: "Se agravó" }, salida))).not.toContain("razon");
+  });
+
   it("se agravó → marcar grave con motivo; otro servicio y traslado encadenan sus pasos", () => {
     const g = { salida: "en_evolucion", motivo: "Se agravó", gq: "si", s_gm: "Derrame pleural" };
     expect(ids(pasosSalida(g, salida))).toEqual(["salida", "motivo", "gq", "s_gm"]);

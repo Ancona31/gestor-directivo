@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
-import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
+import { conLaListaDeAntes, esAccion, perderLaSiguienteRespuesta, sinEnVivo } from "./apoyo/red";
 import { esperarHidratacion, recibeToques, seAlcanzaALeer } from "./apoyo/reposo";
 import {
   clienteAnonimo,
@@ -737,44 +737,6 @@ for (const t of ["tel", "pc"] as Tam[])
     await page.context().close();
   });
 
-/**
- * La lista se queda como está hasta soltarla: cada acción contesta lo suyo sin la pantalla releída que viene con ella
- * (`t`), y nada llega en vivo. Así pasa un momento con la red lenta. `sinId`: la base no dijo cuál quedó abierto.
- */
-async function conLaListaDeAntes(page: Page, sinId = false) {
-  let soltar = () => {};
-  const suelta = new Promise<void>((ok) => (soltar = ok));
-  let detenida = true;
-  await page.route("**/*", async (ruta) => {
-    const r = ruta.request();
-    if (!detenida) return ruta.fallback();
-    if (r.method() === "GET" && r.headers()["rsc"]) {
-      await suelta;
-      return ruta.fallback();
-    }
-    if (!esAccion(r)) return ruta.fallback();
-    const respuesta = await ruta.fetch().catch(() => null);
-    if (!respuesta) return ruta.abort().catch(() => {});
-    const headers = respuesta.headers();
-    delete headers["x-action-revalidated"];
-    // Lo que contesta cuando la prueba ya cerró su página no se lee.
-    const texto = await respuesta.text().catch(() => null);
-    if (texto === null) return ruta.abort().catch(() => {});
-    const body = texto.replace(/^0:(\{.*\})$/m, (_, fila: string) => {
-      return `0:${JSON.stringify({ ...JSON.parse(fila), t: undefined })}`;
-    });
-    return ruta.fulfill({
-      status: respuesta.status(),
-      headers,
-      body: sinId ? body.replace(/"pendienteId":"[^"]+"/g, '"pendienteId":null') : body,
-    });
-  });
-  return () => {
-    detenida = false;
-    soltar();
-  };
-}
-const sinEnVivo = (page: Page) => page.context().routeWebSocket(/\/realtime\//, () => undefined);
 async function sinFoto(page: Page, boton: Locator, cual: Cual) {
   await boton.click();
   await hoja(page, cual).getByRole("button", { name: "Ya está, sin foto" }).click();

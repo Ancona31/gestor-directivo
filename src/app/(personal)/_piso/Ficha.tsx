@@ -98,6 +98,7 @@ import {
   firmaDeAntecedentes,
   deAlta,
 } from "@/lib/dominio/censo";
+import { afiliacionParaCopiar } from "@/lib/dominio/censo/afiliacion";
 import { huecoDeLesion } from "@/lib/dominio/censo/estudios-de-imagen";
 import {
   crearPedidoAccion,
@@ -1582,7 +1583,10 @@ export function Ficha({
                     aria-label={`Copiar NSS ${p.paciente.nss}`}
                     data-solo-lee=""
                     onClick={() =>
-                      void copiar(p.paciente.nss_completo ?? p.paciente.nss!, "NSS copiado")
+                      void copiar(
+                        afiliacionParaCopiar(p.paciente.nss_completo ?? p.paciente.nss),
+                        "NSS copiado",
+                      )
                     }
                     className="boton-resorte relative -mr-1 inline-flex size-8 items-center justify-center rounded-full text-acento after:absolute after:-inset-1.5 after:content-[''] hover:bg-relleno"
                   >

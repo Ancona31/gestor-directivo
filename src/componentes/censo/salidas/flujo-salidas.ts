@@ -22,6 +22,7 @@ import {
   MOTIVOS_DETENCION,
   type SeccionEntrega,
 } from "@/lib/dominio/censo";
+import { PETICION_DEL_BASE, TOPE_RAZON_DEL_BASE } from "@/lib/dominio/censo/peticion-del-base";
 import { fechaEnZona, paredEnZona } from "@/lib/dominio/fechas";
 import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import {
@@ -701,8 +702,27 @@ export function pasosSalida(a: Respuestas, c: ContextoSalida): PasoSalida[] {
           icono: "ambulancia",
           color: "naranja",
         },
+        {
+          valor: PETICION_DEL_BASE,
+          titulo: PETICION_DEL_BASE,
+          icono: "persona",
+          color: "azul",
+        },
       ],
     });
+    if (a.motivo === PETICION_DEL_BASE)
+      pasos.push({
+        id: "razon",
+        pregunta: "¿Por qué lo pidió?",
+        entrada: {
+          tipo: "texto",
+          etiqueta: "Razón del médico de base",
+          placeholder: "La razón, en pocas palabras",
+          contador: TOPE_RAZON_DEL_BASE,
+        },
+        resumen: "Razón",
+        depende: "motivo",
+      });
     if (a.motivo === "Complicación posquirúrgica") {
       pasos.push({
         id: "comp",

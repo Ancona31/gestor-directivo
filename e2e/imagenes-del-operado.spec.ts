@@ -214,9 +214,12 @@ test("«Imprimir todas» con el médico de base: cada solicitud pasa a «recabar
     await ruta.fulfill({ response: r });
   });
   await hoja.locator("[data-imprimir-todas-boton]").click();
-  await expect(hoja.getByRole("alert")).toContainText(/no se marcó una: Electrocardiograma/, {
-    timeout: 60_000,
-  });
+  await expect(hoja.getByRole("alert")).toContainText(
+    /No se anotó como impresa: Electrocardiograma/,
+    {
+      timeout: 60_000,
+    },
+  );
   expect(porPedir()).toBe(0);
   await page.context().close();
 });

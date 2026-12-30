@@ -38,9 +38,10 @@ export function Atras({ alVolver }: { alVolver: () => void }) {
   );
 }
 
-/** Va siempre, para todos: así su presencia no dice nada de cómo salió un estudio. */
 export const Informes = () => (
-  <p className="px-2 text-center text-cuerpo text-balance text-texto-secundario">{INFORMES}</p>
+  <p className="px-2 text-center text-cuerpo text-balance text-texto-secundario">
+    Pregunte cómo sigue en el módulo de informes.
+  </p>
 );
 /** El día y la hora probables. */
 export const Cuando = ({
@@ -59,7 +60,34 @@ export const Cuando = ({
   </Tarjeta>
 );
 
-export const INFORMES = "Pregunte cómo sigue en el módulo de informes.";
+export const YA_PROGRAMADA = "Su cirugía ya está programada";
+/** Ya se programó y su lugar no está confirmado: no se dice el día. */
+export const EnProgramacion = () => (
+  <Tarjeta>
+    <p className="text-titulo-3 font-semibold text-balance">Su cirugía está en programación.</p>
+    <p className="text-cuerpo text-texto-secundario">Falta confirmar la fecha.</p>
+  </Tarjeta>
+);
+export const SE_SUSPENDIO = "Su cirugía se suspendió";
+export const EnRevision = () => (
+  <Tarjeta>
+    <p className="text-titulo-1 font-bold text-balance">Jefatura está revisando su caso</p>
+    <p className="text-cuerpo text-texto-secundario">Aquí va a ver su fecha nueva.</p>
+  </Tarjeta>
+);
+/** Su día ya pasó y Quirófano no la ha cerrado ni movido. */
+export const YaPasoSuDia = ({ fecha }: { fecha: string | null }) => (
+  <Tarjeta>
+    {fecha ? (
+      <p className="text-titulo-3 font-semibold text-balance">
+        {`Su cirugía estaba programada para el ${diaCompleto(fecha).toLowerCase()}.`}
+      </p>
+    ) : null}
+    <p className="text-cuerpo text-texto-secundario">
+      Estamos actualizando su información; vuelva a consultar más tarde.
+    </p>
+  </Tarjeta>
+);
 
 export function Solo({
   titulo,
@@ -67,14 +95,14 @@ export function Solo({
   children,
 }: {
   titulo: string;
-  texto: string;
+  texto?: string;
   children?: ReactNode;
 }) {
   return (
     <>
       <div className="my-auto text-center" role="status">
         <Titulo>{titulo}</Titulo>
-        <Ayuda>{texto}</Ayuda>
+        {texto ? <Ayuda>{texto}</Ayuda> : null}
       </div>
       {children}
     </>

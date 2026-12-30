@@ -139,6 +139,9 @@ export async function atenderAlPaciente(
     hospital: string;
     servicio: string;
   };
+  // Su sesión sigue: al encender, vuelve sin poner otra vez sus datos.
+  const apagada: RespuestaAlPaciente = { sesion: p.sesion, lo: { estado: "apagada" } };
+  if (canal.estado === "apagada") return apagada;
   if (canal.estado !== "abierta") return cerrada(canal.estado);
 
   const previa = leerSesion(canal.id, p.sesion);
@@ -154,7 +157,9 @@ export async function atenderAlPaciente(
   // Con el QR de otro día, la de antes ya quedó: puede mandar una nueva.
   let queja = dia === (previa?.dia ?? null) ? (previa?.queja ?? null) : null;
 
-  const responder = async (mas: { error?: string; hecho?: true } = {}) => {
+  const responder = async (
+    mas: { error?: string; hecho?: true } = {},
+  ): Promise<RespuestaAlPaciente> => {
     const nada = { data: null, error: null };
     const [r, suya] = await Promise.all([
       persona ? app.rpc("atencion_inicio", { p_canal, p_persona: persona }) : nada,
@@ -163,6 +168,12 @@ export async function atenderAlPaciente(
         : nada,
     ]);
     if (r.error || suya.error) throw new Error("No se pudo leer su información.");
+    // Ya no contesta por quien había entrado: la apagaron entre un paso y otro.
+    if (persona && !r.data) {
+      const ahora = await app.rpc("atencion_canal", { p_canal, p_ip });
+      if (ahora.error) throw new Error("No se pudo abrir la dirección.");
+      if (objeto(ahora.data).estado === "apagada") return apagada;
+    }
     const inicio = leerInicio(
       r.data && { ...objeto(r.data), afiliacion },
       conQr,
@@ -204,6 +215,7 @@ export async function atenderAlPaciente(
       p_ip,
       p_aparato: comoBytea(createHash("sha256").update(aparato).digest()),
     });
+    if (objeto(r.data).estado === "apagada") return apagada;
     const entro = (r.data as { persona?: string } | null)?.persona;
     if (entro) {
       // La misma persona sigue con la que acaba de mandar.

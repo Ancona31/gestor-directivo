@@ -12,6 +12,7 @@ import {
   guardarListaEnTele,
   guardarRespuestas,
   guardarTextos,
+  moverPagina,
   pasarTurno,
   type ContestarCaso,
   type RespuestasDelJefe,
@@ -25,6 +26,7 @@ import type {
   DescartarQueja,
   CambioDeAnuncio,
   CambioDeLista,
+  CambioDePagina,
   EnlaceDeLaTele,
   EnlaceDelPaciente,
   ParteDelHorario,
@@ -82,6 +84,10 @@ export async function direccionDelPaciente(
 ): Promise<Resultado<EnlaceDelPaciente>> {
   const origen = origenPublico(await headers());
   return conJefe((s) => enlaceDelPaciente(s, accion, visto, origen));
+}
+
+export async function cambiarPagina(c: CambioDePagina): Promise<Resultado> {
+  return conJefe((s) => moverPagina(s, c));
 }
 
 export async function quejasDe(mes: string): Promise<Resultado<Quejas>> {

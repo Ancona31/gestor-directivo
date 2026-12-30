@@ -10,6 +10,7 @@ import {
   errorDeDatos,
   errorDeTelefono,
   LARGO_TEXTO,
+  PAGINA_APAGADA,
   SIN_INFORMACION,
   soloTelefono,
   type CampoDelPaciente,
@@ -21,6 +22,7 @@ import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
 import { Piso } from "./Piso";
 import { Cambio, Queja, Registrada, Solicitud, Venga } from "./Queja";
 import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
+import { yaSeFue } from "./SuPaciente";
 import { Revisar, SinRed, useAlDia } from "./Revisar";
 import { seQuedoEnSuTurno, usePaciente, type Pedir } from "./usePaciente";
 
@@ -72,6 +74,8 @@ export function Paciente({ token }: { token: string }) {
   if (lo.estado !== "abierta")
     return lo.estado === "espera" ? (
       <Solo titulo="Un momento" texto="Vuelva a abrir esta página en unos minutos." />
+    ) : lo.estado === "apagada" ? (
+      <Solo titulo={PAGINA_APAGADA.titulo} texto={PAGINA_APAGADA.texto} />
     ) : (
       <Solo titulo="Esta dirección no abre" texto="Lea el QR de la pantalla del hospital." />
     );
@@ -103,16 +107,33 @@ export function Paciente({ token }: { token: string }) {
     : inicio.conQr
       ? conTelefono("queja")
       : undefined;
-  const revisar = (a: "fecha" | "piso", de: string) => (
-    <Revisar
-      de={de}
+  const revisar = (a: "fecha" | "piso", de: string) =>
+    inicio.general ? (
+      <Solo titulo={SIN_INFORMACION} />
+    ) : inicio.sinPendientes ? (
+      <Solo
+        titulo={`En este momento no tiene una cirugía pendiente con ${lo.servicio}.`}
+        texto="Si tiene dudas, pregunte en el módulo de informes."
+      />
+    ) : (
+      <Revisar
+        de={de}
+        inicio={inicio}
+        curp={curp}
+        corregir={corregir}
+        alPedirTelefono={() => {
+          setSigue(a);
+          setPaso("contacto");
+        }}
+      />
+    );
+  const suFecha = (
+    <Fecha
       inicio={inicio}
-      curp={curp}
-      corregir={corregir}
-      alPedirTelefono={() => {
-        setSigue(a);
-        setPaso("contacto");
-      }}
+      servicio={lo.servicio}
+      revisar={revisar("fecha", "Mi fecha de cirugía")}
+      pedir={pedir}
+      alVolver={ir("inicio")}
     />
   );
   switch (paso) {
@@ -231,19 +252,14 @@ export function Paciente({ token }: { token: string }) {
       if (!inicio.queja?.solicitud) break;
       return <Solicitud token={inicio.queja.solicitud} alTerminar={ir("inicio")} />;
     case "fecha":
-      return (
-        <Fecha
-          cirugia={inicio.cirugia}
-          revisar={revisar("fecha", "Mi fecha de cirugía")}
-          enPiso={!!inicio.piso}
-          pedir={pedir}
-          alVolver={ir("inicio")}
-        />
-      );
+      return suFecha;
     case "piso":
+      // De consulta externa: lo mismo que en su fecha.
+      if (inicio.cirugia && (!inicio.piso || yaSeFue(inicio.piso))) return suFecha;
       return (
         <Piso
           inicio={inicio}
+          servicio={lo.servicio}
           revisar={revisar("piso", "Su paciente en piso")}
           pedir={pedir}
           alVolver={ir("inicio")}
@@ -274,6 +290,7 @@ export function Paciente({ token }: { token: string }) {
       return (
         <Turno
           turno={inicio.turno}
+          paso={inicio.paso}
           yaLeido={paso === "turno"}
           pedir={pedir}
           alVolver={ir("inicio")}
@@ -638,13 +655,16 @@ function Escribe({
 }
 
 /** Lee al abrirla. No se actualiza sola: para ver cómo va se recarga la página. */
-function Turno({
+export function Turno({
   turno: t,
+  paso,
   yaLeido,
   pedir,
   alVolver,
 }: {
   turno: InicioDelPaciente["turno"];
+  /** Ya entró con el jefe. */
+  paso: boolean;
   yaLeido: boolean;
   pedir: Pedir;
   alVolver: () => void;
@@ -666,8 +686,8 @@ function Turno({
       <>
         <div role="status">
           <Tarjeta>
-            <p className="text-titulo-grande font-bold">Ya pasó</p>
-            <p className="text-cuerpo text-texto-secundario">Gracias por venir.</p>
+            <p className="text-titulo-grande font-bold">{paso ? "Ya pasó" : "Su turno ya pasó."}</p>
+            {paso ? <p className="text-cuerpo text-texto-secundario">Gracias por venir.</p> : null}
           </Tarjeta>
         </div>
         <Final>

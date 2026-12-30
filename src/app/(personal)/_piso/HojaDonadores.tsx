@@ -23,6 +23,7 @@ import { cuentasDeDonadoresAccion, registrarDonadoresAccion } from "./acciones-c
 import { GrupoAjustes, RenglonCampo } from "./AjustesDelPendiente";
 import { BotonQuitar, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
 import { useCambiosEnVivo } from "./EnVivo";
+import { NoSalioLaHoja, type AlNoSalio } from "./formatos/HojaRecienImpresa";
 import { RecorteDeFoto, RenglonesDeFoto, useFotoDelPendiente } from "./FotoDelPendiente";
 
 /** Lo que se pidió en ese pendiente y lo que ya se había contestado. */
@@ -50,6 +51,7 @@ export function HojaDonadores({
   alGuardado,
   alYaHecho,
   alReimprimir,
+  alNoSalio,
   quitar,
 }: {
   abierta: PendienteDeHoja | null;
@@ -62,6 +64,7 @@ export function HojaDonadores({
   /** Otra persona contestó antes: la hoja se cierra y se avisa con quién y cuándo. */
   alYaHecho: (r: Extract<Resultado, { ok: false }>) => void;
   alReimprimir: (p: PendienteDeHoja) => void;
+  alNoSalio: AlNoSalio;
   quitar?: QuitarDesdeHoja;
 }) {
   const [elegido, setElegido] = useState<number | "mas" | null>(null);
@@ -263,6 +266,15 @@ export function HojaDonadores({
             <Aviso tono="error" anunciar="urgente">
               {error ?? foto.error}
             </Aviso>
+          ) : null}
+          {/* Con una cuenta anotada, la hoja sí salió. */}
+          {abierta && !ultima ? (
+            <NoSalioLaHoja
+              solicitud={abierta.solicitud}
+              texto={abierta.texto}
+              alElegir={(reabrir) => alNoSalio(abierta, reabrir)}
+              deshabilitado={guardando || foto.subiendo}
+            />
           ) : null}
         </div>
       </Modal>

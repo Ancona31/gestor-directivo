@@ -218,6 +218,9 @@ for (const aparato of ["computadora", "telefono"] as const)
     const hoja = page.getByRole("dialog", { name: "Agregar pendiente" });
     const campo = hoja.getByRole("textbox", { name: "Pendiente" });
     await campo.pressSequentially(TEXTO);
+    // Con el tipo ya elegido, lo único que detiene «Agregar» es que egresó.
+    await hoja.locator('[data-categoria="simple"]').click();
+    await expect(hoja.getByRole("button", { name: "Agregar", exact: true })).toBeEnabled();
     await egresaOtraPersona(page, e, 2);
     await campo.press("Enter");
     await hoja
@@ -391,7 +394,7 @@ test("computadora: en la ficha del que egresó se pliega y se copia; no se corri
   await expect.poll(abiertas).toBeGreaterThan(3);
   const copiado = () => page.evaluate(() => navigator.clipboard.readText());
   await ficha.getByRole("button", { name: /^Copiar NSS/ }).click();
-  await expect.poll(copiado).toMatch(/^\d{10,11}/);
+  await expect.poll(copiado).toMatch(/^\d{10,11}$/);
   for (const nombre of ["Copiar datos del paciente", "Copiar datos"]) {
     await page.evaluate(() => navigator.clipboard.writeText(""));
     await ficha.getByRole("button", { name: nombre, exact: true }).click();

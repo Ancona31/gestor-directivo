@@ -54,9 +54,33 @@ for (const [vista, viewport] of [
       expect((await deNss.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await deNss.click();
       await expect(page.getByText("NSS copiado")).toBeVisible();
-      // El NSS completo lleva su dígito verificador; luego, el agregado.
-      expect(await copiado()).toMatch(new RegExp(`^${nss}\\d? ${agregado}$`));
+      // Solo el número, corrido: ni espacios ni agregado, que sigue a la vista.
+      const soloNumero = new RegExp(`^${nss}\\d?$`);
+      expect(await copiado()).toMatch(soloNumero);
+      await expect(deNss).toContainText(agregado);
       // La ficha sigue abierta, donde estaba.
       await expect(f).toBeVisible();
+
+      // El renglón de «Datos del paciente»: lo mismo.
+      const vaciar = () => page.evaluate(() => navigator.clipboard.writeText(""));
+      await vaciar();
+      const deRenglon = f.getByRole("button", { name: /^Copiar NSS/ });
+      if (!(await deRenglon.isVisible())) await f.locator("[data-abrir-todo]").click();
+      await deRenglon.click();
+      await expect.poll(copiado).toMatch(soloNumero);
+
+      // La tabla del censo, solo en computadora: el número a la vista no cambia.
+      if (vista === "teléfono") return;
+      await vaciar();
+      await page.goto("/censo");
+      const celda = page
+        .locator("tr[data-clave]", { hasText: nombre })
+        .locator('td[data-columna="nss"]');
+      await expect(celda).toContainText(nss, { timeout: 20_000 });
+      const deTabla = celda.getByRole("button", { name: /^Copiar nss/ });
+      await esperarHidratacion(deTabla);
+      await celda.hover();
+      await deTabla.click();
+      await expect.poll(copiado).toMatch(soloNumero);
     });
   });

@@ -23,6 +23,7 @@ import {
   type EgresoDeHoy,
   type EgresosDeHoy,
 } from "@/lib/dominio/censo";
+import { afiliacionParaCopiar } from "@/lib/dominio/censo/afiliacion";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { ErrorDeLectura } from "../_piso/HistorialPendientes";
 import { CajaCama, CLASE_TEXTO_CAMA_AJENA, plural } from "../_piso/piezas";
@@ -311,7 +312,7 @@ const columnasDe = (
     copiable: true,
     numerica: true,
     valor: (e) => e.nss ?? "",
-    texto: nss,
+    texto: (e) => afiliacionParaCopiar(nss(e)),
   },
   {
     clave: "diagnostico",

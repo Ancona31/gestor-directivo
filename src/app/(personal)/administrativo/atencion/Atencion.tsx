@@ -49,6 +49,7 @@ import { Contestar } from "./Contestar";
 import type { AnuncioAbierto } from "./EditarAnuncio";
 import { ElDia, ListosSinFecha, YaPasaron } from "./ElDia";
 import { HorarioDeTurnos } from "./HorarioDeTurnos";
+import { PaginaDePacientes } from "./PaginaDePacientes";
 import { ParteQuejas, VerSolicitud } from "./ParteQuejas";
 import { ParteTele } from "./ParteTele";
 import { ParteTextos } from "./ParteTextos";
@@ -146,6 +147,7 @@ export function Atencion({
   return (
     <Pantalla titulo="Atención a pacientes" ancho="amplio" compactoEscritorio>
       <div className="flex flex-col gap-4 pb-8">
+        <PaginaDePacientes pagina={atencion.pagina} hoy={hoy} cambios={cambios} />
         <div className="flex flex-wrap items-center gap-2">
           {parte === "tele" ? (
             <Boton
@@ -590,7 +592,9 @@ const comoVa = (x: NonNullable<Caso["cirugia"]>, zona: string) =>
     ? `${diaCompleto(fechaEn(new Date(x.inicio), zona))}, ${horaDe(x.inicio, zona)}`
     : x.estado === "suspendida"
       ? "Suspendida"
-      : "En espera de fecha";
+      : x.estado === "en_programacion"
+        ? "En programación"
+        : "En espera de fecha";
 
 /** Lo que escribió, su contacto y lo que ya se había acordado. */
 function Detalle({ caso: c }: { caso: Caso }) {
@@ -612,7 +616,7 @@ function Detalle({ caso: c }: { caso: Caso }) {
           ) : null}
         </div>
       ) : null}
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
         {x ? <Dato nombre="Su cirugía">{comoVa(x, zona)}</Dato> : null}
         {medico ? <Dato nombre="Su médico">{medico}</Dato> : null}
         {x && !x.inicio ? (

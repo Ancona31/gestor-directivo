@@ -6,6 +6,7 @@ import { Icono, type NombreIcono } from "./Icono";
 import { elastico, proyectar, RESORTES, prefiereMenosMovimiento } from "./resorte";
 import { ResorteCompositor } from "./resorte-compositor";
 import { sinSegundoToque } from "./segundo-toque";
+import { cerrarDesdeQueVuelve, elegirDelAviso, type Vuelta } from "./tiempo-de-aviso";
 
 export interface PropsNotificacion {
   visible: boolean;
@@ -34,6 +35,18 @@ export interface PropsNotificacion {
    * ser varios; si no caben en un renglón, bajan.
    */
   accionIcono?: AccionConIcono | readonly AccionConIcono[];
+  /**
+   * Varias salidas con su texto («No se imprimió», «Dejar pendiente»), en su propio renglón y del mismo
+   * peso. En lugar de `accion` y `accionIcono`. También cierran.
+   */
+  acciones?: readonly { etiqueta: string; icono?: NombreIcono; alElegir: () => void }[];
+  /**
+   * El tiempo cuenta desde que la persona vuelve a la página (mueve, toca o teclea): con el diálogo de
+   * impresión encima, en Safari y Firefox el aviso se iba sin que nadie lo viera.
+   */
+  desdeQueVuelve?: boolean;
+  /** Con `desdeQueVuelve`: cuál aviso es (el mismo objeto mientras no cambie). Otro vuelve a esperar. */
+  cual?: unknown;
 }
 
 interface AccionConIcono {
@@ -75,8 +88,12 @@ export function Notificacion({
   posicion = "pantalla",
   accion,
   accionIcono,
+  acciones,
+  desdeQueVuelve = false,
+  cual,
 }: PropsNotificacion) {
   const [montada, setMontada] = useState(visible);
+  const vuelta = useRef<Vuelta | null>(null);
   const lado = posicion === "abajo" ? 1 : -1;
   const ref = useRef<HTMLDivElement>(null);
   const resorte = useRef<ResorteCompositor | null>(null);
@@ -130,17 +147,19 @@ export function Notificacion({
     if (visible) {
       r.ir(1, RESORTES.banner);
       if (duracion > 0) {
+        if (desdeQueVuelve) return cerrarDesdeQueVuelve(vuelta, cual, duracion, alCerrar);
         const t = window.setTimeout(alCerrar, duracion);
         return () => window.clearTimeout(t);
       }
     } else if (montada) {
+      vuelta.current = null;
       r.ir(0, {
         amortiguacion: 1,
         respuesta: RESORTES.banner.respuesta * 0.85,
         alReposo: () => setMontada(false),
       });
     }
-  }, [visible, montada, duracion, alCerrar]);
+  }, [visible, montada, duracion, alCerrar, desdeQueVuelve, cual]);
 
   useEffect(() => () => resorte.current?.detener(), []);
 
@@ -236,7 +255,22 @@ export function Notificacion({
           </span>
         ) : null}
       </span>
-      {accion || iconos.length ? (
+      {acciones?.length ? (
+        <span className="flex w-full flex-wrap justify-end gap-2" data-acciones="">
+          {acciones.map((a) => (
+            <button
+              key={a.etiqueta}
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => elegirDelAviso(e, alCerrar, a.alElegir)}
+              className="boton-resorte relative inline-flex min-h-9 grow items-center justify-center gap-1.5 rounded-full bg-acento-suave px-3.5 text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']"
+            >
+              {a.icono ? <Icono nombre={a.icono} tamano={17} grosor={2.2} /> : null}
+              {a.etiqueta}
+            </button>
+          ))}
+        </span>
+      ) : accion || iconos.length ? (
         <span className="ml-auto flex max-w-full flex-wrap justify-end gap-2 self-center">
           {iconos.map((x) => (
             <button

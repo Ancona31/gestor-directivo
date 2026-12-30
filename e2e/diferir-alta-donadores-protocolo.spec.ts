@@ -259,6 +259,59 @@ test("1280 ficha: con un pendiente nuevo «No, sigue de alta» no cambia nada; �
   await ctx.close();
 });
 
+// 1521: lo que otra persona hizo con el grave después de diferir se queda, y el aviso lo dice. En teléfono y computadora.
+for (const ancho of [390, 1280])
+  for (const c of [
+    {
+      hace: "lo marca grave",
+      antes: null,
+      pone: "Choque séptico",
+      dice: "Sigue grave",
+      foto: "sigue-grave",
+    },
+    {
+      hace: "le quita el grave",
+      antes: "Posinfartado",
+      pone: null,
+      dice: "Ya no está grave",
+      foto: "ya-no-grave",
+    },
+  ])
+    test(`${ancho} ficha: otra persona ${c.hace} después de diferir; «Deshacer» le regresa el alta y dice «${c.dice}»`, async ({
+      browser,
+    }) => {
+      const j = await sembrarJefatura();
+      const p = await paciente(j, "Paciente Prueba Deshace");
+      const otra = await dispositivoDe(j.servicioId, j.medicos[0]);
+      const marcar = async (motivo: string | null) => {
+        const { error } = await otra.schema("app").rpc("fn_marcar_grave", {
+          p_estancia: p.estanciaId,
+          p_grave: motivo !== null,
+          p_motivo: motivo ?? undefined,
+        } as never);
+        expect(error).toBeNull();
+      };
+      if (c.antes) await marcar(c.antes);
+      await darDeAlta(p, 2);
+      const ctx = await contexto(browser, { width: ancho, height: ancho < 900 ? 844 : 860 });
+      const page = await entrar(ctx, j);
+      const f = await ficha(page, p);
+      const diferir = f.locator("[data-de-alta] [data-diferir-alta]");
+      await esperarHidratacion(diferir);
+      await diferir.click();
+      await page.getByRole("dialog", { name: "¿Está grave?" }).locator('[data-grave="no"]').click();
+      await expect(page.getByText("Alta diferida")).toBeVisible({ timeout: 20_000 });
+      await marcar(c.pone);
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await expect(page.getByText(`Sigue de alta · ${c.dice} · ${p.paciente}`)).toBeVisible({
+        timeout: 20_000,
+      });
+      await foto(page, `${ancho}-4-${c.foto}`);
+      expect(estado(p)).toBe("prealta");
+      expect(grave(p)).toBe(c.pone ? `true · ${c.pone}` : "false ·");
+      await ctx.close();
+    });
+
 // ── Donadores con la solicitud de hemoderivados ──────────────────────────────────
 test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar donadores» → cuántos llegaron", async ({
   browser,
@@ -319,6 +372,8 @@ test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar don
     timeout: 20_000,
   });
   await r.click();
+  // Recién impresa: primero pregunta si la hoja salió.
+  await page.locator("[data-ya-lo-recabe]").click();
   const cierre = page.getByRole("dialog", { name: "¿Cuántos paquetes llegaron?" });
   await expect(cierre).toBeVisible();
   await foto(page, "1280-5-confirmar-donadores");

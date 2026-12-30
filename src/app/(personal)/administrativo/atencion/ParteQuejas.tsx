@@ -263,7 +263,7 @@ const FlechaDeMes = ({
 /** La misma hoja que tiene el paciente, para verla o imprimirla. */
 export const VerSolicitud = ({ token }: { token: string }) => (
   <HojaImprimirPDF
-    ruta={`/api/atencion/documento/${token}`}
+    ruta={`/api/atencion/solicitud/${token}`}
     titulo="Solicitud de cambio de médico"
     tituloVista="Vista previa de la solicitud"
     sujeto="La solicitud"

@@ -1,4 +1,6 @@
 import { createHmac } from "node:crypto";
+import { hojaParaElJefe } from "@/lib/datos/atencion";
+import type { SesionJefe } from "@/lib/datos/jefatura/comun";
 import { objeto, siHay } from "@/lib/dominio/atencion";
 import { armarHoja, type LaHoja } from "@/lib/dominio/atencion-incapacidad";
 import { RUTA_DOCUMENTO } from "@/lib/dominio/atencion-paciente";
@@ -14,7 +16,8 @@ import { comoBytea, pimientas } from "./pimienta";
  * sha256. Vence sola.
  *
  * Sin ids libres: PRIMERO la forma del token; con la clave de servicio, app.atencion_documento busca por la huella y contesta lo
- * mismo si no existe o ya venció. La clave descarga solo las rutas de logo que dio la base.
+ * mismo si no existe o ya venció. La clave descarga solo las rutas de logo que dio la base. Con `jefe`, su sesión ya comprobada
+ * (`SesionJefe`): la lee con ella, sin la clave, y la base toma de ahí el servicio; así la abre aunque la página esté apagada (1526).
  */
 
 const PREFIJO = "argus:atencion-documento:";
@@ -36,8 +39,9 @@ export function direccionNueva(id: string): { hash: string; version: number } {
   return { hash: comoBytea(hashDeToken(tokenDe(id, vigente.bytes))), version: vigente.version };
 }
 
-async function buscar(token: string, ip: string | null): Promise<unknown> {
+async function buscar(token: string, ip: string | null, jefe?: SesionJefe): Promise<unknown> {
   if (!TOKEN_ENLACE.test(token)) return { estado: "no_disponible" };
+  if (jefe) return hojaParaElJefe(jefe, comoBytea(hashDeToken(token)));
   const { data, error } = await clientePrivilegiado()
     .schema("app")
     .rpc("atencion_documento", { p_hash: comoBytea(hashDeToken(token)), p_ip: ip ?? "" });
@@ -49,8 +53,9 @@ export async function leerDocumento(
   token: string,
   ip: string | null,
   origen: string,
+  jefe?: SesionJefe,
 ): Promise<LaHoja> {
-  const datos = await buscar(token, ip);
+  const datos = await buscar(token, ip, jefe);
   return armarHoja(datos, trazoQR(`${origen.replace(/\/+$/, "")}${RUTA_DOCUMENTO}/${token}`));
 }
 
@@ -62,8 +67,9 @@ export async function logoDelDocumento(
   token: string,
   ip: string | null,
   cual: CualLogo,
+  jefe?: SesionJefe,
 ): Promise<ArrayBuffer | null> {
-  const { identidad } = objeto(await buscar(token, ip));
+  const { identidad } = objeto(await buscar(token, ip, jefe));
   const ruta = siHay(objeto(identidad)[cual === "principal" ? "logo" : "logo_secundario"]);
   if (!ruta || !RUTA_LOGO.test(ruta)) return null;
   const { data } = await clientePrivilegiado().storage.from("identidad").download(ruta);
