@@ -64,13 +64,16 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado) value
   ('$R1', '$UA', '$SA', 'R1'), ('$R2', '$UA', '$SA', 'R2'), ('$R9', '$UB', '$SB', 'R3');
 commit;
 SQL
-TA="$(q -c "select app.crear_enlace('$SA', 'personal')")"
-TB="$(q -c "select app.crear_enlace('$SB', 'personal')")"
+TA="$(q -c "select app.crear_enlace_piso('$SA')")"
+TB="$(q -c "select app.crear_enlace_piso('$SB')")"
 for d in "$D1" "$D2" "$D3"; do q -c "select (app.canjear_enlace('$TA', '$d', 'concurrencia', null)).id" >/dev/null; done
 q -c "select (app.canjear_enlace('$TB', '$D9', 'concurrencia', null)).id" >/dev/null
 q -c "update public.sesiones_dispositivo set personal_declarado_id = case id when '$D2' then '$R2'::uuid else '$R1'::uuid end
        where servicio_id = '$SA';
-      update public.sesiones_dispositivo set personal_declarado_id = '$R9' where servicio_id = '$SB';" >/dev/null
+      update public.sesiones_dispositivo set personal_declarado_id = '$R9' where servicio_id = '$SB';
+      insert into privado.actividad_sesiones as a (sesion_id, actividad_en, desbloqueada_en)
+        select id, now(), now() from public.sesiones_dispositivo where unidad_id in ('$UA', '$UB')
+        on conflict (sesion_id) do update set actividad_en = now(), desbloqueada_en = now(), bloqueada_en = null;" >/dev/null
 
 como() { echo "set role authenticated; select set_config('request.jwt.claim.sub', '$1', false) is null;"; }
 BARRERA=$((RANDOM + 400000))

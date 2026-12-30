@@ -58,6 +58,7 @@ import type {
   LoVistoDeCama,
   LoVistoDeEspera,
   LoVistoDeEstado,
+  LoVistoDelEmbudo,
   LoVistoDeGrave,
   LoVistoDeCirugiaYMaterial,
   EstadoVisto,
@@ -131,6 +132,7 @@ export async function egresarAccion(
   estanciaId: string,
   plan: PlanEgreso,
   clave: string,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<
   RespuestaSalida<{
     egresado: boolean;
@@ -140,7 +142,9 @@ export async function egresarAccion(
     registradoDespues: boolean;
   }>
 > {
-  return entregar(await egresarCaso(await clienteServidor(), estanciaId, plan, clave, AL_CAPTURAR));
+  return entregar(
+    await egresarCaso(await clienteServidor(), estanciaId, plan, clave, AL_CAPTURAR, visto),
+  );
 }
 
 /**
@@ -188,6 +192,7 @@ export async function actualizarHoyAccion(
   clave: string,
   sinCirugia: MotivoSinCirugia | null = null,
   motivo: MotivoCorregido | null = null,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   return entregar(
     await actualizarHoyCaso(
@@ -199,6 +204,7 @@ export async function actualizarHoyAccion(
       sinCirugia,
       motivo,
       AL_CAPTURAR,
+      visto,
     ),
   );
 }
@@ -297,8 +303,11 @@ export async function cancelarTercerNivelAccion(estanciaId: string): Promise<Res
 export async function otroServicioAccion(
   estanciaId: string,
   op: OperacionSalida,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<RespuestaSalida<{ cambioId: string; camaLiberada: string | null }>> {
-  return entregar(await otroServicioCaso(await clienteServidor(), estanciaId, op, AL_CAPTURAR));
+  return entregar(
+    await otroServicioCaso(await clienteServidor(), estanciaId, op, AL_CAPTURAR, visto),
+  );
 }
 
 /** Regresa a Ortopedia con su cama (o la misma, o en espera). */

@@ -7,6 +7,7 @@ import {
   cambiarCamaCaso,
   deshacerEgresoCaso,
   egresarCaso,
+  otroServicioCaso,
   guardarSalidaCaso,
   iniciarProtocoloCaso,
   responderCirugiaCaso,
@@ -489,5 +490,59 @@ describe("requiere cirugía, material e iniciar protocolo con lo que se veía (1
     ])
       expect(r.respuesta).toMatchObject({ ok: false, codigo: "dato" });
     expect(f.nombres()).toEqual([]);
+  });
+});
+
+describe("egreso, otro servicio y actualizar llevan lo que se veía (1459)", () => {
+  const VISTO = {
+    cama: { cama: "S7", ajena: false },
+    estado: { estado: "en_evolucion", motivo: null },
+    pendientes: ["a"],
+  };
+  const CAMBIO = {
+    data: null,
+    error: {
+      code: "PT409",
+      message: "Alguien lo cambió",
+      hint: "dato_cambio",
+      details: JSON.stringify({ datos: [{ dato: "pendientes", ahora: "Curación" }] }),
+    },
+  };
+  const casos = {
+    fn_egresar_censo: (c: ClienteSupabase, v?: unknown) =>
+      egresarCaso(c, ESTANCIA, PLAN, CLAVE, undefined, v),
+    fn_egresar_cambio_servicio: (c: ClienteSupabase, v?: unknown) =>
+      egresarCaso(
+        c,
+        ESTANCIA,
+        { tipo: "cambio_servicio", destino: "Medicina interna" },
+        CLAVE,
+        undefined,
+        v,
+      ),
+    fn_pasa_a_otro_servicio: (c: ClienteSupabase, v?: unknown) =>
+      otroServicioCaso(
+        c,
+        ESTANCIA,
+        { tipo: "otro_servicio", servicio: "Medicina interna", motivo: "Neumonía", conserva: true },
+        undefined,
+        v,
+      ),
+    fn_actualizacion_diaria: (c: ClienteSupabase, v?: unknown) =>
+      actualizarHoyCaso(c, ESTANCIA, "sigue_igual", "", CLAVE, null, null, undefined, v),
+  };
+  it.each(Object.entries(casos))("%s", async (nombre, guardar) => {
+    const f = clienteFalso({ [nombre]: CAMBIO });
+    const r = await guardar(f.cliente, VISTO);
+    expect(f.llamadas).toHaveLength(1);
+    expect(f.llamadas[0]).toMatchObject({ nombre, args: { p_visto: VISTO } });
+    expect(r).toMatchObject({
+      refrescar: true,
+      respuesta: { ok: false, codigo: "regla", choque: { datos: [{ dato: "pendientes" }] } },
+    });
+    // Una versión anterior no lo manda: ni la llave va.
+    const vieja = clienteFalso({ [nombre]: CAMBIO });
+    await guardar(vieja.cliente);
+    expect(vieja.llamadas[0].args).not.toHaveProperty("p_visto");
   });
 });

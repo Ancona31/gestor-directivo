@@ -62,6 +62,7 @@ describe("horarios de la configuración", () => {
     };
     const config: ConfiguracionMesa = {
       puedeEditar: true,
+      zona: "America/Mexico_City",
       reglas: { espaciosPorTurno: 2, extraSiSobranMin: 180, version: 1 },
       servicios: [],
       hospital: [
