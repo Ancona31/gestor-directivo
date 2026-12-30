@@ -226,10 +226,11 @@ La última en `develop` es la 1463 (411, unido). **Para que la fila no se deteng
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1477 | 1477 | Quirófano | Pedido 125, segundo PR; en sus últimas comprobaciones; revisan Base y Material. **El 400 (1469) y la 1470 no se unen hasta traer la corrección de la 1463 y correr su prueba; Material ve eso** |
+| 1477 | 1477 | Quirófano | Pedido 125, segundo PR; Material pasa su renglón en 8db65316c, con MCP sí; falta Base. **El 400 (1469) y la 1470 no se unen hasta traer la corrección de la 1463 y correr su prueba; Material ve eso** |
 | 1478 | 1478 | Acceso | Pedido 125, PR 407 (58c1b7428, en verde); lo pasa Base, con MCP sí; falta el sí de Ángel a un texto |
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1481 | 1483 | Administrativo | Pedido 129: calendario y hora de la cirugía (1481 y 1482; terminado en 2652b3875, lo pasan Acceso y Quirófano; sin PR hasta su turno) y la dirección del QR (1483, 2fb3be4a3; la pasa Acceso y la toma Quirófano para su comprobante); MCP sí. Tras los teléfonos del 128: sin teléfono en la solicitud, no sale el aviso |
+| 1489 | 1489 | Quirófano | Pedido 128 j, deshacer lo recién programado para hoy; la pasa Material en f8c016d10, con MCP sí; después de la 1485 |
 | 1485 | 1485 | Material | PR 410 (3d2904a25), pedido 130, clave propia del catálogo; la pasa Quirófano, con MCP sí; maqueta aprobada; archivos por ver. El vale a nombre del tratante va en otro PR, tras el 127 y el 132 |
 | 1484 | 1484 | Quirófano | Pedido 131, alerta en una cirugía ya realizada; la pasa Material en e8a6a0aba, con MCP sí; sin PR todavía; detrás de la 1477 |
 | 1480 | 1480 | Acceso | PR 409 (f753702b3, en verde), pedido 132; captura aprobada por Ángel; lo pasa Base, con MCP sí; faltan ver archivos y su turno, después del 407. Las de Piso (127) y Material (130) que la usan van después |
@@ -250,4 +251,4 @@ La última en `develop` es la 1463 (411, unido). **Para que la fila no se deteng
 | 1600 | 1619 | Acceso | Provisionales del 120 |
 | 1620 | 1659 | Administrativo | Provisionales del 118 |
 
-El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1489 en adelante (la 1486, la 1487 y la 1488 son pruebas): el número se da al ir a unir, en el orden en que cada PR quede listo.
+El 1316, el 1319, el 1335, el 1359, el 1360, del 1346 al 1350, el 1364, el 1365 del 1368 al 1371, del 1377 al 1380, el 1383, el 1384, el 1389 y el 1390 no se usan. Sin número todavía: Ajustes de Quirófano (22), el egreso de un programado en Quirófano y Piso (73 y 72) y la lista del pedido 60 de Acceso y Piso. Con provisional, y el final lo da el PM con el PR revisado y en verde: 98, 302 y 305 de Piso; 21 y 74 de Material; 113. El ambiente de pruebas rechaza una migración con número menor a la última publicada. Libres: del 1490 en adelante (la 1486, la 1487 y la 1488 son pruebas): el número se da al ir a unir, en el orden en que cada PR quede listo.
