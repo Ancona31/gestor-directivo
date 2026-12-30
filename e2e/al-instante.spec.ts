@@ -228,7 +228,18 @@ test("dos equipos: llega el de verdad mientras dice «Guardando» y nunca se ve 
   }, texto);
   const red = await detenerRespuesta(page, texto);
   await campo.fill(texto);
+  // Intro abre la hoja, donde se elige el tipo; lo escrito se queda en el renglón hasta mandarlo.
   await campo.press("Enter");
+  const hoja = page.getByRole("dialog", { name: "Agregar pendiente" });
+  await expect(hoja.getByLabel("Pendiente", { exact: true })).toHaveValue(texto);
+  await expect(campo).toHaveValue(texto);
+  await page.waitForTimeout(1_000); // recién abierta no recibe toques
+  await hoja
+    .getByRole("radiogroup", { name: "Tipo del pendiente" })
+    .locator('[data-categoria="simple"]')
+    .click();
+  await hoja.getByRole("button", { name: "Agregar", exact: true }).click();
+  await expect(hoja).toBeHidden({ timeout: 2_000 });
   await expect(campo).toHaveValue("");
   await expect(bloque.locator("[data-en-camino]")).toContainText(texto);
   await red.cumplida;

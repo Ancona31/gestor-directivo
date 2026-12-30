@@ -521,6 +521,9 @@ begin
     ('app.atencion_turno_incapacidad(bytea, uuid, text)', '{service_role}'),
     ('app.atencion_identidad(uuid)', '{}'),
     ('app.atencion_documento(bytea, text)', '{service_role}'),
+    ('app.atencion_apagada(uuid)', '{}'), ('app.atencion_hoja(uuid, bytea)', '{}'),  -- 1526
+    ('app.fn_hoja_del_paciente(bytea)', '{authenticated}'),
+    ('app.fn_pagina_de_pacientes(boolean, integer, uuid)', '{authenticated}'),
     ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
     -- 1447: los anuncios de la tele.
     ('app.ruta_de_anuncio(uuid, uuid)', '{}'),
@@ -545,7 +548,7 @@ begin
     ('app.nombre_clave(text)', '{}'),
     ('app.nombre_palabras(text)', '{}'),
     ('app.mismo_nombre(text, text)', '{}'),
-    ('app.atencion_cirugia_de(public.atencion_personas, uuid)', '{}'),
+    ('app.atencion_cirugia_de(public.atencion_personas, uuid)', '{}'), ('app.atencion_motivos(public.estancias, jsonb, boolean)', '{}'),
     ('app.atencion_defuncion(uuid, uuid[])', '{}'),
     ('app.atencion_pidio_hoy(public.atencion_personas)', '{}'),
     ('app.atencion_vio_fecha(bytea, uuid)', '{service_role}'),
@@ -553,6 +556,7 @@ begin
     ('app.fechas_vistas(uuid[])', '{authenticated}'),
     -- 1458: «Mi paciente está en piso».
     ('app.atencion_en_piso(public.atencion_personas)', '{}'),
+    ('app.atencion_tratante(public.estancias)', '{}'), ('app.atencion_dice_su_cirugia(public.atencion_personas, jsonb)', '{}'), ('app.atencion_calla_su_cirugia(public.atencion_personas)', '{}'),
     ('app.atencion_decir_piso(public.atencion_personas)', '{}'),
     ('app.atencion_grupo_de(text)', '{}'),
     ('app.atencion_valoraciones(public.estancias, jsonb)', '{}'),  -- 1508

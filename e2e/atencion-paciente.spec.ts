@@ -172,18 +172,43 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await tel.getByLabel(/Correo/).fill("maria@ejemplo.mx");
   await tel.getByRole("button", { name: "Seguir" }).click();
   await tel.getByLabel("Escríbalo con sus palabras").fill("Quiero saber qué estudios me faltan.");
+  await tel.clock.install();
+  let preguntas = 0;
+  tel.on("request", (q) => void (q.url().includes("/api/atencion/") && preguntas++));
   await tel.getByRole("button", { name: "Sacar turno" }).click();
   await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  // Recién sacado ya trae lo suyo: no pregunta otra vez, y sin internet el número se queda.
+  await calle.setOffline(true);
+  await tel.clock.runFor(20_000);
+  await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  expect(preguntas).toBe(1);
+  await calle.setOffline(false);
+  await expect(tel.getByText(/vuelva a cargar esta página\.$/)).toBeVisible();
 
-  // El jefe lo ve con lo que escribió, y al llamarlo el teléfono lo dice.
+  // El jefe lo ve con lo que escribió. «Su turno» no pregunta sola: lo nuevo sale al recargar.
   await page.goto("/administrativo/atencion");
   await page.getByRole("button", { name: "Siguiente paciente" }).click();
   await expect(page.getByText("Quiero saber qué estudios me faltan.")).toBeVisible();
   await expect(page.getByRole("link", { name: "55 0000 0014" })).toBeVisible();
-  await expect(tel.getByText("María G., pase con el jefe")).toBeVisible({ timeout: 20_000 });
+  const antes = preguntas;
+  await tel.clock.runFor(120_000);
+  expect(preguntas).toBe(antes);
+  await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  // Al recargar se queda en «Su turno», con una sola pregunta.
+  await tel.reload();
+  await expect(tel.getByText("María G., pase con el jefe")).toBeVisible();
+  expect(preguntas).toBe(antes + 1);
   await page.getByRole("button", { name: "Ya entró" }).click();
   await page.getByRole("button", { name: "Terminó" }).click();
-  await expect(tel.getByText("Gracias por venir.")).toBeVisible({ timeout: 20_000 });
+  // Lo nuevo sale también al volver a abrirla. Ya terminado, al recargar sigue en el inicio.
+  await tel.getByRole("button", { name: "Atrás" }).click();
+  await tel.getByRole("button", { name: /^Ver mi turno/ }).click();
+  await expect(tel.getByText("Gracias por venir.")).toBeVisible();
+  await tel.reload();
+  await expect(tel.getByText("Gracias por venir.")).toBeVisible();
+  await tel.getByRole("button", { name: "Terminar" }).click();
+  await tel.reload();
+  await expect(tel.getByRole("button", { name: /Otro asunto/ })).toBeVisible();
 
   // Desde su casa: escribe, sin turno.
   const casa = await browser.newContext({
@@ -241,8 +266,8 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await page.emulateMedia({ media: "print" });
   await expect(hojaImpresa.getByText("Con este código no se saca turno.")).toBeVisible();
   await page.emulateMedia({ media: "screen" });
-  await page.getByRole("button", { name: "Cambiar dirección" }).last().click();
-  await page.getByRole("button", { name: "Cambiar", exact: true }).click();
+  await page.getByRole("button", { name: "Renovar enlace y QR" }).click();
+  await page.getByRole("button", { name: "Renovar", exact: true }).click();
   await expect(suya).not.toContainText(fija);
   await vuelve.goto(fija);
   await expect(vuelve.getByText("Esta dirección no abre")).toBeVisible();
@@ -311,6 +336,7 @@ test("Incapacidad: hace su comprobante, se abre con su código y el jefe cambia 
   await expect(page.getByText(/Consultorio 4, con su médico · lleva 3 cosas/)).toBeVisible();
 
   await tel.reload();
+  await tel.getByRole("button", { name: "Atrás" }).click();
   await tel.getByRole("button", { name: "Mi comprobante: error" }).click();
   await expect(tel.getByText("Consultorio 4, con su médico")).toBeVisible();
   await Promise.all([calle.close(), farmacia.close()]);
@@ -415,6 +441,110 @@ test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve e
   await expect(page.getByText(/^Sin quejas en/)).toBeVisible();
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(page.getByRole("button", { name: /pide cambiar de médico/ })).toBeVisible();
+  await calle.close();
+});
+
+test("Apagada: nada abre sin cuenta, el jefe sigue trabajando, y al encender todo regresa", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { calle, tel, fija, conQr, medicos } = await conTele(page, browser);
+  const tele = await calle.newPage();
+  await tele.goto(new URL(tel.url()).pathname);
+  await expect(tele.locator(".tele-qr path")).toBeVisible();
+
+  // Con turno, queja y solicitud; y a medio escribir otro asunto.
+  await entrarPaciente(tel, conQr, "María Girasol Nube");
+  await tel.getByRole("button", { name: /^Tuve un problema con mi médico/ }).click();
+  await tel.getByLabel(/Teléfono/).fill("5500000014");
+  await tel.getByRole("button", { name: "Seguir" }).click();
+  await tel.getByLabel("¿Con qué médico?").selectOption({ label: medicos[0] });
+  await tel.getByLabel("Cuéntenos qué pasó").fill("No me explicó por qué cambió mi fecha");
+  await tel.getByRole("button", { name: "Enviar" }).click();
+  await tel.getByRole("button", { name: /^Cambiar de médico tratante/ }).click();
+  await tel.getByLabel("Escríbalo con sus palabras").fill("Quiero otra opinión");
+  await tel.getByRole("button", { name: "Hacer mi solicitud" }).click();
+  const descarga = await tel.getByRole("link", { name: "Descargar" }).getAttribute("href");
+  const comprobante = `/atencion/documento/${descarga!.split("/").at(-1)}`;
+  await tel.getByRole("button", { name: "Terminar" }).click();
+  await tel.getByRole("button", { name: /^Tuve un problema con mi médico/ }).click();
+  await tel.getByRole("button", { name: /^Hablar con el jefe/ }).click();
+  await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  await tel.getByRole("button", { name: "Atrás" }).click();
+  await tel.getByRole("button", { name: /Otro asunto/ }).click();
+  await tel.getByRole("button", { name: "No, es otra cosa" }).click();
+  await tel.getByLabel("Escríbalo con sus palabras").fill("¿Ya está mi hoja?");
+
+  await page.goto("/administrativo/atencion");
+  const boton = page.getByRole("region", { name: "Página de pacientes" });
+  await expect(boton.getByText("Página de pacientes encendida")).toBeVisible();
+  await boton.getByRole("button", { name: "Apagar" }).click();
+  const pregunta = page.getByRole("alertdialog", { name: "¿Apagar la página de los pacientes?" });
+  await pregunta.getByRole("button", { name: "Cancelar" }).click();
+  await expect(boton.getByText("Página de pacientes encendida")).toBeVisible();
+  await boton.getByRole("button", { name: "Apagar" }).click();
+  await pregunta.getByRole("button", { name: "Apagar" }).click();
+  await expect(boton.getByText("Página de pacientes apagada")).toBeVisible();
+  await expect(boton.getByText(/^La apagó .+, hoy a las \d{2}:\d{2}\.$/)).toBeVisible();
+
+  // Lo que escribía no se pierde ni se manda.
+  const NO = "Por el momento esta página no está disponible";
+  await tel
+    .getByRole("button", { name: /^(Enviar|Sacar turno|Agregar)/ })
+    .first()
+    .click();
+  await expect(tel.getByText(`${NO}. Pregunte en jefatura.`)).toBeVisible();
+  await expect(tel.getByLabel("Escríbalo con sus palabras")).toHaveValue("¿Ya está mi hoja?");
+  // Los dos caminos, el comprobante y la tele.
+  const otra = await calle.newPage();
+  for (const ruta of [fija, conQr]) {
+    await otra.goto(ruta);
+    await expect(otra.getByRole("heading", { name: NO })).toBeVisible();
+    await expect(otra.getByText("Pregunte en jefatura.")).toBeVisible();
+  }
+  const papel = await calle.newPage();
+  await papel.goto(comprobante);
+  await expect(
+    papel.getByRole("heading", { name: "Por el momento no se puede consultar este comprobante" }),
+  ).toBeVisible();
+  await expect(papel.getByText("María Girasol Nube")).toHaveCount(0);
+  expect((await papel.request.get(descarga!)).status()).toBe(404);
+  await tele.reload();
+  await expect(tele.getByText("María G.")).toBeVisible();
+  await expect(tele.locator(".tele-qr path")).toHaveCount(0);
+
+  // El jefe llama al que ya tenía turno, abre la solicitud, y renovar no la enciende.
+  await page.getByRole("button", { name: "Siguiente paciente" }).click();
+  await expect(page.getByRole("button", { name: "Ya entró" })).toBeVisible();
+  await page.getByText("Quejas", { exact: true }).click({ force: true });
+  await page.getByRole("button", { name: /pide cambiar de médico/ }).click();
+  await page.getByRole("button", { name: "Ver solicitud" }).click();
+  const vista = page.getByRole("dialog", { name: "Solicitud de cambio de médico" });
+  await expect(vista.locator("canvas, img").first()).toBeVisible({ timeout: 30_000 });
+  await vista.getByRole("button", { name: "Cerrar" }).click();
+  await expect(vista).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Cerrar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByText("Tele", { exact: true }).click({ force: true });
+  await expect(page.getByText("Apagada. No va a abrir hasta que la enciendas.")).toBeVisible();
+  await expect(page.locator("[data-direccion=paciente]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Renovar enlace y QR" }).click();
+  await page.getByRole("button", { name: "Renovar", exact: true }).click();
+  await expect(page.getByText("Dirección nueva. Imprime otra vez su QR.")).toBeVisible();
+  await expect(boton.getByText("Página de pacientes apagada")).toBeVisible();
+
+  await boton.getByRole("button", { name: "Encender" }).click();
+  await expect(boton.getByText("Página de pacientes encendida")).toBeVisible();
+  await papel.reload();
+  await expect(papel.getByRole("article")).toContainText("Quiero otra opinión");
+  await tele.reload();
+  await expect(tele.locator(".tele-qr path")).toBeVisible();
+  const nueva = new URL((await page.locator("[data-direccion=paciente]").textContent())!.trim())
+    .pathname;
+  expect(nueva).not.toBe(fija);
+  await entrarPaciente(otra, nueva, "María Girasol Nube");
+  await expect(otra.getByRole("button", { name: /^Ver mi turno/ })).toBeVisible();
   await calle.close();
 });
 
@@ -582,8 +712,9 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
   await tel.getByLabel(/Teléfono/).fill("5500000014");
   await tel.getByRole("button", { name: "Seguir" }).click();
-  await expect(tel.getByRole("heading", { name: REVISE })).toBeVisible();
-  await expect(tel.getByLabel("Número de afiliación")).toHaveValue("0000 00 0014");
+  // Todavía no se interna: lo mismo que en su fecha.
+  await expect(tel.getByText("Todavía no tiene fecha")).toBeVisible();
+  await expect(tel.getByRole("heading", { name: REVISE })).toHaveCount(0);
 
   psql(`insert into public.estancias (unidad_id, servicio_id, paciente_id, clave_idempotencia, via_ingreso, edad_al_ingreso, cama,
                                       diagnostico_cie10, diagnostico_texto, requiere_protocolo)
@@ -611,6 +742,7 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await mal.getByLabel(/Teléfono/).fill("5500000024");
   await mal.getByRole("button", { name: "Seguir" }).click();
   await expect(mal.getByRole("heading", { name: REVISE })).toBeVisible();
+  await expect(mal.getByLabel("Número de afiliación")).toHaveValue("0000 00 0024");
   await expect(mal.getByLabel("CURP")).toHaveCount(0);
   await mal.getByRole("button", { name: "Buscar otra vez" }).click();
   await expect(mal.getByText(/^Tampoco hay nada que mostrar/)).toBeVisible();
@@ -685,5 +817,81 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await verla(/^Mi paciente está en piso/);
   await expect(casa.getByText("Listo, en espera de que le asignen fecha")).toBeVisible();
   await expect(casa.getByText("Valoración por Cardiología")).toHaveCount(0);
+
+  // Apartada en la mesa: está en programación, sin el día. Confirmada: ya está programada, y la valoración que falte.
+  const dia = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}') + 8`));
+  const aLas = (h: number) =>
+    `('${dia}'::timestamp + interval '${h} hours') at time zone app.zona_horaria_unidad('${unidadId}')`;
+  const programacion = uuid(
+    psql(`with s as (insert into public.salas (unidad_id, servicio_id, nombre, turnos, opera_fin_de_semana, ofrece_huecos)
+                     values ('${unidadId}', '${servicioId}', 'Sala 1', '{matutino}', true, false) returning id)
+          insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, inicio, fin,
+                                                       cirugia_id, estado)
+          select '${unidadId}', '${servicioId}', h.id, s.id, '${dia}', ${aLas(8)}, ${aLas(9)}, '${cirugia}', 'propuesta'
+            from s, public.servicios_hospital h
+           where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
+          returning id`),
+  );
+  psql(`update public.cirugias set estado = 'programada', programacion_actual_id = '${programacion}'
+         where id = '${cirugia}';
+        insert into public.pendientes (${suyo}, tipo, origen, descripcion, datos)
+          select unidad_id, servicio_id, id, 'interconsulta', 'manual', 'Tos por estudiar', '{"servicio": "Neumología"}' ${deEsta}`);
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Su cirugía está en programación.")).toBeVisible();
+  await expect(casa.getByText("Falta confirmar la fecha.")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toHaveCount(0);
+  // «Mi fecha» dice lo mismo.
+  await verla(/^Mi fecha de cirugía/);
+  await expect(casa.getByText("Su cirugía está en programación.")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toHaveCount(0);
+  psql(
+    `update public.programaciones_quirofano set estado = 'programada' where id = '${programacion}'`,
+  );
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Su cirugía ya está programada")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toBeVisible();
+  await expect(casa.getByText("8:00 de la mañana")).toBeVisible();
+  await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
+  await expect(casa.locator("body")).not.toContainText("Sala 1");
+  await verla(/^Mi fecha de cirugía/);
+  await expect(casa.getByText(diaCompleto(dia))).toBeVisible();
+  await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
+  // En piso no se le llama: no se le habla del teléfono.
+  await expect(casa.getByText(/Esté atento al teléfono/)).toHaveCount(0);
+
+  // Grave: solo que está delicado, en las dos. Al quitárselo, regresa lo de siempre.
+  const grave = (si: boolean) =>
+    psql(`update public.estancias set grave = ${si}, grave_motivo = ${si ? "'Reservado'" : "null"}
+           where id = '${estancia}'`);
+  grave(true);
+  for (const cual of [/^Mi fecha de cirugía/, /^Mi paciente está en piso/]) {
+    await verla(cual);
+    await expect(casa.getByRole("heading", { name: "El paciente está delicado." })).toBeVisible();
+    await expect(casa.getByText("Pase con su médico tratante a recibir informes.")).toBeVisible();
+    await expect(casa.getByText(/programad|Neumología|Ya está|Reservado/)).toHaveCount(0);
+  }
+  grave(false);
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Su cirugía ya está programada")).toBeVisible();
+
+  // Se fue de alta: que ya no está y el día, en las dos.
+  psql(`begin; set local session_replication_role = replica;
+        update public.estancias set egreso_en = now(), egreso_tipo = 'alta' where id = '${estancia}';
+        update public.cirugias set estado = 'realizada', programacion_actual_id = null where id = '${cirugia}'; commit;`);
+  for (const cual of [/^Mi fecha de cirugía/, /^Mi paciente está en piso/]) {
+    await verla(cual);
+    await expect(
+      casa.getByRole("heading", { name: "El paciente ya no está en piso." }),
+    ).toBeVisible();
+    await expect(casa.getByText(/^Fecha de egreso: /)).toBeVisible();
+    await expect(casa.getByText(/programad/)).toHaveCount(0);
+  }
+  // Pasado ese tiempo se encontró, y no tiene nada pendiente.
+  psql(`begin; set local session_replication_role = replica;
+        update public.estancias set ingreso_en = now() - interval '50 days', egreso_en = now() - interval '40 days' where id = '${estancia}'; commit;`);
+  await verla(/^Mi paciente está en piso/);
+  await expect(
+    casa.getByRole("heading", { name: /^En este momento no tiene una cirugía pendiente con / }),
+  ).toBeVisible();
   await calle.close();
 });

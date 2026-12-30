@@ -166,4 +166,16 @@ describe("la dirección con que se armó la pantalla", () => {
     releer(router);
     expect(router.replace).toHaveBeenCalledTimes(2);
   });
+
+  it("con un botón «cargando» en una hoja ya cerrada también hace fila: puede ser un guardado en camino", () => {
+    const boton = { closest: (s: string) => (s === "dialog:not([open])" ? {} : null) };
+    vi.stubGlobal("document", {
+      querySelectorAll: (s: string) => (s === 'button[aria-busy="true"]' ? [boton] : []),
+      activeElement: null,
+    });
+    const router = { refresh: vi.fn(), replace: vi.fn() };
+    expect(releer(router)).toBe(true);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { MARCA_IMPRESION } from "@/lib/navegacion/momento-seguro";
 import { aceptaArchivo } from "./camino";
 import type { HojaDibujada } from "./pdf";
 
@@ -61,7 +62,7 @@ export function descargar(url: string, nombre: string) {
   a.remove();
 }
 
-const MARCA = "data-impresion-argus";
+const MARCA = MARCA_IMPRESION;
 
 /** Quita lo que dejó una impresión anterior (contenedor y estilo de papel). */
 export function limpiarImpresion() {
