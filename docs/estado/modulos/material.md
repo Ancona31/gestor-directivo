@@ -841,3 +841,4 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **30-dic · Dictámenes enviados:** 455 (el 154, `e3a75e2fe`) **pasa** y 456 (`8fdd643d9`) **pasa**, los dos con MCP sí; avisado el Project Manager. Copias y bases borradas.
 - **Queda solo el 454 de Piso:** esperar su sha nuevo y mirar «Continuar» pasados 30 minutos sin recargar, con su prueba. La prueba que fallaba a veces (3 de 60) es de la prueba, no de la app: el segundo toque cae mientras el primero sigue guardando.
 - **30-dic · 455 repetido en `554dfe165`** (mismo cambio, solo trae `develop`): **pasa**, con la prueba en pantalla sobre esa versión. Avisados Quirófano y el Project Manager. Sigue solo el 454 de Piso.
+- **30-dic · 454 de Piso, `35bcf98d9`: pasa**, MCP sí. Avisados Piso y el Project Manager. **No queda ninguna revisión pendiente:** esperar pedido, sin abrir nada nuevo.
