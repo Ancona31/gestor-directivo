@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { pimientas } from "../src/lib/servidor/privilegiado/pimienta";
 import { colisiones } from "./apoyo/colisiones";
 import { quitarSesion } from "./apoyo/sesion";
 import { llenarSolicitud } from "./apoyo/solicitud-externa";
@@ -11,6 +10,7 @@ import {
   motivoSinSupabase,
   psql,
   sembrarJefatura,
+  versionDePimientaDePrueba,
   type Jefatura,
 } from "./apoyo/supabase";
 
@@ -74,7 +74,7 @@ test("se imprime al mandar la solicitud y desde «Mis solicitudes»; en computad
   expect(sin).not.toContain("9915910001");
   expect(sin).not.toContain("Escanea");
   psql(`insert into privado.atencion_enlaces (id, unidad_id, servicio_id, version_clave, token_hash)
-        select gen_random_uuid(), unidad_id, id, ${pimientas().vigente.version}, sha256(gen_random_uuid()::text::bytea) from public.servicios where id = '${j.servicioId}'`);
+        select gen_random_uuid(), unidad_id, id, ${versionDePimientaDePrueba()}, sha256(gen_random_uuid()::text::bytea) from public.servicios where id = '${j.servicioId}'`);
   expect(await papel(page, solicitud)).toContain(
     "Escanea este código para ver si ya tienes fecha tentativa.",
   );

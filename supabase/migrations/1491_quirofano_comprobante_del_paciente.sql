@@ -1,4 +1,4 @@
--- 1491 · El comprobante que se lleva el paciente al solicitarse su cirugía (pedido 2026-12-29-128; número provisional;
+-- 1491 · El comprobante que se lleva el paciente al solicitarse su cirugía (pedido 2026-12-29-128;
 -- docs/especificacion/quirofano-servicio.md). El código QR lo pone el servidor con la dirección de la 1483.
 --
 --  · app.fn_comprobante_externa(solicitud): lo que dice el papel —paciente, cirugía, quién la solicitó y qué día—. Sin número de
