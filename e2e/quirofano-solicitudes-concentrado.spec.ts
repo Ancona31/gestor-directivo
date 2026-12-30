@@ -283,6 +283,13 @@ async function sembrar(): Promise<Sembrado> {
             select app.fn_suspender('${c(11)}', 'suspendida', 'falta_insumos', null, 'Gasas y suturas');
             select app.fn_suspender('${c(12)}', 'cancelada', 'negativa_paciente');
             select app.fn_retirar_externa('${c(14)}', 'Solicitud duplicada')`);
+  // Protocolo: a una se le pasaron los laboratorios y a otra le pidieron de nuevo la VPA.
+  psql(`alter table public.solicitudes_externa disable trigger user;
+        update public.solicitudes_externa set labs_fecha = labs_fecha - 200 where cirugia_id = '${c(5)}';
+        alter table public.solicitudes_externa enable trigger user;
+        alter table public.cirugia_suspensiones disable trigger user;
+        update public.cirugia_suspensiones set faltan = '{vpa}' where cirugia_id = '${c(11)}';
+        alter table public.cirugia_suspensiones enable trigger user;`);
   psql(`update public.cirugias set estado = 'realizada', entrada_quirofano = ${inicio(25)},
                salida_quirofano = ${inicio(25)} + interval '2 hours', cerrada_en = now()
          where id = '${c(13)}'`);
@@ -426,6 +433,66 @@ for (const tamano of [
         } else {
           await page.locator("[data-filtros] [data-abrir-patologia]").click();
           await expect(page.locator("[data-panel-patologia]")).toBeVisible();
+          expect(await colisiones(page)).toEqual([]);
+          await page.keyboard.press("Escape");
+        }
+
+        // «Protocolo»: cuántas hay de cada uno, y la lista queda en las que se eligen.
+        const zona = page.locator(tamano.telefono ? "[data-hoja-filtros]" : "[data-filtros]");
+        const abrir = zona.locator('[data-filtro="protocolo"]');
+        const menu = zona.locator("[data-panel-protocolo]");
+        if (tamano.telefono) await zona.locator("[data-abrir-patologia]").click();
+        await abrir.click();
+        await expect(menu.getByRole("option")).toHaveText([
+          "Todos",
+          "Por vencer1",
+          "Vencido1",
+          "Incompleto1",
+        ]);
+        await page.waitForTimeout(200);
+        await captura(page, `protocolo-${tamano.nombre}-${tema}`);
+        expect(await colisiones(page, "[data-panel-protocolo]")).toEqual([]);
+        // Esc cierra solo el menú.
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveCount(0);
+        if (tamano.telefono) await expect(zona).toHaveAttribute("data-abierto", "");
+        await expect(abrir).toBeFocused();
+        for (const [opcion, i] of [
+          ["Por vencer", 3],
+          ["Vencido", 5],
+          ["Incompleto", 11],
+        ] as const) {
+          await abrir.click();
+          await menu.getByRole("option", { name: opcion }).click();
+          await expect(abrir).toHaveText(`Protocolo · ${opcion}`);
+          await expect(lista).toHaveCount(1);
+          await expect(lista.first()).toHaveAttribute(
+            "data-solicitud",
+            d.cirugias.get(d.nombre(i))!,
+          );
+        }
+        // Con el teclado: arriba hasta «Todos».
+        await abrir.click();
+        for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
+        await page.keyboard.press("Enter");
+        await expect(lista).toHaveCount(18);
+
+        // Material y sangre: qué es lo que no requiere, siempre con su nombre.
+        if (!tamano.telefono) {
+          const de = (i: number) =>
+            page.locator(`[data-tabla] tr[data-solicitud="${d.cirugias.get(d.nombre(i))}"]`);
+          await expect(de(1).locator('[data-requiere="material"]')).toHaveText(
+            "Material: no requiere",
+          );
+          await expect(de(1).locator('[data-requiere="sangre"]')).toHaveText("Sangre: no requiere");
+          await expect(de(0).locator('[data-requiere="material"]')).not.toContainText(
+            "no requiere",
+          );
+          await page.locator("[data-concentrado] [data-desplazable]").evaluate((el) => {
+            el.scrollLeft = el.scrollWidth;
+          });
+          await page.waitForTimeout(200);
+          await captura(page, `material-${tamano.nombre}-${tema}`);
           expect(await colisiones(page)).toEqual([]);
         }
       });

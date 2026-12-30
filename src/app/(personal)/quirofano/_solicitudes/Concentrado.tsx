@@ -38,6 +38,7 @@ import {
   MOTIVOS_QUITAR,
   OPCIONES_ESTADO,
   OPCIONES_ORDEN,
+  OPCIONES_PROTOCOLO,
   ORDEN_INICIAL,
   alternarOrden,
   buscarPatologias,
@@ -45,6 +46,7 @@ import {
   catalogoPatologias,
   claveDeOrden,
   coincidePatologia,
+  coincideProtocolo,
   enOracion,
   esActiva,
   filtrosActivos,
@@ -59,6 +61,7 @@ import {
   textoInternado,
   type EventoSolicitud,
   type FiltroEstado,
+  type FiltroProtocolo,
   type Filtros,
   type GrupoPatologia,
   type MedicoDeBase,
@@ -401,15 +404,13 @@ export function Concentrado({
         >
           EG
         </button>
-        <button
-          type="button"
-          className="cs-tog"
-          aria-pressed={f.vence}
-          onClick={() => cambiar({ vence: !f.vence })}
-          data-filtro="vence"
-        >
-          Vigencia por vencer
-        </button>
+        <SelectorProtocolo
+          lado={telefono ? "M" : "E"}
+          valor={f.protocolo}
+          alElegir={(protocolo) => cambiar({ protocolo })}
+          base={solicitudes.filter((s) => pasaFiltros(s, f, hoy, { protocolo: true }))}
+          hoy={hoy}
+        />
       </>
     ),
     orden: (
@@ -486,7 +487,9 @@ export function Concentrado({
           : null,
         f.rt ? quitable("RT", { rt: false }) : null,
         f.eg ? quitable("EG", { eg: false }) : null,
-        f.vence ? quitable("Vigencia por vencer", { vence: false }) : null,
+        f.protocolo
+          ? quitable(`Protocolo · ${etiquetaProtocolo(f.protocolo)}`, { protocolo: "" })
+          : null,
       ].filter(Boolean)
     : [];
 
@@ -1001,6 +1004,121 @@ function SelectorPatologia({
   );
 }
 
+const etiquetaProtocolo = (v: FiltroProtocolo) =>
+  OPCIONES_PROTOCOLO.find((o) => o.valor === v)?.etiqueta ?? "";
+
+/** Por vencer, vencido o incompleto, con cuántas hay. En la hoja del teléfono se abre en su lugar. */
+function SelectorProtocolo({
+  lado,
+  valor,
+  alElegir,
+  base,
+  hoy,
+}: {
+  lado: "E" | "M";
+  valor: FiltroProtocolo;
+  alElegir: (v: FiltroProtocolo) => void;
+  /** Las solicitudes con los demás filtros (para contar). */
+  base: SolicitudServicio[];
+  hoy: string;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const raiz = useRef<HTMLSpanElement>(null);
+  const boton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = panel.current;
+    const b = boton.current;
+    if (!abierto || !el || !b) return;
+    if (lado === "E") {
+      const r = b.getBoundingClientRect();
+      el.style.left = `${Math.max(16, Math.min(r.left, window.innerWidth - el.offsetWidth - 16))}px`;
+      el.style.top = `${r.bottom + 6}px`;
+    }
+    el.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    const cerrar = () => setAbierto(false);
+    const fuera = (e: PointerEvent) => {
+      if (!raiz.current?.contains(e.target as Node)) cerrar();
+    };
+    window.addEventListener("resize", cerrar);
+    document.addEventListener("pointerdown", fuera, true);
+    return () => {
+      window.removeEventListener("resize", cerrar);
+      document.removeEventListener("pointerdown", fuera, true);
+    };
+  }, [abierto, lado]);
+  const elegir = (v: FiltroProtocolo) => {
+    alElegir(v);
+    setAbierto(false);
+    boton.current?.focus({ preventScroll: true });
+  };
+  const opcion = (v: FiltroProtocolo, etiqueta: string) => {
+    const n = v ? base.filter((s) => coincideProtocolo(s, v, hoy)).length : null;
+    return (
+      <button
+        key={v || "todos"}
+        type="button"
+        role="option"
+        className="cs-po"
+        aria-selected={valor === v}
+        data-cero={n === 0 ? "" : undefined}
+        data-protocolo={v || "todos"}
+        onClick={() => elegir(v)}
+      >
+        <span>{etiqueta}</span>
+        {n === null ? null : <b>{n}</b>}
+      </button>
+    );
+  };
+  return (
+    <span
+      className="cs-pat cs-prot-filtro"
+      ref={raiz}
+      onKeyDown={(e) => {
+        if (!abierto) return;
+        if (e.key === "Escape") {
+          // Solo se cierra el menú: ni la hoja de filtros ni el detalle.
+          e.nativeEvent.stopImmediatePropagation();
+          setAbierto(false);
+          boton.current?.focus({ preventScroll: true });
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const todas = [...(panel.current?.querySelectorAll<HTMLElement>("[role=option]") ?? [])];
+          const i = todas.indexOf(document.activeElement as HTMLElement);
+          const paso = e.key === "ArrowDown" ? 1 : -1;
+          todas[Math.max(0, Math.min(todas.length - 1, i + paso))]?.focus();
+        } else if (e.key === "Tab") setAbierto(false);
+      }}
+    >
+      <button
+        ref={boton}
+        type="button"
+        className="cs-tog"
+        aria-pressed={!!valor}
+        aria-expanded={abierto}
+        aria-haspopup="listbox"
+        onClick={() => setAbierto(!abierto)}
+        data-filtro="protocolo"
+      >
+        Protocolo{valor ? ` · ${etiquetaProtocolo(valor)}` : ""}
+        <Icono nombre="chevron-abajo" tamano={11} grosor={2.6} />
+      </button>
+      {abierto ? (
+        <span
+          ref={panel}
+          className="cs-pat-panel"
+          role="listbox"
+          aria-label="Protocolo"
+          data-panel-protocolo=""
+        >
+          {opcion("", "Todos")}
+          {OPCIONES_PROTOCOLO.map((o) => opcion(o.valor, o.etiqueta))}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 // ── Piezas de la tabla y las tarjetas ────────────────────────────────────────────────────────────
 
 function PildoraEstado({ s }: { s: SolicitudServicio }) {
@@ -1177,20 +1295,26 @@ function PorHacer({ s, hoy, alAbrir }: { s: SolicitudServicio; hoy: string; alAb
 function Material({ s }: { s: SolicitudServicio }) {
   return (
     <>
-      {s.requiereMaterial && s.material ? (
-        <BurbujaIcono titulo="Material" texto={s.material.nombre} dentroDeControl retardo={150}>
-          <PildoraMaterial material={s.material} />
-        </BurbujaIcono>
-      ) : (
-        <span className="cs-mat-no">No requiere</span>
-      )}
-      {s.sangre ? (
-        <div className="cs-sang">
+      <div className="cs-req" data-requiere="material">
+        Material:{" "}
+        {s.requiereMaterial && s.material ? (
+          <BurbujaIcono titulo="Material" texto={s.material.nombre} dentroDeControl retardo={150}>
+            <PildoraMaterial material={s.material} />
+          </BurbujaIcono>
+        ) : (
+          "no requiere"
+        )}
+      </div>
+      <div className="cs-req" data-requiere="sangre">
+        Sangre:{" "}
+        {s.sangre ? (
           <SangreCorta
             sangre={{ paquetes: s.sangre.paquetes, tipo: s.sangre.tipo as TipoSangre }}
           />
-        </div>
-      ) : null}
+        ) : (
+          "no requiere"
+        )}
+      </div>
     </>
   );
 }
