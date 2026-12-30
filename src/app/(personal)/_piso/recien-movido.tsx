@@ -458,6 +458,8 @@ export function BajoElDedo({
     window.addEventListener("scroll", alDeslizar, { capture: true, passive: true });
     window.addEventListener("resize", mide);
     window.visualViewport?.addEventListener("resize", mide);
+    // Lo que se ensancha o se angosta con animación (el punto de la cama elegida) termina sin que cambie nada más.
+    document.addEventListener("transitionend", mide, true);
     crece?.observe(document.body);
     if (raiz.current) crece?.observe(raiz.current);
     return () => {
@@ -466,6 +468,7 @@ export function BajoElDedo({
       window.removeEventListener("scroll", alDeslizar, { capture: true });
       window.removeEventListener("resize", mide);
       window.visualViewport?.removeEventListener("resize", mide);
+      document.removeEventListener("transitionend", mide, true);
     };
   }, [mirar, deslizado]);
   function alTocar(e: MouseEvent) {

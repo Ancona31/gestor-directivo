@@ -208,7 +208,7 @@ export function useSeAsienta<L>(
   const alMoverseConDatos = useRecienMovidos(
     raiz,
     [datos],
-    "[data-vigente], li, [data-elegir-grupo]",
+    "[data-vigente], li, [data-elegir-grupo], [data-abrir-ficha], [data-cama-vecina]",
     ([previos]) => {
       const hechos = esperados.ver().lista.filter((e) => e.acto === "hecho");
       const r = juzgar(partes(previos as L), partes(datos), hechos, cuenta.current);

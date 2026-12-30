@@ -3166,29 +3166,31 @@ function Contenido({
               alAbrirFicha={(id) => abrirFicha(id)}
               soloLectura={rol === "jefe"}
             />
-            {/* Lo que el jefe o un médico de base le asignó a quien mira (0595): sin abrir nada. */}
-            <FranjaAsignados alAbrir={abrirFicha} />
-            {ahora.escalon === "prioritario" ? null : (
-              <TarjetaAhoraVista
-                t={ahora}
-                soloLectura={rol === "jefe"}
-                alAbrirFicha={abrirFicha}
-                alAbrirLista={setLista}
-              />
-            )}
-            {/* Arriba: cómo va la guardia (al principio, para ver avanzar el día) y las cifras. */}
-            <div className="flex flex-col gap-3 @min-[960px]:grid @min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[960px]:items-stretch">
-              {bloqueGuardia}
-              {mosaicos}
-            </div>
-            <div className="grid grid-cols-1 items-start gap-3 @min-[640px]:grid-cols-2 @min-[960px]:grid-cols-3">
-              <div className="flex min-w-0 flex-col gap-3">{bloqueAtencion}</div>
-              <div className="flex min-w-0 flex-col gap-3">{bloqueQuirofano}</div>
-              <div className="flex min-w-0 flex-col gap-3">
-                {bloqueSalidas}
-                {bloquePendientes}
+            <SinToquesDePaso datos={hoy} renglon={RENGLONES_DEL_TABLERO}>
+              {/* Lo que el jefe o un médico de base le asignó a quien mira (0595): sin abrir nada. */}
+              <FranjaAsignados alAbrir={abrirFicha} />
+              {ahora.escalon === "prioritario" ? null : (
+                <TarjetaAhoraVista
+                  t={ahora}
+                  soloLectura={rol === "jefe"}
+                  alAbrirFicha={abrirFicha}
+                  alAbrirLista={setLista}
+                />
+              )}
+              {/* Arriba: cómo va la guardia (al principio, para ver avanzar el día) y las cifras. */}
+              <div className="flex flex-col gap-3 @min-[960px]:grid @min-[960px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[960px]:items-stretch">
+                {bloqueGuardia}
+                {mosaicos}
               </div>
-            </div>
+              <div className="grid grid-cols-1 items-start gap-3 @min-[640px]:grid-cols-2 @min-[960px]:grid-cols-3">
+                <div className="flex min-w-0 flex-col gap-3">{bloqueAtencion}</div>
+                <div className="flex min-w-0 flex-col gap-3">{bloqueQuirofano}</div>
+                <div className="flex min-w-0 flex-col gap-3">
+                  {bloqueSalidas}
+                  {bloquePendientes}
+                </div>
+              </div>
+            </SinToquesDePaso>
           </div>
         </Pantalla>
       </div>
@@ -3233,6 +3235,9 @@ function Contenido({
     </>
   );
 }
+
+/** Lo que se toca en el tablero: cada renglón es de un paciente; en Quirófano, cada tarjeta o cada nombre. */
+const RENGLONES_DEL_TABLERO = "li, article, [data-dia] button, [data-suspendida]";
 
 /** «Regresó» y «Liberar cama» de un toque (con aviso y «Deshacer»), como en la lista de fuera. */
 function AccionesFuera({ p }: { p: PacienteDelCenso }) {

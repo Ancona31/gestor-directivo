@@ -47,6 +47,7 @@ import { Ficha, textoCopia } from "./Ficha";
 import { LecturaDeFicha } from "./LecturaDeFicha";
 import { LimiteFicha } from "./LimiteFicha";
 import { CajaCama } from "./piezas";
+import { SinToquesDePaso } from "./recien-movido";
 import { useResultadoDeEgreso } from "./resultado-egreso";
 import { anunciarTarjeta, retirarTarjeta } from "./tarjeta-abierta";
 
@@ -581,13 +582,15 @@ function Contenido({
         className="hidden w-[15.5rem] shrink-0 flex-col border-r border-separador bg-superficie min-[1100px]:flex"
       >
         {cabeceraLista}
-        <ul
-          ref={rail}
-          role="list"
-          className="min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-1.5 pl-1.5"
-        >
-          {renglones}
-        </ul>
+        <SinToquesDePaso datos={lista.pacientes}>
+          <ul
+            ref={rail}
+            role="list"
+            className="min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-1.5 pl-1.5"
+          >
+            {renglones}
+          </ul>
+        </SinToquesDePaso>
       </nav>
 
       <div className="relative flex min-w-0 flex-1 flex-col">
@@ -690,13 +693,15 @@ function Contenido({
             className="absolute top-14 left-3 z-20 flex max-h-[min(70%,32rem)] w-[min(20rem,calc(100%-1.5rem))] flex-col overflow-hidden rounded-2xl bg-superficie shadow-[0_0_0_0.5px_var(--vidrio-canto),0_18px_40px_-12px_var(--sombra-3)] min-[1100px]:hidden"
           >
             {cabeceraLista}
-            <ul
-              role="list"
-              aria-label={`Pacientes: ${lista.titulo}`}
-              className="min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-1.5"
-            >
-              {renglones}
-            </ul>
+            <SinToquesDePaso datos={lista.pacientes}>
+              <ul
+                role="list"
+                aria-label={`Pacientes: ${lista.titulo}`}
+                className="min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-1.5"
+              >
+                {renglones}
+              </ul>
+            </SinToquesDePaso>
           </div>
         ) : null}
 

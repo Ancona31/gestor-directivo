@@ -8,6 +8,7 @@ import {
   type GrupoDeVista,
   type VistaPendientes,
 } from "@/lib/dominio/pendientes-vista";
+import { useRecorrida } from "../../_piso/recien-movido";
 import {
   AvanceGrupo,
   CabeceraGrupo,
@@ -56,6 +57,15 @@ export function DosPaneles({
   if (elegida !== elegidos[vista]) setElegidos({ ...elegidos, [vista]: elegida });
   const i = grupos.findIndex((g) => g.clave === elegida);
   const g: GrupoDeVista | undefined = grupos[i];
+  // «Cama anterior / siguiente» cambian de cama en su lugar si alguien más quitó o metió a la de al lado.
+  const mira = `${vista} ${consulta}`;
+  const claves = grupos.map((x) => x.clave).join(" ");
+  const [vistas, setVistas] = useState({ mira, claves, ajeno: 0 });
+  if (vistas.mira !== mira || vistas.claves !== claves)
+    setVistas({ mira, claves, ajeno: vistas.ajeno + (vistas.mira === mira ? 1 : 0) });
+  const cambios = { ajeno: vistas.ajeno, propio: `${mira} ${elegida}`, ocupado: false };
+  const anterior = useRecorrida(grupos[i - 1]?.clave ?? "", cambios);
+  const siguiente = useRecorrida(grupos[i + 1]?.clave ?? "", cambios);
   const nombre = (x: GrupoDeVista | undefined) =>
     !x ? "" : x.paciente ? `Cama ${lugarDelPaciente(x.paciente)}` : x.titulo;
   const elegir = (clave: string, arriba = false) => {
@@ -147,7 +157,10 @@ export function DosPaneles({
                 <button
                   key={lado}
                   type="button"
-                  onClick={() => elegir(x.clave, true)}
+                  data-cama-vecina=""
+                  onClick={() =>
+                    (lado === 0 ? anterior : siguiente).ajeno() || elegir(x.clave, true)
+                  }
                   className={clases(
                     "boton-resorte inline-flex min-h-12 items-center gap-1 rounded-full bg-superficie px-4 text-subencabezado font-semibold text-acento shadow-[0_0_0_0.5px_var(--color-separador)]",
                     lado === 1 && "ml-auto",

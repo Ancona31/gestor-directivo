@@ -71,6 +71,7 @@ import { BotonDarDeAlta, darDeAltaALaVista, HojaParaCuando } from "../../_piso/D
 import { TarjetaPaciente } from "../../_piso/TarjetaPaciente";
 import { SinConexionEnVivo } from "../../_piso/SinConexionEnVivo";
 import { useEnVivoDelPiso } from "../../_piso/EnVivo";
+import { BajoElDedo, SinToquesDePaso, type Cambios } from "../../_piso/recien-movido";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
 import { guardarRetorno, olvidarRetorno } from "./retorno";
 import {
@@ -324,12 +325,15 @@ function PaseDeEstaVisita({
     [lista, deLaLectura, actual?.estancia_id],
   );
   const [vuelta, setVuelta] = useState(0);
+  // Cuántas veces cambió la tira sin que nadie la filtrara.
+  const [recorrida, setRecorrida] = useState(0);
   useLayoutEffect(() => {
     if (destino.length === lista.length && destino.every((p, i) => p === lista[i])) return;
     const dejar = alQuedarQuieto(() => setVuelta((v) => v + 1));
     if (dejar) return dejar;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de si el carril se mueve
     setEnLista(destino);
+    setRecorrida((n) => n + 1);
   }, [destino, lista, alQuedarQuieto, vuelta, indice]);
   const avanzar = useCallback(
     (n: number, instantaneo = false) =>
@@ -644,7 +648,9 @@ function PaseDeEstaVisita({
     ) : null;
 
   const fin = (
-    <FinDelPase lista={lista} vistoMio={vistoMio} alIr={(i) => irA(i)} total={lista.length} />
+    <SinToquesDePaso datos={censo}>
+      <FinDelPase lista={lista} vistoMio={vistoMio} alIr={(i) => irA(i)} total={lista.length} />
+    </SinToquesDePaso>
   );
 
   const vivo = (
@@ -698,7 +704,18 @@ function PaseDeEstaVisita({
           </EnlaceTransicion>
         </div>
         {acostado ? null : <div className="shrink-0 px-3.5 pb-2">{filtros}</div>}
-        <Tira lista={lista} indice={indice} faltan={faltan} vistoMio={vistoMio} alIr={irA} />
+        <Tira
+          lista={lista}
+          indice={indice}
+          faltan={faltan}
+          vistoMio={vistoMio}
+          alIr={irA}
+          cambios={{
+            ajeno: recorrida,
+            propio: `${filtro} ${actual?.estancia_id ?? "fin"}`,
+            ocupado: false,
+          }}
+        />
         <SinConexionEnVivo
           visible={sinConexion}
           className={sinConexion ? "-mt-1 block shrink-0 px-4 pb-1.5 text-center" : undefined}
@@ -780,13 +797,15 @@ function PaseDeEstaVisita({
               </EnlaceTransicion>
             </div>
             <div className="flex items-start gap-3 lg:gap-4">
-              <RielCamas
-                lista={lista}
-                indice={indice}
-                marcas={marcas}
-                alElegir={(i) => setIndice(i)}
-                cambiados={cambios.estancias}
-              />
+              <SinToquesDePaso datos={censo} renglon="[data-cama-lista]">
+                <RielCamas
+                  lista={lista}
+                  indice={indice}
+                  marcas={marcas}
+                  alElegir={(i) => setIndice(i)}
+                  cambiados={cambios.estancias}
+                />
+              </SinToquesDePaso>
               <div className="min-w-0 flex-1">
                 {actual ? (
                   <TarjetaPase
@@ -908,17 +927,19 @@ function Tira({
   faltan,
   vistoMio,
   alIr,
+  cambios,
 }: {
   lista: readonly PacienteDelCenso[];
   indice: number;
   faltan: number;
   vistoMio: (id: string) => VistoLocal | null;
   alIr: (n: number) => void;
+  cambios: Cambios;
 }) {
   const flecha =
     "boton-resorte grid h-[30px] w-[34px] place-items-center rounded-[9px] bg-relleno text-acento disabled:opacity-35";
   return (
-    <div className="flex shrink-0 flex-col gap-1.5 px-3.5 pb-2">
+    <BajoElDedo cambios={cambios} className="flex shrink-0 flex-col gap-1.5 px-3.5 pb-2">
       <div className="flex items-center justify-between text-pie text-texto-secundario">
         <button
           type="button"
@@ -970,7 +991,7 @@ function Tira({
           );
         })}
       </div>
-    </div>
+    </BajoElDedo>
   );
 }
 
