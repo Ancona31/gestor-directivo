@@ -42,7 +42,8 @@ Cada renglón se probó en navegador en los tres tamaños, comprobando en la bas
 
 **Fuera de este PR**
 
-- En Pendientes y pase, completar uno cada 1.9 s pierde toques sin aviso. Ya pasa en `develop`: lo hecho se quita a los 1.6 s y lo que se movió no recibe toques por 0.45 s.
+- En Pendientes y pase, completar uno cada 1.9 s pierde toques sin aviso. Ya pasa en `develop`, donde lo que se movió no recibe toques por 0.45 s; aquí son 0.6 s (abajo).
+- «Sin actualizar hoy»: con toques propios seguidos cada 0.5 a 0.8 s, algunos no cuentan. «Sigue igual», 7 y 5 de 16 (`develop`: 1 de 15 y 0). «Deshacer» cada 0.5 s, 8 de 16 (`develop`: 2). Se repite el toque; nunca cae en otro paciente. Va en un PR aparte.
 - **Límite conocido:** en «Qué vigilar», si se recarga o se cierra la pestaña a menos de 0.7 s de teclear, lo último escrito se pierde: el navegador corta el envío. Arreglarlo pide una ruta propia que sobreviva al cierre (`keepalive`); las acciones de Next no lo permiten.
 - En el pase, si «Visto» falla, la vista sigue en el paciente siguiente y el aviso nombra al que falló.
 - Deslizar sobre el cuerpo de la tarjeta de Pendientes en teléfono no pasa de cama; encabezado, flechas y puntos sí.
@@ -54,12 +55,22 @@ Sin migraciones. La especificación del censo queda al día.
 
 ## Cómo se probó
 
-Sobre el commit `2a89d36a1`, con `develop` hasta `82f8e9602`:
+Sobre el commit `a93f1e94d`, con `develop` hasta `422cbf860`:
 
 - [x] `npm run lint` · `npm run tipos` · formato · `npm run verificar` · `npm run build`
-- [x] `npm run pruebas`: 5200 de 5200.
-- [x] e2e de lo que toca el último arreglo (completar, foto al recabar, pase, Censo y Pendientes, en vivo): 131 bien, 2 omitidas y 1 falla, `foto-al-recabar:361`, que también falla en `develop` (abajo).
-- [x] Antes de ese arreglo, sobre `072cdb618`: 374 bien, 5 omitidas y 2 fallas (`completar-con-circulo:631` y `foto-al-recabar:643`). Incluye modo pendientes, prioritarios e impresión, que no se repitieron después.
+- [x] `npm run pruebas`: 5278 de 5278.
+- [ ] Suites completas en navegador (modo, prioritarios, pase, Pendientes, Censo, completar, foto e impresión): pendientes sobre este commit.
+
+Pruebas nuevas en navegador, con el mismo código de este PR, antes de traer el #389:
+
+- [x] Foto que hace crecer un renglón: 33 casos. 32 bien; el otro apuntaba a un punto que no se veía. Corregida la prueba, pasa.
+- [x] Modo y franja: 35 casos. 27 bien; los 8 de 1440 px, bien después de corregir un ayudante de la prueba.
+- [x] La lista que se asienta: 12 de 12, antes de los últimos cambios. Con 0.45 s fallan 6 de 12.
+
+De antes:
+
+- [x] Sobre `2a89d36a1`, e2e de lo que tocaba ese arreglo (completar, foto al recabar, pase, Censo y Pendientes, en vivo): 131 bien, 2 omitidas y 1 falla, `foto-al-recabar:361`, que también falla en `develop` (abajo).
+- [x] Sobre `072cdb618`: 374 bien, 5 omitidas y 2 fallas (`completar-con-circulo:631` y `foto-al-recabar:643`). Incluye modo pendientes, prioritarios e impresión.
 
 Las dos fallas de esa batería, repetidas:
 
@@ -75,22 +86,27 @@ Cada falla grave lleva sus pruebas en navegador mirando la base. Con las pruebas
 - «Voy yo» sin red y luego tomado en otro aparato, en 4 de 4. En `develop` también.
 - Tocar el que regresó con «Deshacer» a 0.1, 0.3 y 0.5 s, en 9 de 9. Esta era nueva del PR.
 
+**Al asentarse la lista** de Pendientes o del pase, 1.6 s después de completar, el que subió ya no recibe toques por 0.6 s, como en las demás listas. Eran 0.45 s, y un toque a 0.48 o 0.54 s caía en él: 12 de 12. `develop` usa los mismos 0.45 s.
+
+En el modo pendientes el freno tras un cambio sigue en 0.45 s: subirlo frena los toques propios seguidos.
+
 **Tres fallas graves más, con la misma causa.** Un pendiente que uno ya había tocado en esa pantalla volvía propio todo lo que después le hiciera otra persona, y el toque que venía caía en otro paciente:
 
 - Empezar el de la 301 y luego el jefe lo marca prioritario, o uno mismo lo deja para más tarde en su otro aparato: 28 de 28. **También pasa en `develop`, 28 de 28.**
 - En teléfono, en la franja de Resumen: «Voy yo» aquí y «No se pudo» en el otro aparato. El toque que iba a «Hecho» de la 301 tomaba el prioritario de la 302: 3 de 3. También pasa en `develop`.
-- En Pendientes «Por tipo», con un renglón abierto: otra persona le agrega una foto, el renglón crece y el toque que iba al de abajo cae en «Completar» del que creció. También pasa en `develop`.
+- En Pendientes «Por tipo», con un renglón abierto: crece con una foto, propia o de otra persona, y el toque que iba al de abajo abre la hoja del que creció. También pasa en `develop`.
 
 Ahora cada acto explica un solo cambio, el que él produce, y se gasta al llegar (`pendientera/esperados.ts`). Vale para el modo, la franja, la ficha, Pendientes y el pase. Costo: si algo propio y algo ajeno llegan juntos, ese toque se pierde.
 
-Lo propio se espera mientras se guarda, un minuto como máximo, y 10 s más desde que contesta. Si el guardado falla, se deja de esperar.
+Lo propio se espera 10 s, que vuelven a contar cuando contesta el guardado. Si falla, se deja de esperar.
 
-La foto propia no se espera mientras se guarda: se reconoce por la hora en que la base la guardó, comparada con la hora de cada lectura. Lo leído después ya la trae, así que si hay una sola foto más, es esa; si también llegó la de otra persona, son dos y frena. Lo que llega antes de saberlo frena. Costo: si la propia se ve antes de que conteste su guardado, ese toque se repite. Queda un margen de milisegundos: una lectura que empiece mientras la base cierra el guardado propio y que solo traiga la foto de otra persona.
+Un renglón que crece con una foto frena igual sea de quien sea: por 0.6 s, un toque cuenta solo si ese punto ya era del mismo pendiente. Costo: justo después de la foto propia, el toque al de abajo en su lugar nuevo se repite.
 
 Las pruebas nuevas contra `2a89d36a1`, antes de este arreglo:
 
 - Modo y franja: 27 pruebas, 22 fallan tocando a otro paciente (19 de 24 en el modo, 3 de 3 en la franja). En 4 el mismo renglón quedó otra vez bajo el dedo, así que pasan. Una no arrancó porque la base tardó.
 - Foto de otra persona: 10 de 12 abren la hoja del otro paciente. En las otras 2 (computadora, 0 y 160 ms) el toque cayó en «Completar» del otro paciente; no se vio si lo completó.
+- Foto propia (en un build anterior de este PR, que no la frenaba): a 160 y 480 ms, en computadora, abre la hoja del otro paciente.
 
 De antes, contra `fc6ca85eb`: «Lo que sigue» falla en 8 de 8; dos aparatos, en 34 de 36; «Empezar» que abre en otro paciente, en 9 de 9.
 
