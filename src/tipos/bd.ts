@@ -4394,6 +4394,9 @@ export type Database = {
 "material_ya_le_tocaba":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: string
                            },
+"matricula_de":
+{ Args: { "p_persona": string,"p_servicio": string }; Returns: string
+                           },
 "medico_tratante_valido":
 { Args: { "medico": string,"servicio": string }; Returns: boolean
                            },
@@ -10649,6 +10652,44 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "incapacidades_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"jefes": {
+                  Row: {
+                    "actualizado_en": string,"creado_en": string,"matricula": string | null,"personal_id": string,"servicio_id": string,"tipo": Database["public"]['Enums']["tipo_personal"],"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"creado_en"?: string,"matricula"?: string | null,"personal_id": string,"servicio_id": string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"creado_en"?: string,"matricula"?: string | null,"personal_id"?: string,"servicio_id"?: string,"tipo"?: Database["public"]['Enums']["tipo_personal"],"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "jefes_personal"
+      columns: ["personal_id","servicio_id","tipo"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id","tipo"]
+    },{
+      foreignKeyName: "jefes_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jefes_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "jefes_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"
