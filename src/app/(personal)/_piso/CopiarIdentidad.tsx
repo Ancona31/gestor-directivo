@@ -33,7 +33,7 @@ export function NombreQueSeCopia({ nombre, alCopiar }: { nombre: string; alCopia
   );
 }
 
-/** El NSS con su agregado, siempre a la vista bajo el nombre: al tocarlo se copia. */
+/** El NSS con su agregado, siempre a la vista bajo el nombre: al tocarlo se copia solo el número. */
 export function AfiliacionQueSeCopia({
   paciente,
   alCopiar,
@@ -54,10 +54,10 @@ export function AfiliacionQueSeCopia({
   return (
     <button
       type="button"
-      title="Copiar NSS y agregado"
+      title="Copiar NSS"
       data-copiar-nss=""
       onClick={async () => {
-        if (await copiarTexto(a.texto)) alCopiar("NSS copiado", a.texto);
+        if (await copiarTexto(a.copia)) alCopiar("NSS copiado", a.copia);
       }}
       className={`${TOCABLE} ${caja} w-full`}
     >
