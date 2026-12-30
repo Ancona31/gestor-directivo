@@ -951,3 +951,8 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
      - **Trampas:** `ingreso` de pruebas de navegador regenera `docs/capturas/`: no subirlas (`git checkout origin/develop -- docs/capturas`). `bash ../base154.sh`, `bash ../p1528.sh`, `bash ../pw154.sh`; la pila `qx-selector` necesita las funciones que cambien.
   3. **149 de Piso (PR 452):** visto el cruce, solo los imports de `EmbudoIngreso.tsx`; cuando se una, cambiar «En Piso, en construcción (pedido 149)» en `quirofano.md`.
   4. **97 (PR 439, 1527):** esperar el sha final de Piso.
+- **30-dic, 19:45 UTC · resumen para seguir (manda sobre las 19:30):**
+  1. **PR 453:** CI en verde, Rendimiento lo pasa con MCP; sha 3bb9e78d5 entregado al Project Manager. Al unirse, borrar `wt-sup`.
+  2. **154:** punta 7c9aaefc4. Los cinco puntos de Piso, entregados; **el egreso no se toca** hasta que Ángel conteste. Sha avisado a Piso, Material y Base. Falta: dictámenes de Piso y Material con MCP, ensayo de Base, terminar `bd:todo` (`bd154d.log`), unitarias y navegador, y abrir el PR (con una suspendida, un toque más; sin ella, igual).
+  3. **155 (qué cuenta como suspendida):** investigado y contestado al Project Manager; **no construir**. Propuesta: el estado no cambia; un dato «cuenta en la estadística» que decide la base. Esperan tres respuestas de Ángel: la que se cae en su día con el paciente en piso, el egreso, y la cancelada ya en quirófano.
+  4. **97 (PR 439)** y **149 (PR 452):** igual que a las 19:30.
