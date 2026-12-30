@@ -169,6 +169,11 @@ export function useCarril({
     if (!c || !activo) return;
     let cuadro = 0;
     let quieto = 0;
+    // Solo el ancho: el teclado del teléfono cambia el alto y no mueve las tarjetas.
+    let ancho = c.clientWidth;
+    // Recién girado, el desplazamiento todavía es el de antes: medir ahí regresaba a la tarjeta
+    // anterior. Lo acomoda `colocar`, en cuanto se avisa del cambio de ancho.
+    const recienGirado = () => c.clientWidth > 0 && c.clientWidth !== ancho;
     const seDetuvo = () => {
       moviendose.current = false;
       const oyentes = [...alQuieto.current];
@@ -177,6 +182,7 @@ export function useCarril({
     };
     const medir = () => {
       cuadro = 0;
+      if (recienGirado()) return;
       const mejor = masCercana(c, alinear);
       if (yendoA.current !== null && yendoA.current !== mejor) return;
       yendoA.current = null;
@@ -186,7 +192,7 @@ export function useCarril({
     };
     const alDetenerse = () => {
       clearTimeout(quieto);
-      if (tocando.current) return;
+      if (tocando.current || recienGirado()) return;
       const destino = yendoA.current;
       if (destino !== null && destino !== masCercana(c, alinear) && intentos.current < 2) {
         intentos.current += 1;
@@ -233,8 +239,6 @@ export function useCarril({
       tocando.current = false;
       esperar();
     };
-    // Solo el ancho: el teclado del teléfono cambia el alto y no mueve las tarjetas.
-    let ancho = c.clientWidth;
     const alCambiarTamano = new ResizeObserver(() => {
       if (c.clientWidth === ancho) return;
       ancho = c.clientWidth;

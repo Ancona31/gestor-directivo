@@ -48,12 +48,27 @@ export function VigilarTarjeta({
   const temporizador = useRef<number | null>(null);
   const campo = useRef<HTMLInputElement | null>(null);
 
-  useEffect(
-    () => () => {
+  // Lo escrito que aún espera se guarda también si la tarjeta se va sin soltar el campo (Safari no lo
+  // suelta al tocar «Siguiente»): siempre en este paciente.
+  const porGuardar = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const yaMismo = () => {
       if (temporizador.current) window.clearTimeout(temporizador.current);
-    },
-    [],
-  );
+      temporizador.current = null;
+      porGuardar.current?.();
+    };
+    // Al cambiar de app o cerrar la página no hay otro momento.
+    const alOcultarse = () => {
+      if (document.visibilityState === "hidden") yaMismo();
+    };
+    document.addEventListener("visibilitychange", alOcultarse);
+    window.addEventListener("pagehide", yaMismo);
+    return () => {
+      document.removeEventListener("visibilitychange", alOcultarse);
+      window.removeEventListener("pagehide", yaMismo);
+      yaMismo();
+    };
+  }, []);
 
   if (!editable) {
     if (!vigilarConAlgo(valor)) return null;
@@ -78,6 +93,7 @@ export function VigilarTarjeta({
   }
 
   async function guardar(siguiente: { etiquetas: string[]; texto: string }) {
+    porGuardar.current = null;
     if (!alGuardar) return;
     const n = ++turno.current;
     setEstado("guardando");
@@ -96,6 +112,9 @@ export function VigilarTarjeta({
   }
 
   const tocar = (s: string) => {
+    // Va con lo escrito hasta aquí: lo que esperaba guardarse llevaba las sugerencias de antes.
+    if (temporizador.current) window.clearTimeout(temporizador.current);
+    temporizador.current = null;
     const nuevas = alternarSugerencia(etiquetas, s);
     setEtiquetas(nuevas);
     void guardar({ etiquetas: nuevas, texto });
@@ -104,6 +123,7 @@ export function VigilarTarjeta({
     const t = v.slice(0, MAX_TEXTO_VIGILAR);
     setTexto(t);
     if (temporizador.current) window.clearTimeout(temporizador.current);
+    porGuardar.current = () => void guardar({ etiquetas, texto: t });
     temporizador.current = window.setTimeout(() => {
       temporizador.current = null;
       void guardar({ etiquetas, texto: t });
