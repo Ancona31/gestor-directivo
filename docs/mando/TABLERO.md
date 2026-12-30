@@ -222,11 +222,11 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1463 (411, unido). **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen 397 (cambia a 1464), 391 (1465, 1e4e6fb2c, listo y con archivos vistos) y 392 (1466), ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1464 (397, unido); la 1462 no se usa. **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen 391 (1465; trae `develop` por el 411) y 392 (1466), ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1477 | 1477 | Quirófano | Pedido 125, segundo PR; Material pasa su renglón en 8db65316c, con MCP sí; Base pide un renglón más, que corrige Quirófano. Este, el 407 y el 409 chocan en la prueba 1487: al entrar uno, el siguiente trae `develop`. El 400 (1469, 53ade5cb4) y la 1470 (946ec8d79) ya traen la corrección de la 1463; los pasa Material, con MCP sí. Falta el verde del 400 |
+| 1477 | 1477 | Quirófano | Pedido 125, segundo PR; lo pasan Material y Base (038f4f7de), con MCP sí; falta abrir el PR y el verde. Este, el 407 y el 409 chocan en la prueba 1487: al entrar uno, el siguiente trae `develop`. El 400 (1469, 53ade5cb4) y la 1470 (946ec8d79) ya traen la corrección de la 1463; los pasa Material, con MCP sí. Falta el verde del 400 |
 | 1478 | 1478 | Acceso | Pedido 125, PR 407 (58c1b7428, en verde); lo pasa Base, con MCP sí; texto aprobado por Ángel; archivos por ver y su turno |
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1481 | 1483 | Administrativo | Pedido 129: calendario y hora de la cirugía (1481 y 1482; terminado en 2652b3875, lo pasan Acceso y Quirófano; sin PR hasta su turno) y la dirección del QR (1483, 2fb3be4a3; la pasa Acceso y la toma Quirófano para su comprobante); MCP sí. Tras los teléfonos del 128: sin teléfono en la solicitud, no sale el aviso |
@@ -235,7 +235,6 @@ La última en `develop` es la 1463 (411, unido). **Para que la fila no se deteng
 | 1484 | 1484 | Quirófano | Pedido 131, alerta en una cirugía ya realizada; la pasa Material en e8a6a0aba, con MCP sí; sin PR todavía; detrás de la 1477 |
 | 1480 | 1480 | Acceso | PR 409 (f753702b3, en verde), pedido 132; captura aprobada por Ángel; lo pasa Base, con MCP sí; faltan ver archivos y su turno, después del 407. Las de Piso (127) y Material (130) que la usan van después |
 | 1464 | 1464 | Piso | Egreso de un programado (72), PR 408, pantallas aprobadas por Ángel. Material no lo pasa en 1af562666 (si otra persona mueve la cirugía con la hoja abierta, el día cambia sin aviso y se guarda el egreso); corrige Piso; MCP sí |
-| 1462 | 1462 | Piso | PR 397, suplente de fuera en Piso; lo pasa Administrativo en 292822b0c, con MCP sí; archivos por ver |
 | 1473 | 1473 | Quirófano | «Salida del operado», y que la base no acepte como cirujano a un suplente de fuera que no cubría el día de la cirugía; revisa Piso |
 | 1475 | 1475 | Quirófano | Su parte del 124: quitar la cirugía al retirar o anular un ingreso; la pasa Material en 09eb29eb4, con MCP sí; después del 72, la parte 2 del 121 y la 1473 |
 | 1476 | 1476 | Piso | Su parte del 124, justo después de la 1475: sin ella, la 1475 no se nota; faltan capturas para Ángel; revisa Material |
