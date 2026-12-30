@@ -173,8 +173,16 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await tel.getByRole("button", { name: "Seguir" }).click();
   await tel.getByLabel("Escríbalo con sus palabras").fill("Quiero saber qué estudios me faltan.");
   await tel.clock.install();
+  let preguntas = 0;
+  tel.on("request", (q) => void (q.url().includes("/api/atencion/") && preguntas++));
   await tel.getByRole("button", { name: "Sacar turno" }).click();
   await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  // Recién sacado ya trae lo suyo: no pregunta otra vez, y sin internet el número se queda.
+  await calle.setOffline(true);
+  await tel.clock.runFor(20_000);
+  await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  expect(preguntas).toBe(1);
+  await calle.setOffline(false);
   await expect(tel.getByText(/vuelva a cargar esta página\.$/)).toBeVisible();
 
   // El jefe lo ve con lo que escribió. «Su turno» no pregunta sola: lo nuevo sale al recargar.
@@ -182,20 +190,25 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await page.getByRole("button", { name: "Siguiente paciente" }).click();
   await expect(page.getByText("Quiero saber qué estudios me faltan.")).toBeVisible();
   await expect(page.getByRole("link", { name: "55 0000 0014" })).toBeVisible();
-  let preguntas = 0;
-  tel.on("request", (q) => void (q.url().includes("/api/atencion/") && preguntas++));
+  const antes = preguntas;
   await tel.clock.runFor(120_000);
-  expect(preguntas).toBe(0);
+  expect(preguntas).toBe(antes);
   await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  // Al recargar se queda en «Su turno», con una sola pregunta.
   await tel.reload();
-  await tel.getByRole("button", { name: /^Ver mi turno/ }).click();
   await expect(tel.getByText("María G., pase con el jefe")).toBeVisible();
+  expect(preguntas).toBe(antes + 1);
   await page.getByRole("button", { name: "Ya entró" }).click();
   await page.getByRole("button", { name: "Terminó" }).click();
-  // También al volver a abrirla.
+  // Lo nuevo sale también al volver a abrirla. Ya terminado, al recargar sigue en el inicio.
   await tel.getByRole("button", { name: "Atrás" }).click();
   await tel.getByRole("button", { name: /^Ver mi turno/ }).click();
   await expect(tel.getByText("Gracias por venir.")).toBeVisible();
+  await tel.reload();
+  await expect(tel.getByText("Gracias por venir.")).toBeVisible();
+  await tel.getByRole("button", { name: "Terminar" }).click();
+  await tel.reload();
+  await expect(tel.getByRole("button", { name: /Otro asunto/ })).toBeVisible();
 
   // Desde su casa: escribe, sin turno.
   const casa = await browser.newContext({
@@ -323,6 +336,7 @@ test("Incapacidad: hace su comprobante, se abre con su código y el jefe cambia 
   await expect(page.getByText(/Consultorio 4, con su médico · lleva 3 cosas/)).toBeVisible();
 
   await tel.reload();
+  await tel.getByRole("button", { name: "Atrás" }).click();
   await tel.getByRole("button", { name: "Mi comprobante: error" }).click();
   await expect(tel.getByText("Consultorio 4, con su médico")).toBeVisible();
   await Promise.all([calle.close(), farmacia.close()]);

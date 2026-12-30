@@ -22,8 +22,9 @@ import { Piso } from "./Piso";
 import { Cambio, Queja, Registrada, Solicitud, Venga } from "./Queja";
 import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
 import { Revisar, SinRed, useAlDia } from "./Revisar";
-import { usePaciente, type Pedir } from "./usePaciente";
+import { seQuedoEnSuTurno, usePaciente, type Pedir } from "./usePaciente";
 
+/** «turno»: lo que hay acaba de llegar. «verTurno»: lo abrió después, y se vuelve a preguntar. */
 type Paso =
   | "inicio"
   | "contacto"
@@ -31,6 +32,7 @@ type Paso =
   | "escribe"
   | "enviado"
   | "turno"
+  | "verTurno"
   | "incapacidad"
   | "opcion"
   | "queja"
@@ -45,8 +47,8 @@ type Sigue = "escribe" | "queja" | "sacar" | "fecha" | "piso";
 
 /** Lo del paciente: una cosa por pantalla, con letra grande. El orden y los textos son los de la maqueta aprobada. */
 export function Paciente({ token }: { token: string }) {
-  const { lo, sinRed, pedir, abrir, curp, corregir } = usePaciente(token);
-  const [paso, setPaso] = useState<Paso>("inicio");
+  const { lo, sinRed, pedir, abrir, curp, corregir, recordarTurno } = usePaciente(token);
+  const [paso, setPaso] = useState<Paso>(() => (seQuedoEnSuTurno(token) ? "turno" : "inicio"));
   const [sigue, setSigue] = useState<Sigue | null>(null);
   const [opcion, setOpcion] = useState<OpcionDeIncapacidad>("pago");
   const { enviando, enviar, aviso } = useEnvio(pedir);
@@ -57,6 +59,7 @@ export function Paciente({ token }: { token: string }) {
     // Sin regresarlo: en los navegadores nuevos contesta una promesa, y un efecto no la acepta.
     window.scrollTo(0, 0);
   }, [paso, entro]);
+  useEffect(() => recordarTurno(paso === "turno" || paso === "verTurno"), [paso, recordarTurno]);
 
   if (!lo)
     return sinRed ? (
@@ -162,7 +165,7 @@ export function Paciente({ token }: { token: string }) {
           inicio={inicio}
           pedir={pedir}
           alVolver={ir("incapacidad")}
-          alVerTurno={ir("turno")}
+          alVerTurno={ir("verTurno")}
           alSacarTurno={conTelefono("sacar")}
           sacando={enviando}
           aviso={aviso}
@@ -195,7 +198,11 @@ export function Paciente({ token }: { token: string }) {
           aviso={aviso}
           sacando={enviando}
           alHablar={
-            inicio.turno ? ir("turno") : inicio.haySuTurno ? () => sacarTurno("queja") : ir("venga")
+            inicio.turno
+              ? ir("verTurno")
+              : inicio.haySuTurno
+                ? () => sacarTurno("queja")
+                : ir("venga")
           }
           alCambiar={ir(inicio.queja.solicitud ? "solicitud" : "cambio")}
           alTerminar={ir("inicio")}
@@ -240,7 +247,7 @@ export function Paciente({ token }: { token: string }) {
           revisar={revisar("piso", "Su paciente en piso")}
           pedir={pedir}
           alVolver={ir("inicio")}
-          alVerTurno={ir("turno")}
+          alVerTurno={ir("verTurno")}
           alSacarTurno={() => sacarTurno("piso")}
           sacando={enviando}
           aviso={aviso}
@@ -263,12 +270,20 @@ export function Paciente({ token }: { token: string }) {
         </>
       );
     case "turno":
-      return <Turno turno={inicio.turno} pedir={pedir} alVolver={ir("inicio")} />;
+    case "verTurno":
+      return (
+        <Turno
+          turno={inicio.turno}
+          yaLeido={paso === "turno"}
+          pedir={pedir}
+          alVolver={ir("inicio")}
+        />
+      );
   }
   return (
     <Inicio
       inicio={inicio}
-      alVerTurno={ir("turno")}
+      alVerTurno={ir("verTurno")}
       alPedir={ir("antes")}
       alVerPiso={conTelefono("piso")}
       alVerIncapacidad={ir("incapacidad")}
@@ -625,14 +640,16 @@ function Escribe({
 /** Lee al abrirla. No se actualiza sola: para ver cómo va se recarga la página. */
 function Turno({
   turno: t,
+  yaLeido,
   pedir,
   alVolver,
 }: {
   turno: InicioDelPaciente["turno"];
+  yaLeido: boolean;
   pedir: Pedir;
   alVolver: () => void;
 }) {
-  const { queda, leer } = useAlDia(pedir, null);
+  const { queda, leer } = useAlDia(pedir, null, yaLeido);
   const atras = <Atras alVolver={alVolver} />;
 
   if (queda === "sinRed")
@@ -642,6 +659,8 @@ function Turno({
         <SinRed alReintentar={leer} />
       </>
     );
+  // Lo de antes no se enseña como si fuera de ahora.
+  if (queda === "espera") return atras;
   if (!t)
     return (
       <>
