@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
-import { entrarJefe } from "./apoyo/mi-servicio-bloques";
+import { capturar, entrarJefe } from "./apoyo/mi-servicio-bloques";
 import { abrirBloque } from "./apoyo/tarjeta";
 import {
   crearEnlacePersona,
@@ -91,6 +91,15 @@ async function conProtocolo(
   }
   return { estanciaId, nombre: completo };
 }
+
+/** Operado y en evolución, como dueño: sin pasar por Quirófano. */
+const operar = (p: Paciente) =>
+  psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
+                                     diagnostico_texto, procedimiento_planeado_texto)
+          select unidad_id, servicio_id, paciente_id, id, 'piso', 'realizada', 'Fractura', 'Osteosíntesis'
+            from public.estancias where id = '${p.estanciaId}';
+        update public.estancias set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Infección'
+         where id = '${p.estanciaId}'`);
 
 async function contexto(
   browser: Browser,
@@ -193,13 +202,7 @@ test("operado en evolución: el jefe sigue a «Mi servicio» con el paciente pue
 }) => {
   const j = await sembrarJefatura();
   const p = await conProtocolo(j, "Paciente Prueba Operado", { vpa: false });
-  // Operado y en evolución: aquí como dueño, sin pasar por Quirófano.
-  psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
-                                     diagnostico_texto, procedimiento_planeado_texto)
-          select unidad_id, servicio_id, paciente_id, id, 'piso', 'realizada', 'Fractura', 'Osteosíntesis'
-            from public.estancias where id = '${p.estanciaId}';
-        update public.estancias set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Infección'
-         where id = '${p.estanciaId}'`);
+  operar(p);
   const ctx = await contexto(browser);
   const page = await ctx.newPage();
   await entrarJefe(page, j);
@@ -229,6 +232,80 @@ test("operado en evolución: el jefe sigue a «Mi servicio» con el paciente pue
   await expect(page).toHaveURL(/\/quirofano\/urgencia/, { timeout: 20_000 });
   await ctx.close();
 });
+
+// Con sus capturas (MS_CAPTURAS): la ficha y la advertencia, para el médico de base y el jefe.
+// El paciente ya puesto en «Mi servicio» y en «Solicitar urgencia» lo hace Quirófano (1510).
+for (const [equipo, viewport] of [
+  ["computadora", { width: 1280, height: 860 }],
+  ["telefono", { width: 390, height: 844 }],
+] as const) {
+  test(`${equipo}: operado en evolución y grave, con el médico de base y con el jefe`, async ({
+    browser,
+  }) => {
+    const j = await sembrarJefatura();
+    const operado = await conProtocolo(j, "Paciente Prueba Operado", { vpa: false });
+    operar(operado);
+    const grave = await conProtocolo(j, "Paciente Prueba Grave", { vpa: false });
+    psql(`update public.estancias set grave = true, grave_motivo = 'Choque'
+           where id = '${grave.estanciaId}'`);
+    for (const rol of ["base", "jefe"] as const) {
+      const foto = (page: Page, que: string) =>
+        capturar(page, `sin-protocolo-${equipo}-${rol}-${que}`);
+      const ctx = await contexto(browser, viewport);
+      let page: Page;
+      if (rol === "base") page = await entrarPersona(ctx, j, j.medicos[0]);
+      else {
+        page = await ctx.newPage();
+        await entrarJefe(page, j);
+      }
+
+      // Operado: desde «Acciones», la advertencia con lo que falta.
+      let f = await ficha(page, operado);
+      await abrirBloque(f, "acciones");
+      const accion = f.getByText("Programar sin protocolo quirúrgico");
+      await accion.scrollIntoViewIfNeeded();
+      await foto(page, "1-ficha-operado");
+      await accion.click();
+      await expect(page.getByText("No tiene protocolo quirúrgico completo")).toBeVisible({
+        timeout: 20_000,
+      });
+      await expect(page.getByRole("region", { name: "Le falta" })).toBeVisible();
+      await foto(page, "2-advertencia");
+      await page.getByRole("button", { name: "Continuar" }).click();
+      if (rol === "base")
+        await expect(page.getByText("Quedó en «Por programar»")).toBeVisible({ timeout: 20_000 });
+      else await expect(page).toHaveURL(/\/quirofano/, { timeout: 20_000 });
+      await foto(page, "3-al-continuar");
+
+      // La ficha dice quién y cuándo, sigue «En evolución», y se deshace.
+      f = await ficha(page, operado);
+      const marca = f.locator("[data-marca-programar-directo]");
+      await expect(marca).toContainText("Programar sin protocolo");
+      await expect(marca.getByRole("link", { name: "Darle día y sala" })).toHaveCount(
+        rol === "jefe" ? 1 : 0,
+      );
+      expect(psql(`select estado from public.estancias where id = '${operado.estanciaId}'`)).toBe(
+        "en_evolucion",
+      );
+      await marca.scrollIntoViewIfNeeded();
+      await foto(page, "4-ficha-despues");
+      await marca.getByRole("button", { name: "Deshacer" }).click();
+      await expect(marca).toHaveCount(0, { timeout: 20_000 });
+
+      // Grave: sin advertencia, directo a «Solicitar urgencia» con el paciente puesto.
+      f = await ficha(page, grave);
+      const urgencia = f.locator('[data-programar-sin-protocolo="urgencia"]');
+      await urgencia.scrollIntoViewIfNeeded();
+      await foto(page, "5-ficha-grave");
+      await urgencia.click();
+      await expect(page.locator("[data-formulario-urgencia]")).toContainText(grave.nombre, {
+        timeout: 20_000,
+      });
+      await foto(page, "6-solicitar-urgencia");
+      await ctx.close();
+    }
+  });
+}
 
 test("programado con algo serio: burbuja «Se sugiere reprogramar» que se cierra y deja la señal", async ({
   browser,
