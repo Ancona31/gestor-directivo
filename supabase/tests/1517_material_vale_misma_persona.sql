@@ -108,9 +108,9 @@ set local session_replication_role = origin;
 -- Pone tratante sin disparadores: tienen sus propias pruebas.
 create function pg_temp.tratante(n text, quien text) returns void language plpgsql security definer as $$
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  set local session_replication_role = replica;
   update public.estancias set medico_tratante_id = case when quien is not null then pg_temp.u(quien) end where id = pg_temp.k(n);
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
 end $$;
 -- A quién guardó el folio.
 create function pg_temp.guardada(n text) returns text language sql security definer as $$
