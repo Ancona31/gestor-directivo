@@ -51,4 +51,6 @@ for vuelta in 1 2; do
 done
 ```
 
-Pasa si las consultas no suben (esta entrega no agrega lecturas) y si las medianas quedan dentro del rango de `develop`. La revisa Rendimiento.
+Rendimiento ya la midió: la apertura queda igual que en `develop`.
+
+Abrir la pantalla no agrega lecturas propias, pero en teléfono sí hay una precarga nueva: el enlace a los prioritarios queda a la vista y se pide por adelantado (menos de 1 KB, 2 consultas). Se queda, porque así el primer toque responde de inmediato. Al repetir la medición, pasa si no hay más consultas que esas 2 y si las medianas quedan dentro del rango de `develop`.
