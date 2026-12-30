@@ -12,6 +12,7 @@ import {
   type Opcion,
   type TextoDeOpcion,
 } from "./atencion-incapacidad";
+import type { Listo } from "./atencion-dia";
 import type { DatosDelServicio } from "./configuracion";
 import type { Visto } from "./guardado";
 import { diasEntre, sumarDias } from "./guardias";
@@ -58,11 +59,23 @@ export const FALTAS = {
   lab: "Estudios de laboratorio",
   rx: "Radiografías",
   val: "Valoración antes de la cirugía",
+  /** Una interconsulta abierta (1508). */
+  int: "Valoración por otro servicio",
   mat: "Material para la cirugía",
 } as const;
 export type Falta = keyof typeof FALTAS;
 export const leerFaltas = (x: unknown): Falta[] =>
   (Object.keys(FALTAS) as Falta[]).filter((f) => Array.isArray(x) && x.includes(f));
+/** Lo que falta, renglón por renglón: «Valoración por Cardiología», una por servicio. Nulo: no está en el catálogo. */
+export const renglonesDeFaltas = (
+  cuales: readonly Falta[],
+  valoraciones: readonly (string | null)[] = [],
+): string[] =>
+  cuales.flatMap((f) =>
+    f === "int" && valoraciones.length
+      ? valoraciones.map((v) => (v ? `Valoración por ${v}` : FALTAS.int))
+      : FALTAS[f],
+  );
 /** `pasada`: su día ya pasó y Quirófano todavía no la cierra ni la mueve. */
 export type EstadoDeCirugia = "con_fecha" | "pasada" | "suspendida" | "espera";
 
@@ -99,6 +112,8 @@ export interface TurnoAfuera {
   llamado: string | null;
   /** Cuándo pasó con él; null, todavía no entra. */
   entro: string | null;
+  /** Cómo acabó; null, sigue afuera o está con él. */
+  cierre: "paso" | "no_llego" | null;
   /** Lo que escribió, si sacó el turno él mismo. */
   caso: Caso | null;
 }
@@ -180,6 +195,10 @@ export interface Atencion extends TurnosDeHoy {
   /** Minutos con el mismo paciente para preguntar «¿Sigues aquí?». */
   avisoMin: number;
   turnos: TurnoAfuera[];
+  /** Los de hoy que ya se cerraron, por su número. */
+  pasaron: TurnoAfuera[];
+  /** De Quirófano; se leen solo si nadie espera afuera. */
+  listos: Listo[];
   /** Escribieron desde su casa, o su turno se quedó sin pasar; primero quien lleva más. */
   casa: Caso[];
   /** Sin fecha nueva; primero los de hoy. */
@@ -277,6 +296,7 @@ export type LoDeLaTele =
       esperan: boolean;
       /** Los turnos de hoy; null, el jefe apagó la lista. */
       lista: TurnoEnLista[] | null;
+      /** Ya no se enseña; lo lee la tele que se quedó abierta con la versión anterior. Se quita en otra entrega. */
       cupo: number;
       /** Los lugares que se pueden tomar en este momento. */
       libres: number;
@@ -291,7 +311,7 @@ export type LoDeLaTele =
 /** Lo que hace falta para pintar la lista de turnos. */
 export type LaLista = Pick<
   Extract<LoDeLaTele, { estado: "abierta" }>,
-  "ahora" | "cupo" | "libres" | "sinTurnos"
+  "ahora" | "libres" | "sinTurnos"
 > & { lista: TurnoEnLista[] };
 
 type Objeto = Record<string, unknown>;
@@ -461,22 +481,26 @@ const leerAnuncio = (a: Objeto): Anuncio => ({
 export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => null): Atencion {
   const o = objeto(datos);
   const hoy = String(o.hoy);
+  const turno = (t: Objeto, cerrado: boolean): TurnoAfuera => ({
+    id: String(t.id),
+    numero: Number(t.numero),
+    nombre: String(t.nombre),
+    corto: String(t.corto),
+    motivo: t.motivo as MotivoTurno,
+    fueraDeCupo: t.fuera_de_cupo === true,
+    tomado: String(t.tomado_en),
+    llamado: siHay(t.llamado_en),
+    entro: siHay(t.entro_en),
+    cierre: cerrado ? (t.entro_en || !t.llamado_en ? "paso" : "no_llego") : null,
+    caso: t.caso ? leerCaso(objeto(t.caso), hoy, direccion) : null,
+  });
   return {
     ...leerTurnosDeHoy(o),
     dias: objeto(o.dias) as Record<string, number>,
     avisoMin: Number(o.aviso_min) || 20,
-    turnos: lista(o.turnos).map((t) => ({
-      id: String(t.id),
-      numero: Number(t.numero),
-      nombre: String(t.nombre),
-      corto: String(t.corto),
-      motivo: t.motivo as MotivoTurno,
-      fueraDeCupo: t.fuera_de_cupo === true,
-      tomado: String(t.tomado_en),
-      llamado: siHay(t.llamado_en),
-      entro: siHay(t.entro_en),
-      caso: t.caso ? leerCaso(objeto(t.caso), hoy, direccion) : null,
-    })),
+    turnos: lista(o.turnos).map((t) => turno(t, false)),
+    pasaron: lista(o.pasaron).map((t) => turno(t, true)),
+    listos: [],
     casa: lista(o.casa).map((c) => leerCaso(c, hoy, direccion)),
     suspendidos: [],
     respuestas: Array.isArray(o.respuestas) ? o.respuestas.map(String) : null,
@@ -576,25 +600,31 @@ export const enDias = (n: number) => (n === 1 ? "1 día" : `${n} días`);
 export const enVeces = (n: number) => (n === 1 ? "1 vez" : `${n} veces`);
 
 /** «Regrese mañana desde las 8:00.»; si mañana no se atiende, el día que sigue. */
-export function mensajeDeFabrica({ config, hoy, cerrados }: TurnosDeHoy): string {
-  for (let i = 1; config && i <= 60; i++) {
-    const fecha = sumarDias(hoy, i);
-    const dia = diaDeLaSemana(fecha);
-    if (!config.dias.includes(dia) || cerrados.includes(fecha)) continue;
-    const nombre = `el ${DIAS_SEMANA[dia - 1].nombre.toLowerCase()}`;
-    const cual =
-      i === 1
-        ? "mañana"
-        : i < 7
-          ? nombre
-          : `${nombre} ${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}`;
-    return `Regrese ${cual} desde ${aLas(config.abre)}.`;
+export function mensajeDeFabrica(t: TurnosDeHoy): string {
+  const dia = proximoDia(t);
+  if (!t.config || !dia) return "Pregunte en jefatura cuándo hay turnos.";
+  const largo = diaCompleto(dia.fecha).toLowerCase();
+  const cual =
+    dia.faltan === 1 ? "mañana" : `el ${dia.faltan < 7 ? largo.replace(/ .*/, "") : largo}`;
+  return `Regrese ${cual} desde ${aLas(t.config.abre)}.`;
+}
+
+/** El día que sigue en que se dan turnos, y en cuántos días es. */
+export function proximoDia({
+  config,
+  hoy,
+  cerrados,
+}: Pick<TurnosDeHoy, "config" | "hoy" | "cerrados">): { fecha: string; faltan: number } | null {
+  for (let faltan = 1; config && faltan <= 60; faltan++) {
+    const fecha = sumarDias(hoy, faltan);
+    if (config.dias.includes(diaDeLaSemana(fecha)) && !cerrados.includes(fecha))
+      return { fecha, faltan };
   }
-  return "Pregunte en jefatura cuándo hay turnos.";
+  return null;
 }
 
 /** Por qué no quedan: que hoy no toque o ya haya pasado la hora no es que se hayan acabado. Null, sí quedan. */
-function sinTurnosHoy(
+export function sinTurnosHoy(
   t: TurnosDeHoy,
 ): "Hoy no hay turnos" | "La hora de turnos ya pasó" | "Ya no hay turnos hoy" | null {
   if (!t.config || (t.cupo === 0 && t.dados === 0)) return "Hoy no hay turnos";
@@ -659,35 +689,26 @@ export function casillasDeLaLista(
   ].slice(0, CASILLAS);
 }
 
-/** Lo mismo que enseña la tele, para verla en chico: de los que ya pasaron, al jefe solo le llega que ya no están. */
+/** Lo mismo que enseña la tele, para verla en chico. */
 export function listaParaElJefe(a: Atencion): LaLista {
-  const ultimo = Math.max(a.dados, ...a.turnos.map((t) => t.numero));
   const llamado = a.turnos.find((t) => t.llamado);
   return {
     ahora: llamado
       ? { numero: llamado.numero, quien: llamado.corto, dentro: llamado.entro !== null }
       : null,
-    lista: Array.from({ length: ultimo }, (_, i) => {
-      const t = a.turnos.find((x) => x.numero === i + 1);
-      const estado = !t ? "paso" : !t.llamado ? "espera" : t.entro ? "dentro" : "pasa";
-      return { numero: i + 1, quien: t?.corto ?? "", estado };
-    }),
-    cupo: a.cupo,
+    lista: [...a.pasaron, ...a.turnos]
+      .sort((x, y) => x.numero - y.numero)
+      .map((t) => ({
+        numero: t.numero,
+        quien: t.corto,
+        estado: t.cierre ?? (!t.llamado ? "espera" : t.entro ? "dentro" : "pasa"),
+      })),
     libres: a.porAbrir ? 0 : a.quedan,
     sinTurnos: sinTurnosEnLaTele(a, false),
   };
 }
 
 export const horarioCorto = (c: ConfigTurnos) => `de ${horaCorta(c.abre)} a ${horaCorta(c.cierra)}`;
-
-/** El botón del horario: «8:00 a 11:00 · quedan 7 de 20». */
-export function resumenDeTurnos(t: TurnosDeHoy): string {
-  if (!t.config) return "Sin horario de turnos";
-  if (t.cupo === 0) return "Hoy no hay turnos";
-  return t.quedan > 0
-    ? `${horarioCorto(t.config).slice(3)} · quedan ${t.quedan} de ${t.cupo}`
-    : `Ya no hay turnos · ${t.dados} de ${t.cupo}`;
-}
 
 // ── Guardar el horario ────────────────────────────────────────────────────────
 

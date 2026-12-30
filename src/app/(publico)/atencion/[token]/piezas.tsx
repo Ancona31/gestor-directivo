@@ -2,7 +2,7 @@
 
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Aviso, Icono, IconoRecuadro } from "@/componentes/ui";
-import { diaCompleto, FALTAS, horaHablada, type Falta } from "@/lib/dominio/atencion";
+import { diaCompleto, horaHablada, renglonesDeFaltas, type Falta } from "@/lib/dominio/atencion";
 import type { Pedir } from "./usePaciente";
 
 export const Titulo = ({ children }: { children: ReactNode }) => (
@@ -166,16 +166,18 @@ export const Cuidado = ({ children }: { children: ReactNode }) => (
 export const LoSuyo = ({
   titulo,
   cuales,
+  valoraciones,
   ya = false,
 }: {
   titulo: string;
   cuales: Falta[];
+  valoraciones?: (string | null)[];
   ya?: boolean;
 }) => (
   <section className="flex flex-col gap-2">
     <h2 className="px-1 text-encabezado font-semibold">{titulo}</h2>
     <ul className="esquina-continua divide-y divide-separador rounded-grupo bg-superficie">
-      {cuales.map((f) => (
+      {renglonesDeFaltas(cuales, valoraciones).map((f) => (
         <li
           key={f}
           className="flex min-h-14 items-center gap-3 px-4 py-2.5 text-titulo-3 font-medium"
@@ -188,7 +190,7 @@ export const LoSuyo = ({
               className="size-7 shrink-0 rounded-full border-[2.5px] border-naranja-texto"
             />
           )}
-          {FALTAS[f]}
+          {f}
         </li>
       ))}
     </ul>

@@ -63,7 +63,7 @@ export function ListaDeTurnos({ turnos }: { turnos: LaLista }) {
 
 const lugares = (n: number) => (n === 1 ? "lugar libre" : "lugares libres");
 
-function Cabeza({ turnos: { ahora, libres, cupo, sinTurnos } }: { turnos: LaLista }) {
+function Cabeza({ turnos: { ahora, libres, sinTurnos } }: { turnos: LaLista }) {
   if (ahora)
     return (
       <header>
@@ -97,7 +97,7 @@ function Cabeza({ turnos: { ahora, libres, cupo, sinTurnos } }: { turnos: LaList
           <b>{libres}</b>
           <div>
             <h2>{lugares(libres)}</h2>
-            <p>{`de ${cupo}, para hablar hoy con el jefe`}</p>
+            <p>para cita con jefatura de servicio</p>
           </div>
         </div>
       ) : (

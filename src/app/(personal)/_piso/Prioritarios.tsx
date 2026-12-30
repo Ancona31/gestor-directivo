@@ -51,7 +51,8 @@ import {
 /**
  * Prioritarios del jefe en las pantallas del piso (0380; decisiones del 2-dic, puntos 6–9;
  * entrevista del 2-dic, puntos 13 y 14):
- *  - `FranjaPrioritarios`: fija arriba de Resumen de piso. Muestra UNO (el mío; si no, el primero
+ *  - `FranjaPrioritarios`: fija arriba del modo pendientes (en Resumen de piso, lo mismo va dentro de
+ *    `hoy/EntradaPendientes.tsx`). Muestra UNO (el mío; si no, el primero
  *    libre; si no, el más antiguo) y «y N más», que despliega la cola completa con quién tiene cuál.
  *    Cuando a quien mira le toca hacer algo, la franja ES la tarjeta «Ahora» (escalón 1): un solo
  *    botón relleno en la pantalla. Si no, es una línea roja que informa, sin botón relleno.
@@ -192,6 +193,7 @@ export function BotonesPrioritario({
   relleno,
   acciones,
   compacto = false,
+  enPanel = false,
 }: {
   p: Prioritario;
   boton: BotonPrioritario;
@@ -199,14 +201,22 @@ export function BotonesPrioritario({
   relleno: boolean;
   acciones: ReturnType<typeof useAccionesPrioritario>;
   compacto?: boolean;
+  /** Dentro del panel rojo del Resumen de piso: blanco con el texto en rojo. */
+  enPanel?: boolean;
 }) {
   if (!boton) return null;
   const clase = clases(
     "boton-resorte inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-semibold disabled:opacity-60",
-    compacto
-      ? "h-9 px-3.5 text-subencabezado"
-      : "h-11 px-5 text-encabezado lg:h-9 lg:px-4 lg:text-subencabezado",
-    relleno ? "bg-acento-solido text-sobre-acento" : "bg-acento-suave text-acento",
+    enPanel
+      ? "h-11 px-[18px] text-subencabezado"
+      : compacto
+        ? "h-9 px-3.5 text-subencabezado"
+        : "h-11 px-5 text-encabezado lg:h-9 lg:px-4 lg:text-subencabezado",
+    enPanel
+      ? "bg-superficie text-rojo-texto"
+      : relleno
+        ? "bg-acento-solido text-sobre-acento"
+        : "bg-acento-suave text-acento",
   );
   // «No se pudo» solo para quien lo tiene o a quien se lo asignaron (la base lo exige igual).
   const puedeNoSePudo = p.loTengo || (p.paraMi && !p.loTiene);
@@ -215,7 +225,15 @@ export function BotonesPrioritario({
   // El material tampoco: se elige en su panel.
   const elige = abreMaterial(p);
   return (
-    <div className="flex flex-wrap items-center gap-2" data-botones-prioritario="">
+    <div
+      className={
+        enPanel
+          ? // El botón principal se queda en su punto, haya o no «No se pudo».
+            "flex shrink-0 flex-col items-end @min-[840px]:flex-row-reverse @min-[840px]:items-center"
+          : "flex flex-wrap items-center gap-2"
+      }
+      data-botones-prioritario=""
+    >
       {boton === "voy_yo" ? (
         <button
           type="button"
@@ -234,18 +252,23 @@ export function BotonesPrioritario({
           data-hecho-prioritario=""
           onClick={() => acciones.hecho(p)}
         >
-          <Icono
-            nombre={destino || elige ? "chevron-derecha" : "cheque"}
-            tamano={16}
-            grosor={2.4}
-          />
+          {enPanel ? null : (
+            <Icono
+              nombre={destino || elige ? "chevron-derecha" : "cheque"}
+              tamano={16}
+              grosor={2.4}
+            />
+          )}
           {destino ? destino.etiqueta : elige ? "Elegir material" : "Hecho"}
         </button>
       )}
       {puedeNoSePudo ? (
         <button
           type="button"
-          className="boton-resorte inline-flex h-9 items-center rounded-full px-3 text-subencabezado font-semibold text-acento"
+          className={clases(
+            "boton-resorte inline-flex items-center rounded-full px-3 text-subencabezado font-semibold",
+            enPanel ? "h-11 text-rojo-texto" : "h-9 text-acento",
+          )}
           onClick={() => acciones.pedirNoSePudo(p)}
           disabled={acciones.ocupado}
         >
@@ -364,7 +387,7 @@ export function MarcaPrioritario({
   );
 }
 
-// ── Franja de Resumen de piso ────────────────────────────────────────────────────
+// ── Franja del modo pendientes ────────────────────────────────────────────────────
 type PropsFranja = {
   lectura: LecturaPrioritarios;
   ahora: string;
@@ -375,7 +398,7 @@ type PropsFranja = {
 };
 
 /** Lo que cambia de los prioritarios: lo ajeno y lo que se hizo aquí. */
-function useCambiosPrioritarios(activos: readonly Prioritario[], entrega = "") {
+export function useCambiosPrioritarios(activos: readonly Prioritario[], entrega = "") {
   const piso = usePiso();
   const [ocupado, alOcuparse] = useState(false);
   const cambios = useCambios(
@@ -413,7 +436,7 @@ export function FranjaPrioritarios(props: PropsFranja) {
  * El jefe pidió la entrega (0582): una línea fija, roja, para todos (los residentes y el jefe), que
  * lleva a la entrega. Se quita sola cuando la guardia entrega (o el jefe la da por entregada).
  */
-function FranjaEntregaPedida({
+export function FranjaEntregaPedida({
   pedida,
   ahora,
   soloLectura = false,

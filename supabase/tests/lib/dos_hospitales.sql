@@ -172,6 +172,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('pendiente_serie_vueltas', jsonb_build_object('periodo_hasta', despues)),
     ('pendiente_solicitudes', jsonb_build_object('folio', 1)),
     ('programar_eventos', jsonb_build_object('deshace_id', null)),
+    ('programaciones_directas', jsonb_build_object('faltaba', '[{}]'::jsonb, 'deshecha_por', null, 'cirugia_id', null)),
     ('protocolo_excepciones', jsonb_build_object('faltaba', '["vpo"]'::jsonb)),
     ('publicaciones_dia', jsonb_build_object('huella', md5(letra))),
     ('quirofano_turnos', jsonb_build_object('fin', '14:00')),

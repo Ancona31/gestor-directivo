@@ -25,7 +25,7 @@ export interface PropsValeMaterial {
   identidad: IdentidadImpresa;
   /** Fecha y hora en que se pidió: «02/12/2026 07:42». */
   pedido: string;
-  /** Quien firma, ya con su cargo y matrícula. */
+  /** El médico tratante, o a quien le toque, ya con su cargo y matrícula. */
   firma: string | null;
   pie: PieImpreso;
   marca: string;

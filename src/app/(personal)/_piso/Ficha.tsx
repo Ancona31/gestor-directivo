@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useReloj, useUltimo } from "@/componentes/RelojDelHospital";
 import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
 import { EstadoConMotivo } from "@/componentes/censo/EstadoConMotivo";
@@ -30,6 +31,10 @@ import {
   leyendaLabsAlterados,
   llevaMaterial,
   materialEscrito,
+  caminoSinProtocolo,
+  diaYHora,
+  leyendaProgramarDirecto,
+  puedeDarDia,
   leyendaSinProtocolo,
   ofrecerSinProtocolo,
   ETIQUETA_ESTADO,
@@ -53,6 +58,8 @@ import {
   esDeProtocolo,
   imagenesDelOperado,
   estadoProgramar,
+  faltaSegunElJuez,
+  sinPrefijoFalta,
   lineaProgramar,
   recomendacionesDeFila,
   noAptoVigente,
@@ -100,6 +107,7 @@ import {
   marcarVistosAccion,
   reasignarAccion,
 } from "./acciones";
+import { deshacerProgramarDirectoAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { AnularIngreso } from "@/componentes/censo/ingreso/AnularIngreso";
 import { SeccionFotosDePendientes, useFotosDePendientes } from "./FotosDePendientes";
 import { SeccionAdjuntos } from "./Adjuntos";
@@ -145,6 +153,7 @@ import {
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { contextoPendiente, usePiso } from "./contexto";
+import { useSinSegundoToque } from "./espera-propia";
 import { useVersionEnVivo } from "./EnVivo";
 import { darPorVistos, sigueNuevo, useVistos, volverANuevos } from "./vistos";
 import { lineaDelTiempo } from "./CicloPendiente";
@@ -214,6 +223,7 @@ import {
 } from "./piezas";
 import { AfiliacionQueSeCopia, NombreQueSeCopia } from "./CopiarIdentidad";
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
+import { rutaProgramar, rutaUrgenciaDe } from "@/lib/navegacion/programar";
 
 /** Estudios y documentos vivos del paciente (conteo del servidor en la fila del censo). */
 function totalAdjuntos(p: PacienteDelCenso): number {
@@ -475,6 +485,13 @@ export function Ficha({
         ? [{ tipo: x.r.tipo, vencido: true }]
         : [],
   );
+  // Y lo que dice el juez sin renglón aquí (la interconsulta, 1507): nunca «Completo» si algo falta.
+  // Con algo recién palomeado, lo demás espera a que la base relea.
+  const segunElJuez = faltaSegunElJuez(p, piso.oculto);
+  const textoProtocolo = resumenProtocolo(faltanProtocolo, {
+    ...segunElJuez,
+    otras: protocolo.some((x) => x.tipo === "optimista") ? [] : segunElJuez.otras,
+  });
   // El material: con su bloque una vez que se vio en este paciente (si se quitara mientras se releen
   // los datos, se cerraría lo que tenga abierto adentro).
   const vivo = useVersionEnVivo(p.estancia_id);
@@ -790,6 +807,27 @@ export function Ficha({
     resolverRef.current = resolverDesdePaso;
   });
 
+  /** Quita «Programar sin protocolo quirúrgico» (1509): quien lo puso o el jefe, sin programarse aún. */
+  function deshacerDirecto(id: string) {
+    guardarAccion(
+      iniciar,
+      {
+        nombre: `Deshacer «Programar sin protocolo» · ${p.paciente.nombre}`,
+        accion: deshacerProgramarDirectoAccion,
+        args: () => [p.estancia_id, id],
+        repetible: true,
+      },
+      (r) => {
+        if (!piso.revisar(r)) return;
+        piso.avisar({
+          titulo: "Se quitó de «Por programar»",
+          mensaje: p.paciente.nombre,
+          icono: "cheque",
+          tono: "verde",
+        });
+      },
+    );
+  }
   function quitarGrave() {
     const motivo = p.grave_motivo ?? "Grave";
     guardarAccion(
@@ -1175,13 +1213,12 @@ export function Ficha({
                 etiqueta="Protocolo prequirúrgico"
                 // Abierta, la cuenta (los nombres están a la vista); plegada, qué le falta.
                 resumen={
-                  !secciones.abierta("protocolo")
-                    ? resumenProtocolo(faltanProtocolo)
-                    : abiertosProtocolo.length > 0 || vencidoProtocolo
-                      ? `${hechosProtocolo} de ${protocolo.length} hechos`
-                      : "Completo"
+                  secciones.abierta("protocolo") &&
+                  (abiertosProtocolo.length > 0 || vencidoProtocolo)
+                    ? `${hechosProtocolo} de ${protocolo.length} hechos`
+                    : textoProtocolo
                 }
-                textoResumen={resumenProtocolo(faltanProtocolo)}
+                textoResumen={textoProtocolo}
               >
                 {protocolo.map((x) =>
                   x.tipo === "abierto" ? (
@@ -1317,6 +1354,31 @@ export function Ficha({
                   : "Lo que falta o venció · sin duplicar lo pedido"
               }
             />
+            {/* 1509 (Ángel, 30 dic): grave, directo a «Solicitar urgencia»; si no, una advertencia y
+                «Mi servicio». También el operado, sin iniciar otra vez el protocolo. */}
+            {caminoSinProtocolo(p, piso.rol) ? (
+              <FilaAccion
+                href={
+                  caminoSinProtocolo(p, piso.rol) === "urgencia"
+                    ? rutaUrgenciaDe(p.estancia_id)
+                    : `/censo/${p.estancia_id}/sin-protocolo`
+                }
+                icono="bisturi"
+                color="naranja"
+                titulo={
+                  caminoSinProtocolo(p, piso.rol) === "urgencia"
+                    ? "Programar sin protocolo"
+                    : "Programar sin protocolo quirúrgico"
+                }
+                detalle={
+                  caminoSinProtocolo(p, piso.rol) === "urgencia"
+                    ? "Cirugía de urgencia"
+                    : piso.esJefe
+                      ? "Directo a darle día y sala"
+                      : "Queda en «Por programar»; la jefatura le da día y sala"
+                }
+              />
+            ) : null}
             {/* Formatos imprimibles (0391): emitir sin pendiente o reimprimir. */}
             <FilaLista
               icono="imprimir"
@@ -1741,13 +1803,31 @@ export function Ficha({
                     <span className="block font-normal text-texto-secundario">
                       Le falta:{" "}
                       {(p.protocolo?.sin_protocolo_completo?.faltan ?? [])
-                        .map((m) => m.texto)
+                        .map((m) => sinPrefijoFalta(m.texto))
                         .join(", ")}
                     </span>
                   </span>
                 </EnlaceTransicion>
               ) : null}
-              {ofrecerSinProtocolo(p.protocolo, piso.rol) ? (
+              {/* «Programar sin protocolo quirúrgico» puesto (1509): quién, cuándo y «Deshacer». */}
+              <MarcaProgramarDirecto
+                p={p}
+                daDia={piso.esJefe}
+                ocupado={ocupado}
+                alDeshacer={deshacerDirecto}
+              />
+              {/* El grave, directo a «Solicitar urgencia» (1509); los demás, lo que falta. */}
+              {caminoSinProtocolo(p, piso.rol) === "urgencia" ? (
+                <EnlaceTransicion
+                  href={rutaUrgenciaDe(p.estancia_id)}
+                  data-programar-sin-protocolo="urgencia"
+                  className="self-start text-pie font-semibold text-acento"
+                >
+                  Programar sin protocolo…
+                </EnlaceTransicion>
+              ) : caminoSinProtocolo(p, piso.rol) === "directo" &&
+                ofrecerSinProtocolo(p.protocolo, piso.rol) &&
+                p.estado === "recien_ingresado" ? (
                 <EnlaceTransicion
                   href={`/censo/${p.estancia_id}/sin-protocolo`}
                   transicion="presentar"
@@ -2214,6 +2294,63 @@ function AccionesFicha({
   );
 }
 
+/** «Programar sin protocolo · Dra. X · hoy 14:20», lo que faltaba y «Deshacer» (1509). */
+function MarcaProgramarDirecto({
+  p,
+  daDia,
+  ocupado,
+  alDeshacer,
+}: {
+  p: PacienteDelCenso;
+  /** Quien mira le da día y sala. */
+  daDia: boolean;
+  ocupado: boolean;
+  alDeshacer: (id: string) => void;
+}) {
+  const reloj = useReloj();
+  const d = p.programar_directo;
+  if (!d) return null;
+  return (
+    <div
+      data-marca-programar-directo=""
+      className="flex items-start gap-1.5 text-subencabezado font-semibold text-naranja-texto"
+    >
+      <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
+      <span className="min-w-0">
+        {leyendaProgramarDirecto(p)} · {diaYHora(d.cuando, reloj.ahora(), reloj.zona)}
+        {d.detenido ? (
+          <span className="block text-rojo-texto">Algo lo detiene: {d.detenido}</span>
+        ) : null}
+        {d.falta.length ? (
+          <span className="block font-normal text-texto-secundario">
+            Le faltaba: {d.falta.map(sinPrefijoFalta).join(", ")}
+          </span>
+        ) : null}
+        <span className="flex flex-wrap gap-x-5">
+          {puedeDarDia(p, daDia) ? (
+            <Link
+              href={rutaProgramar(p.estancia_id)}
+              className="flex min-h-11 items-center text-acento"
+            >
+              Darle día y sala
+            </Link>
+          ) : null}
+          {d.puede_deshacer ? (
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={() => alDeshacer(d.id)}
+              className="min-h-11 text-acento disabled:opacity-50"
+            >
+              Deshacer
+            </button>
+          ) : null}
+        </span>
+      </span>
+    </div>
+  );
+}
+
 function FilaAccion({
   href,
   icono,
@@ -2242,14 +2379,16 @@ function FilaAccion({
 /** Lo escrito en la hoja, para regresarlo si no se guardó. */
 interface Borrador {
   texto: string;
+  /** El texto con que abrió su hoja: el renglón ya puede ir en otro. */
+  abiertaCon: string | undefined;
   escrito: EstadoEscrito;
   para: string | null;
   prioritario: boolean;
   serie: SerieEscrita;
 }
 
-/** El pendiente de siempre, sin asignar ni repetir: también el del renglón de agregar del pase. */
-export function envioSimple(
+/** El pendiente de siempre, sin asignar ni repetir. */
+function envioSimple(
   piso: Pick<ReturnType<typeof usePiso>, "esJefe" | "avisar" | "revisar">,
   estanciaId: string,
   que: PedidoPendiente,
@@ -2290,6 +2429,9 @@ export function AgregarPendiente({
   p,
   egresado = false,
   textoInicial,
+  eligeTipo = false,
+  alCancelar,
+  alMandar,
 }: {
   abierto: boolean;
   alCerrar: () => void;
@@ -2298,12 +2440,20 @@ export function AgregarPendiente({
   egresado?: boolean;
   /** Lo ya escrito en otro lado (el renglón de agregar del pase): la hoja abre con ello. */
   textoInicial?: string;
+  /** El tipo siempre se elige: abre sin ninguno y «Agregar» se enciende al elegirlo (el pase). */
+  eligeTipo?: boolean;
+  /** Se cerró sin agregar: con qué abrió esa hoja y lo que quedó escrito, para regresarlo ahí. */
+  alCancelar?: (abiertaCon: string | undefined, texto: string) => void;
+  /** Se mandó (o ya quedó): lo escrito allá ya no espera. */
+  alMandar?: (abiertaCon: string | undefined) => void;
 }) {
   const piso = usePiso();
   // Se cierra al momento de guardar; si no se guardó, regresa con lo escrito.
   const { regreso, regresarCon, soltar } = useRegreso<Borrador>(abierto, p.estancia_id);
   const abierta = abierto || regreso !== null;
   const antes = regreso?.borrador;
+  // Lo que regresa trae con qué abrió: `textoInicial` ya puede ser el de otra hoja.
+  const abiertaCon = antes ? antes.abiertaCon : textoInicial;
   const [texto, setTexto] = useState("");
   const [escrito, setEscrito] = useState<EstadoEscrito>(ESCRITO_INICIAL);
   const [error, setError] = useState<string | null>(null);
@@ -2316,7 +2466,16 @@ export function AgregarPendiente({
   // «Se repite» (0599): curación diaria con foto, glucemia cada turno… La pide cualquiera.
   const serie = useSerieNueva(abierta, antes?.serie);
   // Lista de ajustes: solo un renglón abierto a la vez («Tipo», «Para», «Cada cuánto»…).
-  const renglones = useRenglonAbierto(abierta);
+  // Con el texto ya puesto, los tipos salen desplegados.
+  const conTexto = eligeTipo && !antes && Boolean(textoInicial?.trim());
+  const renglones = useRenglonAbierto(abierta, conTexto ? "tipo" : null);
+
+  // Ahí el foco va a la hoja: ni abre el teclado sobre los tipos ni un Enter sostenido la cierra.
+  const hoja = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (abierta && conTexto) hoja.current?.focus({ preventScroll: true });
+  }, [abierta, conTexto]);
+  useSinSegundoToque(hoja, abierta && conTexto);
 
   // Cada apertura empieza en blanco: sin texto, «Pendiente simple», sin servicio ni paquetes.
   const [abiertoAntes, setAbiertoAntes] = useState(abierta);
@@ -2341,6 +2500,10 @@ export function AgregarPendiente({
     soltar();
     if (abierto) alCerrar();
   }
+  function cancelar() {
+    alCancelar?.(abiertaCon, texto);
+    cerrar();
+  }
   /** El camino de cada quien: la serie, el del jefe, el del médico de base o el de siempre. */
   function envioPara(que: PedidoPendiente): EnvioDePendiente {
     if (serie.activa) {
@@ -2363,12 +2526,14 @@ export function AgregarPendiente({
     if (deAlta(p))
       return envio.esperando(iniciar, (r) => {
         if (!r.ok) return setError(r.error);
+        alMandar?.(abiertaCon);
         cerrar();
         const deOtroCamino = serie.activa || delJefe.hayOpciones || pedido.medicoBase;
         piso.preguntarSiDifiere(p, deOtroCamino ? undefined : (r.id ?? undefined));
       });
     const borrador: Borrador = {
       texto,
+      abiertaCon,
       escrito,
       para: piso.esJefe ? delJefe.para : pedido.para,
       prioritario: delJefe.prioritario,
@@ -2382,6 +2547,7 @@ export function AgregarPendiente({
       ...regresarCon(p.estancia_id, borrador),
     });
     if (noSalio) return setError(noSalio);
+    alMandar?.(abiertaCon);
     cerrar();
   }
   const tipoSangreExpediente = p.paciente.tipo_sangre;
@@ -2395,13 +2561,15 @@ export function AgregarPendiente({
   // El tipo elegido no se puede pedir con «Se repite» (la serie no lo admite). Varios abiertos del
   // mismo tipo sí valen (q1).
   const noVa = porQueNoSePide(escrito.categoria, serieTipos, p);
+  const sinTipo = eligeTipo && !escrito.elegida;
   const porBoton =
-    noVa || egresado ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
+    noVa || egresado || sinTipo ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
   const enviarLoDeAhora = useUltimo(() => {
     if (porBoton) enviar(porBoton);
   });
   function guardar() {
-    if (serie.confirmando) return;
+    // La hoja que ya se va, o que ya está guardando, no manda otra vez.
+    if (!abierta || ocupado || serie.confirmando) return;
     setError(null);
     serie.cuidar(enviarLoDeAhora, setError);
   }
@@ -2414,7 +2582,7 @@ export function AgregarPendiente({
     <Modal
       abierto={abierta}
       alCerrar={() => {
-        if (!serie.confirmando) cerrar();
+        if (!serie.confirmando) cancelar();
       }}
       titulo="Agregar pendiente"
       descripcion={descripcion}
@@ -2431,14 +2599,16 @@ export function AgregarPendiente({
           >
             Agregar
           </Boton>
-          <Boton variante="gris" onClick={cerrar} disabled={serie.confirmando}>
+          <Boton variante="gris" onClick={cancelar} disabled={serie.confirmando}>
             Cancelar
           </Boton>
         </>
       }
     >
       <form
-        className="flex flex-col gap-3 pb-1"
+        ref={hoja}
+        tabIndex={-1}
+        className="flex flex-col gap-3 pb-1 outline-none"
         onSubmit={(e) => {
           e.preventDefault();
           guardar();
@@ -2455,7 +2625,7 @@ export function AgregarPendiente({
               : (error ?? undefined)
           }
           maxLength={300}
-          autoFocus
+          autoFocus={!conTexto}
           enterKeyHint="done"
           data-campo-pendiente=""
         />
@@ -2464,6 +2634,7 @@ export function AgregarPendiente({
             texto={texto}
             valor={escrito}
             alCambiar={setEscrito}
+            sinElegir={sinTipo}
             servicios={servicios}
             renglones={renglones}
             serie={serieTipos}

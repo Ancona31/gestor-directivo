@@ -14,6 +14,7 @@ import {
 import { TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import { hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import { textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
+import { textoOtraCirugia } from "@/lib/dominio/quirofano/mi-servicio/directo";
 import { propiasDelTurno } from "@/lib/dominio/quirofano/mi-servicio/reordenar";
 import type {
   CirugiaMs,
@@ -23,7 +24,7 @@ import type {
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
-import { faltaSinMaterial } from "../util";
+import { FALTA_DECIR_MATERIAL, faltaSinMaterial } from "../util";
 
 export type VistaTel = "dia" | "semana" | "mes";
 export type ModoPantalla = "telefono" | "plegable";
@@ -149,6 +150,8 @@ export function porQueNoSeToma(i: ItemColaMs): string | null {
 /** Marcas cortas de un renglón de la cola (para su burbuja y su lectura en voz). */
 export function marcasDeItem(i: ItemColaMs): { clave: string; texto: string; corto: string }[] {
   const out: { clave: string; texto: string; corto: string }[] = [];
+  const otra = textoOtraCirugia(i);
+  if (otra) out.push({ clave: "otra", texto: otra, corto: otra });
   if (i.relojHoras)
     out.push({
       clave: "reloj",
@@ -168,6 +171,8 @@ export function marcasDeItem(i: ItemColaMs): { clave: string; texto: string; cor
       texto: "Falta elegir el material",
       corto: "Falta elegir material",
     });
+  if (i.material === "sin_contestar")
+    out.push({ clave: "material", texto: FALTA_DECIR_MATERIAL, corto: FALTA_DECIR_MATERIAL });
   const falta = faltaSinMaterial(i);
   if (!i.protocolo.completo && falta.length)
     out.push({

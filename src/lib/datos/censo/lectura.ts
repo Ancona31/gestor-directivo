@@ -18,6 +18,7 @@ import {
   ambulanciaSugerida,
   avisosProgramacion,
   avisosDelProtocolo,
+  conValoracionesQueFaltan,
   sugerenciaReprogramar,
   diagnosticoHbControl,
   textoSuplencia,
@@ -360,7 +361,8 @@ export function armarCenso(
   const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? {});
   const pacientes = c.pacientes.map((fila, i): PacienteDelCenso => {
     // Lo que falta de un ingreso que nació al cerrar su cirugía («Por completar», 1263).
-    const crudo = conFaltasDelIngreso(fila, porCompletar);
+    // Y su semáforo con la valoración de otra especialidad que falta (1507).
+    const crudo = conValoracionesQueFaltan(conFaltasDelIngreso(fila, porCompletar));
     // La asignación de cada pendiente que pidió un médico de base (0352) y, si el jefe lo marcó,
     // su prioritario (0380), junto al pendiente.
     // Y su primer tiempo cumplido si es una solicitud (0401): el texto se lee según su tiempo.

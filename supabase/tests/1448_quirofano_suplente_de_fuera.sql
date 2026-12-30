@@ -123,7 +123,7 @@ begin
     r := app.fn_ms_programar('estancia', pg_temp.k('e-base' || h), v_sala, v_dia, 'matutino', 3::smallint, false, 60, p_sin_protocolo => true,
            p_codigos => '{"procedimiento_cie9": "79.35", "procedimiento_texto": "Clavo ficticio"}');
     assert pg_temp.cirujano(pg_temp.cx(r)) = 'Base ' || h, 'el del servicio, como antes';
-    assert pg_temp.avisos(r) like 'Base ' || h || ' tiene%', 'y su ausencia se sigue avisando';
+    assert pg_temp.avisos(r) = 'Base ' || h || ' está de comisión ese día. Su suplente es Fuera Luego ' || h || '.', 'y su ausencia se sigue avisando';
 
     -- 3. En una urgencia y en su cierre.
     v_datos := jsonb_build_object('diagnostico_cie10', 'S72.0', 'diagnostico_texto', 'Fractura ficticia', 'procedimiento_cie9', '79.35',

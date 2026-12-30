@@ -13,6 +13,7 @@ import type { PublicacionDia } from "../publicacion";
 import type {
   CirugiaMesa,
   CodigoMesa,
+  DonadoresDePiso,
   FaseMesa,
   PacienteMesa,
   ProtocoloMesa,
@@ -157,12 +158,18 @@ export interface FichaCola {
   puntos: PuntoFichaCola[] | null;
   /** Paquetes de sangre que se pidieron; null, no se pidió. */
   sangre: number | null;
-  /** En Piso ya dijeron que están los donadores. */
+  /** En Piso ya llegó uno, o los confirmaron sin decir cuántos. */
   sangreLista?: boolean;
+  /** Lo que cuenta Piso (1515); null, no los ha pedido. */
+  donadoresPiso?: DonadoresDePiso | null;
 }
 
 export interface ItemColaMs {
   ref: { tipo: "estancia" | "cirugia"; id: string };
+  /** Suspendidas: su paciente en Piso, si está internado. */
+  estanciaId?: string | null;
+  /** Piso: cuántas cirugías se le han hecho en este internamiento. */
+  cirugiasPrevias?: number;
   version: number;
   cola: "piso" | "externa" | "suspendidas";
   paciente: PacienteMesa;
@@ -176,9 +183,10 @@ export interface ItemColaMs {
   duracionSugeridaMin: number;
   protocolo: ProtocoloMesa;
   detenido: { titulo: string; detalle: string } | null;
-  sinProtocolo: { motivo: string; falta: string[] } | null;
+  /** `motivo` null: «Programar sin protocolo quirúrgico» (1510), que no lo lleva. */
+  sinProtocolo: { motivo: string | null; quien?: string | null; falta: string[] } | null;
   labsAlterados: boolean;
-  material: "no_requiere" | "pedido" | "falta_pedir" | "confirmado";
+  material: "no_requiere" | "pedido" | "falta_pedir" | "sin_contestar" | "confirmado";
   /** Su material (1284), leído de una vez para toda la cola. */
   materialPedido?: EstadoEnLista;
   /** La cola no las enseña: son para pintar la cirugía en cuanto se suelta en su lugar. */

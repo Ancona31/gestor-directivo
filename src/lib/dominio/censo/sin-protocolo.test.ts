@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { JuicioProtocolo } from "./fila";
+import type { JuicioProtocolo, ProgramarDirecto } from "./fila";
 import {
   accionSinProtocolo,
+  caminoSinProtocolo,
   gravesSinCubrir,
   leyendaLabsAlterados,
+  leyendaProgramarDirecto,
   leyendaSinProtocolo,
   ofrecerSinProtocolo,
+  puedeDarDia,
   puedeProgramarSinProtocolo,
 } from "./sin-protocolo";
 
@@ -111,5 +114,78 @@ describe("«Programar de todos modos» (0960; Ángel, 11 dic)", () => {
     );
     expect(gravesSinCubrir(puesta)).toEqual([]);
     expect(ofrecerSinProtocolo(puesta, "jefe")).toBe(false);
+  });
+});
+
+describe("programar sin protocolo, directo a Quirófano (1509)", () => {
+  const operado = {
+    grave: false,
+    estado: "en_evolucion" as const,
+    cirugia: { estado: "realizada" as const },
+  };
+  const directa: ProgramarDirecto = {
+    id: "z",
+    quien: "Dra. Base",
+    cuando: "2026-12-30T10:00:00Z",
+    falta: ["Falta VPA"],
+    detenido: null,
+    programada: false,
+    puede_deshacer: true,
+  };
+
+  it("el operado en evolución y quien está en protocolo: la advertencia", () => {
+    expect(caminoSinProtocolo(operado, "jefe")).toBe("directo");
+    expect(caminoSinProtocolo(operado, "medico_base")).toBe("directo");
+    expect(
+      caminoSinProtocolo({ grave: false, estado: "recien_ingresado", cirugia: null }, "jefe"),
+    ).toBe("directo");
+  });
+
+  it("grave: su urgencia, esté como esté", () => {
+    for (const estado of [
+      "recien_ingresado",
+      "listo_para_programar",
+      "programado",
+      "en_evolucion",
+      "listo_para_alta",
+    ] as const)
+      expect(caminoSinProtocolo({ grave: true, estado, cirugia: null }, "medico_base")).toBe(
+        "urgencia",
+      );
+  });
+
+  it("no se ofrece a quien no puede ni donde la base lo rechazaría", () => {
+    expect(caminoSinProtocolo(operado, "residente")).toBeNull();
+    expect(caminoSinProtocolo({ ...operado, grave: true }, "residente")).toBeNull();
+    expect(
+      caminoSinProtocolo({ ...operado, cirugia: { estado: "programada" } }, "jefe"),
+    ).toBeNull();
+    expect(caminoSinProtocolo({ ...operado, estado: "listo_para_programar" }, "jefe")).toBeNull();
+    expect(caminoSinProtocolo({ ...operado, programar_directo: directa }, "jefe")).toBeNull();
+  });
+
+  it("con la marca puesta: día y sala, salvo grave (solo su urgencia); al dejar de estarlo, vuelve", () => {
+    const f = { ...operado, programar_directo: directa };
+    expect(puedeDarDia(f, true)).toBe(true);
+    expect(puedeDarDia({ ...f, grave: true }, true)).toBe(false);
+    expect(caminoSinProtocolo({ ...f, grave: true }, "jefe")).toBe("urgencia");
+    expect(puedeDarDia(f, false)).toBe(false);
+    expect(puedeDarDia({ ...f, programar_directo: null }, true)).toBe(false);
+    expect(puedeDarDia({ ...f, programar_directo: { ...directa, programada: true } }, true)).toBe(
+      false,
+    );
+    expect(puedeDarDia({ ...f, programar_directo: { ...directa, detenido: "Piel" } }, true)).toBe(
+      false,
+    );
+  });
+
+  it("la marca dice quién y si ya está programado", () => {
+    expect(leyendaProgramarDirecto({ programar_directo: directa })).toBe(
+      "Programar sin protocolo · Dra. Base",
+    );
+    expect(leyendaProgramarDirecto({ programar_directo: { ...directa, programada: true } })).toBe(
+      "Programado sin protocolo · Dra. Base",
+    );
+    expect(leyendaProgramarDirecto({})).toBeNull();
   });
 });

@@ -249,7 +249,7 @@ describe("el pedido guardado", () => {
   it("lee el vale", () => {
     expect(valeDe({})).toBeNull();
     const v = valeDe({ folio: 7, paciente: "Ana Prueba", solicita: { nombre: "Dra. X" } });
-    expect(v?.solicita?.nombre).toBe("Dra. X");
+    expect(v?.solicita).toMatchObject({ nombre: "Dra. X", matricula: null, suplente: false });
   });
 });
 

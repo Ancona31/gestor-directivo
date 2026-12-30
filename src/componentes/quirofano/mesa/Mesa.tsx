@@ -14,6 +14,7 @@ import {
 } from "react";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Boton, Icono, Modal, Notificacion, useZona } from "@/componentes/ui";
+import { duracionDeAviso } from "@/lib/dominio/quirofano/duracion-aviso";
 import { inicioDeMes, lunesDe, sumarDias, sumarMeses } from "@/lib/dominio/quirofano/dia";
 import { proponerEspacios } from "@/lib/dominio/quirofano/mesa/acomodo";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
@@ -1051,7 +1052,7 @@ function MesaEscritorio({
           alCerrar={() => setAviso(null)}
           titulo={aviso?.texto ?? ""}
           icono="info"
-          duracion={3200}
+          duracion={duracionDeAviso(3200, aviso?.texto)}
           posicion="pantalla"
         />
         {tarjetaDeLugar}

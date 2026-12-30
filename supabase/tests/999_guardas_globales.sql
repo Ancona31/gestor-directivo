@@ -547,6 +547,7 @@ begin
     ('app.atencion_en_piso(public.atencion_personas)', '{}'),
     ('app.atencion_decir_piso(public.atencion_personas)', '{}'),
     ('app.atencion_grupo_de(text)', '{}'),
+    ('app.atencion_valoraciones(public.estancias, jsonb)', '{}'),  -- 1508
     ('app.atencion_turno_piso(bytea, uuid)', '{service_role}'),
     -- 1457: Suspendidos.
     ('app.atencion_personas_suspendidas(public.cirugias)', '{}'),
@@ -655,6 +656,7 @@ begin
     ('app.protocolo_es_aviso(text)', '{authenticated,service_role}'),
     ('app.protocolo_avisos(jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_detalle(public.estancias, jsonb, text[])', '{authenticated,service_role}'),
+    ('app.valoraciones_que_faltan(public.estancias)', '{authenticated,service_role}'),
     ('app.protocolo_detenciones(public.estancias)', '{authenticated,service_role}'),
     ('app.protocolo_juicio(public.estancias, jsonb)', '{authenticated}'),
     ('app.motivo_sin_protocolo_texto(text)', '{authenticated,service_role}'),
@@ -663,6 +665,16 @@ begin
     ('app.protocolo_excepcion_terminar(uuid)', '{}'),
     ('app.fn_programar_sin_protocolo(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_sin_protocolo(uuid)', '{authenticated}'),
+    -- «Programar sin protocolo quirúrgico», directo a Quirófano (1509).
+    ('app.programar_directo_vigente(public.estancias)', '{authenticated}'),
+    ('app.programar_directo_faltas(public.estancias)', '{}'),
+    ('app.programar_directo_impide(public.estancias)', '{}'),
+    ('app.puede_programar_directo()', '{}'),
+    ('app.programar_directo_ver(uuid)', '{authenticated}'),
+    ('app.fn_programar_directo(uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_programar_directo(uuid)', '{authenticated}'),
+    ('app.programacion_directa_fija()', '{}'),
+    ('app.programacion_directa_terminar()', '{}'),
     -- Hb para transfundir y glucosa no operable detienen el «listo»; «Programar de todos modos» (0960).
     ('app.num_corto(numeric)', '{authenticated,service_role}'),
     ('app.labs_graves(jsonb, jsonb)', '{authenticated,service_role}'),
@@ -1239,6 +1251,10 @@ begin
     ('app.firma_de_formato(uuid, uuid, uuid)', '{}'),
     ('app.firma_de_hoja(uuid, uuid)', '{}'),
     ('app.fn_firma_de_hoja(uuid)', '{authenticated}'),
+    ('app.autoriza_de_formato(uuid)', '{}'),
+    ('app.guardado_en_hoja(uuid, uuid, boolean)', '{}'),
+    ('app.autoriza_de_hoja(uuid, uuid)', '{}'),
+    ('app.fn_autoriza_de_hoja(uuid)', '{authenticated}'),
     ('app.fn_datos_formato(uuid)', '{authenticated}'),
     -- Pendientes que pide el médico de base y su asignación a un residente (0352).
     ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb, uuid)', '{}'),
@@ -1613,6 +1629,7 @@ begin
     ('app.fn_marcar_vale_impreso(uuid, uuid, uuid)', '{authenticated}'),
     ('app.fn_quitar_vale_impreso(uuid)', '{authenticated}'),
     ('app.material_impresion_mia(solicitud_material_pedidos)', '{}'),
+    ('app.material_firma_del_vale(uuid, jsonb, uuid, uuid)', '{}'),
     ('app.fn_material_no_requiere(uuid, jsonb, uuid)', '{authenticated}'),
     -- 1341: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
     ('app.material_respuesta_protegida(uuid, uuid[], uuid[], text, jsonb, boolean)', '{}'),
@@ -1832,6 +1849,9 @@ begin
     ('app.quirofano_lugar(uuid, uuid, timestamptz, uuid, boolean)', '{}'),
     ('app.quirofano_avisos(uuid, uuid, jsonb, timestamptz, timestamptz, uuid[])', '{}'),
     ('app.quirofano_aviso_cirujano(uuid, uuid, date)', '{}'),
+    ('app.cirugias_previas(public.estancias)', '{}'),
+    ('app.juicio_para_programar(public.estancias)', '{}'),  -- 1510
+    ('app.programacion_aviso_ausente(public.programaciones_quirofano)', '{}'),
     ('app.quirofano_aviso_vigencia(uuid, date)', '{}'),
     ('app.material_de_estancia(public.estancias)', '{}'),
     ('app.quirofano_material_de_cirugia(public.cirugias, boolean)', '{}'),
@@ -2346,6 +2366,7 @@ begin
     ('app.ms_puntos_externa(uuid)', '{}'),
     ('app.ms_puntos_piso(uuid)', '{}'),
     ('app.ms_sangre_de(uuid,uuid)', '{}'),
+    ('app.quirofano_donadores_de_piso(uuid)', '{}'),
     ('app.ms_respuesta(programaciones_quirofano,jsonb,boolean)', '{}'),
     ('app.ms_crear_programacion(jsonb,text,uuid,uuid,date,turno_quirurgico,integer,boolean,timestamp with time zone,timestamp with time zone,uuid,jsonb,text,boolean,jsonb,uuid)', '{}'),
     ('app.ms_tomar(jsonb,uuid,integer)', '{}'),
