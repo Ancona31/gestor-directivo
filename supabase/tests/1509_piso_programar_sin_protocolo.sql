@@ -69,8 +69,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.u('c5'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Base Cinco', null),
   (pg_temp.u('c6'), pg_temp.u('a1'), pg_temp.u('b1'), 'residente', 'Residente Seis', null),
   (pg_temp.u('c8'), pg_temp.u('a2'), pg_temp.u('b2'), 'medico_base', 'Base Ocho', null);
-insert into public.medicos_base (personal_id, unidad_id, servicio_id)
-  select id, unidad_id, servicio_id from public.personal where id in (pg_temp.u('c4'), pg_temp.u('c5'), pg_temp.u('c8'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
+  select id, unidad_id, servicio_id, '8146000' || translate(right(id::text, 2), 'c', '0') from public.personal where id in (pg_temp.u('c4'), pg_temp.u('c5'), pg_temp.u('c8'));
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values (pg_temp.u('c6'), pg_temp.u('a1'), pg_temp.u('b1'), 'R2');
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado)
   select pg_temp.u('d' || n), p.servicio_id, p.unidad_id, 'personal', p.id, true, false, 'pin', true
