@@ -264,6 +264,7 @@ begin
     ('app.agregado_sexo(text)', '{authenticated,service_role}'),
     ('app.agregado_anio(text)', '{authenticated,service_role}'),
     ('app.avanzar_prealtas()', '{service_role}'),
+    ('app.avanzar_prealtas_del_servicio(uuid)', '{}'),
     ('app.ocupacion_servicio(uuid)', '{authenticated,service_role}'),
     ('app.personal_ausente(uuid, date)', '{}'),
     ('app.asignar_medico_rol(uuid, date)', '{}'),
@@ -290,7 +291,7 @@ begin
     ('app.fn_marcar_impedimentos(uuid, text[])', '{authenticated}'),
     ('app.fn_capturar_laboratorios(uuid, numeric, numeric, integer, numeric, numeric, timestamptz, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_anular_laboratorio(uuid, text)', '{authenticated}'),
-    ('app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid)', '{authenticated}'),
+    ('app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid, jsonb)', '{authenticated}'),
     ('app.fn_anular_valoracion(uuid, text)', '{authenticated}'),
     -- Recomendaciones escritas (0450).
     ('app.fn_deshacer_valoracion(uuid)', '{authenticated}'),
@@ -388,8 +389,8 @@ begin
     ('app.hoy_en_el_piso()', '{authenticated}'),
     ('app.entrega_de_guardia()', '{authenticated}'),
     ('app.fn_requiere_protocolo(uuid, boolean)', '{authenticated}'),
+    ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text, jsonb)', '{authenticated}'),
     ('app.fn_requiere_material(uuid, boolean, jsonb, uuid)', '{authenticated}'),
-    ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', '{authenticated}'),
     -- Preguntas del ingreso contestadas al cerrarlas (0310, defecto D1 de la mesa de Piso)
     ('app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean)', '{authenticated}'),
     -- 1345: sumar sin pisar a otra persona, y deshacer solo lo propio.
@@ -684,7 +685,7 @@ begin
     ('app.estudios_faltantes(jsonb)', '{authenticated,service_role}'),
     ('app.estudios_resumen(jsonb)', '{authenticated,service_role}'),
     ('app.material_solicitado_de(public.estancias)', '{}'),
-    ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
+    ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid, jsonb)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),
     ('app.fn_deshacer_egreso(uuid, text, timestamptz, boolean)', '{authenticated}'),
@@ -878,6 +879,7 @@ begin
     ('app.programar_tomar(uuid)', '{}'),
     ('app.sincronizar_programar(uuid)', '{}'),
     ('app.sincronizar_programar_todos()', '{}'),
+    ('app.sincronizar_programar_del_servicio(uuid)', '{}'),
     -- Programar sin pregunta: «Algo lo detiene» (0451).
     ('app.fn_detener_programar(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_quitar_detencion(uuid)', '{authenticated}'),
@@ -1027,6 +1029,9 @@ begin
     ('app.protocolo_revisar(public.estancias, text, jsonb, jsonb, boolean)', '{}'),
     ('app.protocolo_material(public.estancias, boolean)', '{}'),
     ('app.choque_de_dato(jsonb)', '{}'),
+    ('app.choque_si_es_ajeno(text, jsonb, jsonb)', '{}'),
+    ('app.pendiente_quien_lo_dejo(public.pendientes)', '{}'),
+    ('app.revisar_protocolo(public.estancias, jsonb)', '{}'),
     ('app.pendientes_sin_ver(public.estancias, jsonb, jsonb)', '{}'),
     ('app.revisar_ultimo(text, jsonb, jsonb, jsonb)', '{}'),
     ('app.revisar_lo_visto(public.estancias, jsonb, uuid)', '{}'),
@@ -1075,6 +1080,12 @@ begin
     ('app.cuota_de_fabrica_al_dia()', '{}'),
     -- Resultado agregado después al laboratorio especial (0671, g1).
     ('app.fn_agregar_resultado_pendiente(uuid, text, uuid)', '{authenticated}'),
+    -- 1501: cuántos paquetes llegaron de los donadores.
+    ('app.pendiente_donadores_solo_se_anula()', '{}'),
+    ('app.donadores_cuenta(uuid, uuid)', '{authenticated}'),
+    ('app.donadores_de_pacientes(uuid[])', '{authenticated}'),
+    ('app.fn_registrar_donadores(uuid, integer, text, uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_donadores(uuid)', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean, text, jsonb)', '{authenticated}'),
@@ -1222,6 +1233,12 @@ begin
     ('app.fn_reimprimir_formato(uuid, uuid)', '{authenticated}'),
     ('app.fn_formatos_de_estancia(uuid)', '{authenticated}'),
     ('app.persona_de_formato(uuid, uuid)', '{}'),
+    -- A nombre de quién sale cada formato (1503).
+    ('app.jefatura_de_hoy(uuid)', '{}'),
+    ('app.firma_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.firma_de_formato(uuid, uuid, uuid)', '{}'),
+    ('app.firma_de_hoja(uuid, uuid)', '{}'),
+    ('app.fn_firma_de_hoja(uuid)', '{authenticated}'),
     ('app.fn_datos_formato(uuid)', '{authenticated}'),
     -- Pendientes que pide el médico de base y su asignación a un residente (0352).
     ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb, uuid)', '{}'),
@@ -2691,14 +2708,6 @@ end $$;
 --     Todo lo demás es unicidad global: va a la lista blanca con motivo, por nombre de índice.
 create temp table unicos_exentos (indice text primary key, motivo text not null) on commit drop;
 insert into unicos_exentos values
-  -- Claves de idempotencia globales (uuid que genera el cliente; colisión entre unidades
-  -- improbable pero la base no la acota). Deuda: unique (servicio_id, clave_idempotencia).
-  ('baterias_laboratorio_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('estancias_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('laboratorios_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('laboratorios_personalizados_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('salidas_de_unidad_clave_salida_key', 'clave de idempotencia global de la salida (deuda)'),
-  ('salidas_de_unidad_clave_regreso_key', 'clave de idempotencia global del regreso (deuda)'),
   -- Identidades externas que hoy son de toda la plataforma.
   ('personal_auth_user_id_key', 'una cuenta de Auth = una persona en toda la plataforma (deuda: presencia en varias unidades)'),
   ('telegram_vinculos_pkey', 'un chat de Telegram = un vínculo en toda la plataforma (deuda: llave primaria chat_id)'),

@@ -47,8 +47,13 @@ export interface HechoSigue {
   sugerido?: { texto: string; ruta: string } | null;
   /** Segunda acción discreta, en texto (p. ej. «Volvió a otra cama»). */
   otra?: { etiqueta: string; href: string } | null;
-  /** Botón con ícono junto a «Deshacer» (p. ej. «Foto» del pendiente resuelto). */
-  conIcono?: { etiqueta: string; texto: string; icono: NombreIcono; alElegir: () => void } | null;
+  /** Botones con ícono junto a «Deshacer» («Foto», «Agregar comentario»). */
+  conIcono?: readonly {
+    etiqueta: string;
+    texto?: string;
+    icono: NombreIcono;
+    alElegir: () => void;
+  }[];
   /**
    * «Imprimir solicitud» (ronda del 2 dic, puntos 5–7): último paso opcional tras completar un
    * pendiente de pedir estudios. Nunca bloquea: el pendiente ya quedó cerrado.

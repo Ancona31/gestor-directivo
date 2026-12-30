@@ -175,7 +175,7 @@ begin
   assert pg_temp.fase('uno_vpo') = 'pedir' and not pg_temp.contestada('uno_vpo');
   -- Una serie (su vuelta de hoy) y uno reabierto con «Deshacer»: siguen siendo lo mismo en todas.
   perform app.fn_serie_crear(pg_temp.k('uno'), 'curacion', 'Curación diaria del talón', '{"escrito": true}', 'diario', 'alta');
-  perform app.fn_resolver_pendiente(id, 'Hecho') from l where datos ? 'paquetes';
+  perform app.fn_registrar_donadores(id, 2) from l where datos ? 'paquetes';
   perform app.fn_deshacer_pendiente(p.id) from public.pendientes p where p.estado = 'resuelto' and p.tipo = 'donadores';
   assert (select count(*) from l where datos ? 'paquetes') = 1 and (select count(*) from l where datos ? 'serie') = 1,
     (select string_agg(datos::text, ' ') from l);

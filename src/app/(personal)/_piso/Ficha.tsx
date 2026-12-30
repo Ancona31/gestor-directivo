@@ -132,6 +132,7 @@ import {
   useHistorialPendientes,
 } from "./HistorialPendientes";
 import { FilaDesdeElPase } from "./ResultadoDePendiente";
+import { PastillaDonadores } from "./PastillaDonadores";
 import { ProveedorImagenes } from "@/componentes/censo/fotos/imagenes";
 import { useEgresoEnLaFicha } from "@/componentes/censo/salidas/EgresoEnLaFicha";
 import { serieDePendiente } from "@/lib/dominio/evolucion-fotos";
@@ -211,6 +212,7 @@ import {
   TextoAntiguedad,
   textoSexo,
 } from "./piezas";
+import { AfiliacionQueSeCopia, NombreQueSeCopia } from "./CopiarIdentidad";
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 
 /** Estudios y documentos vivos del paciente (conteo del servidor en la fila del censo). */
@@ -824,6 +826,8 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   async function copiar(texto: string, mensaje: string) {
     if (await copiarTexto(texto)) piso.avisar({ titulo: mensaje, icono: "copiar", tono: "verde" });
   }
+  const avisarCopiado = (titulo: string, mensaje: string) =>
+    piso.avisar({ titulo, mensaje, icono: "copiar", tono: "verde" });
 
   // Lo mismo que dice su renglón: lo que contestó la base manda aunque el censo se haya leído antes.
   const anotadoYa = (q: PreguntaAntecedente) =>
@@ -1637,13 +1641,14 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 espera={p.espera_cama}
               />
               <div className="flex min-w-0 flex-col">
-                <h2 className="text-titulo-2 leading-tight font-bold text-texto select-text">
-                  {p.paciente.nombre}
+                <h2 className="text-titulo-2 leading-tight font-bold text-texto">
+                  <NombreQueSeCopia nombre={p.paciente.nombre} alCopiar={avisarCopiado} />
                 </h2>
                 <p className="text-subencabezado text-texto-secundario">{lineaIdentidad(p)}</p>
                 <MarcaComparteCama p={p} />
               </div>
             </div>
+            <AfiliacionQueSeCopia paciente={p.paciente} alCopiar={avisarCopiado} />
             <button
               type="button"
               aria-label={`Corregir diagnóstico: ${textoDiagnostico(p)}`}
@@ -1679,6 +1684,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                     .join(" · ") || null
                 }
               />
+              <PastillaDonadores donadores={p.donadores} />
               {/* En el paciente grave el botón azul conserva su paso: la marca lleva a completarlo. */}
               <MarcaPorCompletar
                 faltan={faltan}

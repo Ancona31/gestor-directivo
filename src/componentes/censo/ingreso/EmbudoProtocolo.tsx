@@ -375,8 +375,10 @@ export function EmbudoProtocolo({
       const texto = r.cambio ? vigente.cambioAlGuardar() : r.error;
       if (rechazado && !r.cambio) vigente.seRechazo();
       callar = !rechazado && r.codigo !== "sesion";
-      if (rechazado || callar) setQuizaGuardado(callar);
-      setError({ codigo: r.codigo, texto, aviso: rechazado });
+      if (rechazado || callar) setQuizaGuardado(callar || !!r.enParte);
+      // Lo de uno que sí quedó no se dice como de otra persona.
+      if (r.enParte) vigente.respondio(false);
+      setError({ codigo: r.codigo, texto: r.enParte ? r.error : texto, aviso: rechazado });
     } catch {
       callar = true;
       setQuizaGuardado(true);
