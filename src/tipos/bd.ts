@@ -10480,11 +10480,11 @@ isOneToOne: false
       referencedRelation: "personal"
       referencedColumns: ["id","servicio_id"]
     },{
-      foreignKeyName: "incapacidades_cirugia_id_paciente_id_fkey"
-      columns: ["cirugia_id","paciente_id"]
+      foreignKeyName: "incapacidades_cirugia_del_servicio"
+      columns: ["cirugia_id","paciente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cirugias"
-      referencedColumns: ["id","paciente_id"]
+      referencedColumns: ["id","paciente_id","servicio_id"]
     },{
       foreignKeyName: "incapacidades_paciente_id_unidad_id_fkey"
       columns: ["paciente_id","unidad_id"]
@@ -15007,11 +15007,11 @@ isOneToOne: false
                   ComputedFields: never
                   Relationships: [
                     {
-      foreignKeyName: "incapacidades_cirugia_id_paciente_id_fkey"
-      columns: ["cirugia_id","paciente_id"]
+      foreignKeyName: "incapacidades_cirugia_del_servicio"
+      columns: ["cirugia_id","paciente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cirugias"
-      referencedColumns: ["id","paciente_id"]
+      referencedColumns: ["id","paciente_id","servicio_id"]
     },{
       foreignKeyName: "incapacidades_paciente_id_unidad_id_fkey"
       columns: ["paciente_id","unidad_id"]
