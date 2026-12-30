@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 30-dic-2026 | «Si apruebo»: los textos de Personas de la colegiada, «Para cuando se mande el enlace: 2 por correo, 1 por Telegram», «Por correo, cuando se mande» y «Por Telegram, cuando se mande» (https://claude.ai/artifact/VGBQ41AG8XGsE1SRcTgzMe) | Quirófano |
 | 30-dic-2026 | Entrevista. Lo grande: **«Primero revisar»**. Al entregarse lo que está en curso, nadie construye nada nuevo hasta terminar las revisiones (conector MCP, Seguridad y velocidad) | Todas las sesiones |
 | 30-dic-2026 | Entrevista. Después de las revisiones: en Administrativo, primero los reportes del jefe (estancia prolongada, en espera de cirugía y qué les falta, procedimientos del mes, suspendidas con su causa); en Piso, primero el registro de infecciones | Administrativo y Piso |
 | 30-dic-2026 | Entrevista. «Corregir así», en «Mi paciente está en piso»: «Su cirugía ya está programada», con fecha y hora; «Su cirugía está en programación. Falta confirmar la fecha.», sin el día; igual en urgencia ya programada; y con fecha sigue diciendo la interconsulta que falte | Administrativo |
