@@ -242,7 +242,7 @@ La última en `develop` es la 1461 (389, 422cbf86). **Para que la fila no se det
 | 1463 | 1463 | Piso | El «No apto» que podría quedar tapado, primero de los 18 casos; detrás de la 1459 |
 | 1471 | 1472 | Acceso | Cierre de fases 1 y 2: `rol_del_servicio` (1471, revisa Piso) y 13 funciones (1472, revisa Base) |
 | 1465 | 1465 | Acceso | PR 391, suplente de fuera que queda como médico de base; aprobado por Ángel; revisa Administrativo |
-| 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931, con MCP sí; al día y en verde en e42bca461; en su turno; al entrar el 389, avisar a Material (en la 1487, «llave» pasa a 77) |
+| 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931, con MCP sí; al día con el 389 y en verde en 822b28de8; entra después del 397, el 411 y el 391 |
 | 1467 | 1467 | Administrativo | PR 393, separación entre hospitales, su parte; lo pasa Base en 8d79016c7, con MCP sí |
 | 1468 | 1468 | Administrativo | Lista y pasos del turno en la tele (123), si lleva migración; revisa Acceso |
 | 1469 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, PR 400; lo pasa Material en be1a28c30, con MCP sí; archivos por ver) y la copia de la programación (1470; la pasa Material en d30900932, con MCP sí; sin PR todavía); en su turno. La hora del hospital de Quirófano, PR 405, **unido** (6af35fa8), sin migración. Los compromisos, la semana con dos juntas, ya van corregidos en la parte 1 |
