@@ -907,6 +907,9 @@ export type Database = {
 "colegiada_anotar_lectura":
 { Args: { "p_accion": string,"p_id": string,"p_objeto": string,"p_unidad": string }; Returns: undefined
                            },
+"colegiada_arranque":
+{ Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']> }; Returns: string
+                           },
 "colegiada_avisar_cambio":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_cuerpo": string,"p_lote": string,"p_quien": string,"p_titulo": string }; Returns: undefined
                            },
@@ -964,8 +967,14 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"colegiada_de_semana":
+{ Args: { "p_lunes": string,"p_unidad": string }; Returns: Json
+                           },
 "colegiada_destinatarios_enlace":
 { Args: { "p_unidad": string }; Returns: Json
+                           },
+"colegiada_dias_semana":
+{ Args: { "p": (number)[] }; Returns: (number)[]
                            },
 "colegiada_directorio":
 { Args: { "p_unidad": string }; Returns: {
@@ -1113,8 +1122,16 @@ export type Database = {
               "carga_desde": string,"junta_en": string,"junta_id": string,"limite_en": string,"lunes": string,"rango": unknown,"semana": string
             }[]
                            },
+"colegiada_proximo_de":
+{ Args: { "p_ahora": string,"p_junta": Omit<Database["public"]['Tables']["colegiada_juntas"]['Row'], Database["public"]['Tables']["colegiada_juntas"]['ComputedFields']>,"p_unidad": string }; Returns: {
+              "carga_desde": string,"junta_en": string,"junta_id": string,"limite_en": string,"lunes": string,"rango": unknown,"semana": string
+            }[]
+                           },
 "colegiada_puede_tocar":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_moderador": boolean }; Returns: undefined
+                           },
+"colegiada_rango_libre":
+{ Args: { "p_dia_junta": string,"p_dias": (number)[],"p_rango": unknown,"p_unidad": string }; Returns: unknown
                            },
 "colegiada_regla_carga":
 { Args: { "p_fecha": string,"p_moderador": boolean,"p_unidad": string }; Returns: Json
@@ -1149,6 +1166,17 @@ export type Database = {
               "anfitrion": string,"grupo": string,"moderador": boolean,"personal_id": string,"servicio_argus": string,"servicio_hospital": string,"unidad": string
             }[]
                            },
+"colegiada_siete_que_siguen":
+{ Args: { "p_dia": number }; Returns: (number)[]
+                           },
+"colegiada_sin_huecos":
+{ Args: { "p_ahora": string,"p_antes": Omit<Database["public"]['Tables']["colegiada_juntas"]['Row'], Database["public"]['Tables']["colegiada_juntas"]['ComputedFields']>,"p_unidad": string }; Returns: Database["public"]['Tables']["colegiada_ciclos"]['Row']
+                          SetofOptions: {
+        from: "*"
+        to: "colegiada_ciclos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "colegiada_tablero_semana":
 { Args: { "p_desde": string,"p_hasta": string,"p_liberadas_desde"?: string,"p_unidad": string }; Returns: Json
                            },
@@ -8426,14 +8454,14 @@ isOneToOne: false
                   ]
                 },"colegiada_ciclos": {
                   Row: {
-                    "abierta_manual": boolean,"abierta_por": string | null,"actualizado_en": string,"aviso_sin_cerrar_en": string | null,"carga_desde": string,"cerrada_en": string | null,"cerrada_por": string | null,"creado_en": string,"id": string,"junta_en": string,"junta_id": string,"junta_movida_en": string | null,"junta_movida_por": string | null,"limite_en": string,"rango": unknown,"semana": string,"servicio_id": string,"unidad_id": string,"version": number
+                    "abierta_manual": boolean,"abierta_por": string | null,"actualizado_en": string,"aviso_sin_cerrar_en": string | null,"carga_desde": string,"cerrada_en": string | null,"cerrada_por": string | null,"creado_en": string,"dia_junta": string,"id": string,"junta_en": string,"junta_id": string,"junta_movida_en": string | null,"junta_movida_por": string | null,"limite_en": string,"rango": unknown,"semana": string,"servicio_id": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "abierta_manual"?: boolean,"abierta_por"?: string | null,"actualizado_en"?: string,"aviso_sin_cerrar_en"?: string | null,"carga_desde": string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"creado_en"?: string,"id"?: string,"junta_en": string,"junta_id": string,"junta_movida_en"?: string | null,"junta_movida_por"?: string | null,"limite_en": string,"rango": unknown,"semana": string,"servicio_id": string,"unidad_id": string,"version"?: number
+                    "abierta_manual"?: boolean,"abierta_por"?: string | null,"actualizado_en"?: string,"aviso_sin_cerrar_en"?: string | null,"carga_desde": string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"creado_en"?: string,"dia_junta": string,"id"?: string,"junta_en": string,"junta_id": string,"junta_movida_en"?: string | null,"junta_movida_por"?: string | null,"limite_en": string,"rango": unknown,"semana": string,"servicio_id": string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "abierta_manual"?: boolean,"abierta_por"?: string | null,"actualizado_en"?: string,"aviso_sin_cerrar_en"?: string | null,"carga_desde"?: string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"creado_en"?: string,"id"?: string,"junta_en"?: string,"junta_id"?: string,"junta_movida_en"?: string | null,"junta_movida_por"?: string | null,"limite_en"?: string,"rango"?: unknown,"semana"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
+                    "abierta_manual"?: boolean,"abierta_por"?: string | null,"actualizado_en"?: string,"aviso_sin_cerrar_en"?: string | null,"carga_desde"?: string,"cerrada_en"?: string | null,"cerrada_por"?: string | null,"creado_en"?: string,"dia_junta"?: string,"id"?: string,"junta_en"?: string,"junta_id"?: string,"junta_movida_en"?: string | null,"junta_movida_por"?: string | null,"limite_en"?: string,"rango"?: unknown,"semana"?: string,"servicio_id"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
