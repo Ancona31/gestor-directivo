@@ -2,37 +2,45 @@
 
 import type { ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
-import { diaCompleto } from "@/lib/dominio/atencion";
+import { loVencido } from "@/lib/dominio/atencion";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import {
   Atras,
   Cuando,
   Cuidado,
+  EnProgramacion,
+  EnRevision,
   Final,
-  Informes,
   LoSuyo,
+  SE_SUSPENDIO,
   Tarjeta,
   Titulo,
   useEnvio,
+  YA_PROGRAMADA,
+  YaPasoSuDia,
 } from "./piezas";
 import { SinRed, useAlDia } from "./Revisar";
+import { SuPaciente, YaSeFue, yaSeFue } from "./SuPaciente";
 import type { Pedir } from "./usePaciente";
 
+const SIN_FECHA = "Todavía no tiene fecha";
 const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
 
-/** En qué paso va su cirugía. Con fecha, abrirla cuenta como que ya la vio. */
+/**
+ * En qué paso va su cirugía. Con fecha, abrirla cuenta como que ya la vio. De quien está internado dice lo mismo que «Mi
+ * paciente está en piso»; de quien no lo está, su cirugía de consulta externa, y si ya se fue, también que ya no está.
+ */
 export function Fecha({
-  cirugia,
+  inicio: { cirugia, piso, nombre },
+  servicio,
   revisar,
-  enPiso,
   pedir,
   alVolver,
 }: {
-  cirugia: InicioDelPaciente["cirugia"];
+  inicio: InicioDelPaciente;
+  servicio: string;
   /** Lo que sale si no hay nada que mostrar. */
   revisar: ReactNode;
-  /** Internado: cómo va se lo dicen en informes, siempre; si no le falta nada, no se dice. */
-  enPiso: boolean;
   pedir: Pedir;
   alVolver: () => void;
 }) {
@@ -43,51 +51,88 @@ export function Fecha({
   const { queda, leer } = useAlDia(pedir, puesta ? `${fecha} ${hora}` : null);
 
   const atras = <Atras alVolver={alVolver} />;
-  if (!cirugia || queda === "sinRed")
+  // Lo de antes no se enseña como si fuera de ahora.
+  if (queda === "espera") return atras;
+  if (queda === "sinRed")
     return (
       <>
         {atras}
-        {queda === "sinRed" ? <SinRed alReintentar={leer} /> : queda === "listo" ? revisar : null}
+        <SinRed alReintentar={leer} />
+      </>
+    );
+  const pedirla =
+    cirugia && !puesta && cirugia.estado !== "suspendida" ? (
+      <>
+        {aviso}
+        <Final>
+          <div role="status">
+            {cirugia.pidio ? (
+              <p className="esquina-continua flex gap-2.5 rounded-grupo bg-verde-suave px-4 py-3.5 text-cuerpo font-semibold text-verde-texto">
+                <Icono nombre="cheque" tamano={20} className="mt-0.5 shrink-0" />
+                Jefatura ya sabe que quiere su fecha. Mañana puede pedirla otra vez.
+              </p>
+            ) : null}
+          </div>
+          {cirugia.pidio || !cirugia.pide ? null : (
+            <Boton
+              tamano="grande"
+              ancho="completo"
+              cargando={enviando}
+              onClick={() => void enviar({ que: "quiero" }, () => {})}
+            >
+              Quiero mi fecha
+            </Boton>
+          )}
+        </Final>
+      </>
+    ) : null;
+  if (piso && !(cirugia && yaSeFue(piso)))
+    return (
+      <>
+        {atras}
+        <SuPaciente piso={piso} nombre={nombre} servicio={servicio} />
+        {pedirla}
+      </>
+    );
+  if (!cirugia)
+    return (
+      <>
+        {atras}
+        {revisar}
       </>
     );
 
-  const { estado, faltan, valoraciones, pidio } = cirugia;
-  const loQueFalta = (sinFaltas?: string) => (
+  const { estado, faltan, vencidos } = cirugia;
+  const vencido = loVencido(vencidos);
+  const renovar = vencido ? <Cuidado>{vencido}</Cuidado> : null;
+  // De quien no puede pedirla y no se ha internado, solo cómo va.
+  const loQueFalta = (sinFaltas: string) => (
     <>
+      {renovar}
       {faltan.length ? (
-        <LoSuyo titulo="Falta" cuales={faltan} valoraciones={valoraciones} />
-      ) : enPiso ? null : (
+        <LoSuyo titulo="Falta" cuales={faltan} />
+      ) : vencido || !cirugia.pide ? null : (
         <Nota>{sinFaltas}</Nota>
       )}
-      {enPiso ? <Informes /> : null}
+    </>
+  );
+  const arriba = (
+    <>
+      {atras}
+      {piso ? <YaSeFue piso={piso} servicio={servicio} /> : null}
     </>
   );
   if (estado === "suspendida")
     return (
       <>
-        {atras}
-        <Titulo>Su cirugía se suspendió</Titulo>
-        <Tarjeta>
-          <p className="text-titulo-1 font-bold text-balance">Jefatura está revisando su caso</p>
-          <p className="text-cuerpo text-texto-secundario">Aquí va a ver su fecha nueva.</p>
-        </Tarjeta>
-        {enPiso ? (
-          loQueFalta()
-        ) : faltan.length ? (
+        {arriba}
+        <Titulo>{SE_SUSPENDIO}</Titulo>
+        <EnRevision />
+        {renovar}
+        {faltan.length ? (
           <>
-            <LoSuyo titulo="Usted tiene que traer" cuales={faltan} />
-            <section className="flex flex-col gap-2">
-              <h2 className="px-1 text-encabezado font-semibold">Vaya con</h2>
-              <div className="esquina-continua flex items-center gap-3 rounded-grupo bg-acento-suave px-4 py-3.5">
-                <Icono nombre="persona" tamano={24} className="shrink-0 text-acento" />
-                <p className="text-titulo-3 font-semibold">
-                  Asistente médica
-                  <small className="block text-subencabezado font-normal text-texto-secundario">
-                    Consulta externa
-                  </small>
-                </p>
-              </div>
-            </section>
+            <LoSuyo titulo="Le falta" cuales={faltan} />
+            {vencido ? null : <Cuidado>Acuda por favor a jefatura.</Cuidado>}
           </>
         ) : null}
       </>
@@ -96,12 +141,12 @@ export function Fecha({
   if (fecha && puesta)
     return (
       <>
-        {atras}
-        <Titulo>Su cirugía</Titulo>
+        {arriba}
+        <Titulo>{YA_PROGRAMADA}</Titulo>
         <Pasos va={3} />
         <Cuando que="Fecha probable" fecha={fecha} hora={hora} />
         <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
-        {enPiso || !cirugia.llamar ? null : (
+        {!cirugia.llamar ? null : (
           <section className="esquina-continua flex gap-3 rounded-grupo bg-acento-suave p-4">
             <Icono nombre="telefono" tamano={24} className="shrink-0 text-acento" />
             <div>
@@ -118,51 +163,35 @@ export function Fecha({
 
   return (
     <>
-      {atras}
+      {arriba}
       <Titulo>Su cirugía</Titulo>
-      {fecha ? (
-        <Tarjeta>
-          <p className="text-titulo-3 font-semibold text-balance">
-            {`Su cirugía estaba programada para el ${diaCompleto(fecha).toLowerCase()}.`}
-          </p>
-          <p className="text-cuerpo text-texto-secundario">
-            Estamos actualizando su información; vuelva a consultar más tarde.
-          </p>
-          {enPiso ? <Informes /> : null}
-        </Tarjeta>
+      {estado === "pasada" ? (
+        <YaPasoSuDia fecha={fecha} />
+      ) : estado === "en_programacion" ? (
+        <>
+          <Pasos va={2} />
+          <EnProgramacion />
+          {loQueFalta("No le falta nada.")}
+        </>
       ) : (
         <>
-          <Pasos va={faltan.length ? 1 : 2} />
+          <Pasos va={faltan.length || vencido ? 1 : 2} />
           <Tarjeta>
-            <p className="text-cuerpo text-texto-secundario">Todavía no tiene fecha</p>
-            <p className="text-titulo-grande font-bold text-balance">
-              {faltan.length ? "Le falta algo" : "Está en espera"}
-            </p>
+            {faltan.length || !vencido ? (
+              <>
+                <p className="text-cuerpo text-texto-secundario">{SIN_FECHA}</p>
+                <p className="text-titulo-grande font-bold text-balance">
+                  {faltan.length ? "Le falta algo" : "Está en espera"}
+                </p>
+              </>
+            ) : (
+              <p className="text-titulo-1 font-bold text-balance">{SIN_FECHA}</p>
+            )}
           </Tarjeta>
           {loQueFalta("Sus estudios ya están. No le falta nada.")}
         </>
       )}
-      {aviso}
-      <Final>
-        <div role="status">
-          {pidio ? (
-            <p className="esquina-continua flex gap-2.5 rounded-grupo bg-verde-suave px-4 py-3.5 text-cuerpo font-semibold text-verde-texto">
-              <Icono nombre="cheque" tamano={20} className="mt-0.5 shrink-0" />
-              Jefatura ya sabe que quiere su fecha. Mañana puede pedirla otra vez.
-            </p>
-          ) : null}
-        </div>
-        {pidio ? null : (
-          <Boton
-            tamano="grande"
-            ancho="completo"
-            cargando={enviando}
-            onClick={() => void enviar({ que: "quiero" }, () => {})}
-          >
-            Quiero mi fecha
-          </Boton>
-        )}
-      </Final>
+      {pedirla}
     </>
   );
 }
