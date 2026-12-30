@@ -614,7 +614,7 @@ function Detalle({ caso: c }: { caso: Caso }) {
           ) : null}
         </div>
       ) : null}
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
         {x ? <Dato nombre="Su cirugía">{comoVa(x, zona)}</Dato> : null}
         {medico ? <Dato nombre="Su médico">{medico}</Dato> : null}
         {x && !x.inicio ? (
