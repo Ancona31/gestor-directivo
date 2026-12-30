@@ -323,17 +323,21 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             {material}
           </>
         ) : null}
-        <p className="ms-hoja-sub">Requisitos</p>
-        <RanuraRequisitos
-          cirugia={c.ref}
-          servicioHospitalId={c.servicioHospitalId}
-          protocolo={c.protocolo}
-          version={c.version}
-          soloLectura
-          propia={suya}
-          paciente={nombre}
-          marca={l.generadoEn}
-        />
+        {c.estadoChip === "operada" ? null : (
+          <>
+            <p className="ms-hoja-sub">Requisitos</p>
+            <RanuraRequisitos
+              cirugia={c.ref}
+              servicioHospitalId={c.servicioHospitalId}
+              protocolo={c.protocolo}
+              version={c.version}
+              soloLectura
+              propia={suya}
+              paciente={nombre}
+              marca={l.generadoEn}
+            />
+          </>
+        )}
       </div>
     </Modal>
   );

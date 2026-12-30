@@ -825,14 +825,16 @@ function CuerpoFicha({
           {material}
         </section>
       ) : null}
-      <RanuraRequisitos
-        cirugia={c.ref}
-        servicioHospitalId={c.servicioHospitalId}
-        protocolo={c.protocolo}
-        version={c.version}
-        compacto
-        soloLectura
-      />
+      {c.estadoChip === "operada" ? null : (
+        <RanuraRequisitos
+          cirugia={c.ref}
+          servicioHospitalId={c.servicioHospitalId}
+          protocolo={c.protocolo}
+          version={c.version}
+          compacto
+          soloLectura
+        />
+      )}
       <div className="mst-tarj">
         <button
           type="button"

@@ -41,13 +41,14 @@ correr_pruebas() {
     else
       ejecutar=(sql -d "$base" -f "$archivo")
     fi
-    # Cada resultado sale de una vez, para no revolverse con el de otro carril.
     if "${ejecutar[@]}" >"$registro" 2>&1; then
       # Con lo que una prueba en verde avisa que sigue pendiente (supabase/tests/lib/guardados.sh).
-      echo "✓ $nombre$(grep -F '⚠' "$registro" | sed '1s/^/\n/' || true)"
+      { echo "✓ $nombre"; grep -F '⚠' "$registro" || true; } >"$registro.texto"
     else
-      echo "✗ $nombre"$'\n'"$(<"$registro")"; fallas=1
+      { echo "✗ $nombre"; cat "$registro"; } >"$registro.texto"; fallas=1
     fi
+    # De una sola escritura (bash escribe renglón por renglón), para no revolverse con el de otro carril.
+    cat "$registro.texto"
     echo "$nombre" >>"$registro.hechas"
     hechas=$((hechas + 1))
     if ((${BD_LIMPIAR_CADA:-0} > 0 && hechas % ${BD_LIMPIAR_CADA:-1} == 0)); then

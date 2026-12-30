@@ -179,6 +179,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('servicios_hospital', jsonb_build_object('id', 2, 'nombre', 'Otro servicio ' || letra, 'abreviatura', case letra when 'a' then 'Ot' else 'T' || letra end, 'servicio_argus_id', null)),
     ('sistemas_material', jsonb_build_object('origen', 'propio', 'creado_por', 1)),
     ('sistema_renglones', jsonb_build_object('clave', clave, 'juego_id', null)),
+    ('claves_material_propias', jsonb_build_object('clave', 'ORT-001', 'descripcion', 'Arpón de rodilla de prueba', 'retirada_en', null, 'retirada_por', null)),
     ('solicitud_material_renglones', jsonb_build_object('clave', clave, 'juego_id', null)),
     ('telegram_entrantes', jsonb_build_object('resultado', 'prueba')),
     ('telegram_vinculos', jsonb_build_object('chat_id', n, 'paciente_id', null)),

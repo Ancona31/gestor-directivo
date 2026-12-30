@@ -151,7 +151,7 @@ begin
   -- Dani no toca lo de Ortopedia ni lo encuentra para apartarlo; la vecina, nada.
   execute pg_temp.pon('o1', 1, 'vespertino', 1, cola) into r;
   perform pg_temp.soy('dani');
-  assert pg_temp.choca(pg_temp.mueve(pg_temp.id(r), 2, 'matutino', 1, v0)) = '42501' and pg_temp.choca(pg_temp.quita(pg_temp.id(r), v0)) = '42501';
+  assert pg_temp.choca(pg_temp.mueve(pg_temp.id(r), 2, 'matutino', 1, v0)) = 'P0002' and pg_temp.choca(pg_temp.quita(pg_temp.id(r), v0)) = 'P0002';
   assert pg_temp.no_la_ve(pg_temp.pon('o1', 2, 'matutino', 1, cola));
   perform pg_temp.soy('carla');
   assert pg_temp.no_la_ve(pg_temp.mueve(a, 2, 'matutino', 1, v0)) and pg_temp.no_la_ve(pg_temp.quita(a, v0)) and pg_temp.no_la_ve(pg_temp.tiempo(a, 60, 1))

@@ -39,7 +39,7 @@ export interface PropsHojaImprimirPDF {
   /** Abre la hoja al montarse. */
   abrirAlMontar?: boolean;
   /**
-   * Con el PDF listo, abre sola el diálogo de impresión («Liberar e imprimir», un toque). En el
+   * Con el PDF listo, abre sola el diálogo de impresión («Imprimir vale», un toque). En el
    * teléfono no se puede (el sistema pide otro toque para compartir): ahí queda «Imprimir».
    */
   imprimirAlAbrir?: boolean;
