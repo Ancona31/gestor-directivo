@@ -213,5 +213,13 @@ export async function esperarHidratacion(elemento: Locator) {
  */
 export const seAlcanzaALeer = (page: Page) => page.waitForTimeout(350);
 
-/** Lo que trae el toque propio (el siguiente paciente, «Hecho» donde estaba «Voy yo») recibe toques a los 0.8 s de verse. */
-export const recibeToques = (page: Page) => page.waitForTimeout(900);
+/**
+ * Lo que trae el toque propio (el siguiente paciente, «Hecho» donde estaba «Voy yo») recibe toques a los 0.8 s de
+ * pintarse: con la máquina cargada, se pinta después de que ya está en la página.
+ */
+export async function recibeToques(page: Page) {
+  await page.evaluate(
+    () => new Promise<void>((s) => requestAnimationFrame(() => requestAnimationFrame(() => s()))),
+  );
+  await page.waitForTimeout(900);
+}
