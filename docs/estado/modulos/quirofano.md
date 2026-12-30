@@ -15,7 +15,7 @@ Comprobado leyendo el código de `develop` (a99701e) y con sus pruebas SQL (unas
 
 ## Qué falta o falla
 - **El enlace de la programación no se envía solo, pero la pantalla dice que sí** («Se manda solo al cerrar la colegiada», `PanelPersonas.tsx:867`). `envio-enlace.ts:35` no manda nada: espera a Telegram, en pausa. Copiar y compartir a mano sí existen.
-- **Funciones viejas por horas aún permitidas en la base:** `fn_programar`, `fn_mover_programacion`, `fn_reprogramar`. Por lectura, aceptarían una hora sin turno. Ninguna pantalla programa con ellas. No quitarlas a ciegas: `fn_reprogramar` llama a `fn_programar`.
+- **Funciones viejas por horas:** `fn_programar`, `fn_mover_programacion` y `fn_reprogramar` se retiran con la 1519 (pedido 148).
 - **Sin pantalla:** anotar a mano una suspendida de otro servicio (`fn_anotar_suspendida`), cambiar las horas de «sin cierre» (6 de fábrica) y corregir un solo dato de un cierre (hoy se anula y se cierra otra vez).
 - **No se ven en el calendario [doc]:** suspendidas o canceladas sin turno; en computadora y plegable, tampoco las de un turno ya cerrado.
 - **Menores [doc]:** si no se puede comprobar el acceso, la sección del enlace en Configuración desaparece sin explicación; entrar a Mes desde Semana hace 6 o 7 viajes (meta: 4); el Mes de la colegiada en teléfono no dice la ocupación por turno.
@@ -858,3 +858,13 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
      - Falta además: tipos de la base, conteos por grupo, 999, 1309, `bd:todo` y también en Supabase; las capas permitidas si bajan.
      - En el mismo PR, el resumen de Personas («reciben el enlace: N por correo, N por Telegram», `PanelPersonas.tsx`): que no afirme un envío que no existe. Captura al Project Manager para Ángel **antes de unir**.
      - Avisar al Project Manager al terminar, con «Compatible con MCP» de la revisión.
+- **30-dic, 14:20 UTC · resumen para seguir (manda sobre lo de las 13:45):**
+  1. **147:** PR 437 en verde y sin conflictos; lo une el Project Manager.
+  2. **148, `qx-retira-por-hora` (`wt-148`), f05ce9736, migración 1519.** En verde: lint, tipos (la base ya no trae las tres), unitarias, verificar, formato, `build`, y las 32 pruebas SQL cambiadas también en Supabase; conteos por grupo al día. **Corriendo:** `bd:todo` (`t148.log`; al terminar, `rev148.log` dice `bdtodo 0`) y el navegador (`pw148.log`; termina con `FIN`). Cayó «teléfono: una pendiente que edita y quita otro médico del servicio» (`quirofano-colegiada-dos-personas.spec.ts:295`), con la máquina cargada: repetirla sola con `pw148.sh` y, si vuelve a caer, compararla con `develop`.
+     - Revisión pedida a **Base** (falta su dictamen con MCP).
+     - Texto de Personas: «Para cuando se mande el enlace: N por correo, N por Telegram». Captura privada ya enviada al Project Manager para Ángel; **no se une sin su visto bueno**. Se le preguntó además si las burbujas «Recibe por correo / por Telegram» cambian a «Por correo, cuando se mande»; no se tocan sin respuesta.
+     - **Falta:** traer `develop`, un solo PR a `develop` con la plantilla, suscribirse y avisar al Project Manager con sha, resultado y dictamen. Entra después de la 1518 de Piso (PR 439).
+     - En el teléfono, los renglones de «Personas de la colegiada» no llegan al ancho de la tarjeta y los iconos quedan desalineados: solo visual, no se corrige.
+  3. **Revisión de Piso (97, PR 439, 57f460f85):** pasa, MCP sí; se le dijo una falla menor del folio, que no detiene.
+  4. **Revisión de Administrativo (151, `adm-piso-ya-programada`, migración 1520), en curso:** pregunta si lee bien los estados de la cirugía. Lo hallado: firme = `estado` programada, sin liberar y sin `por_autorizar`; con la junta cerrada, mover o liberar lo que pide un jefe pasa a `por_autorizar` y vuelve a firme cuando el moderador resuelve; durante la carga o la junta, moverla la deja `propuesta` hasta cerrar; de la urgencia no hay dato de que ya entró a sala, solo su hora de entrada y su guardia. La 1519 no toca sus funciones.
+  5. **Trampas:** el `build` necesita `node_modules` real, no un enlace (`cp -al`); tras reiniciarse la máquina hay que levantar `dockerd` antes de tipos o navegador.
