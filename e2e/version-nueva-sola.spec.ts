@@ -115,6 +115,27 @@ test.describe("versión nueva: recarga sola en momento seguro", () => {
     await expect(page).toHaveURL(/\/muestra\/ajustes$/);
   });
 
+  test("con las hojas de papel en la página NO recarga; al quitarse, sí", async ({ page }) => {
+    // En el iPad el diálogo de impresión sigue abierto sobre ellas, sin que la página lo sepa.
+    await servidorConOtraVersion(page);
+    await abrir(page, "/muestra");
+    await page.evaluate(() => {
+      const papel = document.createElement("div");
+      papel.setAttribute("data-impresion-argus", "");
+      papel.hidden = true;
+      document.body.append(papel);
+    });
+    await marcar(page);
+    await volverALaApp(page);
+    await page.waitForTimeout(3_000);
+    expect(await sigueLaMarca(page)).toBe(true);
+
+    const recargo = page.waitForEvent("load");
+    await page.evaluate(() => document.querySelector("div[data-impresion-argus]")?.remove());
+    await recargo;
+    expect(await sigueLaMarca(page)).toBe(false);
+  });
+
   test("sin bucle: si tras recargar el servidor sigue con otra versión, no recarga en cadena", async ({
     page,
   }) => {

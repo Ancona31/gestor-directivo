@@ -25,6 +25,7 @@ export function ParteTele({
   anuncio: AnuncioAbierto | null;
   setAnuncio: (a: AnuncioAbierto | null) => void;
 }) {
+  const { encendida } = atencion.pagina;
   return (
     <div className="flex flex-col gap-6">
       <Anuncios atencion={atencion} cambios={cambios} abierto={anuncio} setAbierto={setAnuncio} />
@@ -46,6 +47,11 @@ export function ParteTele({
               Abrir en la tele
             </a>
           )}
+          renovar={{
+            boton: "Cambiar dirección",
+            pregunta: "¿Cambiar la dirección?",
+            si: "Cambiar",
+          }}
           alCambiar="La de ahora deja de enseñar los turnos. Hay que abrir la nueva en la tele."
           lista="Lista la dirección de la tele."
           nueva="Dirección nueva. Ábrela en la tele."
@@ -63,13 +69,19 @@ export function ParteTele({
               Imprimir su QR
             </Boton>
           )}
-          alCambiar="La de ahora deja de abrir, también en las hojas que ya imprimiste. Hay que dar la nueva."
+          renovar={{
+            boton: "Renovar enlace y QR",
+            pregunta: "¿Renovar el enlace y el QR?",
+            si: "Renovar",
+          }}
+          apagada={!encendida}
+          alCambiar="Los de ahora dejan de abrir, también en las hojas impresas. Los comprobantes ya hechos siguen abriendo con su propio código hasta 30 días, si la página está encendida."
           lista="Lista la dirección para el paciente."
           nueva="Dirección nueva. Imprime otra vez su QR."
           cambios={cambios}
         />
       </div>
-      {paciente?.url ? <HojaDelPaciente enlace={paciente} url={paciente.url} /> : null}
+      {encendida && paciente?.url ? <HojaDelPaciente enlace={paciente} url={paciente.url} /> : null}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   type Atencion,
   type CambioDeAnuncio,
   type CambioDeLista,
+  type CambioDePagina,
   type DescartarQueja,
   type DireccionDeHoja,
   type ParteDelHorario,
@@ -270,6 +271,23 @@ export async function guardarAnuncio({ cliente }: SesionJefe, a: CambioDeAnuncio
   if (codigoDeSqlstate(error.code) === "no_encontrado")
     return malRefrescando("Ese anuncio ya no está.");
   return malPorChoque(error) ?? mal(mensajeDeBase(error));
+}
+
+/** Apaga o enciende la página de los pacientes de su servicio (1526). */
+export async function moverPagina({ cliente }: SesionJefe, c: CambioDePagina): Promise<Salida> {
+  const { error } = await cliente.schema("app").rpc("fn_pagina_de_pacientes", {
+    p_encendida: c.encendida,
+    p_visto: c.visto,
+    p_clave: c.clave,
+  });
+  return error ? (malPorChoque(error) ?? mal(mensajeDeBase(error))) : bien(undefined);
+}
+
+/** Lo que dice la hoja de un paciente, para la jefatura; abre aunque la página esté apagada. */
+export async function hojaParaElJefe({ cliente }: SesionJefe, hash: string): Promise<unknown> {
+  const { data, error } = await cliente.schema("app").rpc("fn_hoja_del_paciente", { p_hash: hash });
+  if (error) throw new Error("No se pudo abrir el documento.");
+  return data;
 }
 
 /** Prende o apaga la lista de turnos de la tele. */

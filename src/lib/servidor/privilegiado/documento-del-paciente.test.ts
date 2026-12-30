@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SesionJefe } from "@/lib/datos/jefatura/comun";
 
 const rpc = vi.fn();
 const download = vi.fn();
@@ -39,6 +40,26 @@ describe("la hoja del paciente, por su dirección (1440)", () => {
         estado: "no_disponible",
       });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("apagada, el paciente lee que no se puede; la jefatura la abre con su sesión y sin la clave", async () => {
+    const token = "x".repeat(43);
+    rpc.mockResolvedValue({ data: { estado: "apagada" }, error: null });
+    expect(await leerDocumento(token, null, "https://ejemplo.mx")).toEqual({ estado: "apagada" });
+    expect(await logoDelDocumento(token, null, "principal")).toBeNull();
+    rpc.mockClear();
+    const suya = vi.fn(async () => ({
+      data: { estado: "abierta", identidad: { logo: RUTA } },
+      error: null as { code: string } | null,
+    }));
+    const jefe = { cliente: { schema: () => ({ rpc: suya }) } } as unknown as SesionJefe;
+    expect((await logoDelDocumento(token, null, "principal", jefe))?.byteLength).toBe(3);
+    expect(suya).toHaveBeenCalledExactlyOnceWith("fn_hoja_del_paciente", {
+      p_hash: expect.stringMatching(/^\\x[0-9a-f]{64}$/),
+    });
+    expect(rpc).not.toHaveBeenCalled();
+    suya.mockResolvedValue({ data: null as never, error: { code: "42501" } });
+    await expect(leerDocumento(token, null, "https://ejemplo.mx", jefe)).rejects.toThrow();
   });
 
   it("los logos, solo mientras abre y solo la ruta de un logo", async () => {

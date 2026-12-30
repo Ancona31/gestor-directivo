@@ -26,6 +26,12 @@ const cambiadas = new Set<string>();
 /** Una navegación que no llega (el servidor devolvió a la misma pantalla) no detiene la lectura más de esto. */
 const TOPE_EN_CAMINO_MS = 10_000;
 
+/**
+ * Para saber si hay un envío en curso, aquí sí cuenta el botón «cargando» de una hoja ya cerrada: no detiene
+ * la lectura, pero su guardado puede ir en camino y no se debe adelantar al siguiente.
+ */
+const PARA_HACER_FILA = { ...OPCIONES_EN_VIVO, botonesDeLoCerradoNoCuentan: false };
+
 export function anotarNavegacion(url: string, tipo: string) {
   const href = new URL(url, window.location.href).href;
   if (!enCamino()) antesDelToque = deLaPantalla;
@@ -112,7 +118,7 @@ export function releer(router: {
     }, TOPE_EN_CAMINO_MS);
     return false;
   }
-  const guardando = leerSenales(document, OPCIONES_EN_VIVO).enviosEnCurso > 0;
+  const guardando = leerSenales(document, PARA_HACER_FILA).enviosEnCurso > 0;
   if (mismaDireccion() && !guardando) router.replace(window.location.href, { scroll: false });
   else router.refresh();
   return true;

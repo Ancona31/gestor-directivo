@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  DatosDelPaciente,
-  LoDelPaciente,
-  PeticionDelPaciente,
-  RespuestaAlPaciente,
+import {
+  PAGINA_APAGADA,
+  type DatosDelPaciente,
+  type LoDelPaciente,
+  type PeticionDelPaciente,
+  type RespuestaAlPaciente,
 } from "@/lib/dominio/atencion-paciente";
 import { casilla } from "@/lib/navegacion/pestana";
 
@@ -28,16 +29,25 @@ const guardar = (token: string, sesion: string | null, enTurno: boolean) =>
     ? CASILLA.poner([token, sesion, ...(enTurno ? [EN_TURNO] : [])].join(" "))
     : CASILLA.quitar();
 
+/** Lo que manda lo que se escribió. Si la apagaron mientras, se dice ahí mismo y no se pierde. */
+const CON_LO_ESCRITO: Pedido["que"][] = [
+  "entrar",
+  "contacto",
+  "escribir",
+  "comprobante",
+  "queja",
+  "cambio",
+];
+
 const selloDeLaDireccion = () => new URLSearchParams(window.location.search).get("t");
 /** Recargó estando en «Su turno»: ahí se queda. Si volvió a leer el QR, empieza en el inicio. */
 export const seQuedoEnSuTurno = (token: string) =>
   guardada(token)?.enTurno === true && !selloDeLaDireccion();
 
-/** El sello del QR se lee una vez y se quita de la barra: no se queda en el historial ni al compartir la página. */
-function tomarSello(): string | null {
-  const sello = selloDeLaDireccion();
-  if (sello) window.history.replaceState(window.history.state, "", window.location.pathname);
-  return sello;
+/** Ya leído, el sello del QR se quita de la barra: no se queda en el historial ni al compartir la página. */
+function quitarSello() {
+  if (selloDeLaDireccion())
+    window.history.replaceState(window.history.state, "", window.location.pathname);
 }
 
 /** Lo que el servidor dice que hay. `sinRed`: ni siquiera se pudo abrir. */
@@ -65,6 +75,8 @@ export function usePaciente(token: string) {
         const queda = (await r.json()) as RespuestaAlPaciente;
         sesion.current = queda.sesion;
         guardar(token, queda.sesion, enTurno.current);
+        if (queda.lo.estado === "apagada" && CON_LO_ESCRITO.includes(p.que))
+          return { lo: queda.lo, error: `${PAGINA_APAGADA.titulo}. ${PAGINA_APAGADA.texto}` };
         setLo(queda.lo);
         if (!queda.error && p.que === "entrar") {
           setCurp(p.datos.curp);
@@ -93,13 +105,17 @@ export function usePaciente(token: string) {
 
   const abrir = useCallback(async () => {
     const r = await pedir({ que: "abrir", sello: sello.current });
-    if (r.lo) sello.current = null;
+    // Apagada, el QR sigue sirviendo: al encender, se recarga y ya.
+    if (r.lo && r.lo.estado !== "apagada") {
+      sello.current = null;
+      quitarSello();
+    }
     setSinRed(!r.lo);
   }, [pedir]);
 
   useEffect(() => {
     sesion.current ??= guardada(token)?.sesion ?? null;
-    sello.current ??= tomarSello();
+    sello.current ??= selloDeLaDireccion();
     void abrir();
   }, [abrir, token]);
 

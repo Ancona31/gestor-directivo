@@ -228,8 +228,14 @@ export type Database = {
 "asignar_medico_rol":
 { Args: { "fecha": string,"servicio": string }; Returns: string
                            },
+"atencion_apagada":
+{ Args: { "p_servicio": string }; Returns: boolean
+                           },
 "atencion_cabe":
 { Args: { "p_clave": string,"p_intervalo": string,"p_maximo": number }; Returns: boolean
+                           },
+"atencion_calla_su_cirugia":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
                            },
 "atencion_cambio_de_medico":
 { Args: { "p_canal": string,"p_hash": string,"p_motivo": string,"p_persona": string,"p_queja": string,"p_version": number }; Returns: Json
@@ -261,6 +267,9 @@ export type Database = {
 "atencion_del_dia":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"atencion_dice_su_cirugia":
+{ Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']>,"p_piso": Json }; Returns: boolean
+                           },
 "atencion_dicho_al_suspendido":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_persona": string }; Returns: string
                            },
@@ -290,6 +299,9 @@ export type Database = {
 "atencion_grupo_de":
 { Args: { "p_clave": string }; Returns: string
                            },
+"atencion_hoja":
+{ Args: { "p_hash": string,"p_servicio": string }; Returns: Json
+                           },
 "atencion_identidad":
 { Args: { "p_servicio": string }; Returns: Json
                            },
@@ -298,6 +310,9 @@ export type Database = {
                            },
 "atencion_las_mismas":
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: string[]
+                           },
+"atencion_motivos":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_motivos": Json,"p_programada": boolean }; Returns: Json
                            },
 "atencion_pacientes_de":
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: string[]
@@ -347,6 +362,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"atencion_tratante":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: string
+                           },
 "atencion_turno_incapacidad":
 { Args: { "p_canal": string,"p_opcion": string,"p_persona": string }; Returns: Json
                            },
@@ -2791,6 +2809,9 @@ export type Database = {
 "fn_guardias_iniciar":
 { Args: { "nombres": (string)[],"p_clave"?: string,"p_visto"?: Json }; Returns: (string)[]
                            },
+"fn_hoja_del_paciente":
+{ Args: { "p_hash": string }; Returns: Json
+                           },
 "fn_identidad":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -3106,6 +3127,9 @@ export type Database = {
                            },
 "fn_ordenar_rotacion":
 { Args: { "p_clave"?: string,"p_orden": (string)[],"p_visto"?: Json }; Returns: (string)[]
+                           },
+"fn_pagina_de_pacientes":
+{ Args: { "p_clave"?: string,"p_encendida": boolean,"p_visto": number }; Returns: Json
                            },
 "fn_paquete_urgencia":
 { Args: { "p_cirugia": string }; Returns: Json

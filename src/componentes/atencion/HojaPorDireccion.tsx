@@ -48,6 +48,15 @@ export function HojaPorDireccion({ token }: { token: string }) {
         </Boton>
       </div>
     );
+  if (la.estado === "apagada")
+    return (
+      <div role="status" className="flex flex-col gap-2 text-center">
+        <h1 className="text-titulo-2 font-bold text-balance">
+          Por el momento no se puede consultar este comprobante
+        </h1>
+        <p className="text-cuerpo text-texto-secundario">Pregunte en jefatura.</p>
+      </div>
+    );
   if (la.estado !== "abierta")
     return (
       <p role="status" className="text-center text-cuerpo text-texto-secundario">
