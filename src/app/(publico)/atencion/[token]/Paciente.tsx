@@ -104,7 +104,9 @@ export function Paciente({ token }: { token: string }) {
       ? conTelefono("queja")
       : undefined;
   const revisar = (a: "fecha" | "piso", de: string) =>
-    inicio.sinPendientes ? (
+    inicio.general ? (
+      <Solo titulo={SIN_INFORMACION} />
+    ) : inicio.sinPendientes ? (
       <Solo
         titulo={`En este momento no tiene una cirugía pendiente con ${lo.servicio}.`}
         texto="Si tiene dudas, pregunte en el módulo de informes."
@@ -284,6 +286,7 @@ export function Paciente({ token }: { token: string }) {
       return (
         <Turno
           turno={inicio.turno}
+          paso={inicio.paso}
           yaLeido={paso === "turno"}
           pedir={pedir}
           alVolver={ir("inicio")}
@@ -648,13 +651,16 @@ function Escribe({
 }
 
 /** Lee al abrirla. No se actualiza sola: para ver cómo va se recarga la página. */
-function Turno({
+export function Turno({
   turno: t,
+  paso,
   yaLeido,
   pedir,
   alVolver,
 }: {
   turno: InicioDelPaciente["turno"];
+  /** Ya entró con el jefe. */
+  paso: boolean;
   yaLeido: boolean;
   pedir: Pedir;
   alVolver: () => void;
@@ -676,8 +682,8 @@ function Turno({
       <>
         <div role="status">
           <Tarjeta>
-            <p className="text-titulo-grande font-bold">Ya pasó</p>
-            <p className="text-cuerpo text-texto-secundario">Gracias por venir.</p>
+            <p className="text-titulo-grande font-bold">{paso ? "Ya pasó" : "Su turno ya pasó."}</p>
+            {paso ? <p className="text-cuerpo text-texto-secundario">Gracias por venir.</p> : null}
           </Tarjeta>
         </div>
         <Final>

@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { leerInicio } from "@/lib/dominio/atencion-paciente";
 import { Fecha } from "./Fecha";
+import { Turno } from "./Paciente";
 import { Piso } from "./Piso";
 
 // Sin efectos no llega la lectura nueva: se pone aquí cómo quedó.
@@ -187,5 +188,19 @@ describe("internado: las dos pantallas dicen lo mismo", () => {
     expect(de("en_programacion", { pide: false })).not.toContain("Quiero");
     expect(suPiso({ piso: { ...va, estado: "espera" } })).not.toContain("Quiero");
     expect(suFecha({ piso: { aviso: "delicado" } })).not.toContain("Quiero");
+  });
+});
+
+describe("su turno, ya terminado", () => {
+  const de = (paso: boolean) =>
+    leido(
+      renderToStaticMarkup(
+        <Turno turno={null} paso={paso} yaLeido pedir={comun.pedir} alVolver={() => {}} />,
+      ),
+    );
+
+  it("«Gracias por venir», solo a quien sí entró", () => {
+    expect(de(true)).toBe("Ya pasó Gracias por venir.");
+    expect(de(false)).toBe("Su turno ya pasó.");
   });
 });

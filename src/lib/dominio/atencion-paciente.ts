@@ -180,6 +180,8 @@ export interface InicioDelPaciente {
       hora: string | null;
     } | null;
   } | null;
+  /** Hoy ya entró con el jefe, y su turno terminó. */
+  paso: boolean;
   /** Se encontró, y no tiene ninguna cirugía ni ingreso que decir. */
   sinPendientes: boolean;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
@@ -302,9 +304,8 @@ export const REVISE_SUS_DATOS = {
   informes: "Si están bien, pregunte en el módulo de informes.",
 };
 
-/** El mensaje general, cuando no hay nada que decirle ahí. */
-export const SIN_INFORMACION =
-  "No encontramos información con esos datos. Revíselos o pregunte en jefatura.";
+/** El mensaje general: nada más que con quién ir (Ángel, 30-dic). */
+export const SIN_INFORMACION = "Pase con su médico tratante a recibir informes.";
 
 /**
  * Lo que contesta app.atencion_inicio; null, no es de esta dirección. `conQr`: trae el QR de hoy. `direccion`: la que abre
@@ -376,6 +377,7 @@ export function leerInicio(
             : null,
         }
       : null,
+    paso: o.paso === true,
     sinPendientes: o.conocido === true && !piso && !cirugia,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,

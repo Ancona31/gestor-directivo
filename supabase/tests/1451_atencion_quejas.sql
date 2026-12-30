@@ -102,7 +102,7 @@ begin
   -- Lo que lee el paciente: al entrar, nada; de la que mandó, ni su folio.
   r := app.atencion_inicio(k, m);
   assert (select array_agg(y order by y) from jsonb_object_keys(r) y)
-    = '{abre,cerrados,cirugia,comprobantes,config,conocido,cupo,dados,hoy,medicos,mensaje,nombre,piso,quedan,respuesta,telefono,textos,turno}', 'nada de su queja: ' || r;
+    = '{abre,cerrados,cirugia,comprobantes,config,conocido,cupo,dados,hoy,medicos,mensaje,nombre,paso,piso,quedan,respuesta,telefono,textos,turno}', 'nada de su queja: ' || r;
   r := app.atencion_su_queja(k, m, q);
   assert (select array_agg(y order by y) from jsonb_object_keys(r) y) = '{cambio,id,medico,version_clave}' and r -> 'cambio' = 'false' and r -> 'version_clave' = 'null', r::text;
   assert app.atencion_su_queja(k, h, q) is null and app.atencion_su_queja(kb, m, q) is null and app.atencion_su_queja(kb, mb, q) is null

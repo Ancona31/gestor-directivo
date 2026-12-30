@@ -335,7 +335,7 @@ begin
      and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
   -- Pasados los 30 días tampoco regresa la que tenía; la que le pidieron después, sí.
   perform pg_temp.pone(format('update public.cirugias set estancia_id = null, origen = ''externa'', solicitada_en = now() - interval ''50 days'' where id = %L', c));
-  foreach r in array array['{"t": "traslado", "g": false}', '{"t": "alta", "g": true}']::jsonb[] loop
+  foreach r in array array['{"t": "traslado", "g": false}', '{"t": "cambio_servicio", "g": false}', '{"t": "alta", "g": true}']::jsonb[] loop
     perform pg_temp.pone(format('update public.estancias set egreso_en = now() - interval ''31 days'', egreso_tipo = %L, grave = %L, grave_motivo = %L where id = %L', r ->> 't', r ->> 'g', case when r ->> 'g' = 'true' then 'Reservado' end, e));
     assert pg_temp.inicio(h) -> 'piso' = 'null' and pg_temp.inicio(h) -> 'cirugia' = 'null' and (pg_temp.inicio(h) -> 'conocido')::boolean, (pg_temp.inicio(h) -> 'cirugia')::text;
   end loop;

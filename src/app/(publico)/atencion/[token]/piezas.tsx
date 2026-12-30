@@ -95,14 +95,14 @@ export function Solo({
   children,
 }: {
   titulo: string;
-  texto: string;
+  texto?: string;
   children?: ReactNode;
 }) {
   return (
     <>
       <div className="my-auto text-center" role="status">
         <Titulo>{titulo}</Titulo>
-        <Ayuda>{texto}</Ayuda>
+        {texto ? <Ayuda>{texto}</Ayuda> : null}
       </div>
       {children}
     </>

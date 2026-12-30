@@ -28,7 +28,7 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - Debajo de los datos, el renglón «Aviso de privacidad» abre ahí mismo el texto y se cierra con otro toque. Sin casillas ni pasos de más; el texto es fijo. (Á)
 - Inicio, «¿Qué necesita?», con cinco opciones: *Mi paciente está en piso*, *Incapacidad*, *Tuve un problema con mi médico*, *Mi fecha de cirugía* y *Otro asunto*. (Á)
 - En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono, con lo acordado por mensaje con el PM (§2).
-- Si el paciente falleció, según su expediente del hospital, su página ya no enseña mensajes de jefatura, turno, fecha ni avances: solo el mensaje general, sin decir la causa. Desde ahí no saca turno ni escribe «Otro asunto»; la queja y los comprobantes siguen. El jefe ya no tiene «Contestar» y lo que estaba sin contestar sale de su lista. Lo cumple la base y no se borra nada: si se corrige el egreso, todo vuelve. (PM) Si puede tratarse de otra persona, sí saca turno. (PM)
+- Si el paciente falleció, según su expediente del hospital, su página ya no enseña mensajes de jefatura, turno, fecha ni avances: solo «Pase con su médico tratante a recibir informes.» (Á, 30-dic), sin estado, fecha, nombre del médico ni ningún otro dato. Desde ahí no saca turno ni escribe «Otro asunto»; la queja y los comprobantes siguen. El jefe ya no tiene «Contestar» y lo que estaba sin contestar sale de su lista. Lo cumple la base y no se borra nada: si se corrige el egreso, todo vuelve. (PM) Si puede tratarse de otra persona, sí saca turno. (PM)
 
 ### 3.2 Datos de contacto
 - Teléfono obligatorio y correo opcional. Se piden una sola vez, la primera vez que pide atención o consulta su fecha, y se pueden corregir. El jefe los ve en el caso. (Á)
@@ -42,14 +42,14 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - **De quien está internado, «Mi paciente está en piso» y «Mi fecha de cirugía» dicen lo mismo** (Á, 30-dic; 1523). Solo cambia el final: aquí, su turno; allá, «Quiero mi fecha».
 - **Siempre dice su médico tratante**; si hoy está ausente y tiene suplente, el suplente. (Á, 30-dic)
 - **Va primero, en este orden:**
-  1. Quien falleció: el mensaje general, como siempre.
+  1. Quien falleció: «Pase con su médico tratante a recibir informes.» y nada más. (Á, 30-dic)
   2. Grave, también si está programado, es de urgencia o ya se operó: «El paciente está delicado. Pase con su médico tratante a recibir informes.» y nada más. Al quitárselo en Piso regresa lo normal. El turno, la incapacidad y la queja no cambian. (Á, 30-dic)
   3. Pasó a otro servicio: «El paciente actualmente no está con [servicio]. Acuda al servicio en donde se encuentra internado para más información.» El nombre sale de la configuración. En manejo conjunto siguen sus pendientes de aquí. (Á, 30-dic)
   4. Se va a otro hospital, lo diga su envío o la razón de su estado: que está en espera de traslado, sin fecha de cirugía. (Á, 30-dic)
 - **Su estado:**
   - En evolución: solo eso y que se acerque a su médico tratante. Sin el motivo ni lo que ya está. Si tiene fecha, también, y la interconsulta o los donadores que falten. (Á, 30-dic)
   - Prealta, ya se puede ir, su salida está en trámite (papeles, material u otra causa que no sea que falta el familiar), y de alta en espera de la ambulancia. La prealta que ya venció se lee como que ya se puede ir. Si se queda, vuelve a su estado. De alta, solo la cirugía que ya tenga fecha. (Á, 30-dic)
-  - Ya egresó: «El paciente ya no está en piso. Fecha de egreso: 29 de diciembre de 2026.», hasta 30 días después. Trasladado, o si se fue estando grave, lo mismo: sin decirlo ni enseñar la cirugía que tenía, tampoco pasados los 30 días. En los demás, si tiene otra de consulta externa, debajo va cómo va esa, en las dos pantallas. (PM, 30-dic)
+  - Ya egresó: «El paciente ya no está en piso. Fecha de egreso: 29 de diciembre de 2026.», hasta 30 días después. Trasladado, o si se fue estando grave, lo mismo: sin decirlo ni enseñar la cirugía que tenía. Pasados los 30 días esa cirugía tampoco regresa, ni la de quien pasó a otro servicio. En los demás, si tiene otra de consulta externa, debajo va cómo va esa, en las dos pantallas. (PM, 30-dic)
   - Ya se operó o se decidió que no: solo que está en piso, sin decir ni una cosa ni la otra. No llevar protocolo quirúrgico no es que no se opere: si tiene fecha, se dice. Si le falta otra cirugía, cómo va esa. (Á, 30-dic)
 - **Su cirugía:**
   - Sin fecha: «Protocolo completo» solo si lo está de verdad, y «Listo, en espera de que le asignen fecha» si además Piso lo da por listo; si no, «Protocolo incompleto» y lo que falta. Si el jefe lo dejó pasar sin completarlo, solo «Listo, en espera de que le asignen fecha». Lo que lo detiene y no se nombra (un resultado, una valoración «no apto», la piel, la transfusión, una tomografía o la radiografía de control) deja «Protocolo incompleto», sin decir qué. (Á, 30-dic)
@@ -110,6 +110,7 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 ### 3.8 Su turno
 - Número, cuántas personas hay antes, y «Vale solo por hoy. Esté pendiente de la pantalla de la sala. Para ver aquí cómo va, vuelva a cargar esta página». No se aparta para otro día. (Á)
 - No se actualiza sola: lee al entrar, al abrirla y al recargar, como las demás. (Á, 30-dic) Recién sacado no vuelve a preguntar. Al recargar se queda en esta pantalla, solo en esa pestaña y con la sesión viva; si volvió a leer el QR, empieza en el inicio. La tele de la sala sí sigue sola. Sin internet lo dice, con «Volver a intentar».
+- Al terminar: a quien sí entró con el jefe, «Ya pasó. Gracias por venir.»; a quien no llegó, o abre un turno de otro día, «Su turno ya pasó.» (Á, 30-dic)
 
 ## 4. Los cuatro documentos
 - Uno solo de diseño: en el teléfono y en hoja carta. «el header del documento debe ser un membrete similar a los documentos oficiales como solicitudes de servicio de la unidad»: institución, hospital y servicio en grande, con los dos logos que ya se suben en Configuración (hospital a la izquierda, servicio a la derecha). Sin logo, solo el nombre y sin hueco. Sin escudos ni claves de formato inventados. (Á)

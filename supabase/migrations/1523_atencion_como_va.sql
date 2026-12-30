@@ -85,6 +85,9 @@ $b$,
 
   -- Se encontró, y no tiene nada pendiente. A quien solo conoce otro servicio, y de quien falleció, no se le dice.
   execute pg_temp.cambiar_1523('app.atencion_inicio(bytea, uuid)', $a$    'piso', v_piso,$a$, $b$    'piso', v_piso,
+    -- Su turno de hoy ya terminó y sí entró con el jefe.
+    'paso', exists (select from public.turnos t join public.turnos_jornadas j on j.id = t.jornada_id and j.servicio_id = t.servicio_id
+                     where t.id = p.turno_id and t.servicio_id = p.servicio_id and j.fecha = (v ->> 'hoy')::date and t.entro_en is not null and t.cerrado_en is not null),
     'conocido', p.telefono is not null and not app.atencion_fallecio(p) and exists (select from app.atencion_pacientes_de(p) x
        where exists (select from public.cirugias y where y.paciente_id = x and y.servicio_id = p.servicio_id)
           or exists (select from public.estancias y where y.paciente_id = x and y.servicio_id = p.servicio_id)),$b$);
@@ -152,21 +155,21 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 comment on function app.atencion_tratante(public.estancias) is 'El médico tratante de un internado, o su suplente si hoy está ausente (1523).';
 
--- Su última estancia terminó en traslado, o se fue estando grave. La cirugía que le pidieron después sí se dice.
+-- Su última estancia terminó en traslado o en otro servicio, o se fue estando grave. La cirugía que le pidieron después sí se dice.
 create function app.atencion_calla_su_cirugia(p public.atencion_personas) returns boolean
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce((select t.egreso_en is not null and (t.grave or t.egreso_tipo = 'traslado')
+  select coalesce((select t.egreso_en is not null and (t.grave or t.egreso_tipo in ('traslado', 'cambio_servicio'))
                           and not exists (select from public.cirugias y where y.id = (app.atencion_cirugia_de(p) ->> 'cirugia_id')::uuid
                                              and y.servicio_id = p.servicio_id and y.solicitada_en > t.egreso_en)
                      from (select y.* from public.estancias y
                             where y.servicio_id = p.servicio_id and y.paciente_id in (select app.atencion_pacientes_de(p)) and y.invalidada_en is null
                             order by y.egreso_en is null desc, coalesce(y.egreso_en, y.ingreso_en) desc limit 1) t), false)
 $$;
-comment on function app.atencion_calla_su_cirugia(public.atencion_personas) is 'Se fue trasladado o estando grave: la cirugía que tenía ya no se dice (1523).';
+comment on function app.atencion_calla_su_cirugia(public.atencion_personas) is 'Se fue trasladado, a otro servicio o estando grave: la cirugía que tenía ya no se dice (1523).';
 revoke all on function app.atencion_calla_su_cirugia(public.atencion_personas) from public, anon, authenticated, service_role;
 
 -- Con eso de su estancia, ¿se dice también su cirugía? De quien ya no está internado, la de consulta externa.
--- La que tenía quien se fue trasladado o estando grave no se dice nunca, aunque ya no se diga que egresó.
+-- La que tenía quien se fue trasladado, a otro servicio o estando grave no se dice nunca, aunque ya no se diga que egresó.
 create function app.atencion_dice_su_cirugia(p public.atencion_personas, p_piso jsonb) returns boolean
 language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select coalesce(case when p_piso is null then not app.atencion_calla_su_cirugia(p) else p_piso ->> 'estado' is not null or p_piso -> 'solo' = 'false' end, false)

@@ -96,7 +96,7 @@ begin
   assert pg_temp.error_de(format('select app.atencion_escribir(%L, %L, ''conflicto'', ''Una queja'', false)', k, m)) = '22023', 'las quejas todavía no';
   -- Lo que lee el paciente, completo.
   r := app.atencion_inicio(k, m);
-  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{abre,cerrados,cirugia,comprobantes,config,conocido,cupo,dados,hoy,medicos,mensaje,nombre,piso,quedan,respuesta,telefono,textos,turno}';
+  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{abre,cerrados,cirugia,comprobantes,config,conocido,cupo,dados,hoy,medicos,mensaje,nombre,paso,piso,quedan,respuesta,telefono,textos,turno}';
   assert r ->> 'telefono' = '0099' and r::text !~ '5550000|ejemplo\.mx|1234567890' and r -> 'turno' = 'null', 'solo los últimos 4: ' || r;
   -- Por la dirección de otro servicio no es nadie.
   assert app.atencion_inicio(pg_temp.canal('b'), m) is null and app.atencion_inicio(pg_temp.canal('e'), m) is null;
@@ -144,6 +144,23 @@ begin
   assert pg_temp.error_de('insert into public.atencion_casos default values') = '42501';
 end $$;
 reset role;
+-- «Gracias por venir», solo a quien entró hoy; a quien no llegó, o si es de otro día, no.
+do $$
+declare
+  m uuid := (select id from visto where que = 'maria');
+  k bytea := pg_temp.canal('a');
+  t uuid := (select turno_id from public.atencion_personas where id = m);
+begin
+  assert app.atencion_inicio(k, m) -> 'paso' = 'true' and app.atencion_inicio(k, m) -> 'turno' = 'null', 'entró';
+  set local session_replication_role = replica;
+  update public.turnos_jornadas set fecha = fecha - 1 where id = (select jornada_id from public.turnos where id = t);
+  assert app.atencion_inicio(k, m) -> 'paso' = 'false', 'de otro día';
+  update public.turnos_jornadas set fecha = fecha + 1 where id = (select jornada_id from public.turnos where id = t);
+  update public.turnos set entro_en = null where id = t;
+  assert app.atencion_inicio(k, m) -> 'paso' = 'false', 'no llegó';
+  raise exception 'deshace' using errcode = 'GT999';
+exception when sqlstate 'GT999' then null;
+end $$;
 -- Con la protección encendida, dos equipos no se pisan las respuestas.
 do $$
 begin

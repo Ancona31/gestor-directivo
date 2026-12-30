@@ -79,6 +79,7 @@ describe("lo que lee el paciente", () => {
       conQr: true,
       general: false,
       sinPendientes: false,
+      paso: false,
       haySuTurno: true,
       sinTurno: null,
       medicos: [{ id: "m", nombre: "Dr. Prueba" }],
