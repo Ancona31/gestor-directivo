@@ -21,7 +21,7 @@ Origen de cada punto: `docs/especificacion/origen/administrativo.md` (**O**), `d
 ### Médicos de base
 - El jefe captura a mano las fechas que da Personal, de qué día a qué día. Máximo cuatro periodos al año. (O §2, V)
 - El suplente es «Siempre uno solo», para consulta y quirófano. Puede quedar sin suplente todavía, y se nota. (26-dic)
-- El suplente «A veces es de fuera»: se da de alta como médico de base solo por esas fechas, se le puede programar, y al terminar su acceso se cierra solo sin borrar lo que hizo. (26-dic)
+- El suplente «A veces es de fuera»: se da de alta como médico de base solo por esas fechas, se le puede programar, y al terminar su acceso se cierra solo sin borrar lo que hizo. (26-dic) La matrícula es única en todo el hospital (decisión de Ángel, 29-dic).
 - Quien está ausente sale del rol de tratante y al volver retoma su lugar. (`docs/decisiones/2026-11-28-censo.md`)
 - Avisos como «la siguiente quincena sale de vacaciones el doctor fulano» y «buscar suplencia para tal periodo». El servicio «se rige por quincenas». (O §2 y §3)
 
