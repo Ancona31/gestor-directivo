@@ -453,8 +453,12 @@ begin
     ('app.fn_deshacer_con_fotos(uuid, uuid)', '{authenticated}'),
     -- 1518 · «No se imprimió»: regresa una solicitud, por su id.
     ('app.fn_no_se_imprimio(uuid, uuid)', '{authenticated}'),
+    -- En qué van unas hojas con folio: solo las del servicio de la sesión.
+    ('app.fn_estado_de_hojas(uuid[])', '{authenticated}'),
     ('app.quien_cambio_tras_pedir(public.pendientes, timestamp with time zone)', '{}'),
     ('app.solicitud_json(uuid)', '{}'),
+    ('app.hoja_reemplazada_por(uuid, uuid)', '{}'),
+    ('app.exigir_hoja_que_vale(uuid, uuid)', '{}'),
     ('app.pendiente_deshecho(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo_json(public.pendientes)', '{}'),
