@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Icono } from "@/componentes/ui";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { etiquetaAlergias } from "@/lib/dominio/quirofano/alergias";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import type { ColegiadaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
@@ -10,11 +10,12 @@ import { RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloques";
 import { MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { Tocable } from "../Tocable";
+import { OjoFecha } from "../fecha-vista/OjoFecha";
 import { useMiServicio } from "./contexto";
 
 const hora = (iso: string, zona: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : paredEnZona(d, zona).slice(11, 16);
+  return Number.isNaN(d.getTime()) ? "" : paredEn(d, zona).slice(11, 16);
 };
 
 /**
@@ -44,6 +45,7 @@ export function FranjaColegiada({ fecha, grande = false }: { fecha: string; gran
           key={c.programacionId}
           c={c}
           zona={m.zona}
+          hoy={m.hoy}
           grande={grande}
           quieta={m.copia}
           alTocar={() =>
@@ -58,12 +60,14 @@ export function FranjaColegiada({ fecha, grande = false }: { fecha: string; gran
 function ChipColegiada({
   c,
   zona,
+  hoy,
   grande,
   quieta,
   alTocar,
 }: {
   c: ColegiadaMs;
   zona: string;
+  hoy: string;
   grande: boolean;
   quieta?: boolean;
   alTocar(): void;
@@ -95,7 +99,10 @@ function ChipColegiada({
           <Icono nombre="candado" tamano={12} />
         </span>
       </span>
-      <b>{nombre}</b>
+      <b>
+        {nombre}
+        <OjoFecha vistaEn={c.vistaEn} hoy={hoy} zona={zona} />
+      </b>
       <span className="ms-col-s">
         {c.salaNombre}
         {c.complemento ? ` · ${c.complemento}` : ""}

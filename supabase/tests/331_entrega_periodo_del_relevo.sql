@@ -6,6 +6,7 @@
 -- (el ingreso «de la entrante», que solo existe de 07:00 a 19:00) se comprueba cuando aplica; la
 -- corrida de scripts/bd-reloj.sh a las 06:30, 07:30 y 08:45 cubre los tres casos.
 begin;
+\ir lib/computadora_del_piso.sql
 -- De 05:00 a 07:00 la guardia que recibió ya entrega la suya aunque la anterior deba (0592). Estas
 -- pruebas corren «a cualquier hora» (scripts/bd-reloj.sh): esa franja se fija fuera de su alcance
 -- dentro de esta transacción; la prueba 592_entrega_tardia.sql prueba la de verdad.
@@ -82,8 +83,8 @@ create temp table esperado as
          (r.corte + time '07:00') at time zone u.zona_horaria as hasta
     from relevos r join public.servicios s on s.id = r.servicio join public.unidades u on u.id = s.unidad_id;
 create temp table tok as
-  select app.crear_enlace('00000000-0000-0000-0000-0000000331b1', 'personal') as a,
-         app.crear_enlace('00000000-0000-0000-0000-0000000331b2', 'personal') as b;
+  select app.crear_enlace_piso('00000000-0000-0000-0000-0000000331b1') as a,
+         app.crear_enlace_piso('00000000-0000-0000-0000-0000000331b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-000000033191', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-000000033192', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -92,7 +93,7 @@ grant select on relevos, esperado to authenticated;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000000033191');
-select app.declarar_personal('00000000-0000-0000-0000-0000000331e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000331e1');
 -- «sal»: ingresó en la guardia que entrega (5 min antes de ahora o, si ya pasaron las 07:00 del
 -- corte, a las 05:00 del corte). «ent»: ingresó en la entrante (solo existe de 07:00 a 19:00).
 -- «vie»: ingresó antes de la guardia que entrega.
@@ -108,7 +109,7 @@ begin
   end if;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-000000033192');
-select app.declarar_personal('00000000-0000-0000-0000-0000000331e2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000331e2');
 insert into k select 'veb', pg_temp.ingresar('Vecina', '3310000014', '301',
                                            least(now() - interval '5 minutes', x.hasta - interval '2 hours'))
   from esperado x where x.servicio = '00000000-0000-0000-0000-0000000331b2';

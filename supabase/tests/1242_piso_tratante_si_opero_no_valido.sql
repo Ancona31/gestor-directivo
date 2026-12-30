@@ -9,6 +9,7 @@
 --     reintento de ingreso posquirúrgico sin tratante → «ya_internado», el mismo, sin error.
 --  5. Dos unidades: la misma regla en la vecina, y su médico de base no vale aquí. Datos ficticios.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -50,8 +51,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select id, unidad_id, servicio_id, null, 'R2' from public.personal
  where id in (pg_temp.u('c04'), pg_temp.u('c14'));
-create temp table tok as select app.crear_enlace(pg_temp.u('bb1'), 'personal') as a,
-                                app.crear_enlace(pg_temp.u('bb2'), 'personal') as b;
+create temp table tok as select app.crear_enlace_piso(pg_temp.u('bb1')) as a,
+                                app.crear_enlace_piso(pg_temp.u('bb2')) as b;
 select (app.canjear_enlace((select a from tok), pg_temp.u('dd1'), null, null)).id;
 select (app.canjear_enlace((select b from tok), pg_temp.u('dd2'), null, null)).id;
 
@@ -99,9 +100,9 @@ grant execute on all functions in schema pg_temp to public;
 
 set local role authenticated;
 select pg_temp.como(pg_temp.u('dd2'));
-select app.declarar_personal(pg_temp.u('c14'));
+select pg_temp.entrar_al_piso(pg_temp.u('c14'));
 select pg_temp.como(pg_temp.u('dd1'));
-select app.declarar_personal(pg_temp.u('c04'));
+select pg_temp.entrar_al_piso(pg_temp.u('c04'));
 
 -- ── 1. Quien operó no puede ser tratante: se elige ─────────────────────────────────────
 do $$

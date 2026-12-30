@@ -1,5 +1,5 @@
 /**
- * La cirugía programada de quien se va a egresar (1461): leerla y traducir lo que contestan el egreso y «Deshacer». Lo que se quita
+ * La cirugía programada de quien se va a egresar (1590): leerla y traducir lo que contestan el egreso y «Deshacer». Lo que se quita
  * y lo que regresa lo decide la base, en el mismo guardado.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -108,11 +108,27 @@ export const regresadasDe = (x: unknown): CirugiaDeRegreso[] =>
 export const vistasValidas = (x: unknown): CirugiaVista[] =>
   (Array.isArray(x) ? (x as (CirugiaVista | null)[]) : []).flatMap((v) =>
     v && UUID.test(String(v.id))
-      ? [{ id: v.id, sala: texto(v.sala), fecha: texto(v.fecha), hora: texto(v.hora) }]
+      ? [
+          {
+            id: v.id,
+            sala: texto(v.sala),
+            fecha: texto(v.fecha),
+            hora: texto(v.hora),
+            // Sin él (una pantalla de antes), la base no lo compara.
+            ...(v.material === undefined
+              ? {}
+              : {
+                  material: v.material && {
+                    que: texto(v.material.que) ?? "Material",
+                    confirmado: v.material.confirmado === true,
+                  },
+                }),
+          },
+        ]
       : [],
   );
 export const vistasParaLaBase = (vistas: readonly CirugiaVista[]) =>
-  vistas.map(({ id, sala, fecha, hora }) => ({ cirugia_id: id, sala, fecha, hora }));
+  vistas.map(({ id, ...x }) => ({ cirugia_id: id, ...x }));
 
 /** Lo que llega del navegador, con su forma; si no viene, no se veía ninguna. */
 export function cirugiaDelPlanValida(x: CirugiaDelPlan | undefined): CirugiaDelPlan {

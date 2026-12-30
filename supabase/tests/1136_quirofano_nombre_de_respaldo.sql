@@ -23,6 +23,8 @@
 --    y el oficial (1408) son complementos válidos; las comunes de nombre oficial.
 -- Sin depender de la hora: se programa a una semana (día de la unidad) y lo demás es relativo a now().
 begin;
+-- Desde la 1463 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
+create function pg_temp.panel(p uuid) returns jsonb language sql security definer as $$ select app.panel_colegiada(p) $$;
 \ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -399,10 +401,10 @@ do $$
 declare v jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  v := (select x from jsonb_array_elements(app.panel_colegiada(pg_temp.u('c1')) -> 'suspendidas' -> 'app') x
+  v := (select x from jsonb_array_elements(pg_temp.panel(pg_temp.u('c1')) -> 'suspendidas' -> 'app') x
          where x ->> 'paciente' = 'Paciente Respaldo 4316211361');
   assert v ->> 'procedimiento' = pg_temp.cat9('79.32'), v::text;
-  assert app.panel_colegiada(pg_temp.u('c1'))::text not like '%ficticia 1136%';
+  assert pg_temp.panel(pg_temp.u('c1'))::text not like '%ficticia 1136%';
 end $$;
 reset role;
 do $$

@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
-import { Alerta, Boton, Icono, Modal, Notificacion } from "@/componentes/ui";
+import { Alerta, Boton, Icono, Modal, Notificacion, useZona } from "@/componentes/ui";
 import { inicioDeMes, lunesDe, sumarDias, sumarMeses } from "@/lib/dominio/quirofano/dia";
 import { proponerEspacios } from "@/lib/dominio/quirofano/mesa/acomodo";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
@@ -123,9 +123,8 @@ export interface PropsMesa {
   /** La vista Mes: los días del mes y su primer día. */
   mes?: DiaMes[] | null;
   mesInicio?: string;
-  /** Hoy en la unidad («AAAA-MM-DD») y su zona horaria. */
+  /** Hoy en la unidad («AAAA-MM-DD»). */
   hoy?: string;
-  zona?: string | null;
   /** «Subir cirugía» (médico de la colegiada: el formulario corto). */
   enlaceSubir?: string | null;
   /** Lo que va al inicio de la barra (volver, píldora del marco). */
@@ -197,7 +196,6 @@ export function Mesa(props: PropsMesa) {
           avisos={props.avisos}
           oficial={props.oficial ?? null}
           cirugias={props.cirugias}
-          zona={props.zona ?? null}
           inicio={props.dentroDeLaApp ? undefined : props.inicioBarra}
           vista={vistaDeLaDireccion(consulta, props.vista)}
           dia={props.dia}
@@ -233,7 +231,6 @@ function MesaEscritorio({
   mes = null,
   mesInicio,
   hoy: hoyDado,
-  zona = null,
   enlaceSubir = null,
   inicioBarra,
   regreso = null,
@@ -246,6 +243,7 @@ function MesaEscritorio({
   const ruta = usePathname();
   const { poner, consulta } = useDireccionPropia();
   const [, iniciar] = useTransition();
+  const zona = useZona();
   const hoy = hoyDado ?? lectura.generadoEn.slice(0, 10);
   const moderador = lectura.rol === "moderador";
   const juntaViva = moderador && enJunta(lectura.fase);

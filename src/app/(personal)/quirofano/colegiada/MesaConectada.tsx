@@ -50,7 +50,6 @@ export function MesaConectada({
       mes={carga.mes}
       mesInicio={carga.mesInicio}
       hoy={carga.hoy}
-      zona={carga.zona}
       enlaceSubir={enlaceSubir}
       inicioBarra={inicioBarra}
       regreso={regreso}

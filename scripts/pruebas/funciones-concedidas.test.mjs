@@ -39,11 +39,14 @@ const SIN_LLAMADA_EN_SRC = {
   fn_agregar_personas:
     "nadie se agrega a mano: se registra con el enlace (pedido 120); queda concedida mientras se publica " +
     "la versión nueva, para la anterior, y se retira en otra migración",
+  fn_anuncio_del_dia:
+    "la lista de turnos (1468) sustituye en la tele al anuncio que se escribía solo; queda concedida " +
+    "mientras se publica la versión nueva, para la anterior, y se retira en otra migración",
   fn_mesa_devolver_tramos:
     "«Deshacer» los servicios de una sala ya va en un solo paso (1427): la llama por dentro " +
     "fn_mesa_guardar_permitidos; sigue concedida para las pantallas abiertas desde antes",
   fn_deshacer_egreso:
-    "la app llama a fn_regresar_al_censo (1461), que además dice qué pasó con la cirugía; esta la llama por " +
+    "la app llama a fn_regresar_al_censo (1590), que además dice qué pasó con la cirugía; esta la llama por " +
     "dentro y sigue concedida para la versión de la app que aún corre mientras se publica",
   fn_retirar_por_error:
     "la app llama a fn_retirar_del_censo (1476), que además dice qué cirugía se canceló; esta la llama por " +

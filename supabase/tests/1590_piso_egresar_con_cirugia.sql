@@ -1,4 +1,4 @@
--- 1461 · Egresar a quien tiene cirugía programada, con las funciones que llama la pantalla de Piso. Dos hospitales (A: Ana, jefa, y
+-- 1590 · Egresar a quien tiene cirugía programada, con las funciones que llama la pantalla de Piso. Dos hospitales (A: Ana, jefa, y
 -- Beto, suplente; B: Carla, la vecina). Todo ficticio.
 --  1. Permisos y lectura. 2. La prueba clave: egresar, programar a otra en ese lugar y deshacer. 3. Cada motivo, y qué egreso es.
 --  4. Lo que no se guarda: sin motivo, cambió mientras tanto, por cerrar. Todo o nada. 5. En ambulancia, con el motivo guardado. 6. Repetido.
@@ -333,6 +333,55 @@ begin
   perform app.fn_regresar_al_censo(pg_temp.t('e-rep'), 'Prueba', v_egreso);
   d := app.fn_regresar_al_censo(pg_temp.t('e-rep'), 'Prueba', v_egreso);
   assert d ->> 'estancia_id' = pg_temp.t('e-rep')::text and d -> 'quirofano' is null and pg_temp.esta('rep') = 'Propia|+12|08:00|programada|en el censo', d::text;
+end $$;
+
+-- ── 6b. Con lo visto (1459) y la cirugía a la vez: cada comprobación avisa por su lado y nada cambia ──
+do $$
+declare v jsonb; c jsonb; f jsonb; q text; m text;
+begin
+  perform pg_temp.interna('par', 'propia-a', 15);
+  c := pg_temp.visto('par', 'no_necesita');
+  select jsonb_build_object('cama', jsonb_build_object('cama', e.cama, 'ajena', e.cama_ajena), 'estado', jsonb_build_object('estado', e.estado, 'motivo', e.estado_motivo),
+           'pendientes', (select coalesce(jsonb_agg(p.id), '[]') from public.pendientes p where p.estancia_id = e.id))
+    into v from public.estancias e where e.id = pg_temp.t('e-par');
+  perform pg_temp.soy('beto');
+  perform app.fn_crear_pendiente(pg_temp.t('e-par'), 'otro', 'Avisar resultado');
+  perform pg_temp.soy('ana');
+  foreach m in array array['app.fn_egresar_censo(%L, ''alta'', ''propios_medios'', null, ''no_aplican'', p_visto => %L, p_cirugia => %L)',
+                           'app.fn_egresar_cambio_servicio(%L, ''Medicina Interna'', p_pendientes => ''no_aplican'', p_visto => %L, p_cirugia => %L)'] loop
+    q := 'select ' || m;
+    -- Beto agregó un pendiente que Ana no vio.
+    f := pg_temp.falla(format(q, pg_temp.t('e-par'), v, c));
+    assert f ->> 'codigo' = 'PT409' and f ->> 'pista' = 'dato_cambio', f::text;
+    -- Con el pendiente ya visto, pero otra hora de la cirugía.
+    f := pg_temp.falla(format(q, pg_temp.t('e-par'), v - 'pendientes', jsonb_set(c, '{vistas,0,hora}', '"07:15"')));
+    assert f ->> 'pista' = 'cirugia_cambio', f::text;
+    assert pg_temp.esta('par') = 'Propia|+15|08:00|programada|en el censo', pg_temp.esta('par');
+  end loop;
+  perform app.fn_egresar_censo(pg_temp.t('e-par'), 'alta', 'propios_medios', null, 'no_aplican', p_visto => v - 'pendientes', p_cirugia => c);
+  assert pg_temp.esta('par') = 'libre|suspendida|egresado', pg_temp.esta('par');
+end $$;
+
+-- ── 6c. Cambia solo su material: no se guarda con el que se veía; sin decirlo (una pantalla de antes), como antes ──
+do $$
+declare c jsonb; f jsonb;
+begin
+  perform pg_temp.interna('mat', 'propia-a', 16);
+  perform pg_temp.pide_material('mat', false);
+  c := pg_temp.visto('mat', 'no_necesita');
+  c := jsonb_set(c, '{vistas,0,material}', app.cirugias_para_egreso(pg_temp.t('e-mat')) #> '{cirugias,0,material}');
+  assert c #>> '{vistas,0,material,confirmado}' = 'false', c::text;
+  perform pg_temp.soy('beto');
+  update public.solicitudes_material set estado = 'confirmado', confirmada_en = now(), confirmada_por = pg_temp.k('p-beto'), confirmada_via = 'jefe'
+   where cirugia_id = pg_temp.t('c-mat');
+  perform pg_temp.soy('ana');
+  f := pg_temp.falla(format('select pg_temp.egresa(''mat'', ''alta'', p_cirugia => %L)', c));
+  assert f ->> 'codigo' = 'P0001' and f ->> 'pista' = 'cirugia_cambio', f::text;
+  f := pg_temp.falla(format('select pg_temp.egresa(''mat'', ''alta'', p_cirugia => %L)', jsonb_set(c, '{vistas,0,material}', 'null')));
+  assert f ->> 'pista' = 'cirugia_cambio', f::text;
+  assert pg_temp.esta('mat') = 'Propia|+16|08:00|programada|en el censo', pg_temp.esta('mat');
+  perform pg_temp.egresa('mat', 'alta', p_cirugia => jsonb_set(c, '{vistas,0,material,confirmado}', 'true'));
+  assert pg_temp.esta('mat') = 'libre|suspendida|egresado', pg_temp.esta('mat');
 end $$;
 
 -- ── 7. Otro servicio, el protocolo abierto y la que ya estaba suspendida ─────────────────────────

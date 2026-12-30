@@ -32,7 +32,6 @@ export async function ActasYEnlace({
       enlace={enlace?.ok ? enlace.enlace : null}
       // P4: el acta solo la imprimen (y la ven listada) los moderadores; la base lo vuelve a decir.
       actas={actas?.moderador ? actas : null}
-      zona={estado.zona}
     />
   );
 }

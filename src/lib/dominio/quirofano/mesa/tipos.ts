@@ -409,7 +409,7 @@ export interface ConfiguracionMesa {
   hospital: HorarioConfigurado[];
   salas: { salaId: string; nombre: string; propio: boolean; horarios: HorarioConfigurado[] }[];
   /** La zona del hospital (1425). */
-  zona?: string;
+  zona: string;
 }
 
 export type CodigoMesa =

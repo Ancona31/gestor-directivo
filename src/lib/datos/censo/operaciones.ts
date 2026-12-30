@@ -1434,7 +1434,7 @@ export interface DatosEgreso {
   egresoEn?: string;
   /** Se va sin operarse (0421): cierra el protocolo con ese motivo en el mismo guardado (1376). */
   sinCirugia?: MotivoSinCirugia;
-  /** Su cirugía programada (1461): por qué se va y lo que se veía de ella. La base no guarda si cambió. */
+  /** Su cirugía programada (1590): por qué se va y lo que se veía de ella. La base no guarda si cambió. */
   cirugia?: CirugiaDelPlan;
   /** La misma al repetir el envío: si otra persona ya lo regresó, no lo vuelve a sacar (1376). */
   clave?: string;
@@ -1587,7 +1587,7 @@ export async function marcarPreparacion(
 /**
  * Deshace ese egreso (`egreso`: cuándo se registró; 1376), cualquiera hasta el siguiente corte de las 07:00; después solo
  * el jefe y con motivo. El que registró otra persona, solo con `deOtraPersona` (se enseñó quién y cuándo, y se confirmó).
- * Si ya se deshizo o hay otro, no cambia nada y lo dice. En el mismo guardado regresa su cirugía, si su lugar sigue libre (1461).
+ * Si ya se deshizo o hay otro, no cambia nada y lo dice. En el mismo guardado regresa su cirugía, si su lugar sigue libre (1590).
  */
 export async function deshacerEgreso(
   cliente: ClienteSupabase,
@@ -2048,11 +2048,21 @@ export interface CargaPorMedico {
     en_evolucion: number;
     temporales: number;
   }[];
+  /** De baja, o suplentes de fuera sin fechas hoy (1464): llevan pacientes, pero no se ofrecen. */
+  ya_no_estan: {
+    id: string;
+    nombre: string;
+    pacientes: number;
+    graves: number;
+    en_evolucion: number;
+    temporales: number;
+  }[];
 }
 
 /** Solo el jefe: pacientes que lleva cada médico de base hoy (para decidir reasignaciones). */
 export async function leerCargaPorMedico(cliente: ClienteSupabase): Promise<CargaPorMedico> {
-  return (await llamar(cliente, "carga_por_medico", {})) as unknown as CargaPorMedico;
+  const r = (await llamar(cliente, "carga_por_medico", {})) as unknown as CargaPorMedico;
+  return { ...r, ya_no_estan: r.ya_no_estan ?? [] };
 }
 
 // ── Otro servicio (0151) ───────────────────────────────────────────────────────

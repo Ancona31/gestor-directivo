@@ -5,6 +5,7 @@ import {
   motivoCorregido,
   motivoQueSeManda,
   motivoTrasAviso,
+  motivoYaVisto,
   motivoDelRenglon,
   motivoPorActualizar,
   motivoPorCorregir,
@@ -174,5 +175,20 @@ describe("lo que se manda al corregir el motivo", () => {
     const regresa = escribirMotivo(visto, "Manejo médico", antes);
     expect(motivoQueSeManda(regresa, antes)?.visto).toBe("lo de otra");
     expect(motivoTrasAviso(null, aviso("x"))).toBeNull();
+  });
+
+  it("el aviso de que cambió su estado ya se vio: su motivo pasa a ser lo visto; en manejo conjunto no lo dice", () => {
+    const m = escribirMotivo(null, "lo mío", antes);
+    const visto = motivoYaVisto(m, hay("lo de otra"), "lo de otra");
+    expect(motivoQueSeManda(visto, hay("lo de otra"))).toEqual({
+      texto: "lo mío",
+      visto: "lo de otra",
+    });
+    expect(motivoYaVisto(m, null, null)?.visto).toEqual({ motivo: null });
+    // La pantalla aún no trae lo mismo que el aviso, o el renglón es el del manejo conjunto.
+    expect(motivoYaVisto(m, antes, "lo de otra")).toBe(m);
+    // Nada nuevo, o nadie tocó el renglón.
+    expect(motivoYaVisto(m, antes, "Manejo médico")).toBe(m);
+    expect(motivoYaVisto(null, antes, "Manejo médico")).toBeNull();
   });
 });

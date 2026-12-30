@@ -294,7 +294,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   // «Dar de alta» (0530): solo al corriente; abre «¿Para cuándo?».
   const [paraCuando, setParaCuando] = useState(false);
   const darDeAltaALaVista = useDarDeAltaALaVista(p);
-  // Con cirugía programada, su egreso se abre aquí mismo (1461).
+  // Con cirugía programada, su egreso se abre aquí mismo (1590).
   const alEgreso = useEgresoEnLaFicha(p.estancia_id, tieneCirugiaPorDelante(p), p);
   // Prioritarios del jefe (0380): «Agregar pendiente prioritario» y «Marcar como prioritario».
   const [hojaPrioritario, setHojaPrioritario] = useState<ObjetivoPrioritario | null>(null);

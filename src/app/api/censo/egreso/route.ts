@@ -4,7 +4,7 @@ import { leerEgresoSobreLaFicha, pedidoDeEgreso } from "@/lib/datos/censo/egreso
 import { peticionInvalida, quienLee, responder } from "../respuestas";
 
 /**
- * Lo que necesita el egreso para abrirse sobre la ficha (1461), con los mismos parámetros que su página.
+ * Lo que necesita el egreso para abrirse sobre la ficha (1590), con los mismos parámetros que su página.
  *   GET ?estancia=id[&tipo=…][&servicio=…][&se_fue=1]
  *   → { ok, valor }; `valor` es null si ya no está en el censo o si algo no lo deja salir: su página lo dice.
  */

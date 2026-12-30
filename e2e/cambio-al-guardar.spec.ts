@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { avisoVisto } from "./apoyo/avisos";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { camasDelCatalogo, pacienteEn, type OpcionesPaciente } from "./apoyo/salidas";
@@ -355,6 +356,7 @@ for (const c of CASOS)
     await c.sigue(page);
     expect(c.quedo(d)).not.toBe(c.queda);
     // Ya visto, el siguiente toque sí guarda.
+    await avisoVisto(page);
     await c.guardar(page);
     await expect.poll(() => c.quedo(d), T).toBe(c.queda);
   });

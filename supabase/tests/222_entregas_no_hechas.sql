@@ -78,7 +78,7 @@ select p.id, p.unidad_id, p.servicio_id, 'R2' from public.personal p
 insert into public.guardia_asignaciones (unidad_id, servicio_id, residente_id, guardia_id, desde)
 select p.unidad_id, p.servicio_id, p.id, pg_temp.g(p.servicio_id, right(p.nombre_completo, 1)), pg_temp.h() - 40
   from public.personal p where p.id::text like '00000000-0000-0000-0000-0000000222e%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000222b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000222b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000222d1', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 

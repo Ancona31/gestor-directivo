@@ -198,7 +198,8 @@ test("de pedir a volver a cerrar: proveedor, cambio de día, longitudes, anular"
   // 4. Llega su día y termina: se cierra con longitudes; falta una y no detiene.
   psql(`update public.programaciones_quirofano
            set inicio = now() - interval '3 hours', fin = now() - interval '1 hour',
-               fecha = app.hoy_de_la_unidad('${e.unidadId}')
+               fecha = app.hoy_de_la_unidad('${e.unidadId}'),
+               sala_id = '${e.sala2}'
          where id = '${e.prog.ana}'`);
   await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.medicos[0])}`);
@@ -296,7 +297,8 @@ for (const [caso, abierta, dos] of [
     await pedir([[placa, tornillo]], null);
     psql(`update public.programaciones_quirofano
              set inicio = now() - interval '3 hours', fin = now() - interval '1 hour',
-                 fecha = app.hoy_de_la_unidad('${e.unidadId}')
+                 fecha = app.hoy_de_la_unidad('${e.unidadId}'),
+                 sala_id = '${e.sala2}'
            where id = '${e.prog.ana}'`);
     await entrarJefe(page, e.j);
     const abrir = async () => {

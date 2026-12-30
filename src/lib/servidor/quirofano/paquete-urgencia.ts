@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
 import { unidadImpresa } from "@/lib/dominio/identidad";
 import { urgenciaDeLaBase } from "@/lib/dominio/quirofano/urgencias";
 import {
@@ -53,6 +54,7 @@ export async function generarPaqueteUrgencia(
   const crudo = (data ?? {}) as Record<string, unknown>;
   const u = urgenciaDeLaBase(crudo);
   if (!u) throw new ErrorPaquete(404, "Esa urgencia no existe.");
+  const zona = typeof crudo.zona === "string" ? crudo.zona : await leerZonaDeLaUnidad(cliente);
   const token = typeof crudo.token === "string" ? crudo.token : null;
   const identidad = await leerIdentidad(cliente).catch(() => null);
   const logos = identidad
@@ -73,7 +75,7 @@ export async function generarPaqueteUrgencia(
     folio: u.folio,
     urlCierre: token ? `${origen}/q/${token}` : null,
     entradaEn: new Date(u.entradaEn),
-    zona: typeof crudo.zona === "string" ? crudo.zona : null,
+    zona,
     guardiaTexto: u.guardiaTexto,
     motivo: u.motivoTexto,
     paciente: {

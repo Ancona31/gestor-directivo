@@ -1,4 +1,4 @@
--- El egreso y el «Deshacer» de verdad de Piso (1461), copiados tal cual con otro nombre: el «alta» lleva motivo aunque no se pase, y lo
+-- El egreso y el «Deshacer» de verdad de Piso (1590), copiados tal cual con otro nombre: el «alta» lleva motivo aunque no se pase, y lo
 -- que contesta Quirófano al regresar queda en «prueba.regreso». No toca las de Piso.
 do $x$
 declare
