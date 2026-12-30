@@ -206,3 +206,6 @@ export async function esperarHidratacion(elemento: Locator) {
     )
     .toBe(true);
 }
+
+/** Lo que trae el toque propio (el siguiente paciente, «Hecho» donde estaba «Voy yo») recibe toques a los 0.8 s de verse. */
+export const recibeToques = (page: Page) => page.waitForTimeout(900);

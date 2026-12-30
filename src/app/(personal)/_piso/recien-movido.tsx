@@ -13,6 +13,8 @@ import {
 import { useAsignados } from "./Asignados";
 import { usePiso } from "./contexto";
 import { useLoEsperado } from "./esperados";
+import { RECIEN_PROPIO_MS } from "@/lib/dominio/pendientera/toque-propio";
+import { useEspera } from "./espera-propia";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 
 /** El toque que ya venía en camino cuando otra persona movió la lista no puede caer en otro renglón. */
@@ -419,18 +421,23 @@ export function BajoElDedo({
   );
 }
 
-/** Lo que cambió en su mismo lugar (de quién es): `true` mientras el toque que ya venía pueda caer en eso. */
-export function useRecorrida(ids: string, { ajeno, propio, ocupado }: Cambios): () => boolean {
+/**
+ * Lo que cambió en su mismo lugar (de quién es): `ajeno()` y `propio()` son `true` mientras el toque que ya venía
+ * pueda caer en eso. Lo propio es el segundo de un doble toque (`pendientera/toque-propio.ts`).
+ */
+export function useRecorrida(ids: string, { ajeno, propio, ocupado }: Cambios) {
   const antes = useRef({ ids, ajeno, propio, ocupado });
-  const desde = useRef(Number.NEGATIVE_INFINITY);
+  const deOtro = useEspera(DE_PASO_MS);
+  const mio = useEspera(RECIEN_PROPIO_MS);
   const suyo = useRef(Number.NEGATIVE_INFINITY);
   useLayoutEffect(() => {
     const a = antes.current;
     antes.current = { ids, ajeno, propio, ocupado };
     const ahora = performance.now();
     if (a.propio !== propio || a.ocupado || ocupado) suyo.current = ahora;
-    if (a.ids === ids || (a.ajeno === ajeno && ahora - suyo.current < SE_ACOMODA_MS)) return;
-    desde.current = ahora;
-  }, [ids, ajeno, propio, ocupado]);
-  return useCallback(() => performance.now() - desde.current < DE_PASO_MS, []);
+    if (a.ids === ids) return;
+    if (a.ajeno === ajeno && ahora - suyo.current < SE_ACOMODA_MS) mio.empezar();
+    else deOtro.empezar();
+  }, [ids, ajeno, propio, ocupado, deOtro, mio]);
+  return { ajeno: deOtro.corre, propio: mio.corre };
 }

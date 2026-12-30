@@ -9,7 +9,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { esperarHidratacion, recibeToques } from "./apoyo/reposo";
 import {
   clienteAnonimo,
   crearEnlacePersona,
@@ -411,6 +411,7 @@ test.describe("capturas m3", () => {
         await empezar.click();
         const noAhora = pr.locator("[data-no-ahora]:visible").first();
         await expect(noAhora).toBeVisible({ timeout: 20_000 });
+        await recibeToques(pr);
         await noAhora.click();
         const hoja = pr.locator("[data-hoja-no-ahora]");
         await hoja.getByRole("radio", { name: "Otro", exact: true }).click();
@@ -433,6 +434,8 @@ test.describe("capturas m3", () => {
         await enterado.click();
         const franja = pr.locator("[data-franja-prioritarios]");
         await franja.getByRole("button", { name: "Voy yo" }).click();
+        await expect(franja.getByRole("button", { name: "Hecho" })).toBeEnabled();
+        await recibeToques(pr);
         await franja.getByRole("button", { name: "No se pudo" }).click();
         const noSePudo = pr.getByRole("dialog", { name: "No se pudo" });
         await noSePudo.getByRole("radio", { name: "Falta material o insumo" }).click();

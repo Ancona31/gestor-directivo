@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { esperarHidratacion, recibeToques } from "./apoyo/reposo";
 import {
   clienteAnonimo,
   crearEnlacePersona,
@@ -205,6 +205,7 @@ test("el jefe marca desde la ficha → aviso a todos con «Enterado» → «Voy 
   await expect(lineaTres).toContainText("Lo tiene R1");
   await expect(rellenos(tres)).toHaveCount(1);
 
+  await recibeToques(dos);
   await hecho.click();
   // «Otro» se cierra con un toque (p9): sin «¿Quedó hecho?».
   await expect(dos.getByRole("dialog", { name: "¿Quedó hecho?" })).toHaveCount(0);
@@ -303,6 +304,8 @@ test("«No se pudo» con motivo le llega al jefe; sigue fijo hasta que él decid
   const voy = franja.getByRole("button", { name: "Voy yo" });
   await esperarHidratacion(voy);
   await voy.click();
+  await expect(franja.getByRole("button", { name: "Hecho" })).toBeEnabled();
+  await recibeToques(res);
   await franja.getByRole("button", { name: "No se pudo" }).click();
   const hoja = res.getByRole("dialog", { name: "No se pudo" });
   await hoja.getByRole("radio", { name: "Falta material o insumo" }).click();
