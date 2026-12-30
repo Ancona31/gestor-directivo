@@ -11,6 +11,7 @@ import {
   uuid,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
+import { perderLaSiguienteRespuesta } from "./apoyo/red";
 import {
   ampliarDispositivos,
   dispositivoDe,
@@ -70,17 +71,11 @@ test("una respuesta perdida y otro toque: un solo pedido, y el bloque al día", 
   await abrirFicha(page, e, "ana");
   await page.getByRole("button", { name: "Elegir material" }).click();
   await ponerDhs(page);
-  // La base guarda, pero la respuesta no llega.
-  let perdidas = 0;
-  await page.route("**/quirofano**", async (ruta) => {
-    if (ruta.request().method() !== "POST" || perdidas) return ruta.fallback();
-    perdidas++;
-    await ruta.fetch();
-    await ruta.abort("connectionreset");
-  });
+  // La base guarda, pero la respuesta no llega. Solo guardar manda las opciones: una lectura de fondo no se corta en su lugar.
+  const { ocurrio } = await perderLaSiguienteRespuesta(page, '"opciones"');
   await guardar(page);
   await expect(panelDeMaterial(page).getByRole("alert")).toContainText("No hubo conexión");
-  expect(perdidas).toBe(1);
+  await ocurrio;
   expect(pedido(e.cx.ana)).toBe("1|DHS|");
   await guardar(page);
   await expect(guardado(page)).toContainText("000001");
