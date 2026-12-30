@@ -802,3 +802,6 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **127 f, donadores en Quirófano** (`qx-donadores-de-piso` `1adb1168a`, pasará a 1513): SQL y de dos personas en verde; falta terminar navegador. Caen `donadores-cuantos` (tres) y `direccion-sin-recargar:164` en teléfono: repetirlas solas y comparar con `develop` antes de culpar al cambio.
 - **Copias en este equipo:** `r143`, `r143u`, `r127f` (bases `r143sql`, `r143usql`, `r143c`, `r127fsql`; montaje `r127m`): borrarlas al terminar.
 - **Trampas:** las pruebas de programar no deben caer en Año Nuevo (pide confirmar festivo). La 1493 exige matrícula al agregar a un médico de base.
+- **30-dic, 08:30 UTC · 143 y 127 f: «pasan»**, MCP sí, contestados (143 en `5c90c2c56`; 127 f en `434b79ebc`, número 1515). Copias y bases borradas. `donadores-cuantos:113` cae también en `develop`; es de Piso y ya lo sabe.
+- **Vale (130):** punta `c76daf493`, número 1514; 53 pruebas de navegador en verde. Piso tiene la petición de revisión. **Sigue:** corregir lo que diga y, si pasa antes de que cierre `bloque-lista`, dar la punta a Administrativo; si no, PR propio después. Sin comprobar aquí: `tipos:bd:verificar` (necesita Docker; lo corre GitHub).
+- **Pendiente:** comprobar que la 1485 quedó instalada en el ambiente de pruebas, sin escribir allá.
