@@ -68,7 +68,7 @@ for (const ancho of [390, 1280]) {
       await foto(page, "salida-razon", razon(page));
       await opcion(page, "Continuar").click();
       await expect(pregunta(page)).toHaveText("Revisa y confirma");
-      await expect(actual(page)).toContainText("Vigilar el colgajo");
+      await expect(actual(page).first()).toContainText("Vigilar el colgajo");
       await foto(page, "salida-resumen", actual(page).getByText("Vigilar el colgajo"));
       await opcion(page, "Guardar · En evolución").click();
       await expect
