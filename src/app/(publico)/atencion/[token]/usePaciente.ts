@@ -57,7 +57,11 @@ export function usePaciente(token: string) {
         sesion.current = queda.sesion;
         guardar(token, queda.sesion);
         setLo(queda.lo);
-        if (!queda.error && p.que === "entrar") setCurp(p.datos.curp);
+        if (!queda.error && p.que === "entrar") {
+          setCurp(p.datos.curp);
+          // Pudo entrar otra persona: su teléfono no es este. Al corregir, se queda.
+          setContacto(null);
+        }
         if (!queda.error && p.que === "contacto") setContacto(p);
         return { lo: queda.lo, error: queda.error ?? null };
       } catch {
@@ -71,6 +75,7 @@ export function usePaciente(token: string) {
   const corregir = useCallback<Corregir>(
     async (datos) => {
       const r = await pedir({ que: "entrar", datos });
+      setContacto(contacto);
       const falta = r.lo?.estado === "abierta" && r.lo.inicio && !r.lo.inicio.telefono;
       return !r.error && falta && contacto ? pedir(contacto) : r;
     },

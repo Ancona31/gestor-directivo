@@ -206,7 +206,8 @@ export async function atenderAlPaciente(
     });
     const entro = (r.data as { persona?: string } | null)?.persona;
     if (entro) {
-      queja = null;
+      // La misma persona sigue con la que acaba de mandar.
+      if (entro !== persona) queja = null;
       persona = entro;
       afiliacion = p.datos.afiliacion.trim().slice(0, 30);
     }

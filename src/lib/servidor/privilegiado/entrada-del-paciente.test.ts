@@ -294,10 +294,15 @@ describe("la entrada del paciente (1439)", () => {
     expect(c).toMatchObject({ p_persona: PERSONA, p_queja: OTRO });
     expect(c.p_hash).toMatch(/^\\x[0-9a-f]{64}$/);
 
-    // Sigue en esa pestaña, hasta que entre con otros datos o con el QR de otro día.
+    // Sigue en esa pestaña, hasta que entre otra persona o con el QR de otro día.
     const abrir = { que: "abrir", token, sesion } as const;
     expect(suya(await pedir({ ...abrir, sello: null }))).toBeTruthy();
     expect(suya(await pedir({ ...abrir, sello }))).toBeTruthy();
+    expect(suya(await pedir({ que: "entrar", token, sesion, datos }))).toBeTruthy();
+    const siempre = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (nombre: string) =>
+      nombre === "atencion_entrar" ? { data: { persona: OTRO }, error: null } : siempre(nombre),
+    );
     expect(suya(await pedir({ que: "entrar", token, sesion, datos }))).toBeNull();
     base = { ...base, hoy: "2026-12-29" };
     const manana = await delQr(CANAL, "2026-12-29");

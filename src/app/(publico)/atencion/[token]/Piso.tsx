@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Boton } from "@/componentes/ui";
 import { diaCompleto } from "@/lib/dominio/atencion";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
@@ -16,7 +16,7 @@ import {
   Tarjeta,
   Titulo,
 } from "./piezas";
-import { useAlDia } from "./Revisar";
+import { SinRed, useAlDia } from "./Revisar";
 import type { Pedir } from "./usePaciente";
 
 /** Cómo va su paciente en piso. Con fecha, abrirla cuenta como que ya la vio. */
@@ -40,18 +40,15 @@ export function Piso({
   sacando: boolean;
   aviso: ReactNode;
 }) {
-  const listo = useAlDia(pedir);
   const fecha = piso?.va?.fecha ?? null;
-  useEffect(() => {
-    if (fecha) void pedir({ que: "fecha" });
-  }, [fecha, pedir]);
+  const { queda, leer } = useAlDia(pedir, fecha);
 
   const atras = <Atras alVolver={alVolver} />;
-  if (!piso)
+  if (!piso || queda === "sinRed")
     return (
       <>
         {atras}
-        {listo ? revisar : null}
+        {queda === "sinRed" ? <SinRed alReintentar={leer} /> : queda === "listo" ? revisar : null}
       </>
     );
   const { va } = piso;

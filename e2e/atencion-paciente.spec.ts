@@ -604,6 +604,14 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await mal.getByLabel("Número de afiliación").fill("0000 00 0014");
   await mal.getByRole("button", { name: "Buscar otra vez" }).click();
   await expect(mal.getByRole("heading", { name: /^Así va María/ })).toBeVisible();
+  // Sin internet no dice que sus datos están mal ni enseña lo de antes: vuelve a intentar.
+  await mal.getByRole("button", { name: "Atrás" }).click();
+  await mal.route("**/api/atencion/paciente", (r) => r.abort());
+  await mal.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
+  await expect(mal.getByRole("heading", { name: "No se pudo abrir" })).toBeVisible();
+  await mal.unroute("**/api/atencion/paciente");
+  await mal.getByRole("button", { name: "Volver a intentar" }).click();
+  await expect(mal.getByRole("heading", { name: /^Así va María/ })).toBeVisible();
   await mal.close();
 
   const casa = await calle.newPage();

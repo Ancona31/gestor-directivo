@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
 import { diaCompleto } from "@/lib/dominio/atencion";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import { Atras, Cuidado, Final, Informes, LoSuyo, Tarjeta, Titulo, useEnvio } from "./piezas";
-import { useAlDia } from "./Revisar";
+import { SinRed, useAlDia } from "./Revisar";
 import type { Pedir } from "./usePaciente";
 
 const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
@@ -31,19 +31,16 @@ export function Fecha({
   alCambiarTelefono: () => void;
 }) {
   const { enviando, enviar, aviso } = useEnvio(pedir);
-  const listo = useAlDia(pedir);
   const fecha = cirugia?.fecha ?? null;
   const puesta = cirugia?.estado === "con_fecha";
-  useEffect(() => {
-    if (puesta) void pedir({ que: "fecha" });
-  }, [fecha, puesta, pedir]);
+  const { queda, leer } = useAlDia(pedir, puesta ? fecha : null);
 
   const atras = <Atras alVolver={alVolver} />;
-  if (!cirugia)
+  if (!cirugia || queda === "sinRed")
     return (
       <>
         {atras}
-        {listo ? revisar : null}
+        {queda === "sinRed" ? <SinRed alReintentar={leer} /> : queda === "listo" ? revisar : null}
       </>
     );
 

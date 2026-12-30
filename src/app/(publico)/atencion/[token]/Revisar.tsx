@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Boton, Campo } from "@/componentes/ui";
 import {
   errorDeDatos,
@@ -9,17 +9,45 @@ import {
   type DatosDelPaciente,
   type InicioDelPaciente,
 } from "@/lib/dominio/atencion-paciente";
-import { Ayuda, enfocar, Final, Titulo, useEnvio } from "./piezas";
+import { Ayuda, enfocar, Final, Solo, Titulo, useEnvio } from "./piezas";
 import type { Corregir, Pedir } from "./usePaciente";
 
-/** Al abrir la pantalla pregunta una vez cómo va: pudo cambiar desde que entró. No se actualiza sola. False, no contesta aún. */
-export function useAlDia(pedir: Pedir): boolean {
-  const [listo, setListo] = useState(false);
-  useEffect(() => {
-    void pedir({ que: "abrir", sello: null }).then(() => setListo(true));
-  }, [pedir]);
-  return listo;
+/**
+ * Al abrir la pantalla pregunta una vez cómo va: pudo cambiar desde que entró. No se actualiza sola. Con `fecha`, además
+ * cuenta como que ya la vio.
+ */
+export function useAlDia(pedir: Pedir, fecha: string | null) {
+  const [queda, setQueda] = useState<"espera" | "listo" | "sinRed">("espera");
+  const leer = useCallback(
+    () =>
+      pedir(fecha ? { que: "fecha" } : { que: "abrir", sello: null }).then(({ lo }) =>
+        setQueda(lo ? "listo" : "sinRed"),
+      ),
+    [pedir, fecha],
+  );
+  useEffect(() => void leer(), [leer]);
+  return { queda, leer };
 }
+
+/** No se pudo preguntar: no se enseña lo de antes como si fuera de ahora. */
+export const SinRed = ({ alReintentar }: { alReintentar: () => Promise<void> }) => {
+  const [cargando, setCargando] = useState(false);
+  return (
+    <Solo titulo="No se pudo abrir" texto="Revise su internet.">
+      <Boton
+        tamano="grande"
+        ancho="completo"
+        cargando={cargando}
+        onClick={() => {
+          setCargando(true);
+          void alReintentar().finally(() => setCargando(false));
+        }}
+      >
+        Volver a intentar
+      </Boton>
+    </Solo>
+  );
+};
 
 /** Nada que mostrar con esos datos: los que escribió, para revisarlos y corregirlos ahí mismo. */
 export function Revisar({
