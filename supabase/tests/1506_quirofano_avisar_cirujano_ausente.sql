@@ -103,6 +103,13 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
   assert app.quirofano_aviso_cirujano(pg_temp.k('sa'), pg_temp.k('p-vacaa'), pg_temp.dia('ua') + 1) #>> '{0,texto}' like 'Vaca a no está ese día.%',
     'sin sesión de jefa, sin motivo';
+  -- Un suplente que tampoco está ese día no cuenta; el día que sí está, sí.
+  set local session_replication_role = replica;
+  insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
+  values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('p-cubrea'), 'permiso', pg_temp.dia('ua') + 2, pg_temp.dia('ua') + 2);
+  set local session_replication_role = origin;
+  assert app.quirofano_aviso_cirujano(pg_temp.k('sa'), pg_temp.k('p-vacaa'), pg_temp.dia('ua') + 2) #>> '{0,texto}' like '%y no tiene suplente%';
+  assert app.quirofano_aviso_cirujano(pg_temp.k('sa'), pg_temp.k('p-vacaa'), pg_temp.dia('ua') + 1) #>> '{0,texto}' like '%Su suplente es Cubre a.';
   assert not has_function_privilege('authenticated', 'app.programacion_aviso_ausente(public.programaciones_quirofano)', 'execute'), 'es pieza interna';
 end $$;
 rollback;
