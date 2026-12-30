@@ -40,7 +40,7 @@ Lista de pendientes por cama en el resumen y completar ahí mismo, para resident
 Va contra un Supabase propio, no el compartido de 54322. No basta una base suelta (`BD_LOCAL`): la app necesita también el acceso y la API. Para tener uno: copiar `supabase/` a otra carpeta, cambiar en su `config.toml` el `project_id` y los puertos (aquí, API 64331, base 64332 y sombra 64330), `supabase start` ahí y aplicar `supabase/local/rol_pruebas_e2e.sql`. `develop` y esta rama se compilan cada una en su árbol con esa dirección y esa clave, y se corren alternadas, sin nada más en la máquina:
 
 ```bash
-# En el árbol de develop se copia antes este mismo archivo de medición.
+# Al árbol de develop se le copian antes, de esta rama: e2e/medicion-entrada.spec.ts y, de e2e/apoyo, otro-paciente.ts y supabase.ts.
 export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:64331 SUPABASE_BD_PUERTO=64332
 export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=… SUPABASE_SECRET_KEY=… SUPABASE_JWT_SECRET=…   # de `supabase status -o env`
 export ACCESO_PIMIENTA="$(head -c 32 /dev/urandom | base64)" E2E_PUERTO=3940
