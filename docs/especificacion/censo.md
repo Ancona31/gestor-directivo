@@ -188,10 +188,21 @@ Igual para el residente, el jefe y el médico de base.
 
 1. **Asignar es del jefe y del médico de base**, como antes. Al residente no se le enseña «Asignar».
 2. **En la ficha, en Resumen de piso y en el pase tampoco les sale primero «Asignar»:** tocar un pendiente hace lo que sigue (completar, imprimir, capturar) y asignar es su botón aparte.
-3. **Recabar algo sin números y que no es una imagen** (la firma, los donadores, una interconsulta): el círculo lo completa directo, con «Deshacer», sin abrir hoja; la nota queda al abrir la tarjeta. Si pide foto o números sigue como estaba: también los paquetes de «Transfundir», la valoración y el laboratorio especial, que pide su resultado. **Las imágenes abren su hoja de fotos** (Ángel, el mismo 26-dic: «aquí debe de darse una opción de tomar foto o selección de foto de galería para que la imagen quede guardada»; ver «Recabar una imagen»).
+3. **Recabar algo sin números y que no es una imagen** (la firma, una interconsulta): el círculo lo completa directo, con «Deshacer» y «Agregar comentario», sin abrir hoja; la nota queda también al abrir la tarjeta. Los donadores preguntan cuántos llegaron (ver «Donadores»). Si pide foto o números sigue como estaba: también los paquetes de «Transfundir», la valoración y el laboratorio especial, que pide su resultado. **Las imágenes abren su hoja de fotos** (Ángel, el mismo 26-dic: «aquí debe de darse una opción de tomar foto o selección de foto de galería para que la imagen quede guardada»; ver «Recabar una imagen»).
 4. **Quien tomó una foto la deshace en 10 minutos**, solo la suya y si el pendiente no quedó hecho con ella. Se anula, no se borra, y queda quién y cuándo. Lo limita la base (app.fn_deshacer_foto).
 
 Alergias, crónicas y anticoagulante se contestan en su renglón (§1).
+
+### Donadores: cuántos llegaron (Ángel, 29-dic; 1596)
+
+- **Completar «Donadores» siempre pregunta «¿Cuántos paquetes llegaron?»**, desde cualquier lugar: el círculo, la ficha, el pase, el modo pendientes. Tres toques: círculo, número y Guardar. El comentario es opcional y empieza vacío. Hasta 20 paquetes.
+- **Con 0 no se completa:** se guarda la cuenta con su comentario y el pendiente sigue abierto. «Deshacer» la quita en 10 minutos, solo la propia.
+- **Con 1 o más se completa, aunque falten.** «Deshacer» lo reabre como a cualquier otro; lo que llegó en él deja de contar.
+- **La ficha lo dice bajo el estado:** «Donadores: 0 de 2», «1 de 2», «2 de 2». Si después se piden los que faltaban y llegan, se suman: «2 de 2». Con 0 se ve también el comentario. Mientras nadie conteste, no sale nada. Si no se dijo cuántos se pidieron, dice solo cuántos llegaron.
+- **En Completados el nombre lleva la cuenta** («Donadores · 1 de 2») y debajo sus comentarios. Los que se completaron antes de esta regla dicen «confirmados, sin número».
+- **Dos personas a la vez:** cada quien guarda diciendo qué veía. Si otra persona contestó antes, no se pisa: se le dice quién, cuántos y cuándo.
+- La cuenta vive en `public.pendiente_donadores` y se lee con `leerDonadores` (`src/lib/datos/censo/donadores.ts`), por paciente; Quirófano usa la misma con sus pacientes.
+- **Los demás se completan de un toque** y su aviso ofrece «Agregar comentario»: se abre vacío, guarda con quién y cuándo, y deja agregar una foto. El cierre no se reescribe.
 
 ### Recabar una imagen (Ángel, 26-dic)
 

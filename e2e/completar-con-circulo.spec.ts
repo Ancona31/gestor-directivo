@@ -746,11 +746,10 @@ test("si otra persona ya anuló los números, «Deshacer» no dice «Se deshizo�
   await page.context().close();
 });
 
-test("recabar la firma o los donadores: el círculo lo completa directo; su nota queda en la tarjeta", async ({
+test("recabar la firma: el círculo la completa directo, con «Agregar comentario» en el aviso", async ({
   browser,
 }) => {
   const p = await piso({
-    donadores: { tipo: "donadores", pedido: true },
     firma: { tipo: "consentimiento", pedido: true },
   });
   const page = await comoPersona(browser, p, p.j.residente);
@@ -769,9 +768,16 @@ test("recabar la firma o los donadores: el círculo lo completa directo; su nota
   await expect(page.locator("[data-hoja-cierre]")).toBeVisible();
   await page.keyboard.press("Escape");
   expect(cadena(p.ids.firma)).toBe("resuelto,abierto");
-  await circulo(page.locator(`[data-vigente="${p.ids.donadores}"]`)).click();
-  await expect.poll(() => cadena(p.ids.donadores)).toBe("resuelto");
-  await expect(page.locator("[data-ranuras], [data-hoja-una-foto]")).toHaveCount(0);
+  // Completada otra vez, el aviso deja comentar: empieza vacío y se agrega a lo ya hecho.
+  await circulo(page.locator("[data-pedido-hoy]").filter({ hasText: "Recabar firma" })).click();
+  await expect.poll(() => cadena(p.ids.firma)).toBe("resuelto,resuelto");
+  await page.getByRole("button", { name: /^Agregar comentario: Recabar firma/ }).click();
+  const hoja = page.getByRole("dialog", { name: "Agregar comentario" });
+  await expect(hoja.getByLabel("Comentario")).toHaveValue("");
+  await hoja.getByLabel("Comentario").fill("Firmó su hija");
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(hoja).toBeHidden();
+  await expect(renglon(page, "consentimiento").first()).toContainText("Firmó su hija");
   await page.context().close();
 });
 

@@ -130,6 +130,7 @@ import {
   useHistorialPendientes,
 } from "./HistorialPendientes";
 import { FilaDesdeElPase } from "./ResultadoDePendiente";
+import { PastillaDonadores } from "./PastillaDonadores";
 import { ProveedorImagenes } from "@/componentes/censo/fotos/imagenes";
 import { serieDePendiente } from "@/lib/dominio/evolucion-fotos";
 import {
@@ -1664,6 +1665,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                     .join(" · ") || null
                 }
               />
+              <PastillaDonadores donadores={p.donadores} />
               {/* En el paciente grave el botón azul conserva su paso: la marca lleva a completarlo. */}
               <MarcaPorCompletar
                 faltan={faltan}

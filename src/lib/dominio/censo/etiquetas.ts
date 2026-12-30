@@ -14,6 +14,7 @@ import type {
 } from "./tipos";
 import { leyendaPendiente, type AsignacionPendiente } from "./solicitud";
 import { CICLO_DE_SOLICITUD, textoRecabar, type SolicitudPendiente } from "./ciclo";
+import { cuantosDe, llegadaDesdeBase } from "./donadores";
 import { leyendaHilo, textoHilo, type NodoHilo } from "./hilo";
 import {
   donacionDe,
@@ -159,6 +160,13 @@ export function textoBasePendiente(p: {
     (p.resultado as { llegada?: unknown } | null | undefined)?.llegada === true
   )
     return CICLO_DE_SOLICITUD.material_osteosintesis!.recabar;
+  // Ya completados, los donadores dicen cuántos iban (1596).
+  if (p.tipo === "donadores") {
+    const d = llegadaDesdeBase(
+      (p.resultado as { donadores?: unknown } | null | undefined)?.donadores,
+    );
+    if (d && !d.sinNumero) return `Donadores · ${cuantosDe(d.llegaron, d.pedidos)}`;
+  }
   // La VPO/VPA viva y sus interconsultas se leen según su fase (0462): «Solicitar revaloración…».
   const delHilo = p.hilo ? textoHilo(p.hilo) : null;
   if (delHilo) return delHilo;
