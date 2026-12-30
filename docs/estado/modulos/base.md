@@ -90,12 +90,12 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **411, unido** (quedó como 1463). 411, 407 y 409 juntos: 368 de 368 SQL.
 - **Segundo PR de Quirófano del 125** (rama `qx-candado-de-su-servicio`, 038f4f7de, 1477): pasa, enviado. El detalle va solo por mensaje.
 - **Acceso:** 409 (a260128ff), 415 (d80aacf99) y 418 (ffba11be4, 1493): pasan, enviados. Orden: 407, 409, 418.
-- **Base de navegador (56322):** al día hasta la 1493, menos la 1469 (los datos de prueba viejos chocan con su índice) y con la 1457 sin comprobar; sigue la 1611 vieja.
+- **Base de navegador (56322):** al día hasta la 1473, más 1478, 1480, 1493 y la 1611 vieja.
 - **1487:** ese PR, el 407, el 409 y el 418 mueven la misma tabla de grupos; quien entre después la vuelve a sacar.
 - **385, unido** (1460). **392:** pasa, enviado.
 - **389, unido** (1461).
-- **399** (f48a106e7): pasa con Rendimiento, CI en verde; avisado al PM. Lo une él. Qué hace «Deshacer» con algo de hoy lo decide Ángel: no cambiar la app.
-  - Menores para un PR siguiente: en `programar-la-ultima`, «y se abre sin elegir a nadie» también sale con «atrás» en computadora y en iPad acostado (hoy sale con el enlace y no vigila esos tamaños). Un doble toque muy rápido en «Deshacer» del aviso deja caer el segundo en lo que hay detrás (igual en develop); proponerlo al PM.
+- **399** (03aecbd9a, con develop): pasa con Rendimiento, 209 de navegador y CI en verde; avisado al PM, lo une él. «Deshacer» de algo recién programado para hoy (regla 25 bis): pregunta para Ángel enviada al PM; no cambiar la app.
+  - Menores para un PR siguiente: en `programar-la-ultima`, «y se abre sin elegir a nadie» también sale con «atrás» en computadora y en iPad acostado (hoy sale con el enlace y no vigila esos tamaños). Un doble toque muy rápido en «Deshacer» del aviso deja caer el segundo en lo que hay detrás (igual en develop); el PM ya dijo que sí, los dos en un PR chico después de unir el 399.
 - **409 de Acceso** (f753702b3, 1480): pasa, enviado.
 - **125:** cada dueño ya tiene su lista y yo reviso. **Nada de detalle en GitHub.** Números: grave de Quirófano 1477, Acceso 1478, Administrativo 1479.
   - Quirófano, lo grave: PR 411 (2bb775968, 1477), pasa, enviado.
