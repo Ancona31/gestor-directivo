@@ -1802,9 +1802,18 @@ export function ProveedorPiso({
       <HojaSolicitud
         abierta={solicitud}
         alCerrar={() => setSolicitud(null)}
-        alSinImprimir={async (x) => {
+        alNoMarcar={({ paciente, error }) =>
+          mostrar({
+            titulo: error ? "No se anotó como impresa" : "No sabemos si se guardó",
+            mensaje: [paciente, error ?? "Revísalo antes de repetir."].filter(Boolean).join(" · "),
+            icono: "atencion",
+            tono: "rojo",
+          })
+        }
+        alSinImprimir={async (x, cerrada) => {
           if (!x.pendienteId) return null;
           const { pendienteId } = x;
+          const nombre = [x.texto, x.paciente].filter(Boolean).join(" · ");
           // Solo la suya: si mientras tanto se abrió la de otro, esa se queda.
           const cerrarla = () => setSolicitud((s) => (s === x ? null : s));
           const r = await enviarAccion({
@@ -1822,10 +1831,11 @@ export function ProveedorPiso({
               return null;
             }
             if (r.sesionVencida) setSesionVencida(true);
-            return r.error;
+            if (!cerrada()) return r.error;
+            mostrar({ titulo: r.error, mensaje: nombre, icono: "atencion", tono: "rojo" });
+            return null;
           }
           cerrarla();
-          const nombre = [x.texto, x.paciente].filter(Boolean).join(" · ");
           sePidio(pendienteId);
           releer();
           if (r.valor.cambio)
@@ -1839,14 +1849,6 @@ export function ProveedorPiso({
             });
           return null;
         }}
-        alNoMarcar={({ paciente, error }) =>
-          mostrar({
-            titulo: error ? "No se anotó como impresa" : "No sabemos si se guardó",
-            mensaje: [paciente, error ?? "Revísalo antes de repetir."].filter(Boolean).join(" · "),
-            icono: "atencion",
-            tono: "rojo",
-          })
-        }
         alImpreso={({
           de,
           folio,

@@ -1,13 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  Aviso,
-  Boton,
-  clases,
-  Hoja,
-  IndicadorActividad,
-} from "@/componentes/ui";
+import { Aviso, Boton, clases, Hoja, IndicadorActividad } from "@/componentes/ui";
 import type { HojaRegresada } from "@/lib/dominio/censo";
 import {
   FICHA_FORMATO,
@@ -68,6 +62,7 @@ import {
 } from "./PiezasDeHoja";
 import { PAPEL, pedirVarias, porQueNoSeGenero, SIN_CONEXION, type Papel } from "./pedir";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { ocupar } from "@/lib/navegacion/momento-seguro";
 
 /** Qué hoja se va a imprimir. Sin `hojaId`: una nueva; con `hojaId`: reimprimir esa. */
 export interface SolicitudAbierta {
@@ -129,7 +124,7 @@ interface Emitida {
   folio: number | null;
   /** Fila de formatos_emitidos (para cumplir el primer tiempo cuando salió). */
   id: string | null;
-  /** Una por hoja: reintentar no la marca dos veces, y la de otra hoja no se confunde. */
+  /** Con la que se marca, también al reintentar: es de esta hoja, no de la que esté abierta. */
   claveMarca: string;
 }
 
@@ -200,8 +195,11 @@ export function HojaSolicitud({
    * null: no llegó la respuesta; pudo quedar marcada.
    */
   alNoMarcar: (r: { paciente?: string; error: string | null }) => void;
-  /** «Ya la entregué sin imprimir» (solo con `ciclo`). Devuelve un error o null. */
-  alSinImprimir?: (s: SolicitudAbierta) => Promise<string | null>;
+  /**
+   * «Ya la entregué sin imprimir» (solo con `ciclo`). Devuelve un error o null. `cerrada`: la hoja ya
+   * se cerró, y aquí no hay dónde decir el error.
+   */
+  alSinImprimir?: (s: SolicitudAbierta, cerrada: () => boolean) => Promise<string | null>;
 }) {
   const [preparado, setPreparado] = useState<Preparado | null>(null);
   const [contenido, setContenido] = useState<Contenido | null>(null);
@@ -313,6 +311,7 @@ export function HojaSolicitud({
       // Cerrada sigue en la página: un botón «cargando» detendría la puesta al día de la pantalla.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- al cerrarse, por cualquier camino
       setFase("captura");
+      setSinImprimir(false);
       return;
     }
     clave.current = crypto.randomUUID();
@@ -326,6 +325,7 @@ export function HojaSolicitud({
     setVista(null);
     setEmitida(null);
     setFase("captura");
+    setSinImprimir(false);
     setAviso(null);
     setConPrevia(Boolean(abierta.previa));
     setCambio([]);
@@ -388,19 +388,27 @@ export function HojaSolicitud({
       ? { id: abierta.pendienteId, texto: abierta.texto }
       : null;
 
-  /** La hoja salió: su pendiente pasa a «recabar» (0540); después, `alImpreso`. */
+  /**
+   * La hoja salió: su pendiente pasa a «recabar» (0540); después, `alImpreso`. `senal` es la de cuando
+   * se mandó: si se cerró mientras salía, se marca igual, pero ya no cambia la hoja.
+   */
   const salio = async (e: Emitida, senal: AbortSignal) => {
     if (!abierta) return;
     let solicitudId: string | null = null;
     if (suyo && e.id) {
       if (!senal.aborted) setFase("marcando");
       let sinRespuesta = false;
-      const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca).catch(
-        siFallaLaAccion(() => {
-          sinRespuesta = true;
-          return { ok: false as const, error: SIN_CONEXION };
-        }),
-      );
+      // Cerrada, su botón ya no dice que va en camino: sin esto, una relectura la descartaría y lo
+      // siguiente que se guarde podría llegar antes. Solo la llamada, no el diálogo de impresión.
+      const soltar = ocupar("envio");
+      const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca)
+        .catch(
+          siFallaLaAccion(() => {
+            sinRespuesta = true;
+            return { ok: false as const, error: SIN_CONEXION };
+          }),
+        )
+        .finally(soltar);
       if (!r.ok) {
         if (senal.aborted)
           return alNoMarcar({ paciente: abierta.paciente, error: sinRespuesta ? null : r.error });
@@ -589,9 +597,14 @@ export function HojaSolicitud({
   /** «Ya la entregué sin imprimir». */
   const entregada = async () => {
     if (!abierta || !alSinImprimir) return;
+    const senal = papel.senal();
     setSinImprimir(true);
     setError(null);
-    const e = await alSinImprimir(abierta).catch(siFallaLaAccion(() => SIN_CONEXION));
+    const e = await alSinImprimir(abierta, () => senal.aborted).catch(
+      siFallaLaAccion(() => SIN_CONEXION),
+    );
+    // Ya puede ser la hoja de otro.
+    if (senal.aborted) return;
     setSinImprimir(false);
     if (e) setError(e);
   };
