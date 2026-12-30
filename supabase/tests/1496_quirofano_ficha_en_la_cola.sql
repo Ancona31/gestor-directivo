@@ -1,4 +1,4 @@
--- 1594 · Los detalles de una cirugía desde la cola: agregado, diagnóstico, protocolo punto por punto y sangre pedida, para lo de
+-- 1496 · Los detalles de una cirugía desde la cola: agregado, diagnóstico, protocolo punto por punto y sangre pedida, para lo de
 -- consulta externa, lo de Piso y lo suspendido. Lo que falta aquí es lo mismo que dice app.mesa_protocolo. Con dos hospitales
 -- (lib/quirofano_dos_personas.sql): Ana en A y Carla, la vecina, en B. Todo ficticio.
 begin;

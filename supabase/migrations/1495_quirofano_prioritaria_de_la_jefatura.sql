@@ -1,4 +1,4 @@
--- 1593 · La jefatura marca una solicitud de consulta externa como prioritaria (pedido 2026-12-29-128; número provisional;
+-- 1495 · La jefatura marca una solicitud de consulta externa como prioritaria (pedido 2026-12-29-128;
 -- docs/especificacion/quirofano-servicio.md). Ángel, 29 y 30-dic: aparte de la prioridad que pone el médico al solicitar; la
 -- marcada sube sola al principio de consulta externa, y Piso sigue antes.
 --
@@ -86,7 +86,7 @@ $d$),
   ) v (f, antes, despues) loop
     def := pg_get_functiondef(x.f::regprocedure);
     if (length(def) - length(replace(def, x.antes, ''))) <> length(x.antes) then
-      raise exception '1593: % cambió: %', x.f, x.antes;
+      raise exception '1495: % cambió: %', x.f, x.antes;
     end if;
     execute replace(def, x.antes, x.despues);
   end loop;

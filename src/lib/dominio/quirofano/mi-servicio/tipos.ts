@@ -137,7 +137,7 @@ export interface LecturaMiServicio {
   publicaciones?: Record<string, PublicacionDia>;
 }
 
-/** Un punto del protocolo en la ficha de la cola (1594). `otro`: electro y radiografías que pide Piso. */
+/** Un punto del protocolo en la ficha de la cola (1496). `otro`: electro y radiografías que pide Piso. */
 export interface PuntoFichaCola {
   punto: "laboratorios" | "vpo" | "vpa" | "otro";
   estado: "si" | "falta" | "no_pide";
@@ -147,7 +147,7 @@ export interface PuntoFichaCola {
   textos: string[];
 }
 
-/** Los detalles que se abren desde la cola (app.ms_cola, 1594). */
+/** Los detalles que se abren desde la cola (app.ms_cola, 1496). */
 export interface FichaCola {
   agregado: string | null;
   cie10: string | null;
@@ -185,9 +185,9 @@ export interface ItemColaMs {
   posicion: number | null;
   subidaEn: string | null;
   urgente: boolean;
-  /** Externa: la marcó la jefatura (1593). */
+  /** Externa: la marcó la jefatura (1495). */
   prioritaria?: boolean;
-  /** Sin ella, una copia guardada de antes de 1594. */
+  /** Sin ella, una copia guardada de antes de 1496. */
   ficha?: FichaCola;
   /** Piso: horas del reloj de cadera, si aplica. */
   relojHoras?: number | null;

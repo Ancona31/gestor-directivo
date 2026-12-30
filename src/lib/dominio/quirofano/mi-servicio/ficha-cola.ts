@@ -3,7 +3,7 @@ import { NOMBRE_REQUISITO } from "../mesa/configuracion";
 import type { ItemColaMs, PuntoFichaCola } from "./tipos";
 
 /**
- * Los detalles de una cirugía desde la cola «Por programar» (Ángel, 29-dic; 1594): el protocolo punto por punto, como lo decide la
+ * Los detalles de una cirugía desde la cola «Por programar» (Ángel, 29-dic; 1496): el protocolo punto por punto, como lo decide la
  * base. Aquí solo se escribe.
  */
 

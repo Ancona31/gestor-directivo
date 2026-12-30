@@ -1,4 +1,4 @@
--- 1594 · Los detalles de una cirugía desde la cola «Por programar» de «Mi servicio» (pedido 2026-12-29-128; número provisional;
+-- 1496 · Los detalles de una cirugía desde la cola «Por programar» de «Mi servicio» (pedido 2026-12-29-128;
 -- docs/especificacion/quirofano-mi-servicio.md).
 --
 --  · app.ms_cola: cada renglón trae «ficha»: agregado, diagnóstico (código y texto), protocolo punto por punto y sangre pedida.

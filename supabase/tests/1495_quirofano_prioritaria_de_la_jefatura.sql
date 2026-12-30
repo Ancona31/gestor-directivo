@@ -1,4 +1,4 @@
--- 1593 · La jefatura marca y quita la prioridad de una solicitud de consulta externa: sube sola al principio de la externa y se
+-- 1495 · La jefatura marca y quita la prioridad de una solicitud de consulta externa: sube sola al principio de la externa y se
 -- queda donde la acomoden después. Con dos hospitales (lib/quirofano_dos_personas.sql): Ana y Beto (suplente) en A y Carla, la
 -- vecina, en B; Dora, médica de base de A, no la marca. Todo ficticio.
 begin;

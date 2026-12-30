@@ -4815,8 +4815,17 @@ export type Database = {
 "ms_prestamo_respuesta":
 { Args: { "k": Omit<Database["public"]['Tables']["mesa_prestamos"]['Row'], Database["public"]['Tables']["mesa_prestamos"]['ComputedFields']>,"p_repetido": boolean }; Returns: Json
                            },
+"ms_puntos_externa":
+{ Args: { "p_cirugia": string }; Returns: Json
+                           },
+"ms_puntos_piso":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "ms_respuesta":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_avisos": Json,"p_repetido": boolean }; Returns: Json
+                           },
+"ms_sangre_de":
+{ Args: { "p_cirugia": string,"p_estancia": string }; Returns: number
                            },
 "ms_semana":
 { Args: { "p_lunes": string }; Returns: Json

@@ -1,4 +1,4 @@
--- 1592 · Observaciones del médico para la jefatura en la solicitud de consulta externa (pedido 2026-12-29-128; número provisional;
+-- 1494 · Observaciones del médico para la jefatura en la solicitud de consulta externa (pedido 2026-12-29-128;
 -- docs/especificacion/quirofano-servicio.md). Ángel, 29-dic: aparte de las del material, que ve el proveedor.
 --
 --  · public.solicitudes_externa.observaciones: opcional, hasta 500 letras. Vacía en las de antes.
@@ -35,7 +35,7 @@ $d$),
     ($a$p_clave, v_telefono, v_telefono_2)$a$, $d$p_clave, v_telefono, v_telefono_2, v_observaciones)$d$)
   ) v (antes, despues) loop
     if strpos(def, x.antes) = 0 then
-      raise exception '1592: app.fn_solicitar_externa cambió: %', x.antes;
+      raise exception '1494: app.fn_solicitar_externa cambió: %', x.antes;
     end if;
     def := replace(def, x.antes, x.despues);
   end loop;
@@ -51,7 +51,7 @@ begin
   foreach f in array array['app.concentrado_solicitudes(integer, boolean)', 'app.concentrado_buscar(text, integer, boolean)'] loop
     def := pg_get_functiondef(f::regprocedure);
     if strpos(def, antes) = 0 then
-      raise exception '1592: % cambió', f;
+      raise exception '1494: % cambió', f;
     end if;
     execute replace(def, antes, $d$to_jsonb(d) || jsonb_build_object('observaciones', (
                 select se.observaciones from public.solicitudes_externa se where se.id = d.solicitud_id and se.servicio_id = v_servicio), 'telefonos',$d$);
