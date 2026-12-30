@@ -207,21 +207,6 @@ export interface IngresoHecho {
   estudios?: { lesion?: string; resultado?: string };
 }
 
-/** «No requiere» del recién ingresado y de la cirugía que se le ligó. Si ella no decía que sí, es solo la respuesta del paciente. */
-async function noRequiereConSuCirugia(
-  cliente: ClienteSupabase,
-  estanciaId: string,
-  clave: string | undefined,
-): Promise<void> {
-  try {
-    await suCirugiaNoRequiereMaterial(cliente, estanciaId, clave);
-  } catch (e) {
-    const datos = e instanceof ErrorCenso && e.choque?.tipo === "cambio" ? e.choque.datos : [];
-    if (!datos.length || datos.some((x) => x.ahora !== null)) throw e;
-    await contestarMaterial(cliente, estanciaId, false, { visto: { material: null }, clave });
-  }
-}
-
 /** Clave estable de una acción posterior al ingreso (para no repetirla al reintentar). */
 function claveAccion(a: AccionDespues): string {
   switch (a.tipo) {
@@ -450,17 +435,17 @@ export async function confirmarIngresoCompleto(
           try {
             const clave = UUID.test(String(claves.material)) ? claves.material : undefined;
             // La suspendida ya decía que sí: el «No» es también de ella (1528).
-            // Se sabe por haberla ligado, no por la lista: al reintentar ya no sale en ella.
-            if (ligada && !a.requiere)
-              await noRequiereConSuCirugia(cliente, estanciaId, hechos.has(k) ? undefined : clave);
-            else
-              await contestarMaterial(cliente, estanciaId, a.requiere, {
-                visto: { material: null },
-                clave,
-              });
+            // Primero la del paciente, contra lo que se vio y siempre con su clave: si otra persona dijo otra cosa, aquí se nota.
+            await contestarMaterial(cliente, estanciaId, a.requiere, {
+              visto: { material: null },
+              clave,
+            });
+            // Y el «No», también de la cirugía ligada (1528). Se sabe por haberla ligado, no por la lista: al reintentar ya no
+            // sale en ella.
+            if (ligada && !a.requiere) await suCirugiaNoRequiereMaterial(cliente, estanciaId);
           } catch (e) {
             // Ya se pidió: el paciente ya ingresó y repetirlo daría lo mismo. Se avisa y sigue.
-            if (e instanceof ErrorCenso && e.codigo === "regla") {
+            if (e instanceof ErrorCenso && e.codigo === "regla" && e.pista === "estado") {
               avisos.push(`${e.message}. No se cambió.`);
               break;
             }

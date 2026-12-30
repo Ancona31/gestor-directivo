@@ -507,6 +507,7 @@ describe("la suspendida del paciente (1528)", () => {
     );
     expect(llamadas.filter((x) => /ligar_|material/.test(x))).toEqual([
       "rpc:fn_ligar_cirugia",
+      "rpc:fn_requiere_material",
       "rpc:fn_material_no_requiere",
     ]);
     expect(args.fn_material_no_requiere).toMatchObject({ p_visto: { requiere_material: true } });
@@ -531,12 +532,12 @@ describe("la suspendida del paciente (1528)", () => {
     });
     return { r, ...c };
   };
-  const choque = (ahora: boolean | null) => ({
+  const choque = (ahora: boolean) => ({
     error: {
       code: "PT409",
       message: "Alguien lo cambió",
       hint: "dato_cambio",
-      details: JSON.stringify({ datos: [{ dato: "requiere_material", ahora, por: null }] }),
+      details: JSON.stringify({ datos: [{ dato: "material", ahora, por: null }] }),
     },
   });
 
@@ -545,27 +546,40 @@ describe("la suspendida del paciente (1528)", () => {
       const { r, llamadas } = await reintento({ cirugias_ligables: lista }, [`ligar:${CX}`]);
       expect(r.ok).toBe(true);
       expect(llamadas).toContain("rpc:fn_material_no_requiere");
-      expect(llamadas).not.toContain("rpc:fn_requiere_material");
     }
   });
-  it("con el material ya pedido, el ingreso termina y lo avisa", async () => {
-    const pedido = { error: { code: "P0001", message: "El material ya se pidió", hint: "estado" } };
-    const { r } = await reintento(
-      { cirugias_ligables: { data: [] }, fn_material_no_requiere: pedido },
-      [`ligar:${CX}`],
-    );
-    expect(r).toMatchObject({
+  it("con el material ya pedido, el ingreso termina y lo avisa; otra regla sí lo detiene", async () => {
+    const con = (message: string, hint?: string) =>
+      reintento(
+        {
+          cirugias_ligables: { data: [] },
+          fn_requiere_material: { error: { code: "P0001", message, hint } },
+        },
+        [`ligar:${CX}`],
+      );
+    expect((await con("El material ya se pidió", "estado")).r).toMatchObject({
       ok: true,
       valor: { avisos: ["El material ya se pidió. No se cambió."] },
     });
+    expect((await con("El paciente ya egresó del censo")).r).toMatchObject({
+      ok: false,
+      error: "El paciente ya egresó del censo",
+    });
   });
-  it("si su cirugía no decía que sí, queda la respuesta del paciente; si alguien dijo otra cosa, se respeta", async () => {
-    const sola = await reintento({ fn_material_no_requiere: choque(null) }, []);
-    expect(sola.r.ok).toBe(true);
-    expect(sola.args.fn_requiere_material).toMatchObject({ p_requiere: false });
-    const otra = await reintento({ fn_material_no_requiere: choque(true) }, []);
-    expect(otra.r).toMatchObject({ ok: true, valor: { avisos: [expect.any(String)] } });
-    expect(otra.llamadas).not.toContain("rpc:fn_requiere_material");
+  it("si otra persona contestó otra cosa mientras tanto, se respeta en el paciente y en su cirugía", async () => {
+    const { r, llamadas } = await reintento({ fn_requiere_material: choque(true) }, []);
+    expect(r).toMatchObject({
+      ok: true,
+      valor: { avisos: [expect.stringMatching(/No se cambió\.$/)] },
+    });
+    expect(llamadas).not.toContain("rpc:fn_material_no_requiere");
+  });
+  it("la clave del material es siempre de la misma operación: el reintento que ya liga no choca con ella", async () => {
+    const antes = await reintento({ fn_ligar_cirugia: { error: { message: "sin red" } } }, []);
+    const luego = await reintento({}, []);
+    expect(antes.args.fn_requiere_material).toEqual(luego.args.fn_requiere_material);
+    expect(antes.llamadas).not.toContain("rpc:fn_material_no_requiere");
+    expect(luego.args.fn_material_no_requiere).not.toHaveProperty("p_clave");
   });
   it("ingresó sin saber que trae una y falló después: al reintentar la pregunta, y el «No» ya guardado vale para ella", async () => {
     const hechos = ["material"];

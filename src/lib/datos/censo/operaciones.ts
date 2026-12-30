@@ -1954,21 +1954,18 @@ export async function contestarMaterial(
   );
 }
 
-/** «No requiere» del paciente y de su cirugía ligada, que decía que sí y no lo tiene pedido (app.fn_material_no_requiere). */
+/**
+ * El «No» de quien acaba de contestarlo, también para su cirugía ligada, que decía que sí y no lo tiene pedido
+ * (app.fn_material_no_requiere). Va después de `contestarMaterial`, así el «Sí» que se ve es el de ella; repetirlo no cambia nada.
+ */
 export async function suCirugiaNoRequiereMaterial(
   cliente: ClienteSupabase,
   estanciaId: string,
-  clave?: string,
 ): Promise<void> {
-  await llamar(
-    cliente,
-    "fn_material_no_requiere",
-    sinVacios({
-      p_estancia: estanciaId,
-      p_visto: { requiere_material: true } as Json,
-      p_clave: clave,
-    }),
-  );
+  await llamar(cliente, "fn_material_no_requiere", {
+    p_estancia: estanciaId,
+    p_visto: { requiere_material: true } as Json,
+  });
 }
 
 /**

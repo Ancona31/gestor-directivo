@@ -132,9 +132,20 @@ begin
     perform app.exigir_sin_suspendida(x) from public.estancias x where x.id = e;
   end loop;
 end $$;
+-- La segunda persona del hospital B.
+insert into auth.users (id, is_anonymous) values (pg_temp.k('dani'), false);
+insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
+  values (pg_temp.k('p-dani'), pg_temp.k('ub'), pg_temp.k('sb'), 'medico_base', 'Dani', pg_temp.k('dani'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values (pg_temp.k('p-dani'), pg_temp.k('ub'), pg_temp.k('sb'), '814600003');
+insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
+  values (pg_temp.k('ub'), pg_temp.k('sb'), pg_temp.k('p-dani'), current_date - 2, current_date + 30);
+-- ¿Requiere material? Lo que dicen el paciente y su cirugía.
+create function pg_temp.dicen(e uuid, c uuid) returns text language sql as $$
+  select concat_ws('|', case x.requiere_material when true then 'sí' when false then 'no' else '-' end, case when y.requiere_material then 'sí' else 'no' end)
+    from public.estancias x, public.cirugias y where x.id = e and y.id = c $$;
 -- Entra por cualquier vía: se liga la misma. Si se deja pendiente, no se liga, y programar lo mismo no crea otra.
 do $$
-declare r jsonb; h text; v text; v_nss text; e uuid; c uuid; n integer := 10; x public.estancias;
+declare v_no text; r jsonb; h text; v text; v_nss text; e uuid; c uuid; n integer := 10; x public.estancias;
 begin
   foreach h in array array['a', 'b'] loop
     foreach v in array array['urgencias', 'otro_servicio', 'consulta_externa', 'posquirurgico'] loop
@@ -181,18 +192,43 @@ begin
       assert (select y.estado || '|' || (y.estancia_id = e) from public.cirugias y where id = c) = 'suspendida|true'
          and app.cola_suspendidas() @> jsonb_build_array(jsonb_build_object('cirugia_id', c)), v;
       assert pg_temp.falla(format('select app.fn_mesa_completar_codigo(''estancia'', %L, ''81.51'', ''Prótesis'')', e)) ->> 'pista' = 'suspendida', v;
-      -- Lo llevaba y no está pedido: el «No» del ingreso, después de ligarla, también es de ella y no se vuelve a pedir.
+      -- Lo llevaba y no está pedido: el «No» del ingreso se guarda en el paciente, contra lo que se vio y con su clave, y luego en ella.
+      v_no := format('select app.fn_requiere_material(%L, false, ''{"material": null}'', %L)', e, gen_random_uuid());
       begin
         update public.cirugias set requiere_material = true where id = c;
-        perform app.fn_material_no_requiere(e, '{"requiere_material": true}', gen_random_uuid());
-        assert not (select requiere_material from public.cirugias where id = c) and not (select requiere_material from public.estancias where id = e), v;
-        -- El paciente ya decía que no y ella que sí (se ligó en el reintento): el «No» también vale para ella.
-        update public.cirugias set requiere_material = true where id = c;
-        perform app.fn_material_no_requiere(e, '{"requiere_material": true}');
-        assert not (select requiere_material from public.cirugias where id = c), v;
+        for i in 1..2 loop  -- la segunda, porque se perdió la respuesta
+          execute v_no;
+          perform app.fn_material_no_requiere(e, '{"requiere_material": true}');
+          assert pg_temp.dicen(e, c) = 'no|no', v || ' vuelta ' || i || ': ' || pg_temp.dicen(e, c);
+        end loop;
         raise exception 'como estaba' using errcode = 'YY001';
       exception when sqlstate 'YY001' then null;
       end;
+      -- El primer intento lo guardó sin haberla ligado: el que ya la liga repite la misma clave y no choca.
+      begin
+        update public.cirugias set requiere_material = true, estancia_id = null where id = c;
+        execute v_no;
+        assert pg_temp.dicen(e, c) = 'no|sí', v;
+        perform app.fn_ligar_cirugia(e, c);
+        execute v_no;
+        perform app.fn_material_no_requiere(e, '{"requiere_material": true}');
+        assert pg_temp.dicen(e, c) = 'no|no', v;
+        raise exception 'como estaba' using errcode = 'YY001';
+      exception when sqlstate 'YY001' then null;
+      end;
+      -- Otra persona lo cambió a «Sí» antes del reintento: se dice qué hay y no se pisa.
+      begin
+        update public.cirugias set requiere_material = true where id = c;
+        execute v_no;
+        perform pg_temp.soy(case h when 'a' then 'beto' else 'dani' end);
+        perform app.fn_requiere_material(e, true, '{"material": false}', gen_random_uuid());
+        perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
+        assert pg_temp.choque(v_no) = 'material|true|' || case h when 'a' then 'Beto' else 'Dani' end, v || pg_temp.choque(v_no);
+        assert pg_temp.dicen(e, c) = 'sí|sí', v;
+        raise exception 'como estaba' using errcode = 'YY001';
+      exception when sqlstate 'YY001' then null;
+      end;
+      perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
       assert (select count(*) from public.cirugias y where y.paciente_id = x.paciente_id) = 1, v;
     end loop;
   end loop;
