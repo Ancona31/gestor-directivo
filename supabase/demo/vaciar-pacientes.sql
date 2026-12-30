@@ -184,6 +184,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.material_usado_renglones', 'vaciar', 'piezas usadas en cada cirugía con sus medidas (1288)'),
   ('public.material_usado_costos', 'vaciar', 'contrato y precio del día de cada pieza usada (1288)'),
   ('public.cirugia_urgencias', 'vaciar', 'cirugías de urgencia: registro de la petición y su guardia (Quirófano, 0950)'),
+  ('public.programaciones_guardadas', 'vaciar', 'copia fija de cada día de «Mi servicio», con sus pacientes (1470)'),
+  ('public.colegiadas_guardadas', 'vaciar', 'copia fija de cada colegiada, con sus pacientes (1470)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),
   ('public.acuses_entrega', 'vaciar', 'acuses de entrega'),
