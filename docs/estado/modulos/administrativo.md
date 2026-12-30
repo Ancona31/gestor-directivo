@@ -4,6 +4,22 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 ## Relevo, 30-dic, 14:50 UTC (lo más nuevo; manda sobre lo de abajo)
 
+**Después, 15:50 UTC. Vale esto sobre lo que sigue:**
+- **Se levantó el alto: 151 en construcción** con las decisiones de Ángel sobre el 152 (mensaje del PM, 15:29 UTC; está completo en `ReadNotifications`/transcripción y resumido aquí). Copia `wt-prog`, rama `adm-piso-ya-programada`, sin PR. Migración **1523** (era 1520). Nunca «urgencia», «sin protocolo» ni el motivo.
+  1. Fallecido, como hoy. Grave: «El paciente está delicado. Pase con su médico tratante a recibir informes.», con el nombre del tratante. Siempre visible el tratante del internado, o su suplente si está ausente.
+  2. Protocolo completo o incompleto y lo que falta: estudios, interconsulta, donadores, material, fecha. Con fecha, también interconsulta y donadores.
+  3. Lo detiene algo no nombrado (27, 30, 34, 35, 38, radiografía de control del 82): «protocolo incompleto», sin motivo; nunca «Listo».
+  4. En evolución (18, 39, 57, 80): solo evolución y que se acerque a su tratante; el 57 también su fecha.
+  5. Suspendida sin día (11, 12, 65, 66): las dos con el texto de «Mi fecha».
+  6. Programada: la fecha y ya. Día pasado (68, 69): «Estamos actualizando su información; vuelva a consultar más tarde.»; la urgencia, desde las 07:00 del día siguiente.
+  7. No se opera (44, 58, 67) y ya operado (79): solo su estado. Con otra cirugía (83 a 85), cómo va esa.
+  8. Alta (87 a 95): prealta, ya se puede ir, ya de alta esperando ambulancia. Traslado (46, 61): en espera de traslado, sin fecha.
+  9. Pasó a otro servicio (45, 59, 102): ya no está con el servicio (nombre de la configuración), que acuda a donde está internado. Manejo conjunto (22): sus pendientes del piso.
+  10. Internado sin cirugía: su estado también en «Mi fecha». Egresó (96, 97, 100): ya no está en piso y el día de egreso. 19 a 21, 60 y 62: lo mismo en las dos.
+- Cómo queda: `app.atencion_en_piso` decide todo (`aviso` y `estado`); las dos pantallas pintan lo mismo. «Ya no está» se dice 30 días después del egreso (falta decirle al PM ese número). 98 y 99: en piso, que egresó; en fecha, su cirugía. 101 queda con el mensaje general, porque no lo nombró.
+- Falta: pantallas (un componente común), pruebas SQL 1523, 1458, 1508 y 999, tipos, especificación §3.3, e2e. Luego **una captura por caso, numerada** (recorrido de `$SP/152`), que Ángel ve antes de publicar; después Acceso, Piso, Quirófano y Base (ensayo). Escribir al PM con el enlace.
+- **146:** `dda39fbb8`, rama `adm-su-turno-al-recargar`. Ángel aprobó textos y «Atrás». Falta el sí de Rendimiento (lo corre después del 432); entonces abrir el PR y mandar al PM el commit en verde.
+
 **Después, 15:15 UTC:**
 - 152: el PM ya tiene, por mensaje, los renglones por decidir en 9 grupos, el punto 4 y lo que la regla ya contesta. Falta la decisión de Ángel. No se construye nada de la página de la familia.
 - 146: al recargar se queda en «Su turno»; recién sacado no vuelve a preguntar. `adm-su-turno-al-recargar`, sin PR: falta que lo pase Rendimiento y el sí de Ángel a los textos.
