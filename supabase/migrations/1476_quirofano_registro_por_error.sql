@@ -1,7 +1,7 @@
 -- 1476 · «Retirar por error» y «Anular ingreso» también quitan la cirugía (pedido 2026-12-27-124; docs/especificacion/quirofano.md).
 -- Ángel, 27-dic: la que ya venía de consulta externa conserva su fecha, su sala y su material, y solo se separa del ingreso.
 --
--- Se usan las mismas piezas del egreso (1424 y 1461), que Piso llama dentro de su guardado, con el ingreso ya invalidado:
+-- Se usan las mismas piezas del egreso (1424 y 1475), que Piso llama dentro de su guardado, con el ingreso ya invalidado:
 --  · app.egreso_quitar_cirugias(estancia, 'registro_error'): la pedida dentro de ese ingreso y la urgencia quedan canceladas con
 --    «Registro por error», se libera su sala y se cancela su material. No cuentan como suspendidas y no se detiene porque su hora ya
 --    pasó: nunca hubo a quién operar. La de consulta externa solo se separa. Al anular el ingreso también se separa la ya realizada

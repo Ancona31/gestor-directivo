@@ -69,7 +69,7 @@ describe("causas oficiales del IMSS", () => {
 
   it("los motivos del egreso van aparte y son los de app.causas_de_egreso() (1476)", () => {
     const sql = readFileSync(
-      join(process.cwd(), "supabase/migrations/1475_quirofano_registro_por_error.sql"),
+      join(process.cwd(), "supabase/migrations/1476_quirofano_registro_por_error.sql"),
       "utf8",
     );
     const base = [...sql.matchAll(/\('(egreso_[a-z_]+)', '((?:Egresó: |Registro )[^']+)'\)/g)];
