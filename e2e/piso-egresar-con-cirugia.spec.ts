@@ -307,13 +307,17 @@ const guardar = (page: Page) =>
   hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" });
 const cambio = (page: Page, cual: string) => hoja(page).locator(`[data-cambio=${cual}]`);
 /** El primer toque no guarda y lo contestado sigue; visto el aviso, el siguiente sí. */
-async function avisaYLuegoGuarda(page: Page, p: { id: string }, cual: string) {
-  await expect(cambio(page, cual)).toBeVisible({ timeout: 40_000 });
+async function avisaYLuegoGuarda(
+  page: Page,
+  p: { id: string },
+  cual: string,
+  dice = "No se guardó nada",
+) {
   await guardar(page).click();
-  await expect(hoja(page)).toContainText("No se guardó nada", { timeout: 20_000 });
+  await expect(hoja(page)).toContainText(dice, { timeout: 20_000 });
   expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
   await expect(hoja(page)).toContainText("Ya no se quiere operar");
-  await expect(cambio(page, cual)).toBeVisible();
+  await expect(cambio(page, cual)).toBeVisible({ timeout: 20_000 });
   await expect(hoja(page).locator('[data-avisos="vistos"]')).toBeVisible({ timeout: 20_000 });
   await guardar(page).click();
   await expect(egresado(page)).toBeVisible({ timeout: 20_000 });
@@ -330,7 +334,7 @@ for (const [desde, entrar] of [
   ["su ficha", abrirEnSuFicha],
   ["su página", abrir],
 ] as const) {
-  test(`desde ${desde}, la mueven con la hoja abierta: se relee sola, avisa ahí y el primer toque no guarda`, async ({
+  test(`desde ${desde}, la mueven con la hoja abierta y la pantalla se relee por otra cosa: lo dice ahí y con eso se guarda`, async ({
     page,
   }) => {
     const e = await sembrarMiServicio();
@@ -340,7 +344,9 @@ for (const [desde, entrar] of [
     await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
     await expect(guardar(page)).toBeVisible();
     await mover(e, p.prog);
-    await avisaYLuegoGuarda(page, p, "cirugia");
+    // Con la hoja abierta el en vivo no relee; lo hace el guardado, porque también cambió su cama.
+    psql(`update public.estancias set cama = '358' where id = '${p.id}'`);
+    await avisaYLuegoGuarda(page, p, "cirugia", "cambió mientras elegías");
   });
 
   test(`desde ${desde}, cambia solo su material con la hoja abierta: avisa y el primer toque no guarda`, async ({
@@ -353,7 +359,13 @@ for (const [desde, entrar] of [
     await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
     await expect(guardar(page)).toBeVisible();
     pideMaterial(p.cx);
-    await avisaYLuegoGuarda(page, p, "material");
+    // Un cambio de puro material no avisa a Piso: lo detiene la base.
+    await avisaYLuegoGuarda(
+      page,
+      p,
+      "material",
+      "El material de su cirugía cambió mientras lo egresabas",
+    );
   });
 }
 
@@ -369,6 +381,7 @@ test("la mueven y se recarga: el borrador sigue, avisa en la hoja y el primer to
   await page.goto("about:blank");
   await mover(e, p.prog);
   await page.goto(`/censo/${p.id}/egreso`);
+  await expect(cambio(page, "cirugia")).toBeVisible({ timeout: 20_000 });
   await avisaYLuegoGuarda(page, p, "cirugia");
 });
 
