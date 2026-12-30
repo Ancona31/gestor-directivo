@@ -85,7 +85,8 @@ select app.fn_programar_directo(pg_temp.k('vecino'), pg_temp.u('99'));
 select pg_temp.como('d6');
 select pg_temp.ingresar(x.n, x.nss) from (values ('nuevo', '9000000011'), ('grave', '9000000029'), ('hb', '9000000037'), ('detenido', '9000000045'),
   ('listo', '9000000052')) x (n, nss);
-select pg_temp.ingresar(x.n, x.nss, 'posquirurgico') from (values ('operado', '9000000060'), ('suspendido', '9000000078'), ('otro', '9000000086')) x (n, nss);
+select pg_temp.ingresar(x.n, x.nss, 'posquirurgico') from (values ('operado', '9000000060'), ('suspendido', '9000000078'), ('otro', '9000000086'),
+  ('segunda', '9000000102')) x (n, nss);
 
 -- ── 1. Quién puede ─────────────────────────────────────────────────────────────
 do $$
@@ -172,6 +173,38 @@ begin
   assert pg_temp.falla(format('select app.fn_deshacer_programar_directo(%L)', r ->> 'id')) = 'P0001:programado';
   -- Y se puede pedir otra.
   assert not (app.fn_programar_directo(pg_temp.k('operado')) ->> 'repetido')::boolean;
+end $$;
+
+-- ── 3 bis. El material de la segunda cirugía: lo contestado para la primera no cuenta ───────────
+reset role;
+create function pg_temp.materiales(n text) returns text language sql as $$
+  select coalesce(string_agg(f ->> 'texto', ' / '), '') from jsonb_array_elements(app.programar_directo_ver(pg_temp.k(n)) -> 'faltan') f
+   where f ->> 'clave' like 'material%' $$;
+-- Dijo que sí hace dos días y se operó ayer.
+select pg_temp.cirugia('segunda', 'cx_ayer', 'realizada');
+set local session_replication_role = replica;
+update public.cirugias set creado_en = now() - interval '1 day' where id = pg_temp.k('cx_ayer');
+update public.estancias set requiere_material = true, requiere_material_en = now() - interval '2 days' where id = pg_temp.k('segunda');
+set local session_replication_role = origin;
+grant execute on all functions in schema pg_temp to public;
+set local role authenticated;
+do $$
+begin
+  -- El vecino contesta lo suyo; en A sigue sin contestarse.
+  perform pg_temp.como('d8');
+  assert pg_temp.materiales('vecino') = 'Falta decir si lleva material', pg_temp.materiales('vecino');
+  perform app.fn_contestar_material(pg_temp.k('vecino'), false);
+  assert pg_temp.materiales('vecino') = '', pg_temp.materiales('vecino');
+  assert pg_temp.falla($q$ select app.programar_directo_ver(pg_temp.k('segunda')) $q$) like 'P0002:%';
+  perform pg_temp.como('d4');
+  assert pg_temp.materiales('segunda') = 'Falta decir si lleva material', pg_temp.materiales('segunda');
+  perform app.fn_programar_directo(pg_temp.k('segunda'));
+  assert pg_temp.vigente('segunda') -> 'falta' ? 'Falta decir si lleva material', pg_temp.vigente('segunda')::text;
+  -- Contestado para esta: «Sí» pide elegirlo; «No», nada.
+  perform app.fn_contestar_material(pg_temp.k('segunda'), true);
+  assert pg_temp.materiales('segunda') = 'Falta elegir el material', pg_temp.materiales('segunda');
+  perform app.fn_requiere_material(pg_temp.k('segunda'), false, '{"material": true}', gen_random_uuid());
+  assert pg_temp.materiales('segunda') = '', pg_temp.materiales('segunda');
 end $$;
 
 -- ── 4. Lo que lo impide, y lo que solo se dice ─────────────────────────────────

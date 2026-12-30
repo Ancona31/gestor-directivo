@@ -113,8 +113,12 @@ begin
     select coalesce(jsonb_agg(f order by o), '[]'::jsonb)
       from jsonb_array_elements((app.protocolo_graves_de(e, s) -> 'sin_cubrir')
                                 || app.protocolo_detalle(e, s, app.protocolo_labs_abiertos(e))
-                                || case when (m ->> 'requiere')::boolean and not (m ->> 'solicitado')::boolean
+                                || case when (m ->> 'solicitado')::boolean then '[]'::jsonb
+                                        when (m ->> 'requiere')::boolean or (m ->> 'respuesta')::boolean
                                         then '[{"clave": "material", "nivel": "amarillo", "texto": "Falta elegir el material"}]'::jsonb
+                                        -- Lo contestado para una cirugía ya hecha no cuenta (app.material_desde).
+                                        when not (m ->> 'contestado')::boolean
+                                        then '[{"clave": "material_sin_contestar", "nivel": "amarillo", "texto": "Falta decir si lleva material"}]'::jsonb
                                         else '[]'::jsonb end) with ordinality x (f, o)
      where f ->> 'clave' not in ('estado', 'sin_protocolo'));
 end $$;
