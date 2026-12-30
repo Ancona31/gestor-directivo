@@ -8,7 +8,7 @@
 --  · app.especialidad_de: lo que se cuenta como antecedente («cirugía cardiaca hace 2 años») no es a quién se le pide.
 
 -- La misma función con unos cambios; cada texto debe estar una sola vez.
-create function pg_temp.cambiar(f regprocedure, variadic pares text[]) returns text language plpgsql as $$
+create function pg_temp.cambiar_1520(f regprocedure, variadic pares text[]) returns text language plpgsql as $$
 declare v text := pg_get_functiondef(f);
 begin
   for i in 1 .. array_length(pares, 1) by 2 loop
@@ -23,12 +23,12 @@ end $$;
 do $$
 declare v text;
 begin
-  execute pg_temp.cambiar('app.especialidades_conocidas()', E'    (\'Radioterapia\', \'{}\'),\n', '');
-  execute pg_temp.cambiar('app.especialidad_de(uuid, text)',
+  execute pg_temp.cambiar_1520('app.especialidades_conocidas()', E'    (\'Radioterapia\', \'{}\'),\n', '');
+  execute pg_temp.cambiar_1520('app.especialidad_de(uuid, text)',
     $a$and not starts_with(t.x, f.forma || ' previ')$a$,
     $b$and t.x !~ ('^' || f.forma || ' (en )?(previ|hace |anterior|recient|antigu|curso|prolongad|deficient|[12][0-9]{3}( |$))')$b$);
 
-  v := pg_temp.cambiar('app.atencion_cirugia_de(public.atencion_personas, uuid)',
+  v := pg_temp.cambiar_1520('app.atencion_cirugia_de(public.atencion_personas, uuid)',
     'p_cirugia uuid DEFAULT NULL::uuid)', 'p_cirugia uuid DEFAULT NULL::uuid, p_urgencia_de uuid DEFAULT NULL::uuid)',
     $a$and x.origen <> 'urgencia' and$a$, $b$and (x.origen <> 'urgencia' or (x.estado = 'programada' and x.estancia_id = p_urgencia_de)) and$b$,
     $a$from jsonb_array_elements(app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos') m loop$a$,
@@ -37,7 +37,7 @@ begin
   drop function app.atencion_cirugia_de(public.atencion_personas, uuid);
   execute v;
 
-  execute pg_temp.cambiar('app.atencion_en_piso(public.atencion_personas)',
+  execute pg_temp.cambiar_1520('app.atencion_en_piso(public.atencion_personas)',
     $a$and c.origen <> 'urgencia'$a$, $b$and (c.origen <> 'urgencia' or c.estado = 'programada')$b$,
     $a$    -- La misma que «Mi fecha de cirugía».
     x := app.atencion_cirugia_de(p);
@@ -69,7 +69,7 @@ $b$,
         (select z.solicitada_en from public.cirugia_urgencias z where z.cirugia_id = v_cirugia and z.servicio_id = e.servicio_id)) end,
       (select max(greatest(u.registrada_en, u.resuelta_en, u.anulada_en)) from public.cirugia_suspensiones u$b$);
   -- Lo que se le había dicho antes de esta entrega no traía el día que pasó: no cuenta como cambio.
-  execute pg_temp.cambiar('app.atencion_decir_piso(public.atencion_personas)', '{"valoraciones": [], "listo": false}', '{"valoraciones": [], "listo": false, "paso_el": null}');
+  execute pg_temp.cambiar_1520('app.atencion_decir_piso(public.atencion_personas)', '{"valoraciones": [], "listo": false}', '{"valoraciones": [], "listo": false, "paso_el": null}');
 end $$;
 
 -- Piso deja de contar la valoración de otra especialidad al programar, porque ya no estorba. A la familia se le sigue diciendo.
@@ -85,3 +85,5 @@ comment on function app.atencion_cirugia_de(public.atencion_personas, uuid, uuid
   'En qué va su cirugía. Con una cirugía, la de ese paciente. Con una estancia al final, cuenta también su urgencia ya programada (1456, 1520).';
 revoke all on function app.atencion_motivos(public.estancias, jsonb, boolean), app.atencion_cirugia_de(public.atencion_personas, uuid, uuid)
   from public, anon, authenticated, service_role;
+
+drop function pg_temp.cambiar_1520(regprocedure, text[]);
