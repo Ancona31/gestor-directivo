@@ -588,7 +588,6 @@ for (const t of [
     await entrarJefe(page, e.j);
     await page.goto(`/censo?paciente=${p.id}`);
     const ficha = page.getByRole("dialog", { name: p.nombre });
-    await ficha.getByRole("button", { name: "Más", exact: true }).click();
     await ficha.getByRole("button", { name: /^Retirar por error/ }).click();
     await expect(registro(page)).toContainText("Al retirarlo se cancela");
     await expect(registro(page)).toContainText("La sala queda libre");
@@ -676,7 +675,6 @@ test("la de consulta externa: lo dice antes, conserva su lugar y «Deshacer» la
   await entrarJefe(page, e.j);
   await page.goto(`/censo?paciente=${p.id}`);
   const ficha = page.getByRole("dialog", { name: p.nombre });
-  await ficha.getByRole("button", { name: "Más", exact: true }).click();
   await ficha.getByRole("button", { name: /^Retirar por error/ }).click();
   const modal = page.getByRole("dialog", { name: "Retirar por error" });
   await expect(modal).toContainText(
