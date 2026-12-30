@@ -7,6 +7,7 @@ import {
   Atras,
   Cuando,
   Cuidado,
+  Delicado,
   EnProgramacion,
   EnRevision,
   Final,
@@ -27,12 +28,14 @@ const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
 /** En qué paso va su cirugía. Con fecha, abrirla cuenta como que ya la vio. */
 export function Fecha({
   cirugia,
+  delicado,
   revisar,
   enPiso,
   pedir,
   alVolver,
 }: {
   cirugia: InicioDelPaciente["cirugia"];
+  delicado: boolean;
   /** Lo que sale si no hay nada que mostrar. */
   revisar: ReactNode;
   /** Internado: cómo va se lo dicen en informes, siempre; si no le falta nada, no se dice. */
@@ -51,7 +54,13 @@ export function Fecha({
     return (
       <>
         {atras}
-        {queda === "sinRed" ? <SinRed alReintentar={leer} /> : queda === "listo" ? revisar : null}
+        {queda === "sinRed" ? (
+          <SinRed alReintentar={leer} />
+        ) : delicado ? (
+          <Delicado />
+        ) : queda === "listo" ? (
+          revisar
+        ) : null}
       </>
     );
 
@@ -151,7 +160,7 @@ export function Fecha({
             </p>
           ) : null}
         </div>
-        {pidio ? null : (
+        {pidio || cirugia.urgencia ? null : (
           <Boton
             tamano="grande"
             ancho="completo"

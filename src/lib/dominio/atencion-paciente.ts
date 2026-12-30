@@ -142,12 +142,16 @@ export interface InicioDelPaciente {
     hora: string | null;
     /** Su solicitud trae un teléfono al cual llamarle; no se dice cuál. */
     llamar: boolean;
+    /** No espera fecha: no la pide. */
+    urgencia: boolean;
     faltan: Falta[];
     /** De qué servicios, si falta `int`; nulo, no está en el catálogo. */
     valoraciones: (string | null)[];
     /** Hoy ya dijo que la quiere. */
     pidio: boolean;
   } | null;
+  /** Piso lo tiene grave: es lo único que se le dice, en piso y en su fecha. */
+  delicado: boolean;
   /** Su paciente en piso; null, no aparece. */
   piso: {
     /** Lo de su cirugía; null, no espera ninguna. `actualizado`: «hoy, 7:40». */
@@ -319,11 +323,13 @@ export function leerInicio(
           fecha: siHay(cirugia.fecha),
           hora: siHay(cirugia.hora),
           llamar: cirugia.llamar === true,
+          urgencia: cirugia.urgencia === true,
           faltan: leerFaltas(cirugia.faltan),
           valoraciones,
           pidio: cirugia.pidio === true,
         }
       : null,
+    delicado: piso?.delicado === true,
     piso: piso
       ? {
           va: siHay(piso.estado)

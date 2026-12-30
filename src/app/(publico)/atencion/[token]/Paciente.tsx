@@ -229,6 +229,7 @@ export function Paciente({ token }: { token: string }) {
       return (
         <Fecha
           cirugia={inicio.cirugia}
+          delicado={inicio.delicado}
           revisar={revisar("fecha", "Mi fecha de cirugía")}
           enPiso={!!inicio.piso}
           pedir={pedir}

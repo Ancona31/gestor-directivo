@@ -85,6 +85,7 @@ describe("lo que lee el paciente", () => {
       comprobantes: [],
       queja: null,
       cirugia: null,
+      delicado: false,
       piso: null,
       horario: "De 8:00 a 11:00",
     });
@@ -117,6 +118,7 @@ describe("lo que lee el paciente", () => {
       fecha: null,
       hora: null,
       llamar: false,
+      urgencia: false,
       faltan: ["lab", "mat"],
       valoraciones: [],
       pidio: false,
@@ -160,6 +162,9 @@ describe("lo que lee el paciente", () => {
     expect(renglonesDeFaltas(["int"])).toEqual(["Valoración por otro servicio"]);
     expect(de({ actualizado: "2026-12-26 18:05" })?.va?.actualizado).toBe("el 26 dic, 18:05");
     expect(de({ fecha: "2027-01-06", hora: "13:30" })?.va?.hora).toBe("13:30");
+    expect(
+      leerInicio({ ...base, piso: { estado: null, delicado: true } }, true, ninguna),
+    ).toMatchObject({ delicado: true, piso: { va: null } });
     expect(de({ estado: "en_programacion" })?.va?.estado).toBe("en_programacion");
     expect(de({ estado: "pasada", paso_el: "2026-12-20" })?.va?.pasoEl).toBe("2026-12-20");
     expect(de({ actualizado: undefined, estado: null })).toEqual({ va: null });

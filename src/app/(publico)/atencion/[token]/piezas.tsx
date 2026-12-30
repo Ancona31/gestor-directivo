@@ -74,6 +74,13 @@ export const EnRevision = () => (
     <p className="text-cuerpo text-texto-secundario">Aquí va a ver su fecha nueva.</p>
   </Tarjeta>
 );
+/** Mientras Piso lo tenga grave, solo esto (Ángel, 30-dic). */
+export const Delicado = () => (
+  <Solo
+    titulo="El paciente está delicado."
+    texto="Acuda con su médico tratante para recibir informes."
+  />
+);
 /** Su día ya pasó y Quirófano no la ha cerrado ni movido. */
 export const YaPasoSuDia = ({ fecha, children }: { fecha: string; children?: ReactNode }) => (
   <Tarjeta>

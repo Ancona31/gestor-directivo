@@ -8,6 +8,7 @@ import {
   Ayuda,
   Cuando,
   Cuidado,
+  Delicado,
   EnProgramacion,
   EnRevision,
   Final,
@@ -25,7 +26,7 @@ import type { Pedir } from "./usePaciente";
 
 /** Cómo va su paciente en piso. Con fecha, abrirla cuenta como que ya la vio. */
 export function Piso({
-  inicio: { piso, nombre, turno, haySuTurno, sinTurno },
+  inicio: { piso, delicado, nombre, turno, haySuTurno, sinTurno },
   revisar,
   pedir,
   alVolver,
@@ -54,6 +55,13 @@ export function Piso({
       <>
         {atras}
         {queda === "sinRed" ? <SinRed alReintentar={leer} /> : queda === "listo" ? revisar : null}
+      </>
+    );
+  if (delicado)
+    return (
+      <>
+        {atras}
+        <Delicado />
       </>
     );
   const { va } = piso;

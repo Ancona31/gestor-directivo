@@ -590,7 +590,9 @@ const comoVa = (x: NonNullable<Caso["cirugia"]>, zona: string) =>
     ? `${diaCompleto(fechaEn(new Date(x.inicio), zona))}, ${horaDe(x.inicio, zona)}`
     : x.estado === "suspendida"
       ? "Suspendida"
-      : "En espera de fecha";
+      : x.estado === "en_programacion"
+        ? "En programación"
+        : "En espera de fecha";
 
 /** Lo que escribió, su contacto y lo que ya se había acordado. */
 function Detalle({ caso: c }: { caso: Caso }) {

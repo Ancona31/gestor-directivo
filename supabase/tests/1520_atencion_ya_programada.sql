@@ -1,6 +1,7 @@
 -- 1520 (pedido 151) · «Mi paciente está en piso» dice que ya está programada. Dos hospitales con horas distintas, y todo se repite.
 -- 1. Sin lugar. 2. Apartada y por autorizar, sin decir el día. 3. Con lugar confirmado. 4. La valoración que siga abierta.
 -- 5. Su día ya pasó. 6. La urgencia; la de otra estancia, no. En todos, «Mi fecha» dice lo mismo. 7. Qué no es una especialidad.
+-- 8. Grave: solo que está delicado, en las dos pantallas, y el jefe ve todo. Quien falleció, antes que nada.
 begin;
 
 create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1520-' || n)::uuid $$;
@@ -52,6 +53,9 @@ begin
      and c ->> 'fecha' is not distinct from coalesce(x ->> 'fecha', x ->> 'paso_el'), 'las dos pantallas: ' || i::text;
   return concat_ws(' | ', x ->> 'estado', coalesce(x ->> 'fecha', '-'), coalesce(x ->> 'paso_el', '-'), x ->> 'faltan', x ->> 'valoraciones', x ->> 'listo');
 end $$;
+create function pg_temp.quiere(p_h text) returns text language plpgsql as $$
+begin return (select app.atencion_quiere_fecha(pg_temp.canal(v.h), v.persona) ->> 'estado' from visto v where v.h = p_h);
+exception when others then return sqlstate; end $$;
 -- Todo lo de hasta ahora pasó hace un rato: lo que siga sí mueve la hora.
 create function pg_temp.antes(p_e uuid) returns void language plpgsql as $$
 begin
@@ -91,6 +95,8 @@ begin
   perform pg_temp.antes(x.id);
   assert pg_temp.inicio(h) -> 'piso' ->> 'actualizado' = viejo, 'desde que se programó: ' || (pg_temp.inicio(h) -> 'piso')::text;
 
+  assert not (pg_temp.inicio(h) -> 'cirugia' ->> 'urgencia')::boolean and pg_temp.quiere(h) = 'listo', 'mientras se confirma, puede pedirla';
+
   -- 2. Apartada en la mesa, y por autorizar: tampoco dice el día.
   perform set_config('app.mesa_escribe', '1', true);
   insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno, espacio, inicio, fin, cirugia_id, estado, hora_fija, programada_por)
@@ -119,6 +125,22 @@ begin
   perform app.fn_resolver_pendiente(i, 'Ya está');
   assert pg_temp.dice(h) = 'con_fecha | ' || d || ' | - | [] | [] | false', pg_temp.dice(h);
 
+  -- 8. Grave: solo que está delicado. Al quitárselo regresa todo.
+  perform app.fn_marcar_grave(x.id, true, 'Motivo reservado');
+  r := pg_temp.inicio(h);
+  assert r -> 'piso' = '{"estado": null, "delicado": true}' and r -> 'cirugia' = 'null'
+     and r::text not like '%reservado%' and r::text not like '%' || d || '%', r::text;
+  assert (select app.atencion_cirugia_de(p) ->> 'estado' from public.atencion_personas p join visto v on v.persona = p.id where v.h = probar.h) = 'con_fecha', 'el jefe ve todo';
+  assert pg_temp.quiere(h) = '22023', 'grave: no pide fecha';
+  -- Sin dejar su teléfono, o con otro número, lo mismo que hoy.
+  update public.atencion_personas set telefono = null where servicio_id = s;
+  assert pg_temp.inicio(h) -> 'piso' = 'null', 'sin su teléfono no se le dice';
+  update public.atencion_personas set telefono = '5550000015', nss = '1520000099' where servicio_id = s;
+  assert pg_temp.inicio(h) -> 'piso' = 'null' and pg_temp.inicio(h)::text not like '%delicado%', 'con otro número, el mensaje general';
+  update public.atencion_personas set nss = '1520000001' where servicio_id = s;
+  perform app.fn_marcar_grave(x.id, false);
+  assert pg_temp.dice(h) = 'con_fecha | ' || d || ' | - | [] | [] | false', pg_temp.dice(h);
+
   -- 5. Su día ya pasó y Quirófano no la ha cerrado ni movido.
   set local session_replication_role = replica;
   update public.programaciones_quirofano set fecha = d - 5, inicio = inicio - interval '5 days', fin = fin - interval '5 days' where id = g;
@@ -128,6 +150,7 @@ begin
   -- 6. La urgencia: sin lugar, y con lugar. También si Piso todavía lo tenía listo para programar.
   update public.cirugias set origen = 'urgencia', programacion_actual_id = null where id = c;
   assert pg_temp.dice(h) = sin_dia, pg_temp.dice(h);
+  assert (pg_temp.inicio(h) -> 'cirugia' ->> 'urgencia')::boolean and pg_temp.quiere(h) = '22023', 'una urgencia no pide fecha';
   update public.estancias set estado = 'listo_para_programar' where id = x.id;
   assert pg_temp.dice(h) = sin_dia, pg_temp.dice(h);
   update public.programaciones_quirofano set fecha = d, inicio = ini, fin = ini + interval '90 minutes' where id = g;
@@ -149,11 +172,12 @@ select pg_temp.probar('b');
 do $$
 declare r record;
 begin
-  -- Falleció: no aparece, con la cirugía todavía en la programación.
+  -- Falleció, y Piso lo había marcado grave: no aparece, con la cirugía todavía en la programación.
   set local session_replication_role = replica;
+  update public.estancias set grave = true, grave_motivo = 'Reservado' where id = (select estancia from visto where h = 'a');
   update public.estancias set egreso_en = now(), egreso_tipo = 'defuncion' where id = (select estancia from visto where h = 'a');
   set local session_replication_role = origin;
-  assert pg_temp.inicio('a') -> 'piso' = 'null' and pg_temp.inicio('b') -> 'piso' ->> 'estado' = 'con_fecha', 'cada quien lo suyo';
+  assert pg_temp.inicio('a') -> 'piso' = 'null' and pg_temp.inicio('a')::text not like '%delicado%' and pg_temp.inicio('b') -> 'piso' ->> 'estado' = 'con_fecha', 'cada quien lo suyo';
   -- La vecina no la abre por su dirección.
   assert app.atencion_inicio(pg_temp.canal('b'), (select persona from visto where h = 'a')) is null;
   assert not has_function_privilege('authenticated', 'app.atencion_cirugia_de(public.atencion_personas, uuid)', 'execute')

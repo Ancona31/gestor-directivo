@@ -726,5 +726,22 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
   // En piso no se le llama: no se le habla del teléfono.
   await expect(casa.getByText(/Esté atento al teléfono/)).toHaveCount(0);
+
+  // Grave: solo que está delicado, en las dos. Al quitárselo, regresa lo de siempre.
+  const grave = (si: boolean) =>
+    psql(`update public.estancias set grave = ${si}, grave_motivo = ${si ? "'Reservado'" : "null"}
+           where id = '${estancia}'`);
+  grave(true);
+  for (const cual of [/^Mi fecha de cirugía/, /^Mi paciente está en piso/]) {
+    await verla(cual);
+    await expect(casa.getByRole("heading", { name: "El paciente está delicado." })).toBeVisible();
+    await expect(
+      casa.getByText("Acuda con su médico tratante para recibir informes."),
+    ).toBeVisible();
+    await expect(casa.getByText(/programad|Neumología|Ya está|Reservado/)).toHaveCount(0);
+  }
+  grave(false);
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Su cirugía ya está programada")).toBeVisible();
   await calle.close();
 });

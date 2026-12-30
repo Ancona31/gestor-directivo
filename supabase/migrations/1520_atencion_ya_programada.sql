@@ -4,6 +4,9 @@
 --  · Estado nuevo, `en_programacion`: ya se programó, pero su lugar no está confirmado (apartado, por autorizar o todavía sin lugar).
 --    No trae el día. `paso_el`: el día que tenía, si ya pasó y Quirófano no la ha cerrado ni movido.
 --  · La urgencia programada de una estancia abierta se dice igual. «Mi fecha de cirugía» dice lo mismo en todos los casos.
+--  · Con el paciente marcado grave en Piso, solo que está delicado (Ángel, 30-dic): `delicado`, y nada de su cirugía en ninguna de
+--    las dos pantallas. La regla de quien falleció va antes. El jefe sigue viendo todo.
+--  · «Quiero mi fecha» no es para una urgencia ni para quien está grave.
 --  · Ya programada, la valoración de otra especialidad que siga abierta se sigue diciendo.
 --  · app.especialidad_de: lo que se cuenta como antecedente («cirugía cardiaca hace 2 años») no es a quién se le pide.
 
@@ -35,11 +38,18 @@ begin
     $b$from jsonb_array_elements(app.atencion_motivos(e, app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos', c.estado = 'programada')) m loop$b$,
     $a$when c.estado = 'suspendida' then 'suspendida' else 'espera' end$a$,
     $b$when c.estado = 'suspendida' then 'suspendida' when c.estado = 'programada' then 'en_programacion' else 'espera' end$b$,
-    $a$'programacion_id', case when v_puesta then g.id end,$a$, $b$'programacion_id', case when v_puesta then g.id end, 'cirugia_id', c.id,$b$);
+    $a$'programacion_id', case when v_puesta then g.id end,$a$, $b$'programacion_id', case when v_puesta then g.id end, 'cirugia_id', c.id, 'urgencia', coalesce(c.origen = 'urgencia', false),$b$);
 
-  execute pg_temp.cambiar_1520('app.atencion_quiere_fecha(bytea, uuid)', $a$not in ('espera', 'pasada')$a$, $b$not in ('espera', 'en_programacion', 'pasada')$b$);
+  execute pg_temp.cambiar_1520('app.atencion_quiere_fecha(bytea, uuid)', $a$not in ('espera', 'pasada') then$a$,
+    $b$not in ('espera', 'en_programacion', 'pasada')
+     or (app.atencion_cirugia_de(p) ->> 'urgencia')::boolean or app.atencion_en_piso(p) ? 'delicado' then$b$);
 
   execute pg_temp.cambiar_1520('app.atencion_en_piso(public.atencion_personas)',
+    $a$  -- Fuera de la unidad, en espera$a$, $b$  -- Grave: solo que está delicado, mientras Piso no se lo quite.
+  if e.grave then
+    return '{"estado": null, "delicado": true}';
+  end if;
+  -- Fuera de la unidad, en espera$b$,
     $a$and c.origen <> 'urgencia'$a$, $b$and (c.origen <> 'urgencia' or c.estado = 'programada')$b$,
     $a$  v_juicio := app.protocolo_juicio(e, v_semaforo);
 $a$, $b$  v_juicio := app.protocolo_juicio(e, v_semaforo);
@@ -57,6 +67,10 @@ $b$,
         (select z.creado_en from public.cirugia_preparacion z where z.cirugia_id = v_cirugia and z.servicio_id = e.servicio_id),
         (select z.solicitada_en from public.cirugia_urgencias z where z.cirugia_id = v_cirugia and z.servicio_id = e.servicio_id)) end,
       (select max(greatest(u.registrada_en, u.resuelta_en, u.anulada_en)) from public.cirugia_suspensiones u$b$);
+  execute pg_temp.cambiar_1520('app.atencion_inicio(bytea, uuid)',
+    'where x is not null and p.telefono is not null)', 'where x is not null and p.telefono is not null and v_piso -> ''delicado'' is null)',
+    $a$'llamar', x -> 'llamar',$a$, $b$'llamar', x -> 'llamar', 'urgencia', x -> 'urgencia',$b$);
+
   -- Lo que se le había dicho antes de esta entrega no traía el día que pasó: no cuenta como cambio.
   execute pg_temp.cambiar_1520('app.atencion_decir_piso(public.atencion_personas)', '{"valoraciones": [], "listo": false}', '{"valoraciones": [], "listo": false, "paso_el": null}',
     -- Confirmar el lugar, o quitarle lo firme, no deja su hora en la programación: cuenta desde que se nota.

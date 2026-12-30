@@ -39,13 +39,15 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 - «Así va …»: qué ya está, qué falta, fecha probable de su cirugía y la hora del último cambio. Sale solo de lo ya capturado; nadie escribe nada extra. (Á)
 - Frases fijas: Estudios de laboratorio, Radiografías, Valoración antes de la cirugía, Material para la cirugía.
 - Una valoración de otro servicio que sigue abierta y detiene la cirugía (1507) sale en «Falta»: «Valoración por Cardiología», una por servicio, con el nombre de la especialidad, la que sea (Á, 30-dic): la del catálogo de interconsultas o una de las que la app conoce (`app.especialidades_conocidas`, 1516), aunque se haya escrito a mano, si el texto empieza con ella y no es un antecedente («cirugía cardiaca hace 2 años»). Si no se reconoce, «Valoración por otro servicio». Nunca lo escrito, el motivo ni el resultado. Las de seguimiento que se repiten no salen. (Á, 30-dic; 1508) En «Mi fecha de cirugía», si está internado, igual.
+- **Grave** (Á, 30-dic; 1520): «mientras el paciente tenga el estado de grave, solamente dirá: el paciente está delicado, acuda con su médico tratante para recibir informes». Aquí y en «Mi fecha de cirugía», nada más. Al quitarle el estado en Piso regresa lo normal. La regla de quien falleció va antes; el turno, la incapacidad y la queja no cambian.
 - **Ya programada** (Á, 30-dic; 1520), arriba de lo demás:
   - Con su lugar confirmado en Quirófano: «Su cirugía ya está programada», con el día, la hora y «Puede cambiar sin previo aviso, incluso un día antes».
   - Apartada, por autorizar o todavía sin lugar: «Su cirugía está en programación. Falta confirmar la fecha.» Sin el día.
   - Su día ya pasó y Quirófano no la ha cerrado ni movido: la misma frase de «Mi fecha de cirugía», sin «Quiero mi fecha».
   - Suspendida: «Su cirugía se suspendió. Jefatura está revisando su caso», como en «Mi fecha de cirugía».
   - La urgencia ya programada, igual.
-  - **«Mi fecha de cirugía» dice lo mismo en todos los casos.** (PM, 30-dic)
+  - **«Mi fecha de cirugía» dice lo mismo en todos los casos.** (PM, 30-dic) Excepción: en cama de otro servicio aquí se calla su cirugía y allá sí sale, como ya era.
+  - «Quiero mi fecha» no sale en una urgencia ni con el paciente grave. El jefe lee «En programación». (PM, 30-dic)
   - La valoración de otra especialidad que siga abierta se sigue diciendo en «Falta», aunque para Piso ya no detenga.
 - Sin nada pendiente ni fecha, y solo si Piso lo da por listo: «Listo, en espera de que le asignen fecha». Si algo lo detiene y no se puede decir, queda solo el renglón de informes. (Á, 30-dic)
 - Si no hay nada que mostrar: «Revise bien el nombre y el número», con los que escribió ahí mismo para corregirlos, «Buscar otra vez» y «Si están bien, pregunte en el módulo de informes». (Á) Es igual en todos los casos: no dice por qué ni si esa persona existe. Al corregirlos no se le vuelven a pedir la CURP ni el teléfono que puso en esa página. En «Mi fecha de cirugía», lo mismo.
