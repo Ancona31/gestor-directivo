@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { comparticiones, simularCompartir, simularImpresora } from "./apoyo/impresion";
+import { esAccion } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -168,15 +169,24 @@ test("teléfono: tras compartir, lo que agrega otra persona aparece sin recargar
   await ctx.close();
 });
 
-/** Una hoja de compartir que no termina hasta que la prueba la suelta. */
+/** Una hoja de compartir que no termina hasta que la prueba la suelta (`__soltar`, en orden). */
 function compartirEnEspera() {
-  const w = window as unknown as { __soltar?: () => void };
+  const soltar: (() => void)[] = [];
+  (window as unknown as { __soltar: (() => void)[] }).__soltar = soltar;
   Object.defineProperty(Navigator.prototype, "canShare", { configurable: true, value: () => true });
   Object.defineProperty(Navigator.prototype, "share", {
     configurable: true,
-    value: () => new Promise<void>((listo) => (w.__soltar = listo)),
+    value: () => new Promise<void>((listo) => soltar.push(listo)),
   });
 }
+const compartiendo = (page: Page, n: number) =>
+  page.waitForFunction(
+    (k) => (window as unknown as { __soltar: unknown[] }).__soltar.length === k,
+    n,
+    { timeout: 45_000 },
+  );
+const soltar = (page: Page, i: number) =>
+  page.evaluate((k) => (window as unknown as { __soltar: (() => void)[] }).__soltar[k](), i);
 
 test("teléfono: si la hoja se cierra mientras se comparte, tampoco se detiene", async ({
   browser,
@@ -186,10 +196,68 @@ test("teléfono: si la hoja se cierra mientras se comparte, tampoco se detiene",
   const { ctx, page } = await enPendientes(browser, TELEFONO, [compartirEnEspera], j);
   await conectado(page, otraAgrega, id);
   await tocarImprimir(page, id);
-  await page.waitForFunction(() => "__soltar" in window, undefined, { timeout: 45_000 });
+  await compartiendo(page, 1);
   await hojaDe(page).getByLabel("Cerrar").click();
   await expect(hojaDe(page)).toBeHidden();
-  await page.evaluate(() => (window as unknown as { __soltar: () => void }).__soltar());
+  await soltar(page, 0);
   await loDeOtraLlegaSolo(page, otraAgrega, id);
+  await ctx.close();
+});
+
+for (const primero of ["la cerrada", "la abierta"] as const)
+  test(`teléfono: se cierra una mientras se comparte y se abre otra; sale primero ${primero} y las dos quedan por recabar`, async ({
+    browser,
+  }) => {
+    const { j, otraAgrega } = await escenario();
+    const [a, b] = [await otraAgrega("501"), await otraAgrega("502")];
+    const { ctx, page } = await enPendientes(browser, TELEFONO, [compartirEnEspera], j);
+    await expect(renglon(page, b)).toBeVisible({ timeout: 20_000 });
+    await esperarHidratacion(renglon(page, a).locator("[data-circulo]"));
+    await tocarImprimir(page, a);
+    await compartiendo(page, 1);
+    await hojaDe(page).getByLabel("Cerrar").click();
+    await expect(hojaDe(page)).toBeHidden();
+
+    await renglon(page, b).locator("[data-circulo]").click();
+    const boton = hojaDe(page).locator("[data-imprimir-formato]");
+    await expect(boton).toBeEnabled({ timeout: 45_000 });
+    if (primero === "la cerrada") {
+      await soltar(page, 0);
+      await expect.poll(() => impresa(a), { timeout: 20_000 }).toBe("1");
+      // La que está abierta se queda, lista para imprimirse.
+      await expect(boton).toBeEnabled();
+    }
+    await boton.click();
+    await compartiendo(page, 2);
+    await soltar(page, 1);
+    await expect(hojaDe(page)).toBeHidden({ timeout: 20_000 });
+    await expect.poll(() => impresa(b), { timeout: 20_000 }).toBe("1");
+    if (primero === "la abierta") await soltar(page, 0);
+    await expect.poll(() => impresa(a), { timeout: 20_000 }).toBe("1");
+    expect(impresa(b)).toBe("1");
+    await expect(page.locator('button[aria-busy="true"]')).toHaveCount(0);
+    await ctx.close();
+  });
+
+test("teléfono: si ya se cerró y no se pudo marcar, un aviso dice de quién", async ({
+  browser,
+}) => {
+  const { j, otraAgrega } = await escenario();
+  const id = await otraAgrega("501");
+  const { ctx, page } = await enPendientes(browser, TELEFONO, [compartirEnEspera], j);
+  await expect(renglon(page, id)).toBeVisible({ timeout: 20_000 });
+  await esperarHidratacion(renglon(page, id).locator("[data-circulo]"));
+  await tocarImprimir(page, id);
+  await compartiendo(page, 1);
+  await hojaDe(page).getByLabel("Cerrar").click();
+  await expect(hojaDe(page)).toBeHidden();
+  await page.route("**/*", (ruta) =>
+    esAccion(ruta.request()) ? ruta.abort("connectionreset") : ruta.fallback(),
+  );
+  await soltar(page, 0);
+  await expect(page.getByText("No se anotó como impresa")).toBeVisible();
+  await expect(page.getByText(/Paciente Prueba Al Dia 501 · Revisa la conexión/)).toBeVisible();
+  expect(impresa(id)).toBe("0");
+  await expect(renglon(page, id)).toBeVisible();
   await ctx.close();
 });

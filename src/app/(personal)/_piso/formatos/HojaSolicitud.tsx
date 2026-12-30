@@ -122,6 +122,8 @@ interface Emitida {
   folio: number | null;
   /** Fila de formatos_emitidos (para cumplir el primer tiempo cuando salió). */
   id: string | null;
+  /** Con la que se marca, también al reintentar: es de esta hoja, no de la que esté abierta. */
+  claveMarca: string;
 }
 
 /**
@@ -165,6 +167,7 @@ export function HojaSolicitud({
   abierta,
   alCerrar,
   alImpreso,
+  alNoMarcar,
   alSinImprimir,
 }: {
   abierta: SolicitudAbierta | null;
@@ -179,6 +182,8 @@ export function HojaSolicitud({
     /** false si ya estaba pedida y no hay nada propio que deshacer. */
     cambio: boolean;
   }) => void;
+  /** Salió, pero no se pudo marcar y la hoja ya se había cerrado: aquí ya no hay dónde decirlo. */
+  alNoMarcar: (r: { paciente?: string; error: string }) => void;
   /** «Ya la entregué sin imprimir» (solo con `ciclo`). Devuelve un error o null. */
   alSinImprimir?: (s: SolicitudAbierta) => Promise<string | null>;
 }) {
@@ -198,7 +203,6 @@ export function HojaSolicitud({
   // pendiente ni se mete en la de otro paciente (pedido 115).
   const vez = useRef(0);
   const clave = useRef<string>("");
-  const claveMarca = useRef<string>("");
   const temporizador = useRef<number | null>(null);
   const emitidaActual = useRef<Emitida | null>(null);
   const hojasPapel = useRef<{ blob: Blob; hojas: Promise<HojaDibujada[]> } | null>(null);
@@ -263,7 +267,6 @@ export function HojaSolicitud({
       return;
     }
     clave.current = crypto.randomUUID();
-    claveMarca.current = crypto.randomUUID();
     soltarEmitida();
     // Se reinicia la hoja al abrirse (otro paciente u otro formato).
     setCamino(caminoDeEntrega(leerEntorno(window.matchMedia("(max-width: 639px)").matches)));
@@ -340,11 +343,14 @@ export function HojaSolicitud({
     let cambio = true;
     if (abierta.ciclo && abierta.pendienteId && !reimpresion && e.id) {
       if (vez.current === esta) setFase("marcando");
-      const r = await marcarSolicitudImpresaAccion(e.id, claveMarca.current).catch(
+      const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca).catch(
         siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
       );
       if (!r.ok) {
-        if (vez.current !== esta) return;
+        if (vez.current !== esta) {
+          alNoMarcar({ paciente: abierta.paciente, error: r.error });
+          return;
+        }
         setError(r.error);
         setFase("reintentar");
         return;
@@ -475,7 +481,11 @@ export function HojaSolicitud({
       );
       if (vez.current !== esta) return;
       soltarEmitida();
-      const e: Emitida = { ...r, url: URL.createObjectURL(r.blob) };
+      const e: Emitida = {
+        ...r,
+        url: URL.createObjectURL(r.blob),
+        claveMarca: crypto.randomUUID(),
+      };
       emitidaActual.current = e;
       setEmitida(e);
       entregar(e, false);
