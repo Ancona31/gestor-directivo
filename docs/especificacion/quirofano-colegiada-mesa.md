@@ -156,7 +156,7 @@ Se ven y se palomean en la ficha y en el detalle de la cola:
 | Material | No (aviso naranja si no está confirmado) | Su origen (solicitud de material). |
 | Donación de hemocomponentes | **No**; cumplida con 1 donador | El jefe del servicio y el moderador (Donadores 0 · 1 · 2). |
 
-Si Piso pidió donadores, su servicio ve junto a los de la mesa lo que cuenta Piso: «En Piso · Donadores: 1 de 2» (1512). Ninguno
+Si Piso pidió donadores, su servicio ve junto a los de la mesa lo que cuenta Piso: «En Piso · Donadores: 1 de 2» (1514). Ninguno
 de los dos números cambia al otro, y los demás servicios no lo ven.
 
 Un apartado que deja de estar listo conserva su lugar con aviso; el moderador decide «Se queda»,

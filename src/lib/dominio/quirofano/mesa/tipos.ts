@@ -67,7 +67,7 @@ export interface ProtocoloMesa {
   editable: boolean;
   /** Donación de hemocomponentes: cumplida con ≥ 1; no cuenta para «completo». */
   donadores: 0 | 1 | 2;
-  /** Lo que cuenta Piso de sus donadores (1512): solo a su servicio, y si se pidieron. */
+  /** Lo que cuenta Piso de sus donadores (1514): solo a su servicio, y si se pidieron. */
   donadoresPiso?: DonadoresDePiso | null;
   material: MaterialMesa;
 }
