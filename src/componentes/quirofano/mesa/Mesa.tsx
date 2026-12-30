@@ -42,7 +42,7 @@ import {
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosDeLaSemana, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { useLugaresMesa, type LoVistoMesa } from "./useLugaresMesa";
 import { crearClaves } from "./claves";
@@ -248,7 +248,7 @@ function MesaEscritorio({
     if (!programarInicial) return {};
     const item = deLaCola(cola, programarInicial);
     if (!item) return { aviso: YA_NO_ESTA };
-    const { apartar } = permisosMesa(lectura.fase, lectura.rol, {
+    const { apartar } = permisosDeLaSemana(lectura, lectura.rol, {
       esSuyo: true,
       turnoDeSuServicio: false,
     });
@@ -554,7 +554,7 @@ function MesaEscritorio({
       };
       const s = servicios.get(servicioDeTomada(tomada));
       // Con la junta cerrada, lo del jefe queda por autorizar (lo del moderador entra directo).
-      const porAutorizar = permisosMesa(lectura.fase, lectura.rol, {
+      const porAutorizar = permisosMesa(enFecha(lectura, t.fecha).fase, lectura.rol, {
         esSuyo: true,
         turnoDeSuServicio: false,
       }).extemporaneo;
@@ -1303,7 +1303,7 @@ function HojaDetalle({
 }) {
   const [duracion, setDuracion] = useState(duracionDe(i));
   const [completo, setCompleto] = useState(false);
-  const permisos = permisosMesa(m.lectura.fase, m.lectura.rol, {
+  const permisos = permisosDeLaSemana(m.lectura, m.lectura.rol, {
     esSuyo: true,
     turnoDeSuServicio: false,
   });
