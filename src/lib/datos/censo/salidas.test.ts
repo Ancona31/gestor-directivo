@@ -397,28 +397,45 @@ describe("estado y grave con lo que se veía (1419)", () => {
     expect(f.nombres()).toEqual(["fn_cambiar_estado"]);
   });
 
-  it("salida del operado: grave va primero, y cada pendiente con su clave", async () => {
+  it("salida del operado: con lo que se veía y lo grave en un solo guardado, y cada pendiente con su clave", async () => {
     const ops = [
       { tipo: "salida", salida: "en_evolucion", motivo: "Se agravó" },
       { tipo: "grave", motivo: "Sangrado" },
       { tipo: "pendiente_libre", texto: "Curación" },
     ] as const;
-    const d = { visto: congelar({ grave: { grave: false, motivo: null } }), clave: CLAVE };
-    const choca = clienteFalso({ fn_marcar_grave: FALLO });
+    const estado = { estado: "en_evolucion", motivo: "Vigilancia" };
+    const d = {
+      visto: congelar({ grave: { grave: false, motivo: null } }),
+      loVisto: { estado, otra: 1 },
+      clave: CLAVE,
+    };
+    const choca = clienteFalso({ fn_salida_operado: FALLO });
     await guardarSalidaCaso(choca.cliente, ESTANCIA, null, [...ops], d);
-    expect(choca.nombres()).toEqual(["fn_marcar_grave"]);
+    expect(choca.nombres()).toEqual(["fn_salida_operado"]);
 
     const f = clienteFalso({
       fn_salida_operado: { data: { estado: "en_evolucion" }, error: null },
     });
     await guardarSalidaCaso(f.cliente, ESTANCIA, null, [...ops], d);
-    expect(f.nombres()).toEqual(["fn_marcar_grave", "fn_salida_operado", "fn_crear_pendiente"]);
-    expect(f.llamadas[0].args).toMatchObject({
-      p_visto: { grave: { grave: false, motivo: null } },
+    expect(f.nombres()).toEqual(["fn_salida_operado", "fn_crear_pendiente"]);
+    const [salida, pendiente] = f.llamadas.map((x) => x.args as { p_clave: string });
+    expect(salida).toMatchObject({
+      p_grave: "Sangrado",
+      p_visto: { estado, grave: { grave: false, motivo: null } },
     });
-    const clave = (f.llamadas[2].args as { p_clave: string }).p_clave;
-    expect(clave).toMatch(/^22222222-2222-4222-8222-2222222222/);
-    expect(clave).not.toBe(CLAVE);
+    expect((salida as unknown as { p_visto: object }).p_visto).not.toHaveProperty("otra");
+    for (const x of [salida, pendiente])
+      expect(x.p_clave).toMatch(/^22222222-2222-4222-8222-2222222222/);
+    expect(pendiente.p_clave).not.toBe(salida.p_clave);
+  });
+
+  it("salida del operado sin marcarlo grave: lo grave no se compara, y sin el estado visto tampoco", async () => {
+    const ops = [{ tipo: "salida", salida: "alta" }] as const;
+    const visto = congelar({ grave: { grave: false, motivo: null } });
+    const f = clienteFalso({ fn_salida_operado: { data: {}, error: null } });
+    await guardarSalidaCaso(f.cliente, ESTANCIA, null, [...ops], { visto, clave: CLAVE });
+    expect(f.llamadas[0].args).not.toHaveProperty("p_visto");
+    expect(f.llamadas[0].args).not.toHaveProperty("p_grave");
   });
 });
 
