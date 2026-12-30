@@ -742,3 +742,4 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **410:** lleva la **1485**; esperar el aviso del PM para renombrar y traer `develop`.
 - **Esperando:** sha nuevo del 408 de Piso (72); función de Piso (127) y matrícula de Acceso (PR 409) para el vale, en otro PR.
 - **Trampa:** Postgres local se apaga solo tras un rato: `service postgresql start`.
+- **30-dic, 00:55 UTC. 128 j de Quirófano (`f8c016d10`): «pasa»**, MCP sí; contestado. Copias y bases borradas (también `sep2`). No queda ninguna revisión en curso; se espera lo de la lista de arriba.
