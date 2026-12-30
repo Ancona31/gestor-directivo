@@ -4,7 +4,12 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
-import { esperarHidratacion, esperarTarjetaVisible, recibeToques } from "./apoyo/reposo";
+import {
+  esperarHidratacion,
+  esperarTarjetaVisible,
+  recibeToques,
+  seAlcanzaALeer,
+} from "./apoyo/reposo";
 import { abrirSeccion } from "./apoyo/secciones";
 import {
   crearEnlacePersona,
@@ -336,9 +341,13 @@ test("en Pendientes: un toque cierra la pregunta; con «Sí», el renglón se qu
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(dice(renglon(lista, "anticoagulante"))).toHaveText("Sin preguntar");
   expect(abiertas(c)).toBe("3");
+  // La que regresa recorre a las que tenga debajo (su orden cambia en cada corrida): por 0.6 s no cuenta el toque
+  // donde había otra pregunta (`DE_PASO_MS`).
+  await recibeToques(page);
 
   const cronicas = renglon(lista, "cronicas");
   await boton(cronicas, "Sí: enfermedades crónicas").click();
+  await seAlcanzaALeer(page); // las opciones salen donde estaba la pregunta de abajo: 0.3 s (`RECIEN_ABIERTO_MS`)
   await boton(cronicas, "Diabetes").click();
   await expect.poll(() => enBase(c)).toBe("|false|diabetes|-");
   // Ya contestada, sigue ahí para marcar otra.
@@ -363,6 +372,7 @@ test("dos personas a la vez: nada se pierde y «Ninguna» enseña lo que la otra
   // Las dos anotan una alergia distinta en el mismo momento.
   await boton(renglon(fAna, "alergias"), "Sí: alergias").click();
   await boton(renglon(lBeto, "alergias"), "Sí: alergias").click();
+  await seAlcanzaALeer(beto); // las opciones salen donde estaba la pregunta de abajo: 0.3 s (`RECIEN_ABIERTO_MS`)
   await Promise.all([
     boton(renglon(fAna, "alergias"), "Penicilina").click(),
     boton(renglon(lBeto, "alergias"), "Látex").click(),
