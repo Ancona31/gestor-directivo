@@ -146,6 +146,10 @@ export function TarjetaModal({
           setMontado(false);
         },
       });
+    } else if (!abierto) {
+      // La pantalla se ocultó a media salida y su <dialog> ya se cerró: al volver no queda nada.
+      r.fijar(0);
+      r.ir(0, { alReposo: () => setMontado(false) });
     }
   }, [abierto, montado]);
 

@@ -555,6 +555,7 @@ begin
     ('app.atencion_suspendidas()', '{authenticated}'),
     ('app.fn_contestar_suspendida(uuid, uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
+    ('app.fn_direccion_para_el_paciente()', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
     -- Archivos (0018)
@@ -1434,6 +1435,16 @@ begin
     ('app.clave_material(text)', '{authenticated}'),
     ('app.fn_editar_clave_material(text, text, text[], boolean, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_marcar_equivalencia(text, text, text, jsonb, uuid)', '{authenticated}'),
+    -- 1485 · Material: claves propias del servicio (el catálogo de cada servicio, interno; avisar de parecidas, agregar, deshacer y
+    -- su ficha, solo de la jefatura).
+    ('app.clave_de_material(text)', '{}'),
+    ('app.clave_material_comparable(text)', '{authenticated,service_role}'),
+    ('app.catalogo_material(uuid)', '{}'),
+    ('app.parecidas_a_clave_material(uuid, text, text)', '{}'),
+    ('app.claves_parecidas_material(text, text)', '{authenticated}'),
+    ('app.fn_agregar_clave_propia(text, text, text[], uuid)', '{authenticated}'),
+    ('app.fn_deshacer_clave_propia(text)', '{authenticated}'),
+    ('app.clave_propia_material(text)', '{authenticated}'),
     -- 1271–1273 · Material: sistemas de osteosíntesis y juegos completos (comparar nombres y
     -- prefijos CIE-9 en columnas generadas y CHECK; siembra interna por servicio; lecturas para
     -- jefe, personal y quirófano; escrituras solo de la jefatura).
@@ -1679,6 +1690,7 @@ begin
     -- 1101 · Acceso: registro con enlace, la colegiada.
     ('app.servicios_de_registro(text)', '{service_role}'),
     ('app.renglones_de_solicitudes(uuid, uuid, boolean)', '{}'),
+    ('app.solicitudes_aparte(uuid)', '{}'),
     ('app.dar_alta_solicitud(privado.solicitudes_acceso, uuid)', '{}'),
     -- Guardados de personas con la regla común (1320–1323).
     ('app.fn_cambiar_rotacion(uuid, boolean, date, jsonb, uuid)', '{authenticated}'),
@@ -1699,6 +1711,7 @@ begin
     ('app.fn_nombrar_suplente(uuid, date, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anular_suplencia(uuid)', '{authenticated}'),
     ('app.persona_de_la_jefatura(public.personal, uuid)', '{}'),
+    ('app.matricula_de(uuid, uuid)', '{}'),  -- 1480: la leen las funciones de los formatos
     ('app.fn_editar_persona(uuid, text, text, jsonb, uuid)', '{authenticated}'),
     ('app.cambio_de_activo(uuid)', '{}'),
     ('app.revisar_cambio_de_activo(uuid, bigint)', '{}'),
@@ -1888,7 +1901,7 @@ begin
     ('app.programacion_viva_de(public.cirugias)', '{}'),
     -- 1424: egresar con cirugía programada. Las tres piezas las llama solo la función de egreso de Piso.
     ('app.causas_de_egreso()', '{authenticated,service_role}'),
-    ('app.apartar_internamiento(uuid, text, uuid)', '{}'),
+    ('app.apartar_internamiento(uuid, text, uuid, uuid)', '{}'),
     ('app.oficial_quitadas_por_egreso(uuid, jsonb, jsonb)', '{}'),
     ('app.egreso_cirugia_json(public.cirugias, public.programaciones_quirofano)', '{}'),
     ('app.egreso_por_cerrar(public.cirugias, public.programaciones_quirofano)', '{}'),
@@ -2256,6 +2269,7 @@ begin
     ('app.mesa_turno_json(jsonb,uuid,date,turno_quirurgico)', '{}'),
     ('app.mesa_ve_nombre(jsonb,uuid)', '{}'),
     ('app.mesa_subida(uuid,text,uuid)', '{}'),
+    ('app.mesa_alcance(jsonb,uuid)', '{}'),
     ('app.mesa_ve(jsonb,uuid,text,uuid)', '{}'),
     -- 1180 · Mesa (P5): salas y servicios de apoyo desde la configuración de la colegiada.
     ('app.mesa_configuracion_salas()', '{authenticated}'),
@@ -2324,7 +2338,7 @@ begin
     ('app.lugar_visto(jsonb)', '{}'),
     ('app.ms_turno_ordenado(uuid,uuid,uuid,date,turno_quirurgico)', '{}'),
     ('app.programacion_de_ref(uuid,text,uuid,boolean)', '{}'),
-    ('app.programacion_formar(uuid,uuid,uuid,date)', '{}'),
+    ('app.programacion_formar(uuid,uuid,uuid,uuid,date)', '{}'),
     ('app.programacion_vista(programaciones_quirofano)', '{}'),
     ('app.fn_ms_programar(text,uuid,uuid,date,turno_quirurgico,smallint,boolean,integer,uuid,jsonb,text,boolean,boolean,jsonb,uuid,jsonb,jsonb)', '{authenticated}'),
     ('app.fn_ms_mover(uuid,integer,uuid,date,turno_quirurgico,smallint,boolean,boolean,jsonb,uuid,jsonb)', '{authenticated}'),

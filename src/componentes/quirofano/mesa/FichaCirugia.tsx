@@ -74,7 +74,8 @@ export function FichaCirugia({ cirugia: c, lectura: completa, alCerrar }: PropsF
     esSuyo: esSuyo || moderador,
     turnoDeSuServicio: false,
   });
-  const pasado = !!m && c.fecha < m.hoy;
+  // Ya operada, su lugar tampoco se cambia aunque sea de hoy.
+  const pasado = !!m && (c.fecha < m.hoy || !!c.operada);
   // S4: la cirugía de un servicio en SU sala propia es de solo lectura en la mesa.
   const dueno = t ? siglasDueno(lectura, t) : null;
   const deSalaPropia = !!t?.propiaDe && t.propiaDe === c.servicioHospitalId;
@@ -429,16 +430,18 @@ export function FichaCirugia({ cirugia: c, lectura: completa, alCerrar }: PropsF
               </>
             ) : null}
           </dl>
-          <RanuraRequisitos
-            cirugia={c.ref}
-            servicioHospitalId={c.servicioHospitalId}
-            protocolo={c.protocolo}
-            version={c.version}
-            soloLectura={pasado}
-            paciente={pacienteCorto(c.paciente, true)}
-            operacion={c.complemento}
-            cie9={c.codigo}
-          />
+          {c.operada ? null : (
+            <RanuraRequisitos
+              cirugia={c.ref}
+              servicioHospitalId={c.servicioHospitalId}
+              protocolo={c.protocolo}
+              version={c.version}
+              soloLectura={pasado}
+              paciente={pacienteCorto(c.paciente, true)}
+              operacion={c.complemento}
+              cie9={c.codigo}
+            />
+          )}
           {avisos.length ? (
             <section className="mesa-avisos" aria-label="Avisos">
               <h3>Avisos</h3>

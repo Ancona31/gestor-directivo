@@ -1,6 +1,6 @@
 /**
  * Cuáles de esas programaciones ya vio su paciente desde Atención a pacientes, en UNA lectura (1456). La base solo
- * contesta las del propio servicio y con la fecha que tienen ahora: al moverlas de día, deja de contarlas.
+ * contesta las del propio servicio y con la fecha y la hora que tienen ahora (1482): al moverlas, deja de contarlas.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 

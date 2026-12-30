@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   CATEGORIAS_MATERIAL,
+  CATEGORIA_PROPIA,
   agregarOtroNombre,
+  claveDeMaterial,
   comparable,
   consultaSuficiente,
   contarClaves,
@@ -97,9 +99,24 @@ describe("otros nombres (chips)", () => {
   });
 });
 
+describe("la clave como la guarda la base", () => {
+  it.each([
+    ["060.899.1808", "060.899.1808"],
+    ["0608991808", "060.899.1808"],
+    [" ort-001 ", "ORT-001"],
+    ["ort  001/a", "ORT 001/A"],
+    ["12", "12"],
+  ])("%j → %s", (texto, clave) => expect(claveDeMaterial(texto)).toBe(clave));
+
+  it.each([null, 5, "", "A", "-A1", "A1-", "Ñ-01", "A_1", "A".repeat(21)])("%j no lo es", (texto) =>
+    expect(claveDeMaterial(texto)).toBeNull(),
+  );
+});
+
 describe("categorías y textos", () => {
-  it("son las 14 de la maqueta", () => {
-    expect(CATEGORIAS_MATERIAL).toHaveLength(14);
+  it("son las 14 de la maqueta, y antes las propias del servicio", () => {
+    expect(CATEGORIAS_MATERIAL).toHaveLength(15);
+    expect(CATEGORIAS_MATERIAL[0]).toBe(CATEGORIA_PROPIA);
     expect(esCategoria("Placas")).toBe(true);
     expect(esCategoria("Cardiología")).toBe(false);
     expect(esCategoria(null)).toBe(false);

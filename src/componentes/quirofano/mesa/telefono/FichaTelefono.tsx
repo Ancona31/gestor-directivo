@@ -99,7 +99,8 @@ export function FichaTelefono({
   const suya = !!c && !!mi && c.servicioHospitalId === mi;
   const moderador = lectura.rol === "moderador";
   const t = c?.turno ? turnoDe(lectura, c.salaId, c.fecha, c.turno) : null;
-  const pasada = !!c && c.fecha < hoy;
+  // Ya operada, su lugar tampoco se cambia aunque sea de hoy.
+  const pasada = !!c && (c.fecha < hoy || !!c.operada);
   const cerrada = lectura.fase === "cerrada";
   // S4: sin «propio tramo»; lo de un servicio en su sala propia es de solo lectura en la mesa.
   const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: suya, turnoDeSuServicio: false });
@@ -126,7 +127,7 @@ export function FichaTelefono({
   const colocada = c ? textoMarca(c.colocadaEn, zona) : "";
   const minutos = c && dur?.id === c.programacionId ? dur.min : (c?.duracionMin ?? 0);
   const avisos = c ? avisosNaranjas(c) : [];
-  const proponer = !!c && suya && c.aceptacion === "pendiente";
+  const proponer = !!c && !c.operada && suya && c.aceptacion === "pendiente";
   // «Turno completo» junto al tiempo de sala, como en escritorio (solo antes del cierre).
   const conCompleto = editable && !!t && !cerrada;
   const otraEnElTurno =
@@ -352,34 +353,36 @@ export function FichaTelefono({
                 </div>
               ) : null}
             </div>
-            <RequisitosCirugia
-              cirugia={c.ref}
-              protocolo={c.protocolo}
-              version={c.version}
-              zona={zona}
-              compacto
-              edicion={
-                lectura.rol === "apoyo" || lectura.rol === "lector"
-                  ? undefined
-                  : edicionRequisitos(lectura, c.servicioHospitalId, c.protocolo)
-              }
-              propia={
-                suya
-                  ? {
-                      paciente: quienEs(c.paciente, true),
-                      marca: lectura.generadoEn,
-                      pedir: pasada
-                        ? undefined
-                        : {
-                            operacion: c.complemento,
-                            cie9: c.codigo,
-                            alCambiar: () => router.refresh(),
-                          },
-                    }
-                  : undefined
-              }
-              alCambiar={() => router.refresh()}
-            />
+            {c.operada ? null : (
+              <RequisitosCirugia
+                cirugia={c.ref}
+                protocolo={c.protocolo}
+                version={c.version}
+                zona={zona}
+                compacto
+                edicion={
+                  lectura.rol === "apoyo" || lectura.rol === "lector"
+                    ? undefined
+                    : edicionRequisitos(lectura, c.servicioHospitalId, c.protocolo)
+                }
+                propia={
+                  suya
+                    ? {
+                        paciente: quienEs(c.paciente, true),
+                        marca: lectura.generadoEn,
+                        pedir: pasada
+                          ? undefined
+                          : {
+                              operacion: c.complemento,
+                              cie9: c.codigo,
+                              alCambiar: () => router.refresh(),
+                            },
+                      }
+                    : undefined
+                }
+                alCambiar={() => router.refresh()}
+              />
+            )}
             <div className="mt-rens">
               <button
                 type="button"

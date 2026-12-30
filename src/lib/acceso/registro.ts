@@ -159,6 +159,8 @@ export interface SolicitudBandeja {
     desde: string | null;
     esSolicitud: boolean;
   } | null;
+  /** Se resuelve sola: no entra en «Autorizar a todos». La base no dice por qué. */
+  aparte: boolean;
 }
 
 /** El estado con que se veía cada solicitud al tocarla, por id. */
@@ -217,7 +219,7 @@ export function ofreceAutorizar(
 }
 
 /**
- * «Autorizar a los de base» se salta los posibles duplicados. A los residentes se les autoriza uno por
+ * «Autorizar a los de base» se salta las que van aparte (los posibles duplicados). A los residentes se les autoriza uno por
  * uno, con su guardia. El moderador, en la suya, autoriza a todos los de la colegiada.
  */
 export function idsParaTodos(
@@ -228,7 +230,7 @@ export function idsParaTodos(
     .filter(
       (s) =>
         s.estado === "pendiente" &&
-        !s.parecido &&
+        !s.aparte &&
         (de === "colegiada" ? esDeColegiada(s.categoria) : s.categoria === "medico_base"),
     )
     .map((s) => s.id);
@@ -352,6 +354,8 @@ export interface FilaSolicitud {
   parecido_desde: string | null;
   parecido_es_solicitud: boolean | null;
   servicio_hospital?: string | null;
+  /** Solo la bandeja de la colegiada (1478). */
+  aparte?: boolean;
 }
 
 const ESTADOS = new Set<EstadoSolicitud>([
@@ -383,6 +387,7 @@ export function solicitudDeFila(f: FilaSolicitud): SolicitudBandeja {
           esSolicitud: f.parecido_es_solicitud === true,
         }
       : null,
+    aparte: f.aparte === true || !!f.parecido_nombre,
   };
 }
 
