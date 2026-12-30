@@ -62,6 +62,8 @@ export interface SolicitudServicio {
   edad: number;
   nss: string;
   agregado: string;
+  /** De contacto, 10 dígitos (1490); vacío en las solicitudes de antes. */
+  telefonos: string[];
   estado: EstadoConcentrado;
   cerradaPor: CerradaPor | null;
   motivo: string | null;

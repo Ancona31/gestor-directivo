@@ -17,6 +17,7 @@ import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
+import { TelefonosContacto } from "@/componentes/quirofano/TelefonosContacto";
 import { PildoraMaterial, SangreCorta } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
 import {
@@ -1552,6 +1553,7 @@ export function Detalle({
             <dd>{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
             <dt>Ruta</dt>
             <dd>{NOMBRE_RUTA[s.ruta]}</dd>
+            <TelefonosContacto telefonos={s.telefonos} />
             {s.vecesSuspendida ? (
               <>
                 <dt>Suspendida</dt>

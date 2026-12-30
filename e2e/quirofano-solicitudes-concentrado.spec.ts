@@ -406,6 +406,11 @@ for (const tamano of [
         await page.waitForTimeout(450);
         expect(await colisiones(page)).toEqual([]);
         expect(await colisiones(page, "[data-detalle]")).toEqual([]);
+        // Los teléfonos, en el detalle; en la lista, no.
+        await expect(detalle.locator('[data-telefonos] a[href="tel:9990000001"]')).toHaveText(
+          "999 000 0001",
+        );
+        await expect(page.locator("[data-telefonos]")).toHaveCount(1);
         await detalle.getByRole("button", { name: "Cerrar" }).click();
         await expect(detalle).not.toHaveAttribute("data-abierto", "");
 

@@ -5,6 +5,7 @@ import { Boton, EstadoVacio, Hoja, Icono, clases } from "@/componentes/ui";
 import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
+import { TelefonosContacto } from "@/componentes/quirofano/TelefonosContacto";
 import { RetirarSolicitud } from "@/componentes/quirofano/RetirarSolicitud";
 import "@/componentes/quirofano/formulario/formulario.css";
 import "@/componentes/quirofano/quirofano.css";
@@ -344,6 +345,11 @@ function HojaDetalle({
           <dd className="text-texto">{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
           <dt className="text-texto-secundario">Ruta</dt>
           <dd className="text-texto">{NOMBRE_RUTA[s.ruta]}</dd>
+          <TelefonosContacto
+            telefonos={s.telefonos}
+            claseTitulo="text-texto-secundario"
+            claseDato="text-texto"
+          />
           <dt className="text-texto-secundario">La mandaste</dt>
           <dd className="text-texto">el {fechaDiaMes(s.enviadaEl)}</dd>
         </dl>
