@@ -85,6 +85,7 @@ import {
   type DesenlaceResultado,
   type ResultadoPosquirurgicoEstado,
 } from "./ResultadoPosquirurgico";
+import { SuspendidaOperada } from "./SuspendidaOperada";
 import "./cierre.css";
 import { NOMBRE_PUNTO, PUNTOS_PROTOCOLO } from "@/lib/dominio/quirofano/vigencias";
 
@@ -1166,6 +1167,7 @@ function Terminado({
           </div>
         ))}
       </div>
+      {ok ? <SuspendidaOperada cirugiaId={c.cirugia_id} suspendida={fin.r.suspendida} /> : null}
       {ok && fin.resultado ? (
         <ReintentarResultado
           r={resultado}

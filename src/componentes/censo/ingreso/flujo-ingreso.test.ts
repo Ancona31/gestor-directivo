@@ -29,6 +29,11 @@ import {
   tratanteOk,
   lineaResuelto,
   cirugiaALigar,
+  alCambiarDePersona,
+  ligarOk,
+  pasoPorLigar,
+  suspendidaALigar,
+  suspendidasAparte,
   pasosProtocolo as pasosProt,
   textoFuente,
   tratanteMostrado,
@@ -1271,6 +1276,161 @@ describe("de la consulta externa: para qué ingresa y su cirugía (E3)", () => {
     const ninguna = { ...d, ligar: "" };
     expect(cirugiaALigar(ninguna)).toBeNull();
     expect(planDeIngreso(ninguna).despues.some((a) => a.tipo === "ligar")).toBe(false);
+  });
+  describe("la que se suspendió y espera fecha (pedido 154)", () => {
+    const suspendida = (id: string, faltaMaterial = false) => ({
+      ...ligable(id, "operarse"),
+      suspendida: { fecha: "2026-01-12", causa: "Falta de material", faltaMaterial },
+    });
+    const para = (ligables: unknown[], extra: Partial<DatosEmbudoIngreso> = {}) =>
+      base("consulta_externa", {
+        proposito: "cirugia",
+        preq: "si",
+        ligables,
+        ...extra,
+      } as Partial<DatosEmbudoIngreso>);
+
+    it("se ofrece, no se elige sola y no deja ingresar sin contestar", () => {
+      const d = para([suspendida("s1")], { material: "no" });
+      expect(pasosIngreso(d)).toContain("ligar");
+      expect(cirugiaALigar(d)).toBeNull();
+      expect(ligarOk(d)).toBe(false);
+      expect(obligatoriosOk(d)).toBe(false);
+      const si = { ...d, ligar: "s1" };
+      expect(obligatoriosOk(si)).toBe(true);
+      expect(pideMaterial(si)).toBe(false);
+      expect(planDeIngreso(si).despues).toContainEqual({
+        tipo: "ligar",
+        cirugiaId: "s1",
+        version: 3,
+      });
+      const ninguna = { ...d, ligar: "" };
+      expect(obligatoriosOk(ninguna)).toBe(true);
+      expect(planDeIngreso(ninguna).despues.some((a) => a.tipo === "ligar")).toBe(false);
+    });
+    it("si su pedido de material ya no existe, se vuelve a preguntar", () => {
+      const d = para([suspendida("s1", true)], { ligar: "s1" });
+      expect(pideMaterial(d)).toBe(true);
+      expect(pasosIngreso(d)).toContain("material");
+    });
+    it("con otra programada, la programada sigue preseleccionada", () => {
+      const d = para([ligable("c1", "operarse"), suspendida("s1")]);
+      expect(cirugiaALigar(d)?.cirugiaId).toBe("c1");
+      expect(ligarOk(d)).toBe(true);
+    });
+    it("una que aparece después no se elige sola ni borra lo ya contestado del material", () => {
+      const antes = para([], { material: "si" });
+      const d = { ...antes, ligables: [suspendida("s1")] } as DatosEmbudoIngreso;
+      expect(cirugiaALigar(d)).toBeNull();
+      expect(d.material).toBe("si");
+      expect(pideMaterial(d)).toBe(true);
+    });
+    describe("quien entra por otra cosa", () => {
+      const vias: [string, DatosEmbudoIngreso][] = [
+        ["urgencias", base("urgencias", { preq: "si" })],
+        ["otro servicio", base("otro_servicio", { preq: "si" })],
+        ["otra razón", base("consulta_externa", { proposito: "estudios", preq: "si" })],
+      ];
+      it.each(vias)("%s: sin suspendida no se pregunta nada más", (_, d) => {
+        const con = { ...d, ligables: [ligable("c1", "operarse")] } as DatosEmbudoIngreso;
+        expect(pasosIngreso(con)).toEqual(pasosIngreso(d));
+        expect(pasosIngreso(con)).not.toContain("suspendida");
+        expect(ligarOk(con)).toBe(true);
+      });
+      it.each(vias)("%s: se ofrece solo la suspendida, sin elegirla", (_, d) => {
+        const con = {
+          ...d,
+          material: "si",
+          ligables: [ligable("c1", "operarse"), suspendida("s1")],
+        } as DatosEmbudoIngreso;
+        expect(pasosIngreso(con)).toContain("suspendida");
+        expect(suspendidasAparte(con).map((c) => c.cirugiaId)).toEqual(["s1"]);
+        expect(suspendidaALigar(con)).toBeNull();
+        expect(pasoPorLigar(con)).toBe("suspendida");
+        expect(pideMaterial(con)).toBe(true);
+        const ligar = (x: DatosEmbudoIngreso) =>
+          planDeIngreso(x).despues.filter((a) => a.tipo === "ligar");
+        const si = { ...con, ligarSuspendida: "s1" };
+        expect(ligarOk(si)).toBe(true);
+        expect(pideMaterial(si)).toBe(false);
+        expect(ligar(si)).toEqual([{ tipo: "ligar", cirugiaId: "s1", version: 3 }]);
+        // La deja pendiente: no se liga y lo que contestó del material sigue.
+        const no = { ...con, ligarSuspendida: "" };
+        expect(ligarOk(no)).toBe(true);
+        expect(ligar(no)).toEqual([]);
+        expect(planDeIngreso(no).despues).toContainEqual({ tipo: "material", requiere: true });
+      });
+      it("consulta externa sin decir para qué ingresa: también se pregunta", () => {
+        const d = para([suspendida("s1")], { proposito: null });
+        expect(pasoPorLigar(d)).toBe("suspendida");
+        expect(obligatoriosOk({ ...d, material: "no" })).toBe(false);
+      });
+      it("ya operado: solo la que no es lo que le hicieron", () => {
+        const conLado = (lado: string | null) => ({
+          ...suspendida("s1"),
+          procedimiento: { cie9: "79.35", texto: null },
+          suspendida: { fecha: "2026-01-12", causa: null, lado, faltaMaterial: false },
+        });
+        const operado = (cie9: string | null, lado: string | null) =>
+          base("posquirurgico", {
+            cirugia: "q1",
+            cirugiaInfo: { procedimiento: null, cie9, fin: null, sangradoMl: null, mayor: false },
+            lado: "derecho",
+            ligables: [conLado(lado)],
+          } as Partial<DatosEmbudoIngreso>);
+        expect(suspendidasAparte(operado("79.35", "derecho"))).toEqual([]);
+        expect(suspendidasAparte(operado("79.35", null))).toEqual([]);
+        expect(suspendidasAparte(operado(null, "derecho"))).toEqual([]);
+        expect(suspendidasAparte(operado("79.35", "izquierdo"))).toHaveLength(1);
+        // Se eligió y, al corregir la operación, resultó ser la que le hicieron: no se liga callada.
+        const corregida = { ...operado("79.35", "derecho"), ligarSuspendida: "s1" };
+        expect(planDeIngreso(corregida).despues.some((a) => a.tipo === "ligar")).toBe(false);
+        expect(
+          planDeIngreso({ ...corregida, ligables: [] }).despues.some((a) => a.tipo === "ligar"),
+        ).toBe(true);
+        expect(pasosIngreso(operado("81.51", "derecho"))).toContain("suspendida");
+        // De consulta externa: se liga la que le hicieron y, aparte, la que espera.
+        const d = para([ligable("c2", "posoperado"), suspendida("s1")], {
+          proposito: "posoperado",
+        });
+        const hecha = {
+          ...ligable("c2", "posoperado"),
+          procedimiento: { cie9: "81.51", texto: null },
+        };
+        const dos = {
+          ...d,
+          ligables: [hecha, conLado(null)],
+          ligarSuspendida: "s1",
+        } as DatosEmbudoIngreso;
+        expect(
+          planDeIngreso(dos).despues.flatMap((a) => (a.tipo === "ligar" ? [a.cirugiaId] : [])),
+        ).toEqual(["s1", "c2"]);
+      });
+      it("al cambiar el NSS o el agregado no se hereda lo contestado de la otra persona", () => {
+        const d = base("urgencias", {
+          ligables: [suspendida("s1")],
+          ligar: "c1",
+          ligarSuspendida: "s1",
+        } as Partial<DatosEmbudoIngreso>);
+        expect(alCambiarDePersona("", "1|A")).toBeNull();
+        expect(alCambiarDePersona("1|A", "1|A")).toBeNull();
+        for (const ahora of ["2|A", "1|B"]) {
+          const r = alCambiarDePersona("1|A", ahora)!;
+          const x = { ...d, ...r.cambio };
+          expect([x.ligables, x.ligar, x.ligarSuspendida]).toEqual([null, undefined, undefined]);
+          expect(suspendidaALigar(x)).toBeNull();
+          expect(r.previos.limpiar).toEqual(["ligar", "suspendida"]);
+        }
+      });
+      it("la urgencia que Quirófano suspendió no cuenta como la registrada", () => {
+        const u = { ...suspendida("u1"), origen: "urgencia" };
+        const d = base("posquirurgico", {
+          cirugia: "urgencia",
+          ligables: [u],
+        } as Partial<DatosEmbudoIngreso>);
+        expect(urgenciaOk(d)).toBe(false);
+      });
+    });
   });
   it("posoperado: sin protocolo, liga la realizada y queda en vigilancia posquirúrgica", () => {
     const d = base("consulta_externa", {

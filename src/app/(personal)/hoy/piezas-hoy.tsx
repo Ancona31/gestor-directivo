@@ -12,6 +12,7 @@ import {
   type ColorSistema,
   type NombreIcono,
 } from "@/componentes/ui";
+import { rutaDelBorrador, VERSION_BORRADOR_SALIDA } from "@/componentes/censo/salidas/a-medias";
 import { borradoresVisibles, espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import type { BorradorAMedias, TarjetaAhora } from "@/lib/dominio/hoy/ahora";
@@ -235,9 +236,6 @@ export function TarjetaAhoraVista({
 }
 
 // ── Lo dejado a medias en este aparato ─────────────────────────────────────────
-/** Versión de los borradores de los embudos de salida (EmbudoPasos, VERSION_BORRADOR_SALIDA). */
-const VERSION_SALIDAS = 1;
-
 /**
  * El borrador más reciente de quien mira en ESTE aparato (sessionStorage): el ingreso o un embudo
  * de salida. Solo se lee en el navegador (después de hidratar).
@@ -254,12 +252,9 @@ export function useBorradorAMedias(personalId: string | null): BorradorAMedias |
         actualizado: x.actualizado,
       });
     }
-    for (const x of leerBorradores(`salidas:${personalId ?? "jefe"}`, VERSION_SALIDAS)) {
-      const i = x.id.indexOf(":");
-      const clave = x.id.slice(0, i);
-      const estancia = x.id.slice(i + 1);
-      if (!/^[a-z-]+$/.test(clave) || !/^[0-9a-f-]{36}$/i.test(estancia)) continue;
-      const ruta = `/censo/${estancia}/${clave}`;
+    for (const x of leerBorradores(`salidas:${personalId ?? "jefe"}`, VERSION_BORRADOR_SALIDA)) {
+      const ruta = rutaDelBorrador(x.id);
+      if (!ruta) continue;
       candidatos.push({
         titulo: `${x.titulo.replace(/^Borrador · /, "")} a medias`,
         detalle: x.detalle,

@@ -28,6 +28,8 @@ export interface SuspensionBd {
   en: string;
   via: "qr" | "mano";
   resuelta: boolean;
+  /** 1528: no se reprogramó; se operó de urgencia ese día. */
+  operada_el: string | null;
   /** Su paciente egresó: dejó de esperar fecha (1424). */
   salio_en: string | null;
   por: string | null;
@@ -55,6 +57,15 @@ export interface ExternaBd {
   /** Piso ya le puso cama o datos: no se retira desde aquí. */
   tocado: "cama" | "datos" | null;
   puede_retirar: boolean;
+}
+
+/** 1528: la suspendida que se cerró sola al operarla de urgencia, para el aviso y su «Deshacer». */
+export interface SuspendidaOperadaBd {
+  cirugia_id: string;
+  /** El día en que se suspendió. */
+  fecha: string;
+  /** El material que se canceló con ella. */
+  material: string | null;
 }
 
 export interface CierreBd {
@@ -90,6 +101,7 @@ export interface CierreBd {
   }[];
   estancia_id: string | null;
   externa: ExternaBd | null;
+  suspendida_operada: SuspendidaOperadaBd | null;
   /** Jefe o suplente, con la cirugía cerrada. */
   puede_anular: boolean;
   cerrable: boolean;

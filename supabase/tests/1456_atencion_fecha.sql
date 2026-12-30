@@ -237,7 +237,7 @@ reset role;
 -- ── Suspendida: qué traer, nunca por qué ──────────────────────────────────────
 set local session_replication_role = replica;
 update public.cirugias set estado = 'suspendida', programacion_actual_id = null where id = pg_temp.id_de('a');
-select pg_temp.agregar('a', 'cirugia_suspensiones', '{"egreso_estancia_id": null, "salida_estancia_id": null, "tipo": "suspendida", "faltan": ["laboratorios", "vpa"], "causa": "protocolo_incompleto", "grupo": "valoracion", "via": "mano", "detalle": "Causa interna", "que_falta": null, "resuelta_en": null, "reprogramada_en_id": null, "programacion_id": null, "anulada_en": null, "anulada_motivo": null}');
+select pg_temp.agregar('a', 'cirugia_suspensiones', '{"egreso_estancia_id": null, "salida_estancia_id": null, "tipo": "suspendida", "faltan": ["laboratorios", "vpa"], "causa": "protocolo_incompleto", "grupo": "valoracion", "via": "mano", "detalle": "Causa interna", "que_falta": null, "resuelta_en": null, "reprogramada_en_id": null, "operada_en_id": null, "programacion_id": null, "anulada_en": null, "anulada_motivo": null}');
 set local session_replication_role = origin;
 do $$
 begin

@@ -28,6 +28,15 @@ describe("cirugiaLigableDeLaBase (forma de app.cirugias_ligables, 0951)", () => 
       programada: { texto: "21 de diciembre, turno matutino, primera hora" },
     });
   });
+  it("suspendida (1528): cuándo, por qué y si hay que volver a pedir su material", () => {
+    const suspendida = { fecha: "2026-01-12", causa: "Falta de material", falta_material: true };
+    expect(
+      cirugiaLigableDeLaBase({ cirugia_id: "c1", para: "operarse", suspendida }),
+    ).toMatchObject({
+      programada: null,
+      suspendida: { fecha: "2026-01-12", causa: "Falta de material", faltaMaterial: true },
+    });
+  });
   it("realizada: posoperado; basura: nada", () => {
     expect(
       cirugiaLigableDeLaBase({ cirugia_id: "c2", origen: "urgencia", para: "posoperado" }),

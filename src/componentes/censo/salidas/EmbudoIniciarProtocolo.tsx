@@ -45,9 +45,12 @@ import {
   choqueDe,
   conChoque,
   preguntarProtocolo,
+  useBorradorSalida,
   useVistoDelEmbudo,
   type PacienteSalida,
 } from "./EmbudosSalida";
+import { useAMedias } from "./a-medias";
+import { AvisosDeLoVigente, useVigente } from "./vigente";
 import { useChoqueVisto, type ChoqueDelEmbudo, type ResultadoGuardado } from "./EmbudoPasos";
 import { TarjetaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { preguntaMaterial } from "./flujo-salidas";
@@ -138,6 +141,11 @@ function Pantalla({
   const [requiere, setRequiere] = useState<boolean | null>(
     yaContestado ? materialContestado : materialYaPedido ? true : null,
   );
+  const [alAbrir] = useState(() => ({ marcados: [...marcados], requiere }));
+  const contesto =
+    requiere !== alAbrir.requiere ||
+    marcados.size !== alAbrir.marcados.length ||
+    alAbrir.marcados.some((t) => !marcados.has(t));
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<{
     texto: string;
@@ -147,6 +155,37 @@ function Pantalla({
   const v = useVistoDelEmbudo(p.estanciaId, visto, cirugiaYMaterialVistosValidos);
   const [choque, setChoque] = useState<ChoqueDelEmbudo | null>(null);
   const yaSeVio = useChoqueVisto(choque);
+  /** Se retomó lo de antes: los renglones marcados son de lo que se veía entonces. */
+  const [retomado, setRetomado] = useState(false);
+  const vigente = useVigente({
+    contestando: contesto || enviando || choque !== null,
+    revisa: retomado ? ["pendientes"] : [],
+    visto: v.enBorrador,
+  });
+  const borrador = useBorradorSalida(p, "iniciar-protocolo", TITULO_ACCION_PROTOCOLO[accion]);
+  const aMedias = useAMedias<{
+    marcados: RenglonTipo[];
+    requiere: boolean | null;
+    visto: object;
+    vigente: object | null;
+  }>({
+    lugar: borrador,
+    hay: contesto,
+    datos: () => ({
+      marcados: [...marcados],
+      requiere,
+      visto: v.visto,
+      vigente: vigente.loVisto(),
+    }),
+    alRetomar: (d) => {
+      setRetomado(true);
+      vigente.retomar(d.vigente, true);
+      v.enBorrador.retomar(d.visto);
+      setMarcados(new Set(d.marcados));
+      // Ya contestado, o ya pedido: vale lo que hay.
+      if (!yaContestado && !materialYaPedido) setRequiere(d.requiere);
+    },
+  });
   const reloj = useReloj();
   const ahora = reloj.ahora();
   const pedir = useMemo(() => {
@@ -178,6 +217,7 @@ function Pantalla({
       clave: v.clave({ pedir, requiereMaterial, visto }),
     }).catch(noSabemos);
     if (r.ok) {
+      aMedias.olvidar();
       alTerminar(r.valor.pedidos, r.valor.inicioId);
       return { ok: true };
     }
@@ -205,7 +245,9 @@ function Pantalla({
     if (enviando) return;
     setEnviando(true);
     setError(null);
+    const llego = aMedias.empezar();
     const r = await guardar();
+    llego(r.ok);
     setEnviando(false);
     setChoque(r.ok ? null : (r.choque ?? null));
     if (!r.ok && !r.choque)
@@ -237,7 +279,10 @@ function Pantalla({
         iconoResuelto="tijeras"
         alAtras={() => !enviando && setAbierto(false)}
         alCerrar={() => !enviando && setAbierto(false)}
-        alCerrado={alSalir}
+        alCerrado={() => {
+          aMedias.olvidar();
+          alSalir();
+        }}
         ocupado={enviando}
         pie={
           <BotonPie
@@ -251,6 +296,7 @@ function Pantalla({
           </BotonPie>
         }
       >
+        <AvisosDeLoVigente cambios={vigente.cambios} noSeGuardo={null} {...vigente.avisos} />
         <div className="flex flex-col gap-2" role="group" aria-label="Lo que lleva el protocolo">
           {propuesta.renglones
             .filter((r) => r.tipo !== MATERIAL)
