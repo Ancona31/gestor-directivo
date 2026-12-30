@@ -86,14 +86,17 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 30-dic, 18:40 UTC (manda sobre lo de abajo)
+## AHORA: 30-dic, 19:40 UTC (manda sobre lo de abajo)
 Instaladas en staging: hasta la **1526** (450, 76cbff893, corrida 52814429932; sin 1518, 1520, 1522, 1524 ni 1525, que no se usan). Orden (PM, 18:32 UTC): **1527** (el 97 de Piso, PR 439, que era 1522 y 1524) y **1528** (el 154). Una con número menor que la última instalada, staging la rechaza: comprobado.
 - **Unidos:** 446 (325a83649) y 448 de Quirófano, que trae lo de «fin de mes» (444, cerrado). Piso manda su sha del 439 cuando entre también el 445: ahí se revisa `entrega.ts`, donde se cruzan `MARCA_IMPRESION` y su `controlDePapel`.
-- La 1527 ya se ensayó encima de la 1526 (mismo SQL, otro número). Falta la 1528.
+- La 1527 ya se ensayó encima de la 1526 (mismo SQL, otro número).
+- **EN CURSO, 1528 de Quirófano** (154, rama `qx-suspendida-unica`, 7c9aaefc4, sin PR; pueden mandar otro sha si Piso o Material piden cambios): entra como en staging sobre la 1526, sola y con la 1527 delante. Leída la migración: servicio de la sesión y filtros bien; funciones internas sin permiso; el código en `src/lib`, MCP sí. **Falta:** correr en la base `b1523` las pruebas SQL de suspensión, material, cierre, colegiada, ingreso, 999, 1307, 1456, 1486, 1487 y 1528, tipos, capas y unitarias, y contestarle a Quirófano `REVISIÓN [154 · ensayo]` con «Compatible con MCP».
+- **Ensayo en un paso:** `scratchpad/ensayo.sh <último instalado> <archivo.sql>...` (levanta las bases, deja `sb430` hasta ese número, demo y `db push`). Carpeta `scratchpad/r1516` para las pruebas SQL (`BD_LOCAL=b1523`). La 1527 está en `scratchpad/aparte19`.
+- **445 unido** (37850a7dd). Piso mandará el sha del 439 para revisar `entrega.ts`.
 - **Al unirse 1527 o 1528:** leer la corrida de staging y decirle al PM.
 - **Menor, por corregir con el próximo cambio de navegación** (aviso de Piso, 30-dic): en `direccion-de-la-pantalla.ts`, si se toca «atrás» antes de que corra el efecto de la llegada anterior, `anotarLlegada()` gasta el aviso de releer y la pantalla a la que se vuelve se queda con lo de antes. Solo en las que no tienen en vivo; en navegador no salió en 250 vueltas. Arreglo: con `regreso`, no gastarlo si `vigente(verPuesta(), normal(deNext))` no es la de la barra. No basta comparar `deNext` con la barra: una pantalla puede haberla cambiado al montar (`ponerDireccion`). Con prueba unitaria de ese orden.
 - **No empezar hasta que lo diga el PM:** «en vivo» caído con servidor lento, y el 126.
-- **Trampa:** tras reiniciarse la máquina, `supabase_db_alinst` puede quedar apagado aunque `levantar.sh` termine («auth 503»): `docker start supabase_db_alinst` y esperar «auth 200».
+- **Trampa:** la máquina se reinicia sola cada rato; si algo dice «Connection refused», es eso. Tras reiniciarse, `supabase_db_alinst` puede quedar apagado aunque `levantar.sh` termine («auth 503»): `docker start supabase_db_alinst` y esperar «auth 200».
 
 ## AHORA: 30-dic, 08:35 UTC (anterior)
 - **Unidos y aplicados en staging:** bloque A (423), 426 (la 1485 corregida), bloque B (425) y Piso (427, 1500 a 1504). develop 33bf3bb6. **125 cerrado**; separación de claves y llaves completa. 399 cerrado.
