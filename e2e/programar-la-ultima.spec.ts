@@ -310,52 +310,57 @@ for (const [equipo, viewport] of [
       ["al llegar", "karla"],
       ["un segundo después", "karla"],
       ["y se abre sin elegir a nadie", null],
+      ["se sale con «atrás» y se abre sin elegir a nadie", null],
     ] as const)
-      test(`la primera termina de cargar ya fuera de la pantalla (${cuando}): no queda tomada`, async ({
-        page,
-      }) => {
-        const e = await sembrarMiServicio();
-        await entrarJefe(page, e.j);
-        await page.goto("/quirofano/solicitudes");
-        await expect(
-          page.locator(`[data-solicitud="${e.cx.maria}"]`).filter({ visible: true }).first(),
-        ).toBeVisible(T);
-        await page.waitForTimeout(1_500);
-        let llego = () => {};
-        const deMaria = new Promise<void>((r) => (llego = r));
-        await page.route(/\/quirofano\?.*programar=/, async (ruta) => {
-          // Solo tarda la carga de la página; lo que se pide después, no.
-          if (ruta.request().method() !== "GET") return ruta.fallback();
-          const respuesta = await ruta.fetch();
-          await new Promise((r) => setTimeout(r, 4_000));
-          await ruta.fulfill({ response: respuesta }).catch(() => undefined);
-          if (ruta.request().url().includes(e.cx.maria)) llego();
-        });
-        await programar(page, e.cx.maria);
-        // En el teléfono, mientras carga no hay barra: se sale con «atrás».
-        if (viewport.width < 1000) await page.goBack();
-        else await abrir(page, "/quirofano/solicitudes");
-        await expect(toma(page)).toHaveCount(0);
-        const boton = await abrirSolicitud(page, e.cx.karla);
-        await deMaria;
-        await page.waitForTimeout(cuando === "un segundo después" ? 1_000 : 200);
-        if (destino) {
-          await boton.click();
-          await tomada(page, destino);
-          await ponerla(page);
-          await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
-        } else {
-          await page.evaluate(() =>
-            (window as unknown as { next: { router: { push(r: string): void } } }).next.router.push(
-              "/quirofano",
-            ),
-          );
-          await expect(page.locator("[data-ms]").filter({ visible: true }).first()).toBeVisible(T);
-          await page.waitForTimeout(2_000);
+      // En el teléfono y el iPad de pie siempre se sale con «atrás».
+      if (viewport.width >= 1000 || !cuando.includes("«atrás»"))
+        test(`la primera termina de cargar ya fuera de la pantalla (${cuando}): no queda tomada`, async ({
+          page,
+        }) => {
+          const e = await sembrarMiServicio();
+          await entrarJefe(page, e.j);
+          await page.goto("/quirofano/solicitudes");
+          await expect(
+            page.locator(`[data-solicitud="${e.cx.maria}"]`).filter({ visible: true }).first(),
+          ).toBeVisible(T);
+          await page.waitForTimeout(1_500);
+          let llego = () => {};
+          const deMaria = new Promise<void>((r) => (llego = r));
+          await page.route(/\/quirofano\?.*programar=/, async (ruta) => {
+            // Solo tarda la carga de la página; lo que se pide después, no.
+            if (ruta.request().method() !== "GET") return ruta.fallback();
+            const respuesta = await ruta.fetch();
+            await new Promise((r) => setTimeout(r, 4_000));
+            await ruta.fulfill({ response: respuesta }).catch(() => undefined);
+            if (ruta.request().url().includes(e.cx.maria)) llego();
+          });
+          await programar(page, e.cx.maria);
+          // En el teléfono, mientras carga no hay barra: se sale con «atrás».
+          if (viewport.width < 1000 || cuando.includes("«atrás»")) await page.goBack();
+          else await abrir(page, "/quirofano/solicitudes");
           await expect(toma(page)).toHaveCount(0);
-        }
-        expect(estado(e.cx.maria)).not.toBe("programada");
-      });
+          const boton = await abrirSolicitud(page, e.cx.karla);
+          await deMaria;
+          await page.waitForTimeout(cuando === "un segundo después" ? 1_000 : 200);
+          if (destino) {
+            await boton.click();
+            await tomada(page, destino);
+            await ponerla(page);
+            await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
+          } else {
+            await page.evaluate(() =>
+              (
+                window as unknown as { next: { router: { push(r: string): void } } }
+              ).next.router.push("/quirofano"),
+            );
+            await expect(page.locator("[data-ms]").filter({ visible: true }).first()).toBeVisible(
+              T,
+            );
+            await page.waitForTimeout(2_000);
+            await expect(toma(page)).toHaveCount(0);
+          }
+          expect(estado(e.cx.maria)).not.toBe("programada");
+        });
 
     test("«atrás» mientras carga y luego «adelante»: queda tomada quien estaba", async ({
       page,
@@ -505,6 +510,41 @@ for (const [equipo, viewport] of [
         await page.waitForTimeout(1_000);
       }
       await expect(aviso).toHaveCount(0, { timeout: 100 });
+    });
+
+    test("el segundo toque a «Deshacer» del aviso no cae en lo que quedó ahí", async ({ page }) => {
+      const e = await sembrarMiServicio();
+      await entrarJefe(page, e.j);
+      await page.goto("/quirofano/solicitudes");
+      await ir(page, `/quirofano?programar=${e.cx.maria}`);
+      await tomada(page, "maria");
+      await ponerla(page);
+      await expect.poll(() => estado(e.cx.maria), T).toBe("programada");
+      const boton = page
+        .locator("[popover]:popover-open")
+        .getByRole("button", { name: "Deshacer", exact: true });
+      await expect(boton).toBeVisible(T);
+      await page.waitForTimeout(500); // ya se asentó
+      const caja = (await boton.boundingBox())!;
+      const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2];
+      await page.mouse.click(x, y);
+      // Lo que llega a cualquier cosa de la pantalla desde ahora: lo de atrás o el aviso que sigue.
+      await page.evaluate(() => {
+        const cayo: string[] = [];
+        Object.assign(window, { cayo });
+        for (const t of ["pointerdown", "click"])
+          document.addEventListener(t, () => cayo.push(t), true);
+      });
+      const cayo = () => page.evaluate(() => (window as unknown as { cayo: string[] }).cayo);
+      await page.waitForTimeout(350);
+      await page.mouse.click(x + 4, y + 3);
+      expect(await cayo()).toEqual([]);
+      await expect.poll(() => estado(e.cx.maria), T).not.toBe("programada");
+      // Después, ahí se puede tocar.
+      await page.waitForTimeout(1_000);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      expect(await cayo()).toEqual(["pointerdown"]);
     });
 
     test("mover a un festivo y que llegue otra: no pregunta, y dice de quién era", async ({
