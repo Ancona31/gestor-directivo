@@ -4,6 +4,8 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 30-dic-2026 | Entrevista. Página de la familia: «mientras el paciente tenga el estado de grave, solamente dirá: el paciente está delicado, acuda con su médico tratante para recibir informes», «hasta que no se quite ese dato». El PM entiende que vale en «Mi paciente está en piso» y «Mi fecha de cirugía» | Administrativo; revisan Acceso y Piso |
+| 30-dic-2026 | Entrevista. «Sí, que avise»: al imprimir todas, una hoja pendiente cuyos datos cambiaron queda aparte, con «Usar los datos de hoy» o «Imprimir así» (97) | Piso |
 | 30-dic-2026 | «Si apruebo»: los textos de Personas de la colegiada, «Para cuando se mande el enlace: 2 por correo, 1 por Telegram», «Por correo, cuando se mande» y «Por Telegram, cuando se mande» (https://claude.ai/artifact/VGBQ41AG8XGsE1SRcTgzMe) | Quirófano |
 | 30-dic-2026 | Entrevista. Lo grande: **«Primero revisar»**. Al entregarse lo que está en curso, nadie construye nada nuevo hasta terminar las revisiones (conector MCP, Seguridad y velocidad) | Todas las sesiones |
 | 30-dic-2026 | Entrevista. Después de las revisiones: en Administrativo, primero los reportes del jefe (estancia prolongada, en espera de cirugía y qué les falta, procedimientos del mes, suspendidas con su causa); en Piso, primero el registro de infecciones | Administrativo y Piso |
