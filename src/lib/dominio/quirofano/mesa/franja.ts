@@ -7,7 +7,7 @@
  * pone en palabras. Sin Next ni React.
  */
 import { porLiberarOficial } from "@/lib/dominio/calendario-servicio/liberar";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { diasEntre, fechaLarga, mayuscula, sumarDias } from "../dia";
 import {
   contar,
@@ -89,7 +89,7 @@ const loQueFalta = (dias: readonly DiaOficial[]) => {
 function versionYHora(l: LecturaOficial, d: DiaOficial): string {
   const v = d.versiones[0];
   const cuando = momentoOficial(v.en, l.zona);
-  const deHoy = paredEnZona(new Date(v.en), l.zona).slice(0, 10) === l.hoy;
+  const deHoy = paredEn(new Date(v.en), l.zona).slice(0, 10) === l.hoy;
   return `versión ${v.version} · ${deHoy ? `hoy ${cuando.slice(-5)}` : cuando}`;
 }
 
@@ -191,8 +191,8 @@ export function franjaOficial(l: LecturaOficial): FranjaOficial | null {
 }
 
 /** Hasta lo próximo que cambia solo: las 14:00 o la medianoche de la unidad (un poco después). */
-export function msHastaElCambio(ahora: Date, zona?: string | null): number {
-  const [h, m, s] = paredEnZona(ahora, zona).slice(11, 19).split(":").map(Number);
+export function msHastaElCambio(ahora: Date, zona: string): number {
+  const [h, m, s] = paredEn(ahora, zona).slice(11, 19).split(":").map(Number);
   const medianoche = (86_400 - (h * 3600 + m * 60 + s)) * 1000 + 1500;
   return Math.min(medianoche, msHastaLiberar(ahora, zona));
 }

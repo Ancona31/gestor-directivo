@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoSuspendida } from "../TextoSuspendida";
 import { useState, type ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import { textoSubida } from "@/lib/dominio/quirofano/mi-servicio/fechas";
@@ -293,7 +294,7 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
         ) : null}
         {suspension ? (
           <span className="ms-qi-susp" data-ms-suspension="">
-            {suspension}
+            <TextoSuspendida texto={suspension} />
           </span>
         ) : null}
         {no ? <span className="ms-qi-no">{no}</span> : null}

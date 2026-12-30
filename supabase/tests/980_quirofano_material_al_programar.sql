@@ -11,6 +11,7 @@
 -- 4. La vecina no ve ni toca nada de A (ni A de B) con ids reales.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad y son futuras.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

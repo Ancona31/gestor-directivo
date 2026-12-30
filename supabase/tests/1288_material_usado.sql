@@ -1,6 +1,7 @@
 -- Pruebas de 1287–1288 (Material, etapa B: el material que se usó). Dos unidades, como la 1283.
 -- Empresas, contratos y números inventados.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

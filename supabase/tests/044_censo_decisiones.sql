@@ -4,6 +4,7 @@
 -- con motivo, actualización diaria de un toque, egreso con medio y decisión de pendientes,
 -- quitar grave, preparación prequirúrgica, "Hoy en el piso" y entrega de guardia, y RLS.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -92,8 +93,8 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula,
 insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta)
 values ('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1',
         '00000000-0000-0000-0000-000000000103', 'vacaciones', app.fecha_merida(now()) - 1, app.fecha_merida(now()) + 3);
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000000b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000000d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000000d2', null, null)).id;
 -- 0252: capturar exige persona declarada: el dispositivo de B eligió a su residente.
@@ -101,7 +102,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000000cb', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', 'residente', 'Residente Prueba B');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000000cb', '00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000b2', null, 'R2');
-update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000000cb' where id = '00000000-0000-0000-0000-0000000000d2';
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000cb', '00000000-0000-0000-0000-0000000000d2');
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 grant select on k to anon;
@@ -125,7 +126,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c3');
 
 -- ── 1. Protocolo prequirúrgico por vía ─────────────────────────────────────────
 do $$

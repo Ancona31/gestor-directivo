@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { tarjetaVista } from "./apoyo/avisos";
 import {
   PIN_DE_PRUEBA,
   dispositivoDe,
@@ -98,9 +99,11 @@ for (const ancho of [320, 1280]) {
     expect(await estancia(estanciaId)).toMatchObject({ cama: "102" });
 
     // La X no guarda; volver a tocar vuelve a preguntar.
+    await tarjetaVista(page);
     await t.getByRole("button", { name: /^Cerrar/ }).click();
     await expect(t).toHaveCount(0);
     await opcion(page, "103").click();
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Poner la 103" }).click();
     await expect(resultado(page)).toHaveText("Cama 103", { timeout: 20_000 });
     expect(await estancia(estanciaId)).toMatchObject({ cama: "103" });
@@ -114,6 +117,7 @@ for (const ancho of [320, 1280]) {
     await abrirCama(page, estanciaId);
     await otra("fn_cambiar_cama", { p_estancia: estanciaId, p_cama: "104" });
     await opcion(page, "101").click();
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Dejar la 104" }).click();
     await page.waitForURL(/\/censo(\?|$)/);
     expect(await estancia(estanciaId)).toMatchObject({ cama: "104" });
@@ -137,6 +141,7 @@ for (const ancho of [320, 1280]) {
       await expect(renglon(t, "ahora")).toContainText("377", { timeout: 20_000 });
       await expect(renglon(t, "ahora")).toContainText(/Dos · \d\d:\d\d/);
       expect(await estancia(estanciaId)).toMatchObject({ cama: "377" });
+      await tarjetaVista(page);
       await t.getByRole("button", { name: "Poner la 355" }).click();
       await expect(resultado(page)).toHaveText("Cama 355", { timeout: 20_000 });
       expect(await estancia(estanciaId)).toMatchObject({ cama: "355" });
@@ -222,6 +227,7 @@ test("ya está en otro servicio: no ofrece ponerle la de aquí, sino regresarlo"
   await expect(renglon(t, "ahora")).toContainText("MI-4 · Medicina interna");
   await expect(t.getByRole("button", { name: "Dejar la MI-4" })).toBeVisible();
   await expect(t.getByRole("button", { name: /402/ })).toHaveCount(0);
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Regresarlo a Ortopedia" }).click();
   await expect(page).toHaveURL(new RegExp(`/censo/${estanciaId}/regresa$`));
   expect(await estancia(estanciaId)).toMatchObject({ cama: "MI-4", cama_ajena: true });
@@ -299,6 +305,7 @@ test("«Liberar y usar»: cambian los dos, y «Deshacer» regresa a los dos", as
   const t = tarjeta(page, "Ya lo cambiaron de cama");
   await expect(renglon(t, "ahora")).toContainText("603", { timeout: 20_000 });
   expect(await estancia(f.estanciaId)).toMatchObject({ cama: "601" });
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Poner la 601" }).click();
   await expect(resultado(page)).toHaveText("Cama 601", { timeout: 20_000 });
   expect(await estancia(estanciaId)).toMatchObject({ cama: "601" });
@@ -326,6 +333,7 @@ test("sale y se libera su cama, si ya está en otra: se elige cuál, y la salida
   await page.waitForTimeout(500);
   expect(await salidos(t)).toEqual([]);
   await foto(page, "sale-320");
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Sale y se guarda la 702" }).click();
   await expect(resultado(page)).toHaveText("Fuera de la unidad", { timeout: 20_000 });
   expect(await estancia(estanciaId)).toMatchObject({ cama: "702" });
@@ -375,6 +383,7 @@ test("«Regresó» eligiendo cama, si ya le dieron una: regresa a esa", async ({
   await opcion(page, /803/).click();
   const t = tarjeta(page, "Ya le dieron cama");
   await expect(renglon(t, "ahora")).toContainText("802", { timeout: 20_000 });
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Regresa a la 802" }).click();
   await expect(resultado(page)).toHaveText("Regresó a la unidad", { timeout: 20_000 });
   expect(await estancia(estanciaId)).toMatchObject({ cama: "802" });
@@ -437,6 +446,7 @@ test("dónde espera cama: el lugar pregunta; solo la hora no borra lo de otra pe
   expect(await salidos(t)).toEqual([]);
   await foto(page, "espera-320");
   expect(donde()).toBe("recuperacion -");
+  await tarjetaVista(page);
   await t.getByRole("button", { name: "Dejar «Recuperación»" }).click();
   await expect(t).toHaveCount(0);
 
@@ -506,6 +516,7 @@ for (const encendida of [false, true]) {
     expect(await salidos(t)).toEqual([]);
     await foto(page, `estado-${modo}`);
     expect(await estancia(estanciaId)).toMatchObject({ estado: "en_evolucion" });
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Poner Alta demorada" }).click();
     await expect(resultado(page)).toHaveText("Alta demorada", { timeout: 20_000 });
 
@@ -548,6 +559,7 @@ for (const encendida of [false, true]) {
     const t = tarjeta(page, "Ya cambió su estado");
     await expect(renglon(t, "ahora")).toContainText("Alta demorada · Papeleo", { timeout: 20_000 });
     expect(await estancia(estanciaId)).toMatchObject({ envio_tercer_nivel: false });
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Registrar sin tocar su estado" }).click();
     await expect(resultado(page)).toHaveText("Traslado a otra unidad", { timeout: 20_000 });
     expect(await estancia(estanciaId)).toMatchObject({
@@ -590,6 +602,7 @@ for (const encendida of [false, true])
     expect(
       psql(`select count(*) from public.salidas_operado where estancia_id = '${estanciaId}'`),
     ).toBe("0");
+    await tarjetaVista(page);
     await t.getByRole("button", { name: "Dejar lo que ya dice" }).click();
     await expect(resultado(page)).toHaveText("En evolución", { timeout: 20_000 });
     expect(await estancia(estanciaId)).toMatchObject({ grave_motivo: "Choque séptico" });

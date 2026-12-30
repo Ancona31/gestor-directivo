@@ -15,6 +15,7 @@ import type { UrgenciasDeLaGuardia as DatosUrgencias } from "@/lib/datos/quirofa
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { MiServicioConectado } from "./MiServicioConectado";
+import { RegresoAtencion } from "./RegresoAtencion";
 import { BotonUrgencias } from "./_mi-servicio/BotonesBarra";
 import { UrgenciasDeLaGuardia } from "./_urgencias/UrgenciasDeLaGuardia";
 
@@ -29,7 +30,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * externa, Suspendidas); se programa directo en espacios, tocando o arrastrando. Lo del servicio en
  * salas de la colegiada va en la franja «En la colegiada» (lectura). Jefe y suplente programan;
  * médicos de base y residentes ven. `?vista=dia|semana|mes&fecha=AAAA-MM-DD` abre ahí;
- * `?programar=<estancia|cirugía>` (censo, Solicitudes) abre con esa cirugía tomada. Abre en la semana
+ * `?programar=<estancia|cirugía>` (censo, Solicitudes) abre con esa cirugía tomada; con
+ * `&regreso=` igual, un botón para volver a Atención a pacientes. Abre en la semana
  * de hoy; el domingo, en la siguiente. Bajo 1000 px (teléfono, plegable) monta `MiServicioTelefono`.
  */
 export default function PaginaQuirofano({ searchParams }: PageProps<"/quirofano">) {
@@ -99,6 +101,7 @@ async function Contenido({
           }
         />
       </div>
+      <RegresoAtencion de={busqueda.regreso} cola={carga.cola} />
     </MarcoPiso>
   );
 }

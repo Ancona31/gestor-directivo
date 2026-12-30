@@ -2,6 +2,7 @@
 -- (a1/b1): jefa e1, suplente vigente c4, médico de base c5, residente c6 y proveedor aa; B (a2/b2), la vecina:
 -- jefe e2 y residente c8. Todo inventado.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 

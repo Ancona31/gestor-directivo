@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Mesa } from "@/componentes/quirofano/mesa/Mesa";
+import { useLlegadaDeProgramar } from "@/componentes/quirofano/useLlegadaDeProgramar";
 import type { Regreso } from "@/componentes/quirofano/mesa/CirugiasSemana";
 import type { CargaMesa } from "@/lib/datos/quirofano/mesa/carga";
 import { useQuirofanoEnVivo } from "../_mi-servicio/enVivo";
@@ -19,6 +20,7 @@ export function MesaConectada({
   rutaConfiguracion,
   dentroDeLaApp = false,
   yo,
+  programarInicial = null,
 }: {
   carga: CargaMesa;
   enlaceSubir?: string | null;
@@ -30,7 +32,10 @@ export function MesaConectada({
   dentroDeLaApp?: boolean;
   /** Quien mira: lo suyo no se relee dos veces. */
   yo: string | null;
+  /** `?programar=<cirugía>`, en minúsculas. */
+  programarInicial?: string | null;
 }) {
+  const llegada = useLlegadaDeProgramar(programarInicial);
   useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta, yo);
   return (
     <Mesa
@@ -45,12 +50,14 @@ export function MesaConectada({
       mes={carga.mes}
       mesInicio={carga.mesInicio}
       hoy={carga.hoy}
-      zona={carga.zona}
       enlaceSubir={enlaceSubir}
       inicioBarra={inicioBarra}
       regreso={regreso}
       rutaConfiguracion={rutaConfiguracion}
       dentroDeLaApp={dentroDeLaApp}
+      programarInicial={llegada.id}
+      llegada={llegada.n}
+      alSoltarLlegada={llegada.alSoltar}
     />
   );
 }

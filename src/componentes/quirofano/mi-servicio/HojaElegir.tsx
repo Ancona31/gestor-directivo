@@ -9,6 +9,7 @@ import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import type { ItemColaMs, LugarMs, TurnoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { BotonTurnoCompleto } from "../mesa/TiempoDeSala";
 import { diaCortoTitulo, jornadaDeFecha } from "../mesa/util";
+import { TextoSuspendida } from "../TextoSuspendida";
 import { useMiServicio } from "./contexto";
 import { HojaPrestar } from "./prestamos/HojaPrestar";
 import { duracionCorta, duracionDeItem, porQueNoSeToma } from "./util";
@@ -97,7 +98,7 @@ export function HojaElegir({
                   >
                     <span className="ms-elegir-t">
                       <span>
-                        <b>{nombre}</b> · {ORIGEN[i.cola]}
+                        <b>{nombre}</b> · <TextoSuspendida texto={ORIGEN[i.cola]} />
                       </span>
                       <small data-no={no ? "" : undefined}>
                         {no ?? [i.codigo, i.complemento].filter(Boolean).join(" ")}

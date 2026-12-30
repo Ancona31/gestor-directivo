@@ -9,6 +9,7 @@
 -- 5. Programada (el aviso de su ficha desaparece) y suspendida sí; retirada y operada no.
 -- Ninguna prueba depende de la hora del día.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
