@@ -108,7 +108,8 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 - Antes de escribir le enseña los cuatro temas: «Antes, vea si es uno de estos». Si no, escribe por qué quiere hablar con el jefe: con el QR saca turno; desde casa, se envía. (Á)
 
 ### 3.8 Su turno
-- Número, cuántas personas hay antes, y «Vale solo por hoy. Esté pendiente de la pantalla». No se aparta para otro día. (Á)
+- Número, cuántas personas hay antes, y «Vale solo por hoy. Esté pendiente de la pantalla de la sala. Para ver aquí cómo va, vuelva a cargar esta página». No se aparta para otro día. (Á)
+- No se actualiza sola: lee al entrar, al abrirla y al recargar, como las demás. (Á, 30-dic) Recién sacado no vuelve a preguntar. Al recargar se queda en esta pantalla, solo en esa pestaña y con la sesión viva; si volvió a leer el QR, empieza en el inicio. La tele de la sala sí sigue sola. Sin internet lo dice, con «Volver a intentar».
 
 ## 4. Los cuatro documentos
 - Uno solo de diseño: en el teléfono y en hoja carta. «el header del documento debe ser un membrete similar a los documentos oficiales como solicitudes de servicio de la unidad»: institución, hospital y servicio en grande, con los dos logos que ya se suben en Configuración (hospital a la izquierda, servicio a la derecha). Sin logo, solo el nombre y sin hueco. Sin escudos ni claves de formato inventados. (Á)
