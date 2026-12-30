@@ -2,7 +2,8 @@
 -- docs/especificacion/quirofano-servicio.md). Ángel, 30-dic: «quiero que sí deje, solamente que avise […] que pues al momento el
 -- doctor está de vacaciones y que no tiene suplente. O que se considere conseguir un suplente para esa fecha».
 --
---  · app.quirofano_aviso_cirujano: además dice si ya tiene suplente y quién, o que se considere conseguir uno. El motivo de la
+--  · app.quirofano_aviso_cirujano: además dice si ya tiene suplente y quién, o que se considere conseguir uno (el suplente que
+--    tampoco está ese día no cuenta). El motivo de la
 --    ausencia lo lee solo quien ya lo ve en Administrativo: la jefatura de su servicio y el propio médico. Los demás, «no está».
 --  · app.programacion_aviso_ausente(programación): el mismo aviso para el cirujano de una cirugía ya puesta.
 --  · Avisan también, y antes no: mover de día en «Mi servicio» y en la colegiada, apartar en la colegiada (también en lote) y
@@ -25,10 +26,12 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                      else ' y no tiene suplente. Considera conseguir uno para esa fecha.' end))
       from public.ausentismos a
       join public.personal p on p.id = a.personal_id and p.servicio_id = a.servicio_id
-      left join public.personal s on s.id = a.suplente_id and s.servicio_id = a.servicio_id
+      left join public.personal s on s.id = a.suplente_id and s.servicio_id = a.servicio_id and s.activo
+       and not exists (select from public.ausentismos o where o.servicio_id = p_servicio and o.personal_id = s.id
+                          and o.anulado_en is null and p_fecha between o.desde and o.hasta)
      where a.servicio_id = p_servicio and a.personal_id = p_cirujano and a.anulado_en is null
        and p_fecha between a.desde and a.hasta
-     order by a.suplente_id is null, a.desde, a.id
+     order by s.id is null, a.desde, a.id
      limit 1), (
     select jsonb_build_array(jsonb_build_object('clave', 'cirujano_ausente', 'texto',
              p.nombre_completo || ' no suple ese día: elige a otro cirujano.'))
