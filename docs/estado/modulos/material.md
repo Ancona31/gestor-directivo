@@ -734,4 +734,4 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 
 ### 29-dic, 23:50 UTC
 - **410:** en verde en `3d2904a25`; Quirófano: pasa, MCP sí. **Número final 1485** (la 1479 es de Administrativo), detrás de la 1484 y del 392. **No renombrar ni traer `develop` hasta que el PM avise que sigue.** Al hacerlo: migración, prueba y toda mención a «1479» (también en `vaciar-pacientes.sql`); luego 1485, 999, 1265, 1280, 1309, 1387, 1486, 1487 y 1488.
-- **392 (1466)** en `822b28de8`, con `develop` y el 389; «llave» en 77. Falta el verde en GitHub y avisar al PM con el sha. Entra después del 397 (1462) y del 391 (1465). Base local `sep2`.
+- **392 (1466)** en `822b28de8`, con `develop` y el 389; «llave» en 77. En verde y avisado al PM (30-dic, 00:06 UTC). Entra después del 397 (1462) y del 391 (1465).
