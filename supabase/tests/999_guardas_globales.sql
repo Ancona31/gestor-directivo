@@ -2346,6 +2346,7 @@ begin
     ('app.ms_puntos_externa(uuid)', '{}'),
     ('app.ms_puntos_piso(uuid)', '{}'),
     ('app.ms_sangre_de(uuid,uuid)', '{}'),
+    ('app.quirofano_donadores_de_piso(uuid)', '{}'),
     ('app.ms_respuesta(programaciones_quirofano,jsonb,boolean)', '{}'),
     ('app.ms_crear_programacion(jsonb,text,uuid,uuid,date,turno_quirurgico,integer,boolean,timestamp with time zone,timestamp with time zone,uuid,jsonb,text,boolean,jsonb,uuid)', '{}'),
     ('app.ms_tomar(jsonb,uuid,integer)', '{}'),

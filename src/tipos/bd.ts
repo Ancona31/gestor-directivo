@@ -6010,6 +6010,9 @@ export type Database = {
 "quirofano_detener_por_causa":
 { Args: { "p_causa": string,"p_estancia": string,"p_quien": string,"p_servicio": string,"p_tipo": string }; Returns: string
                            },
+"quirofano_donadores_de_piso":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "quirofano_edad":
 { Args: { "p_fecha": string,"p_paciente": string,"p_respaldo": number }; Returns: number
                            },
