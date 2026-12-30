@@ -608,8 +608,9 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
   await tel.getByLabel(/Teléfono/).fill("5500000014");
   await tel.getByRole("button", { name: "Seguir" }).click();
-  await expect(tel.getByRole("heading", { name: REVISE })).toBeVisible();
-  await expect(tel.getByLabel("Número de afiliación")).toHaveValue("0000 00 0014");
+  // Todavía no se interna: lo mismo que en su fecha.
+  await expect(tel.getByText("Todavía no tiene fecha")).toBeVisible();
+  await expect(tel.getByRole("heading", { name: REVISE })).toHaveCount(0);
 
   psql(`insert into public.estancias (unidad_id, servicio_id, paciente_id, clave_idempotencia, via_ingreso, edad_al_ingreso, cama,
                                       diagnostico_cie10, diagnostico_texto, requiere_protocolo)
@@ -637,6 +638,7 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await mal.getByLabel(/Teléfono/).fill("5500000024");
   await mal.getByRole("button", { name: "Seguir" }).click();
   await expect(mal.getByRole("heading", { name: REVISE })).toBeVisible();
+  await expect(mal.getByLabel("Número de afiliación")).toHaveValue("0000 00 0024");
   await expect(mal.getByLabel("CURP")).toHaveCount(0);
   await mal.getByRole("button", { name: "Buscar otra vez" }).click();
   await expect(mal.getByText(/^Tampoco hay nada que mostrar/)).toBeVisible();
@@ -711,5 +713,81 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await verla(/^Mi paciente está en piso/);
   await expect(casa.getByText("Listo, en espera de que le asignen fecha")).toBeVisible();
   await expect(casa.getByText("Valoración por Cardiología")).toHaveCount(0);
+
+  // Apartada en la mesa: está en programación, sin el día. Confirmada: ya está programada, y la valoración que falte.
+  const dia = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}') + 8`));
+  const aLas = (h: number) =>
+    `('${dia}'::timestamp + interval '${h} hours') at time zone app.zona_horaria_unidad('${unidadId}')`;
+  const programacion = uuid(
+    psql(`with s as (insert into public.salas (unidad_id, servicio_id, nombre, turnos, opera_fin_de_semana, ofrece_huecos)
+                     values ('${unidadId}', '${servicioId}', 'Sala 1', '{matutino}', true, false) returning id)
+          insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, inicio, fin,
+                                                       cirugia_id, estado)
+          select '${unidadId}', '${servicioId}', h.id, s.id, '${dia}', ${aLas(8)}, ${aLas(9)}, '${cirugia}', 'propuesta'
+            from s, public.servicios_hospital h
+           where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
+          returning id`),
+  );
+  psql(`update public.cirugias set estado = 'programada', programacion_actual_id = '${programacion}'
+         where id = '${cirugia}';
+        insert into public.pendientes (${suyo}, tipo, origen, descripcion, datos)
+          select unidad_id, servicio_id, id, 'interconsulta', 'manual', 'Tos por estudiar', '{"servicio": "Neumología"}' ${deEsta}`);
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Su cirugía está en programación.")).toBeVisible();
+  await expect(casa.getByText("Falta confirmar la fecha.")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toHaveCount(0);
+  // «Mi fecha» dice lo mismo.
+  await verla(/^Mi fecha de cirugía/);
+  await expect(casa.getByText("Su cirugía está en programación.")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toHaveCount(0);
+  psql(
+    `update public.programaciones_quirofano set estado = 'programada' where id = '${programacion}'`,
+  );
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Su cirugía ya está programada")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toBeVisible();
+  await expect(casa.getByText("8:00 de la mañana")).toBeVisible();
+  await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
+  await expect(casa.locator("body")).not.toContainText("Sala 1");
+  await verla(/^Mi fecha de cirugía/);
+  await expect(casa.getByText(diaCompleto(dia))).toBeVisible();
+  await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
+  // En piso no se le llama: no se le habla del teléfono.
+  await expect(casa.getByText(/Esté atento al teléfono/)).toHaveCount(0);
+
+  // Grave: solo que está delicado, en las dos. Al quitárselo, regresa lo de siempre.
+  const grave = (si: boolean) =>
+    psql(`update public.estancias set grave = ${si}, grave_motivo = ${si ? "'Reservado'" : "null"}
+           where id = '${estancia}'`);
+  grave(true);
+  for (const cual of [/^Mi fecha de cirugía/, /^Mi paciente está en piso/]) {
+    await verla(cual);
+    await expect(casa.getByRole("heading", { name: "El paciente está delicado." })).toBeVisible();
+    await expect(casa.getByText("Pase con su médico tratante a recibir informes.")).toBeVisible();
+    await expect(casa.getByText(/programad|Neumología|Ya está|Reservado/)).toHaveCount(0);
+  }
+  grave(false);
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Su cirugía ya está programada")).toBeVisible();
+
+  // Se fue de alta: que ya no está y el día, en las dos.
+  psql(`begin; set local session_replication_role = replica;
+        update public.estancias set egreso_en = now(), egreso_tipo = 'alta' where id = '${estancia}';
+        update public.cirugias set estado = 'realizada', programacion_actual_id = null where id = '${cirugia}'; commit;`);
+  for (const cual of [/^Mi fecha de cirugía/, /^Mi paciente está en piso/]) {
+    await verla(cual);
+    await expect(
+      casa.getByRole("heading", { name: "El paciente ya no está en piso." }),
+    ).toBeVisible();
+    await expect(casa.getByText(/^Fecha de egreso: /)).toBeVisible();
+    await expect(casa.getByText(/programad/)).toHaveCount(0);
+  }
+  // Pasado ese tiempo se encontró, y no tiene nada pendiente.
+  psql(`begin; set local session_replication_role = replica;
+        update public.estancias set ingreso_en = now() - interval '50 days', egreso_en = now() - interval '40 days' where id = '${estancia}'; commit;`);
+  await verla(/^Mi paciente está en piso/);
+  await expect(
+    casa.getByRole("heading", { name: /^En este momento no tiene una cirugía pendiente con / }),
+  ).toBeVisible();
   await calle.close();
 });
