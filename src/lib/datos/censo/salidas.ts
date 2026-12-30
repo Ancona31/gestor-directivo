@@ -72,7 +72,8 @@ import {
   deshacerCambioServicio,
   detenerProgramar,
   quitarDetencion,
-  programarSinProtocolo,
+  programarDirecto,
+  deshacerProgramarDirecto,
   deshacerSinProtocolo,
   programarConLabsAlterados,
   deshacerLabsAlterados,
@@ -809,23 +810,29 @@ export async function detenerProgramarCaso(
 }
 
 /**
- * Camino 2 (0641): programar sin protocolo completo. Jefe y médicos de base (la base lo comprueba
- * desde la sesión); motivo obligatorio («Otro» con texto). Idempotente por clave.
+ * «Programar sin protocolo quirúrgico» (1509): sin motivo; queda quién, cuándo y qué faltaba. Jefe y
+ * médicos de base (la base lo comprueba desde la sesión). No cambia el estado. Idempotente por clave.
  */
-export async function programarSinProtocoloCaso(
+export async function programarDirectoCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  d: { motivo: string; nota?: string; clave?: string },
+  clave: string | undefined,
   opciones?: OpcionesSalida,
-): Promise<ResultadoSalida<{ excepcionId: string; estado: EstadoEstancia }>> {
-  const motivo = MOTIVOS_SIN_PROTOCOLO.find((m) => m === d.motivo);
-  if (!motivo) return falla("Elige el motivo.");
-  const nota = texto(d.nota, 300);
-  if (motivo === "otro" && !nota) return falla("Escribe el motivo.");
-  const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
+): Promise<ResultadoSalida<{ id: string }>> {
   return conCaptura(cliente, opciones, estanciaId, (c) =>
-    programarSinProtocolo(c, estanciaId, { motivo, nota: nota || undefined, clave }),
+    programarDirecto(c, estanciaId, clave && UUID.test(clave) ? clave : undefined),
   );
+}
+
+/** Lo deshace quien lo puso o el jefe, mientras no esté programado (1509). */
+export async function deshacerProgramarDirectoCaso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  directaId: string,
+  opciones?: OpcionesSalida,
+): Promise<ResultadoSalida<{ id: string }>> {
+  if (!UUID.test(directaId)) return falla("No válido.");
+  return conCaptura(cliente, opciones, estanciaId, (c) => deshacerProgramarDirecto(c, directaId));
 }
 
 /** Deshace «Sin protocolo completo» (quien la puso o el jefe): vuelve el camino normal. */

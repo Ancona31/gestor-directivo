@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import {
   ProgramarSinProtocolo,
   type MarcaSinProtocolo,
 } from "@/componentes/censo/salidas/ProgramarSinProtocolo";
+import { ProgramarDirecto } from "@/componentes/censo/salidas/ProgramarDirecto";
 import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import { leerQuien } from "@/app/(personal)/_piso/datos";
 import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
+import { verProgramarDirecto } from "@/lib/datos/censo/operaciones";
+import { puedeProgramar } from "@/lib/datos/quirofano/programar";
 import {
   gravesSinCubrir,
   leyendaLabsAlterados,
@@ -18,14 +21,17 @@ import {
   motivosDelProtocolo,
   puedeProgramarSinProtocolo,
 } from "@/lib/dominio/censo";
+import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
+import { rutaProgramar, rutaUrgenciaDe } from "@/lib/navegacion/programar";
 
 export const metadata: Metadata = { title: "Programar sin protocolo · Censo" };
 
 /**
- * Camino 2 (0641): «Programar sin protocolo / de urgencia». Solo jefe y médicos de base (la base lo
- * comprueba desde la sesión; aquí solo no se ofrece a los demás). Lo que falta lo dice la base.
- * Con Hb para transfundir o glucosa no operable (0960; Ángel, 11 dic) es «Programar de todos modos»:
- * los mismos, el mismo motivo, y queda registrado con el valor.
+ * «Programar sin protocolo» (1509; Ángel, 30 dic). Solo jefe y médicos de base (la base lo comprueba
+ * desde la sesión; aquí solo no se ofrece a los demás). El paciente grave va directo a «Solicitar
+ * urgencia»; los demás, también el operado, ven lo que falta y siguen a «Mi servicio». En protocolo
+ * con Hb para transfundir o glucosa no operable (0960; Ángel, 11 dic) es «Programar de todos modos»,
+ * con motivo, y queda registrado con el valor.
  */
 export default function Pagina({ params }: PageProps<"/censo/[estancia]/sin-protocolo">) {
   return (
@@ -75,7 +81,15 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
     glucosa: f.labs.glucosa,
     tsh: f.labs.tsh,
   };
-  const graves = f.estado_manual ? [] : gravesSinCubrir(j);
+  // Solo en protocolo: en los demás, el valor se dice en la advertencia y no pide motivo.
+  const enProtocolo = f.estado === "recien_ingresado" || f.estado === "listo_para_programar";
+  // Con una marca puesta, se queda aquí: es donde se deshace.
+  const conMarca =
+    (enProtocolo || f.estado === "programado") &&
+    !!(j?.sin_protocolo_completo || j?.labs_alterados);
+  if (f.grave && !conMarca && puedeProgramarSinProtocolo(rol))
+    redirect(rutaUrgenciaDe(f.estancia_id));
+  const graves = enProtocolo ? gravesSinCubrir(j) : [];
   if (j && graves.length > 0) {
     if (!puedeProgramarSinProtocolo(rol))
       return (
@@ -96,7 +110,6 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
         nombre={f.paciente.nombre}
         faltan={detienen.map((m) => ({ texto: m.texto, rojo: m.nivel === "rojo" }))}
         marcas={[]}
-        graves
       />
     );
   }
@@ -119,7 +132,7 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
       puedeDeshacer: s.puede_deshacer,
       esUrgenciaAceptada: s.origen === "urgencia_aceptada",
     });
-  if (j && marcas.length)
+  if (j && conMarca && marcas.length)
     return (
       <ProgramarSinProtocolo
         estanciaId={f.estancia_id}
@@ -133,45 +146,61 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
         marcas={marcas}
       />
     );
-  if (!j || j.requiere === false || f.estado_manual)
-    return (
-      <EstadoVacio
-        icono="bandeja"
-        titulo="No está en «Completar protocolo»"
-        descripcion={`${f.paciente.nombre} no tiene un protocolo que saltar.`}
-        className="mt-16"
-        accion={ficha}
-      />
-    );
-  if (j.listo)
-    return (
-      <EstadoVacio
-        icono="cheque"
-        titulo="Ya está para programar"
-        descripcion={`A ${f.paciente.nombre} no le falta nada: sigue el camino normal.`}
-        className="mt-16"
-        accion={ficha}
-      />
-    );
   if (!puedeProgramarSinProtocolo(rol))
     return (
       <EstadoVacio
         icono="candado"
         titulo="Solo el jefe y los médicos de base"
-        descripcion="Programar sin protocolo completo es una excepción con motivo; pídesela a ellos."
+        descripcion="Programar sin protocolo es de ellos; pídeselo."
         className="mt-16"
         accion={ficha}
       />
     );
-  const faltan = motivosDelProtocolo(j, f.estancia_id, labs, censo.config).filter(
-    (m) => m.clave !== "estado" && m.clave !== "detencion",
-  );
+  // Sin motivo (1509): la base dice qué falta y si algo no deja.
+  let directo: Awaited<ReturnType<typeof verProgramarDirecto>>;
+  let daDia: boolean | null;
+  try {
+    [directo, daDia] = await Promise.all([
+      verProgramarDirecto(cliente, f.estancia_id),
+      puedeProgramar(cliente),
+    ]);
+  } catch {
+    return (
+      <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
+    );
+  }
+  const { impide } = directo;
+  if (impide) {
+    const enMiServicio = daDia && (impide.clave === "listo" || impide.clave === "programado");
+    return (
+      <EstadoVacio
+        icono={impide.clave === "listo" ? "cheque" : "atencion"}
+        titulo={impide.texto}
+        descripcion={f.paciente.nombre}
+        className="mt-16"
+        accion={
+          enMiServicio ? (
+            <Link
+              href={impide.clave === "listo" ? rutaProgramar(f.estancia_id) : RUTA_QUIROFANO}
+              className={clasesBoton({})}
+            >
+              Ir a «Mi servicio»
+            </Link>
+          ) : (
+            ficha
+          )
+        }
+      />
+    );
+  }
   return (
-    <ProgramarSinProtocolo
+    <ProgramarDirecto
       estanciaId={f.estancia_id}
       nombre={f.paciente.nombre}
-      faltan={faltan.map((m) => ({ texto: m.texto, rojo: m.nivel === "rojo" }))}
-      marcas={[]}
+      faltan={directo.faltan.map((m) => ({ texto: m.texto, rojo: m.nivel === "rojo" }))}
+      daDia={daDia !== false}
+      yaPuesta={!!directo.vigente}
+      rutaMiServicio={rutaProgramar(f.estancia_id)}
     />
   );
 }

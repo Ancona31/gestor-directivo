@@ -539,7 +539,7 @@ test("capturas: pedir, recabar, cierre, «Otro», asignar y lo atorado a 390 y 1
     await page.keyboard.press("Escape");
     // Resumen de piso del residente.
     await page.goto("/hoy");
-    await expect(page.locator("[data-ahora]")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-entrada-pendientes]")).toBeVisible({ timeout: 20_000 });
     await foto(page, `${n}-resumen-de-piso`);
     // Médico de base: asignar.
     const pm = await entrarPersona(ctx, e.j, e.j.medicos[0]);

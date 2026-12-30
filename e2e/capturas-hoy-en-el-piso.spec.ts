@@ -92,7 +92,7 @@ for (const momento of ["normal", "ventana"] as const) {
       await page.goto(`/e/${await crearEnlacePersona(servicio, nombre)}`);
       await page.waitForURL(/\/(hoy|inicio)$/);
       await page.goto("/hoy");
-      await page.locator("[data-ahora]").waitFor();
+      await page.locator("[data-entrada-pendientes]").waitFor();
       await foto(page, `${ancho}${oscuro ? "-oscuro" : ""}-${momento}`);
       if (!oscuro && ancho >= 1024) {
         // Primera vista: qué bloques tienen su encabezado completo dentro de la ventana, sin desplazar.

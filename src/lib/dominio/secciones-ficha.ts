@@ -165,10 +165,22 @@ const CABEN = 3;
  * El protocolo plegado: «Completo», o qué le falta («Falta 1: VPO», «Faltan 2: VPO, ECG»,
  * «Faltan 5: VPO, ECG y 3 más»). Recibe lo mismo con lo que la ficha decide «Completo» (renglones
  * abiertos y laboratorios vencidos), así la línea y la lista no pueden decir cosas distintas.
+ * `delJuez` (`faltaSegunElJuez`): lo que falta según la base y no tiene renglón aquí («Falta 1:
+ * Valoración de Cardiología»); con algo ahí nunca dice «Completo».
  */
-export function resumenProtocolo(faltan: readonly FaltanteProtocolo[]): string {
-  const nombres = nombresFaltantes(faltan);
+export function resumenProtocolo(
+  faltan: readonly FaltanteProtocolo[],
+  delJuez: { valoraciones: readonly string[]; otras: readonly string[] } = {
+    valoraciones: [],
+    otras: [],
+  },
+): string {
+  const nombres = [...nombresFaltantes(faltan), ...delJuez.valoraciones];
   const n = nombres.length;
+  const { otras } = delJuez;
+  // «Corregir Hb 5, menor de 10»: no es un renglón que falte, se dice como lo dice la base.
+  if (n === 0 && otras.length)
+    return otras.length === 1 ? otras[0] : `${otras[0]} y ${otras.length - 1} más`;
   if (n === 0) return "Completo";
   const lista =
     n <= CABEN

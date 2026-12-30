@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Calendario" };
  * Administrativo · Calendario del servicio (fase 11): guardias, cirugías, ausencias, eventos y
  * festivos en Día, Semana y Mes. Lo ve todo el servicio; de una ausencia ajena, los demás solo ven
  * «ausente» (la base no les manda el motivo). Abre en el mes de hoy;
- * `?vista=dia|semana|mes&fecha=AAAA-MM-DD` abre ahí.
+ * `?vista=dia|semana|mes&fecha=AAAA-MM-DD` abre ahí; sin vista, en Semana.
  */
 export default function PaginaCalendario({ searchParams }: PageProps<"/administrativo">) {
   return (
@@ -93,7 +93,7 @@ async function Contenido({
           avisosSinCirugias={!!porResolver && !porResolver.quirofano}
           esJefe={quien.esJefe}
           puedeFestivos={puedeFestivos}
-          vistaInicial={vistaValida(busqueda.vista) ?? "mes"}
+          vistaInicial={vistaValida(busqueda.vista) ?? "semana"}
           fechaInicial={fecha}
         />
       </ProveedorReloj>

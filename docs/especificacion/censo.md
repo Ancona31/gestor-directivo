@@ -58,7 +58,7 @@ Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para 
 |---|---|
 | Recién ingresado | Protocolo prequirúrgico incompleto y **menos de 12 h** desde el ingreso (`recien_ingresado_horas`, por servicio; de fábrica 12) |
 | Completar protocolo | Lo mismo con **12 h o más** desde el ingreso. Se deduce al leer (no se guarda; en la base sigue `recien_ingresado`). Chip amarillo con portapapeles; nombre corto «En protocolo» |
-| Listo para programar | Protocolo completo y sin fecha, según **un solo juez** en la base (`app.protocolo_juicio`, 0640). No listo si falta algo del protocolo (no hecho, vencido o por recabar), VPO/VPA «no apto», grave, o lo que detiene «Programar» (piel o infección, otro). Las analíticas fuera de rango solo **avisan** (§ «Protocolo: un juez», abajo) |
+| Listo para programar | Protocolo completo y sin fecha, según **un solo juez** en la base (`app.protocolo_juicio`, 0640). No listo si falta algo del protocolo (no hecho, vencido o por recabar), VPO/VPA «no apto», una valoración de otra especialidad abierta (§8), grave, o lo que detiene «Programar» (piel o infección, otro). Las analíticas fuera de rango solo **avisan** (§ «Protocolo: un juez», abajo) |
 | Programado | Tiene fecha de cirugía (calendario del jefe). Es un hecho: ningún laboratorio, valoración ni bandera de grave lo regresa; si después sale algo serio, «Se sugiere reprogramar» (abajo) |
 | **Alta** (salida 1) | Salida del operado: cirugía pequeña o ambulatoria; pasa a listo para alta |
 | **Prealta** (salida 2) | Salida del operado: a las 24 h de la salida de quirófano es listo para alta (al leer, y la tarea de cada 15 min lo guarda) |
@@ -242,6 +242,14 @@ En un paciente ya operado (en Quirófano o ingresado como posquirúrgico, tambi�
 ## 8. Interconsultas
 
 Registro para control y estadística (la solicitud oficial sigue en PHEDS): especialidad y motivo breve opcional. Contador de días. Cada día la bitácora pregunta "¿vino?": sí / no / no y por qué. Sin respuesta ese día = sigue abierta.
+
+**Abierta, quita «Listo para programar»** (Ángel, pedido 141; 1507). Cada servicio que falta por valorar es un motivo del juez: «Falta valoración de Cardiología», con acceso directo a esa interconsulta.
+
+- Cuenta **toda** interconsulta abierta, también la que pidió una VPO o una VPA (esté abierta o ya apta) y la que no es para la cirugía. Con la VPO abierta se ven los dos faltantes: son distintos. Dos al mismo servicio se dicen una vez.
+- **No cuentan** las de seguimiento que se repiten ni el pendiente escrito a mano sin categoría («Otro»). El manejo conjunto no es un pendiente y no cambia.
+- Al contestarla, cancelarla, anularla o cerrarla con «Ya está», el paciente regresa solo al estado que le toca; con «Deshacer» vuelve a faltar. Si pidió algo y va a volver, sigue abierta y sigue faltando.
+- **Solo antes de programar.** Un programado no se mueve ni se le estorba; el operado y el de manejo conservador, igual. «Se opera aceptando el riesgo» la deja pasar.
+- **«Sin protocolo completo»** sirve igual. Si ya estaba puesta y después se pide otra, sigue pasando: se agrega a lo que le falta y la marca no termina sola hasta que se cierre.
 
 ## 9. Graves, urgencias y complicaciones
 
@@ -433,7 +441,8 @@ Origen y citas: `docs/especificacion/origen/fallas-de-fondo-6-dic.md`. Migracion
   lista. La app no recalcula: muestra lo que trae la fila (`protocolo.motivos` y `protocolo.avisos`).
 - **Falta o aviso, en una sola lista** (`app.protocolo_es_aviso`; espejo en
   `AVISOS_DEL_PROTOCOLO`, con prueba que los compara). **Bloquean** el camino normal: lo que
-  falta, está vencido o por recabar; VPO o VPA «no apto»; grave; y las detenciones de «Programar».
+  falta, está vencido o por recabar; VPO o VPA «no apto»; la valoración de otra especialidad
+  abierta (1507, §8); grave; y las detenciones de «Programar».
   **Avisan** (no bloquean): Hb baja, TP prolongado, plaquetas bajas, glucosa no operable, TSH
   elevada, baja o crítica. El aviso se ve con su número y su umbral («Plaquetas 132 mil, menor de
   150 mil») en la ficha, en «Completar protocolo» y en el paso de programar. Los avisos se calculan
@@ -443,14 +452,34 @@ Origen y citas: `docs/especificacion/origen/fallas-de-fondo-6-dic.md`. Migracion
   reprogramar: <motivo>»**, que cada quien cierra; queda una marca discreta «Reprogramar» en la
   fila. Si el motivo cambia, la burbuja vuelve. No crea pendientes ni cambia el estado. (El cierre
   se recuerda por dispositivo.)
-- **Camino 2: «Programar sin protocolo / de urgencia»** (0641). Solo jefe y médicos de base (lo
-  comprueba la base). Motivo obligatorio de un toque: Urgencia · Indicación de la dirección o del
-  servicio · No hay especialista en la unidad · Otro (con texto). Muestra todo lo que falta o es
-  «no apto» antes de confirmar y guarda quién, cuándo, motivo y lo que faltaba
-  (`public.protocolo_excepciones`). El paciente queda «Sin protocolo completo» en la ficha, el
-  censo y el pase; los pendientes siguen abiertos; la marca termina sola cuando el protocolo se
-  completa. La deshace quien la puso o el jefe. La urgencia aceptada (0467) se lee como la misma
-  excepción. No salta las detenciones de «Programar» (piel o infección, otro).
+- **«Programar sin protocolo», directo a Quirófano** (1509, 30-dic-2026; cambia el camino 2 del
+  6-dic). Solo jefe y médicos de base (lo comprueba la base). Sin paso de motivo.
+  - **Grave**, en cualquier estado, también operado: «Programar sin protocolo» abre «Solicitar
+    urgencia» de Quirófano con el paciente ya puesto (`/quirofano/urgencia?paciente=<estancia>`). La
+    urgencia conserva su motivo y guarda lo suyo; Piso no guarda nada más.
+  - **Sin estar grave**: en «Acciones», «Programar sin protocolo quirúrgico». Una advertencia dice
+    que no tiene protocolo completo y lo que falta, también el material sin elegir, o «Falta decir si
+    lleva material» si nadie lo ha contestado para esta cirugía (lo dicho para la primera no cuenta);
+    «Continuar» sigue a «Mi servicio» con el paciente puesto (`/quirofano?programar=<estancia>`) para
+    darle día y sala. El médico de base no da día: se le dice que quedó en «Por programar» y que la jefatura le da día
+    y sala. Vale también para el operado en evolución, sin iniciar otra vez el protocolo.
+  - En quien ya se operó, la lista es la de la cirugía que sigue: la valoración, los laboratorios y el
+    «Se opera aceptando el riesgo» de la anterior no cuentan («No hay valoración para esta cirugía»,
+    «Laboratorios de antes de la última cirugía»). Nunca sale ni se guarda vacía: si todo está, dice
+    que no está «Listo para programar».
+  - Si se pone grave con esto puesto, la ficha enseña solo su urgencia, sin «Darle día y sala»; al
+    dejar de estar grave, vuelve.
+  - Se guarda quién, cuándo y qué faltaba (`public.programaciones_directas`). Tocar el botón no
+    cambia el estado, los pendientes ni la primera cirugía. La ficha lo dice, con «Deshacer» para
+    quien lo puso o el jefe mientras no esté programado. Sigue vigente si la cirugía regresa a la
+    cola o se suspende; termina cuando se realiza o se cancela, y no cuenta al egresar.
+  - No salta lo que lo detiene (piel o infección, otro). Con hemoglobina para transfundir o glucosa
+    no operable, quien está en protocolo sigue por «Programar de todos modos», con su motivo (0960);
+    en los demás, el valor se dice en la advertencia.
+  - Quirófano pregunta `app.programar_directo_vigente(estancia)`: quién, cuándo y qué faltaba, o nulo.
+  - Las marcas «Sin protocolo completo» (0641) ya puestas siguen como estaban: se ven en la ficha, el
+    censo y el pase, terminan solas al completarse el protocolo y las deshace quien la puso o el jefe.
+    La urgencia aceptada (0467) se lee como la misma excepción.
 - **Material de osteosíntesis** (0642): termina al imprimir la hoja o al entregarla sin imprimir
   (lo primero), como «Material solicitado» con quién y cuándo; sin recabar. El dato queda para
   Quirófano (`app.material_solicitado_de`); el flujo de Quirófano no se construye aquí.

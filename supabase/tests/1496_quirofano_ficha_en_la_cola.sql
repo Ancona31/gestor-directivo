@@ -82,7 +82,7 @@ reset role;
 do $$
 begin
   perform pg_temp.soy('carla');
-  assert app.ms_puntos_externa(pg_temp.t('x1')) is null and app.ms_sangre_de(null, pg_temp.t('x2')) = '{"sangre": null, "sangreLista": false}'
+  assert app.ms_puntos_externa(pg_temp.t('x1')) is null and app.ms_sangre_de(null, pg_temp.t('x2')) = '{"sangre": null, "sangreLista": false, "donadoresPiso": null}'
          and app.ms_puntos_piso(pg_temp.t('p1')) is null;
 end $$;
 rollback;

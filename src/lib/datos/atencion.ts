@@ -15,6 +15,7 @@ import {
   type PasoDelTurno,
   type Quejas,
 } from "@/lib/dominio/atencion";
+import { esperanAfuera, listosSinFecha } from "@/lib/dominio/atencion-dia";
 import type { TextosGuardados } from "@/lib/dominio/atencion-incapacidad";
 import type { Visto } from "@/lib/dominio/guardado";
 import type { Json } from "@/tipos/bd";
@@ -30,6 +31,8 @@ import {
   type SesionJefe,
 } from "./jefatura/comun";
 import type { SuspendidaBd } from "./quirofano/cierre";
+import { leerColaPiso } from "./quirofano/programacion";
+import { leerColaExterna } from "./quirofano/solicitud-externa";
 import { guardarConfiguracion } from "./jefatura/configuracion";
 
 /**
@@ -51,7 +54,14 @@ export async function leerAtencion(
   if (falla) throw new Error(`No se pudieron leer los turnos: ${codigoDeSqlstate(falla.code)}`);
   const atencion = leer(data, direccion);
   const lista = (cola.data ?? []) as unknown as SuspendidaBd[];
-  return { ...atencion, suspendidos: leerSuspendidos(lista, suyos.data, atencion.hoy) };
+  const conTodo = { ...atencion, suspendidos: leerSuspendidos(lista, suyos.data, atencion.hoy) };
+  // Con alguien afuera no salen: ni se leen.
+  if (esperanAfuera(atencion)) return conTodo;
+  const [piso, externa] = await Promise.all([
+    leerColaPiso(cliente),
+    leerColaExterna(cliente).catch(() => []),
+  ]);
+  return { ...conTodo, listos: listosSinFecha(piso, externa, conTodo) };
 }
 
 /** Las quejas de otro mes; `mes`, cualquiera de sus días. */

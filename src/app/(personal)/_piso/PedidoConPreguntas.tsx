@@ -243,6 +243,7 @@ export function TipoDelPendiente({
   texto,
   valor,
   alCambiar,
+  sinElegir = false,
   servicios,
   renglones,
   serie,
@@ -254,6 +255,8 @@ export function TipoDelPendiente({
   texto: string;
   valor: EstadoEscrito;
   alCambiar: (v: EstadoEscrito) => void;
+  /** Todavía no se elige y hace falta: «Elige el tipo», sin ninguno marcado. */
+  sinElegir?: boolean;
   servicios: readonly string[];
   renglones: RenglonAbierto;
   serie: SerieParaTipos;
@@ -308,13 +311,17 @@ export function TipoDelPendiente({
           clave="tipo"
           etiqueta="Tipo"
           valor={
-            <span
-              className="inline-flex min-w-0 items-center gap-2"
-              data-tipo-elegido={elegida.valor}
-            >
-              <Mosaico tipo={elegida.tipo} />
-              <span className="truncate">{elegida.titulo}</span>
-            </span>
+            sinElegir ? (
+              "Elige el tipo"
+            ) : (
+              <span
+                className="inline-flex min-w-0 items-center gap-2"
+                data-tipo-elegido={elegida.valor}
+              >
+                <Mosaico tipo={elegida.tipo} />
+                <span className="truncate">{elegida.titulo}</span>
+              </span>
+            )
           }
           resaltado={valor.categoria !== CATEGORIA_INICIAL}
           renglones={renglones}
@@ -323,7 +330,7 @@ export function TipoDelPendiente({
           <ListaDeOpciones
             etiqueta="Tipo del pendiente"
             opciones={opciones}
-            elegida={valor.categoria}
+            elegida={sinElegir ? null : valor.categoria}
             alElegir={elegir}
             deshabilitado={deshabilitado}
           />

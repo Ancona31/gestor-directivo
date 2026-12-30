@@ -23,6 +23,7 @@ import {
   type ElementoMenu,
   useZona,
 } from "@/componentes/ui";
+import { duracionDeAviso } from "@/lib/dominio/quirofano/duracion-aviso";
 import { RUTA_ANTERIORES } from "@/lib/dominio/quirofano/copias";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { EnlaceTransicion, useNavegar } from "@/componentes/ui/navegacion-transicion";
@@ -170,6 +171,7 @@ import { PendientesMs } from "../PendientesMs";
 import { useAdelantos } from "../useAdelantos";
 import { useSinPisar, type ConVisto, type LoVisto } from "../useSinPisar";
 import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
+import { esLaQueLlega } from "@/lib/dominio/quirofano/mi-servicio/directo";
 import type { OpSinPisar } from "@/lib/dominio/quirofano/mi-servicio/sin-pisar";
 import { useAlSoltarLlegada } from "../useAlSoltarLlegada";
 import { useEnCurso } from "../useEnCurso";
@@ -372,7 +374,7 @@ export function MiServicioTelefono({
   const detenidaAlLlegar = (): PestanaCola | null => {
     if (!programar) return null;
     for (const p of ["piso", "externa", "suspendidas"] as const) {
-      const i = carga.cola[p].find((x) => x.ref.id.toLowerCase() === programar.toLowerCase());
+      const i = carga.cola[p].find((x) => esLaQueLlega(x, programar));
       if (i?.detenido) return p;
     }
     return null;
@@ -383,8 +385,8 @@ export function MiServicioTelefono({
   const [colaAbierta, setColaAbierta] = useState(!!detenidoInicial);
   const tomadaAlLlegar = (): TomadaMs | null => {
     if (!programar) return null;
-    const i = [...carga.cola.piso, ...carga.cola.externa, ...carga.cola.suspendidas].find(
-      (x) => x.ref.id.toLowerCase() === programar.toLowerCase(),
+    const i = [...carga.cola.piso, ...carga.cola.externa, ...carga.cola.suspendidas].find((x) =>
+      esLaQueLlega(x, programar),
     );
     return i && !i.detenido ? { item: i, duracionMin: duracionDeItem(i), completo: false } : null;
   };
@@ -436,7 +438,11 @@ export function MiServicioTelefono({
   }, [llegada, pideCodigo]);
   useAlSoltarLlegada(
     programar,
-    tomada && tomada.tipo !== "mover" ? tomada.item.ref.id : null,
+    tomada && tomada.tipo !== "mover"
+      ? programar && esLaQueLlega(tomada.item, programar)
+        ? programar
+        : tomada.item.ref.id
+      : null,
     alSoltarLlegada,
   );
 
@@ -1916,7 +1922,7 @@ export function MiServicioTelefono({
       deQuien={aviso?.deQuien}
       icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
       tono={aviso?.tono ?? "verde"}
-      duracion={aviso?.fijo ? 0 : 5000}
+      duracion={aviso?.fijo ? 0 : duracionDeAviso(5000, aviso?.titulo, aviso?.mensaje)}
       posicion={avisoAbajo ? "abajo" : "pantalla"}
       accion={
         aviso?.deshacer && !seDeshace

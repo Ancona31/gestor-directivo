@@ -51,11 +51,11 @@ export function Fecha({
       </>
     );
 
-  const { estado, faltan, pidio } = cirugia;
+  const { estado, faltan, valoraciones, pidio } = cirugia;
   const loQueFalta = (sinFaltas?: string) => (
     <>
       {faltan.length ? (
-        <LoSuyo titulo="Falta" cuales={faltan} />
+        <LoSuyo titulo="Falta" cuales={faltan} valoraciones={valoraciones} />
       ) : enPiso ? null : (
         <Nota>{sinFaltas}</Nota>
       )}

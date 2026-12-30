@@ -72,7 +72,8 @@ AS $function$
                             'salidas_unidad', app.salidas_de_unidad_json(e)) || jsonb_build_object(
     -- 0640
     'protocolo', app.protocolo_juicio(e, pg_temp.semaforo_prequirurgico(e)),
-    'operado', app.estancia_operada(e)) || jsonb_build_object(
+    'operado', app.estancia_operada(e),
+    'programar_directo', app.programar_directo_vigente(e)) || jsonb_build_object(  -- 1509
     'estancia_id', e.id,
     'version', e.version,
     'paciente', (

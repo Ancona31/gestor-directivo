@@ -105,7 +105,7 @@ export function cuantosDe(llegaron: number, pedidos: number | null | undefined):
  * completos, naranja si faltan. null: nadie ha dicho cuántos llegaron.
  */
 export function textoDonadores(
-  d: DonadoresPaciente | null | undefined,
+  d: Omit<DonadoresPaciente, "abiertos"> | null | undefined,
 ): { texto: string; tono: "verde" | "naranja" | "gris" } | null {
   if (!d?.contestado) return null;
   if (d.sinNumero) return { texto: "Donadores: confirmados, sin número", tono: "gris" };

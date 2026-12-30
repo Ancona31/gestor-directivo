@@ -13,17 +13,15 @@
  *  - El clip agrega evidencia (cámara o galería) a cualquier pendiente.
  *  - Tocar el texto abre su detalle: quién lo pidió, desde cuándo, asignación, y ahí «Asignar».
  *  - Los tres completan igual (la base lo permite al médico de base desde 1000).
- *  - «Agregar pendiente…» en línea: lo escrito queda como pendiente simple; «Tipo y opciones» abre
- *    la hoja completa con lo escrito.
+ *  - «Agregar pendiente…»: «Agregar» abre la hoja completa con lo escrito, para elegir el tipo.
  *  - «Hecho desde el último pase»: lo cerrado desde el pase anterior, con su resultado, para
  *    corroborarlo de un vistazo (la misma definición de la ficha, `desdeElUltimoPase`).
  */
-import { useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { Boton, clases, EnlaceTransicion, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
-  deAlta,
   destinoDePendiente,
   desdeElUltimoPase,
   ETIQUETA_PENDIENTE,
@@ -40,13 +38,13 @@ import {
 import { yaEgreso } from "@/lib/dominio/pase/en-vivo";
 import { accionDeRenglon, cuandoCorto, ordenarPendientesDelPase } from "@/lib/dominio/pase/pase";
 import { useEnCaminoDe } from "../../_piso/en-camino";
-import { envioSimple } from "../../_piso/Ficha";
 import { RenglonGuardando } from "../../_piso/RenglonGuardando";
 import { lineaDelTiempo } from "../../_piso/CicloPendiente";
 import { contextoPendiente, usePiso } from "../../_piso/contexto";
 import { DetallePendiente } from "../../_piso/HistorialPendientes";
 import { useSeAsienta } from "../../_piso/se-asienta";
 import { useHistorialPase } from "./datos-historial";
+import { useEscrito, type EscritosDelPase } from "./escritos";
 
 const ROTULO =
   "flex items-baseline justify-between gap-2 text-leyenda-2 font-bold tracking-[0.05em] text-texto-terciario uppercase";
@@ -106,6 +104,7 @@ export function SeccionPendientes({
   conTitulo,
   alAbrirFicha,
   alAgregar,
+  escritos,
   alCorregir,
   resaltados,
   ahora,
@@ -120,8 +119,9 @@ export function SeccionPendientes({
   /** «Pendientes · N» arriba (cuando no hay pestañas). */
   conTitulo: boolean;
   alAbrirFicha: () => void;
-  /** «Tipo y opciones…»: la hoja completa de agregar, con lo escrito. */
+  /** «Agregar» del renglón: la hoja completa, con lo escrito. */
   alAgregar: (texto: string) => void;
+  escritos: EscritosDelPase;
   alCorregir: () => void;
   resaltados?: ReadonlySet<string>;
   ahora: string;
@@ -181,7 +181,13 @@ export function SeccionPendientes({
           ))}
         </ul>
       )}
-      <AgregarEnLinea p={p} actual={actual} egresado={egresado} alMasOpciones={alAgregar} />
+      <AgregarEnLinea
+        p={p}
+        actual={actual}
+        egresado={egresado}
+        escritos={escritos}
+        alAbrir={alAgregar}
+      />
       {actual ? <HechoDesdeElPase p={p} ahora={ahora} hoy={hoy} zona={zona} /> : null}
       <HojaPendienteAbierto
         p={p}
@@ -420,70 +426,42 @@ function RenglonDelPase({
   );
 }
 
-/** «Agregar pendiente…» sin salir de la tarjeta. */
+/**
+ * «Agregar pendiente…»: lo escrito abre la hoja completa, donde siempre se elige el tipo (Ángel, 29
+ * dic). El texto se queda aquí hasta que se manda: cancelar la hoja no lo pierde.
+ */
 function AgregarEnLinea({
   p,
   actual,
   egresado,
-  alMasOpciones,
+  escritos,
+  alAbrir,
 }: {
   p: PacienteDelCenso;
   actual: boolean;
   egresado: boolean;
-  alMasOpciones: (texto: string) => void;
+  escritos: EscritosDelPase;
+  alAbrir: (texto: string) => void;
 }) {
-  const piso = usePiso();
-  const [texto, setTexto] = useState("");
-  const [guardando, iniciar] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const texto = useEscrito(escritos, p.estancia_id);
   const limpio = texto.trim();
-  function agregar() {
-    if (!limpio || guardando || egresado) return;
-    // El médico de base pide a su nombre y asigna: la hoja completa (con «Para»).
-    if (piso.rol === "medico_base") {
-      alMasOpciones(limpio);
-      setTexto("");
-      return;
-    }
-    const envio = envioSimple(piso, p.estancia_id, { texto: limpio });
-    // De alta: sigue «¿Se difiere el alta?», que necesita que el pendiente ya exista.
-    if (deAlta(p))
-      return envio.esperando(iniciar, (r) => {
-        if (!r.ok) return setError(r.error);
-        setTexto("");
-        piso.preguntarSiDifiere(p, r.id ?? undefined);
-      });
-    const noSalio = envio.alMomento({
-      estanciaId: p.estancia_id,
-      paciente: p.paciente.nombre,
-      prioritario: false,
-      antes: new Set(p.pendientes.map((x) => x.id)),
-      // Si no se guarda, lo dice el aviso con lo escrito: aquí ya se puede estar escribiendo otro.
-      regresar: () => false,
-    });
-    setError(noSalio);
-    if (!noSalio) setTexto("");
-  }
   return (
     <div className="mt-1 flex flex-col gap-1.5">
       <form
         data-agregar-en-linea=""
         onSubmit={(e) => {
           e.preventDefault();
-          agregar();
+          if (limpio && !egresado) alAbrir(limpio);
         }}
         className="flex min-h-[42px] items-center gap-2 rounded-xl bg-superficie-hundida pr-1.5 pl-3"
       >
         <input
           type="text"
           value={texto}
-          onChange={(e) => {
-            setTexto(e.target.value);
-            setError(null);
-          }}
+          onChange={(e) => escritos.poner(p.estancia_id, e.target.value)}
           tabIndex={actual ? 0 : -1}
           maxLength={300}
-          enterKeyHint="done"
+          enterKeyHint="next"
           autoComplete="off"
           placeholder="Agregar pendiente…"
           aria-label={`Agregar pendiente a ${p.paciente.nombre}`}
@@ -491,30 +469,19 @@ function AgregarEnLinea({
         />
         <button
           type="submit"
-          disabled={!limpio || guardando || egresado}
+          disabled={!limpio || egresado}
           tabIndex={actual ? 0 : -1}
+          aria-haspopup="dialog"
           className="boton-resorte min-h-8 shrink-0 rounded-full bg-acento-solido px-3 text-pie font-semibold text-sobre-acento disabled:bg-relleno-fuerte disabled:text-texto-terciario"
         >
-          {guardando ? "Guardando…" : "Agregar"}
+          Agregar
         </button>
       </form>
-      {error || (egresado && texto) ? (
+      {egresado && texto ? (
         <p role="alert" className="px-1 text-pie text-rojo-texto">
-          {egresado ? `${yaEgreso(p.paciente.nombre)} Lo escrito no se guardó.` : error}
+          {yaEgreso(p.paciente.nombre)} Lo escrito no se guardó.
         </p>
       ) : null}
-      <button
-        type="button"
-        disabled={egresado}
-        tabIndex={actual ? 0 : -1}
-        onClick={() => {
-          alMasOpciones(limpio);
-          setTexto("");
-        }}
-        className="boton-resorte self-start px-1 text-pie font-semibold text-acento"
-      >
-        Tipo, para quién y más opciones…
-      </button>
     </div>
   );
 }
