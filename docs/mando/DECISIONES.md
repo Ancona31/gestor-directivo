@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 30-dic-2026 | «que la matricula del medico sea obligatoria en el registro asi se evita que salgan vacias» . Para los ya registrados: «sin aviso, no hay medicos aun, todo lo que hay es prueba recuerda». No hay aviso de matrícula faltante | Acceso y Piso |
+| 30-dic-2026 | «Aprobar registro»: la matrícula obligatoria al registrarse como médico de base (133) | Acceso |
 | 30-dic-2026 | Decidido por el PM: en «¿Quién lo operó?», al ingresar, el suplente de fuera también se ofrece al día siguiente de su último día (operó de noche y el paciente ingresa pasada la medianoche); solo en esa pregunta | Piso |
 | 30-dic-2026 | «Aprobar texto»: un texto de Piso del pedido 125; el detalle, solo por mensaje | Piso |
 | 30-dic-2026 | El vale de material en papel: «Sí, solo el tratante»; quién lo pidió se ve en la app | Material y Piso |
