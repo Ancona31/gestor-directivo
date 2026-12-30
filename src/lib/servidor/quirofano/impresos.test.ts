@@ -21,6 +21,12 @@ describe("pedido de api/quirofano/pdf (listas cerradas)", () => {
       }),
     ).toEqual({ tipo: "hoja_quirurgica", fecha: "2026-12-11", programaciones: [ID], clave: ID });
   });
+  it("el comprobante del paciente, por su solicitud (1591)", () => {
+    const tipo = "comprobante";
+    expect(normalizarPedidoQuirofano({ tipo, solicitud: ID })).toEqual({ tipo, solicitud: ID });
+    for (const solicitud of [undefined, null, "", "otra", [ID]])
+      expect(normalizarPedidoQuirofano({ tipo, solicitud })).toBeNull();
+  });
   it("programación oficial: uno o varios días, o una versión de un solo día", () => {
     const tipo = "programacion_oficial";
     expect(normalizarPedidoQuirofano({ tipo, dias: "2027-01-17,2027-01-16", ver: "1" })).toEqual({

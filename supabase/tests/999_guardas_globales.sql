@@ -1818,6 +1818,7 @@ begin
     ('app.vigencias_externa()', '{authenticated}'),
     ('app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_comprobante_externa(uuid)', '{authenticated}'),
     -- Retirar la solicitud (QX, 0891): quien la mandó (sin fecha) o la jefatura.
     ('app.fn_retirar_externa(uuid, text, integer)', '{authenticated}'),
     -- La fecha del estudio nuevo (1264): solo quien la mandó, mientras no se opere.

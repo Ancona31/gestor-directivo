@@ -7,6 +7,7 @@ import { origenPublico } from "@/lib/servidor/origen";
 import {
   ErrorImpresoQuirofano,
   generarActaColegiada,
+  generarComprobante,
   generarHojaDeCirugia,
   generarHojaDelDia,
   generarHojasQuirurgicas,
@@ -28,7 +29,8 @@ import { ErrorPaquete, generarPaqueteUrgencia } from "@/lib/servidor/quirofano/p
  * guarda en caché (`no-store`). `{ tipo: "acta", acta: uuid }` (E4C): el acta o un anexo de la
  * colegiada, tal como se guardó; `{ tipo: "programacion_oficial", dias: ["AAAA-MM-DD"…], version?, ver? }`
  * (1246): la programación oficial de esos días, o una versión de uno. Los dos, SOLO moderadores: lo comprueba la
- * base con la sesión (403 si no). Vale y concentrado llegan con sus paquetes.
+ * base con la sesión (403 si no). `{ tipo: "comprobante", solicitud: uuid }` (1591): el papel que se lleva el paciente; lo
+ * imprimen quien mandó la solicitud y la jefatura. Vale y concentrado llegan con sus paquetes.
  *
  * FRONTERA: hojas en papel que se entregan en mano. Nada se envía a ningún sistema.
  */
@@ -64,6 +66,7 @@ export async function GET(peticion: Request) {
     dias: q.get("dias"),
     version: q.get("version"),
     ver: q.get("ver"),
+    solicitud: q.get("solicitud"),
   });
 }
 
@@ -103,21 +106,27 @@ async function imprimir(cuerpo: unknown): Promise<Response> {
             pedido.cirugia,
             origenPublico(await headers()),
           )
-        : pedido.tipo === "hoja_de_cirugia"
-          ? await generarHojaDeCirugia(
+        : pedido.tipo === "comprobante"
+          ? await generarComprobante(
               quien.cliente,
-              pedido.cirugia,
+              pedido.solicitud,
               origenPublico(await headers()),
             )
-          : pedido.tipo === "hoja_dia"
-            ? await generarHojaDelDia(quien.cliente, pedido.fecha, pedido.clave)
-            : await generarHojasQuirurgicas(
+          : pedido.tipo === "hoja_de_cirugia"
+            ? await generarHojaDeCirugia(
                 quien.cliente,
-                pedido.fecha,
-                pedido.programaciones,
-                pedido.clave,
+                pedido.cirugia,
                 origenPublico(await headers()),
-              );
+              )
+            : pedido.tipo === "hoja_dia"
+              ? await generarHojaDelDia(quien.cliente, pedido.fecha, pedido.clave)
+              : await generarHojasQuirurgicas(
+                  quien.cliente,
+                  pedido.fecha,
+                  pedido.programaciones,
+                  pedido.clave,
+                  origenPublico(await headers()),
+                );
     return pdfDe(r);
   } catch (e) {
     if (e instanceof ErrorImpresoQuirofano || e instanceof ErrorPaquete)

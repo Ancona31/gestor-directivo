@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Boton, EstadoVacio, Hoja, Icono, clases } from "@/componentes/ui";
+import { ImprimirComprobante } from "@/componentes/quirofano/ImprimirComprobante";
 import { CodigoYTexto } from "@/componentes/quirofano/CodigoYTexto";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
@@ -124,7 +125,7 @@ export function MisSolicitudes({
         </p>
       </div>
     ),
-    retirar: (s, alRetirar) => <RetirarPropia s={s} alRetirar={alRetirar} />,
+    retirar: (s, alRetirar) => <AccionesPropias s={s} alRetirar={alRetirar} />,
     hoja: (s, alCerrar, alRetirar) =>
       s ? (
         <HojaDetalle
@@ -269,6 +270,31 @@ function GruposTelefono({
   );
 }
 
+/** «Imprimir comprobante» mientras siga pendiente (1591) y «Retirar solicitud» mientras esté en la cola. */
+function AccionesPropias({ s, alRetirar }: { s: SolicitudServicio; alRetirar: () => void }) {
+  return (
+    <div className="flex flex-col gap-3">
+      {esActiva(s) ? (
+        <ImprimirComprobante
+          solicitudId={s.solicitudId}
+          disparador={
+            <Boton
+              variante="gris"
+              icono="imprimir"
+              ancho="completo"
+              forma="redondeada"
+              data-imprimir-comprobante=""
+            >
+              Imprimir comprobante
+            </Boton>
+          }
+        />
+      ) : null}
+      <RetirarPropia s={s} alRetirar={alRetirar} />
+    </div>
+  );
+}
+
 /** «Retirar solicitud», con su motivo; solo mientras está en la cola. */
 function RetirarPropia({ s, alRetirar }: { s: SolicitudServicio; alRetirar: () => void }) {
   const [retirando, setRetirando] = useState(false);
@@ -350,7 +376,7 @@ function HojaDetalle({
         {esActiva(s) && !s.estudios?.piso ? null : (
           <Archivos solicitudId={s.solicitudId} hay={s.archivos} />
         )}
-        <RetirarPropia s={s} alRetirar={alRetirar} />
+        <AccionesPropias s={s} alRetirar={alRetirar} />
       </div>
     </Hoja>
   );
