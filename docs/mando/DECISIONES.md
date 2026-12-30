@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 30-dic-2026 | «que la matricula del medico sea obligatoria en el registro asi se evita que salgan vacias» . Para los ya registrados: «sin aviso, no hay medicos aun, todo lo que hay es prueba recuerda». No hay aviso de matrícula faltante | Acceso y Piso |
+| 30-dic-2026 | «Aprobar texto»: un texto de Piso del pedido 125; el detalle, solo por mensaje | Piso |
 | 30-dic-2026 | El vale de material en papel: «Sí, solo el tratante»; quién lo pidió se ve en la app | Material y Piso |
 | 30-dic-2026 | Los teléfonos de contacto: «Sí, en el detalle» de la solicitud; la lista queda igual | Quirófano |
 | 30-dic-2026 | Maqueta del 128, «Aprobar los nueve» (https://claude.ai/artifact/C5kqLTV62zwL2mSHmZnhxY). «Sí, basta con uno»: el primer teléfono es obligatorio y el segundo se puede dejar vacío. «Sí, sube sola»: la prioritaria va al principio de consulta externa en «Por programar»; Piso sigue antes | Quirófano |
