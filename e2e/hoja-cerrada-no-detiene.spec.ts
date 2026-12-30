@@ -321,6 +321,8 @@ test("teléfono: con la marca en camino y la hoja cerrada, el siguiente guardado
   await compartiendo(page, 1);
   await hojaDe(page).getByLabel("Cerrar").click();
   await expect(hojaDe(page)).toBeHidden();
+  // Lo que la propia hoja puso a leer termina antes: formado detrás de la marca, taparía la falla.
+  await page.waitForTimeout(5_000);
 
   // La marca de la primera se queda en camino hasta que la prueba la deja pasar.
   const hoja = uuid(
