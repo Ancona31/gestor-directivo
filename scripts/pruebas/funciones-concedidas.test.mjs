@@ -22,27 +22,7 @@ const MESA_RETIRO =
   "tablero colegiado por horas retirado con la mesa de la colegiada (1150–1180); la función queda " +
   "concedida y probada (supabase/tests/985_*, 990_*) hasta retirarla en una migración";
 
-// «Salas y turnos del quirófano» (turnos del hospital, semana tipo y excepciones para prestar) se
-// retiró con la configuración única de salas (S5, «Salas y horario»): sus escrituras quedan en la base
-// (0861; las pruebas SQL de 900/1141/1186 aún las usan) hasta retirarlas en una migración.
-const SALAS_RETIRO =
-  "pantalla «Salas y turnos del quirófano» retirada por «Salas y horario» (S5); la función queda " +
-  "concedida y probada (supabase/tests/) hasta retirarla en una migración";
-
-const TABLERO_POR_HORAS =
-  "tablero por horas de «Mi servicio» (0902), retirado al pasar a bloques (S6): la app usa fn_ms_*; " +
-  "queda en la base por sus pruebas y para lo programado antes";
 const SIN_LLAMADA_EN_SRC = {
-  fn_programar: TABLERO_POR_HORAS,
-  fn_mover_programacion: TABLERO_POR_HORAS,
-  fn_intercambiar: TABLERO_POR_HORAS,
-  fn_recorrer: TABLERO_POR_HORAS,
-  fn_desprogramar: TABLERO_POR_HORAS,
-  fn_deshacer_cambio: TABLERO_POR_HORAS,
-  fn_guardar_turnos: SALAS_RETIRO,
-  fn_guardar_semana_tipo: SALAS_RETIRO,
-  fn_guardar_excepcion: SALAS_RETIRO,
-  fn_anular_excepcion: SALAS_RETIRO,
   fn_tomar_turno: "kiosko de turnos de atención (0031): el bloque aún no tiene pantalla",
   fn_reconstruir_fotos_ocupacion:
     "reconstrucción de la foto diaria por el jefe (0244; solo jefe, servicio de la sesión, días " +
@@ -50,20 +30,34 @@ const SIN_LLAMADA_EN_SRC = {
   fn_puede_instalar_suplente:
     "la app pregunta ya con app.fn_puede_instalar_cuenta (0810), que la incluye y la llama por " +
     "dentro; queda concedida mientras se decide retirarla",
+  fn_contestar_material:
+    "«¿Requiere material?» se guarda con app.fn_requiere_material, fn_responder_cirugia y " +
+    "fn_iniciar_protocolo (1474), que la llaman por dentro; sigue concedida para la versión anterior",
   fn_restablecer_pin:
     "«Restablecer PIN» ya no existe (especificación de Acceso §7): Jefatura › Accesos lo retiró de " +
     "la interfaz; la función sigue concedida hasta que la transición retire las de 0802",
-  fn_cargar_colegiada: MESA_RETIRO,
-  fn_mover_colegiada: MESA_RETIRO,
-  fn_intercambiar_colegiada: MESA_RETIRO,
-  fn_recorrer_colegiada: MESA_RETIRO,
-  fn_cancelar_colegiada: MESA_RETIRO,
+  fn_asignar_guardia:
+    "la app cambia la guardia con app.fn_cambiar_guardia (1436), que vale desde las 07:00 siguientes; " +
+    "queda concedida mientras se publica la versión nueva, para la anterior, y se retira en otra migración",
+  fn_agregar_personas:
+    "nadie se agrega a mano: se registra con el enlace (pedido 120); queda concedida mientras se publica " +
+    "la versión nueva, para la anterior, y se retira en otra migración",
+  fn_anuncio_del_dia:
+    "la lista de turnos (1468) sustituye en la tele al anuncio que se escribía solo; queda concedida " +
+    "mientras se publica la versión nueva, para la anterior, y se retira en otra migración",
+  fn_mesa_devolver_tramos:
+    "«Deshacer» los servicios de una sala ya va en un solo paso (1427): la llama por dentro " +
+    "fn_mesa_guardar_permitidos; sigue concedida para las pantallas abiertas desde antes",
+  fn_deshacer_egreso:
+    "la app llama a fn_regresar_al_censo (1475), que además dice qué pasó con la cirugía; esta la llama por " +
+    "dentro y sigue concedida para la versión de la app que aún corre mientras se publica",
+  fn_retirar_por_error:
+    "la app llama a fn_retirar_del_censo (1497), que además dice qué cirugía se canceló; esta la llama por " +
+    "dentro y sigue concedida para la versión de la app que aún corre mientras se publica",
+  fn_programar_sin_protocolo:
+    "la app programa sin protocolo con app.fn_programar_directo (1509), para los mismos roles; la usan pruebas " +
+    "SQL (641 y otras) y la versión anterior mientras se publica; se retira en otra migración",
   fn_guardar_compromiso: MESA_RETIRO,
-  fn_marcar_asistencia: MESA_RETIRO,
-  fn_anotar_suspendida: MESA_RETIRO,
-  fn_anular_suspendida: MESA_RETIRO,
-  fn_solicitar_cambio: MESA_RETIRO,
-  fn_resolver_cambio: MESA_RETIRO,
 };
 
 function listaBlanca() {

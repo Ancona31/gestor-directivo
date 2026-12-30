@@ -23,6 +23,8 @@ import {
   anularActualizacionCaso,
   marcarGraveSalidaCaso,
   cambiarCamaCaso,
+  deshacerCamaCaso,
+  usarCamaApartadaCaso,
   tercerNivelCaso,
   otroServicioCaso,
   regresaCaso,
@@ -31,7 +33,8 @@ import {
   iniciarProtocoloCaso,
   deshacerInicioProtocoloCaso,
   detenerProgramarCaso,
-  programarSinProtocoloCaso,
+  programarDirectoCaso,
+  deshacerProgramarDirectoCaso,
   deshacerSinProtocoloCaso,
   programarConLabsAlteradosCaso,
   deshacerLabsAlteradosCaso,
@@ -53,12 +56,21 @@ import {
 import { clienteServidor } from "@/lib/datos/servidor";
 import type {
   EsperaCama,
+  LoVistoDeCama,
+  LoVistoDeEspera,
+  LoVistoDeEstado,
+  LoVistoDelEmbudo,
+  LoVistoDeGrave,
+  LoVistoDeCirugiaYMaterial,
+  EstadoVisto,
   LugarEspera,
   MotivoSalidaUnidad,
   EstadoEstancia,
   ValorActualizacion,
   VigilarEntrega,
+  MotivoCorregido,
 } from "@/lib/dominio/censo";
+import type { CirugiaDeRegreso, CirugiaQuitada } from "@/lib/dominio/censo/egreso-con-cirugia";
 import type { MotivoSinCirugia, OperacionSalida, PlanEgreso } from "@/lib/dominio/censo/salidas";
 
 /**
@@ -106,13 +118,14 @@ async function conCaptura<T>(
 }
 
 /** Salida del operado: primero la salida (con su motivo) y luego lo que trae consigo. */
-export async function guardarSalidaAccion(
+export async function registrarSalidaDelOperadoAccion(
   estanciaId: string,
   cirugiaId: string | null,
   ops: OperacionSalida[],
+  d: { visto: LoVistoDeGrave; loVisto?: LoVistoDelEmbudo | null; clave: string },
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia; prealtaHasta: string | null }>> {
   return entregar(
-    await guardarSalidaCaso(await clienteServidor(), estanciaId, cirugiaId, ops, AL_CAPTURAR),
+    await guardarSalidaCaso(await clienteServidor(), estanciaId, cirugiaId, ops, d, AL_CAPTURAR),
   );
 }
 
@@ -121,6 +134,7 @@ export async function egresarAccion(
   estanciaId: string,
   plan: PlanEgreso,
   clave: string,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<
   RespuestaSalida<{
     egresado: boolean;
@@ -128,44 +142,42 @@ export async function egresarAccion(
     egresoEn: string | null;
     egreso: string | null;
     registradoDespues: boolean;
+    quitadas: CirugiaQuitada[] | null;
   }>
 > {
-  return entregar(await egresarCaso(await clienteServidor(), estanciaId, plan, clave, AL_CAPTURAR));
+  return entregar(
+    await egresarCaso(await clienteServidor(), estanciaId, plan, clave, AL_CAPTURAR, visto),
+  );
 }
 
 /**
  * Deshacer ese egreso: el que contestó `egresarAccion` o el que se ve en «Egresos de hoy». Contesta la cama con la que
- * volvió (null: en espera). El de otra persona, solo confirmado; pasado el corte de las 07:00, solo el jefe (1376).
+ * volvió (null: en espera) y qué pasó con su cirugía (1475). El de otra persona, solo confirmado; pasado el corte de las 07:00, solo el jefe (1376).
  */
 export async function deshacerEseEgresoAccion(
   estanciaId: string,
   d: EgresoQueSeDeshace,
-): Promise<RespuestaSalida<{ cama: string | null }>> {
+): Promise<RespuestaSalida<{ cama: string | null; cirugias: CirugiaDeRegreso[] }>> {
   return entregar(await deshacerEgresoCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
-export async function altaDemoradaAccion(
+/** Alta demorada, con el estado que se veía al abrir (1419). */
+export async function dejarEnAltaDemoradaAccion(
   estanciaId: string,
-  causa: string,
-  sinCirugia: MotivoSinCirugia | null = null,
+  d: { causa: string; sinCirugia: MotivoSinCirugia | null; visto: LoVistoDeEstado },
 ): Promise<RespuestaSalida> {
-  return entregar(
-    await altaDemoradaCaso(await clienteServidor(), estanciaId, causa, sinCirugia, AL_CAPTURAR),
-  );
+  return entregar(await altaDemoradaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
 /**
  * Deshacer un cambio de estado de un toque (alta demorada, traslado): vuelve al anterior. La base
  * solo deja regresar a «listo para alta» o «prealta» en los 10 minutos siguientes (0422).
  */
-export async function volverAEstadoAccion(
+export async function regresarEstadoAccion(
   estanciaId: string,
-  estado: EstadoEstancia,
-  motivo: string | null,
+  d: { a: EstadoVisto; dejo: EstadoVisto },
 ): Promise<RespuestaSalida> {
-  return entregar(
-    await volverAEstadoCaso(await clienteServidor(), estanciaId, estado, motivo, AL_CAPTURAR),
-  );
+  return entregar(await volverAEstadoCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
 /** «Deshacer» de «se va sin operarse» (0421): reabre el protocolo y vuelve a «recién ingresado». */
@@ -182,6 +194,8 @@ export async function actualizarHoyAccion(
   nota: string,
   clave: string,
   sinCirugia: MotivoSinCirugia | null = null,
+  motivo: MotivoCorregido | null = null,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   return entregar(
     await actualizarHoyCaso(
@@ -191,7 +205,9 @@ export async function actualizarHoyAccion(
       nota,
       clave,
       sinCirugia,
+      motivo,
       AL_CAPTURAR,
+      visto,
     ),
   );
 }
@@ -241,22 +257,38 @@ export async function marcarGraveSalidaAccion(
   );
 }
 
-/** `deOtroServicio`: si la pantalla lo veía en una cama de otro servicio (1376). */
-export async function cambiarDeCamaAccion(
+/** Cambio de cama, con la que se veía al abrir y la clave que «Deshacer» usa después (1419). */
+export async function ponerCamaAccion(
   estanciaId: string,
-  cama: string | null,
-  deOtroServicio: boolean,
+  d: { cama: string | null; visto: LoVistoDeCama; clave: string },
+): Promise<RespuestaSalida<{ cama: string | null; cambio: boolean }>> {
+  return entregar(await cambiarCamaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
+}
+
+/** «Liberar y usar» la cama apartada de quien está fuera: cambian los dos o ninguno (1419). */
+export async function usarCamaApartadaAccion(
+  estanciaId: string,
+  d: { de: string; cama: string; visto: LoVistoDeCama; clave: string },
+): Promise<RespuestaSalida<{ cama: string | null }>> {
+  return entregar(await usarCamaApartadaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
+}
+
+/** Deshace el cambio de cama o «Liberar y usar» guardado con la clave `deshace`, si sigue como lo dejó (1419). */
+export async function deshacerCamaAccion(
+  estanciaId: string,
+  deshace: string,
+  clave: string,
 ): Promise<RespuestaSalida<{ cama: string | null }>> {
   return entregar(
-    await cambiarCamaCaso(await clienteServidor(), estanciaId, cama, deOtroServicio, AL_CAPTURAR),
+    await deshacerCamaCaso(await clienteServidor(), estanciaId, deshace, clave, AL_CAPTURAR),
   );
 }
 
 /** Traslado a otra unidad; si no estaba en evolución, queda "en evolución" con ese motivo. */
-export async function tercerNivelAccion(
+export async function registrarTrasladoAccion(
   estanciaId: string,
   ops: OperacionSalida[],
-  pasarAEvolucion: boolean,
+  pasarAEvolucion: LoVistoDeEstado | null,
 ): Promise<RespuestaSalida> {
   return entregar(
     await tercerNivelCaso(await clienteServidor(), estanciaId, ops, pasarAEvolucion, AL_CAPTURAR),
@@ -274,8 +306,11 @@ export async function cancelarTercerNivelAccion(estanciaId: string): Promise<Res
 export async function otroServicioAccion(
   estanciaId: string,
   op: OperacionSalida,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<RespuestaSalida<{ cambioId: string; camaLiberada: string | null }>> {
-  return entregar(await otroServicioCaso(await clienteServidor(), estanciaId, op, AL_CAPTURAR));
+  return entregar(
+    await otroServicioCaso(await clienteServidor(), estanciaId, op, AL_CAPTURAR, visto),
+  );
 }
 
 /** Regresa a Ortopedia con su cama (o la misma, o en espera). */
@@ -302,32 +337,33 @@ export async function deshacerCambioServicioAccion(
 /**
  * "¿Va a requerir cirugía?" (pregunta pendiente del ingreso por otro servicio). Con «Sí» queda para
  * cirugía: «¿Requiere material de osteosíntesis?» (0968), salvo que la estancia ya lo tenga
- * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar).
+ * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar). Con lo que se veía al abrir (1474).
  */
-export async function responderCirugiaAccion(
+export async function contestarCirugiaAccion(
   estanciaId: string,
-  requiere: boolean,
-  requiereMaterial?: boolean,
+  d: {
+    requiere: boolean;
+    requiereMaterial?: boolean;
+    visto: LoVistoDeCirugiaYMaterial;
+    clave: string;
+  },
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia }>> {
-  return entregar(
-    await responderCirugiaCaso(
-      await clienteServidor(),
-      estanciaId,
-      requiere,
-      requiereMaterial,
-      AL_CAPTURAR,
-    ),
-  );
+  return entregar(await responderCirugiaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }
 
 /**
  * «Iniciar protocolo quirúrgico» (0510): nacen los renglones marcados en su primer tiempo y el
  * paciente entra (o vuelve) al protocolo. Lo ya pedido no se duplica. Idempotente por clave.
  */
-export async function iniciarProtocoloAccion(
+export async function pedirProtocoloAccion(
   estanciaId: string,
   /** `requiereMaterial` null: ya estaba contestado en la estancia y no se volvió a preguntar. */
-  d: { tipos: string[]; requiereMaterial: boolean | null; clave?: string },
+  d: {
+    tipos: string[];
+    requiereMaterial: boolean | null;
+    visto: LoVistoDeCirugiaYMaterial;
+    clave: string;
+  },
 ): Promise<
   RespuestaSalida<{
     inicioId: string;
@@ -364,16 +400,23 @@ export async function detenerProgramarAccion(
   );
 }
 
-/**
- * Camino 2 (0641): programar sin protocolo completo. Jefe y médicos de base (la base lo comprueba
- * desde la sesión); motivo obligatorio («Otro» con texto). Idempotente por clave.
- */
-export async function programarSinProtocoloAccion(
+/** «Programar sin protocolo quirúrgico» (1509): jefe y médicos de base. Idempotente por clave. */
+export async function programarDirectoAccion(
   estanciaId: string,
-  d: { motivo: string; nota?: string; clave?: string },
-): Promise<RespuestaSalida<{ excepcionId: string; estado: EstadoEstancia }>> {
+  clave?: string,
+): Promise<RespuestaSalida<{ id: string }>> {
   return entregar(
-    await programarSinProtocoloCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR),
+    await programarDirectoCaso(await clienteServidor(), estanciaId, clave, AL_CAPTURAR),
+  );
+}
+
+/** Lo deshace quien lo puso o el jefe. */
+export async function deshacerProgramarDirectoAccion(
+  estanciaId: string,
+  directaId: string,
+): Promise<RespuestaSalida<{ id: string }>> {
+  return entregar(
+    await deshacerProgramarDirectoCaso(await clienteServidor(), estanciaId, directaId, AL_CAPTURAR),
   );
 }
 
@@ -472,7 +515,7 @@ export async function guardarVigilarAccion(
  * Sale de la unidad: destino, motivo, hora (null = ahora, la pone la base) y si se guarda su cama
  * (null = no tiene cama propia: no se pregunta).
  */
-export async function saleDeLaUnidadAccion(
+export async function registrarSalidaDeUnidadAccion(
   estanciaId: string,
   d: {
     destino: string;
@@ -480,7 +523,7 @@ export async function saleDeLaUnidadAccion(
     motivoTexto?: string;
     salioEn: string | null;
     guardaCama: boolean | null;
-    cama: string | null;
+    visto: LoVistoDeCama;
   },
   clave: string,
 ): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
@@ -490,14 +533,14 @@ export async function saleDeLaUnidadAccion(
 }
 
 /**
- * Regresó (null = ahora). Si su cama se liberó: `destino` con la cama o "en espera". Idempotente
- * por clave (doble toque).
+ * Regresó (null = ahora). Si su cama se liberó: `destino` con la cama (y la que se veía al abrir) o "en espera".
+ * Idempotente por clave (doble toque).
  */
-export async function regresoAUnidadAccion(
+export async function registrarRegresoAccion(
   estanciaId: string,
   regresoEn: string | null,
   clave: string,
-  destino: { cama: string } | { enEspera: true } | null = null,
+  destino: { cama: string; visto: LoVistoDeCama } | { enEspera: true } | null = null,
 ): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
   return entregar(
     await regresoAUnidadCaso(
@@ -511,9 +554,27 @@ export async function regresoAUnidadAccion(
   );
 }
 
+/** Libera su cama, desde su ficha o Resumen de piso, con la que se veía al tocar (1419). */
+export async function liberarSuCamaAccion(
+  estanciaId: string,
+  visto: LoVistoDeCama,
+  clave: string,
+): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
+  return entregar(
+    await liberarCamaFueraCaso(
+      await clienteServidor(),
+      estanciaId,
+      visto?.cama?.cama ?? "",
+      clave,
+      visto,
+      AL_CAPTURAR,
+    ),
+  );
+}
+
 /**
- * Libera la cama apartada de quien sigue fuera (su ficha o "Liberar y usar" al elegir cama). Va
- * con la sesión de quien captura: la base comprueba servicio, que esté fuera y que siga en esa cama.
+ * Libera la cama apartada de quien sigue fuera para el paciente que está ingresando ("Liberar y usar"). La base
+ * comprueba servicio, que esté fuera y que siga en esa cama.
  */
 export async function liberarEsaCamaAccion(
   estanciaId: string,
@@ -521,7 +582,7 @@ export async function liberarEsaCamaAccion(
   clave: string,
 ): Promise<RespuestaSalida<ResultadoSalidaUnidad>> {
   return entregar(
-    await liberarCamaFueraCaso(await clienteServidor(), estanciaId, cama, clave, AL_CAPTURAR),
+    await liberarCamaFueraCaso(await clienteServidor(), estanciaId, cama, clave, null, AL_CAPTURAR),
   );
 }
 
@@ -551,13 +612,15 @@ export async function deshacerFueraAccion(
  * Dónde espera cama (lugar y detalle; 0410) y, si se da, desde cuándo: la llegada, o la hora del
  * cambio si cambió de lugar (p. ej. pasó de urgencias a recuperación).
  */
-export async function esperaCamaAccion(
+export async function anotarDondeEsperaAccion(
   estanciaId: string,
-  lugar: LugarEspera,
-  detalle: string,
-  desde: string | null,
+  d: {
+    lugar: LugarEspera;
+    detalle: string;
+    desde: string | null;
+    visto: LoVistoDeEspera;
+    clave: string;
+  },
 ): Promise<RespuestaSalida<EsperaCama>> {
-  return entregar(
-    await esperaCamaCaso(await clienteServidor(), estanciaId, lugar, detalle, desde, AL_CAPTURAR),
-  );
+  return entregar(await esperaCamaCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR));
 }

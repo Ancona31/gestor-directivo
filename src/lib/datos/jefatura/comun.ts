@@ -14,10 +14,17 @@ import { choqueDeError, quienLoCambio, quienYCuando, type Choque } from "@/lib/d
 /**
  * `choque`: otra persona cambió antes el mismo dato (qué hay, quién y cuándo), para la tarjeta. `viejo`: también lo
  * cambió, pero no hay un dato que enseñar (se retiró, se dio de baja): el error ya lo dice y volver a guardar es otro
- * guardado, con otra clave.
+ * guardado, con otra clave. `confirmar`: no se guardó; falta que digan si se trata de esta persona.
  */
 export type Resultado<T = undefined> =
-  { ok: true; valor: T } | { ok: false; error: string; choque?: Choque; viejo?: true };
+  | { ok: true; valor: T }
+  | {
+      ok: false;
+      error: string;
+      choque?: Choque;
+      viejo?: true;
+      confirmar?: { id: string; nombre: string };
+    };
 
 /** Lo que devuelve un caso de uso: el resultado tal cual y si quien llama debe refrescar. */
 export interface Salida<T = undefined> {
@@ -81,8 +88,16 @@ export function malPorChoque(error: {
  * Texto de la jefatura para un error de la base. Clasifica la pieza común (src/lib/datos/errores.ts,
  * `codigoDeSqlstate`); el texto es de la jefatura.
  */
-export function mensajeDeBase(error: { code?: string; message: string }): string {
+export function mensajeDeBase(error: {
+  code?: string;
+  message: string;
+  hint?: string | null;
+  details?: string | null;
+}): string {
   const codigo = codigoDeSqlstate(error.code);
+  // No se da de alta otra vez: es la misma persona (1465).
+  if (error.hint === "matricula_de_suplente")
+    return `Esa matrícula es de ${error.details}, suplente de fuera. En Personas y acceso abre su ficha y ponle turno: queda como médico de base con su historial.`;
   if (codigo === "repetido" && error.message.includes("matricula"))
     return "Ya hay alguien con esa matrícula en la unidad.";
   if (codigo === "traslape") return "Ya tiene una ausencia en esas fechas.";

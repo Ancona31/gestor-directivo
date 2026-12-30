@@ -10,6 +10,7 @@ import {
   anchoDeDia,
   duracionCorta,
   libresDe,
+  marcasItem,
   ordenarCola,
   porQueNoSeToma,
   renglonesDeTurno,
@@ -124,6 +125,20 @@ describe("Mi servicio · tablero", () => {
     ).toBe("Detenido · Anticoagulado");
   });
 
+  it("sin contestar si lleva material: se dice una vez y no detiene (1510)", () => {
+    const i = item("a", {
+      material: "sin_contestar",
+      sinProtocolo: { motivo: null, quien: "Dra. Ficticia", falta: [] },
+      protocolo: {
+        ...item("a").protocolo,
+        completo: false,
+        falta: ["Falta decir si lleva material"],
+      },
+    });
+    expect(porQueNoSeToma(i)).toBeNull();
+    expect(marcasItem(i)).toEqual(["Sin protocolo completo", "Falta decir si lleva material"]);
+  });
+
   it("textos y marcas del arrastre", () => {
     expect(duracionCorta(90)).toBe("1 h 30");
     expect(duracionCorta(120)).toBe("2 h");
@@ -163,6 +178,19 @@ describe("orden de la cola", () => {
   it("el acomodo a mano manda y los recién llegados van después", () => {
     const l = [p("nuevo", {}), p("b", { posicion: 2 }), p("a", { posicion: 1 })];
     expect(ids(conAcomodo(l))).toEqual(["a", "b", "nuevo"]);
+    // La que marcó la jefatura sube; acomodada después a mano, vale ese lugar.
+    expect(ids(conAcomodo([...l, p("marcada", { prioritaria: true })]))).toEqual([
+      "marcada",
+      "a",
+      "b",
+      "nuevo",
+    ]);
+    expect(ids(conAcomodo([...l, p("marcada", { prioritaria: true, posicion: 3 })]))).toEqual([
+      "a",
+      "b",
+      "marcada",
+      "nuevo",
+    ]);
     expect(reacomodar(["a", "b", "c"], "c", "a", false)).toEqual(["c", "a", "b"]);
     expect(reacomodar(["a", "b", "c"], "a", "b", true)).toEqual(["b", "a", "c"]);
   });

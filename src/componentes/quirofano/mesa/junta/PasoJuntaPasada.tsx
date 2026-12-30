@@ -9,12 +9,16 @@ import {
   type CompromisoJunta,
   type JuntaPasada,
 } from "@/lib/dominio/quirofano/mesa/junta";
+import { textosDeRevision } from "@/lib/dominio/quirofano/mesa/choque-compromiso";
 import type { LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import { congelar } from "@/lib/dominio/guardado";
+import { toquesEnFila } from "@/lib/dominio/quirofano/toques-en-fila";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import {
   leerJuntaPasadaAccion,
   revisarCompromisoAccion,
 } from "@/lib/servidor/quirofano/mesa/junta";
+import { useChoque } from "../../useChoque";
 import { ChipServicio } from "../ChipServicio";
 import { useCompromisosMesa } from "../compromisos/contexto";
 import { FilaCompromiso, GrupoTarjeta, ServicioApoyo } from "../compromisos/piezas";
@@ -22,6 +26,8 @@ import { rangoSemana } from "../util";
 
 export interface PropsPasoJuntaPasada {
   lectura: LecturaMesa;
+  /** Para la hora de «quién y cuándo», si otra persona ya lo revisó. */
+  zona: string;
 }
 
 type Estado = CompromisoJunta["estado"];
@@ -32,14 +38,16 @@ type Estado = CompromisoJunta["estado"];
  * toque (solo el moderador; tocar otra vez lo regresa a «por revisar»), y lo que quedó fuera de esa
  * junta (sigue en la cola). Sin operadas ni suspendidas.
  */
-export function PasoJuntaPasada({ lectura }: PropsPasoJuntaPasada) {
+export function PasoJuntaPasada({ lectura, zona }: PropsPasoJuntaPasada) {
   const router = useRouter();
   const compromisos = useCompromisosMesa(lectura);
+  const choque = useChoque(zona);
   const mod = lectura.rol === "moderador";
   const [pasada, setPasada] = useState<JuntaPasada | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Lo que el moderador acaba de tocar, mientras la base responde (sin esperar para pintarlo).
   const [optimista, setOptimista] = useState<Record<string, Estado>>({});
+  const [enFila] = useState(toquesEnFila);
   const porId = useMemo(
     () => new Map(lectura.servicios.map((s) => [s.id, s])),
     [lectura.servicios],
@@ -64,21 +72,36 @@ export function PasoJuntaPasada({ lectura }: PropsPasoJuntaPasada) {
   const grupos = agruparPorResponsable(lista, lectura.servicios);
   const { hechos, total } = revisados(lista);
 
-  async function marcar(k: CompromisoJunta, estado: Estado) {
+  function marcar(k: CompromisoJunta, estado: Estado) {
     const nuevo: Estado = k.estado === estado ? "pendiente" : estado;
     setError(null);
     setOptimista((o) => ({ ...o, [k.id]: nuevo }));
-    const r = await revisarCompromisoAccion({ id: k.id, estado: nuevo }).catch(
-      fallaDeAccionCallada,
-    );
-    if (!r || !r.ok) setError(r?.mensaje ?? "No se pudo. Vuelve a intentarlo.");
+    void enFila(k.id, () => guardar(k, nuevo));
+  }
+
+  /** Contesta si quedó lo que tocó; si no, los toques de después en ese compromiso ya no valen y los demás se guardan. */
+  async function guardar(k: CompromisoJunta, nuevo: Estado): Promise<boolean> {
+    const r = await choque.guardar({
+      envio: [k.id, nuevo],
+      visto: congelar({ estado: k.estado }),
+      lanzar: (visto, clave) =>
+        revisarCompromisoAccion({ id: k.id, estado: nuevo, visto, clave }).catch(
+          fallaDeAccionCallada,
+        ),
+      textos: (c, visto) => textosDeRevision(c, nuevo, visto.estado, k.texto),
+    });
+    // Si se dejó lo de la otra persona, no hay error que decir: se enseña lo suyo.
+    if (!r?.ok && !r?.choque) setError(r?.mensaje ?? "No se pudo. Vuelve a intentarlo.");
     await compromisos.recargar();
     setOptimista((o) => {
+      // Ya se tocó otra vez: ese toque sigue en la fila.
+      if (r?.ok && o[k.id] !== nuevo) return o;
       const { [k.id]: _, ...resto } = o;
       void _;
       return resto;
     });
     router.refresh();
+    return !!r?.ok;
   }
 
   return (
@@ -128,12 +151,12 @@ export function PasoJuntaPasada({ lectura }: PropsPasoJuntaPasada) {
                         <BotonRevision
                           activo={k.estado === "cumplido"}
                           tono="si"
-                          alTocar={() => void marcar(k, "cumplido")}
+                          alTocar={() => marcar(k, "cumplido")}
                         />
                         <BotonRevision
                           activo={k.estado === "no_cumplido"}
                           tono="no"
-                          alTocar={() => void marcar(k, "no_cumplido")}
+                          alTocar={() => marcar(k, "no_cumplido")}
                         />
                       </span>
                     ) : undefined
@@ -190,6 +213,7 @@ export function PasoJuntaPasada({ lectura }: PropsPasoJuntaPasada) {
           )}
         </section>
       ) : null}
+      {choque.tarjeta}
     </div>
   );
 }

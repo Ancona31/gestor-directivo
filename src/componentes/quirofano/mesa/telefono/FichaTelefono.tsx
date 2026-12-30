@@ -5,10 +5,14 @@ import { useState, type ReactNode } from "react";
 import { Boton, Hoja, Icono, Interruptor, type NombreIcono } from "@/componentes/ui";
 import { edicionRequisitos } from "@/lib/dominio/quirofano/mesa/configuracion";
 import { puedeLevantar } from "@/lib/dominio/quirofano/mesa/junta";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { puedeCorregir } from "@/lib/dominio/quirofano/corregir-procedimiento";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { corregirProcedimientoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
+import { useCorregirProcedimiento } from "../../CorregirProcedimiento";
 import { CompromisosDeCirugia } from "../compromisos/BotonCompromiso";
 import { HojaCompromiso } from "../compromisos/HojaCompromiso";
 import { RequisitosCirugia } from "../requisitos/RequisitosCirugia";
@@ -71,7 +75,7 @@ function Accion({
  */
 export function FichaTelefono({
   cirugia,
-  lectura,
+  lectura: completa,
   zona,
   hoy,
   ocupado,
@@ -81,13 +85,14 @@ export function FichaTelefono({
 }: {
   cirugia: CirugiaMesa | null;
   lectura: LecturaMesa;
-  zona: string | null;
+  zona: string;
   hoy: string;
   ocupado: boolean;
   error: string | null;
   alAccion: (c: CirugiaMesa, a: AccionFicha) => void;
   alCerrar: () => void;
 }) {
+  const lectura = cirugia ? enFecha(completa, cirugia.fecha) : completa;
   const router = useRouter();
   const [dur, setDur] = useState<{ id: string; min: number } | null>(null);
   const [mas, setMas] = useState(false);
@@ -98,7 +103,8 @@ export function FichaTelefono({
   const suya = !!c && !!mi && c.servicioHospitalId === mi;
   const moderador = lectura.rol === "moderador";
   const t = c?.turno ? turnoDe(lectura, c.salaId, c.fecha, c.turno) : null;
-  const pasada = !!c && c.fecha < hoy;
+  // Ya operada, su lugar tampoco se cambia aunque sea de hoy.
+  const pasada = !!c && (c.fecha < hoy || !!c.operada);
   const cerrada = lectura.fase === "cerrada";
   // S4: sin «propio tramo»; lo de un servicio en su sala propia es de solo lectura en la mesa.
   const p = permisosMesa(lectura.fase, lectura.rol, { esSuyo: suya, turnoDeSuServicio: false });
@@ -121,11 +127,24 @@ export function FichaTelefono({
     !pasada &&
     !cerrada &&
     (!c.protocolo.completo || c.aceptacion === "desacuerdo");
-  const subida = c ? textoMarca(c.subidaEn) : "";
-  const colocada = c ? textoMarca(c.colocadaEn) : "";
+  const procedimiento = useCorregirProcedimiento({
+    cirugia: c,
+    puede:
+      !!c &&
+      !deSalaPropia &&
+      (moderador || lectura.rol === "jefe") &&
+      puedeCorregir(c, { suya, cerrada: c.operada === true }),
+    zona,
+    material: c?.revisar?.material === true,
+    hoja: c?.revisar?.hoja === true,
+    corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
+    alGuardar: () => router.refresh(),
+  });
+  const subida = c ? textoMarca(c.subidaEn, zona) : "";
+  const colocada = c ? textoMarca(c.colocadaEn, zona) : "";
   const minutos = c && dur?.id === c.programacionId ? dur.min : (c?.duracionMin ?? 0);
   const avisos = c ? avisosNaranjas(c) : [];
-  const proponer = !!c && suya && c.aceptacion === "pendiente";
+  const proponer = !!c && !c.operada && suya && c.aceptacion === "pendiente";
   // «Turno completo» junto al tiempo de sala, como en escritorio (solo antes del cierre).
   const conCompleto = editable && !!t && !cerrada;
   const otraEnElTurno =
@@ -196,9 +215,16 @@ export function FichaTelefono({
               </span>
             </div>
             <div className="mt-cirugia">
-              <b>{c.complemento || "Sin complemento"}</b>
-              {c.codigo ? <span className="mt-cod"> {c.codigo}</span> : null}
+              <div className="qx-procedimiento">
+                <span>
+                  <b>{c.complemento || "Sin complemento"}</b>
+                  {c.codigo ? <span className="mt-cod"> {c.codigo}</span> : null}
+                </span>
+                {procedimiento.boton}
+              </div>
+              {procedimiento.antes}
             </div>
+            {procedimiento.panel}
             {deSalaPropia || congelada ? (
               <p className="mt-aviso" data-tono="info" data-ficha-motivo="">
                 <Icono nombre="candado" tamano={16} />
@@ -351,34 +377,36 @@ export function FichaTelefono({
                 </div>
               ) : null}
             </div>
-            <RequisitosCirugia
-              cirugia={c.ref}
-              protocolo={c.protocolo}
-              version={c.version}
-              zona={zona}
-              compacto
-              edicion={
-                lectura.rol === "apoyo" || lectura.rol === "lector"
-                  ? undefined
-                  : edicionRequisitos(lectura, c.servicioHospitalId, c.protocolo)
-              }
-              propia={
-                suya
-                  ? {
-                      paciente: quienEs(c.paciente, true),
-                      marca: lectura.generadoEn,
-                      pedir: pasada
-                        ? undefined
-                        : {
-                            operacion: c.complemento,
-                            cie9: c.codigo,
-                            alCambiar: () => router.refresh(),
-                          },
-                    }
-                  : undefined
-              }
-              alCambiar={() => router.refresh()}
-            />
+            {c.operada ? null : (
+              <RequisitosCirugia
+                cirugia={c.ref}
+                protocolo={c.protocolo}
+                version={c.version}
+                zona={zona}
+                compacto
+                edicion={
+                  lectura.rol === "apoyo" || lectura.rol === "lector"
+                    ? undefined
+                    : edicionRequisitos(lectura, c.servicioHospitalId, c.protocolo)
+                }
+                propia={
+                  suya
+                    ? {
+                        paciente: quienEs(c.paciente, true),
+                        marca: lectura.generadoEn,
+                        pedir: pasada
+                          ? undefined
+                          : {
+                              operacion: c.complemento,
+                              cie9: c.codigo,
+                              alCambiar: () => router.refresh(),
+                            },
+                      }
+                    : undefined
+                }
+                alCambiar={() => router.refresh()}
+              />
+            )}
             <div className="mt-rens">
               <button
                 type="button"

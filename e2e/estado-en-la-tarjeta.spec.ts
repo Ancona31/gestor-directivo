@@ -37,11 +37,14 @@ const CAPTURAS = process.env.CAPTURAS_99;
 const QUIEN = "Por petición del médico de base";
 const LARGO =
   "para impregnación antibiótica con dos esquemas y vigilancia de la herida, en espera del cultivo de secreción y de otra cuenta de leucocitos; si baja la fiebre se retira el drenaje, se cambia a vía oral y se valora el alta con cita en siete días. FIN.";
-const MOTIVO_LARGO = `P${LARGO.slice(1)}`;
+
 const TAMANOS = [
   { ancho: 390, alto: 844 },
   { ancho: 1280, alto: 900 },
 ] as const;
+const IPAD = { ancho: 820, alto: 1180 } as const;
+/** Lo que la app espera tras recorrerse la lista; el mismo valor que en `_piso/recien-movido.tsx`. */
+const DE_PASO_MS = 600;
 
 const uuid = (v: string) => {
   if (!/^[0-9a-f-]{36}$/.test(v)) throw new Error(`id inválido: ${v}`);
@@ -128,7 +131,7 @@ test.beforeAll(async () => {
     { ...evolucion, motivo: "Manejo médico" },
     { estado: "en_evolucion", motivo: "Manejo médico" },
   );
-  const largo = await crear("Largo", { ...evolucion, quien: QUIEN, motivo: MOTIVO_LARGO });
+  const largo = await crear("Largo", { ...evolucion, quien: QUIEN, motivo: LARGO });
   await rpc("fn_cambiar_estado", {
     p_estancia: largo,
     p_estado: "en_evolucion",
@@ -137,7 +140,7 @@ test.beforeAll(async () => {
   await crear(
     "Conjunto",
     { ...evolucion, quien: "Manejo conjunto con Medicina Interna", motivo: "Descontrol de azúcar" },
-    { otroServicio: { servicio: "Medicina Interna", motivo: "descontrol de azúcar" } },
+    { otroServicio: { servicio: "Medicina Interna", motivo: "Descontrol de azúcar" } },
   );
   await crear(
     "Protocolo",
@@ -338,38 +341,6 @@ for (const t of TAMANOS) {
     await ctx.close();
   });
 
-  test(`${t.ancho}: «Sin actualizar hoy» del Resumen de piso, con el motivo completo`, async ({
-    browser,
-  }) => {
-    const { ctx, page } = await entrar(browser, s.residente, t);
-    await page.goto("/hoy");
-    await page.waitForLoadState("load");
-    const cifra = page.getByRole("button", { name: /^Sin actualizar hoy: \d+/ }).first();
-    if (!(await cifra.isVisible())) await abrirSeccion(page, "atencion", "pendientes");
-    await cifra.click();
-    const lista = page.getByRole("dialog");
-    const fila = (c: Caso) => lista.locator("li").filter({ hasText: c.nombre });
-    for (const clave of ["Corto", "Largo", "Conjunto"]) {
-      await expect(fila(casos[clave])).toBeVisible({ timeout: 20_000 });
-      await comprobar(fila(casos[clave]), casos[clave]);
-      await expect(fila(casos[clave]).getByRole("button", { name: /^Sigue igual/ })).toBeVisible();
-    }
-    await sinDesborde(page);
-    await fila(casos.Largo).scrollIntoViewIfNeeded();
-    await foto(page, `resumen-${t.ancho}`);
-    await letra(page, "200%");
-    await comprobar(fila(casos.Largo), casos.Largo);
-    await sinDesborde(page);
-    await letra(page, "");
-    // Tocar el motivo también abre al paciente.
-    const m = (await fila(casos.Largo).locator("[data-motivo-estado]").boundingBox())!;
-    await page.mouse.click(m.x + 20, m.y + 10);
-    await expect(page.getByRole("dialog", { name: casos.Largo.nombre })).toBeVisible({
-      timeout: 20_000,
-    });
-    await ctx.close();
-  });
-
   test(`${t.ancho}: la franja «Sigue» del pase crece con el motivo y no tapa nada`, async ({
     browser,
   }) => {
@@ -405,6 +376,50 @@ for (const t of TAMANOS) {
     await comprobar(franja, casos.Largo, { chip: false });
     expect(await cruces()).toBe(0);
     await sinDesborde(page);
+    await ctx.close();
+  });
+}
+
+for (const t of [...TAMANOS, IPAD]) {
+  test(`${t.ancho}: «Sin actualizar hoy» del Resumen de piso, con el motivo completo`, async ({
+    browser,
+  }) => {
+    const { ctx, page } = await entrar(browser, s.residente, t);
+    await page.goto("/hoy");
+    await page.waitForLoadState("load");
+    const cifra = page.getByRole("button", { name: /^Sin actualizar hoy: \d+/ }).first();
+    if (!(await cifra.isVisible())) await abrirSeccion(page, "atencion", "pendientes");
+    await cifra.click();
+    const lista = page.getByRole("dialog");
+    const fila = (c: Caso) => lista.locator("li").filter({ hasText: c.nombre });
+    for (const clave of ["Corto", "Largo", "Conjunto"]) {
+      await expect(fila(casos[clave])).toBeVisible({ timeout: 20_000 });
+      await comprobar(fila(casos[clave]), casos[clave]);
+      await expect(fila(casos[clave]).getByRole("button", { name: /^Sigue igual/ })).toBeVisible();
+    }
+    await sinDesborde(page);
+    await fila(casos.Largo).scrollIntoViewIfNeeded();
+    await foto(page, `resumen-${t.ancho}`);
+    await letra(page, "200%");
+    await comprobar(fila(casos.Largo), casos.Largo);
+    await sinDesborde(page);
+    await letra(page, "");
+    // Tocar el motivo también abre al paciente.
+    const suya = page.getByRole("dialog", { name: casos.Largo.nombre });
+    const ajena = page.getByRole("dialog", { name: /^Paciente Ficticio (?!Largo )/ });
+    const tocarElMotivo = async () => {
+      const m = (await fila(casos.Largo).locator("[data-motivo-estado]").boundingBox())!;
+      await page.mouse.click(m.x + 20, m.y + 10);
+    };
+    // Al volver la letra, los renglones se recorren: si ahí había otro, el toque de ese instante no
+    // cuenta (`DE_PASO_MS`, 0.6 s, en `_piso/recien-movido.tsx`). Abre al suyo o a nadie.
+    await tocarElMotivo();
+    await page.waitForTimeout(DE_PASO_MS + 400);
+    await expect(ajena).toHaveCount(0);
+    // Pasado ese momento, siempre abre.
+    if (!(await suya.isVisible())) await tocarElMotivo();
+    await expect(suya).toBeVisible({ timeout: 20_000 });
+    await expect(ajena).toHaveCount(0);
     await ctx.close();
   });
 }
@@ -483,12 +498,12 @@ test("teléfono: el motivo que cambia en vivo espera a que suelten el dedo y no 
   await expect(motivo).toHaveText("Manejo médico");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   // Al soltar, el toque cae en lo que se tocó y la franja se pone al día.
-  await expect(motivo).toHaveText(MOTIVO_LARGO, { timeout: 2_000 }); // Ya había llegado.
+  await expect(motivo).toHaveText(LARGO, { timeout: 2_000 }); // Ya había llegado.
   await entero(motivo);
   await expect(tarjeta).toBeVisible();
   // Al recargar, el mismo paciente, con su motivo.
   await page.reload();
   await expect(tarjeta).toBeVisible({ timeout: 20_000 });
-  await expect(motivo).toHaveText(MOTIVO_LARGO);
+  await expect(motivo).toHaveText(LARGO);
   await ctx.close();
 });

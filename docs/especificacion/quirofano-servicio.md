@@ -37,6 +37,10 @@ Dos colas separadas, en pestañas, más las suspendidas:
   mandó, diagnóstico, operación, material, sangre, ambulatoria o con ingreso, y vigencia del
   protocolo («Vence VPA en 12 días»). Orden sugerido: riesgo de trabajo y prolongados → enfermedad
   general → sin incapacidad; el jefe reacomoda.
+- **Prioritaria de la jefatura** (Ángel, 29-dic; 1495): el jefe o su suplente la marca y la quita en el detalle de la solicitud,
+  en «Solicitudes». Al marcarla sube sola al principio de consulta externa (Piso sigue antes); si después el jefe la acomoda a mano,
+  queda donde la puso. En «Solicitudes» lleva «Prioritaria · Jefatura» y hay un filtro «Prioritarias». La prioridad que puso el
+  médico va aparte, como «Prioridad del médico»; en «Mis solicitudes» la marca de la jefatura no sale.
 - **Ordenar y filtrar dentro de la cola:**
   - Piso: por días de estancia (de más a menos o al revés), además del orden sugerido.
   - Consulta externa: filtros **RT** y **EG** (sin ninguno marcado se ven todos; no hay filtro
@@ -44,13 +48,21 @@ Dos colas separadas, en pestañas, más las suspendidas:
     esperando fecha desde que el médico lo mandó (de más a menos o al revés). El contador de espera
     corre mientras no tenga fecha.
 - **«Solicitudes» de jefatura, selector «Médico de base»** (Ángel, 26-dic): «Todos», «Mis solicitudes» y todos los médicos de base activos del servicio con cuántas solicitudes tiene cada uno, aunque sean 0; también quien ya mandó y hoy está de baja. Cuenta con los demás filtros puestos y lo cargado; los del mismo nombre llevan la matrícula. Reemplaza a los chips.
+- **«Solicitudes», menú «Protocolo»** (Ángel, 29-dic; también en «Mis solicitudes»): Todos, Por vencer (algún estudio vence en 30 días o menos), Vencido (alguno ya venció o vence antes de su cirugía) e Incompleto (falta uno: lo pidieron de nuevo al suspenderla, o ya está internado y en Piso no hay uno vigente), con cuántas hay de cada uno con los demás filtros puestos. Reemplaza a «Vigencia por vencer». Una solicitud puede salir en más de uno; las operadas y cerradas, en ninguno.
+- **«Material · sangre»** (Ángel, 29-dic): un renglón para cada uno, siempre con su nombre: «Material: no requiere», «Sangre: no requiere».
 - **Suspendidas por reprogramar**: con su causa y qué falta; se reprograman sin volver a capturar.
 
 ## 4. Solicitud de consulta externa (médico de base, con su nombre y PIN)
 
 Formulario corto, lista de ajustes:
 
-- Paciente: NSS y **agregado** (obligatorios), nombre, edad.
+- Paciente: NSS y **agregado** (obligatorios), nombre, edad y **dos teléfonos de contacto** (Ángel,
+  29-dic; 1490): el primero es obligatorio y el segundo puede ir vacío. Se guardan los 10 dígitos, sin
+  la clave del país. Administrativo los usa para llamarle. También se ven,
+  y se tocan para llamar, al abrir el detalle de la solicitud, en «Solicitudes» y en «Mis solicitudes»
+  (Ángel, 30-dic); en la lista, no.
+- **Observaciones para la jefatura** (Ángel, 29-dic; 1494), al final: opcional, hasta 500 letras. Las lee la jefatura al abrir el
+  detalle de la solicitud, y quien la mandó en «Mis solicitudes». El proveedor no las ve: lo del material se escribe en Material.
 - Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9): código del catálogo y
   complemento opcional del médico (ver quirofano.md, «Código y complemento», 18-dic).
 - Material de osteosíntesis: sí/no; si sí, se elige una **plantilla por cirugía** (p. ej. «DHS») que
@@ -75,18 +87,32 @@ Formulario corto, lista de ajustes:
   meses, preanestésica 3 meses, laboratorios 3 meses. Son más largas que en Piso (laboratorios 30
   días) porque son pacientes programados, no hospitalizados; la de Piso no cambia.
 - El médico ve sus solicitudes y su estado (en cola, programada con fecha, suspendida).
+- **Comprobante del paciente** (Ángel, 29-dic; 1491): al mandar la solicitud, el botón principal es «Imprimir comprobante»: una
+  media carta con el hospital y el servicio, el paciente, la cirugía como la escribió el médico, quién la solicitó y qué día.
+  Sin número de afiliación ni diagnóstico, y dice que no es una fecha de cirugía. Su código QR abre la entrada del paciente de
+  Administrativo (1483), donde revisa si ya tiene fecha tentativa; si el hospital aún no abre esa dirección, sale sin código. Se
+  vuelve a imprimir desde «Mis solicitudes» mientras la cirugía siga pendiente. Lo imprimen quien la mandó y la jefatura, y cada
+  impresión queda en la bitácora.
 - **«Mis solicitudes»** (Ángel, 26-dic): en la computadora (640 o más de ancho) es la misma tabla, los
   mismos filtros y el mismo panel que «Solicitudes» de la jefatura, sin el médico, con «Nueva
   solicitud» y, bajo el estado, lo que necesita del médico. En el teléfono, en grupos (Necesita algo
   de ti, Con fecha, En espera, Terminadas); «Filtros y orden» ordena dentro de cada grupo. Es una
-  sola pieza (`Concentrado`), no una copia. Por ahora no enseña material, sangre, sala, historial ni
-  la espera de las que ya tienen fecha o se suspendieron, y trae las 200 más recientes: la base no
-  manda más.
-- **Estudio vencido**: mientras no se opere, quien mandó la solicitud pone desde «Mis solicitudes» la
-  fecha del estudio nuevo (laboratorios, preoperatoria o preanestésica): Hoy, Ayer u otra, y un
-  archivo opcional. Ni futura, ni anterior a la que había, ni ya vencida. Nadie más la cambia (la
-  jefatura, solo en las que ella mandó). Quién, cuándo y la fecha anterior quedan en la bitácora. Al
-  quedar vigente, el aviso desaparece ahí, en la cola y en la ficha.
+  sola pieza (`Concentrado`), no una copia. También enseña material, sangre, sala, historial y espera.
+  Una fecha solo propuesta sale «En cola», sin la fecha.
+- **Actualizar estudios** (Ángel, 26-dic; 1416): mientras no se opere, quien mandó la solicitud, desde
+  «Mis solicitudes», o la jefatura, desde «Solicitudes», pone la fecha del estudio nuevo (Hoy, Ayer u
+  otra) y su archivo, si lo tiene. Se pueden varios en un solo «Guardar». A quien la mandó se le abren
+  solos los que vencieron o se pidieron. La fecha no puede ser futura, anterior a la que había ni ya
+  vencida. Agregar un archivo a la fecha que ya tenía: «La misma».
+  - Primero se guarda la fecha y luego sube el archivo; si no sube, la fecha queda y se ofrece «Subir
+    otra vez». Caben 3 archivos por estudio vigente; los de antes quedan en «Anteriores», con su fecha.
+  - Se ve quién lo actualizó y cuándo, si no fue quien la mandó.
+  - **Suspendida:** al suspender una de consulta externa se marca, si se quiere, qué estudio falta, junto
+    a «Nota». Quien la mandó lo ve en «Necesita algo de ti». Al completarlo todo, la jefatura recibe un
+    solo aviso en su tablero, que la abre para reprogramar; se quita solo al reprogramarla o
+    retirarla. No se avisa de lo que la jefatura misma completó.
+  - **Internada con protocolo:** los estudios se leen de Piso; aquí no se capturan.
+  - **Dos personas:** si la otra puso una fecha más nueva, queda la suya y se dice; si no, se elige cuál.
 
 ## 5. Tablero del servicio
 
@@ -143,8 +169,21 @@ Formulario corto, lista de ajustes:
 - Avisos que no impiden: pasarse del turno, menos preparación de sala, cirujano ausente, material sin
   confirmar, protocolo que vence antes de la fecha («Los laboratorios vencen el 3 de enero, antes de
   la cirugía»).
+- **Cirujano ausente (Ángel, 30-dic; 1506): «quiero que sí deje, solamente que avise».** Al programar, al mover de
+  día y al cambiar de cirujano, en «Mi servicio» y en la colegiada: «Dr. X está de vacaciones ese día y no tiene
+  suplente. Considera conseguir uno para esa fecha.» Si ya tiene: «Su suplente es Dra. Y.»; el cirujano no cambia
+  solo. El motivo de la ausencia lo leen la jefatura de su servicio y el propio médico; los demás, «no está ese día».
 - Piso: reglas del 6-dic (bloquean protocolo incompleto o vencido, «no apto» y grave; única salida,
   «programar sin protocolo / de urgencia»). El paciente pasa a «Programado» de inmediato.
+- **«Programar sin protocolo quirúrgico» (pedido 143; Piso 1509, Quirófano 1510).** El jefe o un médico de base lo deja en la
+  ficha de Piso y el paciente entra a la cola de «Mi servicio», también si ya se operó y sigue «En evolución». Su renglón
+  dice «Sin protocolo completo» y sus detalles, quién lo decidió y qué faltaba, sin motivo. No se vuelve a confirmar.
+  Si falta elegir el material se programa y se avisa; si nadie ha contestado si esta cirugía lleva, su renglón y el aviso dicen
+  «Falta decir si lleva material». Lo de la cirugía anterior no cuenta ni se toca: lo que se elige es de la que sigue. Una detención de Piso (piel, infección u otra) sí lo detiene, y si se puso grave después, su cirugía se pide como urgencia.
+  Al programarlo no cambia su «En evolución» ni su cirugía anterior. La colegiada sigue pidiendo el protocolo completo.
+  - Si ya se operó en este internamiento, su renglón dice «Segunda cirugía».
+  - Desde la ficha se llega con `/quirofano?programar=<estancia>` (encuentra también a su suspendida) y, si está grave, con
+    `/quirofano/urgencia?paciente=<estancia>`. La cola y la pantalla de programar siguen siendo de la jefatura.
 - **Código al programar (Ángel, 18-dic: «Pedirlo al programar»; 1138).** Si a la cirugía de un
   paciente de Piso le falta el código CIE-9 de la operación (o la estancia no tiene CIE-10), la hoja
   lo pide arriba, antes de la fecha, con su complemento obligatorio; el texto de Piso es la búsqueda

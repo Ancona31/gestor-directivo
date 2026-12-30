@@ -1,7 +1,13 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup as pintar } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ZonaDeLaUnidad } from "@/componentes/ui";
 import type { FichaClave as Ficha } from "@/lib/material/lectura";
 import { categoriasDeFilas } from "@/lib/material/lectura";
+
+/** Como en la app: todo va dentro de la hora del hospital. */
+const renderToStaticMarkup = (que: ReactNode) =>
+  pintar(<ZonaDeLaUnidad zona="America/Tijuana">{que}</ZonaDeLaUnidad>);
 
 // Las acciones de servidor no corren aquí: solo se pinta.
 vi.mock("./acciones", () => ({
@@ -9,10 +15,14 @@ vi.mock("./acciones", () => ({
   fichaDeClave: vi.fn(async () => ({ ok: false, error: "no" })),
   guardarClave: vi.fn(),
   marcarEquivalencia: vi.fn(),
+  clavesParecidas: vi.fn(async () => ({ ok: true, valor: [] })),
+  agregarClavePropia: vi.fn(),
+  deshacerClavePropia: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => "/configuracion/material/claves",
+  useSelectedLayoutSegments: () => [],
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
 }));
 
@@ -42,6 +52,7 @@ const ficha: Ficha = {
   version: 0,
   equivalentes: [],
   distintas: [],
+  propia: null,
 };
 const nada = () => {};
 

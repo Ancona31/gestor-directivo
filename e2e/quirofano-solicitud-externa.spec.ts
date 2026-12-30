@@ -139,6 +139,7 @@ async function llenarHastaMaterial(page: Page, nss: string, nombre: string) {
   // La edad se propone con el año del agregado.
   await expect(page.locator('[data-campo="edad"]')).not.toHaveValue("");
   await page.locator('[data-campo="nombre"]').fill(nombre);
+  await page.locator('[data-campo="telefono"]').fill("9990000001");
   await irAPaso(page, 1);
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
@@ -166,6 +167,16 @@ async function palomear(page: Page, punto: "laboratorios" | "vpo" | "vpa", fecha
   await fila.locator(`[data-fecha="${punto}"]`).fill(fecha);
   const palomita = fila.getByRole("checkbox");
   if (await palomita.count()) await expect(palomita).toBeChecked();
+}
+
+/** En «Mis solicitudes»: el archivo es de la fecha que ya tenía; se guarda. */
+async function laMismaFecha(page: Page, detalle: Locator, punto: string) {
+  await detalle
+    .locator(`[data-estudio="${punto}"]`)
+    .getByRole("button", { name: "La misma", exact: true })
+    .click();
+  await page.locator("[data-guardar]:visible").click();
+  await expect(detalle.locator(`[data-actualizar="${punto}"]`)).toBeVisible({ timeout: 20_000 });
 }
 
 for (const tamano of [
@@ -348,6 +359,10 @@ for (const tamano of [
       if (tamano.telefono)
         await expect(page.locator("[data-enviar]")).toHaveText(/Falta: preanestésica vigente$/);
       await page.locator('[data-fecha="vpa"]').fill(haceDias(10));
+      // Lo que la jefatura debe saber: al final, opcional (vacío no falta).
+      await page
+        .getByLabel("Observaciones para la jefatura")
+        .fill("Vive fuera de la ciudad.\nSolo puede internarse de lunes a miércoles.");
       // Archivos: un PDF en laboratorios y una foto en la VPA (pasa por el recorte de Piso).
       await abrirAdjuntar(page, "laboratorios");
       await elegirCon(page.locator('[data-subir="laboratorios"]'), "pdf", {
@@ -383,6 +398,12 @@ for (const tamano of [
         psql(`select string_agg(o.orden || ':' || o.nombre, ',') from public.solicitud_material_opciones o
                where o.servicio_id = '${j.servicioId}' and o.anulada_en is null`),
       ).toBe(`1:${SISTEMA}`);
+
+      expect(
+        psql(
+          `select observaciones from public.solicitudes_externa where servicio_id = '${j.servicioId}'`,
+        ),
+      ).toBe("Vive fuera de la ciudad.\nSolo puede internarse de lunes a miércoles.");
 
       // La base: la cirugía en cola, su incapacidad, el material solicitado y dos archivos.
       const fila =
@@ -428,13 +449,15 @@ for (const tamano of [
       const detalle = page.locator("[data-detalle-solicitud]");
       await expect(detalle.locator('[data-archivos-punto="laboratorios"]')).toContainText("Ver");
       await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver");
-      await expect(detalle.locator('[data-archivos-punto="vpo"]')).not.toContainText("Ver");
-      // Se sube después lo que faltó.
-      await elegirCon(detalle.locator('[data-subir-despues="vpo"]'), "pdf", {
+      await expect(detalle.locator('[data-archivos-punto="vpo"]')).toHaveCount(0);
+      // Se sube después lo que faltó, con la fecha que ya tenía.
+      await detalle.locator('[data-actualizar="vpo"]').click();
+      await elegirCon(detalle.locator('[data-subir="vpo"]'), "pdf", {
         name: "vpo.pdf",
         mimeType: "application/pdf",
         buffer: PDF,
       });
+      await laMismaFecha(page, detalle, "vpo");
       await expect(detalle.locator('[data-archivos-punto="vpo"]')).toContainText("Ver", {
         timeout: 20_000,
       });
@@ -524,6 +547,8 @@ test("si el material no se guarda, no se pierde lo elegido ni se duplica la ciru
     psql(`update public.sistemas_material set activo = ${v}
            where servicio_id = '${j.servicioId}' and nombre = '${SISTEMA}'`);
   activo(false);
+  // Si a la captura le faltó algo, se dice aquí qué y no treinta segundos después.
+  await expect(page.locator("[data-formulario-externa]")).toContainText("Todo completo y vigente");
   await page.locator("[data-enviar]").click();
   const enviada = page.locator("[data-solicitud-enviada]");
   await expect(enviada).toContainText("Falta completar el material", { timeout: 30_000 });
@@ -746,30 +771,34 @@ test.describe("recorte de las fotos · escritorio 1280", () => {
       .first()
       .click({ position: { x: 24, y: 18 } });
     const detalle = page.locator("[data-detalle-solicitud]");
-    expect(
-      await tresBotonesEnOrden(detalle.locator('[data-subir-despues="vpo"]'), "mis solicitudes"),
-    ).toEqual([]);
-    await elegirCon(detalle.locator('[data-subir-despues="vpo"]'), "camara", jpg("vpo.jpg"));
+    await detalle.locator('[data-actualizar="vpo"]').click();
+    const subirVpo = detalle.locator('[data-subir="vpo"]');
+    expect(await tresBotonesEnOrden(subirVpo, "mis solicitudes")).toEqual([]);
+    await elegirCon(subirVpo, "camara", jpg("vpo.jpg"));
     await cambiarDeModo(page, "hoja");
     await expect(pasoRecorte(page).getByRole("heading")).toHaveText("Recortar la VPO");
     await cancelarRecorte(page);
-    await expect(detalle.locator('[data-archivos-punto="vpo"]')).not.toContainText("Ver");
+    await expect(subirVpo).toBeVisible();
+    await elegirCon(subirVpo, "galeria", jpg("vpo.jpg"));
+    await usarRecorte(page, { detectada: true });
+    // Nada se sube hasta guardar.
     await page.waitForTimeout(1500);
     expect(archivosDelPunto(j.servicioId, "vpo")).toEqual([]);
-    await elegirCon(detalle.locator('[data-subir-despues="vpo"]'), "galeria", jpg("vpo.jpg"));
-    await usarRecorte(page, { detectada: true });
+    await laMismaFecha(page, detalle, "vpo");
     await expect(detalle.locator('[data-archivos-punto="vpo"]')).toContainText("Ver", {
       timeout: 20_000,
     });
     const [vpo] = archivosDelPunto(j.servicioId, "vpo");
     await esLaHojaRecortada(page, jpegDePdf((await descargarArchivo(vpo.split("|")[0])).bytes));
     // «PDF», sin recorte.
-    await elegirCon(detalle.locator('[data-subir-despues="vpa"]'), "pdf", {
+    await detalle.locator('[data-actualizar="vpa"]').click();
+    await elegirCon(detalle.locator('[data-subir="vpa"]'), "pdf", {
       name: "vpa.pdf",
       mimeType: "application/pdf",
       buffer: PDF,
     });
     await expect(pasoRecorte(page)).toHaveCount(0);
+    await laMismaFecha(page, detalle, "vpa");
     await expect(detalle.locator('[data-archivos-punto="vpa"]')).toContainText("Ver 2", {
       timeout: 20_000,
     });
@@ -855,7 +884,9 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
         .first()
         .click({ position: { x: 24, y: 18 } });
       const detalle = page.locator("[data-detalle-solicitud]");
-      await esperarHidratacion(detalle.locator('[data-subir-despues="vpa"] [data-elegir]').first());
+      for (const k of ["laboratorios", "vpo", "vpa"])
+        await detalle.locator(`[data-actualizar="${k}"]`).click();
+      await esperarHidratacion(detalle.locator('[data-subir="vpa"] [data-elegir]').first());
       // Se mide ya abierto, no mientras el panel entra.
       await detalle.evaluate((el) =>
         Promise.all(
@@ -867,7 +898,7 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
       for (const k of ["laboratorios", "vpo", "vpa"] as const)
         fallas.push(
           ...(await tresBotonesEnOrden(
-            detalle.locator(`[data-subir-despues="${k}"]`),
+            detalle.locator(`[data-subir="${k}"]`),
             `${marca} mis solicitudes ${k}`,
           )),
         );
@@ -879,7 +910,7 @@ test("recorte de las fotos sin encimados (solicitud y «Mis solicitudes»): 1440
           detalle,
         );
       await detalle
-        .locator('[data-subir-despues="vpa"] [data-entrada="galeria"]')
+        .locator('[data-subir="vpa"] [data-entrada="galeria"]')
         .setInputFiles({ name: "vpa.jpg", mimeType: "image/jpeg", buffer: foto });
       fallas.push(...(await recorteSinColisiones(page, `${marca} mis solicitudes`)));
       if (ancho === 390 || ancho === 1280)

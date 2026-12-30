@@ -13,9 +13,12 @@
 import { esTipoSangre } from "@/lib/dominio/quirofano/sangre";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Choque, Visto } from "@/lib/dominio/guardado";
+import { leerReemplazo, type Antes, type Reemplazo } from "@/lib/dominio/quirofano/lugar";
+import type { EspacioAntes } from "@/lib/dominio/quirofano/mi-servicio/deshacer";
 import { vistoValido, type DatosFicha } from "@/lib/dominio/quirofano/mi-servicio/datos-ficha";
 import { ordenVistoValido, type OrdenVisto } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import type { Json } from "@/tipos/bd";
+import type { CierreVisto } from "@/lib/dominio/quirofano/mesa/choque-sala";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { CodigoMs, LugarMs, ResultadoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import {
@@ -27,6 +30,7 @@ import {
   esTurno,
   fallo,
   version,
+  vistoYClaveValidos,
 } from "../mesa/comun";
 
 /** Pistas de la base con código propio en Mi servicio. */
@@ -83,6 +87,8 @@ export interface ColocadaMs {
   colocadaEn: string | null;
   estadoPaciente: string | null;
   repetido: boolean;
+  /** Qué reemplazó este guardado y cómo quedó, para deshacerlo. */
+  reemplazo: Reemplazo;
 }
 
 function colocada(d: unknown): ColocadaMs {
@@ -101,8 +107,22 @@ function colocada(d: unknown): ColocadaMs {
     colocadaEn: typeof x.colocada_en === "string" ? x.colocada_en : null,
     estadoPaciente: typeof x.estado_paciente === "string" ? x.estado_paciente : null,
     repetido: x.repetido === true,
+    reemplazo: leerReemplazo(d),
   };
 }
+
+/** Sin pisar lo de otra persona (1452): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
+interface SinPisar {
+  visto?: Visto<object>;
+  clave?: string;
+}
+type ConDeshacer = SinPisar & { deshacer?: Antes | null };
+const sinPisarBd = (d: ConDeshacer) => ({
+  p_visto: d.visto as Json | undefined,
+  p_clave: d.clave,
+  // Solo al deshacer: la base lo revisa entero.
+  p_deshacer: (d.deshacer ?? undefined) as Json | undefined,
+});
 
 export interface CodigosMs {
   procedimientoCie9?: string;
@@ -137,8 +157,7 @@ export async function programar(
     sinProtocolo?: boolean;
     festivoOk?: boolean;
     codigos?: CodigosMs;
-    clave?: string;
-  },
+  } & ConDeshacer,
 ): Promise<ResultadoMs<ColocadaMs>> {
   if (
     !d ||
@@ -148,7 +167,7 @@ export async function programar(
     !lugarValido(d.lugar) ||
     (d.duracionMin !== undefined && !enteroEntre(d.duracionMin, 10, 960)) ||
     (d.cirujanoId !== undefined && !esId(d.cirujanoId)) ||
-    (d.clave !== undefined && !esId(d.clave)) ||
+    !vistoYClaveValidos(d) ||
     !textoOpcional(d.notas, 500)
   )
     return DATOS;
@@ -167,7 +186,7 @@ export async function programar(
     p_sin_protocolo: d.sinProtocolo === true,
     p_festivo_ok: d.festivoOk === true,
     p_codigos: codigosBd(d.codigos),
-    p_clave: d.clave,
+    ...sinPisarBd(d),
   });
   if (error) return falloMs(error);
   return { ok: true, avisos: avisosDe(data), ...colocada(data) };
@@ -176,9 +195,15 @@ export async function programar(
 /** Mover a otro espacio, turno, día o sala propia (deja la hora fija y renueva «colocada»). */
 export async function mover(
   cliente: ClienteSupabase,
-  d: { programacionId: string; version?: number; lugar: LugarMs; festivoOk?: boolean },
+  d: {
+    programacionId: string;
+    version?: number;
+    lugar: LugarMs;
+    festivoOk?: boolean;
+  } & ConDeshacer,
 ): Promise<ResultadoMs<ColocadaMs>> {
-  if (!d || !esId(d.programacionId) || !lugarValido(d.lugar)) return DATOS;
+  if (!d || !esId(d.programacionId) || !lugarValido(d.lugar) || !vistoYClaveValidos(d))
+    return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_mover", {
     p_programacion: d.programacionId,
     // Sin versión: null explícito (la base no la revisa); la firma no tiene valor por omisión.
@@ -189,6 +214,7 @@ export async function mover(
     p_espacio: d.lugar.completo ? 1 : d.lugar.espacio,
     p_completo: d.lugar.completo === true,
     p_festivo_ok: d.festivoOk === true,
+    ...sinPisarBd(d),
   });
   if (error) return falloMs(error);
   return { ok: true, avisos: avisosDe(data), ...colocada(data) };
@@ -196,6 +222,10 @@ export async function mover(
 
 export interface TurnoOrdenado {
   lote: string;
+  /** false: ya estaba en ese orden. */
+  cambio: boolean;
+  /** Dónde estaba cada una: se manda de vuelta al deshacer. */
+  espacios: EspacioAntes[] | null;
   turno: {
     programacionId: string;
     espacio: number;
@@ -216,7 +246,9 @@ export async function ordenarTurno(
     orden: string[];
     arrastrada?: string;
     versiones?: Record<string, number>;
-  },
+    /** Al deshacer: el espacio exacto (y la hora fija) que tenía cada una. */
+    espacios?: EspacioAntes[] | null;
+  } & SinPisar,
 ): Promise<ResultadoMs<TurnoOrdenado>> {
   if (
     !d ||
@@ -227,22 +259,35 @@ export async function ordenarTurno(
     d.orden.length === 0 ||
     d.orden.length > 24 ||
     !d.orden.every(esId) ||
-    (d.arrastrada !== undefined && !d.orden.includes(d.arrastrada))
+    (d.arrastrada !== undefined && !d.orden.includes(d.arrastrada)) ||
+    !vistoYClaveValidos(d)
   )
     return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_ordenar_turno", {
     p_sala: d.salaId,
     p_fecha: d.fecha,
     p_turno: d.turno,
-    p_orden: d.orden.map((id) => (id === d.arrastrada ? { id, arrastrada: true } : id)),
+    p_orden: d.orden.map((id) => {
+      const antes = d.espacios?.find((e) => e.id === id);
+      return antes ? { ...antes } : id === d.arrastrada ? { id, arrastrada: true } : id;
+    }) as Json,
     p_version: d.versiones,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return falloMs(error);
-  const x = (data ?? {}) as { lote?: string; turno?: Record<string, unknown>[] };
+  const x = (data ?? {}) as {
+    lote?: string;
+    cambio?: boolean;
+    antes?: EspacioAntes[];
+    turno?: Record<string, unknown>[];
+  };
   return {
     ok: true,
     avisos: [],
     lote: String(x.lote ?? ""),
+    cambio: x.cambio !== false,
+    espacios: Array.isArray(x.antes) ? x.antes : null,
     turno: (x.turno ?? []).map((t) => ({
       programacionId: String(t.programacion_id ?? ""),
       espacio: Number(t.espacio ?? 0),
@@ -257,36 +302,54 @@ export async function ordenarTurno(
 /** Desprogramar (vuelve a la cola; solo de mañana en adelante). */
 export async function desprogramar(
   cliente: ClienteSupabase,
-  d: { programacionId: string; version?: number },
+  d: { programacionId: string; version?: number } & ConDeshacer,
 ): Promise<
-  ResultadoMs<{ programacionId: string; cirugiaId: string | null; estadoPaciente: string | null }>
+  ResultadoMs<{
+    programacionId: string;
+    cirugiaId: string | null;
+    estadoPaciente: string | null;
+    /** Volvió a «Suspendidas»: se le quitó el lugar con el que se reprogramó (1455). */
+    suspendida: boolean;
+    reemplazo: Reemplazo;
+  }>
 > {
-  if (!d || !esId(d.programacionId)) return DATOS;
+  if (!d || !esId(d.programacionId) || !vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_desprogramar", {
     p_programacion: d.programacionId,
     p_version: version(d.version) as number,
+    ...sinPisarBd(d),
   });
   if (error) return falloMs(error);
   const x = (data ?? {}) as Record<string, unknown>;
   return {
     ok: true,
     avisos: [],
+    reemplazo: leerReemplazo(data),
     programacionId: String(x.programacion_id ?? ""),
     cirugiaId: typeof x.cirugia_id === "string" ? x.cirugia_id : null,
     estadoPaciente: typeof x.estado_paciente === "string" ? x.estado_paciente : null,
+    suspendida: x.suspendida === true,
   };
 }
 
 /** Tiempo de sala (duración) de una programada; sin pasarse del fin aprovechable. */
 export async function cambiarDuracion(
   cliente: ClienteSupabase,
-  d: { programacionId: string; version?: number; duracionMin: number },
+  d: { programacionId: string; version?: number; duracionMin: number } & SinPisar,
 ): Promise<ResultadoMs<ColocadaMs>> {
-  if (!d || !esId(d.programacionId) || !enteroEntre(d.duracionMin, 10, 960)) return DATOS;
+  if (
+    !d ||
+    !esId(d.programacionId) ||
+    !enteroEntre(d.duracionMin, 10, 960) ||
+    !vistoYClaveValidos(d)
+  )
+    return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_duracion", {
     p_programacion: d.programacionId,
     p_version: (version(d.version) ?? null) as number,
     p_duracion_min: d.duracionMin,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return falloMs(error);
   return { ok: true, avisos: avisosDe(data), ...colocada(data) };
@@ -341,15 +404,14 @@ export async function reprogramar(
     duracionMin?: number;
     sinProtocolo?: boolean;
     festivoOk?: boolean;
-    clave?: string;
-  },
+  } & SinPisar,
 ): Promise<ResultadoMs<ColocadaMs>> {
   if (
     !d ||
     !esId(d.cirugiaId) ||
     !lugarValido(d.lugar) ||
     (d.duracionMin !== undefined && !enteroEntre(d.duracionMin, 10, 960)) ||
-    (d.clave !== undefined && !esId(d.clave))
+    !vistoYClaveValidos(d)
   )
     return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_reprogramar", {
@@ -363,6 +425,7 @@ export async function reprogramar(
     p_clave: d.clave,
     p_sin_protocolo: d.sinProtocolo === true,
     p_festivo_ok: d.festivoOk === true,
+    p_visto: d.visto as Json | undefined,
   });
   if (error) return falloMs(error);
   return { ok: true, avisos: avisosDe(data), ...colocada(data) };
@@ -374,6 +437,8 @@ export interface PrestamoHecho {
   espacio: number;
   turnoCompleto: boolean;
   repetido: boolean;
+  /** false: ya estaba así. */
+  cambio: boolean;
 }
 const prestamoHecho = (data: unknown): PrestamoHecho => {
   const x = (data ?? {}) as Record<string, unknown>;
@@ -383,6 +448,7 @@ const prestamoHecho = (data: unknown): PrestamoHecho => {
     espacio: Number(x.espacio ?? 0),
     turnoCompleto: x.turno_completo === true,
     repetido: x.repetido === true,
+    cambio: x.cambio !== false,
   };
 };
 
@@ -396,8 +462,7 @@ export async function prestar(
     /** Sin él (una pantalla abierta con la versión de antes), el último libre. */
     espacio?: number;
     completo?: boolean;
-    clave?: string;
-  },
+  } & SinPisar,
 ): Promise<ResultadoMs<PrestamoHecho>> {
   if (
     !d ||
@@ -405,7 +470,7 @@ export async function prestar(
     !esFecha(d.fecha) ||
     !esTurno(d.turno) ||
     (d.espacio !== undefined && !Number.isInteger(d.espacio)) ||
-    (d.clave !== undefined && !esId(d.clave))
+    !vistoYClaveValidos(d)
   )
     return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_prestar", {
@@ -415,6 +480,7 @@ export async function prestar(
     p_completo: d.completo === true,
     p_clave: d.clave,
     p_espacio: d.espacio,
+    p_visto: d.visto as Json | undefined,
   });
   if (error) return falloMs(error);
   return { ok: true, avisos: [], ...prestamoHecho(data) };
@@ -423,12 +489,15 @@ export async function prestar(
 /** Recuperar un préstamo que nadie ha tomado (no durante la junta abierta). */
 export async function recuperar(
   cliente: ClienteSupabase,
-  d: { prestamoId: string; version?: number },
+  d: { prestamoId: string; version?: number } & SinPisar,
 ): Promise<ResultadoMs<PrestamoHecho>> {
-  if (!d || !esId(d.prestamoId)) return DATOS;
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_ms_recuperar", { p_prestamo: d.prestamoId, p_version: version(d.version) as number });
+  if (!d || !esId(d.prestamoId) || !vistoYClaveValidos(d)) return DATOS;
+  const { data, error } = await cliente.schema("app").rpc("fn_ms_recuperar", {
+    p_prestamo: d.prestamoId,
+    p_version: version(d.version) as number,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
+  });
   if (error) return falloMs(error);
   return { ok: true, avisos: [], ...prestamoHecho(data) };
 }
@@ -436,13 +505,22 @@ export async function recuperar(
 /** «Ofrecer los espacios libres» de una sala propia. */
 export async function ofrecer(
   cliente: ClienteSupabase,
-  d: { salaId: string; ofrecer: boolean; version?: number },
+  d: {
+    salaId: string;
+    ofrecer: boolean;
+    version?: number;
+    visto?: Visto<{ ofrece: boolean }>;
+    clave?: string;
+  },
 ): Promise<ResultadoMs<{ ofreceLibres: boolean; version: number }>> {
-  if (!d || !esId(d.salaId) || typeof d.ofrecer !== "boolean") return DATOS;
+  if (!d || !esId(d.salaId) || typeof d.ofrecer !== "boolean" || !vistoYClaveValidos(d))
+    return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_ofrecer", {
     p_sala: d.salaId,
     p_ofrecer: d.ofrecer,
     p_version: version(d.version) as number,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return falloMs(error);
   const x = (data ?? {}) as Record<string, unknown>;
@@ -457,14 +535,23 @@ export async function ofrecer(
 /** «Cerrar por fecha»: el día completo (sin turno) o un turno; se niega con cirugías vivas. */
 export async function cerrarFecha(
   cliente: ClienteSupabase,
-  d: { salaId: string; fecha: string; turno?: Turno | null; motivo?: string },
+  d: {
+    salaId: string;
+    fecha: string;
+    turno?: Turno | null;
+    motivo?: string;
+    /** Cómo se veía esa fecha: sin cerrar, o con qué motivo (1427). */
+    visto?: Visto<CierreVisto>;
+    clave?: string;
+  },
 ): Promise<ResultadoMs<{ excepcionId: string; version: number; repetido: boolean }>> {
   if (
     !d ||
     !esId(d.salaId) ||
     !esFecha(d.fecha) ||
     (d.turno != null && !esTurno(d.turno)) ||
-    !textoOpcional(d.motivo, 200)
+    !textoOpcional(d.motivo, 200) ||
+    !vistoYClaveValidos(d)
   )
     return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_cerrar_fecha", {
@@ -472,6 +559,8 @@ export async function cerrarFecha(
     p_fecha: d.fecha,
     p_turno: d.turno ?? undefined,
     p_motivo: d.motivo,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return falloMs(error);
   const x = (data ?? {}) as Record<string, unknown>;
@@ -484,19 +573,30 @@ export async function cerrarFecha(
   };
 }
 
-/** Quitar un cierre por fecha (se anula; nada se borra). */
+/**
+ * Quitar un cierre por fecha (se anula; nada se borra). `motivo`: el que tenía en la base, para «Deshacer»; `cambio` false
+ * si otra persona ya lo había quitado.
+ */
 export async function quitarCierre(
   cliente: ClienteSupabase,
-  d: { excepcionId: string; version?: number },
-): Promise<ResultadoMs<{ excepcionId: string }>> {
-  if (!d || !esId(d.excepcionId)) return DATOS;
+  d: { excepcionId: string; version?: number; visto?: Visto<CierreVisto>; clave?: string },
+): Promise<ResultadoMs<{ excepcionId: string; cambio: boolean; motivo: string | null }>> {
+  if (!d || !esId(d.excepcionId) || !vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_ms_quitar_cierre", {
     p_excepcion: d.excepcionId,
     p_version: version(d.version) as number,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return falloMs(error);
   const x = (data ?? {}) as Record<string, unknown>;
-  return { ok: true, avisos: [], excepcionId: String(x.excepcion_id ?? "") };
+  return {
+    ok: true,
+    avisos: [],
+    excepcionId: String(x.excepcion_id ?? ""),
+    cambio: x.cambio === true,
+    motivo: typeof x.motivo === "string" ? x.motivo : null,
+  };
 }
 
 /** El acomodo a mano de una cola (ids en su orden; vacío = volver al sugerido). */

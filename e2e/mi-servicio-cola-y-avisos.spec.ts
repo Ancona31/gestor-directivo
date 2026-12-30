@@ -11,6 +11,7 @@ import {
   entrarJefe,
   NOMBRES,
   quieto,
+  recargar,
   sembrarMiServicio,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
@@ -63,7 +64,7 @@ const junta = (abierta: boolean) =>
                now() - interval '2 hours', now() + interval '${abierta ? "-1 hour" : "1 day"}',
                now() + interval '${abierta ? "3 hours" : "1 day 3 hours"}'
           from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
-        on conflict (unidad_id, junta_id, semana) do update
+        on conflict (unidad_id, junta_id, dia_junta) do update
           set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en`);
 
 const guardado = () =>
@@ -270,8 +271,8 @@ for (const [ancho, alto, quien, dia] of [
     await expect(page.locator("[data-ms-prestado]")).toHaveCount(0);
 
     junta(true);
-    await page.reload();
-    await libre(t1, n1).click({ timeout: 30_000 });
+    await recargar(page, libre(t1, n1));
+    await libre(t1, n1).click();
     const elegir = page.getByRole("dialog", { name: "¿A quién pones?" });
     await elegir.locator("[data-ms-pestana='externa']").click();
     await elegir.locator(`[data-ms-cola-item="${e.cx[quien]}"]`).click();
@@ -304,6 +305,8 @@ for (const [ancho, alto, quien, dia] of [
     await expect(destino).toHaveAttribute("data-ms-encima", "ok");
     await tocar("touchEnd");
     await expect.poll(vivo).toBe(`${f}|${t2}|${n2}`);
+    // El aviso no lo tapa nada: se puede tocar.
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click({ trial: true });
     await expect(page.locator("body[data-ms-arrastrando]")).toHaveCount(0);
     // Con la junta abierta no se presta (lo dice); lo propio sigue normal.
     await libre(t1, n1).click();
@@ -311,6 +314,10 @@ for (const [ancho, alto, quien, dia] of [
     await expect(page.getByRole("dialog")).toContainText("se presta después de la junta");
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog[open]")).toHaveCount(0);
+    // «Movida · Deshacer» pasa unos segundos sobre la barra de arriba: se mide cuando ya se fue.
+    await expect(page.getByRole("button", { name: "Deshacer", exact: true })).toHaveCount(0, {
+      timeout: 15_000,
+    });
     await sinRecortes(page, `${ancho} junta`);
     await capturar(page, `${ancho}-junta`);
     await suyo.click();

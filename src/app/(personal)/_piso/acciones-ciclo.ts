@@ -9,6 +9,7 @@ import {
   decidirNoCandidato,
   decidirNoSePudo,
   deshacerDecision,
+  deshacerDonadores,
   deshacerEnCondiciones,
   deshacerPedirRevaloracion,
   pedirRevaloracion,
@@ -24,8 +25,10 @@ import {
   ErrorCenso,
   fallaCenso,
   marcarSolicitudesImpresas,
-  marcarSolicitudImpresa,
   noSeImprimieron,
+  leerCuentasDelPendiente,
+  marcarSolicitudImpresa,
+  registrarDonadores,
   solicitarSinImprimir,
   solicitarVariasSinImprimir,
   valoracionNoApta,
@@ -36,7 +39,16 @@ import {
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import { cerrarConFotos } from "@/lib/datos/censo/estudios-de-imagen";
 import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
-import { NOTA_CON_FOTO, type ResultadoValoracion, type TipoValoracion } from "@/lib/dominio/censo";
+import {
+  MAX_LLEGARON,
+  motivoCorregido,
+  NOTA_CON_FOTO,
+  type CuentaDonadores,
+  type LoVistoDelEmbudo,
+  type MotivoCorregido,
+  type ResultadoValoracion,
+  type TipoValoracion,
+} from "@/lib/dominio/censo";
 import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
 import type { Resultado } from "./acciones";
 
@@ -131,7 +143,7 @@ export async function entregadasSinImprimirAccion(pendientes: PedidoDeVarias[]) 
   return conCaptura((c) => solicitarVariasSinImprimir(c, pendientes), true, true);
 }
 
-/** «No se imprimió»: regresa esas impresiones (o entregas) y nada más (1443). */
+/** «No se imprimió»: regresa esas impresiones (o entregas) y nada más (1518). */
 export async function noSeImprimioAccion(solicitudes: PedidoDeVarias[]) {
   return conCaptura((c) => noSeImprimieron(c, solicitudes), true, true);
 }
@@ -148,6 +160,46 @@ export async function cerrarPendienteAccion(
   return conCaptura(async (c) => {
     const d = await decidirPendiente(c, pendienteId, "hecho", limpio(nota, 300));
     return { cambio: !d.repetido };
+  });
+}
+
+/** «¿Cuántos paquetes llegaron?» de los donadores (1501): con 1 o más se completa; con 0 sigue abierto. */
+export async function registrarDonadoresAccion(
+  pendienteId: string,
+  d: { llegaron: number; comentario?: string; visto?: string | null },
+  clave?: string,
+): Promise<Resultado<Cambio & { registroId: string; cerrado: boolean }>> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
+  if (!Number.isInteger(d?.llegaron) || d.llegaron < 0 || d.llegaron > MAX_LLEGARON)
+    return { ok: false, error: `Di cuántos paquetes llegaron (0 a ${MAX_LLEGARON}).` };
+  return conCaptura(async (c) => {
+    const r = await registrarDonadores(c, {
+      pendienteId,
+      llegaron: d.llegaron,
+      comentario: limpio(d.comentario, 300),
+      visto: typeof d.visto === "string" && UUID.test(d.visto) ? d.visto : null,
+      clave: clave && UUID.test(clave) ? clave : undefined,
+    });
+    return { registroId: r.registroId, cerrado: r.cerrado, cambio: !r.repetido };
+  });
+}
+
+/** Las cuentas de un pendiente de donadores, para la hoja abierta: la pantalla no se relee mientras tanto. */
+export async function cuentasDeDonadoresAccion(
+  estanciaId: string,
+  pendienteId: string,
+): Promise<Resultado<CuentaDonadores[]>> {
+  if (!UUID.test(estanciaId) || !UUID.test(pendienteId))
+    return { ok: false, error: "Pendiente desconocido." };
+  return conCaptura((c) => leerCuentasDelPendiente(c, estanciaId, pendienteId), false);
+}
+
+/** «Deshacer» de los donadores que se dijeron en 0: el pendiente ya seguía abierto. */
+export async function deshacerDonadoresAccion(registroId: string): Promise<Resultado<undefined>> {
+  if (!UUID.test(registroId)) return { ok: false, error: "Registro desconocido." };
+  return conCaptura(async (c) => {
+    await deshacerDonadores(c, registroId);
+    return undefined;
   });
 }
 
@@ -238,6 +290,8 @@ export async function capturarValoracionAccion(
   nota?: string,
   pendienteId?: string,
   clave?: string,
+  /** La respuesta que se veía: si ya hay otra, la base no guarda (1502). */
+  visto?: unknown,
 ): Promise<Resultado<{ valoracionId: string }>> {
   if (
     !UUID.test(estanciaId) ||
@@ -259,6 +313,7 @@ export async function capturarValoracionAccion(
       nota: texto,
       clave: claveValida(clave) ?? crypto.randomUUID(),
       pendiente: pendienteId,
+      visto,
     });
     return { valoracionId: v.id };
   });
@@ -358,6 +413,7 @@ export async function valoracionNoAptaAccion(
   pendienteId: string,
   d: { motivo: string; siguiente: string; pasaA?: string; pedidos: unknown },
   clave?: string,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<Resultado<RespuestaHilo>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
   const motivo = textoEscrito(d.motivo);
@@ -373,6 +429,7 @@ export async function valoracionNoAptaAccion(
       pasaA: limpio(d.pasaA, 80),
       pedidos: pedidosLimpios(d.pedidos),
       clave: claveValida(clave),
+      visto,
     }),
   );
 }
@@ -403,11 +460,12 @@ export async function contestarInterconsultaAccion(
 export async function agregarPedidoAccion(
   nodoId: string,
   pedidos: unknown,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<Resultado<{ hijos: RespuestaHilo["hijos"]; fase: string | null }>> {
   if (!UUID.test(nodoId)) return { ok: false, error: "Pendiente desconocido." };
   const limpios = pedidosLimpios(pedidos);
   if (!limpios.length) return { ok: false, error: "Marca lo que pidió." };
-  return conCaptura((c) => agregarPedido(c, nodoId, limpios));
+  return conCaptura((c) => agregarPedido(c, nodoId, limpios, visto));
 }
 
 /** «Deshacer» de una respuesta del hilo: 10 min, quien la capturó o el jefe (la base decide). */
@@ -425,6 +483,7 @@ export async function decidirNoCandidatoAccion(
   pendienteId: string,
   d: { decision: string; nota?: string; pasaA?: string },
   clave?: string,
+  decisionId?: string | null,
 ): Promise<Resultado<RespuestaDecision>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
   if (!["se_va_sin_operarse", "otra_opinion", "se_opera_con_riesgo"].includes(d.decision))
@@ -434,8 +493,10 @@ export async function decidirNoCandidatoAccion(
     return { ok: false, error: "Escribe por qué se opera aceptando el riesgo." };
   if (nota && nota.length > MAX_RECOMENDACIONES)
     return { ok: false, error: `La nota cabe en ${MAX_RECOMENDACIONES} letras.` };
+  if (decisionId && !UUID.test(decisionId)) return { ok: false, error: "Pregunta desconocida." };
   return conCaptura((c) =>
     decidirNoCandidato(c, pendienteId, {
+      decisionId,
       decision: d.decision,
       nota,
       pasaA: limpio(d.pasaA, 80),
@@ -449,11 +510,15 @@ export async function decidirNoSePudoAccion(
   pendienteId: string,
   decision: string,
   clave?: string,
+  decisionId?: string | null,
 ): Promise<Resultado<RespuestaDecision>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Valoración desconocida." };
   if (!["otra_forma", "revalorar_asi", "jefe"].includes(decision))
     return { ok: false, error: "Elige qué hacemos." };
-  return conCaptura((c) => decidirNoSePudo(c, pendienteId, decision, claveValida(clave)));
+  if (decisionId && !UUID.test(decisionId)) return { ok: false, error: "Pregunta desconocida." };
+  return conCaptura((c) =>
+    decidirNoSePudo(c, pendienteId, decision, claveValida(clave), decisionId),
+  );
 }
 
 /** «Deshacer» de una decisión: 10 min, quien decidió o el jefe (la base decide). */
@@ -492,9 +557,20 @@ export async function yaEnCondicionesAccion(
   estanciaId: string,
   nota?: string,
   clave?: string,
+  motivo?: MotivoCorregido | null,
+  visto?: LoVistoDelEmbudo | null,
 ): Promise<Resultado<{ actualizacionId: string; cerrados: number }>> {
   if (!UUID.test(estanciaId)) return { ok: false, error: "Paciente desconocido." };
-  return conCaptura((c) => yaEnCondiciones(c, estanciaId, limpio(nota, 1000), claveValida(clave)));
+  return conCaptura((c) =>
+    yaEnCondiciones(
+      c,
+      estanciaId,
+      limpio(nota, 1000),
+      claveValida(clave),
+      motivoCorregido(motivo),
+      visto,
+    ),
+  );
 }
 
 export async function deshacerEnCondicionesAccion(actualizacionId: string): Promise<Resultado> {

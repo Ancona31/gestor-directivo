@@ -8,6 +8,7 @@
 --   quien la desbloqueó. El jefe con su cuenta, a su nombre. El enlace por persona, igual.
 -- · Dos unidades: la sesión sin nombre de B tampoco captura, y nada de A cambia desde B.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -79,16 +80,15 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
 insert into privado.pines (personal_id, hash, actualizado_en) values
   ('00000000-0000-0000-0000-0000000252c2', crypt('2522', gen_salt('bf', 4)), now());
 
--- Enlaces de grupo que «quedaron» de antes (la app ya no los crea) y los de la app.
+-- Los enlaces de la app: por persona y el de la computadora del piso (1460: no hay otros).
 create temp table tok as
-  select app.crear_enlace('00000000-0000-0000-0000-0000000252b1', 'personal') as grupo_a,
-         app.crear_enlace('00000000-0000-0000-0000-0000000252b2', 'personal') as grupo_b,
-         app.crear_enlace_persona('00000000-0000-0000-0000-0000000252c1') as persona_a,
-         app.crear_enlace_piso('00000000-0000-0000-0000-0000000252b1') as piso_a;
--- d1, d2: grupo A sin nombre · d3: grupo B sin nombre · d4: enlace por persona (c1) · d5: piso A
-select (app.canjear_enlace((select grupo_a from tok), '00000000-0000-0000-0000-0000000252d1', null, null)).id;
-select (app.canjear_enlace((select grupo_a from tok), '00000000-0000-0000-0000-0000000252d2', null, null)).id;
-select (app.canjear_enlace((select grupo_b from tok), '00000000-0000-0000-0000-0000000252d3', null, null)).id;
+  select app.crear_enlace_piso('00000000-0000-0000-0000-0000000252b1') as piso_a,
+         app.crear_enlace_piso('00000000-0000-0000-0000-0000000252b2') as piso_b,
+         app.crear_enlace_persona('00000000-0000-0000-0000-0000000252c1') as persona_a;
+-- d1, d2: piso A, sin que entre nadie · d3: piso B, igual · d4: enlace por persona (c1) · d5: piso A
+select (app.canjear_enlace((select piso_a from tok), '00000000-0000-0000-0000-0000000252d1', null, null)).id;
+select (app.canjear_enlace((select piso_a from tok), '00000000-0000-0000-0000-0000000252d2', null, null)).id;
+select (app.canjear_enlace((select piso_b from tok), '00000000-0000-0000-0000-0000000252d3', null, null)).id;
 select (app.canjear_enlace((select persona_a from tok), '00000000-0000-0000-0000-0000000252d4', null, null)).id;
 select (app.canjear_enlace((select piso_a from tok), '00000000-0000-0000-0000-0000000252d5', 'Piso', null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -104,8 +104,7 @@ begin
   perform pg_temp.guardar('a2', pg_temp.ingresar('Dos A', '2520000002', null));
 end $$;
 reset role;
-update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000252c3'
- where id = '00000000-0000-0000-0000-0000000252d3';
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000252c3', '00000000-0000-0000-0000-0000000252d3');
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000252d3');
 select pg_temp.guardar('b1', pg_temp.ingresar('Uno B', '2520000011', '101'));
@@ -117,7 +116,7 @@ create temp table antes as
    where e.unidad_id in ('00000000-0000-0000-0000-0000000252a1', '00000000-0000-0000-0000-0000000252a2');
 grant select on antes to authenticated;
 
--- ── 2. Sin nombre: lee, no captura ──────────────────────────────────────────────
+-- ── 2. Sin nombre: ni lee ni captura ────────────────────────────────────────────
 set local role authenticated;
 do $$
 declare
@@ -128,8 +127,8 @@ declare
 begin
   foreach quien in array array['00000000-0000-0000-0000-0000000252d1', '00000000-0000-0000-0000-0000000252d3']::uuid[] loop
     perform pg_temp.como(quien);
-    assert app.servicio_id() is not null and app.personal_declarado() is null, 'vigente y sin nombre';
-    assert jsonb_typeof(app.censo_del_dia() -> 'pacientes') = 'array', 'lee el censo';
+    assert app.servicio_id() is null and app.personal_declarado() is null, 'nadie ha entrado';
+    assert jsonb_array_length(app.censo_del_dia() -> 'pacientes') = 0, 'no lee el censo';
     foreach consulta in array array[
       format($q$select app.fn_espera_cama(%L, 'Pasillo')$q$, a2),
       format($q$select app.fn_sale_de_unidad(%L, 'HGZ', 'estudio', null, null, null, true)$q$, a1),
@@ -139,8 +138,7 @@ begin
       format($q$select app.fn_cambiar_cama(%L, '104')$q$, a1),
       $q$select pg_temp.ingresar('Sin Nombre', '2520000021', '103')$q$
     ] loop
-      assert pg_temp.error_de(consulta) like '42501: Elige tu nombre%', format('%s pudo: %s', quien, consulta);
-      assert pg_temp.pista_de(consulta) = 'sin_nombre', consulta;
+      assert pg_temp.error_de(consulta) like '42501: Sin sesión%', format('%s pudo: %s', quien, consulta);
     end loop;
   end loop;
   assert not exists (select from public.salidas_de_unidad where estancia_id = a1), 'no salió';
@@ -149,7 +147,7 @@ end $$;
 
 -- ── 3. Al elegir su nombre, captura a su nombre ─────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000252d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000252c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000252c2');
 do $$
 declare r jsonb;
 begin
@@ -195,8 +193,7 @@ end $$;
 
 -- ── 6. B: con nombre, captura en B y no toca A ──────────────────────────────────
 reset role;
-update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000252c3'
- where id = '00000000-0000-0000-0000-0000000252d3';
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000252c3', '00000000-0000-0000-0000-0000000252d3');
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000252d3');
 do $$

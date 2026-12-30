@@ -47,8 +47,8 @@ select pg_temp.k(x.id), pg_temp.k('u' || x.h), pg_temp.k('s' || x.h), x.tipo::pu
                ('med-b', 'b', 'medico_base', 'Médico Vecino', false), ('res-a1', 'a', 'residente', 'Residente Uno', false),
                ('res-a2', 'a', 'residente', 'Residente Dos', false), ('res-b1', 'b', 'residente', 'Residente Vecino', false))
        x(id, h, tipo, nombre, cuenta);
-insert into public.medicos_base (personal_id, unidad_id, servicio_id)
-select p.id, p.unidad_id, p.servicio_id from public.personal p
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
+select p.id, p.unidad_id, p.servicio_id, (77100000 + row_number() over (order by p.id))::text from public.personal p
  where p.tipo = 'medico_base' and p.servicio_id in (pg_temp.k('sa'), pg_temp.k('sb'));
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
 select p.id, p.unidad_id, p.servicio_id, 'R1' from public.personal p

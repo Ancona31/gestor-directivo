@@ -4,6 +4,10 @@
  * las acciones de `src/lib/servidor/quirofano/solicitud-externa.ts` comprueban la sesión, les pasan
  * su cliente y refrescan. La base decide quién, el servicio y la unidad (nunca el llamador).
  */
+import type { Json } from "@/tipos/bd";
+import { choqueDeError, type Choque, type Visto } from "@/lib/dominio/guardado";
+import type { VigenciasVistas } from "@/lib/dominio/quirofano/choque-servicio";
+import { vistoYClaveValidos } from "./mesa/comun";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { errorComplemento } from "@/lib/dominio/complemento";
@@ -145,29 +149,50 @@ export interface ValoresVigencias {
   espera: number;
 }
 
+/** Las cuatro como quedaron (otra persona pudo cambiar las demás), o qué hay si ya cambiaron la misma. */
+export type GuardadoDeVigencias =
+  { ok: true; valor: ValoresVigencias } | (Extract<Hecho, { ok: false }> & { choque?: Choque });
+
 export async function guardarVigencias(
   cliente: ClienteSupabase,
   v: ValoresVigencias,
   version: number | null,
-): Promise<Hecho> {
+  /** La que se tocó, como se veía (1426), y la clave contra repetidos. */
+  sinPisar: { visto?: Visto<VigenciasVistas>; clave?: string } = {},
+): Promise<GuardadoDeVigencias> {
+  if (!vistoYClaveValidos(sinPisar)) return { ok: false, error: NO_SE_PUDO };
   const meses = [v.vpo, v.vpa, v.laboratorios];
   if (meses.some((m) => !Number.isInteger(m) || m < 1 || m > 12))
     return { ok: false, error: "Cada vigencia va de 1 a 12 meses." };
   if (!Number.isInteger(v.espera) || v.espera < 5 || v.espera > 60)
     return { ok: false, error: "El semáforo de espera va de 5 a 60 días hábiles." };
-  const { error } = await cliente.schema("app").rpc("fn_configurar_vigencias_externa", {
+  const { data, error } = await cliente.schema("app").rpc("fn_configurar_vigencias_externa", {
     p_vpo: v.vpo,
     p_vpa: v.vpa,
     p_laboratorios: v.laboratorios,
     p_espera: v.espera,
     p_version: Number.isInteger(version) ? (version as number) : undefined,
+    p_visto: sinPisar.visto as Json | undefined,
+    p_clave: sinPisar.clave,
   });
   if (error) {
+    const choque = choqueDeError(error);
+    if (choque) return { ok: false, ...mensaje(error), choque };
     if (codigoDeSqlstate(error.code) === "sin_permiso")
       return { ok: false, error: "Solo la jefatura y su suplente cambian las vigencias." };
     return { ok: false, ...mensaje(error) };
   }
-  return { ok: true };
+  const r = (data ?? {}) as Partial<ValoresVigencias>;
+  const quedo = (k: keyof ValoresVigencias) => (Number.isInteger(r[k]) ? r[k]! : v[k]);
+  return {
+    ok: true,
+    valor: {
+      vpo: quedo("vpo"),
+      vpa: quedo("vpa"),
+      laboratorios: quedo("laboratorios"),
+      espera: quedo("espera"),
+    },
+  };
 }
 
 /**
@@ -200,27 +225,74 @@ export async function retirarSolicitud(
 }
 
 /**
- * La fecha del estudio nuevo (1264): solo quien mandó la solicitud y mientras no se opere. La base
- * revisa que no sea futura, ni anterior a la que había, ni ya vencida, y conserva la anterior.
+ * La jefatura (titular o suplente) la marca como prioritaria, o se lo quita, mientras siga viva. Sube
+ * sola al principio de consulta externa. Repetirla no cambia nada.
  */
-export async function renovarEstudio(
+export async function marcarPrioritaria(
   cliente: ClienteSupabase,
   cirugiaId: string,
-  punto: PuntoProtocolo,
-  fecha: string,
+  prioritaria: boolean,
 ): Promise<Hecho> {
-  if (!UUID.test(cirugiaId) || !PUNTOS.includes(punto)) return { ok: false, error: NO_SE_PUDO };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha))
+  if (!UUID.test(cirugiaId) || typeof prioritaria !== "boolean")
+    return { ok: false, error: NO_SE_PUDO };
+  const { error } = await cliente
+    .schema("app")
+    .rpc("fn_prioritaria_externa", { p_cirugia: cirugiaId, p_prioritaria: prioritaria });
+  if (!error) return { ok: true };
+  if (codigoDeSqlstate(error.code) === "sin_permiso")
+    return { ok: false, error: "Solo la jefatura la marca como prioritaria." };
+  return { ok: false, ...mensaje(error) };
+}
+
+export interface EnvioEstudios {
+  /** La fecha de cada estudio que se actualiza («AAAA-MM-DD»). */
+  fechas: Partial<Record<PuntoProtocolo, string>>;
+  /** La que tenían al abrir. */
+  visto: Partial<Record<PuntoProtocolo, string>>;
+  clave: string;
+}
+
+export type ResultadoEstudios =
+  | {
+      ok: true;
+      /** Lo que sigue faltando de lo que pidieron al suspenderla. */
+      faltan: PuntoProtocolo[];
+      /** Con esto quedó completa y se le avisó a la jefatura. */
+      avisada: boolean;
+    }
+  | { ok: false; error: string; sesionVencida?: boolean; choque?: Choque | null };
+
+/**
+ * Las fechas de los estudios nuevos, uno o varios de una vez (1416): quien mandó la solicitud o la
+ * jefatura, mientras no se opere ni esté internado. La base revisa cada fecha y conserva la anterior.
+ */
+export async function renovarEstudios(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  { fechas, visto, clave }: EnvioEstudios,
+): Promise<ResultadoEstudios> {
+  if (!UUID.test(cirugiaId) || !UUID.test(clave)) return { ok: false, error: NO_SE_PUDO };
+  const puntos = PUNTOS.filter((p) => fechas[p] !== undefined);
+  if (!puntos.length || puntos.some((p) => !/^\d{4}-\d{2}-\d{2}$/.test(fechas[p]!)))
     return { ok: false, error: "Pon la fecha del estudio nuevo." };
-  const { error } = await cliente.schema("app").rpc("fn_renovar_estudio_externa", {
+  const solo = (x: EnvioEstudios["fechas"]) => Object.fromEntries(puntos.map((p) => [p, x[p]!]));
+  const { data, error } = await cliente.schema("app").rpc("fn_renovar_estudios_externa", {
     p_cirugia: cirugiaId,
-    p_punto: punto,
-    p_fecha: fecha,
+    p_fechas: solo(fechas),
+    p_visto: solo(visto),
+    p_clave: clave,
   });
   if (error) {
+    const choque = choqueDeError(error);
     if (codigoDeSqlstate(error.code) === "sin_permiso")
-      return { ok: false, error: "Solo quien la mandó pone la fecha del estudio." };
-    return { ok: false, ...mensaje(error) };
+      return { ok: false, error: "Solo quien la mandó o la jefatura actualizan sus estudios." };
+    return { ok: false, ...mensaje(error), choque };
   }
-  return { ok: true };
+  const r = data as { faltan?: unknown; avisada?: unknown } | null;
+  const faltan = Array.isArray(r?.faltan) ? r.faltan : [];
+  return {
+    ok: true,
+    faltan: PUNTOS.filter((p) => faltan.includes(p)),
+    avisada: r?.avisada === true,
+  };
 }

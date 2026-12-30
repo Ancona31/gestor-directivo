@@ -25,7 +25,7 @@ type Datos = ReturnType<typeof codigosParaProgramar> & {
  * El código de la operación y el del diagnóstico, sin pisar el que otra persona ya puso. Al dejar uno se guarda el otro.
  * Si se pierde la respuesta se repite con la misma clave (la base contesta lo mismo); si tampoco llega, no se sabe.
  */
-export function useGuardarCodigo(zona?: string | null) {
+export function useGuardarCodigo(zona: string) {
   const { guardar, tarjeta } = useChoque(zona);
 
   async function guardarCodigo<R extends Exclude<Resultado, null> & { mensaje?: string }>({
@@ -53,7 +53,8 @@ export function useGuardarCodigo(zona?: string | null) {
     /** `ahora`: el que ya tiene, y lo escrito sigue sin guardar. */
     | { fin: "cerro"; dejado: boolean; ahora: CodigosDejados }
     | { fin: "no_se_sabe"; dejado: boolean }
-    | { fin: "error"; mensaje: string; dejado: boolean }
+    /** `cambio`: apagado, otra persona ya lo cambió; hay que volver a leer. */
+    | { fin: "error"; mensaje: string; dejado: boolean; cambio: boolean }
   > {
     let queda = falta;
     let dejado = false;
@@ -87,7 +88,12 @@ export function useGuardarCodigo(zona?: string | null) {
     if (r.ok) return { fin: "cerro", dejado, ahora: {} };
     if (r.choque && r.choque.tipo !== "egresado")
       return { fin: "cerro", dejado, ahora: codigoDeAhora(r.choque.datos[0], r.nombres) };
-    return { fin: "error", mensaje: r.mensaje ?? "", dejado };
+    return {
+      fin: "error",
+      mensaje: r.mensaje ?? "",
+      dejado,
+      cambio: r.codigo === "conflicto",
+    };
   }
   return { guardarCodigo, tarjeta };
 }

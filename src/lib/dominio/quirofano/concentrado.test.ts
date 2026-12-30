@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FILTROS_VACIOS,
+  OPCIONES_PROTOCOLO,
   alternarOrden,
   buscarPatologias,
   catalogoPatologias,
@@ -12,18 +13,16 @@ import {
   opcionesMedico,
   ordenar,
   pasaFiltros,
-  protocoloDe as leerProtocolo,
+  protocoloDe,
   resumen,
   unirSolicitudes,
+  type FiltroProtocolo,
   type SolicitudServicio,
   type MedicoDeBase,
   type OpcionMedico,
 } from "./concentrado";
 
 const HOY = "2026-12-16";
-
-/** El protocolo de una solicitud que sí lo trae. */
-const protocoloDe = (x: SolicitudServicio, hoy: string) => leerProtocolo(x, hoy)!;
 
 let n = 0;
 function s(c: Partial<SolicitudServicio> = {}): SolicitudServicio {
@@ -37,6 +36,8 @@ function s(c: Partial<SolicitudServicio> = {}): SolicitudServicio {
     edad: 40,
     nss: `42086719${String(n).padStart(2, "0")}`,
     agregado: "2F1963OR",
+    telefonos: [],
+    observaciones: "",
     estado: "en_cola",
     cerradaPor: null,
     motivo: null,
@@ -71,7 +72,9 @@ function s(c: Partial<SolicitudServicio> = {}): SolicitudServicio {
     procedimientoComplemento: "",
     procedimientoCatalogo: "Reemplazo total de cadera",
     prioritaria: false,
+    prioritariaEn: null,
     ruta: "con_ingreso",
+    estudios: null,
     protocolo: {
       laboratorios: { fecha: "2026-11-20", vence: "2027-02-20" },
       vpo: { fecha: "2026-10-12", vence: "2027-04-12" },
@@ -138,7 +141,7 @@ describe("filtros del concentrado", () => {
     expect(coincideBusqueda(x, "rodilla")).toBe(false);
   });
 
-  it("vigencia por vencer: vencido o a 30 días o menos", () => {
+  it("protocolo: por vencer es a 30 días o menos", () => {
     const vence = s({
       protocolo: {
         laboratorios: { fecha: "2026-09-28", vence: "2026-12-28" },
@@ -146,8 +149,18 @@ describe("filtros del concentrado", () => {
         vpa: { fecha: "2026-10-20", vence: "2027-01-20" },
       },
     });
-    expect(pasaFiltros(vence, { ...FILTROS_VACIOS, vence: true }, HOY)).toBe(true);
-    expect(pasaFiltros(s(), { ...FILTROS_VACIOS, vence: true }, HOY)).toBe(false);
+    const de = (x: SolicitudServicio) =>
+      OPCIONES_PROTOCOLO.map((o) => o.valor).filter((protocolo) =>
+        pasaFiltros(x, { ...FILTROS_VACIOS, protocolo }, HOY),
+      );
+    expect(de(vence)).toEqual(["por_vencer"]);
+    expect(de(s())).toEqual([]);
+    expect(filtrosActivos({ ...FILTROS_VACIOS, protocolo: "vencido" })).toBe(1);
+    // Con otro filtro puesto se puede contar sin el del protocolo.
+    expect(
+      pasaFiltros(s(), { ...FILTROS_VACIOS, protocolo: "vencido" }, HOY, { protocolo: true }),
+    ).toBe(true);
+    expect(de({ ...vence, estado: "operada" })).toEqual([]);
   });
 });
 
@@ -170,15 +183,13 @@ describe("protocolo con las vigencias del servicio", () => {
       ["vpo", "vigente", false],
       ["vpa", "vencido", true],
     ]);
-    expect(lineaProtocolo(p, true)).toEqual({ texto: "Lab y VPA vence antes", tono: "rojo" });
-    expect(p.alerta).toBe(true);
+    expect(lineaProtocolo(p, s())).toEqual({ texto: "Lab y VPA vence antes", tono: "rojo" });
   });
 
   it("cerrada u operada: no aplica", () => {
     const p = protocoloDe(s({ estado: "operada" }), HOY);
     expect(p.puntos.every((x) => x.estado === "no_aplica")).toBe(true);
-    expect(p.alerta).toBe(false);
-    expect(lineaProtocolo(p, false).texto).toBe("No aplica");
+    expect(lineaProtocolo(p, s({ estado: "operada" })).texto).toBe("No aplica");
   });
 
   it("la línea dice qué vence primero", () => {
@@ -192,32 +203,46 @@ describe("protocolo con las vigencias del servicio", () => {
       }),
       HOY,
     );
-    expect(lineaProtocolo(p, true)).toEqual({ texto: "Lab vence 5 ene", tono: "naranja" });
-    expect(lineaProtocolo(protocoloDe(s(), HOY), true)).toEqual({
+    expect(lineaProtocolo(p, s())).toEqual({ texto: "Lab vence 5 ene", tono: "naranja" });
+    expect(lineaProtocolo(protocoloDe(s(), HOY), s())).toEqual({
       texto: "Vigente al 20 ene",
       tono: "normal",
     });
   });
 });
 
-describe("lo que no se sabe no se supone («Mis solicitudes»)", () => {
-  it("sin fechas del protocolo no hay alerta, y «Vigencia por vencer» no la esconde", () => {
-    const x = s({ protocolo: null });
-    expect(leerProtocolo(x, HOY)).toBeNull();
-    expect(pasaFiltros(x, { ...FILTROS_VACIOS, vence: true }, HOY)).toBe(true);
-    expect(pasaFiltros(x, FILTROS_VACIOS, HOY)).toBe(true);
+describe("los estudios que faltan y los de Piso (1416)", () => {
+  const pasa = (x: SolicitudServicio, protocolo: FiltroProtocolo) =>
+    pasaFiltros(x, { ...FILTROS_VACIOS, protocolo }, HOY);
+  it("lo que pidieron al suspenderla cuenta como vencido, aunque siga vigente", () => {
+    const x = s({ estado: "suspendida", estudios: { faltan: ["vpa"], por: {}, piso: null } });
+    const p = protocoloDe(x, HOY);
+    expect(p.puntos.map((y) => [y.estado, y.falta])).toEqual([
+      ["vigente", false],
+      ["vigente", false],
+      ["vencido", true],
+    ]);
+    expect(lineaProtocolo(p, x)).toEqual({ texto: "Falta VPA", tono: "rojo" });
+    expect(pasa(x, "incompleto")).toBe(true);
+    expect(pasa(x, "vencido")).toBe(false);
   });
-
-  it("sin espera no cuenta como espera larga", () => {
-    expect(resumen([s({ espera: null }), s({ espera: 25 })], null, 20).largas).toBe(1);
-  });
-
-  it("sin espera va al final en los dos sentidos", () => {
-    const a = s({ espera: 5 });
-    const b = s({ espera: 30 });
-    const nada = s({ espera: null });
-    expect(ordenar([nada, a, b], { clave: "espera", dir: -1 }, "todas")).toEqual([b, a, nada]);
-    expect(ordenar([nada, b, a], { clave: "espera", dir: 1 }, "todas")).toEqual([a, b, nada]);
+  it("internado: se leen de Piso, aunque aquí estén vencidos", () => {
+    const viejo = { fecha: "2026-01-01", vence: "2026-04-01" };
+    const piso = { cama: "208", laboratorios: null, vpo: null, vpa: null };
+    const x = s({
+      protocolo: { laboratorios: viejo, vpo: viejo, vpa: viejo },
+      estudios: { faltan: [], por: {}, piso },
+    });
+    expect(lineaProtocolo(protocoloDe(x, HOY), x)).toEqual({
+      texto: "Internado · cama 208",
+      tono: "normal",
+    });
+    expect(pasa(x, "vencido")).toBe(false);
+    // En Piso no hay ninguno vigente: está incompleto. Con los tres, no.
+    expect(pasa(x, "incompleto")).toBe(true);
+    const tres = { cama: "208", laboratorios: HOY, vpo: HOY, vpa: HOY };
+    expect(pasa({ ...x, estudios: { faltan: [], por: {}, piso: tres } }, "incompleto")).toBe(false);
+    expect(pasa({ ...x, estado: "cancelada" }, "incompleto")).toBe(false);
   });
 });
 
@@ -237,6 +262,25 @@ describe("orden", () => {
       clave: "incapacidad",
       dir: -1,
     });
+  });
+
+  it("la que marcó la jefatura va primero en el sugerido y tiene su filtro; cerrada, ya no", () => {
+    const rt = s({
+      incapacidad: { tipo: "RT", inicio: "2026-12-01", dias: 15, prolongada: false },
+    });
+    const marcada = s({ prioritariaEn: "2026-12-16T15:00:00Z" });
+    const cerrada = s({ prioritariaEn: "2026-12-10T15:00:00Z", estado: "operada" });
+    const delMedico = s({ prioritaria: true });
+    const todas = [rt, delMedico, cerrada, marcada];
+    expect(ordenar(todas, { clave: "sugerido", dir: -1 }, "todas")).toEqual([
+      marcada,
+      rt,
+      delMedico,
+      cerrada,
+    ]);
+    const f = { ...FILTROS_VACIOS, prioritarias: true };
+    expect(todas.filter((x) => pasaFiltros(x, f, HOY))).toEqual([marcada]);
+    expect(filtrosActivos(f)).toBe(1);
   });
 
   it("sugerido: RT y prolongadas, luego EG, luego sin incapacidad; prioritarias y más espera", () => {

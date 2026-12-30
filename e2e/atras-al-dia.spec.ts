@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { avisoVisto, tarjetaVista } from "./apoyo/avisos";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { entrarJefe } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { pacienteEn } from "./apoyo/salidas";
+import { camasDelCatalogo, estancia, pacienteEn, type OpcionesPaciente } from "./apoyo/salidas";
 import {
   dispositivoDe,
   haySupabase,
@@ -36,14 +37,16 @@ async function ir(page: Page, href: string) {
   await expect(page).toHaveURL((u) => u.pathname === href, T);
 }
 
-async function sembrar() {
+async function sembrar(o: Partial<OpcionesPaciente> = {}, camas: string[] = []) {
   const s = await sembrarCensoIngreso();
+  if (camas.length) await camasDelCatalogo(s, camas);
   const nombre = `Paciente Prueba Atras ${s.sufijo}`;
   const { estanciaId } = await pacienteEn(s, {
     nombre,
     cama: "301",
     ingresoHaceHoras: 72,
     pendientes: ["curacion"],
+    ...o,
   });
   const otro = await dispositivoDe(s.servicioId, s.medicos[0].nombre);
   /** Desde otro equipo, otra persona. */
@@ -88,6 +91,198 @@ for (const embudo of ["egreso", "grave", "cama"])
       await expect(pantalla).not.toContainText("301");
       await expect(actualizando(page)).toHaveCount(0, T);
     });
+
+const cambio = (page: Page, dato: string) =>
+  page.locator(`[data-cambio="${dato}"]`).locator("visible=true");
+const opcion = (page: Page, n: string | RegExp) =>
+  page
+    .locator("[data-paso]:not([data-saliente])")
+    .getByRole("button", { name: n })
+    .locator("visible=true")
+    .first();
+const pregunta = (page: Page) =>
+  page.locator("[data-paso]:not([data-saliente]) [data-pregunta]").locator("visible=true").first();
+const tarjeta = (page: Page, titulo: string) => page.getByRole("dialog", { name: titulo });
+const grave = (id: string) =>
+  psql(
+    `select grave || ' ' || coalesce(grave_motivo, '') from public.estancias where id = '${id}'`,
+  );
+/** Las lecturas de página tardan. */
+const lecturaLenta = (page: Page, ms: number) =>
+  page.route("**/*", async (ruta) => {
+    const h = ruta.request().headers();
+    if (h["rsc"] && !h["next-router-prefetch"]) await new Promise((ok) => setTimeout(ok, ms));
+    await ruta.fallback();
+  });
+
+/** Abre el embudo, va a Más, otra persona cambia algo y regresa con «atrás». */
+async function abrirIrYVolver(page: Page, d: Datos, embudo: string, cambiar: () => Promise<void>) {
+  await entrarComoResidente(page, d.s);
+  await page.goto(`/censo/${d.estanciaId}/${embudo}`);
+  const pantalla = page.locator("main").locator("visible=true").first();
+  await esperarHidratacion(pantalla.getByRole("button").first());
+  await ir(page, "/mas");
+  await cambiar();
+  await page.goBack();
+  await expect(page).toHaveURL((u) => u.pathname.endsWith(embudo.split("?")[0]));
+  return pantalla;
+}
+type Datos = Awaited<ReturnType<typeof sembrar>>;
+
+for (const ancho of [390, 1280])
+  test(`«atrás» a cama, ${ancho} px: avisa de la que tiene ahora y, ya vista, se cambia sin toques de más`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    const d = await sembrar({}, ["301", "355", "377"]);
+    const pantalla = await abrirIrYVolver(page, d, "cama", () => d.cambiarCama("377"));
+    await expect(cambio(page, "cama")).toHaveText(/Ya lo cambiaron de cama\s*Ahora: 377/, T);
+    await expect(pantalla).toContainText("Ahora: 377");
+    await expect(actualizando(page)).toHaveCount(0, T);
+    if (process.env.CAPTURAS_CAMA)
+      await page.screenshot({ path: `${process.env.CAPTURAS_CAMA}/ahora-${ancho}.png` });
+    await page.waitForTimeout(1_500); // ya la vio
+    await opcion(page, "355").click();
+    await expect.poll(async () => (await estancia(d.estanciaId))?.cama, T).toBe("355");
+    await expect(tarjeta(page, "Ya lo cambiaron de cama")).toHaveCount(0);
+  });
+
+test("«atrás» a cama y se elige antes de que llegue lo de ahora: no se guarda, se pregunta", async ({
+  page,
+}) => {
+  const d = await sembrar({}, ["301", "355", "377"]);
+  await abrirIrYVolver(page, d, "cama", async () => {
+    await d.cambiarCama("377");
+    await lecturaLenta(page, 3_000);
+  });
+  await expect(actualizando(page)).toBeVisible();
+  await opcion(page, "355").click();
+  const t = tarjeta(page, "Ya lo cambiaron de cama");
+  await expect(t).toBeVisible(T);
+  await expect(t.locator('[data-choque-renglon="ahora"]')).toContainText("377");
+  expect((await estancia(d.estanciaId))?.cama).toBe("377");
+  await tarjetaVista(page);
+  await t.getByRole("button", { name: "Poner la 355" }).click();
+  await expect.poll(async () => (await estancia(d.estanciaId))?.cama, T).toBe("355");
+});
+
+test("«atrás» a cama sin red: dice que no se pudo leer y no guarda", async ({ page, context }) => {
+  const d = await sembrar({}, ["301", "355", "377"]);
+  const pantalla = await abrirIrYVolver(page, d, "cama", async () => {
+    await d.cambiarCama("377");
+    await context.setOffline(true);
+  });
+  await opcion(page, "355").click();
+  await expect(pantalla).toContainText("No se pudo leer cómo está ahora", T);
+  expect((await estancia(d.estanciaId))?.cama).toBe("377");
+  await context.setOffline(false);
+  await expect(pantalla).toContainText("Ahora: 377", T);
+  await expect(actualizando(page)).toHaveCount(0, T);
+  // Lo eligió antes de ver la 377: se le pregunta.
+  await opcion(page, "355").click();
+  await expect(tarjeta(page, "Ya lo cambiaron de cama")).toBeVisible(T);
+  expect((await estancia(d.estanciaId))?.cama).toBe("377");
+});
+
+test("«atrás» a grave: lo que otra persona marcó se dice y no se pisa sin verlo", async ({
+  page,
+}) => {
+  const d = await sembrar();
+  const pantalla = await abrirIrYVolver(page, d, "grave", async () => {
+    await d.enOtroEquipo("fn_marcar_grave", {
+      p_estancia: d.estanciaId,
+      p_grave: true,
+      p_motivo: "Motivo de prueba",
+    });
+    await lecturaLenta(page, 3_000);
+  });
+  const motivo = pantalla.locator("[data-paso]:not([data-saliente]) button[id^=o-gm-]").first();
+  await motivo.click();
+  await expect(cambio(page, "grave")).toContainText("Ahora: Grave: Motivo de prueba", T);
+  await expect(pantalla).toContainText("No se guardó nada");
+  expect(grave(d.estanciaId)).toContain("Motivo de prueba");
+  // Ya lo vio: el siguiente toque guarda.
+  await avisoVisto(page);
+  await motivo.click();
+  await expect.poll(() => grave(d.estanciaId), T).not.toContain("Motivo de prueba");
+  expect(grave(d.estanciaId)).toMatch(/^true ./);
+});
+
+for (const [embudo, titulo] of [
+  ["alta-demorada", "Alta demorada"],
+  ["tercer-nivel", "Traslado a otra unidad"],
+  ["egreso", "Egreso"],
+])
+  test(`«atrás» a ${embudo}: dice el estado que puso otra persona`, async ({ page }) => {
+    const d = await sembrar({ estado: "listo_para_alta" });
+    const pantalla = await abrirIrYVolver(page, d, embudo, () =>
+      d.enOtroEquipo("fn_cambiar_estado", {
+        p_estancia: d.estanciaId,
+        p_estado: "en_evolucion",
+        p_motivo: "Dolor de prueba",
+      }),
+    );
+    await expect(cambio(page, "estado")).toContainText("En evolución · Dolor de prueba", T);
+    await expect(pantalla).toContainText(titulo);
+    await expect(actualizando(page)).toHaveCount(0, T);
+  });
+
+test("«atrás» a egreso y se elige antes de que llegue lo de ahora: no egresa, lo dice", async ({
+  page,
+}) => {
+  const d = await sembrar({ estado: "listo_para_alta", pendientes: [] });
+  const pantalla = await abrirIrYVolver(page, d, "egreso", async () => {
+    await d.enOtroEquipo("fn_cambiar_estado", {
+      p_estancia: d.estanciaId,
+      p_estado: "en_evolucion",
+      p_motivo: "Dolor de prueba",
+    });
+    await lecturaLenta(page, 6_000);
+  });
+  // Contesta hasta el toque que guarda.
+  for (let i = 0; i < 6 && !(await pantalla.getByText("Guardando").count()); i++) {
+    await opcion(page, /./)
+      .click({ timeout: 1_500 })
+      .catch(() => null);
+    await page.waitForTimeout(500);
+  }
+  await expect(cambio(page, "estado")).toBeVisible(T);
+  await expect(pantalla).toContainText("Algo del paciente cambió mientras elegías", T);
+  expect((await estancia(d.estanciaId))?.egreso_en).toBeNull();
+  // «Alta» venía puesta porque estaba listo: ya no lo está, y se pregunta.
+  await expect(pregunta(page)).toHaveText("¿Cómo egresa?");
+});
+
+test("«atrás» a egreso de quien ya no está listo: pregunta cómo egresa y guarda a la primera", async ({
+  page,
+}) => {
+  const d = await sembrar({ estado: "listo_para_alta", pendientes: [] });
+  const pantalla = await abrirIrYVolver(page, d, "egreso", () =>
+    d.enOtroEquipo("fn_cambiar_estado", {
+      p_estancia: d.estanciaId,
+      p_estado: "en_evolucion",
+      p_motivo: "Dolor de prueba",
+    }),
+  );
+  await expect(cambio(page, "estado")).toBeVisible(T);
+  await expect(pregunta(page)).toHaveText("¿Cómo egresa?");
+  await expect(opcion(page, /^Alta(?! vol)/)).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(1_500); // ya lo vio
+  await opcion(page, /^Alta(?! vol)/).click();
+  await expect(pregunta(page)).toHaveText("¿Cómo se va?");
+  await opcion(page, "Por sus medios").click();
+  await expect(pregunta(page)).toHaveText("Revisa y confirma");
+  await pantalla.getByRole("button", { name: /^Egresar/ }).click();
+  await expect.poll(async () => (await estancia(d.estanciaId))?.egreso_en, T).not.toBeNull();
+});
+
+test("«atrás» a «Sale de la unidad»: pregunta por la cama que tiene ahora", async ({ page }) => {
+  const d = await sembrar();
+  const pantalla = await abrirIrYVolver(page, d, "fuera", () => d.cambiarCama("377"));
+  await expect(cambio(page, "cama")).toContainText("Ahora: 377", T);
+  await expect(pantalla).not.toContainText("301");
+  await expect(actualizando(page)).toHaveCount(0, T);
+});
 
 test("«atrás» al egreso de quien ya egresó otra persona: lo dice, no vuelve a preguntar", async ({
   page,

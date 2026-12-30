@@ -12,6 +12,7 @@ import {
   useState,
   useTransition,
   type ReactNode,
+  type ComponentProps,
 } from "react";
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import {
@@ -20,8 +21,10 @@ import {
   CICLO_DE_SOLICITUD,
   avisoDeDeshecho,
   cierreDe,
+  donacionDe,
   deAlta,
   estudiosDePendiente,
+  leFaltaResultado,
   formatoDiagnostico,
   esDeImagen,
   fotoAlRecabar,
@@ -35,12 +38,13 @@ import {
   ofreceNoAplica,
   antecedenteDe,
   PREGUNTA_DE_PENDIENTE,
+  preguntaCuantosLlegaron,
   residenteCorto,
   seRecabaConUnToque,
   tiempoDe,
   type AsignacionPendiente,
+  type DonadoresPaciente,
   type EstudiosDelPendiente,
-  type FijoBateria,
   type NodoHilo,
   type PendienteAbierto,
   type HojaRegresada,
@@ -60,11 +64,14 @@ import {
   tituloFotoPendiente,
   type ControlFotoPendiente,
   type ObjetivoFoto,
+  type OrigenFoto,
 } from "./FotoDePendiente";
 import { HojaPrimeroLaFoto } from "./FotoDelPendiente";
 import { HojaEstudioDeImagen } from "./HojaEstudioDeImagen";
 import { HojaFotoAlRecabar } from "./HojaFotoAlRecabar";
+import { HojaDonadores, type DonadoresDelPendiente } from "./HojaDonadores";
 import { HojaEvidencia, type ObjetivoEvidencia } from "./HojaEvidencia";
+import { HojaNota } from "./HojaNota";
 import { HojaPregunta, type PreguntaAbierta } from "./HojaPregunta";
 import { useAntecedentesDelPiso, type AntecedentesDelPiso } from "./antecedentes";
 import {
@@ -87,6 +94,8 @@ import {
 } from "./tareas-optimistas";
 import { mostrarSigue } from "./barra-sigue";
 import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
+import { useCrearEsperados, type Esperados } from "./esperados";
+import { useRegreso } from "./regreso";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
 import { porPedirConHoja } from "@/lib/dominio/formatos-pendiente";
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
@@ -107,6 +116,7 @@ import {
   agregarResultadoAccion,
   cerrarConSuFotoAccion,
   cerrarPendienteAccion,
+  deshacerDonadoresAccion,
   deshacerValoracionAccion,
   solicitarSinImprimirAccion,
 } from "./acciones-ciclo";
@@ -129,13 +139,20 @@ import { conSuPaciente, partirAviso } from "./de-quien-es";
 import { enCamino } from "./en-camino";
 import { useEnVivoDelPiso } from "./EnVivo";
 
+type AccionConIcono = {
+  etiqueta: string;
+  icono: NombreIcono;
+  texto?: string;
+  alElegir: () => void;
+};
+
 interface AvisoPiso {
   titulo: string;
   mensaje?: string;
   icono: NombreIcono;
   tono: "acento" | "verde" | "naranja" | "rojo";
   accion?: { etiqueta: string; alElegir: () => void };
-  accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
+  accionIcono?: AccionConIcono | readonly AccionConIcono[];
   /** Varias salidas con su texto («No se imprimió», «Dejar pendiente»), en lugar de las otras dos. */
   acciones?: { etiqueta: string; icono?: NombreIcono; alElegir: () => void }[];
   /** Se va contando desde que la persona vuelve a la página (tras el diálogo de impresión). */
@@ -159,6 +176,10 @@ export interface LoQueSeDeshace<A extends unknown[]> {
   /** El pendiente que vuelve a la lista. */
   pendienteId?: string;
   alDeshacer?: () => void;
+  /** Al tocar «Deshacer», antes de la respuesta. */
+  alPedir?: () => void;
+  /** No se deshizo, o no se supo. */
+  alFallar?: () => void;
 }
 
 /** Del pendiente que se resuelve, lo necesario para ofrecer su foto (VPO, VPA, ECG). */
@@ -190,6 +211,8 @@ export interface ContextoPendiente {
   formato?: "servicios" | "referencia";
   /** Vuelta de una serie que pide foto (0599): no se marca hecha sin ella. */
   exigeFoto?: boolean;
+  /** De los donadores: cuántos se pidieron y lo que ya se contestó (1501). */
+  donadores?: DonadoresDelPendiente;
   /** Sus laboratorios ya se capturaron y solo le falta la foto que se pidió (1315). */
   resultadoCapturado?: boolean;
   /**
@@ -211,6 +234,12 @@ export type RolPiso = "jefe" | "medico_base" | "residente" | null;
 interface ValorPiso {
   /** Pendientes resueltos con un toque que aún no desaparecen del servidor (optimista). */
   oculto: (pendienteId: string) => boolean;
+  /** Cuántas veces se pidió (imprimir su solicitud o entregarla sin imprimir) desde esta pantalla. */
+  pedidos: (pendienteId: string) => number;
+  /** Los cambios que producen los actos de esta pantalla (`pendientera/esperados.ts`): lo demás es ajeno. */
+  esperados: Esperados;
+  /** ¿Acaba de regresar a la lista porque aquí se tocó «Deshacer»? */
+  regreso: (pendienteId: string | undefined) => boolean;
   /**
    * Resolver con un toque. Con `de` (tipo y estancia), si es VPO, VPA o ECG el aviso ofrece
    * además "Foto" (opcional; no bloquea nada).
@@ -429,6 +458,7 @@ export function ProveedorPiso({
     paciente: { nombre: string };
     pendientes: readonly PendienteAbierto[];
     diagnostico?: Parameters<typeof formatoDiagnostico>[0];
+    donadores?: DonadoresPaciente;
   }[];
   /** Rol de quien mira (0401). Sin él, como hasta ahora (el jefe por `esJefe`). */
   rol?: RolPiso;
@@ -447,7 +477,19 @@ export function ProveedorPiso({
 }) {
   const router = useRouter();
   const [, iniciar] = useTransition();
+  const registro = useMemo(
+    () =>
+      new Map(
+        (pacientes ?? []).flatMap((p) =>
+          p.pendientes.map((x) => [x.id, contextoPendiente(p, x)] as const),
+        ),
+      ),
+    [pacientes],
+  );
+  const { alDeshacer: seDeshizo, regreso } = useRegreso(registro);
+  const esperados = useCrearEsperados();
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(() => new Set());
+  const [pedidosAqui, setPedidosAqui] = useState<readonly string[]>([]);
   const [tareas, setTareas] = useState<TareasOptimistas>(() => new Map());
   const toques = useRef(0);
   const [aviso, setAviso] = useState<AvisoPiso | null>(null);
@@ -586,17 +628,70 @@ export function ProveedorPiso({
     [mostrar, router],
   );
 
-  const impresion = useImpresiones({ mostrar, revisar });
-
+  /** Se completó aquí: se quita de la vista ya, y se espera que la lectura lo confirme. */
+  const ocultar = useCallback(
+    (id: string) => {
+      setOcultos((s) => new Set(s).add(id));
+      esperados.esperar({ acto: "hecho", id });
+    },
+    [esperados],
+  );
   const quitar = useCallback(
-    (id: string) =>
+    (id: string) => {
+      esperados.olvidarHecho(id);
       setOcultos((s) => {
         const n = new Set(s);
         n.delete(id);
         return n;
-      }),
-    [],
+      });
+    },
+    [esperados],
   );
+  /** Se tocó «Deshacer»: regresa a la vista cuando la base lo confirma. */
+  const deshaciendo = useCallback(
+    (id: string) => {
+      const espera = esperados.esperar({ acto: "vuelve", id });
+      const regresa = seDeshizo(id);
+      return {
+        guardado: () => {
+          espera.guardado();
+          regresa.guardado();
+          quitar(id);
+        },
+        fallo: () => {
+          espera.fallo();
+          regresa.fallo();
+        },
+      };
+    },
+    [esperados, seDeshizo, quitar],
+  );
+  const sePidio = useCallback(
+    (id: string) => {
+      setPedidosAqui((s) => [...s, id]);
+      esperados.esperar({ acto: "pedido", id });
+    },
+    [esperados],
+  );
+  /** «No se imprimió»: su solicitud se va, y puede llegar otra en la misma lectura. */
+  const noSalieron = useCallback(
+    (ids: readonly string[]) => {
+      const esperas = ids.map((id) => esperados.esperar({ acto: "no_salio", id }));
+      return {
+        guardado: () => esperas.forEach((e) => e.guardado()),
+        fallo: () => esperas.forEach((e) => e.fallo()),
+      };
+    },
+    [esperados],
+  );
+  const releer = useCallback(() => iniciar(() => router.refresh()), [router]);
+  const impresion = useImpresiones({
+    mostrar,
+    revisar,
+    sePidio,
+    noSalieron,
+    releer,
+  });
 
   // Formatos imprimibles: «Imprimir solicitud» tras «Hecho» y «Formatos» de la ficha.
   const [solicitud, setSolicitud] = useState<SolicitudAbierta | null>(null);
@@ -648,7 +743,6 @@ export function ProveedorPiso({
     (de: PreguntaAbierta) => setPregunta((p) => (p === de ? null : p)),
     [],
   );
-  const ocultar = useCallback((id: string) => setOcultos((s) => new Set(s).add(id)), []);
   const { valor: antecedentes, tarjeta: choqueDeAntecedente } = useAntecedentesDelPiso({
     versionCenso,
     avisar: mostrar,
@@ -664,15 +758,6 @@ export function ProveedorPiso({
   // Ciclo de los pendientes (0401): cierre del segundo tiempo, «Otro» con evidencia, asignar,
   // laboratorios y prioritario desde la hoja del jefe.
   const rolEfectivo: RolPiso = rol ?? (esJefe ? "jefe" : null);
-  const registro = useMemo(
-    () =>
-      new Map(
-        (pacientes ?? []).flatMap((p) =>
-          p.pendientes.map((x) => [x.id, contextoPendiente(p, x)] as const),
-        ),
-      ),
-    [pacientes],
-  );
   // «No aplica» o «Anular» desde la hoja del pendiente (0640): la hoja se cierra y se abre esta.
   const abiertosPorId = useMemo(
     () =>
@@ -745,6 +830,30 @@ export function ProveedorPiso({
   );
   const [recien, setRecien] = useState<PendienteDeHoja | null>(null);
   const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
+  const [llegada, setLlegada] = useState<{
+    hoja: PendienteDeHoja;
+    de: DonadoresDelPendiente;
+  } | null>(null);
+  /** Las cuentas de donadores que se deshacen aquí: no se enseñan mientras llega la lectura sin ellas. */
+  const [cuentasDeshechas, setCuentasDeshechas] = useState<ReadonlySet<string>>(() => new Set());
+  const ocultarCuenta = (id: string, deshecha: boolean) =>
+    setCuentasDeshechas((s) => {
+      const n = new Set(s);
+      if (deshecha) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  // «Agregar comentario» del aviso, tras completar de un toque.
+  const [comentarioDe, setComentarioDe] = useState<{ o: ObjetivoFoto; clave: string } | null>(null);
+  const comentar = useCallback(
+    (o: ObjetivoFoto): AccionConIcono => ({
+      etiqueta: `Agregar comentario: ${o.texto ?? ""}`.trim(),
+      texto: "Agregar comentario",
+      icono: "lapiz",
+      alElegir: () => setComentarioDe({ o, clave: crypto.randomUUID() }),
+    }),
+    [],
+  );
   const [unaFoto, setUnaFoto] = useState<PendienteDeHoja | null>(null);
   const [hiloAbierto, setHiloAbierto] = useState<HiloAbierto | null>(null);
   const [otro, setOtro] = useState<PendienteDeHoja | null>(null);
@@ -764,9 +873,9 @@ export function ProveedorPiso({
     paciente: { nombre: string };
     /** El pendiente que se recaba (0593): la base cierra ESE con lo suyo. */
     pendiente: { id: string; tipo: TipoPendiente; texto: string };
-    /** Solo estos renglones («Laboratorio» con estudios marcados, 0962). */
-    estudios?: readonly FijoBateria[];
-    /** Con su solicitud: «¿No salió la hoja?». */
+    /** Lo que pide un «Laboratorio» (0962, pedido 98). */
+    pedido?: ComponentProps<typeof CapturarLabs>["pedido"];
+    /** Su hoja: para la pura foto y «¿No salió la hoja?». */
     hoja: PendienteDeHoja;
   } | null>(null);
   const [diferir, setDiferir] = useState<PreguntaDiferir | null>(null);
@@ -777,21 +886,33 @@ export function ProveedorPiso({
     if (deAlta(p)) setDiferir({ p, desdePendiente: false });
   }, []);
   const conDeshacer = useCallback<ValorPiso["conDeshacer"]>(
-    ({ nombre, accion, args, sobre, mensaje, pendienteId, alDeshacer }) => ({
+    ({ nombre, accion, args, sobre, mensaje, pendienteId, alDeshacer, alPedir, alFallar }) => ({
       etiqueta: "Deshacer",
-      alElegir: () =>
-        guardarAccion(iniciar, { nombre, sobre, accion, args, repetible: true }, (d) => {
-          if (!revisar(d)) return;
-          if (pendienteId) quitar(pendienteId);
-          alDeshacer?.();
-          mostrar({
-            ...avisoDeDeshecho(Boolean(d.valor?.fotoSeQueda), mensaje),
-            icono: "deshacer",
-            tono: "acento",
-          });
-        }),
+      alElegir: () => {
+        alPedir?.();
+        const vuelve = pendienteId ? deshaciendo(pendienteId) : null;
+        guardarAccion(
+          iniciar,
+          { nombre, sobre, accion, args, repetible: true },
+          (d) => {
+            if (!revisar(d)) {
+              vuelve?.fallo();
+              alFallar?.();
+              return;
+            }
+            vuelve?.guardado();
+            alDeshacer?.();
+            mostrar({
+              ...avisoDeDeshecho(Boolean(d.valor?.fotoSeQueda), mensaje),
+              icono: "deshacer",
+              tono: "acento",
+            });
+          },
+          alFallar,
+        );
+      },
     }),
-    [mostrar, revisar, quitar],
+    [mostrar, revisar, deshaciendo],
   );
   /**
    * Aviso con «Deshacer» del pendiente (regresa al tiempo anterior o reabre lo cerrado). Sin `cambio` (ya
@@ -973,12 +1094,27 @@ export function ProveedorPiso({
         });
         return;
       }
+      // Se acaba de imprimir (10 min) y quien toca la puede regresar: puede que la hoja no haya salido. Con una
+      // cuenta de donadores ya anotada, sí salió.
+      if (
+        de &&
+        tiempo === "recabar" &&
+        !opciones?.yaRecabado &&
+        !de.donadores?.cuentas.length &&
+        recienImpresa(de.solicitud, new Date())
+      ) {
+        setRecien(hojaDe(pendienteId, texto, de));
+        return;
+      }
+      // Los donadores siempre preguntan cuántos llegaron, desde donde sea (pedido 127 e).
+      if (de && preguntaCuantosLlegaron(de)) {
+        setLlegada({
+          hoja: hojaDe(pendienteId, texto, de),
+          de: de.donadores ?? { pedidos: null, cuentas: [] },
+        });
+        return;
+      }
       if (de && tiempo === "recabar") {
-        // Se acaba de imprimir (10 min) y quien toca la puede regresar: puede que la hoja no haya salido.
-        if (!opciones?.yaRecabado && recienImpresa(de.solicitud, new Date())) {
-          setRecien(hojaDe(pendienteId, texto, de));
-          return;
-        }
         // Una imagen: su hoja de fotos, desde donde sea (Ángel, 26 dic).
         const conFoto = opciones?.sinFoto ? null : fotoAlRecabar(de);
         if (conFoto) {
@@ -1000,9 +1136,9 @@ export function ProveedorPiso({
           (opciones?.directo && seRecabaConUnToque(de)) ||
           opciones?.sinFoto === "directo"
         ) {
-          // Lo que confirma («Ya llegó el material», «Ya están los donadores») queda como nota, igual que en su hoja.
+          // Lo que confirma («Ya llegó el material») queda como nota, igual que en su hoja.
           const confirma = CICLO_DE_SOLICITUD[de.tipo]?.confirmar;
-          setOcultos((s) => new Set(s).add(pendienteId));
+          ocultar(pendienteId);
           guardarAccion(
             enSegundoPlano,
             {
@@ -1022,6 +1158,13 @@ export function ProveedorPiso({
                 pendienteId,
                 "cheque",
                 r.valor.cambio,
+                comentar({
+                  pendienteId,
+                  estanciaId: de.estanciaId,
+                  tipo: de.tipo,
+                  texto,
+                  paciente: de.paciente,
+                }),
               );
             },
             () => quitar(pendienteId),
@@ -1032,8 +1175,8 @@ export function ProveedorPiso({
         // Con los números ya capturados, solo falta la foto: «¿Quedó hecho?».
         const conNumeros =
           cierreDe(de.tipo) === "laboratorios" ||
-          (de.tipo === "lab_especial" && Boolean(de.estudios?.faltan.length));
-        if (de.exigeFoto && de.resultadoCapturado && !de.estudios?.raro) {
+          (de.tipo === "lab_especial" && !!de.estudios && leFaltaResultado(de.estudios));
+        if (de.exigeFoto && de.resultadoCapturado) {
           setOtro(hojaDe(pendienteId, texto, de));
           return;
         }
@@ -1051,20 +1194,20 @@ export function ProveedorPiso({
           });
           return;
         }
-        // «Laboratorio» con estudios marcados (0962; Ángel, 11 dic): primero sus números, que
-        // entran a laboratorios por la captura de siempre; después, si lo hay, el escrito aparte.
-        if (de.tipo === "lab_especial" && de.estudios?.faltan.length) {
+        // «Laboratorio» (0962; pedido 98): todo lo que pide entra a laboratorios por la captura de siempre,
+        // también lo que no tiene renglón y lo que pidió quien valora (Ángel, 26 dic).
+        if (de.tipo === "lab_especial" && de.estudios && leFaltaResultado(de.estudios)) {
           setLabs({
             estancia_id: de.estanciaId,
             ingreso_en: de.ingresoEn ?? new Date(0).toISOString(),
             paciente: { nombre: de.paciente ?? "" },
             pendiente: { id: pendienteId, tipo: de.tipo, texto },
-            estudios: de.estudios.faltan,
+            pedido: { ...de.estudios, descripcion: de.descripcion },
             hoja: hojaDe(pendienteId, texto, de),
           });
           return;
         }
-        // Laboratorio especial (u1, 0650): pide su resultado (texto y/o foto del reporte).
+        // Ya con sus números y sin cerrar (la foto que se pidió): la hoja de la foto.
         if (de.tipo === "lab_especial") setEspecial(hojaDe(pendienteId, texto, de));
         else setCierre(hojaDe(pendienteId, texto, de));
         return;
@@ -1095,7 +1238,7 @@ export function ProveedorPiso({
         setOtro(hojaDe(pendienteId, texto, de));
         return;
       }
-      setOcultos((s) => new Set(s).add(pendienteId));
+      ocultar(pendienteId);
       guardarAccion(
         enSegundoPlano,
         {
@@ -1134,18 +1277,26 @@ export function ProveedorPiso({
                     paciente: de.paciente,
                   })
               : null;
-          // Cualquier otro (p9): «Evidencia» abre foto (cámara o galería) y la nota que se añade.
-          const evidenciaDeEste = de
-            ? () =>
-                evidencia({
-                  pendienteId,
-                  estanciaId: de.estanciaId,
-                  tipo: de.tipo,
-                  texto,
-                  paciente: de.paciente,
-                  conNota: true,
-                })
-            : null;
+          // Lo que ofrece el aviso: su foto o su solicitud, y siempre «Agregar comentario» (pedido 127 e), con
+          // la foto (cámara o galería) ahí mismo.
+          const iconos: AccionConIcono[] = [];
+          if (de && tipoFoto && tomarFotoDe)
+            iconos.push({
+              etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
+              texto: "Foto",
+              icono: "camara",
+              alElegir: tomarFotoDe,
+            });
+          if (de)
+            iconos.push(
+              comentar({
+                pendienteId,
+                estanciaId: de.estanciaId,
+                tipo: de.tipo,
+                texto,
+                paciente: de.paciente,
+              }),
+            );
           if (de?.enFicha) {
             // Barra «Sigue» (mesa de Piso, paquete 1): lo hecho, «Deshacer» y lo siguiente.
             mostrar(null);
@@ -1153,22 +1304,7 @@ export function ProveedorPiso({
               titulo: "Resuelto",
               detalle: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
               estanciaId: de.estanciaId,
-              conIcono:
-                tipoFoto && tomarFotoDe
-                  ? {
-                      etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
-                      texto: "Foto",
-                      icono: "camara",
-                      alElegir: tomarFotoDe,
-                    }
-                  : !formato && evidenciaDeEste
-                    ? {
-                        etiqueta: `Agregar evidencia: ${texto}`,
-                        texto: "Evidencia",
-                        icono: "clip",
-                        alElegir: evidenciaDeEste,
-                      }
-                    : null,
+              conIcono: iconos,
               imprimir:
                 formato && imprimirDe
                   ? {
@@ -1179,12 +1315,14 @@ export function ProveedorPiso({
               deshacer: r.valor.cambio
                 ? {
                     hacer: async () => {
+                      const vuelve = deshaciendo(pendienteId);
                       const d = await deshacerPendienteAccion(pendienteId).catch(noSabemos);
                       if (!d.ok) {
+                        vuelve.fallo();
                         if (d.sesionVencida) setSesionVencida(true);
                         return d.error;
                       }
-                      quitar(pendienteId);
+                      vuelve.guardado();
                       return null;
                     },
                   }
@@ -1204,27 +1342,16 @@ export function ProveedorPiso({
             tono: "verde",
             accionIcono:
               !tipoFoto && formato && imprimirDe
-                ? {
-                    etiqueta: `Imprimir solicitud: ${FICHA_FORMATO[formato].nombre}`,
-                    texto: "Imprimir",
-                    icono: "imprimir",
-                    alElegir: imprimirDe,
-                  }
-                : de && tipoFoto && tomarFotoDe
-                  ? {
-                      etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
-                      texto: "Foto",
-                      icono: "camara",
-                      alElegir: tomarFotoDe,
-                    }
-                  : !formato && evidenciaDeEste
-                    ? {
-                        etiqueta: `Agregar evidencia: ${texto}`,
-                        texto: "Evidencia",
-                        icono: "clip",
-                        alElegir: evidenciaDeEste,
-                      }
-                    : undefined,
+                ? [
+                    {
+                      etiqueta: `Imprimir solicitud: ${FICHA_FORMATO[formato].nombre}`,
+                      texto: "Imprimir",
+                      icono: "imprimir",
+                      alElegir: imprimirDe,
+                    },
+                    ...iconos,
+                  ]
+                : iconos,
             accion: r.valor.cambio
               ? deshacerPendiente(pendienteId, conSuPaciente(texto, de?.paciente))
               : undefined,
@@ -1235,7 +1362,9 @@ export function ProveedorPiso({
     },
     [
       revisar,
+      ocultar,
       quitar,
+      deshaciendo,
       mostrar,
       router,
       imprimirSolicitud,
@@ -1245,7 +1374,7 @@ export function ProveedorPiso({
       rolEfectivo,
       registro,
       tomarFoto,
-      evidencia,
+      comentar,
     ],
   );
 
@@ -1281,7 +1410,10 @@ export function ProveedorPiso({
 
   const valor = useMemo<ValorPiso>(
     () => ({
+      regreso,
+      esperados,
       oculto: (id) => ocultos.has(id),
+      pedidos: (id) => pedidosAqui.filter((x) => x === id).length,
       resolver,
       asignar: (id, texto, de, o) => resolver(id, texto, de, { ...o, asignar: true }),
       rol: rolEfectivo,
@@ -1319,7 +1451,10 @@ export function ProveedorPiso({
       configLabs,
     }),
     [
+      regreso,
+      esperados,
       ocultos,
+      pedidosAqui,
       resolver,
       rolEfectivo,
       contestar,
@@ -1444,6 +1579,25 @@ export function ProveedorPiso({
       ),
     );
 
+  /** Una nota para lo ya hecho: desde la evidencia o desde «Agregar comentario». */
+  const guardarNota = async (o: ObjetivoFoto, texto: string, clave: string) => {
+    const r = await agregarResultadoAccion(o.pendienteId, texto, clave).catch(noSabemos);
+    if (!r.ok) {
+      if (r.sesionVencida) setSesionVencida(true);
+      return r.error;
+    }
+    mostrar({
+      titulo: "Nota agregada",
+      mensaje: [texto, o.paciente].filter(Boolean).join(" · "),
+      icono: "cheque",
+      tono: "verde",
+    });
+    iniciar(() => router.refresh());
+    return null;
+  };
+  const tomarDe = (o: ObjetivoFoto, origen: OrigenFoto) =>
+    esEstudioConVista(o.tipo) ? setEstudio({ ...o, tipo: o.tipo }) : foto.current?.tomar(o, origen);
+
   /** «Reimprimir solicitud» desde una hoja de cierre: la misma hoja, con su folio. */
   const reimprimir = (p: PendienteDeHoja) => {
     if (p.solicitud?.formatoEmitidoId && p.solicitud.formato)
@@ -1503,7 +1657,13 @@ export function ProveedorPiso({
             accionIcono={aviso?.accionIcono}
             acciones={aviso?.acciones}
             desdeQueVuelve={aviso?.desdeQueVuelve}
-            duracion={aviso?.accionIcono || aviso?.acciones ? 9000 : aviso?.accion ? 6000 : 3200}
+            duracion={
+              [aviso?.accionIcono].flat().some(Boolean) || aviso?.acciones
+                ? 9000
+                : aviso?.accion
+                  ? 6000
+                  : 3200
+            }
             posicion={
               destino?.isConnected && !(destino instanceof HTMLDialogElement) ? "abajo" : "pantalla"
             }
@@ -1561,6 +1721,8 @@ export function ProveedorPiso({
           }
           cerrarla();
           const nombre = [x.texto, x.paciente].filter(Boolean).join(" · ");
+          sePidio(pendienteId);
+          releer();
           if (r.valor.cambio)
             impresion.entregadas([{ solicitudId: r.valor.solicitudId, pendienteId, nombre }]);
           else
@@ -1601,6 +1763,10 @@ export function ProveedorPiso({
             .filter(Boolean)
             .join(" · ");
           // Imprimir cumplió el primer tiempo (0401): el pendiente pasa a «recabar», y se puede regresar.
+          if (pendienteId) {
+            sePidio(pendienteId);
+            releer();
+          }
           if (pendienteId && solicitudId && hojaId) {
             impresion.salieron(
               [
@@ -1702,7 +1868,7 @@ export function ProveedorPiso({
         alNoSalio={noSalio(() => setCierre(null))}
         alCerrado={(p, mensaje, deshacer, sigue) => {
           setCierre(null);
-          if (!sigue) setOcultos((s) => new Set(s).add(p.pendienteId));
+          if (!sigue) ocultar(p.pendienteId);
           const texto = [mensaje, p.paciente].filter(Boolean).join(" · ");
           // VPO, VPA, ECG y rayos X: «Foto» del resultado a la mano (opcional, como antes).
           const tipoFoto = pendienteConFoto(p.tipo) ? p.tipo : null;
@@ -1748,6 +1914,56 @@ export function ProveedorPiso({
             });
         }}
       />
+      <HojaDonadores
+        abierta={llegada?.hoja ?? null}
+        de={llegada?.de ?? null}
+        deshechas={cuentasDeshechas}
+        alCerrar={() => setLlegada(null)}
+        quitar={quitarDe(llegada?.hoja, () => setLlegada(null))}
+        alYaHecho={(r) => {
+          setLlegada(null);
+          revisar(r);
+        }}
+        alReimprimir={(p) => {
+          setLlegada(null);
+          reimprimir(p);
+        }}
+        alNoSalio={noSalio(() => setLlegada(null))}
+        alGuardado={(p, r) => {
+          setLlegada(null);
+          const mensaje = [r.comentario, p.paciente].filter(Boolean).join(" · ");
+          if (r.cerrado) {
+            ocultar(p.pendienteId);
+            avisarConDeshacer(
+              `Donadores · ${r.cuantos}`,
+              mensaje,
+              p.pendienteId,
+              "cheque",
+              r.cambio,
+            );
+            return;
+          }
+          // Con 0 nada se completó: sigue en la lista.
+          mostrar({
+            titulo: `Donadores · ${r.cuantos}`,
+            mensaje: ["Sigue pendiente", mensaje].filter(Boolean).join(" · "),
+            icono: "reloj",
+            tono: "naranja",
+            accion: r.cambio
+              ? conDeshacer({
+                  nombre: "Deshacer los donadores",
+                  sobre: `pendiente:${p.pendienteId}`,
+                  accion: deshacerDonadoresAccion,
+                  args: () => [r.registroId],
+                  mensaje: p.paciente,
+                  alPedir: () => ocultarCuenta(r.registroId, true),
+                  alDeshacer: () => ocultarCuenta(r.registroId, true),
+                  alFallar: () => ocultarCuenta(r.registroId, false),
+                })
+              : undefined,
+          });
+        }}
+      />
       <HojaLabEspecial
         abierta={especial}
         alCerrar={() => setEspecial(null)}
@@ -1763,7 +1979,7 @@ export function ProveedorPiso({
         alNoSalio={noSalio(() => setEspecial(null))}
         alCerrado={(p, mensaje, cambio) => {
           setEspecial(null);
-          setOcultos((s) => new Set(s).add(p.pendienteId));
+          ocultar(p.pendienteId);
           avisarConDeshacer(
             "Listo",
             [mensaje, p.paciente].filter(Boolean).join(" · "),
@@ -1783,7 +1999,7 @@ export function ProveedorPiso({
         }}
         alCerrado={(p, mensaje, cambio) => {
           setOtro(null);
-          setOcultos((s) => new Set(s).add(p.pendienteId));
+          ocultar(p.pendienteId);
           avisarConDeshacer(
             "Hecho",
             [mensaje, p.paciente].filter(Boolean).join(" · "),
@@ -1854,7 +2070,11 @@ export function ProveedorPiso({
           abierto
           p={labs}
           pendiente={labs.pendiente}
-          estudios={labs.estudios}
+          pedido={labs.pedido}
+          alSoloFoto={() => {
+            setEspecial(labs.hoja);
+            setLabs(null);
+          }}
           noSalio={
             impresionQueRegresa(labs.hoja.solicitud) ? (
               <NoSalioLaHoja
@@ -1868,7 +2088,7 @@ export function ProveedorPiso({
           alCerrar={() => setLabs(null)}
           alGuardar={(cerrado) => {
             // Solo se va de la lista si la base lo cerró; si sigue abierto, sigue a la vista.
-            if (cerrado) setOcultos((s) => new Set(s).add(labs.pendiente.id));
+            if (cerrado) ocultar(labs.pendiente.id);
             iniciar(() => router.refresh());
           }}
         />
@@ -1887,26 +2107,16 @@ export function ProveedorPiso({
         objetivo={evidenciaDe?.o ?? null}
         abierto={evidenciaDe?.abierto ?? false}
         alCerrar={() => setEvidenciaDe((e) => (e ? { ...e, abierto: false } : e))}
-        alTomar={(o, origen) =>
-          esEstudioConVista(o.tipo)
-            ? setEstudio({ ...o, tipo: o.tipo })
-            : foto.current?.tomar(o, origen)
-        }
-        alGuardarNota={async (o, texto, clave) => {
-          const r = await agregarResultadoAccion(o.pendienteId, texto, clave).catch(noSabemos);
-          if (!r.ok) {
-            if (r.sesionVencida) setSesionVencida(true);
-            return r.error;
-          }
-          mostrar({
-            titulo: "Nota agregada",
-            mensaje: [texto, o.paciente].filter(Boolean).join(" · "),
-            icono: "cheque",
-            tono: "verde",
-          });
-          iniciar(() => router.refresh());
-          return null;
-        }}
+        alTomar={tomarDe}
+        alGuardarNota={guardarNota}
+      />
+      <HojaNota
+        objetivo={comentarioDe}
+        titulo="Agregar comentario"
+        etiqueta="Comentario"
+        alCerrar={() => setComentarioDe(null)}
+        alGuardar={guardarNota}
+        alTomar={tomarDe}
       />
       <HojaEstudioDeImagen
         destino={estudio}
@@ -1945,9 +2155,9 @@ export function ProveedorPiso({
       />
       <FotoDePendiente
         ref={foto}
-        alGuardando={() =>
-          mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" })
-        }
+        alGuardando={() => {
+          mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" });
+        }}
         alGuardar={(o, archivoId) => {
           if (o.completar) cerrarConSuFoto(o, archivoId);
           else {
@@ -1986,7 +2196,12 @@ export function ProveedorPiso({
  * su asignación y lo que necesitan las hojas del ciclo. Lo usan la ficha y las listas.
  */
 export function contextoPendiente(
-  p: { estancia_id: string; ingreso_en: string; paciente: { nombre: string } },
+  p: {
+    estancia_id: string;
+    ingreso_en: string;
+    paciente: { nombre: string };
+    donadores?: DonadoresPaciente;
+  },
   x: PendienteAbierto,
   enFicha = false,
 ): ContextoPendiente {
@@ -2008,6 +2223,14 @@ export function contextoPendiente(
       : {}),
     ...(enFicha ? { enFicha: true } : {}),
     ...(pideFoto(x.datos) ? { exigeFoto: true } : {}),
+    ...(x.tipo === "donadores"
+      ? {
+          donadores: {
+            pedidos: donacionDe(x.datos)?.paquetes ?? null,
+            cuentas: p.donadores?.abiertos[x.id] ?? [],
+          },
+        }
+      : {}),
     ...(x.datos?.resultado_en ? { resultadoCapturado: true } : {}),
     ...((e) => (e ? { estudios: e } : {}))(estudiosDePendiente(x)),
     ...((c) => (c ? { destino: destinoDePendiente(x, p.estancia_id)!.href } : {}))(

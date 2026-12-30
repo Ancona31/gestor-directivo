@@ -11,6 +11,7 @@
 -- 5. Con fecha: el médico ya no; la jefatura primero desprograma y luego la retira (de cualquiera).
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad y son futuras.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -61,7 +62,7 @@ $$;
 create or replace function pg_temp.solicitar(unidad text, nss text, nombre text) returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura de radio derecho',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),

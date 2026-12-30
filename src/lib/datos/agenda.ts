@@ -17,14 +17,18 @@ import type { ConLoVisto } from "@/lib/datos/jefatura/choque";
 import {
   DIAS_MAXIMOS_AGENDA,
   type Agenda,
+  type AusenciaQuitada,
   type AusenciaVista,
   type DatosAusenciaAgenda,
   type DatosEvento,
   type DecisionR1,
+  type EventoQuitado,
   type FechasSinVacaciones,
   type ReglasResidentes,
+  type SuplenteDeFuera,
   type SuplentesDeGuardia,
 } from "@/lib/dominio/agenda";
+import type { Visto } from "@/lib/dominio/guardado";
 import { diasEntre } from "@/lib/dominio/quirofano/dia";
 import type { Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "./cookies";
@@ -43,6 +47,34 @@ export async function leerAgenda(
     .schema("app")
     .rpc("agenda_del_servicio", { p_desde: desde, p_hasta: hasta });
   return error ? null : (data as unknown as Agenda);
+}
+
+/** Los suplentes de fuera del servicio (1446); nulo si no se pudo leer. */
+export async function leerDeFuera(cliente: ClienteSupabase): Promise<string[] | null> {
+  const { data, error } = await cliente
+    .from("medicos_base")
+    .select("personal_id")
+    .eq("de_fuera", true);
+  return error ? null : data.map((m) => m.personal_id);
+}
+
+/** Las ausencias que suple cada suplente de fuera, por persona; nulo si no se pudo leer. */
+export async function leerLoQueSuplen(
+  cliente: ClienteSupabase,
+): Promise<Map<string, { desde: string; hasta: string }[]> | null> {
+  const ids = await leerDeFuera(cliente);
+  if (!ids) return null;
+  const suplen = new Map(ids.map((id) => [id, [] as { desde: string; hasta: string }[]]));
+  if (!ids.length) return suplen;
+  const { data, error } = await cliente
+    .from("ausentismos")
+    .select("suplente_id, desde, hasta")
+    .is("anulado_en", null)
+    .in("suplente_id", ids);
+  if (error) return null;
+  for (const { suplente_id, desde, hasta } of data)
+    if (suplente_id) suplen.get(suplente_id)?.push({ desde, hasta });
+  return suplen;
 }
 
 type ErrorBase = { code?: string; message: string; hint?: string | null; details?: string | null };
@@ -65,21 +97,45 @@ const TEXTOS_AUSENCIA = {
   persona_de_baja: "Esa persona está de baja.",
   nadie_falta: "Ese día no falta nadie en la guardia.",
   suplente_no_disponible: "Ese residente está ausente o ya está en la guardia. Elige otro.",
+  fuera_de_su_rotacion: "Ese día ese residente no está en su rotación. Elige otro.",
+  fuera_incompleto: "Revisa el nombre y la matrícula del suplente.",
+  duplicado: "Esa matrícula ya la tiene alguien del hospital. Revísala.",
 };
 
 interface IdGuardado {
   id: string;
+}
+interface AusenciaGuardada extends IdGuardado {
+  /** El suplente de fuera que se dio de alta o se volvió a usar. */
+  suplente?: string;
+}
+/** Con `fuera`, el suplente no es del servicio y se da de alta en el mismo guardado. */
+type ConSuplenteDeFuera<D> = D & { fuera?: SuplenteDeFuera };
+
+/** El error de guardar una ausencia; con suplente de fuera, dice de quién es la matrícula. */
+function malAusencia(error: ErrorBase): Salida<never> {
+  const quien = error.details ?? "";
+  if (error.hint === "suplente_de_baja")
+    return mal(`${quien} está de baja. Reactívalo en Personal.`);
+  if (error.hint === "ya_es_del_servicio")
+    return mal(`${quien} ya es del servicio. Elígelo en la lista.`);
+  if (error.hint === "confirmar_suplente") {
+    const confirmar = JSON.parse(quien) as { id: string; nombre: string };
+    const texto = `Esa matrícula es de ${confirmar.nombre}.`;
+    return { resultado: { ok: false, error: texto, confirmar }, refrescar: false };
+  }
+  return malAgenda(error, TEXTOS_AUSENCIA);
 }
 
 /** Una ausencia nueva. `guardias`: los suplentes de guardia puestos en la misma hoja. */
 export async function crearAusencia(
   s: SesionJefe,
   personaId: string,
-  datos: DatosAusenciaAgenda,
+  datos: ConSuplenteDeFuera<DatosAusenciaAgenda>,
   clave: string,
   guardias: SuplentesDeGuardia = {},
   visto?: { guardias: SuplentesDeGuardia },
-): Promise<Salida<IdGuardado>> {
+): Promise<Salida<AusenciaGuardada>> {
   const { data, error } = await s.cliente.schema("app").rpc("fn_guardar_ausencia", {
     // El generador no sabe que admite nulo: nulo es «nueva».
     p_id: null as unknown as string,
@@ -89,7 +145,7 @@ export async function crearAusencia(
     p_visto: visto as unknown as Json | undefined,
     p_clave: clave,
   });
-  return error ? malAgenda(error, TEXTOS_AUSENCIA) : bien(data as unknown as IdGuardado);
+  return error ? malAusencia(error) : bien(data as unknown as AusenciaGuardada);
 }
 
 /** Cambia solo los datos que se tocaron. */
@@ -97,10 +153,10 @@ export async function cambiarAusencia(
   s: SesionJefe,
   id: string,
   personaId: string,
-  datos: Partial<DatosAusenciaAgenda>,
+  datos: ConSuplenteDeFuera<Partial<DatosAusenciaAgenda>>,
   { visto, clave }: ConLoVisto<AusenciaVista>,
   guardias: SuplentesDeGuardia = {},
-): Promise<Salida<IdGuardado>> {
+): Promise<Salida<AusenciaGuardada>> {
   const { data, error } = await s.cliente.schema("app").rpc("fn_guardar_ausencia", {
     p_id: id,
     p_persona: personaId,
@@ -109,19 +165,30 @@ export async function cambiarAusencia(
     p_visto: visto as unknown as Json,
     p_clave: clave,
   });
-  return error ? malAgenda(error, TEXTOS_AUSENCIA) : bien(data as unknown as IdGuardado);
+  return error ? malAusencia(error) : bien(data as unknown as AusenciaGuardada);
 }
 
-/** Quita una ausencia; si alguien la cambió mientras se veía, choca. */
+/** Quita una ausencia; si alguien la cambió mientras se veía, choca. Contesta lo que hace falta para deshacer. */
 export async function quitarAusencia(
   s: SesionJefe,
   id: string,
   { visto, clave }: ConLoVisto<DatosAusenciaAgenda>,
-): Promise<Salida> {
-  const { error } = await s.cliente
+): Promise<Salida<AusenciaQuitada>> {
+  const { data, error } = await s.cliente
     .schema("app")
     .rpc("fn_quitar_ausencia", { p_id: id, p_visto: visto as unknown as Json, p_clave: clave });
-  return error ? malAgenda(error) : bien(undefined);
+  return error ? malAgenda(error) : bien(data as unknown as AusenciaQuitada);
+}
+
+/** Deshacer: la ausencia vuelve con su suplente, los días que cubre y los suplentes de guardia que se soltaron. */
+export async function regresarAusencia(
+  s: SesionJefe,
+  { persona, datos, guardias = {} }: AusenciaQuitada,
+  clave: string,
+): Promise<Salida<IdGuardado>> {
+  if (!persona || !datos) return mal("Ya no se puede deshacer.");
+  const visto = Object.fromEntries(Object.keys(guardias).map((dia) => [dia, null]));
+  return crearAusencia(s, persona, datos, clave, guardias, { guardias: visto });
 }
 
 /** Pone, cambia o quita (nulo) a quien suple en la guardia de un día. */
@@ -195,14 +262,35 @@ export async function quitarEvento(
   id: string,
   { visto, clave }: ConLoVisto<DatosEvento>,
   soloDia?: string,
-): Promise<Salida> {
-  const { error } = await s.cliente.schema("app").rpc("fn_quitar_evento", {
+): Promise<Salida<EventoQuitado>> {
+  const { data, error } = await s.cliente.schema("app").rpc("fn_quitar_evento", {
     p_id: id,
     p_solo_dia: soloDia,
     p_visto: visto as unknown as Json,
     p_clave: clave,
   });
-  return error ? malAgenda(error) : bien(undefined);
+  return error ? malAgenda(error) : bien(data as unknown as EventoQuitado);
+}
+
+/**
+ * Deshacer: regresa un evento quitado; con `dia`, ese día vuelve a su serie y se quita el `aparte` que
+ * nació de «Solo este día», si sigue como se dejó.
+ */
+export async function regresarEvento(
+  s: SesionJefe,
+  id: string,
+  dia?: string,
+  aparte?: { id: string; visto: Visto<DatosEvento> },
+): Promise<Salida> {
+  const { error } = await s.cliente.schema("app").rpc("fn_regresar_evento", {
+    p_id: id,
+    p_dia: dia,
+    p_aparte: aparte?.id,
+    p_visto: aparte?.visto as unknown as Json | undefined,
+  });
+  return error
+    ? malAgenda(error, { no_encontrado: "Ese evento ya cambió. Se recargó: revísalo." })
+    : bien(undefined);
 }
 
 export async function marcarSinVacaciones(

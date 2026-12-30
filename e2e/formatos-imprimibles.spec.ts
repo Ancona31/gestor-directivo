@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -13,7 +13,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { imprimirFormato } from "./apoyo/impresion";
+import { imprimirFormato, textoPorHoja } from "./apoyo/impresion";
 import { nssFicticio } from "./apoyo/censo";
 import {
   crearEnlacePersona,
@@ -292,6 +292,61 @@ test("«Formatos» de la ficha: emitir un 4-30-200 sin pendiente y reimprimirlo 
   await ctx.close();
 });
 
+test("la hoja sale a nombre del tratante, en su ausencia al de su suplente, y la reimpresión lo conserva", async ({
+  browser,
+}) => {
+  const nombre = "Paciente Prueba Formatos Firma";
+  const { j, estanciaId } = await preparar(nombre);
+  const [tratante, suplente] = psql(`select t.nombre_completo || '|' || (
+      select p.nombre_completo from public.personal p
+       where p.servicio_id = e.servicio_id and p.tipo = 'medico_base' and p.id <> t.id
+       order by p.nombre_completo limit 1)
+    from public.estancias e join public.personal t on t.id = e.medico_tratante_id
+   where e.id = '${estanciaId}'`).split("|");
+  expect(tratante).toBeTruthy();
+  const ctx = await browser.newContext({
+    viewport: { width: 1280, height: 860 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    acceptDownloads: true,
+  });
+  const page = await entrarResidente(ctx, j);
+  const imprimir = async (que: RegExp, titulo: RegExp) => {
+    const f = await ficha(page, estanciaId, nombre);
+    await f.getByRole("button", { name: "Abrir todo" }).click();
+    await f.getByRole("button", { name: /^Formatos/ }).click();
+    await page.getByRole("dialog", { name: "Formatos" }).getByRole("button", { name: que }).click();
+    return textoPDF(await imprimirYBajar(page, await hojaLista(page, titulo)));
+  };
+  // Quien imprime es el residente: sale en el pie, no en la firma, que lleva la matrícula de quien firma.
+  const firmada = (quien: string) => {
+    const matricula = psql(
+      `select m.matricula from public.medicos_base m join public.personal p on p.id = m.personal_id
+        where p.nombre_completo = '${quien}'`,
+    );
+    expect(matricula).toMatch(/^\d+$/);
+    return new RegExp(`${quien} · Médico de base · Mat\\. ${matricula}\\b`);
+  };
+  const primera = await imprimir(/^4-30-200/, /Imprimir · 4-30-200/);
+  expect(primera).toMatch(firmada(tratante));
+  expect(primera).toContain(`${j.residente}, R2`);
+  expect(primera).not.toMatch(new RegExp(`${j.residente} · R2`));
+
+  psql(`insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta, suplente_id)
+    select e.unidad_id, e.servicio_id, e.medico_tratante_id, 'vacaciones', app.hoy_del_servicio(e.servicio_id),
+           app.hoy_del_servicio(e.servicio_id) + 1,
+           (select p.id from public.personal p where p.servicio_id = e.servicio_id and p.nombre_completo = '${suplente}')
+      from public.estancias e where e.id = '${estanciaId}'`);
+  const segunda = await imprimir(/^4-30-200(?!.*folio)/, /Imprimir · 4-30-200/);
+  expect(segunda).toMatch(firmada(suplente));
+  expect(segunda).not.toContain(tratante);
+
+  const otraVez = await imprimir(/4-30-200 · folio 000001/, /Reimprimir 4-30-200/);
+  expect(otraVez).toContain("Reimpresión");
+  expect(otraVez).toMatch(firmada(tratante));
+  expect(otraVez).not.toContain(suplente);
+  await ctx.close();
+});
+
 test("el jefe sube el logo: sale en un formato y en el censo; el residente no cambia la identidad", async ({
   browser,
 }) => {
@@ -345,6 +400,14 @@ test("el jefe sube el logo: sale en un formato y en el censo; el residente no ca
   const pdfBlanco = Buffer.from(await blanco.body());
   expect(conImagen(pdfBlanco)).toBe(true);
   expect(textoPDF(pdfBlanco)).toContain("INSTITUCIÓN DE PRUEBA");
+  // Hemoderivados en blanco: tres tantos en dos hojas, dos y uno.
+  const bajada = page.waitForEvent("download", { timeout: 45_000 });
+  await page.getByRole("button", { name: /^Hemoderivados/ }).click();
+  const tantos = await textoPorHoja(readFileSync(await (await bajada).path()));
+  expect(tantos.map((t) => t.match(/Tanto \d de 3/g))).toEqual([
+    ["Tanto 1 de 3", "Tanto 2 de 3"],
+    ["Tanto 3 de 3"],
+  ]);
   const censo = await page.request.post("/api/censo/impreso", { data: {} });
   expect(censo.status()).toBe(200);
   const pdfCenso = Buffer.from(await censo.body());

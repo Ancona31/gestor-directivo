@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChoqueDeGuardado } from "@/componentes/ui";
-import type { Choque, ClaveDeGuardado, DatoCambiado, Visto } from "@/lib/dominio/guardado";
+import {
+  claveDe,
+  type Choque,
+  type ClaveDeGuardado,
+  type DatoCambiado,
+  type Visto,
+} from "@/lib/dominio/guardado";
 import {
   guardarSinPisar,
   type ConDejo,
@@ -23,6 +29,13 @@ export type TextosDeTarjeta = {
   descripcion?: string;
 } & ({ textoPoner: string } | { sinPoner: string });
 
+/** «Deshacer» cuando otra persona ya cambió ese dato: solo se dice qué hay (maqueta del 25-dic-2026). */
+export interface TextosDeDeshacer {
+  tuyo: string;
+  ahora: string;
+  descripcion?: string;
+}
+
 /**
  * Guardar sin pisar lo de otra persona, donde el guardado es un toque o un paso de algo más largo:
  *
@@ -33,9 +46,14 @@ export type TextosDeTarjeta = {
  * ese dato y guarda lo demás que diga `alDejar`; si no falta nada, `r` trae el `choque` y `dejo`, y la pantalla enseña
  * el de ahora. Con la X no se guarda nada y `r` trae el `choque`: la pantalla conserva lo escrito. Los textos con
  * `sinPoner` (el porqué) solo ofrecen dejar el de ahora. `tarjeta` va dentro de la pantalla.
+ *
+ * `deshacer({ envio, visto, lanzar, textos })`: lo mismo para «Deshacer», donde lo visto es lo que la persona dejó. Si
+ * otra ya lo cambió, no se pisa ni se ofrece hacerlo: se dice qué hay.
  */
-export function useChoque(zona?: string | null) {
-  const [abierta, setAbierta] = useState<{ textos: TextosDeTarjeta; choque: Choque } | null>(null);
+export function useChoque(zona: string) {
+  const [abierta, setAbierta] = useState<
+    (({ textos: TextosDeTarjeta } | { deshecho: TextosDeDeshacer }) & { choque: Choque }) | null
+  >(null);
   const [ultima, setUltima] = useState(abierta);
   if (abierta && abierta !== ultima) setUltima(abierta);
   const responder = useRef<((x: Respuesta) => void) | null>(null);
@@ -72,8 +90,48 @@ export function useChoque(zona?: string | null) {
     [],
   );
 
-  const v = (abierta ?? ultima)?.textos;
-  const tarjeta = v ? (
+  const deshacer = useCallback(
+    async <T extends object, R extends Resultado>({
+      envio,
+      visto,
+      lanzar,
+      textos,
+    }: {
+      envio: unknown;
+      /** Lo que la persona dejó. */
+      visto: Visto<T>;
+      lanzar: (visto: Visto<T>, clave: string) => Promise<R>;
+      textos: (dato: DatoCambiado) => TextosDeDeshacer;
+    }): Promise<R> => {
+      clave.current = claveDe(clave.current, [envio, visto], () => crypto.randomUUID());
+      const r = await lanzar(visto, clave.current.clave);
+      if (r?.ok || r?.codigo === "conflicto") clave.current = null;
+      const c = r && !r.ok ? r.choque : null;
+      if (c && c.tipo !== "egresado") {
+        const choque: Choque = { ...c, datos: c.datos.slice(0, 1) };
+        setAbierta({ deshecho: textos(choque.datos[0]), choque });
+      }
+      return r;
+    },
+    [],
+  );
+
+  const u = abierta ?? ultima;
+  const d = u && "deshecho" in u ? u.deshecho : null;
+  const v = u && "textos" in u ? u.textos : null;
+  const tarjeta = d ? (
+    <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
+      <ChoqueDeGuardado
+        modo="deshacer"
+        choque={abierta?.choque ?? null}
+        alCerrar={() => contestar("cerrar")}
+        zona={zona}
+        tuyo={d.tuyo}
+        descripcion={d.descripcion}
+        escribir={() => d.ahora}
+      />
+    </div>
+  ) : v ? (
     // Tocarla o arrastrarla no mueve la hoja que está debajo.
     <div className="contents" onPointerDown={(e) => e.stopPropagation()}>
       {"sinPoner" in v ? (
@@ -104,5 +162,5 @@ export function useChoque(zona?: string | null) {
       )}
     </div>
   ) : null;
-  return { guardar, tarjeta };
+  return { guardar, deshacer, tarjeta };
 }

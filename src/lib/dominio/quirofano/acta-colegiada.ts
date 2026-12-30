@@ -7,7 +7,7 @@
  * en la hora de la unidad. La página pública no trae ids: cada cirugía llega con su `clave` opaca
  * (la de ese enlace) y su sala por nombre; aquí se leen igual que el acta (id ← clave, sala ← nombre).
  */
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { DIAS_SEMANA, diaSemana, fechaLarga, mayuscula, sumarDias, MESES } from "./dia";
 import { esTipoSangre, tipoVisible, type Sangre } from "./sangre";
 import { duracionLarga, NOMBRE_TURNO, type TurnoQuirurgico } from "./tiempo";
@@ -358,16 +358,16 @@ export function semanaCorta(desde: string, hasta: string): string {
 }
 
 /** Un instante en la hora de la unidad: «jueves 10 de diciembre de 2026, 13:42». */
-export function momentoLargo(instante: string, zona: string | null): string {
+export function momentoLargo(instante: string, zona: string): string {
   if (!instante) return "";
-  const p = paredEnZona(new Date(instante), zona);
+  const p = paredEn(new Date(instante), zona);
   return `${fechaLarga(p.slice(0, 10))} de ${p.slice(0, 4)}, ${p.slice(11, 16)}`;
 }
 
 /** «el martes 15 a las 10:30». */
-export function momentoCorto(instante: string, zona: string | null): string {
+export function momentoCorto(instante: string, zona: string): string {
   if (!instante) return "";
-  const p = paredEnZona(new Date(instante), zona);
+  const p = paredEn(new Date(instante), zona);
   const f = p.slice(0, 10);
   return `el ${DIAS_SEMANA[diaSemana(f)]} ${Number(f.slice(8, 10))} a las ${p.slice(11, 16)}`;
 }
@@ -398,7 +398,7 @@ export function queCambio(k: CambioPosterior): string {
 }
 
 /** «Cambió el martes 15 a las 10:30: pasó de Sala 1 a Sala 2 y de las 09:00 a las 10:00». */
-export function textoCambio(k: CambioPosterior, zona: string | null): string {
+export function textoCambio(k: CambioPosterior, zona: string): string {
   return `Cambió ${momentoCorto(k.en, zona) || "después de la autorización"}: ${queCambio(k)}`;
 }
 
@@ -546,7 +546,7 @@ export function estadoCaptura(
 /** Una semana autorizada, como se ve en la página pública. */
 export interface SemanaPublica {
   unidad: string;
-  zona: string | null;
+  zona: string;
   desde: string;
   hasta: string;
   autorizadaEn: string;
@@ -570,19 +570,21 @@ export type ProgramacionPublica =
 export function programacionPublicaDeLaBase(datos: unknown): ProgramacionPublica {
   const d = obj(datos);
   const huella = String(d.huella ?? "");
-  if (d.estado === "publicada")
+  const zona = txt(d.zona);
+  // Sin la zona del hospital no se enseña ninguna hora: no se supone una.
+  if (d.estado === "publicada" && zona)
     return {
       estado: "publicada",
       huella,
       faltanMs: Math.max(0, Number(d.faltan_ms) || 0),
       semanas: lista(d.semanas).map((x) => {
         const s = obj(x);
-        const t = tableroDeLaBase({ ...s, zona: d.zona });
+        const t = tableroDeLaBase(s);
         return {
           unidad: String(d.unidad ?? ""),
           desde: t.desde,
           hasta: t.hasta,
-          zona: t.zona,
+          zona,
           autorizadaEn: String(s.autorizada_en ?? ""),
           autorizadaPor: txt(s.autorizada_por),
           caducaEn: String(s.caduca_en ?? ""),

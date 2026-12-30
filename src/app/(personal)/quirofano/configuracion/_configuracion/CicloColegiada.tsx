@@ -1,8 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Interruptor } from "@/componentes/ui";
 import { EncabezadoCiclo, useEstadoColegiada } from "@/componentes/quirofano/EncabezadoCiclo";
+import { useChoque } from "@/componentes/quirofano/useChoque";
+import { congelar } from "@/lib/dominio/guardado";
+import {
+  textosAlQuitarJunta,
+  textosDeJunta,
+  vistaDeJunta,
+  vistoDeJunta,
+} from "@/lib/dominio/quirofano/choque-junta";
 import {
   DIAS_JUNTA,
   HORAS_JUNTA,
@@ -10,9 +18,12 @@ import {
   mismoRango,
   nombreDiaIso,
   RANGOS_JUNTA,
+  rangoAlMover,
+  sieteQueSiguen,
   textoApertura,
   textoDias,
   textoRango,
+  textoSiete,
   validarJunta,
   type EstadoColegiada,
   type Junta,
@@ -24,6 +35,8 @@ import {
   quitarJuntaAccion,
   type CambiosJunta,
 } from "@/lib/servidor/quirofano/colegiada";
+import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { Pie, Titulo, Valor } from "./Piezas";
 import { useAviso } from "./estado";
 // También la usa /colegiada (el moderador sin jefatura edita ahí sus juntas): lleva su hoja.
@@ -35,6 +48,12 @@ const APERTURAS = [
   { clave: "2-08:00", apertura: "dia", dia: 2, hora: "08:00" },
   { clave: "al_cerrar", apertura: "al_cerrar", dia: null, hora: null },
 ] as const;
+
+const sinRespuesta = (): Awaited<ReturnType<typeof guardarJuntaAccion>> => ({
+  ok: false,
+  error: SIN_SABER_SI_SE_GUARDO,
+  codigo: null,
+});
 
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -50,20 +69,36 @@ const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export function CicloColegiada({
   inicial,
   plegable = false,
+  enVivo = false,
 }: {
   inicial: EstadoColegiada;
+  /** La página ya se pide sola cuando otra persona cambia algo (`EnVivoConfiguracion`). */
+  enVivo?: boolean;
   plegable?: boolean;
 }) {
-  const { estado, recargar } = useEstadoColegiada(inicial);
+  const { estado, recargar } = useEstadoColegiada(inicial, !enVivo);
   const [abiertos, setAbiertos] = useState(!plegable);
   const { avisar, aviso } = useAviso();
   const [guardando, setGuardando] = useState<string | null>(null);
+  // La junta a la que se le acaba de cambiar el día: se ofrece repartir los siete que la siguen.
+  const [ofrece, setOfrece] = useState<string | null>(null);
   const puede = estado.permisos.configurar;
   const varias = estado.juntas.length > 1;
+  const choque = useChoque(estado.zona);
+  const nombreDe = (j: Junta) =>
+    varias ? `Junta ${estado.juntas.findIndex((x) => x.id === j.id) + 1}` : "La junta";
+  // Una lista desplegada sigue enseñando lo de cuando se abrió, aunque la pantalla se ponga al día.
+  const alAbrir = useRef<Junta | null>(null);
 
   async function guardar(j: Junta | null, cambios: CambiosJunta, llave: string) {
+    const vista = j && alAbrir.current?.id === j.id ? alAbrir.current : j;
+    alAbrir.current = null;
     if (j) {
-      const nueva = { ...j, ...cambios };
+      const nueva = {
+        ...j,
+        ...cambios,
+        rango: cambios.rango ?? rangoAlMover(j, cambios.dia ?? j.dia),
+      };
       const error = validarJunta(
         nueva,
         estado.juntas.filter((x) => x.id !== j.id),
@@ -71,11 +106,24 @@ export function CicloColegiada({
       if (error) return avisar({ titulo: "No se guardó", mensaje: error, tono: "naranja" });
     }
     setGuardando(llave);
-    const r = await guardarJuntaAccion(j?.id ?? null, cambios, j?.version ?? null);
+    const r = await choque.guardar({
+      envio: [j?.id ?? null, cambios],
+      visto: vista ? vistoDeJunta(vista, cambios) : congelar({}),
+      lanzar: (visto, clave) =>
+        guardarJuntaAccion(j?.id ?? null, cambios, j?.version ?? null, {
+          visto: j ? visto : undefined,
+          clave,
+        }).catch(siFallaLaAccion(sinRespuesta)),
+      textos: (c, visto) =>
+        textosDeJunta(c, { ...j!, ...cambios }, visto, j ? nombreDe(j) : "La junta"),
+    });
     // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
     setGuardando(null);
+    // Se dejó lo de la otra persona: ya se enseña.
+    if (!r.ok && r.choque) return;
     if (!r.ok) return avisar({ titulo: "No se guardó", mensaje: r.error, tono: "naranja" });
+    if (j) setOfrece(cambios.dia ? j.id : null);
     avisar({
       titulo: j ? "Guardado" : "Se agregó otra junta",
       mensaje: j ? undefined : "Ajusta su día, hora y días que reparte.",
@@ -84,10 +132,17 @@ export function CicloColegiada({
 
   async function quitar(j: Junta) {
     setGuardando(`quitar-${j.id}`);
-    const r = await quitarJuntaAccion(j.id, j.version);
+    const r = await choque.guardar({
+      envio: [j.id, "quitar"],
+      visto: congelar({ junta: vistaDeJunta(j) }),
+      lanzar: (visto, clave) =>
+        quitarJuntaAccion(j.id, j.version, { visto, clave }).catch(siFallaLaAccion(sinRespuesta)),
+      textos: (c, visto) => textosAlQuitarJunta(c, visto, nombreDe(j)),
+    });
     // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
     setGuardando(null);
+    if (!r.ok && r.choque) return;
     if (!r.ok) return avisar({ titulo: "No se quitó", mensaje: r.error, tono: "naranja" });
     avisar({ titulo: "Junta quitada" });
   }
@@ -108,7 +163,7 @@ export function CicloColegiada({
 
   async function abrirAntes() {
     setGuardando("abrir");
-    const r = await abrirCicloAccion(estado.proximo?.juntaId ?? null);
+    const r = await abrirCicloAccion(estado.proximo);
     // Sigue ocupado hasta tener la versión nueva: otro cambio con la vieja chocaría.
     await recargar();
     setGuardando(null);
@@ -121,6 +176,7 @@ export function CicloColegiada({
   return (
     <div className="qc-config">
       {aviso}
+      {choque.tarjeta}
       <EncabezadoCiclo estado={estado} recargar={recargar} />
       {plegable ? (
         <div className="cq-grupo qc-plegable">
@@ -153,13 +209,26 @@ export function CicloColegiada({
           <Titulo>Juntas de la semana</Titulo>
           {estado.juntas.map((j, i) => {
             const nombre = varias ? `Junta ${i + 1}` : "La junta";
-            const rangoPropio = !RANGOS_JUNTA.some((r) => mismoRango(r.dias, j.rango));
+            const siete = { clave: "siete", dias: sieteQueSiguen(j.dia), texto: textoSiete(j.dia) };
+            const rangos = [...RANGOS_JUNTA, siete];
+            const rangoSuyo = rangos.find((r) => mismoRango(r.dias, j.rango));
+            const conSiete = rangoSuyo?.clave === "siete";
             const claveApertura =
               j.apertura === "al_cerrar" ? "al_cerrar" : `${j.aperturaDia}-${j.aperturaHora}`;
             const aperturaPropia = !APERTURAS.some((a) => a.clave === claveApertura);
             const ocupado = guardando !== null;
             return (
-              <div key={j.id} className="qc-junta" data-junta={i + 1}>
+              <div
+                key={j.id}
+                className="qc-junta"
+                data-junta={i + 1}
+                onPointerDownCapture={() => {
+                  alAbrir.current = j;
+                }}
+                onBlurCapture={() => {
+                  alAbrir.current = null;
+                }}
+              >
                 <div className="cq-grupo" role="group" aria-label={nombre}>
                   {varias ? (
                     <div className="cq-fila">
@@ -200,6 +269,31 @@ export function CicloColegiada({
                       </select>
                     </Valor>
                   </label>
+                  {puede && !varias && !conSiete && ofrece === j.id ? (
+                    <div
+                      className="cq-fila qc-ofrece"
+                      role="group"
+                      aria-label="Cambiar lo que reparte"
+                    >
+                      <span className="cq-k">
+                        ¿Que reparta {siete.texto.toLowerCase()}?
+                        <small>Los siete días que siguen a la junta</small>
+                      </span>
+                      <span className="qc-ofrece-b">
+                        <button type="button" disabled={ocupado} onClick={() => setOfrece(null)}>
+                          Dejar igual
+                        </button>
+                        <button
+                          type="button"
+                          data-si=""
+                          disabled={ocupado}
+                          onClick={() => void guardar(j, { rango: siete.dias }, `rango-${j.id}`)}
+                        >
+                          Sí, cambiar
+                        </button>
+                      </span>
+                    </div>
+                  ) : null}
                   <label className="cq-fila">
                     <span className="cq-k">
                       Hora de la junta
@@ -225,23 +319,19 @@ export function CicloColegiada({
                       Días que reparte
                       <small className="max-[760px]:hidden">{textoRango(j.rango)}</small>
                     </span>
-                    <Valor texto={textoRango(j.rango)}>
+                    <Valor texto={conSiete ? siete.texto : textoRango(j.rango)}>
                       <select
                         className="cq-campo qc-selector"
                         aria-label="Días que reparte"
-                        value={
-                          rangoPropio
-                            ? "propio"
-                            : RANGOS_JUNTA.find((r) => mismoRango(r.dias, j.rango))!.clave
-                        }
+                        value={rangoSuyo?.clave ?? "propio"}
                         disabled={!puede || ocupado}
                         onChange={(e) => {
-                          const r = RANGOS_JUNTA.find((x) => x.clave === e.target.value);
+                          const r = rangos.find((x) => x.clave === e.target.value);
                           if (r) void guardar(j, { rango: r.dias }, `rango-${j.id}`);
                         }}
                       >
-                        {rangoPropio ? <option value="propio">{textoRango(j.rango)}</option> : null}
-                        {RANGOS_JUNTA.map((r) => (
+                        {rangoSuyo ? null : <option value="propio">{textoRango(j.rango)}</option>}
+                        {rangos.map((r) => (
                           <option key={r.clave} value={r.clave}>
                             {r.texto}
                           </option>
@@ -330,9 +420,9 @@ export function CicloColegiada({
             </div>
           ) : null}
           <Pie>
-            Lo normal es una junta por semana. Las juntas son una semana antes de lo que reparten.
-            El ciclo es automático: abre, empieza y congela solo; solo el cierre lo hace el
-            moderador.
+            Lo normal es una junta por semana, antes de los días que reparte. Al cambiar los días,
+            lo ya abierto o cerrado no se mueve. El ciclo es automático: abre, empieza y congela
+            solo; solo el cierre lo hace el moderador.
           </Pie>
 
           <Titulo>Control manual</Titulo>

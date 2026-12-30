@@ -20,6 +20,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
+import { porDentro } from "./apoyo/por-dentro";
 
 /**
  * Código y complemento (1134–1135; decisión de Ángel, 18-dic-2026). De cada cirugía se guardan el
@@ -114,6 +115,7 @@ async function llenarResto(page: Page, nss: string, nombre: string) {
   await page.locator('[data-campo="nss"]').fill(nss);
   await page.locator('[data-campo="agregado"]').fill("1m1985or");
   await page.locator('[data-campo="nombre"]').fill(nombre);
+  await page.locator('[data-campo="telefono"]').fill("9990000001");
   await eleccion(page, "¿Requiere material de osteosíntesis?", "No");
   await eleccion(page, "¿Está incapacitado?", "No");
   await eleccion(page, "Prioridad", "Puede esperar");
@@ -331,15 +333,14 @@ test.describe("solicitud de consulta externa (1280)", () => {
       const { data: inicio } = await jefe
         .schema("app")
         .rpc("instante_quirofano", { p_fecha: manana, p_minuto: i ? 660 : 480 });
-      const { error } = await jefe.schema("app").rpc("fn_programar", {
+      porDentro(j.correo, "fn_programar", {
         p_cirugia: cirugias[nombre]!,
-        p_estancia: null as unknown as string,
+        p_estancia: null,
         p_sala: q.salaId,
         p_inicio: String(inicio),
         p_duracion_min: 120,
         p_clave: randomUUID(),
       });
-      expect(error).toBeNull();
     }
     await page.goto(`/quirofano?vista=dia&fecha=${manana}`);
     const tCon = chipDe(page, conComplemento);
@@ -479,12 +480,11 @@ test.describe("Mis solicitudes (1280)", () => {
     );
     await expect(fila(conComplemento).locator(".cs-c-cx .cs-cod")).toHaveText("81.08");
     await abrir(conComplemento);
-    await expect(detalle.locator(".cs-bloque").nth(0)).toHaveText(
-      /^CIE-10 M48\.0\s*Estenosis L4-L5 Schizas C$/,
-    );
-    await expect(detalle.locator(".cs-bloque").nth(1)).toHaveText(
-      /^(CIE-9 )?81\.08\s*Artrodesis L4-L5 con TLIF$/,
-    );
+    // El mismo detalle que la jefatura: el nombre oficial y, aparte, el complemento.
+    await expect(detalle.locator(".cs-bloque").nth(0)).toContainText("CIE-10 M48.0");
+    await expect(detalle.locator(".cs-bloque").nth(1)).toContainText("CIE-9 81.08");
+    await expect(detalle.locator(".cs-comp").nth(0)).toContainText("Estenosis L4-L5 Schizas C");
+    await expect(detalle.locator(".cs-comp").nth(1)).toContainText("Artrodesis L4-L5 con TLIF");
     await foto(page, "07-mis-solicitudes-detalle-con-complemento");
     await sinColisiones(page, "mis solicitudes · detalle con complemento", "[data-detalle]");
     await cerrar();

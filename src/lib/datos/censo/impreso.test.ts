@@ -256,6 +256,16 @@ describe("mapeo del censo al impreso", () => {
   });
   const por = (id: string) => datos.pacientes.find((p) => p.id === id)!;
 
+  it("lleva la hora del hospital del censo", () => {
+    const de = (zonaHoraria: string | null) =>
+      datosDelImpreso(
+        { ...censoVariado(), zonaHoraria },
+        { unidad: null, guardia: null, ahora: AHORA },
+      ).zona;
+    expect(de("America/Tijuana")).toBe("America/Tijuana");
+    expect(de(null)).toBeNull();
+  });
+
   it("todo el servicio, ordenado por cama, con encabezado de la sesión", () => {
     expect(datos.pacientes.map((p) => p.cama)).toEqual(["1", "2", "3", "10", "305-B", null]);
     expect(datos.membrete.unidad).toBe("Hospital Prueba");
@@ -284,6 +294,21 @@ describe("mapeo del censo al impreso", () => {
     expect(p.cirugia).toBe("Operado 28/11: Osteosíntesis de radio distal");
     expect(p.nss).toBe("9900000003");
     expect(p.ingreso).toBe("2026-11-28");
+  });
+
+  it("los estudios que no son básicos también van en la hoja (pedido 98)", () => {
+    const p = {
+      ...censoVariado().pacientes[0],
+      labs_personalizados: {
+        total: 1,
+        ultimos: [
+          { id: "x", nombre: "proBNP", valor: "1450", unidad: "pg/mL", tomado_en: horasAntes(1) },
+        ],
+      } as never,
+    };
+    expect(pacienteImpreso(p, AHORA).otrosLaboratorios).toMatchObject([
+      { texto: "proBNP 1450 pg/mL", fuera: false },
+    ]);
   });
 
   it("ingreso por completar: «Lado por confirmar» y «Tratante por elegir», también en la hoja", async () => {
@@ -612,6 +637,7 @@ describe("generar el censo impreso (servidor)", () => {
       "asignaciones_de_pendientes",
       "censo_del_dia",
       "demoras_de_alta",
+      "donadores_de_pacientes",
       "estado_entrega",
       "fn_identidad",
       "fn_impreso_censo",

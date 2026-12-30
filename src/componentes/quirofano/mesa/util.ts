@@ -9,12 +9,12 @@ import {
   porQueNoEnEspacio,
   type ClaseLibre,
 } from "@/lib/dominio/quirofano/mesa/salas";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { sinPartir } from "@/lib/dominio/quirofano/dia";
 import { hhmm, horasDelTurno, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { filasDeTurno } from "@/lib/dominio/quirofano/mesa/espacios";
 import { espacioExtra } from "@/lib/dominio/quirofano/mesa/extra";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { cabe, conNueva, textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
 import type {
   CirugiaMesa,
@@ -26,6 +26,7 @@ import type {
   Turno,
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
+import { esAvisoDeFalta, textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 
 export const TURNOS_MESA: readonly Turno[] = ["matutino", "vespertino", "nocturno"];
 
@@ -120,11 +121,12 @@ export interface MarcasChip {
 export function marcasDe(c: CirugiaMesa): MarcasChip {
   const textos: string[] = [];
   if (!c.protocolo.completo)
-    textos.push(`Ya no está listo: falta ${c.protocolo.falta.join(", ") || "protocolo"}`);
+    textos.push(`Ya no está lista: ${textoDeFalta(c.protocolo.falta, "sigue")}`);
   if (c.protocolo.material === "sin_confirmar") textos.push("Material sin confirmar");
   if (c.forzada) textos.push("Puede no caber en el turno");
   for (const a of c.avisos)
     if (
+      (c.protocolo.completo || !esAvisoDeFalta(a)) &&
       !textos.some(
         (x) =>
           x.toLowerCase().includes(a.toLowerCase()) || a.toLowerCase().includes(x.toLowerCase()),
@@ -158,11 +160,12 @@ export function siglasDueno(lectura: LecturaMesa, t: Pick<TurnoMesa, "propiaDe">
  * libre (colegiada, prestado, ofrecido, candado o sala propia: S4). Sin espacio, el turno en general.
  */
 export function puedePonerEn(
-  lectura: LecturaMesa,
+  completa: LecturaMesa,
   t: TurnoMesa,
   hoy: string,
   espacio: number | null = null,
 ): { ok: boolean; motivo: string | null; clase: ClaseLibre } {
+  const lectura = enFecha(completa, t.fecha);
   const clase = claseDeLibre(t, espacio);
   const no = (motivo: string | null) => ({ ok: false, motivo, clase });
   if (!t.abierto) return no("La sala no abre ese turno");
@@ -284,20 +287,22 @@ export function revisarLugar(
 
 /**
  * ¿Quien mira puede mover esta cirugía en la mesa? La misma regla para «Mover» de la ficha y para
- * arrastrarla: la suya (o cualquiera, el moderador), con lugar en un turno, que no haya pasado, sin un
- * cambio por autorizar, fuera de su propia sala (eso va en «Mi servicio») y según la fase. Lo que ya
- * no está listo lo decide antes el moderador en su ficha (con la junta cerrada, se mueve como siempre).
+ * arrastrarla: la suya (o cualquiera, el moderador), con lugar en un turno, que no haya pasado ni se
+ * haya operado, sin un cambio por autorizar, fuera de su propia sala (eso va en «Mi servicio») y según
+ * la fase. Lo que ya no está listo lo decide antes el moderador en su ficha (con la junta cerrada, se
+ * mueve como siempre).
  */
 export function puedeMover(
-  lectura: LecturaMesa,
+  completa: LecturaMesa,
   c: CirugiaMesa,
   t: Pick<TurnoMesa, "propiaDe"> | undefined,
   hoy: string,
 ): boolean {
+  const lectura = enFecha(completa, c.fecha);
   const moderador = lectura.rol === "moderador";
   const mi = lectura.miServicioHospitalId;
   const esSuyo = moderador || (!!mi && mi === c.servicioHospitalId);
-  if (!esSuyo || !c.turno || c.fecha < hoy) return false;
+  if (!esSuyo || !c.turno || c.fecha < hoy || c.operada) return false;
   if (c.estado === "por_autorizar" || c.porAutorizar) return false;
   if (t?.propiaDe && t.propiaDe === c.servicioHospitalId) return false;
   if (moderador && !c.protocolo.completo && lectura.fase !== "cerrada") return false;
@@ -309,7 +314,7 @@ export function puedeMover(
  * por qué no. Solo junta las reglas de siempre (`puedePonerEn` y `revisarLugar`).
  */
 export function evaluarSoltar(
-  lectura: LecturaMesa,
+  completa: LecturaMesa,
   t: TurnoMesa | undefined,
   espacio: number,
   x: Tomada,
@@ -317,6 +322,7 @@ export function evaluarSoltar(
 ): { ok: boolean; mensaje: string } {
   const no = (mensaje: string) => ({ ok: false, mensaje });
   if (!t || !t.abierto) return no("La sala no abre ese turno");
+  const lectura = enFecha(completa, t.fecha);
   const e = t.espacios.find((y) => y.espacio === espacio);
   if (x.tipo === "mover" && e?.cirugia?.programacionId === x.cirugia.programacionId)
     return no("Aquí está ahora");
@@ -347,10 +353,10 @@ export const MENSAJE_NO_CABE = (terminaMin: number, h: HorarioMin) =>
 export { jornadaDe as jornadaDeFecha } from "@/lib/dominio/quirofano/mesa/horario";
 
 /** «lun 4 · 08:15» de un instante, en la zona de la unidad. */
-export function momentoCorto(iso: string, zona: string | null): string {
+export function momentoCorto(iso: string, zona: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  const p = paredEnZona(d, zona);
+  const p = paredEn(d, zona);
   return `${diaCortoTitulo(p.slice(0, 10)).toLowerCase()} · ${p.slice(11, 16)}`;
 }
 

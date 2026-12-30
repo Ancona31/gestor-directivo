@@ -191,6 +191,8 @@ export interface PacienteCenso {
    */
   prioritarios?: string[];
   laboratorios: LaboratoriosCenso;
+  /** Los que no son de los cinco básicos (proBNP, creatinina…), con su unidad (pedido 98). */
+  otrosLaboratorios?: { texto: string; fecha: string; fuera: boolean }[];
   /** null = aún no se registra nada de esa valoración. */
   vpo: ValoracionCenso | null;
   vpa: ValoracionCenso | null;
@@ -312,6 +314,8 @@ export interface DatosCenso {
   guardia?: string | null;
   /** Instante de generación; por omisión, ahora. */
   generadoEn?: Date;
+  /** Zona del hospital, para la hora de generación. Sin ella (null), no se dice. */
+  zona: string | null;
 }
 
 /** Columnas del censo que se pueden mostrar, ocultar y reordenar. */

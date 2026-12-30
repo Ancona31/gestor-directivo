@@ -38,6 +38,8 @@ export type CodigoErrorCenso =
   | "reintentar"
   | "desconocido";
 
+export type CampoRechazado = "cirujano";
+
 export class ErrorCenso extends Error {
   readonly codigo: CodigoErrorCenso;
   readonly sqlstate: string | null;
@@ -45,6 +47,8 @@ export class ErrorCenso extends Error {
   readonly yaHecho: YaHecho | null;
   /** Otra persona cambió antes el dato, o hay que confirmar lo que se quita (1309): qué hay, quién y cuándo. */
   readonly choque: Choque | null;
+  /** El dato rechazado, si la base lo dice y la pantalla tiene dónde corregirlo. */
+  readonly campo: CampoRechazado | null;
 
   constructor(
     codigo: CodigoErrorCenso,
@@ -52,6 +56,7 @@ export class ErrorCenso extends Error {
     sqlstate: string | null = null,
     yaHecho: YaHecho | null = null,
     choque: Choque | null = null,
+    campo: CampoRechazado | null = null,
   ) {
     super(mensaje);
     this.name = "ErrorCenso";
@@ -59,6 +64,7 @@ export class ErrorCenso extends Error {
     this.sqlstate = sqlstate;
     this.yaHecho = yaHecho;
     this.choque = choque;
+    this.campo = campo;
   }
 }
 
@@ -71,12 +77,15 @@ type ErrorPostgrest = ErrorDeBase & { message: string };
 export function fallaCenso(e: ErrorCenso): {
   ok: false;
   error: string;
+  /** Rechazado por cómo está ahora el paciente: lo que se ve ya cambió. */
+  regla?: true;
   yaHecho?: YaHecho;
   choque?: Choque;
 } {
   return {
     ok: false,
     error: e.message,
+    ...(codigoFalla(e) === "regla" ? { regla: true as const } : {}),
     ...(e.yaHecho ? { yaHecho: e.yaHecho } : {}),
     ...(e.choque ? { choque: e.choque } : {}),
   };
@@ -131,7 +140,14 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
           : codigo === "desconocido"
             ? `No se pudo completar la operación (${error.message}).`
             : error.message;
-  return new ErrorCenso(codigo, mensaje, code, null, choqueDeError(error));
+  return new ErrorCenso(
+    codigo,
+    mensaje,
+    code,
+    null,
+    choqueDeError(error),
+    codigo === "dato_invalido" && error.hint === "cirujano" ? "cirujano" : null,
+  );
 }
 
 /** ¿Es que la base no contestó? No se sabe si quedó guardado. */
@@ -147,7 +163,7 @@ export type CodigoFalla = "sesion" | "dato" | "regla" | "red" | "otro";
 /**
  * El código grueso de un ErrorCenso (el de la red lo pone quien atrapa algo que no es ErrorCenso):
  * sin permiso → sesión · dato inválido o cama ocupada → dato · regla, no encontrado, conflicto de
- * versión o reintentar → regla · lo demás → otro.
+ * versión, ya hecho por otra persona o reintentar → regla · lo demás → otro.
  */
 export function codigoFalla(e: ErrorCenso): Exclude<CodigoFalla, "red"> {
   switch (e.codigo) {
@@ -159,6 +175,7 @@ export function codigoFalla(e: ErrorCenso): Exclude<CodigoFalla, "red"> {
     case "regla":
     case "no_encontrado":
     case "conflicto_version":
+    case "ya_hecho":
     case "reintentar":
       return "regla";
     default:

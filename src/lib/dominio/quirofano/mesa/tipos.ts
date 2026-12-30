@@ -6,6 +6,7 @@
  * Minutos: desde las 00:00 del día quirúrgico (`fecha`); ≥ 1440 es del día siguiente (nocturno).
  */
 import type { AlergiasQx } from "../alergias";
+import type { DonadoresPaciente } from "@/lib/dominio/censo/donadores";
 import type { Choque } from "@/lib/dominio/guardado";
 
 export type Turno = "matutino" | "vespertino" | "nocturno";
@@ -54,6 +55,8 @@ export interface ServicioMesa {
   version?: number;
 }
 export type MaterialMesa = "no_requiere" | "confirmado" | "sin_confirmar";
+/** Los paquetes que pidió Piso y los que llegaron, con la cuenta de Piso (`dominio/censo/donadores`). */
+export type DonadoresDePiso = Omit<DonadoresPaciente, "abiertos">;
 export interface ProtocoloMesa {
   completo: boolean;
   falta: string[];
@@ -64,6 +67,8 @@ export interface ProtocoloMesa {
   editable: boolean;
   /** Donación de hemocomponentes: cumplida con ≥ 1; no cuenta para «completo». */
   donadores: 0 | 1 | 2;
+  /** Lo que cuenta Piso de sus donadores (1515): solo a su servicio, y si se pidieron. */
+  donadoresPiso?: DonadoresDePiso | null;
   material: MaterialMesa;
 }
 export interface PacienteMesa {
@@ -94,6 +99,8 @@ export interface CirugiaMesa {
   aceptacion: Aceptacion | null;
   porAutorizar: AccionPorAutorizar | null;
   forzada: boolean;
+  /** 1484: ya se operó. Sin requisitos por cumplir, y su lugar ya no se cambia. */
+  operada?: boolean;
   horaFija: boolean;
   turnoCompleto: boolean;
   protocolo: ProtocoloMesa;
@@ -111,6 +118,12 @@ export interface CirugiaMesa {
   colocadaPor?: string | null;
   /** Solo en las del servicio de quien mira; sin valor, no se enseñan. */
   alergias?: AlergiasQx;
+  /** 1498: quien mira la programó (o le dio su lugar). */
+  laProgramaste?: boolean;
+  /** 1498: lo que decía el procedimiento antes de la última corrección. */
+  correccion?: { codigo: string; texto: string; por: string | null; en: string } | null;
+  /** 1498: ya se pidió su material, o ya se imprimió su hoja. */
+  revisar?: { material: boolean; hoja: boolean } | null;
 }
 /** 1204: el préstamo de un espacio de una sala propia (lo presta su dueño a la mesa). */
 export interface PrestamoEspacioMesa {
@@ -192,7 +205,10 @@ export interface LecturaMesa {
   lunes: string;
   dias: string[];
   fase: FaseMesa;
+  /** La de cabecera: la que está en junta, luego la que está en carga y al final la última cerrada. */
   ciclo: CicloMesa | null;
+  /** Todas las que tocan la semana: con los días de viernes a jueves son dos (1469). */
+  ciclos?: (CicloMesa & { fase: FaseMesa })[];
   rol: RolMesa;
   miServicioHospitalId: string | null;
   reglas: ReglasMesa;
@@ -229,6 +245,13 @@ export interface ItemCola {
   /** 1204: la última vez que recibió lugar y quién (si ya lo tuvo). */
   colocadaEn?: string | null;
   colocadaPor?: string | null;
+  /** 1455: está suspendida; apartarla la reprograma. La causa y lo que falta, solo si es del servicio de quien mira. */
+  suspendida?: Suspendida | null;
+}
+export interface Suspendida {
+  fecha: string | null;
+  causa: string | null;
+  falta: string | null;
 }
 export interface FilaEquilibrio {
   servicioHospitalId: string;
@@ -398,6 +421,8 @@ export interface ConfiguracionMesa {
   servicios: ServicioMesa[];
   hospital: HorarioConfigurado[];
   salas: { salaId: string; nombre: string; propio: boolean; horarios: HorarioConfigurado[] }[];
+  /** La zona del hospital (1425). */
+  zona: string;
 }
 
 export type CodigoMesa =

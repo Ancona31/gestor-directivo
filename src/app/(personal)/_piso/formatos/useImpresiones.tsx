@@ -80,9 +80,17 @@ function loQueNoSeToco(fallas: readonly { error: string }[]): string | undefined
 export function useImpresiones({
   mostrar,
   revisar,
+  sePidio,
+  noSalieron,
+  releer,
 }: {
   mostrar: (a: AvisoDeImpresion) => void;
   revisar: <T>(r: Resultado<T>) => r is { ok: true; valor: T };
+  /** Quedó pedido desde aquí: que la lectura que lo confirme no se tome por de otra persona. */
+  sePidio: (pendienteId: string) => void;
+  /** Lo mismo con lo que regresa a «Falta pedir». */
+  noSalieron: (pendienteIds: readonly string[]) => { guardado: () => void; fallo: () => void };
+  releer: () => void;
 }) {
   const papel = useRef<ReturnType<typeof guardaPapel>>(null);
   const suPapel = () => (papel.current ??= guardaPapel());
@@ -116,6 +124,7 @@ export function useImpresiones({
         claves.current.set(x.solicitudId, clave);
         return { id: x.solicitudId, clave };
       });
+      const espera = noSalieron(items.map((x) => x.pendienteId));
       const r = await enviarAccion(
         {
           nombre,
@@ -126,15 +135,22 @@ export function useImpresiones({
         },
         otraVez,
       );
-      if (!r || !revisar(r)) return null;
+      if (!r || !revisar(r)) {
+        espera.fallo();
+        return null;
+      }
       const { hechas, fallas } = r.valor;
+      if (hechas.length) {
+        espera.guardado();
+        releer();
+      } else espera.fallo();
       const volvieron = items.filter((x) => hechas.includes(x.solicitudId));
       const nota = loQueNoSeToco(fallas);
       if (volvieron.length) return { volvieron, nota };
       mostrar({ titulo: "No se cambió nada", mensaje: nota, icono: "atencion", tono: "naranja" });
       return null;
     },
-    [mostrar, revisar],
+    [mostrar, noSalieron, releer, revisar],
   );
 
   // Se llaman unas a otras (imprimir → marcar → aviso → regresar → imprimir): viven juntas en un objeto.
@@ -268,6 +284,8 @@ export function useImpresiones({
       const nuevas = new Map(
         r.valor.hechas.filter((h) => h.cambio).map((h) => [h.hojaId, h.solicitudId]),
       );
+      for (const h of r.valor.hechas) if (h.cambio) sePidio(h.pendienteId);
+      releer();
       const noSeMarco = loQueNoSeToco(r.valor.fallas);
       const suyas = items.flatMap((x) => {
         const solicitudId = nuevas.get(x.hojaId);
@@ -442,6 +460,7 @@ export function useImpresiones({
           pendienteId: h.pendienteId,
           nombre: items.find((x) => x.pendienteId === h.pendienteId)?.nombre ?? "",
         }));
+      for (const h of hechas) sePidio(h.pendienteId);
       const nota = loQueNoSeToco(r.valor.fallas);
       if (!hechas.length) return nota ?? "Ya estaban pedidas.";
       entregadas(hechas, nota);
@@ -449,7 +468,7 @@ export function useImpresiones({
     };
 
     return { salieron, regresar, entregadas, entregarVarias };
-  }, [deshacer, enCamino, mostrar, recordarJuntas, revisar]);
+  }, [deshacer, enCamino, mostrar, recordarJuntas, releer, revisar, sePidio]);
 
   return useMemo(() => ({ ...impresion, juntas }), [impresion, juntas]);
 }

@@ -23,6 +23,9 @@
 --    y el oficial (1408) son complementos válidos; las comunes de nombre oficial.
 -- Sin depender de la hora: se programa a una semana (día de la unidad) y lo demás es relativo a now().
 begin;
+-- Desde la 1463 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
+create function pg_temp.panel(p uuid) returns jsonb language sql security definer as $$ select app.panel_colegiada(p) $$;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -73,7 +76,7 @@ $$;
 create or replace function pg_temp.externa_con(nss text, dx_texto text, op_texto text, op_id uuid) returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente Respaldo ' || nss, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente Respaldo ' || nss, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', dx_texto,
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', op_texto, 'procedimiento_id', op_id,
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),
@@ -174,9 +177,11 @@ begin
   -- Ninguna lectura recreada mira la lista del servicio ni la auxiliar de Piso: todas pasan por la
   -- regla común.
   foreach f in array array['app.cola_externa()', 'app.mis_solicitudes()', 'app.urgencia_json(cirugia_urgencias)',
-                           'app.cierre_de_cirugia(uuid)', 'app.cola_suspendidas()', 'app.sin_cierre_registrado()',
+                           'app.cierre_de_cirugia(uuid)', 'app.sin_cierre_registrado()',
+                           -- 1455: el cuerpo de app.cola_suspendidas vive aquí.
+                           'app.suspendidas_de(uuid, uuid)',
                            -- 1298: el cuerpo de app.solicitudes_del_servicio vive aquí.
-                           'app.solicitudes_servicio_detalle(date, date, uuid[])', 'app.cola_piso()',
+                           'app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', 'app.cola_piso()',
                            'app.quirofano_cirugia_vista(programaciones_quirofano, uuid)',
                            'app.colegiada_cirugia_vista(programaciones_quirofano, boolean, uuid, uuid, uuid)',
                            'app.panel_colegiada(uuid)', 'app.colegiada_acta_datos(uuid)',
@@ -396,10 +401,10 @@ do $$
 declare v jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  v := (select x from jsonb_array_elements(app.panel_colegiada(pg_temp.u('c1')) -> 'suspendidas' -> 'app') x
+  v := (select x from jsonb_array_elements(pg_temp.panel(pg_temp.u('c1')) -> 'suspendidas' -> 'app') x
          where x ->> 'paciente' = 'Paciente Respaldo 4316211361');
   assert v ->> 'procedimiento' = pg_temp.cat9('79.32'), v::text;
-  assert app.panel_colegiada(pg_temp.u('c1'))::text not like '%ficticia 1136%';
+  assert pg_temp.panel(pg_temp.u('c1'))::text not like '%ficticia 1136%';
 end $$;
 reset role;
 do $$
@@ -526,7 +531,7 @@ begin
   perform set_config('app.complemento_heredado', '', true);
   -- Quién valida con qué.
   foreach f in array array['app.fn_cargar_colegiada(jsonb, uuid, timestamp with time zone, text, uuid)',
-                           'app.fn_anotar_pendiente(jsonb, uuid)', 'app.fn_editar_pendiente(uuid, jsonb, integer)'] loop
+                           'app.fn_anotar_pendiente(jsonb, uuid)', 'app.fn_editar_pendiente(uuid, jsonb, integer, jsonb, uuid)'] loop
     assert pg_get_functiondef(f::regprocedure) like '%colegiada_cirugia_capturada(%', f;
   end loop;
   assert (select bool_and(pg_get_functiondef(p.oid) like '%colegiada_cirugia_capturada(%')
@@ -559,7 +564,7 @@ begin
   assert not exists (select from app.mis_solicitudes() m where m.solicitud_id in (select id from ids));
   -- Lo suyo, con el mismo código: el oficial; el id de la lista de A no le da el nombre de A.
   perform app.fn_solicitar_externa(
-    jsonb_build_object('nss', '4316211364', 'agregado', '1M1985OR', 'nombre', 'Paciente Vecino 1136', 'edad', 41),
+    jsonb_build_object('nss', '4316211364', 'agregado', '1M1985OR', 'nombre', 'Paciente Vecino 1136', 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura vecina',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI vecina',
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),

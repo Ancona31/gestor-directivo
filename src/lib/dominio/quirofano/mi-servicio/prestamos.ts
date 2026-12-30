@@ -10,7 +10,7 @@ import type { FaseMesa, Turno } from "../mesa/tipos";
 import { hhmm } from "../mesa/cadena";
 import { filasMs } from "./filas";
 import type { PasoDeshacer } from "./deshacer";
-import type { PrestamoMs, TurnoMs } from "./tipos";
+import type { LecturaMiServicio, PrestamoMs, TurnoMs } from "./tipos";
 
 const ocupado = (e: TurnoMs["espacios"][number]) => !!(e.cirugia || e.prestamo || e.bloqueo);
 
@@ -55,6 +55,13 @@ export function puedeRecuperar(prestamo: { tomado: unknown }, fase: FaseMesa): s
 // ── S4: piezas de Mi servicio para préstamos, ofrecido y junta ──────────────────────────────────
 
 /** La junta abierta (en sesión o congelada): lo prestado y lo ofrecido son del moderador. */
+/** La fase de la colegiada que reparte ese día; sin ella, la de la semana. */
+export const faseDelDia = (
+  l: Pick<LecturaMiServicio, "faseJunta" | "ciclos"> | null | undefined,
+  fecha: string,
+): FaseMesa =>
+  l?.ciclos?.find((c) => c.desde <= fecha && fecha <= c.hasta)?.fase ?? l?.faseJunta ?? "sin_ciclo";
+
 export const juntaAbierta = (fase: FaseMesa): boolean =>
   fase === "en_sesion" || fase === "congelada";
 
@@ -119,21 +126,4 @@ export function pasoRecuperar(
     espacio: p.espacio,
     completo: p.turnoCompleto,
   };
-}
-
-/**
- * Completa el id que un paso de «Deshacer» no conocía antes de ejecutarse (el préstamo o la
- * programación que la base acaba de crear) con lo que respondió la base.
- */
-export function completarPaso(paso: PasoDeshacer, resultado: object): PasoDeshacer {
-  const r = resultado as { prestamoId?: unknown; programacionId?: unknown };
-  if (paso.tipo === "prestar" && !paso.prestamoId && typeof r.prestamoId === "string")
-    return { ...paso, prestamoId: r.prestamoId };
-  if (
-    (paso.tipo === "programar" || paso.tipo === "desprogramar") &&
-    !paso.programacionId &&
-    typeof r.programacionId === "string"
-  )
-    return { ...paso, programacionId: r.programacionId };
-  return paso;
 }

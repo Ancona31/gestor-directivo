@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
+import { esRelectura, seguirPeticiones } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
+  clienteAnonimo,
   crearEnlacePersona,
   dispositivoDe,
   haySupabase,
@@ -75,7 +77,28 @@ async function escenario() {
                  from public.pendientes where estancia_id = e.id) || '; ' || e.estado
          from public.estancias e where e.id = '${pacientes[n].id}'`,
     );
-  return { j, pacientes, egresar, base };
+  const agregar = async (n: number, descripcion: string) =>
+    (
+      (await pedir(d, "fn_crear_pendiente", {
+        p_estancia: pacientes[n].id,
+        p_tipo: "otro",
+        p_descripcion: descripcion,
+      })) as { id: string }
+    ).id;
+  /** El jefe se lo asigna al otro residente: el renglón pasa a decir quién lo pidió y para quién. */
+  const asignar = async (pendiente: string) => {
+    const jefe = clienteAnonimo();
+    const s = await jefe.auth.signInWithPassword({ email: j.correo, password: j.contrasena });
+    if (s.error) throw new Error(s.error.message);
+    const para = psql(
+      `select id from public.personal where servicio_id = '${j.servicioId}' and nombre_completo = '${otro}'`,
+    );
+    await pedir(jefe as unknown as typeof d, "fn_asignar_pendiente", {
+      p_pendiente: pendiente,
+      p_para: para,
+    });
+  };
+  return { j, pacientes, egresar, base, agregar, asignar };
 }
 type Escenario = Awaited<ReturnType<typeof escenario>>;
 
@@ -117,12 +140,13 @@ async function abrir(browser: Browser, e: Escenario, aparato: Aparato, n: number
 
 /** Otra persona lo egresa y la pantalla ya lo sabe (el riel o la galería ya leyeron). */
 async function egresaOtraPersona(page: Page, e: Escenario, n: number) {
-  const leyo = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === "/hoy/pase" && !!r.request().headers()["rsc"],
-    { timeout: 20_000 },
-  );
+  const cuentan = (cuantos: number) =>
+    expect(page.getByText(`faltan ${cuantos} de ver`).first()).toBeAttached(EN_VIVO);
+  await cuentan(e.pacientes.length);
+  const leyo = seguirPeticiones(page, (r) => esRelectura(r, "/hoy/pase"));
   await e.egresar(n);
-  await (await leyo).finished();
+  await leyo();
+  await cuentan(e.pacientes.length - 1);
   await page.waitForTimeout(600); // ya se pintó
 }
 
@@ -222,9 +246,28 @@ test("computadora: egresan al paciente con «¿Para cuándo?» abierta; no inici
   await expect(hoja).toContainText(e.pacientes[2].nombre);
   await egresaOtraPersona(page, e, 2);
   await expect(hoja).toContainText(e.pacientes[2].nombre);
-  await hoja.getByRole("button", { name: /Hoy/ }).first().click();
+  await expect(hoja.locator("[data-ya-egreso]")).toContainText(yaEgreso(e, 2));
+  const dia = hoja.getByRole("button", { name: /Hoy/ }).first();
+  await expect(dia).toBeDisabled();
+  await dia.evaluate((b: HTMLElement) => b.click());
   await page.waitForTimeout(2_000);
   expect([1, 3, 4].map(e.base)).toEqual(antes);
+  await page.context().close();
+});
+
+test("computadora: egresan al paciente antes de tocar «Dar de alta»; no queda el botón de otro", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  psql(`update public.pendientes set estado = 'resuelto', cerrado_en = now(), cierre_decision = 'hecho'
+         where estado = 'abierto'
+           and estancia_id in (${e.pacientes.map((p) => `'${p.id}'`).join()})`);
+  const page = await abrir(browser, e, "computadora", 2);
+  const alta = page.getByRole("button", { name: "Dar de alta" });
+  await expect(alta).toBeVisible();
+  await egresaOtraPersona(page, e, 2);
+  await seVe(page, e, 2);
+  await expect(alta).toHaveCount(0);
   await page.context().close();
 });
 
@@ -294,3 +337,154 @@ test("teléfono: egresan al de antes mientras se desliza; no se salta a nadie", 
   await expect(tarjeta(page)).toBeInViewport({ ratio: 0.8 });
   await page.context().close();
 });
+
+test("computadora: egresan al de la ficha abierta; lo dice, no actúa y lo escrito sigue", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const page = await abrir(browser, e, "computadora", 2);
+  await tarjeta(page).getByRole("button", { name: /ficha/i }).first().click();
+  const ficha = page.locator("dialog[data-tarjeta-paciente]");
+  await expect(ficha.locator("[data-acciones-ficha]")).toBeVisible();
+  await expect(ficha.locator("[data-riel-tarjeta]")).toContainText("0 de 5 vistos");
+  await ficha.locator("[data-agregar-pendiente]").first().click();
+  const hoja = page.getByRole("dialog", { name: "Agregar pendiente" });
+  const campo = hoja.getByRole("textbox", { name: "Pendiente" });
+  await campo.fill(TEXTO);
+  await egresaOtraPersona(page, e, 2);
+  await expect(campo).toHaveValue(TEXTO);
+  await expect(hoja).toContainText(yaEgreso(e, 2));
+  await page.keyboard.press("Escape");
+  await expect(hoja).toBeHidden();
+  await expect(ficha.locator("[data-ya-egreso]")).toContainText(yaEgreso(e, 2));
+  await expect(ficha.locator("[data-acciones-ficha]")).toHaveCount(0);
+  await expect(ficha.locator("[data-estado-ficha]")).toBeHidden();
+  await expect(ficha.locator("[data-riel-tarjeta]")).toContainText("0 de 4 vistos");
+  // Sus renglones se leen, pero tocarlos no abre ni guarda nada.
+  const renglon = ficha.locator('[id^="pendiente-"] button:visible').first();
+  await renglon.click();
+  await page.waitForTimeout(1_000);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  // Pasar al que sigue funciona, y ahí todo vuelve a servir.
+  await ficha.locator("[data-tarjeta-siguiente]").click();
+  await expect(ficha.locator("[data-ya-egreso]")).toHaveCount(0);
+  await expect(ficha.locator("[data-acciones-ficha]")).toBeVisible();
+  await page.context().close();
+});
+
+test("computadora: en la ficha del que egresó se pliega y se copia; no se corrige", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const page = await abrir(browser, e, "computadora", 2);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await tarjeta(page).getByRole("button", { name: /ficha/i }).first().click();
+  const ficha = page.locator("dialog[data-tarjeta-paciente]");
+  await expect(ficha.locator("[data-acciones-ficha]")).toBeVisible();
+  await egresaOtraPersona(page, e, 2);
+  await expect(ficha.locator("[data-ya-egreso]")).toBeVisible();
+  const abiertas = () =>
+    ficha.locator('[data-seccion-ficha] > h3 > button[aria-expanded="true"]').count();
+  await ficha.locator("[data-plegar-todo]").click();
+  await expect.poll(abiertas).toBe(0);
+  await ficha.locator("[data-abrir-todo]").click();
+  await expect.poll(abiertas).toBeGreaterThan(3);
+  const copiado = () => page.evaluate(() => navigator.clipboard.readText());
+  await ficha.getByRole("button", { name: /^Copiar NSS/ }).click();
+  await expect.poll(copiado).toMatch(/^\d{10,11}/);
+  for (const nombre of ["Copiar datos del paciente", "Copiar datos"]) {
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await ficha.getByRole("button", { name: nombre, exact: true }).click();
+    await expect.poll(copiado).toContain(e.pacientes[2].nombre);
+  }
+  await ficha.locator("[data-diagnostico]").click();
+  await page.waitForTimeout(500);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.context().close();
+});
+
+test("computadora: egresan con «Diagnóstico» abierto; lo dice, no guarda y lo escrito sigue", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const page = await abrir(browser, e, "computadora", 2);
+  await tarjeta(page).getByRole("button", { name: /ficha/i }).first().click();
+  const ficha = page.locator("dialog[data-tarjeta-paciente]");
+  await ficha.locator("[data-diagnostico]").click();
+  const hoja = page.getByRole("dialog", { name: "Diagnóstico" });
+  const campo = hoja.getByRole("textbox").first();
+  await campo.fill("Fractura de prueba corregida");
+  await expect(hoja.getByRole("button", { name: "Guardar" })).toBeEnabled();
+  await egresaOtraPersona(page, e, 2);
+  await expect(hoja.locator("[data-ya-egreso]")).toContainText(yaEgreso(e, 2));
+  await expect(campo).toHaveValue("Fractura de prueba corregida");
+  await expect(hoja.getByRole("button", { name: "Guardar" })).toBeDisabled();
+  await page.context().close();
+});
+
+test("computadora: la tarjeta del que egresó dice «Egresó», no su estado de antes", async ({
+  browser,
+}) => {
+  const e = await escenario();
+  const page = await abrir(browser, e, "computadora", 2);
+  await egresaOtraPersona(page, e, 2);
+  await expect(tarjeta(page).locator("[data-chip-estado]")).toHaveText("Egresó");
+  await page.context().close();
+});
+
+// Al asignarlo, el renglón crece una línea y no llega al círculo de abajo. Aquí crece mucho más, a propósito: el
+// texto de un pendiente no se edita en la app, se cambia en la base y la asignación lo trae.
+for (const aparato of ["computadora", "ipad", "telefono"] as const)
+  for (const ms of [0, 200, 400])
+    test(`${aparato}: el renglón del 1.º crece; el toque al 2.º a los ${ms} ms no completa el 1.º`, async ({
+      browser,
+    }) => {
+      const e = await escenario();
+      for (const x of ["Avisar al familiar", "Pedir ropa"]) await e.agregar(2, x);
+      const page = await abrir(browser, e, aparato, 2);
+      const renglones = tarjeta(page).locator("[data-caja-pendientes] [data-vigente]");
+      const ids = await renglones.evaluateAll((r) =>
+        r.slice(1).map((x) => (x as HTMLElement).dataset.vigente!),
+      );
+      const estado = (id: string) =>
+        psql(`select estado from public.pendientes where id = '${id}'`);
+      await page.evaluate(
+        ([uno, dos, ms]) => {
+          const circulo = (id: string) =>
+            [
+              ...document.querySelectorAll<HTMLElement>(`[data-vigente="${id}"] [data-circulo]`),
+            ].find((x) => x.offsetParent && x.closest("[data-actual]"))!;
+          const centro = (id: string) => {
+            const c = circulo(id).getBoundingClientRect();
+            return [c.x + c.width / 2, c.y + c.height / 2] as const;
+          };
+          const [clientX, clientY] = centro(dos);
+          const mirar = () => {
+            if (centro(dos)[1] - clientY < 8) return void requestAnimationFrame(mirar);
+            setTimeout(() => {
+              const b = document.elementFromPoint(clientX, clientY)!;
+              (window as unknown as { __cayo?: boolean }).__cayo = circulo(uno).contains(b);
+              b.dispatchEvent(
+                new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+              );
+            }, ms);
+          };
+          requestAnimationFrame(mirar);
+        },
+        [ids[0], ids[1], ms] as const,
+      );
+      psql(`set session_replication_role = replica;
+            update public.pendientes set actualizado_en = now(),
+                   descripcion = repeat('Avisar al familiar que traiga ropa y zapatos. ', ${aparato === "telefono" ? 4 : 6})
+             where id = '${ids[0]}'`);
+      await e.asignar(ids[0]);
+      const cayo = () => page.evaluate(() => (window as unknown as { __cayo?: boolean }).__cayo);
+      await expect.poll(cayo, { timeout: 30_000 }).toBe(true);
+      await page.waitForTimeout(1_500);
+      expect(ids.map(estado)).toEqual(ids.map(() => "abierto"));
+      // Pasado el momento, el segundo sí se completa.
+      await renglones.nth(2).locator("[data-circulo]").click();
+      await expect.poll(() => estado(ids[1])).toBe("resuelto");
+      expect(estado(ids[0])).toBe("abierto");
+      await page.context().close();
+    });

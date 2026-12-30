@@ -1,16 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Boton, Icono, Modal } from "@/componentes/ui";
 import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { materialYaPedido, puedeCorregir } from "@/lib/dominio/quirofano/corregir-procedimiento";
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { textoColocada, textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import type { CirugiaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { corregirProcedimientoAccion } from "@/lib/servidor/quirofano/programar";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
+import { useCorregirProcedimiento } from "../CorregirProcedimiento";
 import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../mesa/TiempoDeSala";
 import { diaCortoTitulo, jornadaDeFecha } from "../mesa/util";
@@ -57,6 +62,17 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
     <MaterialFichaMs cirugia={c} puede={m.puede} marca={l.generadoEn} alGuardar={m.refrescar} />
   );
   const [duracion, setDuracion] = useState(c.duracionMin);
+  /** Lo visto del siguiente toque: tocar «+» dos veces seguidas no choca con uno mismo. */
+  const vista = useRef(c.duracionMin);
+  // La ficha sigue abierta aunque otra persona cambie el tiempo: no se pierde lo que se está escribiendo.
+  const [leida, setLeida] = useState(c.duracionMin);
+  if (leida !== c.duracionMin) {
+    setLeida(c.duracionMin);
+    setDuracion(c.duracionMin);
+  }
+  useEffect(() => {
+    vista.current = c.duracionMin;
+  }, [c.duracionMin]);
   const sala = l.salas.find((s) => s.id === c.salaId)?.nombre ?? "Sala";
   const nombre = c.paciente.nombre ?? c.paciente.iniciales;
   const viva = c.estadoChip === "programada";
@@ -77,21 +93,44 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
   const colocada = textoColocada(c.colocadaEn, c.colocadaPor, m.zona, "").trim();
   const cambiarDuracion = (v: number) => {
     setDuracion(v);
+    const visto = vista.current;
+    vista.current = v;
     void m
       .ejecutar({
         op: "duracion",
         programacionId: c.programacionId,
         version: c.version,
         duracionMin: v,
+        visto,
       })
       .then((r) => {
-        if (!r.ok) setDuracion(c.duracionMin);
+        if (r.ok) return;
+        const { choque, dejo } = r as { dejo?: boolean } & typeof r;
+        // Con la X de la tarjeta sigue lo que se puso; al dejar el de ahora, ese.
+        if (choque && !dejo) {
+          vista.current = visto;
+          return;
+        }
+        const ahora = choque && choque.tipo !== "egresado" ? choque.datos[0]?.ahora : null;
+        const queda = typeof ahora === "number" ? ahora : c.duracionMin;
+        vista.current = queda;
+        setDuracion(queda);
       });
   };
+  const procedimiento = useCorregirProcedimiento({
+    cirugia: c,
+    puede: suya && puedeCorregir(c, { suya: m.puede, cerrada: !viva }),
+    zona: m.zona,
+    material: materialYaPedido(c.materialPedido?.estado),
+    hoja: c.hojaImpresa,
+    diagnostico: c.diagnostico,
+    corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
+    alGuardar,
+  });
   const avisos: string[] = [];
   if (c.protocoloIncompleto.length)
     avisos.push(
-      `Protocolo incompleto: falta ${c.protocoloIncompleto.join(", ")}. En tu sala propia queda programada con este aviso; para apartar en la colegiada sí se exige completo.`,
+      `Protocolo incompleto: ${textoDeFalta(c.protocoloIncompleto, "sigue")}. En tu sala propia queda programada con este aviso; para apartar en la colegiada sí se exige completo.`,
     );
   if (c.horaFija)
     avisos.push("Su hora se puso antes de los espacios: al moverla entra a la cadena.");
@@ -202,11 +241,18 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
         {suya ? (
           <CodigoFichaMs cirugia={c} puede={m.puede && viva} zona={m.zona} alGuardar={alGuardar} />
         ) : null}
+        {procedimiento.panel}
         <dl className="ms-dl">
           <dt>Procedimiento</dt>
           <dd>
-            {c.codigo ? <b className="ms-cod">{c.codigo}</b> : null}
-            {c.complemento || "—"}
+            <span className="qx-procedimiento">
+              <span>
+                {c.codigo ? <b className="ms-cod">{c.codigo}</b> : null}
+                {c.complemento || "—"}
+              </span>
+              {procedimiento.boton}
+            </span>
+            {procedimiento.antes}
           </dd>
           <dt>Origen</dt>
           <dd>
@@ -277,17 +323,21 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             {material}
           </>
         ) : null}
-        <p className="ms-hoja-sub">Requisitos</p>
-        <RanuraRequisitos
-          cirugia={c.ref}
-          servicioHospitalId={c.servicioHospitalId}
-          protocolo={c.protocolo}
-          version={c.version}
-          soloLectura
-          propia={suya}
-          paciente={nombre}
-          marca={l.generadoEn}
-        />
+        {c.estadoChip === "operada" ? null : (
+          <>
+            <p className="ms-hoja-sub">Requisitos</p>
+            <RanuraRequisitos
+              cirugia={c.ref}
+              servicioHospitalId={c.servicioHospitalId}
+              protocolo={c.protocolo}
+              version={c.version}
+              soloLectura
+              propia={suya}
+              paciente={nombre}
+              marca={l.generadoEn}
+            />
+          </>
+        )}
       </div>
     </Modal>
   );

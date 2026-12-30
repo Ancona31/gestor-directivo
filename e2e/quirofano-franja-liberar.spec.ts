@@ -76,9 +76,20 @@ async function contarToques(page: Page) {
   return () => page.evaluate(() => (window as unknown as { toques: number }).toques);
 }
 
-/** Al cerrar el papel de lo recién liberado sale la hoja para compartir el enlace. */
-async function cerrarPapelYEnlace(page: Page) {
+/** Publicar solo publica: ni el papel ni la hoja para compartir se abren. */
+async function soloPublico(page: Page, dice: string) {
+  await expect(page.getByText(dice, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+}
+/** «Imprimir» y «Compartir», cada uno lo suyo, desde donde estén a la vista. */
+async function imprimirYCompartir(page: Page, abrir: () => Promise<void>, dia: string) {
+  await abrir();
+  await page.locator("[data-franja-imprimir]:visible").click();
+  await expect(page.locator(`[data-papel-oficial='${dia}']`)).toBeVisible({ timeout: 30_000 });
   await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await abrir();
+  await page.locator("[data-abrir-compartir]:visible").click();
   await expect(page.locator("[data-compartir-dia]")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -133,11 +144,8 @@ for (const [tamano, width, height] of [
       );
       await revisar(page, cap("2-faltan-las-dos"));
       await hoja.locator("[data-liberar-hoy]").click();
-      await expect(page.locator(`[data-papel-oficial='${e.dia(0)}']`)).toBeVisible({
-        timeout: 30_000,
-      });
+      await soloPublico(page, "Programación liberada");
       expect(versiones()).toBe("0:1");
-      await cerrarPapelYEnlace(page);
 
       // Con la de hoy liberada, antes de las 14:00 dice a qué hora sale la de mañana.
       ponerHora(e.unidadId, e.dia(0), "11:20");
@@ -160,35 +168,47 @@ for (const [tamano, width, height] of [
       await expect(hoja).not.toContainText("Rosa May");
       await revisar(page, cap("5-hoja"));
       await page.locator("[data-franja-liberar]").click();
-      await expect(page.locator(`[data-papel-oficial='${e.dia(1)}']`)).toBeVisible({
-        timeout: 30_000,
-      });
+      await soloPublico(page, "Programación liberada");
       expect(await toques(), "toques para liberar").toBe(2);
       expect(versiones()).toBe("0:1 1:1");
       expect(new URL(page.url()).pathname).toBe(new URL(ruta(), page.url()).pathname);
-      await cerrarPapelYEnlace(page);
 
       // Ya liberada: su versión y «Compartir» (la dirección pública: quirofano-enlace-dia.spec.ts).
       await expect(enEstado(page, "hecha")).toContainText("La de mañana ya está liberada");
       await expect(franja(page)).toContainText("Versión 1 · hoy 14:05");
       await revisar(page, cap("6-liberada"));
+      await imprimirYCompartir(page, async () => {}, e.dia(1));
+      expect(versiones(), "imprimir y compartir no publican").toBe("0:1 1:1");
 
       // Cambia la hora de una: se saca la versión 2 desde la misma franja.
       psql(`update public.programaciones_quirofano set inicio = inicio + interval '15 minutes',
                    fin = fin + interval '15 minutes' where id = '${e.prog.rosa}'`);
       await page.goto(ruta());
-      await expect(enEstado(page, "cambio")).toContainText("1 cambio desde que se liberó");
-      await franja(page).getByRole("button").click();
-      await expect(hoja).toContainText("Antes:");
+      await expect(enEstado(page, "cambio")).toContainText(
+        "La de mañana tiene 1 cambio sin publicar",
+      );
+      await expect(franja(page)).toContainText("Sigue publicada la versión 1.");
+      await expect(franja(page)).toContainText(
+        pantalla === "Colegiada" ? "R.M.K. pasó de las" : "Rosa M. K. pasó de las",
+      );
       await revisar(page, cap("7-con-cambio"));
+      // En el teléfono los tres no caben en la franja: imprimir y compartir van en su hoja.
+      await imprimirYCompartir(
+        page,
+        async () => {
+          if (tamano === "390") await page.locator("[data-abrir-liberar]").click();
+        },
+        e.dia(1),
+      );
+      expect(versiones(), "imprimir y compartir no publican").toBe("0:1 1:1");
+      await page.locator("[data-abrir-liberar]").click();
+      await expect(hoja).toContainText("Antes:");
+      await revisar(page, cap("8-hoja-con-cambio"));
       await page.locator("[data-franja-liberar]").click();
-      await expect(page.locator(`[data-papel-oficial='${e.dia(1)}']`)).toBeVisible({
-        timeout: 30_000,
-      });
+      await soloPublico(page, "Versión 2 publicada");
       expect(versiones()).toBe("0:1 1:1 1:2");
-      await cerrarPapelYEnlace(page);
       await expect(enEstado(page, "hecha")).toContainText("Versión 2");
-      await expect(franja(page).getByRole("button")).toHaveText("Compartir");
+      await expect(franja(page).getByRole("button")).toHaveCount(2);
       psql(`update public.programaciones_quirofano set inicio = inicio - interval '15 minutes',
                    fin = fin - interval '15 minutes' where id = '${e.prog.rosa}'`);
     }

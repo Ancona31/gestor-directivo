@@ -10,6 +10,7 @@
 -- Dos unidades: la vecina no ve ni toca nada. Sin depender de la hora (el plazo de 10 min se
 -- prueba moviendo hacia atrás la hora de captura).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -96,8 +97,18 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000460c1', '00000000-0000-0000-0000-0000000460a1', '00000000-0000-0000-0000-0000000460b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000460c2', '00000000-0000-0000-0000-0000000460a1', '00000000-0000-0000-0000-0000000460b1', null, 'R3');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000460b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000460b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000460d1', null, null)).id;
+-- pedido 98: el laboratorio que pidió quien valora se cumple con su resultado y su día, no con «Hecho».
+create or replace function pg_temp.cumplir_lab(p uuid) returns void language sql as $$
+  select app.fn_capturar_bateria(x.estancia_id, now(), gen_random_uuid(),
+           coalesce((select jsonb_object_agg(k, case k when 'hb' then 13 when 'plaquetas' then 250000 when 'glucosa' then 100
+                                                     when 'tp' then 12 else 1 end)
+                       from unnest(app.estudios_faltantes(x.datos)) k), '{}'),
+           case when x.datos ? 'raro' then jsonb_build_array(jsonb_build_object(
+             'nombre', x.datos ->> 'raro', 'valor', 'Normal', 'de', x.datos ->> 'raro')) else '[]' end, true, null, null, p)
+    from public.pendientes x where x.id = p
+$$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -115,9 +126,9 @@ begin
              where c.table_schema || '.' || c.table_name = t and c.column_name in ('unidad_id', 'servicio_id')
                and c.is_nullable = 'NO') = 2, t;
   end loop;
-  foreach f in array array['app.fn_valoracion_no_apta(uuid, text, text, text, jsonb, uuid)',
+  foreach f in array array['app.fn_valoracion_no_apta(uuid, text, text, text, jsonb, uuid, jsonb)',
                            'app.fn_contestar_interconsulta(uuid, text, text, jsonb, uuid)',
-                           'app.fn_agregar_pedido(uuid, jsonb)', 'app.fn_deshacer_vuelta(uuid)',
+                           'app.fn_agregar_pedido(uuid, jsonb, jsonb)', 'app.fn_deshacer_vuelta(uuid)',
                            'app.hilos_de_valoracion()'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
   end loop;
@@ -129,7 +140,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000460d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 
 -- ── 1. Interna pidió corregir la glucosa: la madre sigue viva y vuelve sola ─────
 do $$
@@ -186,7 +197,7 @@ begin
   r := app.fn_agregar_pedido(m, '[{"que":"esperar"}]');
   assert r ->> 'fase' = 'espera' and r -> 'hijos' -> 0 ->> 'tipo' = 'en_condiciones', r;
   perform app.fn_resolver_pendiente(pg_temp.hijo(m, 'en_condiciones'), 'Hecho');
-  perform app.fn_resolver_pendiente(h, 'Hecho');
+  perform pg_temp.cumplir_lab(h);
   -- Con todo cumplido vuelve sola a «Solicitar revaloración».
   assert pg_temp.fase(m) = 'revalorar' and pg_temp.nodo(pg_temp.k('a'), m) #>> '{pelota,pelota}' = 'residente';
   perform app.fn_pendiente_solicitar(m);
@@ -227,7 +238,7 @@ begin
   assert (select datos ->> 'formato' from public.pendientes where id = (r -> 'hijos' -> 0 ->> 'id')::uuid) = 'referencia';
   -- Cumplido, la revaloración la da Cardiología.
   perform app.fn_resolver_pendiente(eco, 'Hecho');
-  perform app.fn_resolver_pendiente(pg_temp.hijo(m, 'lab_especial'), 'Hecho');
+  perform pg_temp.cumplir_lab(pg_temp.hijo(m, 'lab_especial'));
   perform app.fn_resolver_pendiente((r -> 'hijos' -> 0 ->> 'id')::uuid, 'Hecho');
   assert pg_temp.fase(m) = 'revalorar', pg_temp.nodo(pg_temp.k('b'), m);
   perform app.fn_pendiente_solicitar(m);
@@ -277,7 +288,7 @@ begin
   g := (r -> 'hijos' -> 0 ->> 'id')::uuid;
   assert pg_temp.fase(i) = 'espera' and pg_temp.fase(m) = 'espera';
   assert (pg_temp.nodo(pg_temp.k('d'), g) ->> 'nivel')::int = 2 and pg_temp.nodo(pg_temp.k('d'), g) ->> 'pedido_por' = 'Neumología';
-  perform app.fn_resolver_pendiente(g, 'Hecho');
+  perform pg_temp.cumplir_lab(g);
   assert pg_temp.fase(i) = 'revalorar' and pg_temp.fase(m) = 'espera';
   perform app.fn_pendiente_solicitar(i);
   r := app.fn_contestar_interconsulta(i, 'sin_pendientes', 'Nebulizaciones con salbutamol cada 8 h');
@@ -307,12 +318,12 @@ begin
   lab := pg_temp.hijo(m, 'lab_especial');
   perform app.fn_pendiente_solicitar(lab);
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c2');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_vuelta('%s')$q$, pg_temp.k('e_vuelta'))) like '42501:%';
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 do $$
 declare r jsonb; m uuid := pg_temp.k('e_vpo');
 begin
@@ -334,7 +345,7 @@ update public.valoracion_vueltas set creado_en = creado_en - interval '11 minute
 alter table public.valoracion_vueltas enable trigger user;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000460d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_vuelta('%s')$q$, pg_temp.k('e_vuelta2'))) like 'P0001:%';
@@ -384,7 +395,7 @@ begin
 end $$;
 
 -- ── 9. Un médico de base también contesta (1000; antes solo asignaba) ──────────────
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c3');
 do $$
 declare r text;
 begin
@@ -397,7 +408,7 @@ begin
   end;
   assert r = 'contestó';
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 
 -- ── 10. 0466: «Sin tiempo quirúrgico» ya no es motivo ────────────────────────────
 do $$
@@ -431,7 +442,7 @@ begin
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000460d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000460c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000460c1');
 do $$
 declare sec jsonb; b jsonb; d jsonb;
 begin

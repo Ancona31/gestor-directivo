@@ -18,11 +18,6 @@ import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { DireccionCorta } from "./DireccionCorta";
 import "./oficial.css";
 
-export interface PedidoCompartir {
-  /** Se acaba de liberar: «Programación liberada» o «Versión 2 liberada». */
-  recien?: string;
-}
-
 /** Lo que dice de cada dirección fija. */
 const TEXTOS: Record<QueEnlace, { titulo: string; manda: string; nota: string; cambiar: string }> =
   {
@@ -49,11 +44,9 @@ const TEXTOS: Record<QueEnlace, { titulo: string; manda: string; nota: string; c
  * que no cambie entre dibujos.
  */
 export function HojaCompartir({
-  pedido = {},
   que = "programacion",
   alCambiar,
 }: {
-  pedido?: PedidoCompartir;
   que?: QueEnlace;
   alCambiar?: (e: EnlaceDia) => void;
 }) {
@@ -169,13 +162,6 @@ export function HojaCompartir({
         }
       >
         <div className="po-hoja" data-hoja-compartir="">
-          {pedido.recien ? (
-            <div className="po-op">
-              <div className="po-camb" data-tono="verde">
-                <b>{pedido.recien}</b>
-              </div>
-            </div>
-          ) : null}
           {aviso ? (
             <p className="po-paq" data-tono={aviso.mal ? "naranja" : "verde"} role="status">
               {aviso.texto}

@@ -3,6 +3,7 @@
 -- días atrás o lo anulado por error nace de nuevo; "Requiere protocolo" y deshacer el egreso reabren
 -- con su nacimiento. Adversarias y sin depender de la hora: lo viejo se fabrica con fechas relativas.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -99,11 +100,11 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000143c3', '00000000-0000-0000-0000-0000000143a2', '00000000-0000-0000-0000-0000000143b2', null, 'R2');
 -- d1: dispositivo del piso A (declara a Uno o a Dos) · d3: quirófano A · d4: residente B
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000143b1', 'personal') as a1,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000143b1', 'quirofano') as q,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000143b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000143b1') as a1,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000143b1', 'quirofano') as q,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000143b2') as b;
 select (app.canjear_enlace((select a1 from tok), '00000000-0000-0000-0000-0000000143d1', null, null)).id;
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000143d3', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000143d3', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000143d4', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
@@ -122,15 +123,15 @@ grant execute on all functions in schema pg_temp to public;
 do $$
 begin
   assert not has_function_privilege('authenticated', 'app.texto_pendiente_normalizado(text)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_decidir_pendiente(uuid, public.decision_pendiente, text, jsonb)', 'EXECUTE');
 end $$;
 
 -- Pacientes.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000143d4');
-select app.declarar_personal('00000000-0000-0000-0000-0000000143c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000143c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000143d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000143c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000143c1');
 do $$
 begin
   perform pg_temp.guardar('p1', pg_temp.ingresar('Uno', '1430000001'));
@@ -150,7 +151,7 @@ select pg_temp.guardar('curacion', pg_temp.viejo(pg_temp.k('p1'), 'curacion', nu
 set local role authenticated;
 -- Dos (no lo agregó, pasaron 10 min): no.
 select pg_temp.como('00000000-0000-0000-0000-0000000143d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000143c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000143c2');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_decidir_pendiente(%L, 'no_aplica', 'Ya no lo necesita')$q$,
@@ -165,7 +166,7 @@ begin
                                  pg_temp.k('inter'))) like '22023:%';
 end $$;
 -- Uno (lo agregó): sí, pero con motivo.
-select app.declarar_personal('00000000-0000-0000-0000-0000000143c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000143c1');
 do $$
 declare x public.pendientes;
 begin
@@ -188,13 +189,13 @@ begin
   x := app.fn_crear_pendiente(pg_temp.k('p3'), 'donadores');
   perform pg_temp.guardar('donadores3', x.id);
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000143c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000143c2');
 do $$
 begin
   perform app.fn_cancelar_pendiente(pg_temp.k('donadores3'), 'Cambió el plan');
   assert (pg_temp.p(pg_temp.k('donadores3'))).cierre_nota = 'Cambió el plan';
 end $$;
-select app.declarar_personal('00000000-0000-0000-0000-0000000143c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000143c1');
 reset role;
 
 -- Como si "No aplica" hubiera sido hace 3 días.

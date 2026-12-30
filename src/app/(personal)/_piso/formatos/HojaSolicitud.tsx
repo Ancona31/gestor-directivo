@@ -212,7 +212,7 @@ export function HojaSolicitud({
   const [emitida, setEmitida] = useState<Emitida | null>(null);
   const [aviso, setAviso] = useState<{ mensaje: string; tono: "info" | "atencion" } | null>(null);
   // Abrirla o cerrarla cancela lo que se preparaba: no se imprime, no marca su pendiente ni se mete en la
-  // de otro paciente.
+  // de otro paciente (pedido 115).
   const [papel] = useState(controlDePapel);
   const control = useRef<AbortController | null>(null);
   const clave = useRef<string>("");
@@ -1516,7 +1516,11 @@ function CapturaTransfusion({
       </SeccionHoja>
       <SeccionHoja
         titulo="Cirugía"
-        pie="Salen tres tantos: banco de sangre, laboratorio y enfermería. Hematocrito y embarazos previos, a pluma."
+        pie={`Salen tres tantos en dos hojas: ${
+          c.donacion
+            ? "familiar y trabajo social en la primera, banco de sangre en la segunda"
+            : "banco de sangre y laboratorio en la primera, enfermería en la segunda"
+        }. Hematocrito y embarazos previos, a pluma.`}
       >
         <RenglonFecha
           etiqueta="Operación el día"

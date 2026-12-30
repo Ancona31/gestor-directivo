@@ -2,6 +2,7 @@
 -- no se borran, la foto de control cierra su pendiente aunque no traiga vista y nadie pisa la respuesta de
 -- otra persona. Dos unidades: la vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -71,8 +72,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000001314c1', '00000000-0000-0000-0000-0000001314a1', '00000000-0000-0000-0000-0000001314b1', null, 'R2');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000001314c2', '00000000-0000-0000-0000-0000001314a2', '00000000-0000-0000-0000-0000001314b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000001314b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000001314b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000001314b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000001314b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000001314d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000001314d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -86,10 +87,10 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000001314d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001314c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001314c2');
 select pg_temp.guardar('eb', pg_temp.ingresar('Vecino', '1314000009'));
 select pg_temp.como('00000000-0000-0000-0000-0000001314d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001314c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001314c1');
 
 -- Lo que lee la ficha: el renglón del historial de un tipo y las fotos de un tipo.
 reset role;
@@ -115,7 +116,7 @@ grant execute on all functions in schema pg_temp to public;
 select pg_temp.confirmar();
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000001314d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001314c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001314c1');
 
 -- ── 1. Sin ningún estudio: «No aplica» en los dos y luego «Sí aplica» ──────────────
 do $$
@@ -143,7 +144,7 @@ reset role;
 select pg_temp.guardar('c2', pg_temp.operar(pg_temp.k('e2')));
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000001314d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001314c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001314c1');
 do $$
 declare p uuid; r jsonb;
 begin
@@ -282,7 +283,7 @@ end $$;
 
 -- ── 4. La vecina no ve ni toca nada ────────────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000001314d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001314c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001314c2');
 do $$
 begin
   assert pg_temp.fotos(pg_temp.k('e2'), 'rx_control') = 0;

@@ -10,6 +10,7 @@
 -- Dos unidades: la vecina no ve ni toca nada. Sin depender de la hora (el plazo de 10 min se
 -- prueba moviendo hacia atrás la hora del inicio).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -84,7 +85,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000510c1', '00000000-0000-0000-0000-0000000510a1', '00000000-0000-0000-0000-0000000510b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000510c2', '00000000-0000-0000-0000-0000000510a1', '00000000-0000-0000-0000-0000000510b1', null, 'R3');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000510b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000510b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000510d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000510d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -101,7 +102,7 @@ begin
   assert (select count(*) from information_schema.columns c
            where c.table_schema = 'public' and c.table_name = 'protocolo_inicios'
              and c.column_name in ('unidad_id', 'servicio_id') and c.is_nullable = 'NO') = 2;
-  foreach f in array array['app.fn_protocolo_propuesto(uuid)', 'app.fn_iniciar_protocolo(uuid, text[], text, uuid)',
+  foreach f in array array['app.fn_protocolo_propuesto(uuid)', 'app.fn_iniciar_protocolo(uuid, text[], text, uuid, boolean, jsonb)',
                            'app.fn_deshacer_inicio_protocolo(uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
   end loop;
@@ -115,7 +116,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000510d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000510c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000510c1');
 
 -- ── 1. La propuesta del infectado en evolución ──────────────────────────────────
 do $$
@@ -227,7 +228,7 @@ end $$;
 -- ── 6. Deshacer ─────────────────────────────────────────────────────────────────
 -- Otro residente no lo deshace; quien lo hizo sí, y el paciente vuelve a como estaba.
 select pg_temp.como('00000000-0000-0000-0000-0000000510d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000510c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000510c2');
 do $$ begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_inicio_protocolo(%L)$q$, pg_temp.k('a_inicio')))
     like '42501:%';

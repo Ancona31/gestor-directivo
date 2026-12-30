@@ -101,10 +101,17 @@ const CARGO: Record<string, string> = {
   residente: "Residente",
 };
 
-/** «Dra. Laura Pech Dzul\nMédico de base · Mat. 99000087». */
+/** Donde se escribe a mano la matrícula de quien no la ha puesto. */
+const MATRICULA_A_MANO = "Mat. ________";
+
+/**
+ * «Dra. Laura Pech Dzul\nMédico de base · Mat. 99000087». `aMano`: sin matrícula deja su raya para
+ * escribirla.
+ */
 export function personaEnFirma(
   p: PersonaFormato | null | undefined,
   enUnRenglon = false,
+  aMano = false,
 ): string | null {
   if (!p) return null;
   const cargo = p.suplente
@@ -114,11 +121,15 @@ export function personaEnFirma(
       : p.tipo
         ? CARGO[p.tipo]
         : null;
-  const mat = p.matricula ? `Mat. ${p.matricula}` : null;
+  const mat = p.matricula ? `Mat. ${p.matricula}` : aMano ? MATRICULA_A_MANO : null;
   const segunda = [cargo, mat].filter(Boolean).join(" · ");
   if (!segunda) return p.nombre;
   return enUnRenglon ? `${p.nombre} · ${segunda}` : `${p.nombre}\n${segunda}`;
 }
+
+/** El renglón de quien firma la hoja. Nunca es quien la imprime: ese va en el pie. */
+const firmaDe = (d: DatosFormato | null, enUnRenglon = false) =>
+  personaEnFirma(d?.firma, enUnRenglon, true);
 
 const v = (x: string | null | undefined) => (x && x.trim() ? x : null);
 const ml = (x: number | undefined) => (x === undefined ? null : String(x));
@@ -259,12 +270,12 @@ function HojaReferencia({ h }: PropsHoja<"referencia">) {
           {
             rotulo: "Médico responsable",
             nota: "(nombre, matrícula, cargo y firma)",
-            nombre: personaEnFirma(d?.tratante ?? d?.quien),
+            nombre: firmaDe(d),
           },
           {
             rotulo: "Médico directivo que autoriza",
             nota: "(nombre, matrícula, cargo y firma)",
-            nombre: personaEnFirma(d?.jefe),
+            nombre: personaEnFirma(d?.jefe, false, true),
           },
         ]}
       />
@@ -322,7 +333,7 @@ function TantoServicios({
           {
             rotulo: "Solicita",
             nota: "(nombre, matrícula y firma)",
-            nombre: personaEnFirma(d?.quien ?? d?.tratante, true),
+            nombre: firmaDe(d, true),
             espacio: "chico",
           },
           { rotulo: "Recibió", nota: "(nombre, fecha y hora)", espacio: "chico" },
@@ -496,7 +507,7 @@ function HojaConsentimiento({ h }: PropsHoja<"consentimiento">) {
         firmas={[
           {
             rotulo: "Nombre completo y firma del médico tratante",
-            nombre: personaEnFirma(d?.tratante, true),
+            nombre: firmaDe(d, true),
             espacio: "grande",
           },
           { rotulo: "Nombre completo y firma del testigo", espacio: "grande" },
@@ -587,7 +598,7 @@ function MitadRayos({
           null,
           {
             rotulo: "Nombre, matrícula y firma del médico",
-            nombre: personaEnFirma(d?.quien ?? d?.tratante, true),
+            nombre: firmaDe(d, true),
             espacio: "chico",
           },
         ]}
@@ -668,7 +679,7 @@ function MitadLaboratorio({
           null,
           {
             rotulo: "Nombre, firma y matrícula del médico tratante",
-            nombre: personaEnFirma(d?.tratante ?? d?.quien, true),
+            nombre: firmaDe(d, true),
             espacio: "chico",
           },
         ]}
@@ -835,7 +846,7 @@ function HojaMaterial({ h }: PropsHoja<"material">) {
           {
             rotulo: "Médico que solicita",
             nota: "(apellido paterno, materno y nombre(s) · matrícula · firma)",
-            nombre: personaEnFirma(d?.tratante ?? d?.quien, true),
+            nombre: firmaDe(d, true),
             espacio: "grande",
           },
           {
@@ -855,7 +866,7 @@ function HojaMaterial({ h }: PropsHoja<"material">) {
   );
 }
 
-// ── 7 · Hemoderivados (tres tantos) ───────────────────────────────────────────
+// ── 7 · Hemoderivados (tres tantos en dos hojas: dos y uno) ───────────────────
 function TantoTransfusion({
   h,
   tanto,
@@ -872,7 +883,6 @@ function TantoTransfusion({
   const grupo = ts ? ts.replace(/[+-]$/, "") : null;
   const rh = ts ? (ts.endsWith("-") ? "Negativo" : ts.endsWith("+") ? "Positivo" : null) : null;
   const hb = d ? (d.labs.hb ?? d.estancia.hbUltima) : null;
-  const quien = d?.quien;
   return (
     <P.Tanto>
       <P.Cabecera
@@ -982,13 +992,7 @@ function TantoTransfusion({
           </P.CampoOpciones>
         </P.Fila>
         <P.Fila ultima>
-          <P.Campo
-            rotulo="Solicita"
-            valor={personaEnFirma(quien, true)}
-            span={4}
-            alto={30}
-            lineas={2}
-          />
+          <P.Campo rotulo="Solicita" valor={firmaDe(d, true)} span={4} alto={30} lineas={2} />
           <P.Campo rotulo="Firma" span={2} alto={30} />
           <P.Campo rotulo="Fecha" valor={d ? fechaCorta(d.hoy) : null} span={2} alto={30} />
           <P.Campo rotulo="Hora" valor={d ? h.pie.impreso.slice(11) : null} span={1} alto={30} />
@@ -1015,13 +1019,19 @@ function HojaTransfusion({ h }: PropsHoja<"transfusion">) {
       ? ["Para el familiar", "Para trabajo social", "Para banco de sangre"]
       : ["Banco de sangre", "Para laboratorio", "Para enfermería"];
   return (
-    <Hoja>
-      <TantoTransfusion h={h} tanto={tantos[0]} derecha="Tanto 1 de 3" />
-      <P.Corte />
-      <TantoTransfusion h={h} tanto={tantos[1]} derecha="Tanto 2 de 3" />
-      <P.Corte />
-      <TantoTransfusion h={h} tanto={tantos[2]} derecha="Tanto 3 de 3" />
-    </Hoja>
+    <>
+      <Hoja>
+        <TantoTransfusion h={h} tanto={tantos[0]} derecha="Tanto 1 de 3" />
+        <P.Corte />
+        <TantoTransfusion h={h} tanto={tantos[1]} derecha="Tanto 2 de 3" />
+      </Hoja>
+      <Hoja>
+        <TantoTransfusion h={h} tanto={tantos[2]} derecha="Tanto 3 de 3" />
+        <P.Corte />
+        {/* La otra mitad, vacía: el tercer tanto sale del tamaño de los otros dos. */}
+        <P.Tanto>{null}</P.Tanto>
+      </Hoja>
+    </>
   );
 }
 

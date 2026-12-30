@@ -24,6 +24,7 @@ import {
   cirugiaPorCerrar,
   destinoDePendiente,
   esPiezaDelProtocolo,
+  esValoracionQueFalta,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_EGRESO,
   ETIQUETA_ESTADO,
@@ -88,13 +89,14 @@ import { sugerenciaDelModo } from "@/lib/dominio/pendientera/modo";
 import type { EstadoModo } from "@/lib/dominio/pendientera/tipos";
 import { useDispositivo, usePantallaModo } from "../pendientes/usar-modo";
 import {
-  elQueSeMuestra,
   prioritariosPorPendiente,
   SIN_PRIORITARIOS,
   type LecturaPrioritarios,
   type Prioritario,
 } from "@/lib/dominio/prioritarios";
-import { FranjaPrioritarios, MarcaPrioritario } from "../_piso/Prioritarios";
+import { MarcaPrioritario } from "../_piso/Prioritarios";
+import { entradaDePendientes } from "@/lib/dominio/hoy/entrada";
+import { EntradaPendientes } from "./EntradaPendientes";
 import { FranjaAsignados, useAbrirAsignado } from "../_piso/Asignados";
 import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
 import {
@@ -155,6 +157,7 @@ import { useEntregaAbierta } from "@/componentes/navegacion/ventana-entrega";
 import { textoDiagnostico } from "../_piso/Ficha";
 import { AvisoDatosPrueba } from "../_piso/AvisoDatosPrueba";
 import { BotonSigueIgual } from "../_piso/SigueIgual";
+import { SinToquesDePaso } from "../_piso/recien-movido";
 import { TarjetaPaciente, type ListaTarjeta } from "../_piso/TarjetaPaciente";
 import { cuentaLista, tituloListaPendientes } from "../_piso/formato";
 import {
@@ -522,7 +525,7 @@ function Contenido({
         tratanteId: p.medico_tratante?.id ?? null,
         siguientePaso: p.siguientePaso,
         faltaProtocolo: p.pendientes
-          .filter((x) => esPiezaDelProtocolo(x.tipo, p.operado))
+          .filter((x) => esPiezaDelProtocolo(x.tipo, p.operado) || esValoracionQueFalta(p, x.id))
           .map((x) => enFrase(textoPendiente(x).split(" · ")[0])),
         faltaParaProgramar: (() => {
           const e = p.programar ? estadoProgramar(p.programar) : null;
@@ -592,10 +595,13 @@ function Contenido({
   // Egresos (0969): cuentan en la guardia en turno cuando ocurrieron.
   const egG = (pasada && anterior ? anterior.egresos : hoy.egresos) ?? { total: 0, lista: [] };
   // Escalón 1: el prioritario del jefe que le toca a quien mira (el jefe la ve en lectura).
-  const prioritarioMio = elQueSeMuestra({
-    activos: prioritarios.activos.filter((x) => !piso.oculto(x.pendienteId)),
-    soyResidente: prioritarios.soyResidente && rol !== "jefe",
+  const entrada = entradaDePendientes({
+    rol,
+    pacientes: censo.pacientes,
+    prioritarios,
+    oculto: piso.oculto,
   });
+  const prioritarioMio = entrada.muestra;
   // La otra entrega que le hicieron a su guardia: la tardía, junto a la propia (Ángel, 26 dic; 1403).
   const zona = useZona();
   const otra = entregaAhora?.por_recibir;
@@ -1959,7 +1965,7 @@ function Contenido({
   const masViejo = antiguos?.lista[0];
   const renglonAntiguos =
     antiguos === null ? (
-      <div className={clases(TARJETA, "px-3.5 py-2.5")} data-antiguos-falla="">
+      <div className={clases(BORDE, "px-3.5 py-2.5")} data-antiguos-falla="">
         <FallaLectura que="los pendientes más antiguos" />
       </div>
     ) : antiguos && masViejo ? (
@@ -1967,7 +1973,7 @@ function Contenido({
         href={RUTA_PENDIENTES_ANTIGUOS}
         transicion="avanzar"
         data-renglon-antiguos=""
-        className={clases(TARJETA, "flex items-center gap-2.5 px-3 py-2.5 lg:py-2")}
+        className={clases(BORDE, "flex items-center gap-2.5 px-3 py-2.5 active:bg-relleno lg:py-2")}
       >
         <IconoRecuadro
           icono="reloj"
@@ -2014,60 +2020,51 @@ function Contenido({
     .filter((x) => x.grupo !== "sin_actualizar_hoy")
     .reduce((s, x) => s + x.conteo, 0);
   const resumenPend = resumenPendientes(pendientesConTiempo, antiguos);
-  const bloquePendientes = (
+  // Sin el total (lo dicen la entrada y «Pendientes ahora»); sin pendientes, no sale.
+  const bloquePendientes = totalPendientes ? (
     <Bloque
       clave="pendientes"
       id="pendientes-del-piso"
       titulo="Pendientes del piso"
-      derecha="ahora"
-      cuenta={totalPendientes || null}
+      derecha="por tipo"
       rojo={resumenPend.rojo}
-      vacia={resumenPend.vacia}
     >
-      <div className={clases(TARJETA, "flex flex-col gap-2 p-2")}>
-        {pendientes.length ? (
-          <ul
-            role="list"
-            aria-label="Pendientes del piso por tipo"
-            className="flex list-none flex-wrap gap-1.5 pl-0"
-          >
-            {pendientes.map((x) => {
-              const urgentes = urgentesSinPedir.get(x.grupo) ?? 0;
-              return (
-                <li key={x.grupo} data-grupo={x.grupo} className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => setLista(`p:${x.grupo}`)}
-                    aria-label={`${ETIQUETA_GRUPO[x.grupo]}: ${x.conteo}`}
-                    className={clases(
-                      "boton-resorte inline-flex min-h-8 max-w-full flex-wrap items-center gap-x-1 rounded-[8px] px-2 py-1 text-left text-pie font-semibold",
-                      urgentes
-                        ? "bg-rojo-suave text-rojo-texto"
-                        : "bg-relleno text-texto-secundario",
-                    )}
-                  >
-                    <span>{ETIQUETA_GRUPO[x.grupo]}</span>
-                    <b className="font-bold text-texto tabular-nums">{x.conteo}</b>
-                    {marcasGrupo(x.nuevos, x.delJefe)}
-                    {urgentes ? (
-                      <span data-urgente="" className="font-semibold text-rojo-texto">
-                        · {urgentes} sin pedir
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="px-1.5 py-1 text-subencabezado text-texto-secundario lg:text-pie">
-            Sin pendientes abiertos en el piso.
-          </p>
-        )}
+      <div className={clases(TARJETA, "flex flex-col")}>
+        <ul
+          role="list"
+          aria-label="Pendientes del piso por tipo"
+          className="flex list-none flex-wrap gap-1.5 p-2"
+        >
+          {pendientes.map((x) => {
+            const urgentes = urgentesSinPedir.get(x.grupo) ?? 0;
+            return (
+              <li key={x.grupo} data-grupo={x.grupo} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setLista(`p:${x.grupo}`)}
+                  aria-label={`${ETIQUETA_GRUPO[x.grupo]}: ${x.conteo}`}
+                  className={clases(
+                    "boton-resorte inline-flex min-h-8 max-w-full flex-wrap items-center gap-x-1 rounded-[8px] px-2 py-1 text-left text-pie font-semibold",
+                    urgentes ? "bg-rojo-suave text-rojo-texto" : "bg-relleno text-texto-secundario",
+                  )}
+                >
+                  <span>{ETIQUETA_GRUPO[x.grupo]}</span>
+                  <b className="font-bold text-texto tabular-nums">{x.conteo}</b>
+                  {marcasGrupo(x.nuevos, x.delJefe)}
+                  {urgentes ? (
+                    <span data-urgente="" className="font-semibold text-rojo-texto">
+                      · {urgentes} sin pedir
+                    </span>
+                  ) : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
         {renglonAntiguos}
       </div>
     </Bloque>
-  );
+  ) : null;
 
   // «No se entregó» (solo el jefe y la guardia a la que le tocaba): pinta de rojo «Cómo va la
   // guardia» y se dice también adentro.
@@ -3008,6 +3005,8 @@ function Contenido({
         valor={
           <button
             type="button"
+            // Sin pendientes no hay lista a la que llevar.
+            disabled={!totalPendientes}
             onClick={() =>
               document
                 .getElementById("pendientes-del-piso")
@@ -3155,22 +3154,25 @@ function Contenido({
           <div data-tablero="" className="@container flex flex-col gap-3 pb-8">
             <AvisoSesionVencida esJefe={esJefe} />
             {panelGuardia}
-            {pase?.continuar}
-            {/* Prioritarios del jefe (0380): franja fija arriba de todo. Si a quien mira le toca
-                uno, la franja ES la tarjeta «Ahora» (escalón 1, un solo botón relleno); si no, es
-                una línea que informa y la tarjeta «Ahora» sigue con su escalera. */}
-            <FranjaPrioritarios
+            {/* La entrada a «Pendientes», antes que todo lo demás; trae al prioritario del jefe con su
+                «Hecho» o «Voy yo» (docs/especificacion/entrada-de-piso.md). */}
+            <EntradaPendientes
+              entrada={entrada}
               lectura={prioritarios}
               ahora={hoy.generado_en}
               alAbrirFicha={(id) => abrirFicha(id)}
               soloLectura={rol === "jefe"}
             />
+            {pase?.continuar}
             {/* Lo que el jefe o un médico de base le asignó a quien mira (0595): sin abrir nada. */}
             <FranjaAsignados alAbrir={abrirFicha} />
-            {ahora.escalon === "prioritario" ? null : (
+            {/* Al residente que nada tiene por hacer ya se lo dijo la entrada. */}
+            {ahora.escalon === "prioritario" ||
+            (rol === "residente" && ahora.escalon === "al_corriente") ? null : (
               <TarjetaAhoraVista
                 t={ahora}
-                soloLectura={rol === "jefe"}
+                // Un solo botón relleno por pantalla: el del residente es «Ir a Pendientes».
+                suave={rol === "jefe" || (entrada.enGrande && entrada.pacientes > 0)}
                 alAbrirFicha={abrirFicha}
                 alAbrirLista={setLista}
               />
@@ -3215,7 +3217,11 @@ function Contenido({
             : undefined
         }
       >
-        {def ? <ListaModal def={def} porId={porId} alAbrir={abrirFicha} /> : null}
+        {def ? (
+          <SinToquesDePaso datos={censo}>
+            <ListaModal def={def} porId={porId} alAbrir={abrirFicha} />
+          </SinToquesDePaso>
+        ) : null}
       </Modal>
 
       <TarjetaPaciente
@@ -3228,6 +3234,8 @@ function Contenido({
     </>
   );
 }
+
+const BORDE = "shadow-[inset_0_0.5px_0_var(--color-separador)]";
 
 /** «Regresó» y «Liberar cama» de un toque (con aviso y «Deshacer»), como en la lista de fuera. */
 function AccionesFuera({ p }: { p: PacienteDelCenso }) {
@@ -3268,6 +3276,7 @@ function AccionesFuera({ p }: { p: PacienteDelCenso }) {
           Liberar cama
         </button>
       ) : null}
+      {liberarCama.tarjeta}
     </>
   );
 }
@@ -3432,7 +3441,7 @@ function ListaModal({
   if (filas.length === 0) {
     return <EstadoVacio icono="cheque" titulo="Listo" descripcion={def.vacio} className="py-8" />;
   }
-  return (
+  const lista = (
     <ul
       role="list"
       className="esquina-continua flex list-none flex-col overflow-hidden rounded-grupo bg-superficie pl-0"
@@ -3446,6 +3455,7 @@ function ListaModal({
         return (
           <li
             key={f.clave}
+            data-vigente={f.pendiente?.id}
             className={clases(
               "relative flex min-h-fila items-center gap-3 px-3 py-2.5 after:absolute after:right-0 after:bottom-0 after:left-[3.9rem] after:h-px after:bg-separador after:content-[''] last:after:hidden",
               f.estado && "flex-wrap gap-y-1",
@@ -3669,5 +3679,11 @@ function ListaModal({
         );
       })}
     </ul>
+  );
+  return (
+    <>
+      {lista}
+      {liberarCama.tarjeta}
+    </>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cargaUrgencia,
   conPacienteDelCenso,
+  formularioConPaciente,
   faltasUrgencia,
   formularioUrgenciaVacio,
   guardiaDe,
@@ -157,6 +158,27 @@ describe("formulario", () => {
     expect(cargaUrgencia(f).p_paciente).toEqual({ estancia_id: "e1" });
     // El cirujano ya elegido no se pisa.
     expect(conPacienteDelCenso(formularioUrgenciaVacio("yo"), p, null).cirujanoId).toBe("yo");
+  });
+  it("abierto desde su ficha, llega elegido; con una urgencia sin cerrar, no", () => {
+    const p = {
+      estanciaId: "e1",
+      paciente: "Paciente Ficticio",
+      cama: null,
+      edad: 40,
+      sexo: null,
+      nss: null,
+      agregado: null,
+      tipoSangre: null,
+      diagnosticoCie10: "S72.0",
+      diagnosticoTexto: "Fractura",
+      tratanteId: "t1",
+      urgenciaAbierta: false,
+    };
+    const f = formularioConPaciente(null, p);
+    expect(f).toMatchObject({ modo: "censo", estanciaId: "e1", cirujanoId: "t1" });
+    expect(f.diagnostico.codigo?.codigo).toBe("S72.0");
+    expect(formularioConPaciente(null, { ...p, urgenciaAbierta: true }).estanciaId).toBeNull();
+    expect(formularioConPaciente("yo", null)).toEqual(formularioUrgenciaVacio("yo"));
   });
 });
 

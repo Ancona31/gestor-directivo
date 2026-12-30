@@ -62,6 +62,7 @@ describe("horarios de la configuración", () => {
     };
     const config: ConfiguracionMesa = {
       puedeEditar: true,
+      zona: "America/Mexico_City",
       reglas: { espaciosPorTurno: 2, extraSiSobranMin: 180, version: 1 },
       servicios: [],
       hospital: [
@@ -172,7 +173,7 @@ describe("requisitos de la cirugía", () => {
         ...piso,
         falta: ["Falta la valoración de anestesia", "Laboratorios alterados en Piso"],
       }),
-    ).toBe("Falta: Valoración de anestesia, Laboratorios alterados en Piso");
+    ).toBe("Falta: Valoración de anestesia. Laboratorios alterados en Piso");
     // Piso no cambia con palomitas de la mesa.
     expect(protocoloTras(piso, { donadores: 1 }).falta).toEqual(["Falta biometría"]);
   });

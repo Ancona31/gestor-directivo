@@ -5,7 +5,7 @@
  * solo se agrupa y se pone en llano, igual para la pantalla y el papel. Sin Next ni React.
  */
 import type { AlergiasQx } from "../alergias";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { textoQuedan } from "./suma";
 import { diaCorto } from "./textos";
 import type { Turno } from "./tipos";
@@ -178,8 +178,8 @@ export const diaMes = (fecha: string) =>
   `${diaCorto(fecha)} ${MESES_CORTOS[fechaUTC(fecha).getUTCMonth()]}`;
 
 /** «mié 13 ene, 14:04», en la zona de la unidad. */
-export function momentoOficial(instante: string, zona?: string | null): string {
-  const p = paredEnZona(new Date(instante), zona);
+export function momentoOficial(instante: string, zona: string): string {
+  const p = paredEn(new Date(instante), zona);
   return `${diaMes(p.slice(0, 10))}, ${p.slice(11, 16)}`;
 }
 
@@ -336,8 +336,8 @@ export function archivoOficial(dias: readonly string[], version?: number | null)
 export const HORA_DE_LIBERAR = "14:00";
 
 /** Milisegundos hasta la próxima hora de liberar en esa zona (un poco después, ya con la base al día). */
-export function msHastaLiberar(ahora: Date, zona?: string | null): number {
-  const [h, m, s] = paredEnZona(ahora, zona).slice(11, 19).split(":").map(Number);
+export function msHastaLiberar(ahora: Date, zona: string): number {
+  const [h, m, s] = paredEn(ahora, zona).slice(11, 19).split(":").map(Number);
   const [hh, mm] = HORA_DE_LIBERAR.split(":").map(Number);
   const falta = hh * 3600 + mm * 60 - (h * 3600 + m * 60 + s);
   return (falta > 0 ? falta : falta + 86_400) * 1000 + 1500;

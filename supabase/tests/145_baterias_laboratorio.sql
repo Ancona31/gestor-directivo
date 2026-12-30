@@ -4,6 +4,7 @@
 -- la hoja queda ligada a la batería, la lectura agrupa por batería con la vigencia de siempre.
 -- Independiente de la hora: todo es relativo a now() (bd-reloj.sh 07:05, 00:10 y fin de mes).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -61,12 +62,12 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000145c2', '00000000-0000-0000-0000-0000000145a2', '00000000-0000-0000-0000-0000000145b2', null, 'R2');
 -- d1: residente A · d2: residente B · d3: quirófano A
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000145b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000145b2', 'personal') as b,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000145b1', 'quirofano') as q;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000145b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000145b2') as b,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000145b1', 'quirofano') as q;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000145d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000145d2', null, null)).id;
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000145d3', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000145d3', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 grant select on k to anon;
@@ -81,9 +82,9 @@ begin
   assert not has_table_privilege('service_role', 'public.baterias_laboratorio', 'DELETE, TRUNCATE');
   assert (select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.baterias_laboratorio'::regclass);
   assert has_function_privilege('authenticated',
-    'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', 'EXECUTE');
+    'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid, jsonb)', 'EXECUTE');
   assert not has_function_privilege('anon',
-    'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', 'EXECUTE');
+    'app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid, jsonb)', 'EXECUTE');
   assert not has_function_privilege('authenticated',
     'app.censo_nueva_bateria(public.estancias, timestamptz, boolean, public.contexto_laboratorio, uuid, uuid)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.censo_validar_toma(timestamptz, timestamptz)', 'EXECUTE');
@@ -91,9 +92,9 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000145d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000145c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000145c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000145d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000145c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000145c1');
 
 -- ── 1. Sin fecha no se guarda (en ninguna vía) ─────────────────────────────────
 do $$
@@ -277,12 +278,11 @@ begin
   assert jsonb_array_length(app.baterias_de(pg_temp.k('p1'))) = 2;
 end $$;
 
--- Quirófano lee las baterías (como los laboratorios) pero no captura ni ve fotos.
+-- Un equipo de quirófano sin persona (1460): no lee las baterías ni captura.
 select pg_temp.como('00000000-0000-0000-0000-0000000145d3');
 do $$
 begin
-  assert jsonb_array_length(app.baterias_de(pg_temp.k('p1'))) = 2;
-  assert jsonb_array_length(app.baterias_de(pg_temp.k('p1')) -> 1 -> 'fotos') = 0, 'quirófano no ve adjuntos';
+  assert app.baterias_de(pg_temp.k('p1')) = '[]'::jsonb and (select count(*) from public.baterias_laboratorio) = 0;
   assert pg_temp.error_de(format($q$select app.fn_capturar_bateria(%L, now(), gen_random_uuid(), '{"hb": 9}')$q$,
                                  pg_temp.k('p1'))) like '42501:%';
   assert pg_temp.error_de(format($q$select app.fn_reservar_hoja_laboratorio(%L, 1000)$q$, pg_temp.k('b1'))) like '42501:%';

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Icono } from "@/componentes/ui";
 import { ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
 import { espaciosDeServicio } from "@/lib/dominio/quirofano/mesa/contadores";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { permisosDeLaSemana } from "@/lib/dominio/quirofano/mesa/permisos";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
 import { CabezaPanel } from "./PanelColas";
@@ -32,7 +32,7 @@ export function PanelJefe({ enlaceSubir }: { enlaceSubir?: string | null }) {
     .filter((c) => c.servicioHospitalId === mi)
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.inicioMin - b.inicioMin);
   const espacios = espaciosDeServicio(m.lectura, mi);
-  const p = permisosMesa(m.lectura.fase, "jefe", { esSuyo: false, turnoDeSuServicio: false });
+  const p = permisosDeLaSemana(m.lectura, "jefe", { esSuyo: false, turnoDeSuServicio: false });
   return (
     <div className="mesa-panel">
       <CabezaPanel

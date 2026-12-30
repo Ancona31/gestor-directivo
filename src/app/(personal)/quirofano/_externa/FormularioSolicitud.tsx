@@ -27,6 +27,7 @@ import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimi
 import { buscarDiagnosticoCie, buscarOperacionCie } from "@/componentes/quirofano/fuente-cie";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
+import { ObservacionesJefatura } from "./ObservacionesJefatura";
 import { validarAgregado } from "@/lib/dominio/agregado";
 import { conTope } from "@/lib/dominio/con-tope";
 import { errorComplementoDe } from "@/lib/dominio/quirofano/cie";
@@ -47,6 +48,8 @@ import {
   PASOS_SOLICITUD,
   type PasoSolicitud,
   formularioVacio,
+  telefonoDiez,
+  telefonoVisible,
   puntoConFecha,
   type CargaSolicitud,
   type FormularioExterna,
@@ -72,11 +75,14 @@ import {
   subirArchivoDePunto,
   type ArchivoElegido,
 } from "./archivos";
-import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
+import { PanelPedirMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { esViejo } from "@/lib/material/guardado";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
-import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { marcarValeImpreso, pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { pedirMaterialDeSolicitud } from "../../_material/acciones";
+import { ImprimirComprobante } from "@/componentes/quirofano/ImprimirComprobante";
+import { ImprimirVale } from "../../_material/ImprimirVale";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "./Eleccion";
 import { EnvioAnterior } from "./EnvioAnterior";
@@ -125,8 +131,8 @@ interface Enviada {
   paciente: string;
   /** Archivos que no se pudieron subir (se suben después en «Mis solicitudes»). */
   sinSubir: string[];
-  /** Con material: su cirugía (ya se pidió) o por qué no quedó completo. null: no requiere. */
-  material: { cirugiaId: string } | { error: string } | null;
+  /** Con material: su cirugía (ya se pidió) o por qué no quedó completo (`viejo`: ya hay otro pedido y volver a pedir no lo cambia). null: no requiere. */
+  material: { cirugiaId: string } | { error: string; viejo?: boolean } | null;
   solicitudId: string;
 }
 
@@ -239,7 +245,7 @@ export function FormularioSolicitud({
       cargaDePedido(pedido),
       claveMaterial.current,
     ).catch(siFallaLaAccion(SIN_CONEXION));
-    return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error };
+    return r.ok ? { cirugiaId: r.valor.cirugiaId } : { error: r.error, viejo: esViejo(r) };
   }
 
   /** Quita esos archivos de la lista (con su PDF y su vista). Dice si quedaba alguno. */
@@ -344,8 +350,8 @@ export function FormularioSolicitud({
           titulo={`${enviada.paciente} ya está en la cola de consulta externa`}
           anunciar="cortes"
         >
-          La jefatura le da fecha. Su estado lo ves en «Mis solicitudes»: en cola, programada con
-          fecha o suspendida.
+          La jefatura le da fecha. Entrégale su comprobante: si trae código, con él revisa si ya
+          tiene fecha tentativa.
         </Aviso>
         {enviada.sinSubir.length ? (
           <Aviso tono="atencion" titulo="Algunos archivos no se subieron">
@@ -358,33 +364,48 @@ export function FormularioSolicitud({
           </Aviso>
         ) : null}
         {enviada.material && "error" in enviada.material ? (
-          <Aviso tono="atencion" titulo="Falta completar el material" anunciar="urgente">
+          <Aviso
+            tono="atencion"
+            titulo={
+              enviada.material.viejo ? "El material ya es otro" : "Falta completar el material"
+            }
+            anunciar="urgente"
+          >
             <p>
               El paciente ya está en la cola y su material quedó solo como «{f.material.texto}».{" "}
               {enviada.material.error}
             </p>
-            <Boton
-              className="mt-2"
-              tamano="compacto"
-              cargando={reintentando}
-              onClick={async () => {
-                setReintentando(true);
-                const material = await pedirElMaterial(enviada.solicitudId);
-                setReintentando(false);
-                setEnviada((x) => x && { ...x, material });
-              }}
-              data-reintentar-material=""
-            >
-              Pedir otra vez
-            </Boton>
+            {enviada.material.viejo ? null : (
+              <Boton
+                className="mt-2"
+                tamano="compacto"
+                cargando={reintentando}
+                onClick={async () => {
+                  setReintentando(true);
+                  const material = await pedirElMaterial(enviada.solicitudId);
+                  setReintentando(false);
+                  setEnviada((x) => x && { ...x, material });
+                }}
+                data-reintentar-material=""
+              >
+                Pedir otra vez
+              </Boton>
+            )}
           </Aviso>
         ) : null}
         <div className="flex flex-wrap gap-3">
+          <ImprimirComprobante
+            solicitudId={enviada.solicitudId}
+            disparador={
+              <Boton variante="primario" icono="imprimir" data-imprimir-comprobante="">
+                Imprimir comprobante
+              </Boton>
+            }
+          />
           {vale ? (
-            <ValeDeMaterial
-              ruta={rutaDelVale(vale)}
+            <ImprimirVale
+              destino={vale}
               paciente={enviada.paciente}
-              alImprimir={() => void marcarValeImpreso(vale).catch(fallaDeAccionCallada)}
               disparador={
                 <Boton variante="gris" icono="imprimir" data-imprimir-solicitud="">
                   Imprimir solicitud
@@ -392,7 +413,7 @@ export function FormularioSolicitud({
               }
             />
           ) : null}
-          <Boton variante="primario" onClick={nueva} icono="mas">
+          <Boton variante="gris" onClick={nueva} icono="mas">
             Mandar otra
           </Boton>
           <EnlaceTransicion
@@ -505,6 +526,28 @@ export function FormularioSolicitud({
             }}
             data-campo="edad"
           />
+          {(["telefono", "telefono2"] as const).map((campo, n) => (
+            <FilaCampo
+              key={campo}
+              etiqueta={`Teléfono ${n + 1}`}
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              maxLength={20}
+              placeholder={n ? "Opcional" : "10 dígitos"}
+              value={f[campo]}
+              aria-invalid={marca(!telefonoDiez(f[campo]) && !(n && !f[campo].trim())) || undefined}
+              onChange={(e) => {
+                const telefono = e.target.value.replace(/[^\d\s+()-]/g, "");
+                cambiar((x) => ({ ...x, [campo]: telefono }));
+              }}
+              onBlur={() => {
+                if (f[campo] !== telefonoVisible(f[campo]))
+                  cambiar((x) => ({ ...x, [campo]: telefonoVisible(x[campo]) }));
+              }}
+              data-campo={campo}
+            />
+          ))}
         </Lista>
       </div>
 
@@ -890,6 +933,10 @@ export function FormularioSolicitud({
             {vigencias.laboratorios} meses (las configura la jefatura).
           </p>
         </section>
+        <ObservacionesJefatura
+          valor={f.observaciones}
+          alCambiar={(observaciones) => cambiar((x) => ({ ...x, observaciones }))}
+        />
       </div>
 
       <div ref={refFaltas} className={clases(!errorServidor && "max-md:hidden")}>

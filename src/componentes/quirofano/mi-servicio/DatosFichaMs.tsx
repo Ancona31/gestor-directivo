@@ -21,6 +21,7 @@ import {
   type DatosFicha,
   type TextosDelChoque,
 } from "@/lib/dominio/quirofano/mi-servicio/datos-ficha";
+import { cirujanosDelDia, type CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import type { CirugiaMs, ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { MaterialDeFicha } from "@/app/(personal)/_material/MaterialDeFicha";
 import { MaterialEnCola } from "@/app/(personal)/_material/MaterialEnCola";
@@ -223,7 +224,7 @@ export function DatosFichaMs({
   alGuardar,
 }: {
   cirugia: CirugiaMs;
-  cirujanos: readonly { id: string; nombre: string }[];
+  cirujanos: readonly CirujanoParaElegir[];
   editable: boolean;
   zona: string;
   alGuardar: () => void;
@@ -288,7 +289,7 @@ function EditarDatos({
   alGuardar,
 }: {
   cirugia: CirugiaMs;
-  cirujanos: readonly { id: string; nombre: string }[];
+  cirujanos: readonly CirujanoParaElegir[];
   zona: string;
   alCerrar: () => void;
   alGuardar: () => void;
@@ -308,7 +309,7 @@ function EditarDatos({
   const [error, setError] = useState<{ texto: string; pista?: string | null } | null>(null);
   const [tarjeta, setTarjeta] = useState<Tarjeta | null>(null);
   const huboChoque = useRef(false);
-  /** Veces que la base dijo «cambió»: rechaza siempre esa clave, así que volver a tocar «Guardar» lleva otra. */
+  /** Veces que se dijo «cambió», con la tarjeta o sin ella: lo que sigue es otro guardado y lleva otra clave. */
   const rechazos = useRef(0);
   const dudas = useRef(new Set<string>());
   const nombreDe = (id: string) =>
@@ -370,6 +371,7 @@ function EditarDatos({
   /** Gana lo que ya está en ese dato; lo demás que se cambió se guarda. */
   const dejar = () => {
     if (!tarjeta || tarjeta.choque.tipo === "egresado") return;
+    rechazos.current += 1;
     const queda = trasChoque(tarjeta.choque);
     const nuevo = { ...mio, [tarjeta.dato]: queda[tarjeta.dato as DatoFicha] };
     if (tarjeta.dato === "cirujano") setCirujano(queda.cirujano ?? "");
@@ -396,7 +398,8 @@ function EditarDatos({
   const [ultima, setUltima] = useState(tarjeta);
   if (tarjeta && tarjeta !== ultima) setUltima(tarjeta);
   const vista = tarjeta ?? ultima;
-  const deLaLista = (id: string | null) => !id || cirujanos.some((x) => x.id === id);
+  const seOfrecen = cirujanosDelDia(cirujanos, c.fecha);
+  const deLaLista = (id: string | null) => !id || seOfrecen.some((x) => x.id === id);
   // El que ya tenía, o el que otra persona puso y se dejó.
   const fuera = [...new Set([c.cirujanoId ?? null, visto.cirujano])].filter((id) => !deLaLista(id));
   return (
@@ -414,7 +417,7 @@ function EditarDatos({
               {id === c.cirujanoId ? c.cirujano || "Cirujano actual" : nombreDe(id!)}
             </option>
           ))}
-          {cirujanos.map((x) => (
+          {seOfrecen.map((x) => (
             <option key={x.id} value={x.id}>
               {x.nombre}
             </option>
@@ -495,12 +498,15 @@ function EditarDatos({
             escribir={(dato, valor) => escribirDato(dato, valor, nombreDe) || "Sin notas"}
             guardando={ocupado}
             alPoner={() => {
-              if (tarjeta) void guardar({ loVisto: trasChoque(tarjeta.choque) });
+              if (!tarjeta) return;
+              rechazos.current += 1;
+              void guardar({ loVisto: trasChoque(tarjeta.choque) });
             }}
             alJuntar={
               vista.juntas
                 ? () => {
                     if (!tarjeta?.juntas) return;
+                    rechazos.current += 1;
                     setNotas(tarjeta.juntas);
                     void guardar({
                       loVisto: trasChoque(tarjeta.choque),

@@ -23,7 +23,7 @@ const pendiente = { tipo: "pendiente" as const, id: "00000000-0000-0000-0000-000
 describe("RequisitosCirugia", () => {
   it("dice qué falta para apartar; la donación y el material no cuentan", () => {
     const html = renderToStaticMarkup(
-      <RequisitosCirugia cirugia={pendiente} protocolo={P} version={1} />,
+      <RequisitosCirugia zona="America/Tijuana" cirugia={pendiente} protocolo={P} version={1} />,
     );
     expect(html).toContain("Para apartar falta: Valoración preoperatoria, Laboratorios");
     expect(html).toContain("Donación de hemocomponentes");
@@ -45,15 +45,42 @@ describe("RequisitosCirugia", () => {
       material: "no_requiere" as const,
     };
     const html = renderToStaticMarkup(
-      <RequisitosCirugia cirugia={pendiente} protocolo={listo} version={1} />,
+      <RequisitosCirugia
+        zona="America/Tijuana"
+        cirugia={pendiente}
+        protocolo={listo}
+        version={1}
+      />,
     );
     expect(html).toContain("Lista para apartar");
     expect(html).toMatch(/data-requisito="donacion"[\s\S]*data-tono="aviso"/);
   });
 
+  it("junto a los donadores de la mesa dice los que cuenta Piso", () => {
+    const pinta = (contestado: boolean, compacto: boolean) =>
+      renderToStaticMarkup(
+        <RequisitosCirugia
+          zona="America/Tijuana"
+          cirugia={pendiente}
+          protocolo={{
+            ...P,
+            donadoresPiso: { pedidos: 2, llegaron: 1, sinNumero: false, contestado },
+          }}
+          version={1}
+          compacto={compacto}
+        />,
+      );
+    for (const compacto of [false, true]) {
+      expect(pinta(true, compacto)).toContain("En Piso · Donadores: 1 de 2");
+      expect(pinta(false, compacto)).not.toContain("En Piso");
+    }
+    expect(pinta(true, false)).toContain("<b>0</b> donadores");
+  });
+
   it("el servicio dueño palomea el protocolo y los donadores (0 · 1 · 2)", () => {
     const html = renderToStaticMarkup(
       <RequisitosCirugia
+        zona="America/Tijuana"
         cirugia={pendiente}
         protocolo={{ ...P, donadores: 1 }}
         version={1}
@@ -76,6 +103,7 @@ describe("RequisitosCirugia", () => {
     };
     const html = renderToStaticMarkup(
       <RequisitosCirugia
+        zona="America/Tijuana"
         cirugia={{ tipo: "estancia", id: pendiente.id }}
         protocolo={piso}
         version={1}
@@ -90,7 +118,13 @@ describe("RequisitosCirugia", () => {
 
   it("compacto: pastillas para la cola", () => {
     const html = renderToStaticMarkup(
-      <RequisitosCirugia cirugia={pendiente} protocolo={P} version={1} compacto />,
+      <RequisitosCirugia
+        zona="America/Tijuana"
+        cirugia={pendiente}
+        protocolo={P}
+        version={1}
+        compacto
+      />,
     );
     expect(html).toContain("rq-compacto");
     expect(html).toContain(">VPO<");

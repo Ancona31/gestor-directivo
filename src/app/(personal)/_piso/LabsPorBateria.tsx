@@ -29,7 +29,14 @@ import {
   avisoCapturaLabs,
   bateriaEnBlanco,
   bateriaTieneValores,
+  cierraConFoto,
   entradaDeBateria,
+  estudiosOrdenados,
+  leerPieza,
+  nombreDelEstudio,
+  opcionalesDelPedido,
+  otrosConValor,
+  pasarASusRenglones,
   problemaBateria,
   renglonesDeLaFicha,
   renglonesHabituales,
@@ -39,8 +46,10 @@ import {
   type AvisoCapturaLabs,
   type BateriaLeida,
   type BorradorBateria,
+  type EstudiosDelPendiente,
   type FijoBateria,
   type LabPersonalizado,
+  type PiezaPedida,
   type SugerenciaLaboratorio,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
@@ -51,6 +60,7 @@ import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { ErrorDeLectura } from "./HistorialPendientes";
 import { useParteDeFicha } from "./LecturaDeFicha";
 import { EditarLab } from "./LabsPersonalizados";
+import { AnotadosComoTexto } from "./TextosDeLaboratorio";
 import {
   estadoValor,
   formatoValor,
@@ -270,6 +280,13 @@ export function LabsPorBateria({
         })
       )}
 
+      <AnotadosComoTexto
+        textos={datos?.textos ?? []}
+        ingresoEn={p.ingreso_en}
+        paciente={p.paciente.nombre}
+        alCambiar={recargar}
+      />
+
       <CapturarLabs
         abierto={capturar}
         p={p}
@@ -407,6 +424,61 @@ function ErrorHoja({
   );
 }
 
+/** «Hb pre»: se parece a un estudio con renglón, pero lo dice la persona. */
+function PreguntaDeEstudio({
+  pieza,
+  claves,
+  elegida,
+  alElegir,
+}: {
+  pieza: string;
+  claves: readonly FijoBateria[];
+  elegida: FijoBateria | "otro" | null;
+  alElegir: (r: FijoBateria | "otro") => void;
+}) {
+  return (
+    <fieldset data-pregunta-estudio={pieza} className="flex flex-col gap-2">
+      <legend className="px-1 pb-2 text-pie font-semibold text-texto-secundario">
+        ¿Qué resultado es «{pieza}»?
+      </legend>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Qué es ${pieza}`}>
+        {[...claves, "otro" as const].map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={elegida === k}
+            onClick={() => alElegir(k)}
+            className={`boton-resorte esquina-continua min-h-11 rounded-[12px] px-3.5 text-subencabezado font-semibold transition-[background-color,color] duration-150 ${
+              elegida === k
+                ? "bg-acento-solido text-sobre-acento"
+                : "bg-relleno text-texto hover:bg-relleno-fuerte"
+            }`}
+          >
+            {k === "otro" ? "Otro estudio" : RENGLONES_FIJOS[k].nombre}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const enBlanco = (piezas: readonly PiezaPedida[]): BorradorBateria => ({
+  ...bateriaEnBlanco(),
+  otros: piezas.flatMap((x) =>
+    x.clase === "renglones"
+      ? x.renglones.map((r, i) => ({
+          id: `${x.pieza}:${i}`,
+          nombre: r.nombre,
+          valor: "",
+          unidad: r.unidad,
+          de: x.pieza,
+          ...(x.todos ? { sinSaltar: true } : {}),
+        }))
+      : [],
+  ),
+});
+
 /**
  * La batería en la ficha: los cinco habituales siempre (decisión del 30-nov), "Agregar otro" y la
  * foto opcional de la hoja. Un solo "Guardar". Lo capturado (y la clave) se conserva si falla.
@@ -418,8 +490,9 @@ export function CapturarLabs({
   sugerencias,
   alCerrar,
   alGuardar,
-  estudios,
   noSalio,
+  pedido,
+  alSoloFoto,
 }: {
   abierto: boolean;
   /** «¿No salió la hoja?» (`NoSalioLaHoja`), si su solicitud se puede regresar. */
@@ -437,19 +510,56 @@ export function CapturarLabs({
   /** `cerrado`: el pendiente que se recababa quedó cerrado (la tarjeta se puede quitar). */
   alGuardar: (cerrado: boolean) => void;
   /**
-   * «Laboratorio» con estudios marcados (0962; Ángel, 11 dic): solo los que le faltan, en su orden;
-   * sus números entran a laboratorios como cualquier toma.
+   * «Laboratorio» (0962; pedido 98): solo lo que le falta. Lo que tiene renglón, en su renglón; lo demás
+   * (proBNP), con su nombre y su unidad ya puestos; lo dudoso se pregunta.
    */
-  estudios?: readonly FijoBateria[];
+  pedido?: EstudiosDelPendiente & { descripcion?: string | null };
+  /** «Solo tengo la foto»: la hoja que lo cierra con la foto y dice que no cuenta para los avisos. */
+  alSoloFoto?: () => void;
 }) {
   const piso = usePiso();
   const { conDeshacer } = piso;
-  const renglones = estudios?.length ? [...estudios] : renglonesHabituales(true);
-  const ampliados = estudios?.length ? [] : RENGLONES_AMPLIADOS;
+  const [piezas] = useState(() => (pedido?.rarosFaltan ?? []).map(leerPieza));
+  /** Lo dudoso, contestado: es la Hb, o es otro estudio. */
+  const [respuestas, setRespuestas] = useState<Record<string, FijoBateria | "otro">>({});
+  const abierta = piezas.find((x) => x.clase === "abierta")?.pieza;
+  const contestados = Object.values(respuestas).filter((r) => r !== "otro");
+  const [b, setB] = useState<BorradorBateria>(() => enBlanco(piezas));
+  const pedidos = pedido
+    ? estudiosOrdenados([...pedido.faltan, ...contestados, ...Object.keys(b.asignados ?? {})])
+    : [];
+  const renglones = pedido && !abierta ? pedidos : renglonesHabituales(true);
+  const ampliados = !pedido
+    ? RENGLONES_AMPLIADOS
+    : abierta
+      ? [...RENGLONES_AMPLIADOS]
+      : pedidos.length
+        ? opcionalesDelPedido(pedido.descripcion).filter((k) => !pedidos.includes(k))
+        : [];
   const cfg = piso.configLabs;
   const reloj = useReloj();
   const { cuidar, confirmando } = useCuidarDia();
-  const [b, setB] = useState<BorradorBateria>(bateriaEnBlanco);
+  function contestar(pieza: string, r: FijoBateria | "otro") {
+    const antes = respuestas[pieza];
+    if (antes === r) return;
+    setError(null);
+    setRespuestas((x) => ({ ...x, [pieza]: r }));
+    setB((x) => {
+      const valores = { ...x.valores };
+      if (antes && antes !== "otro" && !pedido?.faltan.includes(antes)) delete valores[antes];
+      const otros = x.otros.filter((o) => o.de !== pieza);
+      if (r === "otro")
+        otros.push({
+          id: pieza,
+          nombre: nombreDelEstudio(pieza),
+          valor: "",
+          unidad: "",
+          de: pieza,
+          confirmado: nombreDelEstudio(pieza),
+        });
+      return { ...x, valores, otros };
+    });
+  }
   const [clave, setClave] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -469,7 +579,8 @@ export function CapturarLabs({
     }
   }
   function limpiar() {
-    setB(bateriaEnBlanco());
+    setB(enBlanco(piezas));
+    setRespuestas({});
     setClave(crypto.randomUUID());
     setHoja(null);
     setGuardada(null);
@@ -487,6 +598,41 @@ export function CapturarLabs({
     return ok;
   }
 
+  function resumenGuardado() {
+    const n =
+      Object.values(b.valores).filter((v) => v && v.trim()).length + otrosConValor(b).length;
+    return `${n} ${n === 1 ? "valor guardado" : "valores guardados"}${hoja ? " y la hoja" : ""}${b.fecha ? ` · ${textoDia(b.fecha, reloj.ahora(), reloj.zona)}` : ""}`;
+  }
+  // Nunca «guardados» en verde con el pendiente abierto: dice qué falta (0593).
+  function terminar(
+    aviso: AvisoCapturaLabs = avisoCapturaLabs({
+      resumen: resumenGuardado(),
+      pendiente: null,
+      labsAbiertos: [],
+    }),
+    bateriaId = guardada,
+  ) {
+    piso.avisar({
+      accion: bateriaId
+        ? conDeshacer({
+            nombre: "Deshacer la captura",
+            accion: deshacerBateriaAccion,
+            args: () => [bateriaId],
+            mensaje: "Los números que capturaste ya no cuentan",
+            pendienteId: pendiente?.id,
+          })
+        : undefined,
+      titulo: aviso.titulo,
+      mensaje: aviso.mensaje,
+      icono: "matraz",
+      tono: aviso.tono,
+      enPagina: true,
+    });
+    limpiar();
+    alGuardar(aviso.cerrado);
+    alCerrar();
+  }
+
   async function enviar() {
     if (guardada) {
       setOcupado(true);
@@ -495,11 +641,23 @@ export function CapturarLabs({
       if (ok) terminar();
       return;
     }
+    const sinContestar = piezas.find((x) => x.clase === "duda" && !respuestas[x.pieza]);
+    if (sinContestar && b.fecha && !bateriaTieneValores(b)) {
+      setError(`Elige qué resultado es «${sinContestar.pieza}»`);
+      return;
+    }
+    // «Hb 8.5» escrito como texto: a su renglón, donde sí avisa; la persona lo ve antes de guardar.
+    const pasado = pasarASusRenglones(b);
+    if (pasado) {
+      setB(pasado.borrador);
+      setError(pasado.aviso);
+      return;
+    }
     const problema = problemaBateria(
       b,
       new Date(p.ingreso_en),
       reloj.ahora(),
-      renglonesDeLaFicha(),
+      pedido ? [...renglones, ...ampliados] : renglonesDeLaFicha(),
       reloj.zona,
     );
     if (problema) {
@@ -514,6 +672,18 @@ export function CapturarLabs({
           ahora: reloj.ahora(),
           zona: reloj.zona,
           contexto: pendiente?.tipo === "hb_posquirurgica" ? "posquirurgico" : undefined,
+          ...(pedido
+            ? {
+                abierta,
+                pedidos: pedido.faltan,
+                de: Object.fromEntries([
+                  ...Object.entries(respuestas).flatMap(([pieza, k]) =>
+                    k === "otro" ? [] : [[k, pieza]],
+                  ),
+                  ...Object.entries(b.asignados ?? {}).filter(([, pieza]) => pieza),
+                ]),
+              }
+            : {}),
         }),
         clave,
         pendiente?.id,
@@ -556,42 +726,6 @@ export function CapturarLabs({
     if (guardada) void enviar();
     else cuidar(enviarLoDeAhora, setError);
   }
-  function resumenGuardado() {
-    const n =
-      Object.values(b.valores).filter((v) => v && v.trim()).length +
-      b.otros.filter((o) => o.nombre.trim()).length;
-    return `${n} ${n === 1 ? "valor guardado" : "valores guardados"}${hoja ? " y la hoja" : ""}${b.fecha ? ` · ${textoDia(b.fecha, reloj.ahora(), reloj.zona)}` : ""}`;
-  }
-  // Nunca «guardados» en verde con el pendiente abierto: dice qué falta (0593).
-  function terminar(
-    aviso: AvisoCapturaLabs = avisoCapturaLabs({
-      resumen: resumenGuardado(),
-      pendiente: null,
-      labsAbiertos: [],
-    }),
-    bateriaId = guardada,
-  ) {
-    piso.avisar({
-      accion: bateriaId
-        ? conDeshacer({
-            nombre: "Deshacer la captura",
-            accion: deshacerBateriaAccion,
-            args: () => [bateriaId],
-            mensaje: "Los números que capturaste ya no cuentan",
-            pendienteId: pendiente?.id,
-          })
-        : undefined,
-      titulo: aviso.titulo,
-      mensaje: aviso.mensaje,
-      icono: "matraz",
-      tono: aviso.tono,
-      enPagina: true,
-    });
-    limpiar();
-    alGuardar(aviso.cerrado);
-    alCerrar();
-  }
-
   const subiendo = subida.fase === "preparando" || subida.fase === "subiendo";
   return (
     <>
@@ -608,7 +742,9 @@ export function CapturarLabs({
         }
         tamano="mediano"
         cerrarConVelo={
-          !b.fecha && Object.values(b.valores).every((v) => !v) && b.otros.length === 0
+          !b.fecha &&
+          Object.values(b.valores).every((v) => !v) &&
+          b.otros.every((o) => o.de && !o.valor)
         }
         acciones={
           <>
@@ -646,6 +782,7 @@ export function CapturarLabs({
             }}
             renglones={renglones}
             ampliados={ampliados}
+            masRenglones
             unidades={{ pcr: unidadDe("pcr", cfg) }}
             juzgar={(k, v) => {
               // La glucosa en tres bandas (0711): rojo o amarillo, con sus límites.
@@ -672,14 +809,37 @@ export function CapturarLabs({
             ingresoEn={p.ingreso_en}
             alTerminar={guardar}
             error={error}
+            preguntas={piezas.map((x) =>
+              x.clase === "duda" ? (
+                <PreguntaDeEstudio
+                  key={x.pieza}
+                  pieza={x.pieza}
+                  claves={x.claves}
+                  elegida={respuestas[x.pieza] ?? null}
+                  alElegir={(r) => contestar(x.pieza, r)}
+                />
+              ) : null,
+            )}
             pie={
-              <FotoHoja
-                hoja={hoja}
-                hayValores={bateriaTieneValores(b)}
-                alTomar={() => abrirCamara(setTomada)}
-                alGaleria={() => abrirGaleria((f) => setTomada(f[0]))}
-                alQuitar={() => setHoja(null)}
-              />
+              <>
+                <FotoHoja
+                  hoja={hoja}
+                  hayValores={bateriaTieneValores(b)}
+                  alTomar={() => abrirCamara(setTomada)}
+                  alGaleria={() => abrirGaleria((f) => setTomada(f[0]))}
+                  alQuitar={() => setHoja(null)}
+                />
+                {alSoloFoto && pedido && cierraConFoto(pedido) && !hoja ? (
+                  <button
+                    type="button"
+                    data-solo-foto=""
+                    onClick={alSoloFoto}
+                    className="boton-resorte min-h-11 self-start rounded-full px-2 text-subencabezado font-medium text-acento"
+                  >
+                    Solo tengo la foto
+                  </button>
+                ) : null}
+              </>
             }
           />
         )}

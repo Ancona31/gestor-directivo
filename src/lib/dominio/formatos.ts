@@ -578,8 +578,15 @@ export interface DatosFormato {
     fecha: string | null;
     duracionMin: number | null;
   } | null;
+  /**
+   * A nombre de quién sale la hoja (app.firma_de_formato, 1503): el tratante, su suplente o el jefe.
+   * En una hoja emitida o reimpresa es la que guardó la base. Null: nadie; el renglón sale en blanco.
+   */
+  firma: PersonaFormato | null;
   tratante: PersonaFormato | null;
+  /** El directivo que autoriza la referencia. En una hoja emitida o reimpresa es el que guardó la base (1512). */
   jefe: PersonaFormato | null;
+  /** Quien imprime: solo va en el pie. */
   quien: PersonaFormato | null;
 }
 
@@ -591,7 +598,7 @@ const numero = (x: unknown): number | null =>
       ? Number(x)
       : null;
 
-function persona(x: unknown): PersonaFormato | null {
+export function personaDeFormato(x: unknown): PersonaFormato | null {
   const o = objeto(x);
   const nombre = texto(o.nombre);
   if (!nombre) return null;
@@ -601,6 +608,18 @@ function persona(x: unknown): PersonaFormato | null {
     tipo: uno(o.tipo, ["jefe", "medico_base", "residente"] as const) ?? null,
     grado: texto(o.grado),
     suplente: o.suplente === true,
+  };
+}
+
+/** El papel dice a quien quedó registrado con la hoja, aunque el día haya cambiado en medio (1503, 1512). */
+export function conFirmasGuardadas(
+  datos: DatosFormato,
+  hoja: { firma: unknown; autoriza: unknown } | null,
+): DatosFormato {
+  return {
+    ...datos,
+    firma: personaDeFormato(hoja?.firma) ?? datos.firma,
+    jefe: personaDeFormato(hoja?.autoriza) ?? datos.jefe,
   };
 }
 
@@ -665,9 +684,10 @@ export function normalizarDatosFormato(crudo: unknown): DatosFormato {
           duracionMin: numero(c.duracion_min),
         }
       : null,
-    tratante: persona(d.tratante),
-    jefe: persona(d.jefe),
-    quien: persona(d.quien),
+    firma: personaDeFormato(d.firma),
+    tratante: personaDeFormato(d.tratante),
+    jefe: personaDeFormato(d.jefe),
+    quien: personaDeFormato(d.quien),
   };
 }
 
@@ -1025,7 +1045,8 @@ export function contenidoInicial<F extends Formato>(
       // tiene renglón y el estudio escrito, en «Otros».
       const marcados =
         tipo === "lab_especial" ? estudiosDePendiente({ tipo, datos: pendiente?.datos }) : null;
-      if (marcados) {
+      // Lo que salió del texto se pide con sus palabras («Química sanguínea»), como siempre.
+      if (marcados && !marcados.delTexto) {
         const sueltos: string[] = [];
         for (const k of marcados.estudios) {
           const b = ESTUDIO_EN_CATALOGO[k];

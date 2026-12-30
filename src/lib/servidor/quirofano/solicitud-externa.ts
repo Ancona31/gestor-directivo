@@ -35,7 +35,8 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  *  - buscarOperacionExterna(texto)                 buscador CIE-9 (lo usa el ingreso de Piso).
  *  - guardarVigenciasExterna(valores, version)      jefe y suplente.
  *  - retirarSolicitudExterna(cirugia, motivo, version)  quien la mandó (sin fecha) o la jefatura.
- *  - renovarEstudioExterna(cirugia, punto, fecha)    la fecha del estudio nuevo, solo quien la mandó.
+ *  - marcarSolicitudPrioritaria(cirugia, sí o no)  la jefatura.
+ *  - renovarEstudiosExterna(cirugia, envio)          las fechas de los estudios nuevos (1416).
  * El archivo nunca pasa por aquí: el navegador lo sube directo a Storage.
  *
  * Aquí solo se comprueba la sesión y se refresca: validación, llamada a la base y mensajes viven en
@@ -131,11 +132,12 @@ export async function buscarOperacionExterna(texto: string): Promise<OpcionCie[]
 export async function guardarVigenciasExterna(
   v: ValoresVigencias,
   version: number | null,
-): Promise<Hecho> {
+  sinPisar?: Parameters<typeof casos.guardarVigencias>[3],
+): Promise<casos.GuardadoDeVigencias> {
   const s = await capturaConNombre();
   if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
-  const r = await casos.guardarVigencias(s.cliente, v, version);
+  const r = await casos.guardarVigencias(s.cliente, v, version, sinPisar);
   if (r.ok) refresh();
   return r;
 }
@@ -158,16 +160,29 @@ export async function retirarSolicitudExterna(
   return r;
 }
 
-/** La fecha del estudio nuevo de una solicitud propia (1264); la base decide quién y qué fecha. */
-export async function renovarEstudioExterna(
+/** La jefatura la marca como prioritaria, o se lo quita. */
+export async function marcarSolicitudPrioritaria(
   cirugiaId: string,
-  punto: PuntoProtocolo,
-  fecha: string,
+  prioritaria: boolean,
 ): Promise<Hecho> {
   const s = await capturaConNombre();
   if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
-  const r = await casos.renovarEstudio(s.cliente, cirugiaId, punto, fecha);
+  const r = await casos.marcarPrioritaria(s.cliente, cirugiaId, prioritaria);
   if (r.ok) refresh();
+  return r;
+}
+
+/** Las fechas de los estudios nuevos (1416); la base decide quién y qué fechas. */
+export async function renovarEstudiosExterna(
+  cirugiaId: string,
+  envio: casos.EnvioEstudios,
+): Promise<casos.ResultadoEstudios> {
+  const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+  const r = await casos.renovarEstudios(s.cliente, cirugiaId, envio);
+  // Si otra persona se adelantó, lo de arriba también tiene que enseñar lo suyo.
+  if (r.ok || ("choque" in r && r.choque)) refresh();
   return r;
 }

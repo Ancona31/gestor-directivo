@@ -13,17 +13,31 @@ import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin-
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import {
   LUGARES_ESPERA,
+  motivoCorregido,
   MOTIVOS_SIN_PROTOCOLO,
   RENGLONES_PROTOCOLO,
   type RenglonTipo,
+  camaVistaValida,
+  esperaVistaValida,
+  estadoVistoValido,
+  graveVistoValido,
+  cirugiaYMaterialVistosValidos,
+  vistoDelEmbudoValido,
 } from "@/lib/dominio/censo";
 import type {
   EsperaCama,
+  LoVistoDeCama,
+  LoVistoDeEspera,
+  LoVistoDeEstado,
+  LoVistoDeGrave,
+  LoVistoDeCirugiaYMaterial,
+  EstadoVisto,
   LugarEspera,
   MotivoSalidaUnidad,
   DecisionPendiente,
   EstadoEstancia,
   MedioEgreso,
+  MotivoCorregido,
   SalidaOperado,
   TipoEgreso,
   ValorActualizacion,
@@ -36,7 +50,10 @@ import {
   type OperacionSalida,
   type PlanEgreso,
 } from "@/lib/dominio/censo/salidas";
+import type { CirugiaDeRegreso, CirugiaQuitada } from "@/lib/dominio/censo/egreso-con-cirugia";
 import type { Resultado } from "@/lib/datos/errores";
+import type { Choque } from "@/lib/dominio/guardado";
+import { cirugiaDelPlanValida } from "./egreso-con-cirugia";
 import { codigoFalla, ErrorCenso, type CodigoFalla } from "./errores";
 import { fijarEsperaCama } from "./espera";
 import {
@@ -50,18 +67,19 @@ import {
 import {
   cambiarCama,
   cambiarEstado,
+  deshacerEnCenso,
+  usarCamaApartada,
   deshacerCambioServicio,
   detenerProgramar,
   quitarDetencion,
-  programarSinProtocolo,
+  programarDirecto,
+  deshacerProgramarDirecto,
   deshacerSinProtocolo,
   programarConLabsAlterados,
   deshacerLabsAlterados,
   pasarAOtroServicio,
   regresarAOrtopedia,
   responderRequiereCirugia,
-  contestarMaterial,
-  leerMaterialContestado,
   iniciarProtocolo,
   deshacerInicioProtocolo,
   crearPendiente,
@@ -83,10 +101,14 @@ import {
   deshacerSinOperarse,
 } from "./operaciones";
 import { sesionDeCaptura, type SesionDeCaptura } from "./sesion";
+import { ESPERA_TRASLADO } from "@/lib/dominio/censo/salidas";
 
 export type { CodigoFalla };
-/** El resultado común (src/lib/datos/errores.ts) con el código grueso del piso. */
-export type RespuestaSalida<T = undefined> = Resultado<T, CodigoFalla>;
+/**
+ * El resultado común (src/lib/datos/errores.ts) con el código grueso del piso. `choque`: otra persona cambió antes lo
+ * mismo, o ya egresó: qué hay, quién y cuándo (1419).
+ */
+export type RespuestaSalida<T = undefined> = Resultado<T, CodigoFalla, { choque?: Choque }>;
 
 /**
  * Lo que devuelve un caso de uso: la respuesta tal cual va al navegador y si hay que pedir datos
@@ -133,7 +155,15 @@ export async function ejecutarSalida<T>(
       const codigo = codigoFalla(e);
       if (codigo === "sesion") return sinRefresco("sesion", SIN_SESION);
       if (codigo === "regla") {
-        return { respuesta: { ok: false, codigo: "regla", error: e.message }, refrescar: true };
+        return {
+          respuesta: {
+            ok: false,
+            codigo: "regla",
+            error: e.message,
+            ...(e.choque ? { choque: e.choque } : {}),
+          },
+          refrescar: true,
+        };
       }
       return sinRefresco(codigo, e.message);
     }
@@ -199,6 +229,9 @@ async function aplicarOperacion(
   estanciaId: string,
   op: OperacionSalida,
   cirugiaId?: string,
+  /** La del guardado: cada pendiente lleva la suya, para no repetirlo si se reintenta (1419). */
+  clave?: string,
+  visto?: unknown,
 ) {
   switch (op.tipo) {
     case "salida":
@@ -208,10 +241,10 @@ async function aplicarOperacion(
       });
     case "pendiente":
       if (op.pendiente !== "hb_posquirurgica") throw new Error("pendiente no previsto");
-      return crearPendiente(c, estanciaId, op.pendiente);
+      return crearPendiente(c, estanciaId, op.pendiente, { clave });
     case "pendiente_libre": {
       const t = texto(op.texto, 200);
-      if (t) await crearPendienteLibre(c, estanciaId, t);
+      if (t) await crearPendienteLibre(c, estanciaId, t, clave);
       return;
     }
     case "grave": {
@@ -229,6 +262,7 @@ async function aplicarOperacion(
         motivo: m,
         conserva: op.conserva !== false,
         cama: texto(op.cama, 20)?.toUpperCase(),
+        visto: vistoDelEmbudoValido(visto),
       });
     }
     case "tercer_nivel": {
@@ -246,12 +280,20 @@ async function aplicarOperacion(
 
 const SALIDAS: readonly SalidaOperado[] = ["alta", "prealta", "en_evolucion"];
 
+const NO_SE_RECONOCE = "Vuelve a abrir la hoja: no se reconoce lo que se veía.";
+
+/** Una clave por paso, siempre la misma para el mismo guardado. */
+const clavePaso = (clave: string, paso: number) =>
+  clave.slice(0, -2) + (paso & 0xff).toString(16).padStart(2, "0");
+
 /** Salida del operado: primero la salida (con su motivo) y luego lo que trae consigo. */
 export async function guardarSalidaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
   cirugiaId: string | null,
   ops: OperacionSalida[],
+  /** `visto`: si estaba grave y por qué, al abrir. `loVisto`: lo demás que enseña el embudo, como está ahora su estado (1473). */
+  d: { visto: LoVistoDeGrave; loVisto?: unknown; clave: string },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia; prealtaHasta: string | null }>> {
   const primera = ops[0];
@@ -259,13 +301,22 @@ export async function guardarSalidaCaso(
     return falla("Falta la salida.");
   if (primera.salida === "en_evolucion" && !texto(primera.motivo))
     return falla("En evolución exige el motivo.");
+  const visto = graveVistoValido(d.visto);
+  if (!visto || !UUID.test(d.clave)) return falla(NO_SE_RECONOCE);
+  const grave = ops.find((o) => o.tipo === "grave");
+  const porque = grave ? texto(grave.motivo) : undefined;
+  if (grave && !porque) return falla("Escribe por qué está grave.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
     const r = await marcarSalidaOperado(c, estanciaId, primera.salida, {
       motivo: texto(primera.motivo),
       cirugiaId: cirugiaId && UUID.test(cirugiaId) ? cirugiaId : undefined,
+      grave: porque,
+      visto: { ...vistoDelEmbudoValido(d.loVisto), ...(porque ? visto : {}) },
+      clave: clavePaso(d.clave, 0),
     });
-    for (const op of ops.slice(1))
-      await aplicarOperacion(c, estanciaId, op, cirugiaId ?? undefined);
+    for (const [i, op] of ops.entries())
+      if (i > 0 && op !== grave)
+        await aplicarOperacion(c, estanciaId, op, cirugiaId ?? undefined, clavePaso(d.clave, i));
     return { estado: r.estado, prealtaHasta: r.prealtaHasta };
   });
 }
@@ -290,6 +341,8 @@ export async function egresarCaso(
   /** Una por envío, la misma al reintentar (1376). */
   clave: string,
   opciones?: OpcionesSalida,
+  /** Lo que enseñaba el embudo: si otra persona lo cambió, no se guarda (1459). */
+  visto?: unknown,
 ): Promise<
   ResultadoSalida<{
     egresado: boolean;
@@ -297,6 +350,7 @@ export async function egresarCaso(
     egresoEn: string | null;
     egreso: string | null;
     registradoDespues: boolean;
+    quitadas: CirugiaQuitada[] | null;
   }>
 > {
   if (!TIPOS.includes(plan.tipo)) return falla("Falta el tipo de egreso.");
@@ -326,7 +380,9 @@ export async function egresarCaso(
       // Con el protocolo abierto (0421) se cierra con su motivo en este mismo guardado: todo o nada.
       sinCirugia:
         plan.sinCirugia && esMotivoSinCirugia(plan.sinCirugia) ? plan.sinCirugia : undefined,
+      cirugia: cirugiaDelPlanValida(plan.cirugia),
       clave: UUID.test(clave) ? clave : undefined,
+      visto: vistoDelEmbudoValido(visto),
     });
     return {
       egresado: r.egresado,
@@ -334,6 +390,7 @@ export async function egresarCaso(
       egresoEn: r.egresoEn,
       egreso: r.egreso,
       registradoDespues: r.registradoDespues,
+      quitadas: r.quitadas,
     };
   });
   // Ya estaba egresado: volver a leer quitaría de la hoja quién lo egresó, cuándo y qué quedó. El censo se pone al día solo
@@ -353,55 +410,67 @@ export interface EgresoQueSeDeshace {
   motivo?: string;
 }
 
-/** «Deshacer» un egreso (1376). Contesta la cama con la que volvió: null si la suya ya la ocupa otro o no tenía. */
+/**
+ * «Deshacer» un egreso (1376). Contesta la cama con la que volvió (null si la suya ya la ocupa otro o no tenía) y qué pasó con la
+ * cirugía que había quitado (1475).
+ */
 export async function deshacerEgresoCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
   d: EgresoQueSeDeshace,
   opciones?: OpcionesSalida,
-): Promise<ResultadoSalida<{ cama: string | null }>> {
+): Promise<ResultadoSalida<{ cama: string | null; cirugias: CirugiaDeRegreso[] }>> {
   const egreso = d?.egreso;
   if (typeof egreso !== "string" || Number.isNaN(Date.parse(egreso)))
     return falla("Falta qué egreso se deshace.");
-  return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    const e = await deshacerEgreso(c, estanciaId, {
+  return conCaptura(cliente, opciones, estanciaId, (c) =>
+    deshacerEgreso(c, estanciaId, {
       egreso,
       motivo: d.desde === "aviso" ? "Deshecho desde el aviso del egreso" : texto(d.motivo, 120),
       // El aviso es de quien egresó: el de otra persona no se deshace desde ahí.
       deOtraPersona: d.desde === "egresos_de_hoy" && d.deOtraPersona === true,
-    });
-    return { cama: e.cama };
-  });
+    }),
+  );
 }
 
 export async function altaDemoradaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  causa: string,
-  sinCirugia: MotivoSinCirugia | null = null,
+  d: { causa: string; sinCirugia: MotivoSinCirugia | null; visto: LoVistoDeEstado },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida> {
-  const t = texto(causa);
+  const t = texto(d.causa);
   if (!t) return falla("Falta la causa.");
+  const visto = estadoVistoValido(d.visto);
+  if (!visto) return falla(NO_SE_RECONOCE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    await conSinCirugia(c, estanciaId, sinCirugia, () => marcarAltaDemorada(c, estanciaId, t));
+    await marcarAltaDemorada(c, estanciaId, t, {
+      visto,
+      sinCirugia: d.sinCirugia && esMotivoSinCirugia(d.sinCirugia) ? d.sinCirugia : undefined,
+    });
     return undefined;
   });
 }
 
 /**
  * Deshacer un cambio de estado de un toque (alta demorada, traslado): vuelve al anterior. La base
- * solo deja regresar a «listo para alta» o «prealta» en los 10 minutos siguientes (0422).
+ * solo deja regresar a «listo para alta» o «prealta» en los 10 minutos siguientes (0422), y solo si sigue como lo dejó
+ * quien deshace (`dejo`, 1419).
  */
 export async function volverAEstadoCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  estado: EstadoEstancia,
-  motivo: string | null,
+  d: { a: EstadoVisto; dejo: EstadoVisto },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida> {
+  const a = estadoVistoValido({ estado: d.a });
+  const dejo = estadoVistoValido({ estado: d.dejo });
+  if (!a || !dejo) return falla("Nada que deshacer.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    await cambiarEstado(c, estanciaId, estado, { motivo: texto(motivo) });
+    await cambiarEstado(c, estanciaId, a.estado.estado, {
+      motivo: texto(a.estado.motivo),
+      visto: { ...dejo, deshace: true },
+    });
     return undefined;
   });
 }
@@ -421,7 +490,9 @@ export async function actualizarHoyCaso(
   nota: string,
   clave: string,
   sinCirugia: MotivoSinCirugia | null = null,
+  motivo: MotivoCorregido | null = null,
   opciones?: OpcionesSalida,
+  visto?: unknown,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia; actualizacionId: string }>> {
   if (!VALORES.includes(valor)) return falla("Elige cómo sigue.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
@@ -430,6 +501,8 @@ export async function actualizarHoyCaso(
         nota: texto(nota, 500),
         clave: UUID.test(clave) ? clave : undefined,
         origen: "embudo",
+        motivo: motivoCorregido(motivo),
+        visto: vistoDelEmbudoValido(visto),
       }),
     );
     return { estado: r.estado, actualizacionId: r.actualizacion.id };
@@ -486,22 +559,57 @@ export async function marcarGraveSalidaCaso(
   });
 }
 
-/** `deOtroServicio`: si la pantalla lo veía en una cama de otro servicio (1376). */
+const LO_VISTO_NO_SIRVE = "Vuelve a abrir la hoja: no se reconoce la cama que se veía.";
+
+/** Cambio de cama. `visto`: la cama al abrir (1419). `cambio` falso: ya estaba así, no hay qué deshacer. */
 export async function cambiarCamaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  cama: string | null,
-  deOtroServicio: boolean,
+  d: { cama: string | null; visto: LoVistoDeCama; clave: string },
   opciones?: OpcionesSalida,
-): Promise<ResultadoSalida<{ cama: string | null }>> {
-  const t = cama === null ? null : texto(cama, 20)?.toUpperCase();
-  if (cama !== null && !t) return falla("Escribe la cama.");
+): Promise<ResultadoSalida<{ cama: string | null; cambio: boolean }>> {
+  const t = d.cama === null ? null : texto(d.cama, 20)?.toUpperCase();
+  if (d.cama !== null && !t) return falla("Escribe la cama.");
+  const visto = camaVistaValida(d.visto);
+  if (!visto || !UUID.test(d.clave)) return falla(LO_VISTO_NO_SIRVE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
     const r = await cambiarCama(c, estanciaId, t ?? null, {
-      deOtroServicio: deOtroServicio === true,
+      deOtroServicio: visto.cama.ajena,
+      visto,
+      clave: d.clave,
     });
-    return { cama: r.cama };
+    return { cama: r.cama, cambio: r.cambio };
   });
+}
+
+/** «Liberar y usar» (1419): la cama apartada de quien está fuera pasa a este paciente; cambian los dos o ninguno. */
+export async function usarCamaApartadaCaso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  d: { de: string; cama: string; visto: LoVistoDeCama; clave: string },
+  opciones?: OpcionesSalida,
+): Promise<ResultadoSalida<{ cama: string | null }>> {
+  const cama = texto(d.cama, 20);
+  if (!cama || !UUID.test(d.de)) return falla("Falta qué cama se libera.");
+  const visto = camaVistaValida(d.visto);
+  if (!visto || !UUID.test(d.clave)) return falla(LO_VISTO_NO_SIRVE);
+  return conCaptura(cliente, opciones, estanciaId, (c) =>
+    usarCamaApartada(c, estanciaId, { de: d.de, cama, visto, clave: d.clave }),
+  );
+}
+
+/** Deshace el cambio de cama o «Liberar y usar» que se guardó con la clave `deshace` (1419). */
+export async function deshacerCamaCaso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  deshace: string,
+  clave: string,
+  opciones?: OpcionesSalida,
+): Promise<ResultadoSalida<{ cama: string | null }>> {
+  if (!UUID.test(deshace) || !UUID.test(clave)) return falla("Nada que deshacer.");
+  return conCaptura(cliente, opciones, estanciaId, (c) =>
+    deshacerEnCenso(c, estanciaId, deshace, clave),
+  );
 }
 
 /** Traslado a otra unidad; si no estaba en evolución, queda "en evolución" con ese motivo. */
@@ -509,16 +617,27 @@ export async function tercerNivelCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
   ops: OperacionSalida[],
-  pasarAEvolucion: boolean,
+  /** El estado que se veía, para pasarlo a «en evolución»; null: no se toca. */
+  pasarAEvolucion: LoVistoDeEstado | null,
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida> {
   if (!ops.some((o) => o.tipo === "tercer_nivel")) return falla("Falta la fecha del traslado.");
+  const visto = pasarAEvolucion ? estadoVistoValido(pasarAEvolucion) : null;
+  if (pasarAEvolucion && !visto) return falla(NO_SE_RECONOCE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    for (const op of ops) await aplicarOperacion(c, estanciaId, op);
-    if (pasarAEvolucion)
-      await cambiarEstado(c, estanciaId, "en_evolucion", {
-        motivo: "Espera de traslado a otra unidad",
-      });
+    // El estado va primero: si otra persona lo cambió, se pregunta antes de guardar nada (1419).
+    const dejo = { estado: "en_evolucion", motivo: ESPERA_TRASLADO } as const;
+    if (visto) await cambiarEstado(c, estanciaId, dejo.estado, { motivo: dejo.motivo, visto });
+    try {
+      for (const op of ops) await aplicarOperacion(c, estanciaId, op);
+    } catch (e) {
+      if (visto)
+        await cambiarEstado(c, estanciaId, visto.estado.estado, {
+          motivo: visto.estado.motivo ?? undefined,
+          visto: { estado: dejo, deshace: true },
+        }).catch(() => undefined);
+      throw e;
+    }
     return undefined;
   });
 }
@@ -529,10 +648,11 @@ export async function otroServicioCaso(
   estanciaId: string,
   op: OperacionSalida,
   opciones?: OpcionesSalida,
+  visto?: unknown,
 ): Promise<ResultadoSalida<{ cambioId: string; camaLiberada: string | null }>> {
   if (op.tipo !== "otro_servicio") return falla("Falta el servicio.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    const r = await aplicarOperacion(c, estanciaId, op);
+    const r = await aplicarOperacion(c, estanciaId, op, undefined, undefined, visto);
     const cambio = r as { cambioId: string; camaLiberada: string | null };
     return { cambioId: cambio.cambioId, camaLiberada: cambio.camaLiberada };
   });
@@ -574,28 +694,31 @@ export async function deshacerCambioServicioCaso(
 /**
  * "¿Va a requerir cirugía?" (pregunta pendiente del ingreso por otro servicio). Con «Sí» queda para
  * cirugía: «¿Requiere material de osteosíntesis?» (0968), salvo que la estancia ya lo tenga
- * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar).
+ * contestado (entonces `requiereMaterial` no viene y no se vuelve a guardar; la base comprueba que sí lo esté). Todo en un
+ * guardado, con lo que se veía al abrir (1474).
  */
 export async function responderCirugiaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  requiere: boolean,
-  requiereMaterial?: boolean,
+  d: {
+    requiere: boolean;
+    requiereMaterial?: boolean;
+    visto: LoVistoDeCirugiaYMaterial;
+    clave: string;
+  },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia }>> {
+  const visto = cirugiaYMaterialVistosValidos(d?.visto);
+  if (!visto || typeof d.requiere !== "boolean") return falla(NO_SE_RECONOCE);
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    const material = requiere === true && typeof requiereMaterial === "boolean";
-    if (requiere === true && !material) await exigirMaterialContestado(c, estanciaId);
-    const r = await responderRequiereCirugia(c, estanciaId, requiere === true);
-    if (material) await contestarMaterial(c, estanciaId, requiereMaterial);
+    const r = await responderRequiereCirugia(c, estanciaId, d.requiere, {
+      material:
+        d.requiere && typeof d.requiereMaterial === "boolean" ? d.requiereMaterial : undefined,
+      visto,
+      clave: UUID.test(d.clave) ? d.clave : undefined,
+    });
     return { estado: r.estado };
   });
-}
-
-/** Sin respuesta de material en la petición, la estancia ya debe tenerla (0968). */
-async function exigirMaterialContestado(c: ClienteSupabase, estanciaId: string) {
-  if ((await leerMaterialContestado(c, estanciaId)) === null)
-    throw new ErrorCenso("dato_invalido", "Contesta si requiere material de osteosíntesis.");
 }
 
 /**
@@ -606,7 +729,12 @@ export async function iniciarProtocoloCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
   /** `requiereMaterial` null: ya estaba contestado en la estancia y no se volvió a preguntar. */
-  d: { tipos: string[]; requiereMaterial: boolean | null; clave?: string },
+  d: {
+    tipos: string[];
+    requiereMaterial: boolean | null;
+    visto: LoVistoDeCirugiaYMaterial;
+    clave: string;
+  },
   opciones?: OpcionesSalida,
 ): Promise<
   ResultadoSalida<{
@@ -625,16 +753,18 @@ export async function iniciarProtocoloCaso(
     return falla("Contesta si requiere material de osteosíntesis.");
   if (d.requiereMaterial === false && tipos.includes("material_osteosintesis"))
     return falla("Dijiste que no requiere material.");
-  const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
-  const requiereMaterial = d.requiereMaterial;
-  return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    if (requiereMaterial === null) await exigirMaterialContestado(c, estanciaId);
-    const r = await iniciarProtocolo(c, estanciaId, { tipos, clave });
-    // Sí/No de material (0968): «No» queda distinto de «sin contestar»; con «Sí» el pendiente ya
-    // nació con el protocolo (o ya estaba) y no se duplica. Ya contestado: no se toca.
-    if (requiereMaterial !== null) await contestarMaterial(c, estanciaId, requiereMaterial);
-    return r;
-  });
+  const visto = cirugiaYMaterialVistosValidos(d.visto);
+  if (!visto) return falla(NO_SE_RECONOCE);
+  // Sí/No de material (0968) en el mismo guardado (1474): «No» queda distinto de «sin contestar»; con «Sí» su pendiente no se
+  // duplica. Ya contestado: no se toca.
+  return conCaptura(cliente, opciones, estanciaId, (c) =>
+    iniciarProtocolo(c, estanciaId, {
+      tipos,
+      requiereMaterial: d.requiereMaterial ?? undefined,
+      visto,
+      clave: UUID.test(d.clave) ? d.clave : undefined,
+    }),
+  );
 }
 
 /** «Deshacer» de lo anterior (10 min, quien lo inició o el jefe). */
@@ -680,23 +810,29 @@ export async function detenerProgramarCaso(
 }
 
 /**
- * Camino 2 (0641): programar sin protocolo completo. Jefe y médicos de base (la base lo comprueba
- * desde la sesión); motivo obligatorio («Otro» con texto). Idempotente por clave.
+ * «Programar sin protocolo quirúrgico» (1509): sin motivo; queda quién, cuándo y qué faltaba. Jefe y
+ * médicos de base (la base lo comprueba desde la sesión). No cambia el estado. Idempotente por clave.
  */
-export async function programarSinProtocoloCaso(
+export async function programarDirectoCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  d: { motivo: string; nota?: string; clave?: string },
+  clave: string | undefined,
   opciones?: OpcionesSalida,
-): Promise<ResultadoSalida<{ excepcionId: string; estado: EstadoEstancia }>> {
-  const motivo = MOTIVOS_SIN_PROTOCOLO.find((m) => m === d.motivo);
-  if (!motivo) return falla("Elige el motivo.");
-  const nota = texto(d.nota, 300);
-  if (motivo === "otro" && !nota) return falla("Escribe el motivo.");
-  const clave = d.clave && UUID.test(d.clave) ? d.clave : undefined;
+): Promise<ResultadoSalida<{ id: string }>> {
   return conCaptura(cliente, opciones, estanciaId, (c) =>
-    programarSinProtocolo(c, estanciaId, { motivo, nota: nota || undefined, clave }),
+    programarDirecto(c, estanciaId, clave && UUID.test(clave) ? clave : undefined),
   );
+}
+
+/** Lo deshace quien lo puso o el jefe, mientras no esté programado (1509). */
+export async function deshacerProgramarDirectoCaso(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  directaId: string,
+  opciones?: OpcionesSalida,
+): Promise<ResultadoSalida<{ id: string }>> {
+  if (!UUID.test(directaId)) return falla("No válido.");
+  return conCaptura(cliente, opciones, estanciaId, (c) => deshacerProgramarDirecto(c, directaId));
 }
 
 /** Deshace «Sin protocolo completo» (quien la puso o el jefe): vuelve el camino normal. */
@@ -845,8 +981,8 @@ export async function saleDeUnidadCaso(
     motivoTexto?: string;
     salioEn: string | null;
     guardaCama: boolean | null;
-    /** La que se veía: solo se libera esa (1376). */
-    cama: string | null;
+    /** La cama al abrir: solo se libera esa (1376) y, si otra persona la cambió, se pregunta (1419). */
+    visto: LoVistoDeCama;
   },
   clave: string,
   opciones?: OpcionesSalida,
@@ -857,6 +993,8 @@ export async function saleDeUnidadCaso(
   const motivoTexto = d.motivo === "otro" ? texto(d.motivoTexto, 120) : undefined;
   if (d.motivo === "otro" && !motivoTexto) return falla("Escribe a qué va.");
   if (d.salioEn !== null && !instanteValido(d.salioEn)) return falla("Revisa la hora de salida.");
+  const visto = camaVistaValida(d.visto);
+  if (!visto) return falla(LO_VISTO_NO_SIRVE);
   return conCaptura(cliente, opciones, estanciaId, (c) =>
     salirDeUnidad(c, estanciaId, {
       destino,
@@ -865,7 +1003,8 @@ export async function saleDeUnidadCaso(
       salioEn: instanteValido(d.salioEn),
       clave: UUID.test(clave) ? clave : undefined,
       guardaCama: typeof d.guardaCama === "boolean" ? d.guardaCama : undefined,
-      cama: texto(d.cama ?? undefined, 20),
+      cama: texto(visto.cama.cama ?? undefined, 20),
+      visto,
     }),
   );
 }
@@ -879,18 +1018,21 @@ export async function regresoAUnidadCaso(
   estanciaId: string,
   regresoEn: string | null,
   clave: string,
-  destino: { cama: string } | { enEspera: true } | null = null,
+  destino: { cama: string; visto: LoVistoDeCama } | { enEspera: true } | null = null,
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<ResultadoSalidaUnidad>> {
   if (regresoEn !== null && !instanteValido(regresoEn)) return falla("Revisa la hora de regreso.");
   const cama = destino && "cama" in destino ? texto(destino.cama, 20)?.toUpperCase() : undefined;
   if (destino && "cama" in destino && !cama) return falla("Elige la cama.");
+  const visto = destino && "cama" in destino ? camaVistaValida(destino.visto) : undefined;
+  if (visto === null) return falla(LO_VISTO_NO_SIRVE);
   return conCaptura(cliente, opciones, estanciaId, (c) =>
     regresarAUnidad(c, estanciaId, {
       regresoEn: instanteValido(regresoEn),
       clave: UUID.test(clave) ? clave : undefined,
       cama,
       enEspera: !!destino && "enEspera" in destino,
+      visto,
     }),
   );
 }
@@ -904,12 +1046,16 @@ export async function liberarCamaFueraCaso(
   estanciaId: string,
   cama: string,
   clave: string,
+  /** La cama al abrir (1419); el ingreso, que la libera para otro paciente, solo la nombra. */
+  loVisto: LoVistoDeCama | null,
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<ResultadoSalidaUnidad>> {
   const esa = texto(cama, 20);
   if (!esa) return falla("Falta qué cama se libera.");
+  const visto = loVisto ? camaVistaValida(loVisto) : undefined;
+  if (visto === null) return falla(LO_VISTO_NO_SIRVE);
   return conCaptura(cliente, opciones, estanciaId, (c) =>
-    liberarCamaFuera(c, estanciaId, esa, UUID.test(clave) ? clave : undefined),
+    liberarCamaFuera(c, estanciaId, esa, UUID.test(clave) ? clave : undefined, visto),
   );
 }
 
@@ -951,20 +1097,30 @@ export async function deshacerFueraCaso(
 export async function esperaCamaCaso(
   cliente: ClienteSupabase,
   estanciaId: string,
-  lugar: LugarEspera,
-  detalle: string,
-  desde: string | null,
+  d: {
+    lugar: LugarEspera;
+    detalle: string;
+    desde: string | null;
+    /** Como se veía al abrir: lo que no se tocó se queda como está ahora (1419). */
+    visto: LoVistoDeEspera;
+    clave: string;
+  },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<EsperaCama>> {
-  if (!LUGARES_ESPERA.includes(lugar)) return falla("Elige dónde espera.");
-  const d = texto(detalle, 40);
-  if (lugar === "otro" && !d) return falla("Escribe dónde espera.");
-  if (desde !== null && !instanteValido(desde)) return falla("Revisa la hora.");
+  if (!LUGARES_ESPERA.includes(d.lugar)) return falla("Elige dónde espera.");
+  const detalle = texto(d.detalle, 40);
+  if (d.lugar === "otro" && !detalle) return falla("Escribe dónde espera.");
+  if (d.desde !== null && !instanteValido(d.desde)) return falla("Revisa la hora.");
+  const visto = esperaVistaValida(d.visto);
+  if (!visto || !UUID.test(d.clave))
+    return falla("Vuelve a abrirlo: no se reconoce lo que se veía.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
     const r = await fijarEsperaCama(c, estanciaId, {
-      lugar,
-      detalle: d,
-      desde: instanteValido(desde),
+      lugar: d.lugar,
+      detalle,
+      desde: instanteValido(d.desde),
+      visto,
+      clave: d.clave,
     });
     return {
       id: r.id,

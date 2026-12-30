@@ -78,6 +78,59 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
 - **Cirugía sin cierre** [Ángel]: «El cierre debe agregarse como pendiente prioritario a la guardia donde se realizaron estas cirugías, incluidas las de urgencias; debe haber aviso al jefe de que no están cerradas».
 - **Cirugía que no se hace a un internado** [Ángel]: «Debe regresar a la cola, pero no siempre listo para programar; solo debe regresar a listo para programar si los motivos de suspensión no fueron inherentes al paciente… Si la suspensión fue por falta de material, falta de tiempo, falla en la infraestructura del quirófano, etc., entonces sí regresa como listo para programar; tienes que coordinarte con Piso para esto». Pendiente de confirmar: la clasificación causa por causa.
 - **Causas y regreso a la cola** [Aceptada, 11-dic]: suspensión por Material, Recursos del hospital, Fuerza mayor y «Mal programado» → regresa listo; «Por indicación médica», «Protocolo administrativo incompleto» y todo el grupo Paciente (incluidas «No se presentó» y «Sin vigencia de derechos») → regresa detenido. **La cancelación es definitiva y no regresa a ninguna cola**; el internado sigue en el censo sin cirugía pendiente.
+  - **Excepción (26-dic):** lo que quitó un egreso se puede deshacer junto con él, también la cancelada por
+    defunción. Ver «Egresar a un paciente con cirugía programada».
+
+## Egresar a un paciente con cirugía programada (26-dic; maqueta aprobada por Ángel)
+
+- [Ángel] «Está bien que cuente esa como suspendida, pero el espacio del quirófano se tiene que liberar para
+  poder usarlo otra vez.» Del aviso: «el jefe sí, al proveedor, pues solamente un aviso discreto, que tal
+  cirugía se canceló. Y ya.»
+- **Al confirmar el egreso** se quitan todas las cirugías vivas de ese internamiento, también las de urgencia con
+  fecha, las de consulta externa ligadas y las que están en salas de la colegiada, aunque quien egresa no modere.
+  Sala y hora quedan libres en ese momento, también si es hoy o si el día ya se liberó.
+- **Cómo queda:** suspendida, con «Egresó: ya no se quiere operar», «… alta voluntaria», «… ya no necesita
+  cirugía», «… traslado a otra unidad», «… pasa a otro servicio» u «… otra causa» y lo que se escribió. Son motivos
+  aparte: no están en la lista oficial de causas. **Defunción** no cuenta como suspendida: queda cancelada con su
+  causa oficial. No sale en «Suspendidas», no se ofrece reprogramarla y su solicitud de consulta externa se cierra.
+- **Su hora ya pasó y nadie la cerró:** no se quita sola, porque pudo operarse. Se detiene todo el egreso, aunque
+  tenga otras, y primero se cierra. Una realizada no se toca.
+- **La que ya estaba suspendida y sin resolver** también deja de esperar: sale de «Suspendidas», no se ofrece
+  reprogramarla ni cuenta como pendiente. En el historial sigue contada una sola vez, con su causa, fecha y autor de
+  origen, y dice además que dejó de esperar porque el paciente egresó. Vale igual para defunción. Al deshacer regresa
+  a «Suspendidas» tal como estaba; si alguien ya la resolvió o la anuló, no se toca. Como no libera ningún lugar, no
+  avisa al jefe. Su pedido de material vivo también se aparta al egresar y se regresa al deshacer, para que el
+  proveedor no prepare material para quien ya se fue; sin pedido no pasa nada.
+- **Al deshacer el egreso** vuelve a su mismo lugar (sala, día, turno, espacio y hora fija) solo si sigue libre. Nunca
+  encima de otra: si se ocupó, ya no cabe, el turno se cerró, la sala ya no la usa su servicio, su hora pasó o su lugar
+  esperaba autorización, queda por programar y dice por qué. Si otra persona ya la cambió, se queda como está.
+- **Aviso al jefe y a su suplente** en el tablero del servicio: qué cirugía, por qué y qué lugar quedó libre; uno por
+  egreso. Si alguien ocupa el lugar, lo dice; al deshacer se retira, o dice en qué quedó si ya se había leído o si queda
+  por programar.
+- **Enlace público del día:** «Ya no va» en menos de un minuto, sin esperar otra versión y sin decir por qué
+  (`quirofano-colegiada-mesa.md` §11).
+- **Construcción (1424):** `app.egreso_cirugias`, `app.egreso_quitar_cirugias` y `app.egreso_regresar_cirugias`, internas:
+  las llama solo la función de egreso de Piso dentro de su guardado. El pedido lo apartan y lo regresan las piezas de
+  Material. Orden de candados: internamiento, paciente, turno, cirugía.
+  Las que ya estaban suspendidas vienen aparte, en `ya_suspendidas`. Al regresar, `material.resultado` dice `igual` (nada
+  cambió) o `solicitado` (hay que confirmarlo otra vez), en las dos listas; nulo si no había pedido o ya vale otro. Se llaman en todo egreso y al deshacerlo,
+  aunque la lectura no traiga ninguna viva; en un egreso «repetido» o que otra persona ya regresó, no.
+
+### Cuando el ingreso fue un error (27-dic)
+
+- «Retirar por error» y «Anular ingreso» no son un egreso: ese ingreso no debió existir.
+- [Ángel] **La que ya venía de consulta externa** conserva su fecha, su sala y su material. Solo se separa del ingreso y
+  vuelve a ser de un paciente externo; si estaba suspendida, sigue en «Suspendidas».
+- **La pedida dentro de ese ingreso, y la urgencia,** quedan canceladas con «Registro por error»: se libera la sala, se
+  cancela el material y se avisa al jefe. No cuentan como suspendidas. No se detiene porque su hora ya haya pasado. La
+  urgencia sale también de la guardia y de la entrega.
+- **Una realizada no se toca.** Al anular el ingreso, la que no se pidió desde Piso se separa, como antes.
+- **Al regresar al censo** vuelve a su lugar si sigue libre y, si no, queda por programar. La que se separó se liga otra vez
+  si nadie la canceló ni la ligó a otro ingreso; si le cambiaron la fecha, conserva la nueva.
+- Todo egreso de verdad sigue quitando también la de consulta externa.
+- **Construcción (1476):** las mismas funciones de arriba, con el motivo `registro_error` y el ingreso ya invalidado. Al quitar,
+  las separadas vienen en `separadas`; al regresar, en `ligadas` (`ligada` o `sin_cambio`). `app.egreso_cirugias` dice el
+  `origen` de cada una (`piso`, `externa` o `urgencia`).
 
 ## Código y complemento (decisión de Ángel, 18-dic)
 

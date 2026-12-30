@@ -25,8 +25,10 @@ insert into valores values
   ('fn_alta_colegiada_en_bloque', '{"p_personas": [{"nombre": "Persona Nueva", "referencia": "$1", "grupo": "colegiada_medico", "servicio_origen_nombre": "Otro", "huella": "0000000000000000000000000000000000000000000000000000000000000000"}]}'),
   ('fn_alta_proveedores_en_bloque', '{"p_personas": [{"nombre": "Persona Nueva", "referencia": "$1", "empresa_nombre": "Empresa", "huella": "0000000000000000000000000000000000000000000000000000000000000000"}]}'),
   ('fn_anotar_pendiente', '{"p_datos": {"paciente": "Paciente Nuevo", "nss": "9900000003", "agregado": "1M1980OR", "edad": 40, "diagnostico_cie10": "S72.0", "procedimiento_cie9": "79.35", "cirujano": "Alguien", "diagnostico": "Fractura de cadera derecha", "procedimiento": "Osteosíntesis", "duracion_min": 60, "material": false}}'),
+  ('fn_anuncio', '{"p_nuevo": {"sale": false}, "p_visto": {"sale": true}}'),
   ('fn_anular_pendiente', '{"p_motivo": "repetido"}'),
   ('fn_asignar_guardia', '{"p_residente": "$5"}'),
+  ('fn_cambiar_guardia', '{"p_residente": "$5"}'),
   ('fn_autorizar_solicitudes_colegiada', '{"p_ids": "{$2}"}'),
   ('fn_baja_colegiada', '{"p_persona": "$6"}'),
   ('fn_baja_proveedor', '{"p_persona": "$7"}'),
@@ -34,6 +36,7 @@ insert into valores values
   ('fn_cambiar_cama', '{"p_cama": "AJENA", "p_intercambiar": true}'),
   ('fn_cambiar_datos_colegiada', '{"p_persona": "$6", "p_grupo": "colegiada_medico"}'),
   ('fn_cambiar_datos_proveedor', '{"p_persona": "$7"}'),
+  ('fn_cambiar_periodo', '{"p_residente": "$5"}'),
   ('fn_cambiar_rotacion', '{"p_residente": "$5"}'),
   ('fn_capturar_bateria', '{"p_fijos": {"hb": 12}, "p_otros": []}'),
   ('fn_capturar_laboratorios', '{"p_hb": 12}'),
@@ -41,9 +44,11 @@ insert into valores values
   ('fn_cerrar_mi_dispositivo', '{"sesion": "$9"}'),
   ('fn_cerrar_mi_equipo', '{"p_sesion": "$9"}'),
   ('fn_contestar_antecedente', '{"p_pregunta": "alergias"}'),
+  ('fn_contestar_suspendida', '{"p_cirugia": "$3"}'),
   ('fn_dar_codigo_pin', '{"p_persona": "$5"}'),
   ('fn_desbloquear_piso', '{"persona": "$5"}'),
   ('fn_deshacer_salida_unidad', '{"p_que": "salida"}'),
+  ('fn_deshacer_en_censo', '{"p_deshace": "$2"}'),
   ('fn_deshacer_antecedente', '{"p_pregunta": "alergias"}'),
   ('fn_destino_tras_cirugia', '{"p_destino": "casa"}'),
   ('fn_deshacer_respuesta_de_imagen', '{"p_pendiente": "$4"}'),
@@ -57,10 +62,9 @@ insert into valores values
   ('fn_guardar_empresa_proveedora', '{"p_correo": "correo@ejemplo.invalid", "p_nombre": "Empresa Nueva"}'),
   ('fn_guardar_juego_material', '{"p_claves": "{060.046.0315}"}'),
   ('fn_guardar_sala', '{"p_datos": {"orden": 2}}'),
+  ('fn_guardar_servicio_hospital', '{"p_datos": {"opera": true}}'),
   ('fn_guardar_sistema_material', '{"p_renglones": [{"clave": "060.046.0315", "cantidad": 1, "tipo": "pieza", "juego_id": "$1"}], "p_region": "Cadera", "p_para": "Fractura"}'),
   ('fn_ingresar_paciente', '{"p_diagnostico_cie10": "S72.0", "p_diagnostico_texto": "Fractura de cadera", "p_medico_tratante_id": "$4", "p_cirugia_id": null, "p_lado": "derecho", "p_nss": "9900000009", "p_agregado": "1M1980OR"}'),
-  ('fn_intercambiar', '{"p_b": "$2"}'),
-  ('fn_intercambiar_colegiada', '{"p_b": "$2"}'),
   ('fn_suplente_de_guardia', '{"p_residente": "$5"}'),
   ('fn_ligar_proveedor_material', '{"p_persona": "$7"}'),
   ('fn_marcar_aviso_colegiada', '{"p_aviso": "$2"}'),
@@ -68,6 +72,8 @@ insert into valores values
   ('fn_marcar_material', '{"p_estancia": null}'),
   ('fn_marcar_opcion_material', '{"p_estado": "confirmada"}'),
   ('fn_marcar_vale_impreso', '{"p_estancia": null}'),
+  ('fn_pasar_turno', '{"p_visto": "$2"}'),
+  ('fn_paso_del_turno', '{"p_turno": "$2", "p_paso": "entro"}'),
   ('fn_mesa_apartar_lote', '{"p_items": [{"ref_tipo": "cirugia", "ref_id": "$2", "sala_id": "$1", "fecha": "2030-01-07", "turno": "matutino", "espacio": 1}]}'),
   ('fn_mesa_autorizar', '{"p_solicitud": "$2"}'),
   ('fn_mesa_avisos_vistos', '{"p_avisos": "{$4}"}'),
@@ -90,17 +96,20 @@ insert into valores values
   ('fn_preparar_estudio_de_imagen', '{"p_tipo": "rx_control"}'),
   ('fn_prioridad_enterado', '{"p_avisos": [{"prioridad_id": "$1", "ronda": 0, "desde": "now"}]}'),
   ('fn_prioridad_no_se_pudo', '{"p_motivo": "otro", "p_texto": "No estaba en su cama"}'),
-  ('fn_programar', '{"p_cirugia": "$2", "p_estancia": null, "p_cirujano": "$4", "p_duracion_min": "60", "p_inicio": "$pasado 17:00+00", "p_sangre": null}'),
   ('fn_programar_con_labs_alterados', '{"p_motivo": "urgencia"}'),
   ('fn_programar_sin_protocolo', '{"p_motivo": "urgencia"}'),
   ('fn_puede_instalar_cuenta', '{"persona": "$4"}'),
+  ('fn_pasar_a_laboratorios', '{"p_fijos": {"hb": 12, "de": {"hb": "Hb 12"}}, "p_otros": []}'),
+  ('fn_prioritaria_externa', '{"p_cirugia": "$2", "p_prioritaria": true}'),
   ('fn_puede_instalar_suplente', '{"persona": "$4"}'),
   ('fn_quitar_espera_colegiada', '{"persona": "$6"}'),
+  ('fn_reactivar_rotacion', '{"p_residente": "$9", "p_inicio": "$ayer", "p_fin": "$pasado"}'),
   ('fn_reasignar_medico_tratante', '{"p_medico": "$4"}'),
   ('fn_rechazar_solicitudes_colegiada', '{"p_ids": "{$2}"}'),
+  ('fn_registrar_donadores', '{"p_pendiente": "$5"}'),
   ('fn_registrar_envio', '{"p_persona": "$5"}'),
   ('fn_regresar_a_pendientes', '{"p_programacion": "$2"}'),
-  ('fn_renovar_estudio_externa', '{"p_cirugia": "$2", "p_punto": "vpo"}'),
+  ('fn_renovar_estudios_externa', '{"p_cirugia": "$2", "p_fechas": {"vpo": "2026-12-01"}}'),
   ('fn_reservar_adjunto', '{"p_tipo": "estudio", "p_mime": "image/jpeg"}'),
   ('fn_reservar_archivo', '{"p_mime": "image/jpeg", "p_recurso_tipo": "estancia"}'),
   ('fn_reservar_archivo_externa', '{"p_punto": "vpo", "p_mime": "image/jpeg"}'),
@@ -109,16 +118,17 @@ insert into valores values
   ('fn_revisar_compromiso', '{"p_estado": "cumplido"}'),
   ('fn_revocar_enlace_persona', '{"persona": "$5"}'),
   ('fn_se_va_sin_operarse', '{"p_motivo": "alta_voluntaria"}'),
-  ('fn_solicitar_cambio', '{"p_tipo": "cancelar"}'),
-  ('fn_solicitar_externa', '{"p_paciente": {"nss": "9900000044", "agregado": "1M1980OR", "nombre": "Paciente Ajeno", "edad": "40"}, "p_cirugia": {"diagnostico_cie10": "S72.0", "diagnostico_texto": "Fractura de cadera derecha", "lado": "derecho", "procedimiento_cie9": "79.35", "procedimiento_texto": "Osteosíntesis", "procedimiento_id": "$2", "prioritaria": true, "ruta": "ambulatoria"}, "p_material": {"requiere": false}, "p_incapacidad": {"tiene": false}, "p_protocolo": {"laboratorios": {"ok": true, "fecha": "$ayer"}, "vpo": {"ok": true, "fecha": "$ayer"}, "vpa": {"ok": true, "fecha": "$ayer"}}}'),
+  ('fn_solicitar_externa', '{"p_paciente": {"nss": "9900000044", "agregado": "1M1980OR", "nombre": "Paciente Ajeno", "edad": "40", "telefono": "9990000001"}, "p_cirugia": {"diagnostico_cie10": "S72.0", "diagnostico_texto": "Fractura de cadera derecha", "lado": "derecho", "procedimiento_cie9": "79.35", "procedimiento_texto": "Osteosíntesis", "procedimiento_id": "$2", "prioritaria": true, "ruta": "ambulatoria"}, "p_material": {"requiere": false}, "p_incapacidad": {"tiene": false}, "p_protocolo": {"laboratorios": {"ok": true, "fecha": "$ayer"}, "vpo": {"ok": true, "fecha": "$ayer"}, "vpa": {"ok": true, "fecha": "$ayer"}}}'),
   ('fn_solicitar_urgencia', '{"p_paciente": {"estancia_id": "$1"}, "p_datos": {"entrada_en": "now", "diagnostico_cie10": "S72.0", "procedimiento_cie9": "79.35", "motivo": "infeccion", "diagnostico_texto": "Fractura de cadera derecha", "procedimiento_texto": "Osteosíntesis", "cirujano_id": "$4"}}'),
   ('fn_suspender', '{"p_tipo": "suspendida", "p_causa": "falta_insumos"}'),
+  ('fn_usar_cama_apartada', '{"p_de": "$2", "p_cama": "OTRA"}'),
   ('fotos_de', '{"p_personas": "{$5}"}'),
   ('historial_de', '{"tabla": "estancias"}'),
   ('nota_vigente', '{"p_tipo": "preguntar_alergias", "p_decision": "hecho"}'),
   ('pedido_material', '{"p_estancia": null}'),
   ('pedidos_que_cambian', '{"p_accion": "grupos", "p_datos": {"contrato_id": "$1", "version": 1, "grupos": ["Otro"]}}'),
   ('registrar_lectura', '{"accion": "ver"}'),
+  ('sigue_en_rotacion', '{"p_persona": "$5"}'),
   ('suyo_o_del_jefe', '{"p_personal": "$5"}'),
   ('telefono_de', '{"p_persona": "$5"}'),
   ('vale_material', '{"p_estancia": null}'),
@@ -137,10 +147,16 @@ insert into sin_comparar values
   ('fn_guardar_filas_impreso', 'guarda un ajuste de quien la llama: no recibe ids'),
   ('fn_guardar_impreso_censo', 'guarda un ajuste de quien la llama: no recibe ids'),
   ('fn_guardar_vista_censo', 'guarda un ajuste de quien la llama: no recibe ids'),
-  ('fn_guardar_turnos', 'guarda los turnos de la unidad de la sesión: no recibe ids'),
   ('fn_anotar_pendiente', 'solo crea; no recibe ids'),
   ('fn_solicitar_externa', 'solo crea; un procedimiento que no es del servicio se ignora'),
   ('fn_alta_proveedores_en_bloque', 'solo crea; la referencia es un dato que guarda, no busca con ella'),
+  ('fn_enlace_de_la_tele', 'el id que recibe es el de la dirección nueva; la vista solo se compara con la del servicio de la sesión'),
+  ('fn_enlace_del_paciente', 'el id que recibe es el de la dirección nueva; la vista solo se compara con la del servicio de la sesión'),
+  ('fn_limite_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_mensaje_de_turnos', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_textos_de_incapacidad', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_anuncio_del_dia', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
+  ('fn_respuestas_de_atencion', 'guarda un ajuste del servicio de la sesión: no recibe ids'),
   ('fn_programacion_enlace', 'el id que recibe es el del enlace nuevo; el visto solo se compara con el del hospital de la sesión'),
   ('registrar_lectura', 'anota en la bitácora propia el id que recibe; no busca con él'),
   ('declarar_personal', 'ya no declara a nadie: siempre rechaza'),
@@ -155,19 +171,19 @@ insert into sin_comparar values
 create temp table del_hospital on commit drop as
   select funcion from regexp_split_to_table(
     'cirugias_futuras_en_sala colegiada_pendientes_de_todos configuracion_quirofano directorio_colegiada dueno_del_tramo
-    estado_colegiada fn_abrir_ciclo fn_agregar_personas_colegiada fn_anotar_suspendida fn_anular_compromiso fn_anular_excepcion
-    fn_anular_suspendida fn_autorizar_solicitudes_colegiada fn_cancelar_colegiada fn_cargar_colegiada fn_cerrar_colegiada
-    fn_elegir_servicios_hospital fn_guardar_compromiso fn_guardar_excepcion fn_guardar_junta fn_guardar_persona_colegiada
-    fn_guardar_sala fn_guardar_semana_tipo fn_guardar_servicio_hospital fn_intercambiar_colegiada fn_marcar_asistencia
+    estado_colegiada fn_abrir_ciclo fn_agregar_personas_colegiada fn_anular_compromiso
+    fn_autorizar_solicitudes_colegiada fn_cerrar_colegiada
+    fn_elegir_servicios_hospital fn_guardar_compromiso fn_guardar_junta fn_guardar_persona_colegiada
+    fn_guardar_sala fn_guardar_servicio_hospital
     fn_mesa_adelantar fn_mesa_apartar fn_mesa_autorizar fn_mesa_decidir fn_mesa_devolver_tramos fn_mesa_duracion fn_mesa_guardar_compromiso
     fn_mesa_guardar_dias_sala fn_mesa_guardar_horario fn_mesa_guardar_permitidos fn_mesa_guardar_servicio fn_mesa_liberar
     fn_mesa_mover fn_mesa_no_listo fn_mesa_pedir_lugar fn_mesa_poner_anestesiologo fn_mesa_poner_procedencia fn_mesa_presente
-    fn_mesa_requisitos fn_mover_colegiada fn_mover_programacion.p_sala fn_ms_cerrar_fecha fn_ms_ofrecer fn_ms_ordenar_turno fn_ms_prestar
-    fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_programacion_enlace fn_programar.p_sala fn_quitar_junta fn_quitar_sala
-    fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada fn_recorrer fn_recorrer_colegiada fn_resolver_cambio
-    fn_revisar_compromiso fn_solicitar_cambio fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
-    mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes panel_colegiada mesa_semana quirofano_version
-    solicitudes_de_mi_colegiada tablero_colegiado tramos_quirofano uso_servicio_hospital', '\s+') funcion;
+    fn_mesa_requisitos fn_ms_cerrar_fecha fn_ms_ofrecer fn_ms_ordenar_turno fn_ms_prestar
+    fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_programacion_enlace fn_quitar_junta fn_quitar_sala
+    fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada
+    fn_revisar_compromiso fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
+    mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes mesa_semana quirofano_version
+    fn_sala_renombrar solicitudes_de_mi_colegiada tramos_quirofano uso_servicio_hospital', '\s+') funcion;
 
 -- Renglones aparte del 1, uno por servicio: un id se da con su número.
 create temp table renglones (tabla text, datos jsonb, solo_ajenos boolean default false) on commit drop;
@@ -187,10 +203,13 @@ insert into renglones values
   ('pendientes', '{"id": 3, "tipo": "programar_cirugia", "origen": "manual", "anterior_id": null}'),
   ('pendientes', '{"id": 4, "tipo": "rx_lesion", "origen": "manual", "anterior_id": null, "estado": "cancelado", "cerrado_en": "now",
      "cerrado_por": 5, "cierre_decision": "no_aplica", "cierre_nota": "No requiere", "datos": {"respuesta": {"antes": "abierto"}}}'),
+  ('pendientes', '{"id": 5, "tipo": "donadores", "origen": "manual", "anterior_id": null}'),
   ('pendiente_tomas', '{"id": 2, "pendiente_id": 2, "persona_id": 5, "origen": "modo", "tanda_clave": 2}'),
   ('laboratorios', '{"id": 2, "clave_idempotencia": 2, "hb": 6, "contexto": "prequirurgico"}'),
   ('cat_procedimientos', '{"id": 2, "nombre": "Osteosíntesis de prueba", "cie9mc": "79.35"}'),
-  ('cirugias', '{"id": 2, "origen": "externa", "estado": "en_cola", "estancia_id": null, "programacion_actual_id": null}'),
+  ('cirugias', '{"id": 2, "origen": "externa", "estado": "en_cola", "estancia_id": null, "separada_estancia_id": null, "programacion_actual_id": null}'),
+  -- Suspendida, de un paciente que ya entró a la página de atención.
+  ('cirugias', '{"id": 3, "origen": "externa", "estado": "suspendida", "estancia_id": null, "separada_estancia_id": null, "programacion_actual_id": null}'),
   ('solicitudes_externa', '{"id": 2, "cirugia_id": 2, "clave_idempotencia": 2}'),
   ('programaciones_quirofano', '{"id": 2, "clave_idempotencia": 2, "cirugia_id": null, "turno": "matutino", "espacio": 2, "estado": "propuesta", "fecha": "tomorrow"}'::jsonb
      -- Empieza al terminar la primera, a cualquier hora que corra la prueba: comparten sala y no se enciman.
@@ -199,6 +218,7 @@ insert into renglones values
   ('sala_excepciones', '{"id": 2, "asignacion": "cerrada", "servicio_hospital_id": null, "fecha": "tomorrow"}'),
   -- Pasado mañana la sala es del servicio: ahí sí se programa.
   ('sala_excepciones', jsonb_build_object('id', 3, 'asignacion', 'servicio', 'servicio_hospital_id', 1, 'turno', 'matutino', 'fecha', to_char(now() + interval '2 days', 'YYYY-MM-DD'))),
+  ('turnos', '{"id": 2, "numero": 2, "canal": "jefe", "llamado_en": "now"}'),
   ('salas', '{"id": 2, "nombre": "Sala quitada", "quitada_en": "now", "fija_servicio_hospital_id": null}'),
   ('colegiada_personas', '{"id": 2, "personal_id": 6}'),
   ('notificaciones', '{"id": 2, "tipo": "prueba", "clave_dedupe": "2", "destinatario_id": 6, "recurso_id": null}'),
@@ -212,6 +232,10 @@ insert into renglones values
   ('solicitud_material_pedidos', jsonb_build_object('impreso_en', now()) || '{"id": 2, "solicitud_id": 2, "folio": 9002, "clave_idempotencia": 2, "anulado_en": null,
      "impreso_por": 5, "impresiones": [{"id": "12345678-1234-4123-8123-123456789012"}]}'),
   ('sesiones_dispositivo', '{"id": 9, "ambito": "personal", "personal_declarado_id": 5, "nombre_fijo": true, "origen": "enlace", "enlace_id": 2}'),
+  -- Terminó su rotación: es a quien se reactiva.
+  ('personal', '{"id": 9, "tipo": "residente", "nombre_completo": "Residente que Terminó", "auth_user_id": null}'),
+  ('residentes', '{"personal_id": 9, "grado": "R2", "rotante": true, "fin_rotacion": "2026-01-31"}'),
+  ('privado.guardados_recibidos', '{"clave": 2, "personal_id": 5, "operacion": "cama"}'),
   ('auditoria.cambios', '{"tabla": "public.estancias", "operacion": "U"}');
 
 insert into renglones values  -- Los tienen todos menos el «a»: lo que él busque con esos textos no debe encontrar nada.
@@ -230,6 +254,8 @@ begin
       if r.h in ('a', 'b') then raise; end if;
     end;
   end loop;
+  -- El guardado de una cama dice de qué estancia fue: la 1 de su servicio.
+  update privado.guardados_recibidos set resultado = jsonb_build_object('estancia_id', left(clave::text, 35) || '1') where operacion = 'cama';
   perform pg_temp.enlazar();
 end $$;
 set local session_replication_role = origin;
@@ -498,15 +524,15 @@ create temp table solo on commit drop as select * from pg_temp.contestan();
 do $$
 declare
   v text;
-  -- Una clave que la base todavía no deja repetir entre servicios (999, regla 18) se rechaza.
-  usada text := '^\w+ · Clave de idempotencia ya usada$|^23505 .*clave_idempotencia\)=';
+  -- La clave de una lista que es de todo el hospital no se repite entre sus servicios: se rechaza.
+  del_hospital_usada text := '^23505 .*\(unidad_id, clave_idempotencia\)=';
 begin
   assert (select array_agg(id order by id) from public.servicios where id::text ~ '^([a-f])\1{7}-0000-4000-8000') = array[pg_temp.id_de('a')], 'sigue ahí otro servicio';
   create temp table distintas on commit drop as
     select z.firma, z.quien, split_part(split_part(z.firma, '.', 2), '(', 1) as nombre, z.falta, z.con, z.sin
-      from (select c.firma, c.quien, 'el otro hospital' as falta, c.r as con, s.r as sin from con_todos c join sin_el_otro s using (firma, quien) where c.r <> s.r and c.r !~ usada
+      from (select c.firma, c.quien, 'el otro hospital' as falta, c.r as con, s.r as sin from con_todos c join sin_el_otro s using (firma, quien) where c.r <> s.r
             union all
-            select c.firma, c.quien, 'el otro servicio', c.r, s.r from sin_el_otro c join solo s using (firma, quien) where c.r <> s.r and c.r !~ usada) z;
+            select c.firma, c.quien, 'el otro servicio', c.r, s.r from sin_el_otro c join solo s using (firma, quien) where c.r <> s.r and c.r !~ del_hospital_usada) z;
   assert (select count(distinct falta) from distintas where firma = 'app.zz_cuenta()') = 2, 'La prueba dejó de detectar la que no filtra';
   select string_agg(z.linea, E'\n  ' order by z.linea) into v
     from (select format('%s [sin %s: %s] %s → %s', firma, falta, string_agg(quien, ', ' order by quien), left(min(con), 200), left(min(sin), 200)) as linea

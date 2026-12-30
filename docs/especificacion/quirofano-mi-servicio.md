@@ -29,7 +29,7 @@
   pasar se ven en el acto con «Actualizando…» (sin poder tocarlas) mientras se vuelven a leer.
 - **Orden de la cola:** Piso, sugerido: cadera con reloj, mayor estancia, niños y mayores; los detenidos al
   final. «Acomodar» (o arrastrar, con la cola fija) la ordena a mano y se guarda para el servicio («A mano»);
-  «Volver al sugerido» lo quita. Suspendidas: fecha, causa y qué falta.
+  «Volver al sugerido» lo quita. Suspendidas: fecha, causa y qué falta; no las que quitó un egreso (1424).
 - **Cambió después de publicar:** lápiz en la cirugía (con su burbuja), además del aviso del Día.
 - Es directo: sin junta ni autorización, también con la junta abierta. No se pasa del fin aprovechable.
 - El código se pide en el mismo paso. Festivo, «sin protocolo completo» y laboratorios alterados piden
@@ -37,6 +37,16 @@
 - La **ficha** dice y cambia: tiempo de sala, turno completo, código («Poner código»), cirujano, sangre,
   notas y material (pedir, cambiar, confirmar); muestra «Subida a la cola» y «Programada … por …»; y
   lleva a mover, volver a la cola, imprimir su hoja y el cierre (cualquiera del servicio).
+- **Los detalles desde la cola** (Ángel, 29-dic; 1496): un botón «i» en cada renglón de «Por programar», también en las
+  detenidas y suspendidas. Abre edad, afiliación, diagnóstico, cirugía con su tiempo y el protocolo punto por punto: hasta cuándo
+  vale, cuándo venció o por qué falta, con las mismas reglas que deciden si está completo. En computadora flota junto a la cola; en
+  celular es una hoja. Tocar el renglón sigue tomándola para programar. «Donadores» cuenta como falta solo si se pidió sangre y no
+  hay ninguno; si en Piso ya dijeron que están, no falta. Junto dice lo que cuenta Piso: «en Piso, 1 de 2» (1515).
+- **Corregir el procedimiento de una ya programada** (Ángel, 29-dic; 1498): «Cambiar», junto al procedimiento, abre el buscador
+  de siempre con el código de ahora ya buscado; el complemento se conserva y también se puede corregir solo. Lo ven quien la
+  programó, el jefe y su suplente, hasta que se cierra la cirugía. Debajo queda «Antes: … Lo cambió …», con día y hora; la base
+  guarda cada cambio y no se borra. Si ya se había pedido material o impreso su hoja, avisa para que se revisen. Si otra persona lo
+  cambió mientras tanto, dice cuál hay y se elige.
 - El material: tarjeta en la ficha, estado en cada bloque y renglón, y «Falta material usado» en la barra
   (`material-de-osteosintesis.md` §7 ter). «Elegir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
   de consulta externa.
@@ -53,6 +63,19 @@
     «Cirugías» de quien modera (se proyecta), en el enlace ni en papel. En la colegiada:
     `quirofano-colegiada-mesa.md` §13.
   - Se contesta en Piso; si cambia ahí, la burbuja cambia sola.
+
+### Dos personas a la vez (1452, con el interruptor de guardados encendido)
+
+- Se compara el lugar que se veía, no la versión: que una se recorra porque movieron otra, o que le cambien el tiempo, no estorba
+  para moverla. Sin choque, los mismos toques.
+- Si otra persona ya la movió, la programó, la quitó o le cambió el tiempo, una tarjeta dice qué hay, quién y cuándo: «Poner el
+  mío», «Dejar el de ahora» o la X, que no guarda. Lo que el turno ya no permite se dice antes, con su mensaje de siempre.
+- Al acomodar el turno solo choca el orden; la que alguien agregó se queda en su sitio.
+- «Deshacer» regresa a lo que ese guardado reemplazó, en su mismo lugar. Si otra persona ya la cambió, no la pisa: dice qué hay.
+- Una recién programada para hoy se deshace solo desde su aviso, aquí y en la mesa: quien la programó, si nadie la movió y en
+  menos de 30 segundos (1489). Al irse el aviso ya no se ofrece. Lo demás de hoy no se desprograma: se suspende.
+- Si se perdió la respuesta y se repite, contesta lo mismo; si mientras tanto otra persona la cambió, lo dice. Esto último,
+  también con el interruptor apagado.
 
 ## 3. Prestar y ofrecer
 
@@ -126,3 +149,11 @@ lista; y lo del 10-dic de no llevar Mes al teléfono.
   «Más». El médico de base ve Mi servicio, Solicitar, Solicitudes (las suyas) y Más; el residente, Mi
   servicio y Más. El icono de arriba a la izquierda cambia de bloque (sin jefatura: Piso y Quirófano).
 - En ningún lado se muestra el nombre del catálogo: diagnóstico y cirugía son lo que se escribió.
+
+## Programaciones anteriores (1470)
+
+De cada día se guarda sola UNA copia de «Mi servicio», a las 23:59 de la noche anterior, en la hora de
+su hospital, aunque nadie la haya liberado ni impreso. Ya no cambia ni se borra. Se llega por el menú
+«⋯» › «Programaciones anteriores» › el mes › el día, y se pasa al día de junto con un toque. Se ve como
+la vista Día, sin nada que tocar. La ve todo el que ve «Mi servicio» de ese servicio. No se imprime.
+Lo que se guarda al liberar o imprimir sigue igual, aparte. [Ángel, 27-dic-2026]

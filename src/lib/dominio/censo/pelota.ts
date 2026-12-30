@@ -25,6 +25,7 @@ import {
   type NodoHilo,
   type PelotaHilo,
 } from "./hilo";
+import { servicioQueFalta, valoracionesQueFaltan } from "./motivos-protocolo";
 import { PENDIENTES_PROTOCOLO } from "./siguiente-paso";
 
 /** Orden de los grupos (el de la base, `app.hilo_pelota`): primero lo que pide actuar. */
@@ -53,6 +54,8 @@ export interface PacienteConPelota {
   >[];
   programar?: Pick<NonNullable<FilaCenso["programar"]>, "detenciones"> | null;
   cirugia?: Pick<NonNullable<FilaCenso["cirugia"]>, "estado"> | null;
+  /** Lo que la base dice que falta: la interconsulta que lo detiene también espera a alguien. */
+  protocolo?: Pick<NonNullable<FilaCenso["protocolo"]>, "motivos"> | null;
 }
 
 export interface PelotaDelPaciente {
@@ -158,13 +161,18 @@ export function pelotaDelPaciente(
       continue;
     }
     // Lo que cuelga del hilo ya cuenta en su madre.
-    if (p.hilo || !PENDIENTES_PROTOCOLO.includes(p.tipo)) continue;
+    const valoracion = valoracionesQueFaltan(f).find((m) => m.pendiente_id === p.id);
+    if (p.hilo || !(valoracion || PENDIENTES_PROTOCOLO.includes(p.tipo))) continue;
     const pedido = Boolean(p.solicitud) || p.tipo === "labs_tomados";
     const enEstudio = pedido && (esDeSolicitud(p.tipo) || p.tipo === "labs_tomados");
     const nombre = textoBasePendiente({ tipo: p.tipo, descripcion: p.descripcion });
     const base = {
-      pelota: (enEstudio ? "estudio" : "residente") as PelotaHilo,
-      quien: enEstudio ? nombre : null,
+      pelota: (!enEstudio
+        ? "residente"
+        : valoracion
+          ? "interconsultante"
+          : "estudio") as PelotaHilo,
+      quien: !enEstudio ? null : valoracion ? servicioQueFalta(valoracion) : nombre,
       desde: (enEstudio ? p.solicitud?.desde : null) ?? p.nacio_en ?? p.creado_en,
     };
     cand.push({

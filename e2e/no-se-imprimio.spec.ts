@@ -38,7 +38,7 @@ const hojasDe = (id: string) =>
 interface Escenario {
   j: Jefatura;
   estancias: Record<string, string>;
-  crear: (cama: string, tipo: string, quien?: string) => Promise<string>;
+  crear: (cama: string, tipo: string, datos?: object) => Promise<string>;
 }
 
 async function escenario(camas: string[]): Promise<Escenario> {
@@ -67,10 +67,11 @@ async function escenario(camas: string[]): Promise<Escenario> {
   psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(),
                cierre_decision = 'no_aplica'
          where servicio_id = '${uuid(j.servicioId)}' and estado = 'abierto'`);
-  const crear = async (cama: string, tipo: string) => {
+  const crear = async (cama: string, tipo: string, datos?: object) => {
     const r = await d.schema("app").rpc("fn_crear_pendiente", {
       p_estancia: estancias[cama],
       p_tipo: tipo,
+      ...(datos ? { p_datos: datos } : {}),
     } as never);
     if (r.error) throw new Error(`pendiente: ${r.error.message}`);
     return (r.data as { id: string }).id;
@@ -204,6 +205,37 @@ test("el círculo pregunta los primeros 10 minutos; a los 11 recaba, y la pregun
   await renglon(page, id).locator("[data-abrir-pendiente]").click();
   await expect(panel.locator("[data-pregunta-no-salio]")).toBeVisible();
   await panel.locator("[data-dejar-pendiente]").click();
+  await expect.poll(() => solicitudes(id)).toBe("regresada 1");
+  await ctx.close();
+});
+
+test("donadores recién impresos: primero si salió la hoja y luego cuántos llegaron; a los 11 minutos, directo", async ({
+  browser,
+}) => {
+  const e = await escenario(["415"]);
+  const id = await e.crear("415", "donadores", { paquetes: 2 });
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  await imprimirUno(page, id);
+  await aviso(page).press("Escape");
+  const cuantos = page.getByRole("dialog", { name: "¿Cuántos paquetes llegaron?" });
+  await expect(renglon(page, id).locator("[data-no-salio]")).toBeVisible({ timeout: 20_000 });
+  await circulo(page, id).click();
+  await expect(cuantos).toBeHidden();
+  await renglon(page, id).getByRole("button", { name: "Ya lo recabé" }).click();
+  await expect(cuantos).toBeVisible();
+  await cuantos.getByRole("button", { name: "Cancelar" }).click();
+
+  psql(`set session_replication_role = replica;
+        update public.pendiente_solicitudes
+           set desde = desde - interval '11 minutes', creado_en = creado_en - interval '11 minutes'
+         where pendiente_id = '${uuid(id)}'`);
+  await page.reload();
+  await esperarHidratacion(circulo(page, id));
+  await circulo(page, id).click();
+  await cuantos.locator("[data-dejar-pendiente]").click();
+  await expect(cuantos).toBeHidden();
   await expect.poll(() => solicitudes(id)).toBe("regresada 1");
   await ctx.close();
 });

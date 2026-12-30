@@ -7,6 +7,7 @@
 --  4. La marca de Piso (admite_lado) sigue igual.
 --  5. La vecina: lo suyo funciona igual y no ve ni toca lo de A.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -60,7 +61,7 @@ create or replace function pg_temp.solicitar(unidad text, nss text, dx text, op 
                                              cie10 text default 'S52.3', ruta text default 'con_ingreso') returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente ' || nss, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente ' || nss, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', cie10, 'diagnostico_texto', dx,
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', op, 'prioritaria', false, 'ruta', ruta)
       || case when lado is null then '{}'::jsonb else jsonb_build_object('lado', lado) end,

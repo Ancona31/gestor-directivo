@@ -57,7 +57,7 @@ language sql as $$ select h.hoy from hoyes h where h.unidad = $1 $$;
 -- Una solicitud completa y vigente, con lo que se quiera cambiar encima.
 create or replace function pg_temp.paciente(nss text, agregado text, nombre text default 'Paciente Prueba Externa')
 returns jsonb language sql as $$
-  select jsonb_build_object('nss', nss, 'agregado', agregado, 'nombre', nombre, 'edad', 41)
+  select jsonb_build_object('nss', nss, 'agregado', agregado, 'nombre', nombre, 'edad', 41, 'telefono', '9990000001')
 $$;
 create or replace function pg_temp.cirugia(cambios jsonb default '{}') returns jsonb
 language sql as $$
@@ -129,8 +129,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true),
   (pg_temp.u('da'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('ca'), true, false, 'pin', true),
   (pg_temp.u('db'), pg_temp.u('b3'), pg_temp.u('a1'), 'proveedor', pg_temp.u('cb'), true, false, 'pin', true);
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  values (pg_temp.u('e9'), pg_temp.u('b3'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-890', 'UTF8')));
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  values (pg_temp.u('e9'), pg_temp.u('b3'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-890', 'UTF8')), now());
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   values (pg_temp.u('d9'), pg_temp.u('b3'), pg_temp.u('a1'), 'kiosko', pg_temp.u('e9'), 'enlace');
 
@@ -155,7 +155,7 @@ begin
       or exists (select from pg_trigger where tgrelid = 'public.solicitudes_externa'::regclass
                   and tgfoid = 'auditoria.registrar'::regproc);
   foreach f in array array['app.vigencias_externa()',
-                           'app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer)',
+                           'app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer, jsonb, uuid)',
                            'app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)',
                            'app.fn_reservar_archivo_externa(uuid, text, text, bigint)',
                            'app.archivos_de_solicitud_externa(uuid)', 'app.cola_externa()',

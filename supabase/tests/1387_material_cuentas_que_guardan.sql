@@ -10,6 +10,8 @@
 -- Las sesiones se arman con las funciones de la app (boleto del PIN, enlace, desbloqueo del piso, alta de la colegiada).
 -- Cada intento se deshace: todos parten de lo mismo. Todo inventado.
 begin;
+\ir lib/computadora_del_piso.sql
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 set constraints public.avisar_cambio_proveedor deferred;
@@ -78,21 +80,20 @@ insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, des
 -- Con su PIN en su teléfono. La sesión del proveedor y la de la colegiada las cambia de ámbito la propia base.
 select pg_temp.entra(x, x) from unnest(array['residente', 'residente2', 'medico', 'proveedor', 'proveedor2', 'proveedor_sin_empresa',
                                              'residente_b', 'proveedor_b']) x;
--- La computadora del piso (con y sin alguien adentro) y los equipos de un enlace del servicio.
+-- La computadora del piso (con y sin alguien adentro) y equipos sin persona (1460).
 insert into privado.pines (personal_id, hash, actualizado_en)
   values (pg_temp.u('p-medico'), crypt('1234', gen_salt('bf', 4)), now());
 do $$
-declare piso text := app.crear_enlace_piso(pg_temp.u('sa')); suelto text; x text;
+declare piso text := app.crear_enlace_piso(pg_temp.u('sa')); x text;
 begin
   perform app.canjear_enlace(piso, pg_temp.u('piso_desbloqueado'), 'Piso', null);
   perform app.canjear_enlace(piso, pg_temp.u('piso_bloqueado'), 'Piso', null);
   insert into privado.transicion_acceso (servicio_id, unidad_id) values (pg_temp.u('sa'), pg_temp.u('ua'))
     on conflict (servicio_id) do update set enlaces_hasta = null, plazo_desde = null;
-  suelto := app.crear_enlace(pg_temp.u('sa'), 'personal');
-  perform app.canjear_enlace(suelto, pg_temp.u('equipo_compartido'), 'Compartido', null);
-  perform app.canjear_enlace(suelto, pg_temp.u('equipo_sin_nombre'), 'Compartido', null);
+  perform app.canjear_enlace(piso, pg_temp.u('equipo_compartido'), 'Compartido', null);
+  perform app.canjear_enlace(piso, pg_temp.u('equipo_sin_nombre'), 'Compartido', null);
   foreach x in array array['kiosko', 'quirofano', 'pantalla'] loop
-    perform app.canjear_enlace(app.crear_enlace(pg_temp.u('sa'), x::public.ambito_acceso), pg_temp.u(x), x, null);
+    perform pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('sa'), x::public.ambito_acceso), pg_temp.u(x), x, null);
   end loop;
 end $$;
 
@@ -108,7 +109,7 @@ begin
   perform pg_temp.soy('piso_desbloqueado');
   assert (app.fn_desbloquear_piso(pg_temp.u('p-medico'), null, '1234')).resultado = 'ok';
   perform pg_temp.soy('equipo_compartido');
-  perform app.declarar_personal(pg_temp.u('p-residente'));
+  perform pg_temp.entrar_al_piso(pg_temp.u('p-residente'));
 
   perform pg_temp.soy('jefa');
   perform app.fn_estrenar_quirofano();
@@ -284,7 +285,12 @@ insert into casos values
 ('fn_marcar_equivalencia', 'jefatura', $q$app.fn_marcar_equivalencia('060.725.1642', '060.899.0305', 'misma')$q$,
   $q$app.fn_marcar_equivalencia('060.725.1642', '060.899.0305', 'misma', '{"veredicto": null}', {clave})$q$,
   $q$app.fn_marcar_equivalencia('060.725.1642', '060.899.0305', 'distinta')$q$,
-  $q$select veredicto from public.claves_equivalentes where servicio_id = pg_temp.u('sa') and clave_a = '060.725.1642' and clave_b = '060.899.0305'$q$, 'misma', 'ok', 'PT409:dato_cambio', null);
+  $q$select veredicto from public.claves_equivalentes where servicio_id = pg_temp.u('sa') and clave_a = '060.725.1642' and clave_b = '060.899.0305'$q$, 'misma', 'ok', 'PT409:dato_cambio', null),
+-- Solo agrega: si otra persona agregó la misma, se rechaza siempre (1485).
+('fn_agregar_clave_propia', 'jefatura', $q$app.fn_agregar_clave_propia('ORT-1387', 'Arpón de rodilla con doble hilo')$q$,
+  $q$app.fn_agregar_clave_propia('ORT-1387', 'Arpón de rodilla con doble hilo', '{}', {clave})$q$,
+  null,
+  $q$select string_agg(clave, ',') from public.claves_material_propias where servicio_id = pg_temp.u('sa')$q$, 'ORT-1387', null, null, null);
 -- Activar o no: no lleva lo visto; si otro cambió algo más, encendido ya no estorba.
 insert into casos
 select x.fn, 'jefatura', format($q$app.%s(pg_temp.k('%s'), false, {version:%s:%s})$q$, x.fn, x.que, x.tabla, x.que), null, coalesce(x.rival, c.rival),
@@ -303,7 +309,7 @@ insert into cuentas values
   ('suplente', '{captura,jefatura}'),         -- médico de base con su cuenta, en sus fechas
   ('medico', '{captura}'), ('residente', '{captura}'),
   ('piso_desbloqueado', '{captura}'),         -- la computadora del piso con alguien adentro
-  ('equipo_compartido', '{captura}'),         -- enlace del servicio, con nombre elegido
+  ('equipo_compartido', '{captura}'),         -- la computadora del piso, con otra persona
   ('proveedor', '{proveedor}'),
   ('proveedor_sin_empresa', '{}'), ('moderador', '{}'), ('medico_moderador', '{}'), ('colegiada_medico', '{}'), ('colegiada_asistente', '{}'),
   ('suplente_vencido', '{}'), ('jefe_sin_2fa', '{}'), ('piso_bloqueado', '{}'), ('equipo_sin_nombre', '{}'),
@@ -492,8 +498,8 @@ begin
           antes := pg_temp.leer(c.lee);
           select * into r from pg_temp.guarda(q, llamada);
           if pg_temp.leer(c.lee) <> antes or r.dice ~ 'Ficticio|Jefa Ficticia'
-             -- Las dos que no nombran nada de este hospital se guardan en el suyo.
-             or (r.como = 'ok') <> (q = 'jefa_b' and c.fn in ('fn_editar_clave_material', 'fn_marcar_equivalencia'))
+             -- Las tres que no nombran nada de este hospital se guardan en el suyo.
+             or (r.como = 'ok') <> (q = 'jefa_b' and c.fn in ('fn_editar_clave_material', 'fn_marcar_equivalencia', 'fn_agregar_clave_propia'))
              or r.como !~ '^(ok|42501:|P0002:|22023:)' then
             fallas := fallas || format('%s × %s (%s): %s (%s)', q, c.fn, v, r.como, r.dice);
           end if;

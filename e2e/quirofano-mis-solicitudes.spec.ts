@@ -46,6 +46,8 @@ async function captura(page: Page, nombre: string) {
   await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
 }
 
+/** Del médico para la jefatura, con dos renglones. */
+const OBSERVACIONES = "Vive fuera de la ciudad.\nSolo puede internarse de lunes a miércoles.";
 /** El paciente de cada caso; el último lo mandó otro médico. */
 const CASOS = {
   larga: "María de los Ángeles Guadalupe Hernández-Villanueva Sánchez",
@@ -122,6 +124,8 @@ async function sembrar(): Promise<Sembrado> {
           agregado: "2F1963OR",
           nombre: CASOS[caso],
           edad: 30 + i,
+          telefono: "9990000001",
+          telefono_2: "9990000002",
         },
         p_cirugia: {
           diagnostico_cie10: cie10,
@@ -130,6 +134,7 @@ async function sembrar(): Promise<Sembrado> {
           procedimiento_texto: cx,
           lado: "derecho",
           prioritaria: caso === "larga",
+          observaciones: caso === "larga" ? OBSERVACIONES : null,
           ruta: "con_ingreso",
         },
         p_protocolo: {
@@ -162,7 +167,6 @@ async function sembrar(): Promise<Sembrado> {
   psql(`begin;
         select set_config('request.jwt.claim.sub', '${jefeAuth}', true),
                set_config('request.jwt.claims', '{"sub": "${jefeAuth}"}', true);
-        set local role authenticated;
         select app.fn_programar('${id.programada}', null, '${sala}', ${inicio(21)}, 120);
         select app.fn_programar('${id.suspendida}', null, '${sala}', ${inicio(22)}, 120);
         select app.fn_programar('${id.cancelada}', null, '${sala}', ${inicio(23)}, 120);
@@ -246,7 +250,14 @@ for (const ancho of [390, 639, 640, 1280, 1440]) {
           await una(page, d.id[caso]).click({ position: { x: 24, y: 18 } });
           const detalle = page.locator("[data-detalle-solicitud]");
           await expect(detalle).toHaveCount(1);
-          await expect(detalle.locator('[data-archivos-punto="vpa"]')).toBeVisible();
+          // Las cerradas ya no se actualizan.
+          await expect(detalle.locator("[data-estudio]")).toHaveCount(caso === "quitada" ? 0 : 3);
+          await expect(detalle.locator("[data-telefonos]")).toHaveText(
+            "999 000 0001 · 999 000 0002",
+          );
+          const observaciones = detalle.locator("[data-observaciones]");
+          if (caso === "larga") await expect(observaciones).toHaveText(OBSERVACIONES);
+          else await expect(observaciones).toHaveCount(0);
           await page.waitForTimeout(350);
           await captura(page, `${ancho}-${tema}-detalle-${caso}`);
           expect(
@@ -256,7 +267,7 @@ for (const ancho of [390, 639, 640, 1280, 1440]) {
           await expect(detalle).toContainText(
             {
               larga: "Prioritario",
-              vencida: "Laboratorios vencidos",
+              vencida: "Venció el",
               suspendida: "Falta: Gasas y suturas",
               programada: telefono ? "Programada para el" : "Programada",
               quitada: "Solicitud duplicada",
@@ -269,6 +280,30 @@ for (const ancho of [390, 639, 640, 1280, 1440]) {
         }
       }
     });
+
+    if (ancho === 390)
+      test("en la pantalla más angosta cada teléfono se toca en su lugar", async ({ page }) => {
+        const d = await sembrado();
+        await page.setViewportSize({ width: 320, height: 700 });
+        await entrar(page, d.j);
+        await una(page, d.id.larga).click({ position: { x: 24, y: 18 } });
+        const enlaces = page.locator("[data-detalle-solicitud] [data-telefonos] a");
+        await expect(enlaces).toHaveCount(2);
+        await enlaces.first().scrollIntoViewIfNeeded();
+        await page.waitForTimeout(350);
+        for (const [i, tel] of ["9990000001", "9990000002"].entries()) {
+          const tocados = await enlaces.nth(i).evaluate((a) => {
+            const r = a.getBoundingClientRect();
+            return [r.top + 1, (r.top + r.bottom) / 2, r.bottom - 1].map((y) =>
+              document
+                .elementFromPoint((r.left + r.right) / 2, y)
+                ?.closest("a")
+                ?.getAttribute("href"),
+            );
+          });
+          expect(tocados).toEqual(Array(3).fill(`tel:${tel}`));
+        }
+      });
   });
 }
 
@@ -306,9 +341,9 @@ for (const ancho of [1280, 1440]) {
       const mias = await medir();
       await captura(page, `${ancho}-mias`);
       expect(mias.columnas).toEqual(
-        jefatura.columnas.filter((c) => !/^(Médico que solicita|Material · sangre)$/.test(c)),
+        jefatura.columnas.filter((c) => !/^Médico que solicita$/.test(c)),
       );
-      expect(mias.columnas).toHaveLength(7);
+      expect(mias.columnas).toHaveLength(8);
       expect(mias.filtros).toEqual(jefatura.filtros);
       expect(mias.tabla).toEqual(jefatura.tabla);
       expect(mias.fila.x).toBe(jefatura.fila.x);

@@ -18,7 +18,7 @@
  */
 import { pelotaDe } from "./pelota";
 import { tituloDeClase } from "./clasificacion";
-import { armarTandas, compararCama } from "./tandas";
+import { armarTandas, compararCama, ordenRuta } from "./tandas";
 import { PESOS, tareasDelPiso } from "./tareas";
 import type {
   Dispositivo,
@@ -231,11 +231,13 @@ export function pantallaDelModo(e: EntradaModo): PantallaModo {
     const abiertas = deLaTanda
       .filter((t) => t.vigente && !e.ocultos?.has(t.pendienteId))
       .map((t) => ({ toma: t, tarea: porId.get(t.pendienteId) ?? null }))
-      .sort(
-        (a, b) =>
-          Number(b.tarea?.paciente.grave ?? false) - Number(a.tarea?.paciente.grave ?? false) ||
-          compararCama(a.tarea?.paciente.cama ?? null, b.tarea?.paciente.cama ?? null) ||
-          a.toma.pendienteId.localeCompare(b.toma.pendienteId),
+      // Como se propuso: abre en el que se vio primero al tocar «Empezar».
+      .sort((a, b) =>
+        a.tarea && b.tarea
+          ? ordenRuta(a.tarea, b.tarea)
+          : Number(b.tarea?.paciente.grave ?? false) - Number(a.tarea?.paciente.grave ?? false) ||
+            compararCama(a.tarea?.paciente.cama ?? null, b.tarea?.paciente.cama ?? null) ||
+            a.toma.pendienteId.localeCompare(b.toma.pendienteId),
       );
     const pasos: TandaEnCurso["pasos"] = [
       ...cerradas.map((t) => ({

@@ -5,13 +5,17 @@ import {
   avisoDeSolicitudes,
   codigoDeInvitacion,
   esDeColegiada,
+  desdeQueVale,
   gradoYRotante,
   idsParaTodos,
+  noSePuedeAutorizar,
   mensajeAlAutorizar,
   mensajeRegistro,
   nombreBuscable,
   ofreceAutorizar,
   primerNombre,
+  problemaPeriodo,
+  seEncima,
   problemaSolicitud,
   serviciosPara,
   solicitudDeFila,
@@ -19,6 +23,7 @@ import {
   unirNombres,
   type SolicitudBandeja,
 } from "./registro";
+import { aLasSiete } from "@/lib/dominio/plantilla";
 
 // Datos ficticios.
 const base: SolicitudBandeja = {
@@ -32,6 +37,9 @@ const base: SolicitudBandeja = {
   creadaEn: "2026-12-17T14:00:00Z",
   resueltaEn: null,
   parecido: null,
+  matricula: null,
+  matriculaDe: null,
+  aparte: false,
 };
 
 describe("código del enlace", () => {
@@ -44,40 +52,68 @@ describe("código del enlace", () => {
 });
 
 describe("formulario", () => {
-  it("pide nombre, categoría y, si es residente, su año", () => {
-    expect(problemaSolicitud({ nombre: "  ", categoria: null, anio: null })).toMatch(/nombre/);
-    expect(problemaSolicitud({ nombre: "123", categoria: "residente", anio: "R1" })).toMatch(
+  const vacio = { nombre: "Ana Uno", categoria: null, grado: null, rotante: false };
+
+  it("pide nombre, categoría y, si es residente, su grado; al rotante también", () => {
+    expect(problemaSolicitud({ ...vacio, nombre: "  " })).toMatch(/nombre/);
+    expect(problemaSolicitud({ ...vacio, nombre: "123", categoria: "medico_base" })).toMatch(
       /nombre/,
     );
-    expect(problemaSolicitud({ nombre: "Ana Uno", categoria: null, anio: null })).toMatch(
-      /categoría/,
-    );
-    expect(problemaSolicitud({ nombre: "Ana Uno", categoria: "residente", anio: null })).toMatch(
-      /año/,
-    );
-    expect(problemaSolicitud({ nombre: "Ana Uno", categoria: "residente", anio: "R3" })).toBeNull();
-    expect(
-      problemaSolicitud({ nombre: "Luis Cámara", categoria: "medico_base", anio: null }),
-    ).toBeNull();
+    expect(problemaSolicitud(vacio)).toMatch(/categoría/);
+    expect(problemaSolicitud({ ...vacio, categoria: "residente" })).toMatch(/grado/);
+    expect(problemaSolicitud({ ...vacio, categoria: "residente", rotante: true })).toMatch(/grado/);
+    expect(problemaSolicitud({ ...vacio, categoria: "residente", grado: "R8" })).toBeNull();
   });
 
-  it("el dato extra va como grado o rotante, nunca los dos", () => {
-    expect(gradoYRotante({ categoria: "residente", anio: "R2" })).toEqual({
-      grado: "R2",
+  it("al médico de base, su matrícula: de 5 a 12 números", () => {
+    const de = (matricula?: string) =>
+      problemaSolicitud({ ...vacio, categoria: "medico_base", matricula });
+    for (const m of [undefined, "", "1234", "12a456", "1234567890123"])
+      expect(de(m)).toMatch(/matrícula/);
+    expect(de(" 1481-1001 ")).toBeNull();
+  });
+
+  it("el grado y si es rotante van juntos, solo de un residente", () => {
+    const r = { grado: "R3", rotante: true } as const;
+    expect(gradoYRotante({ categoria: "residente", ...r })).toEqual(r);
+    expect(gradoYRotante({ categoria: "medico_base", ...r })).toEqual({
+      grado: null,
       rotante: false,
     });
-    expect(gradoYRotante({ categoria: "residente", anio: "Rotante" })).toEqual({
-      grado: null,
-      rotante: true,
-    });
-    expect(gradoYRotante({ categoria: "medico_base", anio: "R2" })).toEqual({
-      grado: null,
-      rotante: false,
-    });
+  });
+
+  it("el periodo de la rotación", () => {
+    expect(problemaPeriodo("2026-12-27", "", "2026-12-27")).toBeNull();
+    expect(problemaPeriodo("2026-12-20", "2026-12-27", "2026-12-27")).toBeNull();
+    expect(problemaPeriodo("2026-12-30", "2026-12-28", "2026-12-27")).toMatch(/después/);
+    expect(problemaPeriodo("2026-12-01", "2026-12-26", "2026-12-27")).toMatch(/ya pasó/);
+    expect(seEncima("2026-12-17", "2026-12-17", 2026)).toMatch(/^Empieza después del 17 dic/);
+    expect(seEncima("2026-12-18", "2026-12-17", 2026)).toBeNull();
+    expect(seEncima("", "2026-12-17", 2026)).toBeNull();
+    expect(seEncima("2026-12-18", null, 2026)).toBeNull();
+  });
+
+  it("la guardia vale desde las 07:00 siguientes, o desde su primer día si es después", () => {
+    expect(desdeQueVale("2026-12-31", null)).toBe("2027-01-01");
+    expect(desdeQueVale("2026-12-27", "2026-12-20")).toBe("2026-12-28");
+    expect(desdeQueVale("2026-12-27", "2027-01-04")).toBe("2027-01-04");
+    // A las 03:00 del 28 la guardia sigue siendo la del 27: entra hoy mismo a las 07:00.
+    expect(aLasSiete("2026-12-28", "2026-12-28")).toBe("hoy a las 07:00");
+    expect(aLasSiete("2026-12-28", "2026-12-27")).toBe("mañana a las 07:00");
+    expect(aLasSiete("2027-01-04", "2026-12-27")).toBe("el 4 ene 2027 a las 07:00");
+  });
+
+  it("al autorizar, lo que rechaza la base de un residente se dice en claro", () => {
+    const dice = (hint: string) => mensajeAlAutorizar({ code: "22023", message: "x", hint }, "E");
+    expect(dice("periodo")).toMatch(/rotación/);
+    expect(dice("guardia")).toMatch(/ya no está activa/);
+    expect(dice("residente_con_guardia")).toMatch(/uno por uno/);
+    expect(dice("otra")).toMatch(/Vuelve a intentarlo/);
   });
 
   it("textos de la categoría y el saludo", () => {
     expect(textoCategoria(base)).toBe("Residente R2");
+    expect(textoCategoria({ ...base, rotante: true })).toBe("Residente rotante R2");
     expect(textoCategoria({ ...base, grado: null, rotante: true })).toBe("Residente rotante");
     expect(
       textoCategoria({ categoria: "medico_base", grado: null, rotante: false }, "Ortopedia"),
@@ -110,15 +146,57 @@ describe("bandeja", () => {
       desde: null,
       esSolicitud: false,
     },
+    aparte: true,
   };
 
-  it("«Autorizar a todos» se salta los posibles duplicados y lo ya resuelto", () => {
+  it("un médico de base sin matrícula, o con la de alguien que ya está, no se puede autorizar y va aparte", () => {
+    const de = (
+      matricula: string | null,
+      matricula_de: string | null,
+      categoria = "medico_base",
+    ) => {
+      const s = solicitudDeFila({
+        id: "x",
+        nombre: "Ana",
+        categoria,
+        grado: null,
+        rotante: false,
+        estado: "pendiente",
+        creada_en: "2026-12-17T00:00:00Z",
+        resuelta_en: null,
+        parecido_nombre: null,
+        parecido_tipo: null,
+        parecido_desde: null,
+        parecido_es_solicitud: false,
+        matricula,
+        matricula_de,
+      });
+      return [noSePuedeAutorizar(s), s.aparte];
+    };
+    expect(de("14811001", null)).toEqual([false, false]);
+    expect(de("14811001", "solicitud")).toEqual([false, true]);
+    for (const x of ["persona", "baja", "otro_servicio"])
+      expect(de("14811001", x)).toEqual([true, true]);
+    expect(de(null, null)).toEqual([true, true]);
+    expect(de(null, null, "residente")).toEqual([false, false]);
+    expect(mensajeAlAutorizar({ code: "23505", message: "… (matricula)" }, "")).toMatch(
+      /otra persona/,
+    );
+    expect(mensajeAlAutorizar({ code: "23502", hint: "falta_matricula" }, "")).toMatch(/No trae/);
+  });
+
+  it("«Autorizar a los de base» se salta los posibles duplicados, lo ya resuelto y a los residentes", () => {
     const rechazada = {
       ...base,
       id: "00000000-0000-0000-0000-000000000003",
       estado: "rechazada" as const,
     };
-    expect(idsParaTodos([base, parecida, rechazada])).toEqual([base.id]);
+    const deBase = { categoria: "medico_base" as const, grado: null };
+    const todas = [base, parecida, rechazada].map((s) => ({ ...s, ...deBase }));
+    expect(idsParaTodos(todas)).toEqual([base.id]);
+    expect(idsParaTodos([base, parecida, rechazada])).toEqual([]);
+    const externa = { ...base, grado: null, categoria: "colegiada_medico" as const };
+    expect(idsParaTodos([externa, ...todas], "colegiada")).toEqual([externa.id]);
   });
 
   it("une nombres con «y N más»", () => {
@@ -176,7 +254,12 @@ describe("colegiada (segunda entrega)", () => {
   });
 
   it("pide su servicio del hospital", () => {
-    const d = { nombre: "Andrea Poot", categoria: "colegiada_medico" as const, anio: null };
+    const d = {
+      nombre: "Andrea Poot",
+      categoria: "colegiada_medico" as const,
+      grado: null,
+      rotante: false,
+    };
     expect(problemaSolicitud(d)).toMatch(/servicio del hospital/);
     expect(problemaSolicitud({ ...d, servicioHospital: "a" })).toBeNull();
   });
@@ -235,6 +318,7 @@ describe("colegiada (segunda entrega)", () => {
     });
     expect(s.categoria).toBe("colegiada_asistente");
     expect(s.servicioHospital).toBe("CEyE");
+    expect(s.aparte).toBe(false);
   });
 });
 

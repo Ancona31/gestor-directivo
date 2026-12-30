@@ -18,6 +18,7 @@
 --    de A, ligables con el NSS de A, ligar con ids de A).
 -- Ninguna prueba depende de la hora del día: los instantes se arman en la zona de cada unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -97,7 +98,7 @@ $$;
 create or replace function pg_temp.externa(unidad text, nss text, nombre text) returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura de radio derecho',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'con_ingreso'),
@@ -165,8 +166,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('d5'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c5'), true, false, 'pin', true),
   (pg_temp.u('d6'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c6'), true, false, 'pin', true),
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true);
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-950', 'UTF8')));
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-950', 'UTF8')), now());
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   values (pg_temp.u('d9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', pg_temp.u('e9'), 'enlace');
 grant execute on all functions in schema pg_temp to public;

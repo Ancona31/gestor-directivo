@@ -1,7 +1,8 @@
 "use client";
 
+import { TextoSuspendida } from "../TextoSuspendida";
 import { Icono } from "@/componentes/ui";
-import { duracionDe } from "@/lib/dominio/quirofano/mesa/cola";
+import { duracionDe, textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { abrevTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { CirugiaMesa, ItemCola } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -10,6 +11,7 @@ import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
 import { diaCortoTitulo, duracionTexto, jornadaDeFecha, momentoCorto, pacienteCorto } from "./util";
 import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 
 /**
  * Una cirugía de la cola en un panel: tocarla la toma para ponerla en un «+» resaltado (si puede
@@ -57,10 +59,15 @@ export function FilaCola({
         <span className="mesa-n2-t">{i.complemento}</span>
       </span>
       <span className="mesa-qi-n3">
-        {listo ? (
+        {i.suspendida ? (
+          <span data-suspendida="">
+            <TextoSuspendida texto={textoDeSuspendida(i.suspendida)} />
+          </span>
+        ) : null}
+        {listo && i.suspendida ? null : listo ? (
           <span>Subida {momentoCorto(i.subidaEn, m.zona)}</span>
         ) : (
-          <span data-falta>Falta: {i.protocolo.falta.join(", ") || "protocolo"}</span>
+          <span data-falta>{textoDeFalta(i.protocolo.falta, "lista", "protocolo")}</span>
         )}
       </span>
     </>

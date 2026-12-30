@@ -17,8 +17,17 @@ const ALTO_MINIMO = 360;
  * siguiente asoma por la orilla) y se desplaza por dentro si tiene muchos pendientes. Abajo,
  * «Cama 302 · 2 de 7» con flechas y los puntos (verde: cama completa).
  */
-export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
+export function Carrusel({ grupos: entran }: { grupos: GrupoDeVista[] }) {
   const [alto, setAlto] = useState<number | null>(null);
+
+  // Lo que se pinta: con el dedo moviendo el carril, quien entra o sale espera a que se detenga; quitar
+  // una tarjeta a medio deslizar se saltaba a otra (pedido 115).
+  const claves = entran.map((g) => g.clave).join(" ");
+  const [pintados, setPintados] = useState(entran);
+  const mismas = pintados.map((g) => g.clave).join(" ") === claves;
+  if (mismas && pintados !== entran) setPintados(entran);
+  const porClave = new Map(entran.map((g) => [g.clave, g]));
+  const grupos = mismas ? entran : pintados.map((g) => porClave.get(g.clave) ?? g);
 
   // Datos frescos con otras camas: se sigue en la MISMA cama, no en el mismo lugar de la lista.
   const { indice, lista, setIndice } = useLugarEnLista(
@@ -26,7 +35,11 @@ export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
     () => 0,
   );
   const i = Math.max(0, Math.min(indice, grupos.length - 1));
-  const { carril, irA: llevarA } = useCarril({
+  const {
+    carril,
+    irA: llevarA,
+    alQuedarQuieto,
+  } = useCarril({
     activo: true,
     lista,
     indice: i,
@@ -34,6 +47,15 @@ export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
     reducido: useConsultaMedia("(prefers-reduced-motion: reduce)") === true,
     setIndice,
   });
+
+  const [vuelta, setVuelta] = useState(0);
+  useLayoutEffect(() => {
+    if (mismas) return;
+    const dejar = alQuedarQuieto(() => setVuelta((v) => v + 1));
+    if (dejar) return dejar;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de si el carril se mueve
+    setPintados(entran);
+  }, [mismas, entran, alQuedarQuieto, vuelta]);
 
   useLayoutEffect(() => {
     const medir = () => {
@@ -70,7 +92,7 @@ export function Carrusel({ grupos }: { grupos: GrupoDeVista[] }) {
             className="esquina-continua flex h-[34rem] shrink-0 grow-0 basis-[calc(100%-1.75rem)] snap-start snap-always flex-col overflow-hidden rounded-[1.5rem] bg-superficie"
           >
             <CabeceraGrupo g={g} extra={<EnlaceFicha g={g} />} />
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain">
               <CuerpoGrupo g={g} />
             </div>
           </section>

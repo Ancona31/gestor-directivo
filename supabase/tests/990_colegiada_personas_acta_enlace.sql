@@ -151,11 +151,11 @@ begin
   assert exists (select from pg_trigger where tgname = 'auditar' and tgrelid = 'public.colegiada_personas'::regclass);
   assert exists (select from pg_trigger where tgname = 'auditar' and tgrelid = 'public.colegiada_actas'::regclass);
   foreach f in array array['app.directorio_colegiada()', 'app.fn_agregar_personas_colegiada(jsonb)',
-                           'app.fn_guardar_persona_colegiada(uuid, jsonb, integer)',
+                           'app.fn_guardar_persona_colegiada(uuid, jsonb, integer, jsonb, uuid)',
                            'app.fn_quitar_persona_colegiada(uuid, uuid, bytea, integer, uuid, integer)', 'app.actas_colegiada()',
                            'app.acta_colegiada(uuid, text)', 'app.fn_generar_anexo(uuid, uuid)',
-                           'app.fn_reservar_foto_acta(uuid, text, bigint)', 'app.fn_poner_foto_acta(uuid, uuid)',
-                           'app.fn_quitar_foto_acta(uuid)', 'app.foto_acta(uuid)',
+                           'app.fn_reservar_foto_acta(uuid, text, bigint, jsonb)', 'app.fn_poner_foto_acta(uuid, uuid, jsonb, uuid)',
+                           'app.fn_quitar_foto_acta(uuid, jsonb, uuid)', 'app.foto_acta(uuid)',
                            'app.fn_programacion_enlace(text, uuid, bytea, integer, uuid, integer, text)',
                            'app.fn_enlace_envio_automatico(boolean)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
@@ -265,7 +265,7 @@ begin
                        'servicio_hospital_id', pg_temp.sh('a1', 'ALM'), 'huella', pg_temp.hx('2'))));
   assert jsonb_array_length(p) = 2 and not (p -> 0 ->> 'ya_existia')::boolean and p -> 0 ->> 'vence_en' is not null, p::text;
   insert into ids values ('pm', (p -> 0 ->> 'personal_id')::uuid), ('pa', (p -> 1 ->> 'personal_id')::uuid);
-  -- Idempotente por referencia: la misma lista no duplica a nadie.
+  -- La misma lista no duplica a nadie. El id de la ficha lo pone la base (1477).
   p := app.fn_agregar_personas_colegiada(jsonb_build_array(
     jsonb_build_object('referencia', pg_temp.u('51'), 'nombre', 'Dra. Ana Chablé Pech',
                        'servicio_hospital_id', pg_temp.sh('a1', 'URO'), 'huella', pg_temp.hx('3'))));
@@ -275,7 +275,7 @@ begin
   assert jsonb_array_length(d -> 'personas') = 4, d::text;
   select x into p from jsonb_array_elements(d -> 'personas') x where x ->> 'personal_id' = pg_temp.id('pm')::text;
   assert p ->> 'papel' = 'medico' and p ->> 'cargo' = 'Jefa de Urología' and p ->> 'correo' = 'ana.chable@ejemplo.mx'
-     and p ->> 'telegram' = '@anachable' and p ->> 'envio' = 'ambos' and p ->> 'ficha_id' = pg_temp.u('51')::text
+     and p ->> 'telegram' = '@anachable' and p ->> 'envio' = 'ambos' and p ->> 'ficha_id' <> pg_temp.u('51')::text
      and p ->> 'servicio_hospital_id' = pg_temp.sh('a1', 'URO')::text
      and p -> 'acceso' ->> 'estado' = 'falta_pin', p::text;
   select x into p from jsonb_array_elements(d -> 'personas') x where x ->> 'personal_id' = pg_temp.id('pa')::text;

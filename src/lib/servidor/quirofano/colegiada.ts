@@ -11,6 +11,8 @@ import { leerPanelPersonas } from "@/lib/datos/quirofano/colegiada-directorio";
 import { cerrarJunta as cerrarJuntaMesa } from "@/lib/datos/quirofano/mesa/operaciones";
 import type { CambiosJunta, Resultado } from "@/lib/datos/quirofano/colegiada-operaciones";
 import type { EstadoColegiada } from "@/lib/dominio/quirofano/ciclo";
+import type { VistoYClave } from "@/lib/datos/quirofano/colegiada-enlace";
+import type { JuntaVista } from "@/lib/dominio/quirofano/choque-junta";
 
 /**
  * Acciones del ciclo de la colegiada (Q4A, 0982). Solo el moderador (el jefe dueño de la
@@ -42,15 +44,17 @@ export async function guardarJuntaAccion(
   id: string | null,
   cambios: CambiosJunta,
   versionActual?: number | null,
+  x: VistoYClave<Partial<JuntaVista>> = {},
 ): Promise<Resultado<{ id: string }>> {
-  return casos.guardarJunta(await clienteServidor(), id, cambios, versionActual);
+  return casos.guardarJunta(await clienteServidor(), id, cambios, versionActual, x);
 }
 
 export async function quitarJuntaAccion(
   id: string,
   versionActual?: number | null,
+  x: VistoYClave<{ junta: JuntaVista }> = {},
 ): Promise<Resultado> {
-  return casos.quitarJunta(await clienteServidor(), id, versionActual);
+  return casos.quitarJunta(await clienteServidor(), id, versionActual, x);
 }
 
 export async function pausarColegiadaAccion(
@@ -59,9 +63,14 @@ export async function pausarColegiadaAccion(
   return casos.pausarColegiada(await clienteServidor(), pausar);
 }
 
-/** «Abrir la carga antes»: el próximo ciclo (de esa junta, o el que abre primero). */
-export async function abrirCicloAccion(juntaId?: string | null): Promise<Resultado> {
-  return casos.abrirCiclo(await clienteServidor(), juntaId);
+/** «Abrir la carga antes»: la semana que se ve. */
+export async function abrirCicloAccion(
+  proximo?: { juntaId: string; semana: string } | null,
+): Promise<Resultado> {
+  return casos.abrirCiclo(await clienteServidor(), {
+    juntaId: proximo?.juntaId,
+    semana: proximo?.semana,
+  });
 }
 
 export async function iniciarJuntaAccion(
@@ -76,8 +85,9 @@ export async function moverJuntaAccion(
   cicloId: string,
   juntaEn: string,
   versionActual?: number | null,
+  x: VistoYClave<{ junta_en: string }> = {},
 ): Promise<Resultado> {
-  return casos.moverJunta(await clienteServidor(), cicloId, juntaEn, versionActual);
+  return casos.moverJunta(await clienteServidor(), cicloId, juntaEn, versionActual, x);
 }
 
 export async function cerrarColegiadaAccion(

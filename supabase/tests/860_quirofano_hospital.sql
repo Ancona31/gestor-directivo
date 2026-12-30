@@ -17,6 +17,7 @@
 -- 9. Huella y aviso en vivo.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -138,8 +139,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true),
   (pg_temp.u('dc'), pg_temp.u('b1'), pg_temp.u('a1'), 'colegiada', pg_temp.u('ca'), true, false, 'pin', true),
   (pg_temp.u('db'), pg_temp.u('b1'), pg_temp.u('a1'), 'proveedor', pg_temp.u('cb'), true, false, 'pin', true);
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-860', 'UTF8')));
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-860', 'UTF8')), now());
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   values (pg_temp.u('d9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', pg_temp.u('e9'), 'enlace');
 -- B: anfitrión sembrado por operador. A lo estrena su jefe titular más abajo.
@@ -170,9 +171,10 @@ begin
               from pg_policy where polrelid = ('public.' || t)::regclass), t;
   end loop;
   foreach f in array array['app.fn_estrenar_quirofano()', 'app.fn_guardar_turnos(jsonb, integer, integer)',
-                           'app.fn_guardar_servicio_hospital(uuid, jsonb, integer)',
-                           'app.fn_quitar_servicio_hospital(uuid)', 'app.fn_elegir_servicios_hospital(uuid[])',
-                           'app.fn_guardar_sala(uuid, jsonb, integer)', 'app.fn_quitar_sala(uuid)',
+                           'app.fn_guardar_servicio_hospital(uuid, jsonb, integer, jsonb, uuid)',
+                           'app.fn_quitar_servicio_hospital(uuid, uuid)',
+                           'app.fn_elegir_servicios_hospital(uuid[], jsonb, uuid)',
+                           'app.fn_guardar_sala(uuid, jsonb, integer, jsonb, uuid)', 'app.fn_quitar_sala(uuid, uuid)',
                            'app.fn_guardar_semana_tipo(uuid, jsonb, integer)',
                            'app.fn_guardar_excepcion(uuid, date, turno_quirurgico, asignacion_tramo, uuid, text)',
                            'app.fn_anular_excepcion(uuid)', 'app.tramos_quirofano(date, date)',

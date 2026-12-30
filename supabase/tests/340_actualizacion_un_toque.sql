@@ -2,6 +2,7 @@
 -- borrar) y la medición de uso. Dos unidades: la vecina no ve ni toca nada. Independiente de la
 -- hora: todo es relativo a now() y a la fecha de bitácora que calcula la base.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -80,8 +81,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000340c1', '00000000-0000-0000-0000-0000000340a1', '00000000-0000-0000-0000-0000000340b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000340c3', '00000000-0000-0000-0000-0000000340a1', '00000000-0000-0000-0000-0000000340b1', null, 'R1'),
   ('00000000-0000-0000-0000-0000000340c2', '00000000-0000-0000-0000-0000000340a2', '00000000-0000-0000-0000-0000000340b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000340b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000340b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000340b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000340b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000340d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000340d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -89,7 +90,7 @@ grant select, insert, update on k to authenticated;
 
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_actualizacion_diaria(uuid, public.valor_actualizacion, text, uuid, text, text, text, jsonb)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_anular_actualizacion(uuid)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.uso_actualizaciones(date, date)', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_anular_actualizacion(uuid)', 'EXECUTE');
@@ -99,9 +100,9 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000340d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000340c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000340c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000340d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000340c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000340c1');
 
 -- ── «Sigue igual» de un toque y su «Deshacer» ──────────────────────────────────
 do $$
@@ -180,12 +181,12 @@ do $$
 declare r jsonb;
 begin
   -- Otro residente (en el mismo aparato del piso, con su nombre) no deshace la de otro.
-  perform app.declarar_personal('00000000-0000-0000-0000-0000000340c3');
+  perform pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000340c3');
   r := app.fn_actualizacion_diaria(pg_temp.k('b'), 'sigue_igual');
   perform pg_temp.guardar('act_c3', (r -> 'actualizacion' ->> 'id')::uuid);
   assert (r -> 'actualizacion' ->> 'creado_por')::uuid = '00000000-0000-0000-0000-0000000340c3';
   assert pg_temp.error_de(format($q$select app.fn_anular_actualizacion(%L)$q$, pg_temp.k('act_b'))) like '42501:%';
-  perform app.declarar_personal('00000000-0000-0000-0000-0000000340c1');
+  perform pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000340c1');
   -- 0422: «Ya puede irse» también se deshace aquí y devuelve el estado que tenía.
   perform pg_temp.guardar('c', pg_temp.ingresar('Tres', '3400000003'));
   r := app.fn_actualizacion_diaria(pg_temp.k('c'), 'puede_irse');

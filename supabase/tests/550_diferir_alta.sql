@@ -9,6 +9,7 @@
 --     jefe: regresa el estado, el reloj de la prealta, la gravedad y el alta iniciada con su día.
 -- Dos unidades: la vecina no ve ni toca nada. Sin depender de la hora.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -75,7 +76,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000550c1', '00000000-0000-0000-0000-0000000550a1', '00000000-0000-0000-0000-0000000550b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000550c2', '00000000-0000-0000-0000-0000000550a1', '00000000-0000-0000-0000-0000000550b1', null, 'R1');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000550b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000550b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000550d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000550d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -102,7 +103,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000550d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000550c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000550c1');
 
 -- ── 1. Solo a un paciente de alta ──────────────────────────────────────────────
 do $$
@@ -164,10 +165,10 @@ begin
   select * into d from public.altas_diferidas where id = pg_temp.k('a_dif');
   -- Otro residente no lo deshace.
   perform pg_temp.como('00000000-0000-0000-0000-0000000550d2');
-  perform app.declarar_personal('00000000-0000-0000-0000-0000000550c2');
+  perform pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000550c2');
   assert pg_temp.error_de(format($q$select app.fn_deshacer_diferir_alta(%L)$q$, d.id)) like '42501:%';
   perform pg_temp.como('00000000-0000-0000-0000-0000000550d1');
-  perform app.declarar_personal('00000000-0000-0000-0000-0000000550c1');
+  perform pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000550c1');
   r := app.fn_deshacer_diferir_alta(d.id);
   assert r ->> 'estado' = 'prealta' and not (r ->> 'repetido')::boolean, r;
   assert (pg_temp.e(e)).prealta_hasta = d.prealta_hasta_previo and (pg_temp.e(e)).estado_motivo = d.estado_motivo_previo,
@@ -199,7 +200,7 @@ begin
   assert r ->> 'estado' = 'prealta' and not (pg_temp.e(e)).grave and (pg_temp.e(e)).grave_motivo is null,
     (pg_temp.e(e))::text;
   perform pg_temp.como('00000000-0000-0000-0000-0000000550d1');
-  perform app.declarar_personal('00000000-0000-0000-0000-0000000550c1');
+  perform pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000550c1');
 end $$;
 
 -- ── 5. Ya grave: «Sí» sin motivo conserva el suyo; «No» no le quita la marca ─────

@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { leerZonaDeLaUnidad } from "@/lib/datos/censo/zona";
 import { unidadImpresa } from "@/lib/dominio/identidad";
 import {
   archivoImpreso,
@@ -22,6 +23,9 @@ import { leerPapelOficial } from "@/lib/datos/quirofano/mesa/oficial";
 import { archivoOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { renderizarPDF } from "@/lib/pdf/renderizar";
 import { leerActa } from "@/lib/datos/quirofano/colegiada-directorio";
+import { leerComprobante } from "@/lib/datos/quirofano/comprobante";
+import { PlantillaComprobante } from "@/lib/pdf/plantillas/quirofano/comprobante";
+import { direccionParaElPaciente } from "../atencion";
 import { contarHojasPDF, LEYENDA_IMPRESO } from "../censo-impreso";
 import { leerIdentidad, logosParaImprimir } from "../identidad";
 import { identidadParaActa } from "../privilegiado/logos-colegiada";
@@ -75,17 +79,11 @@ function errorDeBase(e: { code?: string; message?: string; hint?: string }): Err
   return new ErrorImpresoQuirofano(500, "No se pudo generar la hoja. Vuelve a intentarlo.");
 }
 
-/** Identidad de la unidad y logos a color (Jefatura › Identidad); si falla, neutro. */
+/** Identidad de la unidad y logos a color (Jefatura › Identidad); si falla, neutro. Sin la hora del hospital no se imprime. */
 async function membrete(cliente: ClienteSupabase, servicio: string): Promise<MembreteQuirofano> {
   const [identidad, zona] = await Promise.all([
     leerIdentidad(cliente).catch(() => null),
-    cliente
-      .schema("app")
-      .rpc("tablero_servicio", { p_desde: "2000-01-01", p_hasta: "2000-01-01" })
-      .then(
-        ({ data }) => (data as { zona?: string } | null)?.zona ?? null,
-        () => null,
-      ),
+    leerZonaDeLaUnidad(cliente),
   ]);
   const logos = identidad
     ? await logosParaImprimir(cliente, identidad, false).catch(() => ({
@@ -173,6 +171,38 @@ async function pdfHojasQuirurgicas(
   };
 }
 
+/**
+ * El comprobante que se lleva el paciente (1491): quien mandó la solicitud y la jefatura, mientras la cirugía siga pendiente (lo
+ * decide la base). Si el servicio aún no tiene dirección para el paciente, sale sin código; si no se pudo leer, no sale: el
+ * paciente se llevaría un papel con el que no puede revisar su fecha.
+ */
+export async function generarComprobante(
+  cliente: ClienteSupabase,
+  solicitud: string,
+  origen: string,
+): Promise<ImpresoQuirofano> {
+  const r = await leerComprobante(cliente, solicitud);
+  if (!r.ok) {
+    const [estado, mensaje] = FALLO_COMPROBANTE[r.codigo];
+    throw new ErrorImpresoQuirofano(estado, mensaje);
+  }
+  const [m, urlPaciente] = await Promise.all([
+    membrete(cliente, r.comprobante.servicio),
+    direccionParaElPaciente(cliente, origen),
+  ]);
+  const pdf = await renderizarPDF(
+    createElement(PlantillaComprobante, { comprobante: r.comprobante, membrete: m, urlPaciente }),
+  );
+  return { pdf, archivo: "comprobante-de-cirugia.pdf", hojas: contarHojasPDF(pdf) };
+}
+
+const FALLO_COMPROBANTE = {
+  sin_permiso: [403, "Solo quien mandó la solicitud o la jefatura imprimen su comprobante."],
+  no_encontrado: [404, "Esa solicitud ya no está. Vuelve a cargar."],
+  ya_no_pendiente: [409, "Esta cirugía ya no está pendiente: no lleva comprobante."],
+  fallo: [500, "No se pudo generar el comprobante. Vuelve a intentarlo."],
+} as const;
+
 // ── El pedido de la ruta `api/quirofano/pdf` (listas cerradas) ──
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -182,6 +212,7 @@ export const TIPOS_IMPRESO_QUIROFANO = [
   "paquete_urgencia",
   "acta",
   "programacion_oficial",
+  "comprobante",
 ] as const;
 export type TipoImpresoQuirofano = (typeof TIPOS_IMPRESO_QUIROFANO)[number];
 
@@ -203,7 +234,9 @@ export type PedidoImpresoQuirofano =
   /** E4C: el acta o un anexo de la colegiada, tal como se guardó (su id). */
   | { tipo: "acta"; acta: string }
   /** Programación oficial (1246) de uno o varios días, o una versión de un día; solo moderadores. */
-  | { tipo: "programacion_oficial"; dias: string[]; version: number | null; ver: boolean };
+  | { tipo: "programacion_oficial"; dias: string[]; version: number | null; ver: boolean }
+  /** 1491: el comprobante que se lleva el paciente al solicitarse su cirugía. */
+  | { tipo: "comprobante"; solicitud: string };
 
 export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofano | null {
   if (!cuerpo || typeof cuerpo !== "object" || Array.isArray(cuerpo)) return null;
@@ -212,6 +245,10 @@ export function normalizarPedidoQuirofano(cuerpo: unknown): PedidoImpresoQuirofa
   if (c.tipo === "acta") {
     if (typeof c.acta !== "string" || !UUID.test(c.acta)) return null;
     return { tipo: "acta", acta: c.acta };
+  }
+  if (c.tipo === "comprobante") {
+    if (typeof c.solicitud !== "string" || !UUID.test(c.solicitud)) return null;
+    return { tipo: "comprobante", solicitud: c.solicitud };
   }
   if (c.tipo === "programacion_oficial") {
     const dias = Array.isArray(c.dias)
@@ -280,7 +317,9 @@ export async function generarActaColegiada(
     throw acta.error === "sin_permiso"
       ? new ErrorImpresoQuirofano(403, "Solo los moderadores imprimen el acta.")
       : new ErrorImpresoQuirofano(404, "Esa acta ya no está.");
-  const m = await membreteColegiada(cliente, acta.encabezado.unidad, acta.encabezado.zona);
+  // El encabezado trae la zona desde la 0992; si faltara, la de la sesión.
+  const zona = acta.encabezado.zona ?? (await leerZonaDeLaUnidad(cliente));
+  const m = await membreteColegiada(cliente, acta.encabezado.unidad, zona);
   const pdf = await renderizarPDF(
     acta.mesa
       ? createElement(conAnexoSemanal(acta.mesa) ? PlantillaActaConAnexo : PlantillaActaMesa, {
@@ -302,7 +341,7 @@ export async function generarActaColegiada(
 async function membreteColegiada(
   cliente: ClienteSupabase,
   unidad: string | null,
-  zona: string | null,
+  zona: string,
 ): Promise<MembreteQuirofano> {
   const deLaUnidad = await identidadParaActa(cliente).catch(() => null);
   const identidad = deLaUnidad?.identidad ?? null;

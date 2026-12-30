@@ -12,6 +12,7 @@ import {
   textoFaltaParaApartar,
   type Requisito,
 } from "@/lib/dominio/quirofano/mesa/configuracion";
+import { textoDonadores } from "@/lib/dominio/censo/donadores";
 import type { ProtocoloMesa, RefCirugia } from "@/lib/dominio/quirofano/mesa/tipos";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import { textosDeRequisito, vistoAlPalomear } from "@/lib/dominio/quirofano/mesa/choque-requisito";
@@ -47,7 +48,7 @@ export interface PropsRequisitosCirugia {
    */
   propia?: { paciente: string; marca: string; pedir?: PedirEnRequisitos };
   /** Para la hora de «quién y cuándo», si otra persona ya lo cambió. */
-  zona?: string | null;
+  zona: string;
   /** El protocolo ya guardado (para que la cola o la ficha se pongan al día sin recargar). */
   alCambiar?(protocolo: ProtocoloMesa): void;
 }
@@ -85,6 +86,9 @@ export function RequisitosCirugia({
 
   const lista = requisitosDe(cirugia, p);
   const falta = textoFaltaParaApartar(p);
+  const porQueNo = falta?.startsWith("Falta")
+    ? `Para apartar ${falta.replace(/^F/, "f")}`
+    : `Todavía no se puede apartar: ${falta}`;
   const puedeProtocolo = !!edicion?.protocolo && p.editable;
   const puedeDonadores = !!edicion?.donadores;
 
@@ -147,6 +151,9 @@ export function RequisitosCirugia({
       respaldo
     );
 
+  // Lo que cuenta Piso, junto a los de aquí: ninguno cambia al otro.
+  const enPiso = textoDonadores(p.donadoresPiso);
+
   const estado = (
     <p
       className="rq-estado"
@@ -155,7 +162,7 @@ export function RequisitosCirugia({
       aria-live="polite"
     >
       <Icono nombre={p.completo ? "exito" : "atencion"} tamano={16} grosor={2.2} />
-      <span>{p.completo ? "Lista para apartar" : `Para apartar ${falta?.replace(/^F/, "f")}`}</span>
+      <span>{p.completo ? "Lista para apartar" : porQueNo}</span>
     </p>
   );
 
@@ -180,6 +187,11 @@ export function RequisitosCirugia({
             alCambiar={(n) => palomear({ donadores: n as 0 | 1 | 2 })}
           />
         </div>
+        {enPiso ? (
+          <p className="rq-en-piso" data-donadores-piso="" data-tono={enPiso.tono}>
+            En Piso · {enPiso.texto}
+          </p>
+        ) : null}
         {propia && (propia.pedir || p.material !== "no_requiere") ? (
           <ul className="rq-lista">{renglonMaterial(null)}</ul>
         ) : null}
@@ -209,6 +221,11 @@ export function RequisitosCirugia({
               <span className="rq-k">
                 <b>{r.nombre}</b>
                 <small>No impide apartar</small>
+                {enPiso ? (
+                  <small className="rq-en-piso" data-donadores-piso="" data-tono={enPiso.tono}>
+                    En Piso · {enPiso.texto}
+                  </small>
+                ) : null}
               </span>
               <Ayuda r={r} />
               <Donadores

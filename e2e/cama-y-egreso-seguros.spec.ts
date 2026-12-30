@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { tarjetaVista } from "./apoyo/avisos";
 import {
   dispositivoDe,
   haySupabase,
@@ -59,15 +60,23 @@ test("ya pasó a otro servicio: la pantalla de antes no le pone una cama de aqu�
     p_cama: "MI-4",
   });
   await opcion(page, "102").click();
-  const aviso = page.getByText(/No se cambió la cama: el paciente está con Medicina interna/);
-  await expect(aviso).toContainText("en la cama MI-4");
-  await expect(aviso).toContainText(s.medicos[1].nombre);
-  await expect(aviso).toContainText("usa «Regresa a Ortopedia»");
+  // Con la tarjeta (1419): dónde está, quién lo pasó, y no se ofrece ponerle la de aquí.
+  const tarjeta = page.getByRole("dialog", { name: "Ya está con Medicina interna" });
+  await expect(tarjeta).toContainText("MI-4 · Medicina interna");
+  await expect(tarjeta).toContainText(/Dos · \d\d:\d\d/);
+  await expect(tarjeta.getByRole("button", { name: "Regresarlo a Ortopedia" })).toBeVisible();
+  await expect(tarjeta.getByRole("button", { name: /102/ })).toHaveCount(0);
   await expect(resultado(page)).toHaveCount(0);
-  await expect(pregunta(page)).toHaveText("¿En qué cama del otro servicio está?");
+  await tarjetaVista(page);
+  await tarjeta.getByRole("button", { name: "Dejar la MI-4" }).click();
+  await page.waitForURL(/\/censo(\?|$)/);
   expect(await estancia(estanciaId)).toMatchObject({ cama: "MI-4", cama_ajena: true });
 
   // Una persona sola sí le cambia la cama de allá, sin avisos.
+  await page.goto(`/censo/${estanciaId}/cama`);
+  await expect(pregunta(page)).toHaveText("¿En qué cama del otro servicio está?", {
+    timeout: 20_000,
+  });
   await opcion(page, /^Escribir la cama/).click();
   await actual(page).getByLabel("Cama", { exact: true }).fill("MI-7");
   await opcion(page, "Guardar").click();
@@ -187,9 +196,10 @@ test("«Liberar la 301» no libera la 302: dice en cuál está y la ficha se pon
     await ruta.continue();
   });
   await tarjeta.getByRole("button", { name: "Liberar la 301" }).click();
-  await expect(
-    page.getByText(/No se liberó ninguna cama: el paciente ya está en la 302/).first(),
-  ).toBeVisible();
+  const pregunta = page.getByRole("dialog", { name: "Ya lo cambiaron de cama" });
+  await expect(pregunta).toContainText("302");
+  await tarjetaVista(page);
+  await pregunta.getByRole("button", { name: "Dejar la 302" }).click();
   await page.unroute("**/*");
   expect(await estancia(estanciaId)).toMatchObject({ cama: "302" });
   await expect(tarjeta.locator("[data-cama-fuera]")).toHaveText(" · cama 302 apartada", {
@@ -360,7 +370,7 @@ test("«Deshacer» del aviso sin respuesta: repetirlo dice que sigue en el censo
   await expect(deshacer).toHaveCount(0);
 });
 
-test("«Liberar y usar»: si su paciente ya está en otra lo dice y deja usarla; si solo se liberó, también lo dice", async ({
+test("«Liberar y usar»: si su paciente ya está en otra lo dice y deja usarla; si no se le pudo poner, tampoco se libera (1419)", async ({
   page,
 }) => {
   const s = await sembrarCensoIngreso();
@@ -395,19 +405,19 @@ test("«Liberar y usar»: si su paciente ya está en otra lo dice y deja usarla;
   };
   await liberar("221");
   await expect(
-    page.getByText(/No se liberó ninguna cama: el paciente ya está en la 222/),
+    page.getByText(/La 221 ya no está apartada: su paciente ya está en la 222/),
   ).toBeVisible();
   await page.getByRole("button", { name: "Usar la 221: está libre" }).click();
   await expect(resultado(page)).toHaveText("Cama 221");
   expect(await estancia(usa.estanciaId)).toMatchObject({ cama: "221" });
   expect(await estancia(deja.estanciaId)).toMatchObject({ cama: "222" });
 
-  // Se libera la 222, pero al ponérsela ya pasó a otro servicio.
+  // Al tocar, ya pasó a otro servicio: no se le pone, y la 222 sigue apartada de quien está fuera.
   alGuardar = async () => {};
   await page.goto(`/censo/${usa.estanciaId}/cama`);
   n = 0;
   alGuardar = async (i) => {
-    if (i === 2)
+    if (i === 1)
       await otra("fn_pasa_a_otro_servicio", {
         p_estancia: usa.estanciaId,
         p_servicio: "Medicina interna",
@@ -417,8 +427,8 @@ test("«Liberar y usar»: si su paciente ya está en otra lo dice y deja usarla;
       });
   };
   await liberar("222");
-  await expect(page.getByText(`Se liberó la 222; ${nombre} no cambió de cama`)).toBeVisible();
-  expect(await estancia(deja.estanciaId)).toMatchObject({ cama: null });
+  await expect(page.getByRole("dialog", { name: "Ya está con Medicina interna" })).toBeVisible();
+  expect(await estancia(deja.estanciaId)).toMatchObject({ cama: "222" });
   expect(await estancia(usa.estanciaId)).toMatchObject({ cama: "MI-4" });
 });
 
@@ -722,12 +732,14 @@ for (const ancho of [320, 1280])
     await page.waitForTimeout(600);
     expect(await encimados(hoja)).toEqual([]);
     await foto(page, `motivo-${ancho}`);
-    // Escape o la X no pierden lo escrito en «Otro».
+    // Escape o la X no pierden lo escrito.
     await hoja.getByRole("button", { name: "Otro" }).click();
     await hoja.getByLabel("Motivo").fill("Lo confundieron");
     await page.keyboard.press("Escape");
     await expect(hoja).toBeHidden();
+    // Al volver se elige otra vez de la lista; lo escrito sigue en «Otro».
     await deshacerA(page, nombre).click();
+    await hoja.getByRole("button", { name: "Otro" }).click();
     await expect(hoja.getByLabel("Motivo")).toHaveValue("Lo confundieron");
     await hoja.getByRole("button", { name: "Regresar al censo" }).click();
     await expect(page.getByText(`${nombre} · cama 701`)).toBeVisible();

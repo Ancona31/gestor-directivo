@@ -73,7 +73,13 @@ async function sembrar(): Promise<Escenario> {
   const cirugias = new Map<string, string>();
   const solicitar = async (paciente: string, dx: string, cx: string, incapacidad = false) => {
     const { error } = await cliente.schema("app").rpc("fn_solicitar_externa", {
-      p_paciente: { nss: nssFicticio(), agregado: "1F1963OR", nombre: paciente, edad: 63 },
+      p_paciente: {
+        nss: nssFicticio(),
+        agregado: "1F1963OR",
+        nombre: paciente,
+        edad: 63,
+        telefono: "9990000001",
+      },
       p_cirugia: {
         diagnostico_cie10: "M17.1",
         diagnostico_texto: dx,
@@ -129,7 +135,6 @@ async function sembrar(): Promise<Escenario> {
   psql(`begin;
         select set_config('request.jwt.claim.sub', '${jefeAuth}', true),
                set_config('request.jwt.claims', '{"sub": "${jefeAuth}"}', true);
-        set local role authenticated;
         select app.fn_programar('${cirugias.get(programada)}', null, '${sala}', '${inicio}'::timestamptz, 120);
         commit;`);
   const { data, error } = await cliente.schema("app").rpc("fn_ingresar_paciente", {
@@ -276,7 +281,10 @@ test("mis solicitudes: primero lo que necesita algo del médico", async ({ brows
     await expect(grupos.nth(2)).toContainText(e.espera);
     await medir("mis-solicitudes");
     await grupos.nth(0).getByRole("button").click();
-    await expect(page.locator("[data-detalle-solicitud]")).toContainText("Laboratorios vencidos");
+    await expect(page.locator("[data-detalle-solicitud]")).toContainText("Necesita algo de ti");
+    await expect(page.locator('[data-estudio="laboratorios"][data-abierto]')).toContainText(
+      "Venció el",
+    );
     await page.waitForTimeout(400);
     await medir("mis-solicitudes-detalle", { selector: "dialog[open]" });
   });
@@ -347,13 +355,15 @@ test("solicitar cirugía: tres pasos, un botón que dice qué falta y «‹» re
     await entrarMedico(page, e);
     await page.goto("/quirofano/solicitar");
     const boton = page.locator("[data-enviar]");
-    await expect(boton).toHaveText(/Faltan 4 · sigue: NSS$/);
+    await expect(boton).toHaveText(/Faltan 5 · sigue: NSS$/);
     await medir("solicitar-paciente", { teclado: true });
     await boton.click();
     await expect(page.locator('[data-campo="nss"]')).toBeFocused();
     await page.locator('[data-campo="nss"]').fill(nssFicticio());
     await page.locator('[data-campo="agregado"]').fill("1F1963OR");
     await page.locator('[data-campo="nombre"]').fill(`Paciente Celular ${ancho} ${oscuro ? 1 : 0}`);
+    await expect(boton).toHaveText(/Falta: teléfono$/);
+    await page.locator('[data-campo="telefono"]').fill("9990000001");
     await expect(boton).toHaveText(/Seguir$/);
     await boton.click();
     await expect(boton).toHaveText(/Faltan 6 · sigue: diagnóstico$/);

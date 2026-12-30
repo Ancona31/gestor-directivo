@@ -10,6 +10,7 @@ import {
   diaDelCalendario,
   diasDeLaSemana,
   estadoCirugia,
+  horarioEvento,
   horasDeRejilla,
   itemsDelDia,
   motivoAusencia,
@@ -22,7 +23,15 @@ import {
 } from "@/lib/dominio/agenda-calendario";
 import { DIAS_SEMANA_CORTOS, diaSemana, esFinDeSemana, lunesDe } from "@/lib/dominio/quirofano/dia";
 import { useCalendario, useMinutoDe } from "./contexto";
-import { FondoDelDia, NumeroDelDia, Pastilla, PastillaBarra, PastillaFestivo } from "./piezas";
+import {
+  FondoDelDia,
+  FondoPorHora,
+  NumeroDelDia,
+  Pastilla,
+  PastillaBarra,
+  PastillaFestivo,
+  PastillaR1,
+} from "./piezas";
 
 const PX_HORA_SEMANA = 46;
 const PX_HORA_DIA = 54;
@@ -77,11 +86,17 @@ function Bloque({
       <Pastilla
         elegido={{ tipo: "evento", id: e.id, dia }}
         clase={clases("ca-blk evento", bajito)}
-        etiqueta={`${e.hora} ${nombreEvento(e)}`}
+        etiqueta={`${horarioEvento(e)}, ${nombreEvento(e)}`}
         style={style}
       >
-        <b>{nombreEvento(e, angosto)}</b>
-        <small>{e.hora}</small>
+        {bajito ? (
+          <b>{`${e.hora} ${nombreEvento(e, angosto)}`}</b>
+        ) : (
+          <>
+            <b>{nombreEvento(e, angosto)}</b>
+            <small>{angosto ? e.hora : horarioEvento(e)}</small>
+          </>
+        )}
       </Pastilla>
     );
   }
@@ -141,7 +156,10 @@ export function SemanaAncha({ fecha }: { fecha: string }) {
   const barras = barrasDeLaSemana(calendario, capas, lunes);
   const { de, a } = horasDeRejilla(dias.flatMap((x) => x.bloques));
   const arriba =
-    4 + ALTO_BARRA * (Number(capas.guardias) + Number(dias.some((x) => x.d.festivo !== null)));
+    4 +
+    ALTO_BARRA *
+      (Number(capas.guardias) +
+        Math.max(...dias.map((x) => Number(x.d.festivo !== null) + Number(x.d.r1 !== null))));
   const carriles = Math.max(0, ...barras.map((b) => b.carril + 1));
   return (
     <div className="ca-tablero" data-vista="semana">
@@ -166,6 +184,7 @@ export function SemanaAncha({ fecha }: { fecha: string }) {
           >
             <FondoDelDia dia={d.dia} />
             <PastillaGuardia d={d} />
+            <PastillaR1 d={d} />
             {d.festivo ? <PastillaFestivo d={d} /> : null}
           </div>
         ))}
@@ -188,7 +207,7 @@ export function SemanaAncha({ fecha }: { fecha: string }) {
             className={clases("ca-col", esFinDeSemana(d.dia) && "ca-fin")}
             style={{ "--ph": `${PX_HORA_SEMANA}px` } as CSSProperties}
           >
-            <FondoDelDia dia={d.dia} />
+            <FondoPorHora dia={d.dia} de={de} px={PX_HORA_SEMANA} />
             <LineaDeAhora dia={d.dia} de={de} a={a} px={PX_HORA_SEMANA} />
             {bloques.map((b) => (
               <Bloque key={claveBloque(b)} b={b} dia={d.dia} de={de} px={PX_HORA_SEMANA} angosto />
@@ -216,6 +235,7 @@ export function DiaAncho({ fecha }: { fecha: string }) {
     <div className="ca-tablero" data-vista="dia" data-dia={fecha}>
       {conPildoras ? (
         <div className="ca-td-dia">
+          <PastillaR1 d={d} larga />
           {d.festivo ? <PastillaFestivo d={d} icono /> : null}
           <PastillaGuardia d={d} larga />
           {d.ausencias.map((x) => (
@@ -255,6 +275,7 @@ export function DiaAncho({ fecha }: { fecha: string }) {
             className="ca-col"
             style={{ "--ph": `${PX_HORA_DIA}px` } as CSSProperties}
           >
+            <FondoPorHora dia={fecha} de={de} px={PX_HORA_DIA} />
             <LineaDeAhora dia={fecha} de={de} a={a} px={PX_HORA_DIA} />
             {c.bloques.map((b) => (
               <Bloque key={claveBloque(b)} b={b} dia={fecha} de={de} px={PX_HORA_DIA} />

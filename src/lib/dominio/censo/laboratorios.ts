@@ -10,8 +10,10 @@
  */
 import { instanteDePared } from "../corte-guardia";
 import { fechaEnZona } from "../fechas";
-import { claveDeNombre } from "../historico-labs";
+import { claveDeNombre, nombreNormal } from "../historico-labs";
 import { ahoraDelServidor } from "../reloj";
+import { estudioSeguro } from "./estudios-pendiente";
+import { estudiosEnValor, estudiosParecidos } from "./lectura-de-laboratorios";
 
 export interface LabPersonalizado {
   id: string;
@@ -85,14 +87,52 @@ export function esLaboratorioClasico(nombre: string): boolean {
 /**
  * ¿Va en su renglón de la batería y no como «otro»? Los clásicos siempre; desde 0710, INR, TTPa,
  * creatinina, PCR y procalcitonina (con sus sinónimos) cuando el valor es un número
- * (app.lab_otro_nuevo_valido). Un resultado que no es número («< 0.05») sí se queda como «otro»:
- * el renglón es numérico. Lo ya capturado como «otro» se puede seguir corrigiendo.
+ * (app.lab_otro_motivo). Un resultado que no es número («< 0.05») sí se queda como «otro»: el
+ * renglón es numérico.
  */
 export function esLaboratorioFijo(nombre: string, valor?: string | null): boolean {
   if (esLaboratorioClasico(nombre)) return true;
-  if (claveDeNombre(nombre) === null) return false;
+  // También los clásicos con otro nombre («Glucosa central»): fuera de su renglón no avisan (pedido 98).
+  if (estudioSeguro(nombre) === null && claveDeNombre(nombre) === null) return false;
   const v = textoCorto(valor ?? "");
   return valor === undefined || valor === null || !v || valorNumerico(v) !== null;
+}
+
+/** Avisan en su renglón: si un nombre solo se les parece, se pregunta. Los demás se guardan aparte. */
+const SIN_AVISO: readonly string[] = ["creatinina", "inr", "ttpa", "pcr", "procalcitonina"];
+
+/** Espejo de app.lab_otro_motivo (1430): por qué no se guarda como «otro»; null si se puede. */
+function motivoDeOtro(nombre: string, valor: string): "fijo" | "dudoso" | null {
+  if (esLaboratorioFijo(nombre, valor)) return "fijo";
+  return /[0-9]/.test(`${nombre} ${valor}`) &&
+    estudiosParecidos(nombre).length > 0 &&
+    !SIN_AVISO.includes(estudioSeguro(nombre) ?? "")
+    ? "dudoso"
+    : null;
+}
+
+/**
+ * La regla de la captura (app.lab_otro_valido). Al corregir, lo que conserva su nombre pasa si ya estaba
+ * así o si su nombre no dice con seguridad cuál es.
+ */
+function problemaDeNombre(
+  nombre: string,
+  valor: string,
+  antes?: { nombre: string; valor: string } | null,
+): string | null {
+  const motivo = motivoDeOtro(nombre, valor);
+  if (!motivo) return null;
+  if (
+    antes &&
+    !esLaboratorioClasico(nombre) &&
+    nombreNormal(nombre) === nombreNormal(antes.nombre) &&
+    (motivoDeOtro(antes.nombre, antes.valor) === motivo ||
+      (estudioSeguro(nombre) === null && claveDeNombre(nombre) === null))
+  )
+    return null;
+  return motivo === "fijo"
+    ? `${nombre} ya tiene su renglón: captúralo en la batería de laboratorios`
+    : `Di qué resultado es «${nombre}»: si es uno que avisa, va en su renglón`;
 }
 
 /**
@@ -105,8 +145,8 @@ export function problemaLaboratorio(
     valor: string;
     unidad?: string | null;
     tomadoEn?: Date;
-    /** true al corregir uno ya guardado: solo los clásicos se rechazan (igual que la base). */
-    corrige?: boolean;
+    /** Al corregir, lo que estaba guardado. */
+    antes?: { nombre: string; valor: string } | null;
   },
   ingresoEn: Date,
   ahora: Date = ahoraDelServidor(),
@@ -115,9 +155,11 @@ export function problemaLaboratorio(
   const valor = textoCorto(entrada.valor);
   const unidad = textoCorto(entrada.unidad);
   if (!nombre || nombre.length > LARGO_NOMBRE_LAB) return "El nombre va de 1 a 60 caracteres";
-  if (entrada.corrige ? esLaboratorioClasico(nombre) : esLaboratorioFijo(nombre, valor))
-    return `${nombre} ya tiene su renglón: captúralo en la batería de laboratorios`;
+  const deNombre = problemaDeNombre(nombre, valor ?? "", entrada.antes);
+  if (deNombre) return deNombre;
   if (!valor || valor.length > LARGO_VALOR_LAB) return "El valor va de 1 a 40 caracteres";
+  if (estudiosEnValor(valor).length)
+    return `«${valor}» va en «Capturar laboratorios», en su renglón: ahí sí avisa`;
   if (unidad && unidad.length > LARGO_UNIDAD_LAB) return "La unidad va hasta 20 caracteres";
   const tomado = entrada.tomadoEn ?? ahora;
   if (tomado.getTime() > ahora.getTime() + 5 * 60_000)

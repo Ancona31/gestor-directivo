@@ -4,6 +4,7 @@
 -- pedido) y lo cierran; el estudio escrito aparte sigue pidiendo su resultado o foto; los de solo
 -- texto no cambian. Dos unidades: la vecina no ve ni toca nada. Sin hora fija.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -91,8 +92,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9989620' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000962c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000962b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000962b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000962b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000962b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000962d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-0000000962d' || n)::uuid, null, null)).id
@@ -124,11 +125,11 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000962d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000962c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000962c9');
 select pg_temp.guardar('b', pg_temp.ingresar('Vecino', '9620000009', null));
 select pg_temp.guardar('bp', pg_temp.pedir(pg_temp.k('b'), '["hb"]'));
 select pg_temp.como('00000000-0000-0000-0000-0000000962d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000962c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000962c1');
 select pg_temp.guardar('a', pg_temp.ingresar('Listo', '9620000001', null));
 select pg_temp.completar(pg_temp.k('a'));
 
@@ -187,12 +188,12 @@ begin
   x := pg_temp.p(p);
   assert x.estado = 'abierto' and (x.datos #>> '{capturados,pcr,valor}')::numeric = 12;
   assert pg_temp.error_de(format($q$select app.fn_resolver_pendiente(%L, null)$q$, p)) like 'P0001:%resultado%';
-  perform app.fn_resolver_pendiente(p, 'Ferritina 300');
+  perform app.fn_capturar_bateria(e, now(), gen_random_uuid(), '{}', '[{"nombre": "Ferritina", "valor": "300"}]', true, null, null, p);
   x := pg_temp.p(p);
   assert x.estado = 'resuelto' and x.cierre_nota = 'PCR 12 · Ferritina 300', x.cierre_nota;
 end $$;
 
--- ── 4. Los viejos de solo texto siguen igual ────────────────────────────────────
+-- ── 4. El de solo texto se cierra con su laboratorio, no con texto (pedido 98) ─────────
 do $$
 declare
   p uuid := (app.fn_crear_pendiente(pg_temp.k('a'), 'lab_especial', 'Ferritina', '{"escrito": true}',
@@ -201,7 +202,8 @@ begin
   perform pg_temp.bateria(pg_temp.k('a'), '{"hb": 12}', null, '1 minute');
   assert (pg_temp.p(p)).estado = 'abierto' and not (pg_temp.p(p)).datos ? 'capturados';
   assert pg_temp.error_de(format($q$select app.fn_resolver_pendiente(%L, null)$q$, p)) like 'P0001:%resultado%';
-  perform app.fn_resolver_pendiente(p, 'Ferritina 120');
+  assert pg_temp.error_de(format($q$select app.fn_resolver_pendiente(%L, 'Ferritina 120')$q$, p)) like 'P0001:%día de la toma%';
+  perform app.fn_capturar_bateria(pg_temp.k('a'), now(), gen_random_uuid(), '{}', '[{"nombre": "Ferritina", "valor": "120"}]', true, null, null, p);
   assert (pg_temp.p(p)).cierre_nota = 'Ferritina 120';
 end $$;
 
@@ -214,7 +216,7 @@ begin
 end $$;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000962d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000962c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000962c9');
 do $$
 begin
   assert not exists (select from public.pendientes where estancia_id = pg_temp.k('a'));

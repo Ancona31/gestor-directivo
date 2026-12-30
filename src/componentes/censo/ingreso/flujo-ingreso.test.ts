@@ -42,6 +42,8 @@ import {
   textoPedidoHbPosqx,
   textoEsperaCamaIngreso,
   protocoloEnBlanco,
+  faltaConLoContestado,
+  guardaAlgoDelProtocolo,
   renglonesIngreso,
   renglonesProtocolo,
   type DatosEmbudoIngreso,
@@ -51,7 +53,7 @@ import {
   valoracionesDelIngreso,
 } from "./flujo-ingreso";
 import { bateriaEnBlanco, type FijoBateria } from "@/lib/dominio/censo";
-import { avanzar, iniciarFlujo } from "@/componentes/ui/embudo-flujo";
+import { avanzar, editarDesdeResumen, iniciarFlujo } from "@/componentes/ui/embudo-flujo";
 
 /** Batería con fecha elegida (ayer respecto del ingreso de prueba) y los valores tecleados. */
 const bateria = (
@@ -1290,13 +1292,51 @@ describe("posquirúrgico: quien operó no puede ser tratante (1242)", () => {
   });
   it("«¿Quién lo operó?» ofrece al jefe, primero y señalado; los médicos de base no cambian", () => {
     expect(cirujanosDelPosquirurgico(medicos, [jefe])).toEqual([
-      { ...jefe, esJefe: true },
-      { ...medicos[0], esJefe: false },
-      { ...medicos[1], esJefe: false },
+      { ...jefe, esJefe: true, termino: false },
+      { ...medicos[0], esJefe: false, termino: false },
+      { ...medicos[1], esJefe: false, termino: false },
     ]);
     // Sin el dato (o sin jefe activo): la lista de antes.
     expect(cirujanosDelPosquirurgico(medicos, []).map((m) => m.id)).toEqual(["m1", "m2"]);
     expect(medicos.map((m) => m.id)).toEqual(["m1", "m2"]);
+  });
+  it("«¿Quién lo operó?» ofrece también al suplente de fuera que terminó ayer; de tratante, no", () => {
+    const deFuera = [
+      // Hoy suple: ya viene en `medicos` y no se repite.
+      { ...medicos[1], termino: false },
+      { id: "f1", nombre: "Dr. Prueba De Fuera", termino: true },
+    ];
+    const lista = cirujanosDelPosquirurgico(medicos, [jefe], deFuera);
+    expect(lista.map((m) => [m.id, m.termino])).toEqual([
+      ["j1", false],
+      ["m1", false],
+      ["m2", false],
+      ["f1", true],
+    ]);
+    const d = posqx({ cirugia: "urgencia", cirujano: { id: "f1", nombre: "Dr. Prueba De Fuera" } });
+    expect(d.medico).toBeNull();
+    expect(eligeTratante(d)).toBe(true);
+    expect(tratanteOk(d)).toBe(false);
+  });
+  it("si la base no acepta al cirujano: vuelve a «¿Quién lo operó?», y con otro regresa al resumen", () => {
+    const def = definicionIngreso();
+    const capturado: Partial<DatosEmbudoIngreso> = {
+      cirugia: "urgencia",
+      operacion: { cie9: "79.35", descripcion: "Reducción abierta con fijación interna, fémur" },
+      operacionTexto: "Osteosíntesis de prueba",
+      motivoUrg: "fractura_expuesta",
+      cama: "305-A",
+    };
+    const d = posqx({ ...capturado, cirujano: medicos[0] });
+    const f = editarDesdeResumen(def, d, { ...iniciarFlujo("qx"), actual: "resumen" }, "cirujano");
+    expect(f.actual).toBe("cirujano");
+    // Otro médico de base: un toque y al resumen, sin volver a preguntar nada.
+    const deBase = posqx({ ...capturado, cirujano: medicos[1] });
+    expect(avanzar(def, deBase, f).actual).toBe("resumen");
+    expect(deBase).toMatchObject(capturado);
+    expect(planDeIngreso(deBase).ingreso.cirujanoId).toBe("m2");
+    // El jefe no puede ser tratante: solo se pregunta eso.
+    expect(avanzar(def, posqx({ ...capturado, cirujano: jefe }), f).actual).toBe("med");
   });
   it("urgencia sin registrar: se elige al jefe, luego al tratante, y el plan lleva a los dos", () => {
     const def = definicionIngreso();
@@ -1390,5 +1430,22 @@ describe("posquirúrgico: quien operó no puede ser tratante (1242)", () => {
       marcas: { nss: "previo" as const, agregado: "previo" as const, nombre: "previo" as const },
     };
     expect(avanzar(def, posqx(), e).actual).toBe("med");
+  });
+});
+
+describe("lo contestado que otra persona ya capturó", () => {
+  const NADA = { labs: [], ecg: false, rxLesion: false, tele: false, vpo: false, vpa: false };
+  it("sigue a la vista; lo que no se contestó, no", () => {
+    const p = { ...protocoloEnBlanco(), vpo: "apto" as const, labsModo: "capt" as const };
+    const f = faltaConLoContestado(NADA, p, ["tp", "hb"]);
+    expect(f).toEqual({ ...NADA, vpo: true, labs: ["hb", "tp"] });
+    expect(faltaConLoContestado(NADA, protocoloEnBlanco(), ["hb"])).toEqual(NADA);
+  });
+  it("«Aún no» no guarda nada", () => {
+    const p = { ...protocoloEnBlanco(), ecg: false, vpo: "pedir" as const };
+    expect(guardaAlgoDelProtocolo({ ...p, labsModo: "pedir" })).toBe(false);
+    expect(guardaAlgoDelProtocolo({ ...p, labsModo: "tomados" })).toBe(true);
+    expect(guardaAlgoDelProtocolo({ ...p, vpa: "no_apto" })).toBe(true);
+    expect(guardaAlgoDelProtocolo({ ...p, tele: true })).toBe(true);
   });
 });

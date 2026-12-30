@@ -13,6 +13,7 @@
 -- Lo relativo a "ahora" se calcula con app.relevo_de_entrega(servicio, now()): pasa a cualquier
 -- hora (scripts/bd-reloj.sh).
 begin;
+\ir lib/computadora_del_piso.sql
 -- El cierre se acepta desde las 05:00 del día del relevo (0330). Para cerrar a cualquier hora en
 -- esta prueba, la ventana abre «desde siempre» solo dentro de esta transacción (se deshace con el
 -- rollback); el horario se prueba en 330_entrega_clinica.sql.
@@ -187,13 +188,12 @@ end $$;
 
 -- ── 2. Sesiones ────────────────────────────────────────────────────────────────
 create temp table tok as
-  select app.crear_enlace('00000000-0000-0000-0000-0000000185b1', 'personal') as a,
-         app.crear_enlace('00000000-0000-0000-0000-0000000185b2', 'personal') as b,
-         app.crear_enlace_piso('00000000-0000-0000-0000-0000000185b1') as piso;
+  select app.crear_enlace_piso('00000000-0000-0000-0000-0000000185b1') as a,
+         app.crear_enlace_piso('00000000-0000-0000-0000-0000000185b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000185d' || n)::uuid, null, null)).id
   from generate_series(1, 5) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000185d6', null, null)).id;
-select (app.canjear_enlace((select piso from tok), '00000000-0000-0000-0000-0000000185d7', 'Piso', null)).id;
+select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000185d7', 'Piso', null)).id;
 create temp table hechas (que text primary key, r jsonb);
 -- El relevo de ahora en la unidad A para el residente que cierra (la app no ejecuta app.relevo_para):
 -- desde 0592, mientras la guardia del día de guardia de ahora no se entregue, es ese (D→A).
@@ -212,17 +212,17 @@ update public.configuracion_servicio
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000185d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000185c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000185c1');
 select pg_temp.como('00000000-0000-0000-0000-0000000185d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000185c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000185c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000185d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000185c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000185c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000185d4');
-select app.declarar_personal('00000000-0000-0000-0000-0000000185c4');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000185c4');
 select pg_temp.como('00000000-0000-0000-0000-0000000185d5');
-select app.declarar_personal('00000000-0000-0000-0000-0000000185c5');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000185c5');
 select pg_temp.como('00000000-0000-0000-0000-0000000185d6');
-select app.declarar_personal('00000000-0000-0000-0000-0000000185e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000185e1');
 
 -- ── 3. Quién puede cerrar ──────────────────────────────────────────────────────
 -- El jefe y el médico de base la recorren, pero no la cierran.

@@ -164,6 +164,10 @@ const QUIROFANO_CONFIGURACION: DestinoNavegacion = {
  * (decisión del 11-dic). La gente de la colegiada y el moderador sin jefatura entran por /colegiada.
  */
 export const RUTA_QUIROFANO_COLEGIADA = `${RUTA_QUIROFANO}/colegiada`;
+/** «Programaciones anteriores»: las copias guardadas de cada día de Mi servicio (1470). */
+export const RUTA_ANTERIORES = `${RUTA_QUIROFANO}/anteriores`;
+/** «Colegiadas anteriores», dentro del bloque Quirófano (jefatura). */
+export const RUTA_COLEGIADAS_ANTERIORES = `${RUTA_QUIROFANO_COLEGIADA}/anteriores`;
 const QUIROFANO_COLEGIADA: DestinoNavegacion = {
   href: RUTA_QUIROFANO_COLEGIADA,
   etiqueta: "Colegiada",
@@ -254,6 +258,15 @@ const ADMINISTRATIVO_CALENDARIO: DestinoNavegacion = {
   icono: "calendario",
   color: "azul",
 };
+/** Atención a pacientes (fase 12): los turnos de la jefatura y la tele. Solo el jefe y su suplente. */
+export const RUTA_ATENCION = `${RUTA_CALENDARIO}/atencion`;
+const ADMINISTRATIVO_ATENCION: DestinoNavegacion = {
+  href: RUTA_ATENCION,
+  etiqueta: "Atención a pacientes",
+  etiquetaCorta: "Atención",
+  icono: "personas",
+  color: "indigo",
+};
 
 export const BLOQUES: readonly Bloque[] = [
   {
@@ -298,9 +311,9 @@ export const BLOQUES: readonly Bloque[] = [
     clave: "administrativo",
     etiqueta: "Administrativo",
     icono: "personas",
-    destinos: [ADMINISTRATIVO_CALENDARIO],
-    // Una sola pantalla: en el teléfono no hay entre qué elegir, y la píldora regresa a los demás.
-    pestanas: [],
+    destinos: [ADMINISTRATIVO_CALENDARIO, ADMINISTRATIVO_ATENCION],
+    // Quien no es jefe tiene una sola pantalla: sin pestañas, y la píldora regresa a los demás (`pestanasDeAdministrativo`).
+    pestanas: [ADMINISTRATIVO_CALENDARIO, ADMINISTRATIVO_ATENCION],
     rutas: [RUTA_CALENDARIO],
   },
 ];
@@ -324,6 +337,7 @@ export function destinosDe(
       (d.href !== RUTA_QUIROFANO_COLEGIADA || esJefe) &&
       (d.href !== RUTA_SOLICITUDES_SERVICIO || esJefe) &&
       (d.href !== RUTA_CALENDARIO || esJefe || !!tipo) &&
+      (d.href !== RUTA_ATENCION || esJefe) &&
       (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
       (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),
   );
@@ -350,6 +364,11 @@ export function pestanasDeQuirofano(
     ),
     QUIROFANO_MAS,
   ];
+}
+
+/** La barra de abajo de Administrativo en el teléfono: solo el jefe tiene entre qué elegir. */
+export function pestanasDeAdministrativo(esJefe: boolean): DestinoNavegacion[] | null {
+  return esJefe ? BLOQUES.find((b) => b.clave === "administrativo")!.pestanas : null;
 }
 
 /** Los renglones de «Más» de Quirófano: lo que no cabe en la barra y esa persona sí puede abrir. */
@@ -525,6 +544,31 @@ export function padreDeRuta(ruta: string): Padre | null {
   if (dentro(r, RUTA_SOLICITAR_EXTERNA) || dentro(r, RUTA_MIS_SOLICITUDES)) {
     return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };
   }
+  // Las copias guardadas (1470): la lista vuelve a su pantalla; un mes, a la lista; una copia, a lo suyo.
+  if (dentro(r, RUTA_ANTERIORES)) {
+    const [anio, mes, dia] = r.slice(RUTA_ANTERIORES.length + 1).split("/");
+    if (!anio) return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: false };
+    const nombre = MESES[Number(mes) - 1];
+    if (!dia || !nombre)
+      return {
+        href: RUTA_ANTERIORES,
+        etiqueta: "Programaciones anteriores",
+        soloTelefono: false,
+      };
+    return {
+      href: `${RUTA_ANTERIORES}/${anio}/${mes}`,
+      etiqueta: `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)}`,
+      soloTelefono: false,
+    };
+  }
+  if (dentro(r, RUTA_COLEGIADAS_ANTERIORES))
+    return r === RUTA_COLEGIADAS_ANTERIORES
+      ? { href: RUTA_QUIROFANO_COLEGIADA, etiqueta: "Colegiada", soloTelefono: false }
+      : {
+          href: RUTA_COLEGIADAS_ANTERIORES,
+          etiqueta: "Colegiadas anteriores",
+          soloTelefono: false,
+        };
   // La colegiada vuelve a «Mi servicio» en el teléfono (en escritorio la barra ya la muestra).
   if (dentro(r, RUTA_QUIROFANO_COLEGIADA)) {
     return { href: RUTA_QUIROFANO, etiqueta: "Mi servicio", soloTelefono: true };

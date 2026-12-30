@@ -20,6 +20,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import {
+  cambioLoVisto,
+  ETIQUETA_RESULTADO_VALORACION,
   esperaQueLlegue,
   faltaDelPrimerTiempo,
   CICLO_DE_SOLICITUD,
@@ -37,6 +39,8 @@ import {
   type SolicitudPendiente,
   type TipoPendiente,
 } from "@/lib/dominio/censo";
+import { useLoContestado } from "@/componentes/censo/salidas/lo-contestado";
+import { CAMBIO_AL_ELEGIR } from "@/componentes/censo/salidas/vigente";
 import { PAQUETES } from "@/lib/dominio/formatos";
 import {
   asignarPendienteAccion,
@@ -99,7 +103,13 @@ export interface QuitarDesdeHoja {
 }
 
 /** El renglón discreto para quitar el pendiente, bajo los botones de la hoja. */
-function BotonQuitar({ quitar, p }: { quitar?: QuitarDesdeHoja; p: PendienteDeHoja | null }) {
+export function BotonQuitar({
+  quitar,
+  p,
+}: {
+  quitar?: QuitarDesdeHoja;
+  p: PendienteDeHoja | null;
+}) {
   if (!quitar || !p) return null;
   return (
     <Boton variante="plano" onClick={() => quitar.alElegir(p)} data-quitar-desde-hoja="">
@@ -187,6 +197,14 @@ export function HojaCierre({
     setResultado(null);
     setError(null);
   }
+  // VPO/VPA: lo que ya contestaron se enseña y va con el guardado, para no tapar lo que no se vio (1502).
+  const tipoValoracion: "vpa" | "vpo" = abierta?.tipo === "vpa" ? "vpa" : "vpo";
+  const { contestada, revisar, releer } = useLoContestado(
+    abierta && cierreDe(abierta.tipo) === "valoracion"
+      ? { ...abierta, tipo: tipoValoracion }
+      : null,
+  );
+  const [revisando, setRevisando] = useState(false);
   // «Con foto» (1315): la última etapa la pide; en lo demás, la foto sigue en el clip.
   const pideFoto = Boolean(abierta?.exigeFoto);
   const foto = useFotoDelPendiente(pideFoto ? abierta : null);
@@ -200,10 +218,15 @@ export function HojaCierre({
     (cierre !== "valoracion" ||
       (resultado !== null && (!conRecomendaciones || nota.trim().length > 0)));
 
-  function guardarValoracion(
+  async function guardarValoracion(
     p: PendienteDeHoja,
     r: "apto" | "apto_con_recomendaciones" | "no_apto",
   ) {
+    if (revisando) return;
+    setError(null);
+    setRevisando(true);
+    const visto = await revisar().finally(() => setRevisando(false));
+    if ("error" in visto) return setError(visto.error);
     const tipo: "vpa" | "vpo" = p.tipo === "vpa" ? "vpa" : "vpo";
     guardarAccion(
       iniciar,
@@ -218,10 +241,15 @@ export function HojaCierre({
           r === "apto" ? undefined : nota,
           p.pendienteId,
           clave,
+          { [tipo]: visto.visto },
         ],
         repetible: true,
       },
       (g) => {
+        if (!g.ok && cambioLoVisto(g.choque)) {
+          releer();
+          return setError(CAMBIO_AL_ELEGIR);
+        }
         if (!g.ok) return g.yaHecho && alYaHecho ? alYaHecho(g) : setError(g.error);
         alCerrado(
           p,
@@ -237,7 +265,7 @@ export function HojaCierre({
 
   function guardar() {
     if (!abierta || !listo) return;
-    if (cierre === "valoracion") return guardarValoracion(abierta, resultado!);
+    if (cierre === "valoracion") return void guardarValoracion(abierta, resultado!);
     const texto =
       cierre === "transfusion"
         ? [
@@ -270,7 +298,7 @@ export function HojaCierre({
       <Modal
         abierto={abierta !== null && !foto.recortando}
         alCerrar={() => {
-          if (!foto.subiendo) alCerrar();
+          if (!foto.subiendo && !revisando) alCerrar();
         }}
         titulo={abierta?.texto ?? ""}
         descripcion={
@@ -295,7 +323,7 @@ export function HojaCierre({
             {cierre !== "valoracion" || resultado !== null ? (
               <Boton
                 onClick={guardar}
-                cargando={guardando}
+                cargando={guardando || revisando}
                 textoCargando="Guardando…"
                 disabled={!listo}
                 data-cerrar-ciclo=""
@@ -312,7 +340,7 @@ export function HojaCierre({
                 Reimprimir solicitud
               </Boton>
             ) : (
-              <Boton variante="gris" onClick={alCerrar}>
+              <Boton variante="gris" onClick={alCerrar} disabled={revisando}>
                 Cerrar
               </Boton>
             )}
@@ -325,6 +353,11 @@ export function HojaCierre({
             <TituloDeGrupo>
               {`¿Cómo salió la valoración ${abierta?.tipo === "vpa" ? "preanestésica" : "preoperatoria"}?`}
             </TituloDeGrupo>
+          ) : null}
+          {contestada ? (
+            <Aviso>
+              {`Última ${tipoValoracion.toUpperCase()}: ${[ETIQUETA_RESULTADO_VALORACION[contestada.resultado], contestada.nota].filter(Boolean).join(" · ")}`}
+            </Aviso>
           ) : null}
           {/* Un grupo (m3): lo que se elige y, debajo, su campo. */}
           <GrupoAjustes>
@@ -348,7 +381,7 @@ export function HojaCierre({
                   // «Apto» guarda en ese toque: el aviso trae «Deshacer».
                   if (v === "apto") {
                     setResultado("apto");
-                    if (abierta && !guardando) guardarValoracion(abierta, "apto");
+                    if (abierta && !guardando) void guardarValoracion(abierta, "apto");
                   } else if (v === "no_apto") {
                     if (alNoApto && abierta) return alNoApto(abierta);
                     setResultado("no_apto");

@@ -43,7 +43,12 @@ type Fila = Pick<
 > & { paciente: Pick<FilaCenso["paciente"], "nombre"> } & Partial<
     Pick<
       FilaCenso,
-      "valoraciones" | "vigencia_labs" | "recomendaciones_servicios" | "pendientes" | "semaforo"
+      | "valoraciones"
+      | "vigencia_labs"
+      | "recomendaciones_servicios"
+      | "pendientes"
+      | "semaforo"
+      | "protocolo"
     >
   >;
 
@@ -128,6 +133,7 @@ export function listosParaProgramar(
       evidencia: evidenciaProgramar({
         valoraciones: f.valoraciones ?? { vpo: null, vpa: null },
         vigencia_labs: f.vigencia_labs,
+        protocolo: f.protocolo,
       }),
       recomendaciones: recomendacionesDeFila(f),
       leyendas: leyendasDeListo(p, ahora, zona),

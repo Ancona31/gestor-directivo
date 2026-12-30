@@ -131,7 +131,7 @@ export function ImprimirTodas({
     setError(null);
   }
 
-  // Cerrar cancela: lo que se preparaba ya no se imprime ni se marca. Cada vuelta lleva su señal.
+  // Cerrar cancela: lo que se preparaba ya no se imprime ni se marca. Cada vuelta lleva su señal (pedido 115).
   const [papel] = useState(controlDePapel);
   useEffect(() => {
     if (!abierta) papel.cerrar();

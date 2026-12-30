@@ -13,7 +13,8 @@ import {
   type ReactNode,
 } from "react";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
-import { Alerta, Boton, Icono, Modal, Notificacion } from "@/componentes/ui";
+import { Alerta, Boton, Icono, Modal, Notificacion, useZona } from "@/componentes/ui";
+import { duracionDeAviso } from "@/lib/dominio/quirofano/duracion-aviso";
 import { inicioDeMes, lunesDe, sumarDias, sumarMeses } from "@/lib/dominio/quirofano/dia";
 import { proponerEspacios } from "@/lib/dominio/quirofano/mesa/acomodo";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
@@ -29,21 +30,28 @@ import type {
   ResultadoMesa,
   TurnoMesa,
 } from "@/lib/dominio/quirofano/mesa/tipos";
-import {
-  apartarAccion,
-  apartarLoteAccion,
-  llegueAccion,
-  moverAccion,
-} from "@/lib/servidor/quirofano/mesa/mesa";
+import { llegueAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { BarraMesa, EncabezadoMesa, type VistaMesaUi } from "./BarraMesa";
 import { ControlTiempoSala } from "./TiempoDeSala";
-import { duracionDe } from "@/lib/dominio/quirofano/mesa/cola";
+import {
+  deLaCola,
+  duracionDe,
+  textoDeSuspendida,
+  YA_NO_ESTA,
+} from "@/lib/dominio/quirofano/mesa/cola";
+import {
+  RUTA_COLEGIADAS_ANTERIORES,
+  RUTA_COLEGIADAS_ANTERIORES_PIN,
+} from "@/lib/dominio/quirofano/copias";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosDeLaSemana, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
+import { useLugaresMesa, type LoVistoMesa } from "./useLugaresMesa";
 import { crearClaves } from "./claves";
+import { useAlSoltarLlegada } from "../mi-servicio/useAlSoltarLlegada";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
 import { veLasCirugias, type Regreso } from "./CirugiasSemana";
@@ -116,9 +124,8 @@ export interface PropsMesa {
   /** La vista Mes: los días del mes y su primer día. */
   mes?: DiaMes[] | null;
   mesInicio?: string;
-  /** Hoy en la unidad («AAAA-MM-DD») y su zona horaria. */
+  /** Hoy en la unidad («AAAA-MM-DD»). */
   hoy?: string;
-  zona?: string | null;
   /** «Subir cirugía» (médico de la colegiada: el formulario corto). */
   enlaceSubir?: string | null;
   /** Lo que va al inicio de la barra (volver, píldora del marco). */
@@ -132,6 +139,12 @@ export interface PropsMesa {
   dentroDeLaApp?: boolean;
   /** A dónde lleva el engrane del moderador (por omisión, /colegiada/configuracion). */
   rutaConfiguracion?: string;
+  /** `?programar=<cirugía>` («Reprogramar»): llega tomada; si algo la detiene, se abre su detalle. */
+  programarInicial?: string | null;
+  /** Sube con cada llegada con la mesa ya armada: se suelta la anterior y se toma la nueva. */
+  llegada?: number;
+  /** La que llegó ya no está tomada. */
+  alSoltarLlegada?: () => void;
 }
 
 const BANDEJA_VACIA: BandejaMesa = { porAutorizar: [], mePiden: [], propuestas: [] };
@@ -184,13 +197,16 @@ export function Mesa(props: PropsMesa) {
           avisos={props.avisos}
           oficial={props.oficial ?? null}
           cirugias={props.cirugias}
-          zona={props.zona ?? null}
           inicio={props.dentroDeLaApp ? undefined : props.inicioBarra}
           vista={vistaDeLaDireccion(consulta, props.vista)}
           dia={props.dia}
           enlaceSubir={props.enlaceSubir}
           rutaConfiguracion={props.rutaConfiguracion}
+          rutaAnteriores={rutaDeAnteriores(props.dentroDeLaApp)}
           regreso={props.regreso}
+          programar={props.programarInicial}
+          llegada={props.llegada}
+          alSoltarLlegada={props.alSoltarLlegada}
         />
       ) : (
         <MesaEscritorio {...props} />
@@ -199,8 +215,13 @@ export function Mesa(props: PropsMesa) {
   );
 }
 
+/** Las colegiadas anteriores se abren por donde se entró: dentro de la app o en /colegiada. */
+const rutaDeAnteriores = (dentroDeLaApp?: boolean) =>
+  dentroDeLaApp ? RUTA_COLEGIADAS_ANTERIORES : RUTA_COLEGIADAS_ANTERIORES_PIN;
+
 function MesaEscritorio({
   lectura,
+  dentroDeLaApp,
   cola,
   vista: vistaInicial,
   dia: diaInicial,
@@ -211,16 +232,19 @@ function MesaEscritorio({
   mes = null,
   mesInicio,
   hoy: hoyDado,
-  zona = null,
   enlaceSubir = null,
   inicioBarra,
   regreso = null,
   rutaConfiguracion,
+  programarInicial = null,
+  llegada = 0,
+  alSoltarLlegada,
 }: PropsMesa) {
   const router = useRouter();
   const ruta = usePathname();
   const { poner, consulta } = useDireccionPropia();
   const [, iniciar] = useTransition();
+  const zona = useZona();
   const hoy = hoyDado ?? lectura.generadoEn.slice(0, 10);
   const moderador = lectura.rol === "moderador";
   const juntaViva = moderador && enJunta(lectura.fase);
@@ -231,11 +255,25 @@ function MesaEscritorio({
   const diaLeido = diaInicial && lectura.dias.includes(diaInicial) ? diaInicial : null;
   const [vista, setVista] = useState<VistaMesaUi>(vistaPedida);
   const [dia, setDia] = useState(diaPedido ?? diaLeido ?? lectura.dias[0] ?? hoy);
-  const [tomada, setTomada] = useState<Tomada | null>(null);
+  const alLlegar = (): { tomada?: Tomada; hoja?: HojaMesa; aviso?: string } => {
+    if (!programarInicial) return {};
+    const item = deLaCola(cola, programarInicial);
+    if (!item) return { aviso: YA_NO_ESTA };
+    const { apartar } = permisosDeLaSemana(lectura, lectura.rol, {
+      esSuyo: true,
+      turnoDeSuServicio: false,
+    });
+    // Si algo la detiene no se toma: su detalle dice por qué.
+    if (!item.protocolo.completo || !apartar) return { hoja: { tipo: "detalle", item } };
+    if (faltaCodigoDe(item)) return { hoja: { tipo: "codigo", item } };
+    return { tomada: { tipo: "cola", item, duracionMin: duracionDe(item), completo: false } };
+  };
+  const [llego] = useState(alLlegar);
+  const [tomada, setTomada] = useState<Tomada | null>(llego.tomada ?? null);
   const [arrastrada, setArrastrada] = useState<Tomada | null>(null);
   const [moviendo, setMoviendo] = useState<string | null>(null);
   const copia = useRef<HTMLDivElement>(null);
-  const [hoja, setHoja] = useState<HojaMesa | null>(null);
+  const [hoja, setHoja] = useState<HojaMesa | null>(llego.hoja ?? null);
   const [paso, setPaso] = useState(2);
   const [servicioEnTurno, setServicioEnTurno] = useState<string | null>(null);
   const [resaltar, setResaltar] = useState<string | null>(null);
@@ -257,13 +295,24 @@ function MesaEscritorio({
   }, []);
   const [prefPanel, ponerPrefPanel] = usePreferencia(PREF_PANEL);
   const [ocupado, setOcupado] = useState(false);
-  const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(
+    llego.aviso ? { texto: llego.aviso, n: 1 } : null,
+  );
   const [forzar, setForzar] = useState<{ mensaje: string; resolver(v: boolean): void } | null>(
     null,
   );
 
   const [claves] = useState(crearClaves);
   useEffect(() => claves.olvidar(), [claves, lectura]);
+  const nombreDeSala = useCallback(
+    (id: string) => lectura.salas.find((s) => s.id === id)?.nombre,
+    [lectura],
+  );
+  const { lugares, tarjeta: tarjetaDeLugar } = useLugaresMesa(
+    zona,
+    lectura.generadoEn,
+    nombreDeSala,
+  );
 
   // Cambió la dirección (flechas, Mes, «atrás») o lo que leyó el servidor: se ve lo que dice la dirección.
   const direccion = consulta.toString();
@@ -290,6 +339,23 @@ function MesaEscritorio({
     setBorrador(null);
     if (!lectura.dias.includes(dia)) setDia(diaInicial ?? lectura.dias[0]);
   }
+  const [llegadaVista, setLlegadaVista] = useState(llegada);
+  if (llegada !== llegadaVista) {
+    setLlegadaVista(llegada);
+    const x = alLlegar();
+    setTomada(x.tomada ?? null);
+    setHoja(x.hoja ?? null);
+    setAviso((a) => (x.aviso ? { texto: x.aviso, n: (a?.n ?? 0) + 1 } : null));
+    setBorrador(null);
+    setCajon(false);
+    setDerecha(false);
+    setReabrir(false);
+  }
+  useAlSoltarLlegada(
+    programarInicial,
+    tomada?.tipo === "cola" ? tomada.item.ref.id : null,
+    alSoltarLlegada,
+  );
 
   const servicios = useMemo(() => mapaServicios(lectura), [lectura]);
   const salas = useMemo(() => new Map(lectura.salas.map((s) => [s.id, s])), [lectura]);
@@ -343,10 +409,10 @@ function MesaEscritorio({
 
   const ejecutar = useCallback(
     async (
-      f: () => Promise<ResultadoMesa<object>>,
+      f: () => Promise<ResultadoMesa<object> | null>,
       op: OpcionesEjecutar = {},
     ): Promise<boolean> => {
-      const correr = async (g: () => Promise<ResultadoMesa<object>>) => {
+      const correr = async (g: () => Promise<ResultadoMesa<object> | null>) => {
         setOcupado(true);
         try {
           return await g().catch(fallaDeAccionCallada);
@@ -372,7 +438,13 @@ function MesaEscritorio({
         if (textos.length) avisar(textos.join(" · "));
         return true;
       }
-      avisar(r.mensaje);
+      if (r.choque) {
+        // La tarjeta ya dijo qué hay y quién la cambió: se vuelve a leer y se ve.
+        op.alChocar?.(r.choque, (r as { dejo?: boolean }).dejo === true);
+        refrescar();
+        return false;
+      }
+      (op.alFallar ?? avisar)(r.mensaje);
       if (r.codigo === "conflicto" || r.codigo === "ocupado" || r.codigo === "no_existe")
         refrescar();
       return false;
@@ -493,32 +565,29 @@ function MesaEscritorio({
       };
       const s = servicios.get(servicioDeTomada(tomada));
       // Con la junta cerrada, lo del jefe queda por autorizar (lo del moderador entra directo).
-      const porAutorizar = permisosMesa(lectura.fase, lectura.rol, {
+      const porAutorizar = permisosMesa(enFecha(lectura, t.fecha).fase, lectura.rol, {
         esSuyo: true,
         turnoDeSuServicio: false,
       }).extemporaneo;
       const exito = `${s?.abreviatura ?? ""} · ${salas.get(t.salaId)?.nombre ?? ""}${porAutorizar ? " · queda por autorizar" : ""}`;
       const x = tomada;
-      const correr =
+      const visto: LoVistoMesa = {};
+      const correr = (forzar: boolean) =>
         x.tipo === "cola"
-          ? (forzar: boolean) => {
-              const envio = {
-                ref: x.item.ref,
-                lugar,
-                duracionMin: x.duracionMin !== x.item.duracionMin ? x.duracionMin : undefined,
-              };
-              return claves.enviar(envio, (clave) => apartarAccion({ ...envio, forzar, clave }));
-            }
-          : (forzar: boolean) =>
-              moverAccion({
-                programacionId: x.cirugia.programacionId,
-                version: x.cirugia.version,
-                lugar,
-                forzar,
-              });
+          ? lugares.apartar(
+              x.item.ref,
+              lugar,
+              x.duracionMin !== x.item.duracionMin ? x.duracionMin : undefined,
+              { nombre: pacienteCorto(x.item.paciente), forzar, visto },
+            )
+          : lugares.mover(x.cirugia, lugar, {
+              nombre: pacienteCorto(x.cirugia.paciente),
+              forzar,
+              visto,
+            });
       return ejecutar(() => correr(false), { exito, conForzar: correr });
     },
-    [lectura, moderador, servicios, salas, avisar, ejecutar, claves],
+    [lectura, moderador, servicios, salas, avisar, ejecutar, lugares],
   );
   const tocarEspacio = useCallback(
     (t: TurnoMesa, espacio: number, extra: boolean) => {
@@ -641,8 +710,16 @@ function MesaEscritorio({
       duracionMin: p.duracionMin,
     }));
     const ok = await ejecutar(
-      () => claves.enviar({ lote: items }, (clave) => apartarLoteAccion({ items, clave })),
-      { exito: "Enviada al jefe" },
+      () =>
+        lugares.lote(items, (id) => {
+          const i = cola.find((x) => x.ref.id === id);
+          return i && pacienteCorto(i.paciente);
+        }),
+      {
+        exito: "Enviada al jefe",
+        // Se dejó la única que quedaba: ya no hay qué enviar.
+        alChocar: (_c, dejo) => dejo && setBorrador(null),
+      },
     );
     if (ok) setBorrador(null);
   };
@@ -692,6 +769,7 @@ function MesaEscritorio({
     avisar,
     refrescar,
     ejecutar,
+    lugares,
     claves,
     modoPanel: modo,
     controlesPanel: (
@@ -783,6 +861,7 @@ function MesaEscritorio({
           }}
           inicio={inicioBarra}
           rutaConfiguracion={rutaConfiguracion}
+          rutaAnteriores={rutaDeAnteriores(dentroDeLaApp)}
           fin={
             <>
               {moderador ? <BotonOficial lunes={lectura.lunes} /> : null}
@@ -973,9 +1052,10 @@ function MesaEscritorio({
           alCerrar={() => setAviso(null)}
           titulo={aviso?.texto ?? ""}
           icono="info"
-          duracion={3200}
+          duracion={duracionDeAviso(3200, aviso?.texto)}
           posicion="pantalla"
         />
+        {tarjetaDeLugar}
         <CapaArrastre
           ref={copia}
           titulo={arrastrada ? tituloDe(arrastrada, servicios) : ""}
@@ -1235,11 +1315,15 @@ function HojaDetalle({
 }) {
   const [duracion, setDuracion] = useState(duracionDe(i));
   const [completo, setCompleto] = useState(false);
+  const permisos = permisosDeLaSemana(m.lectura, m.lectura.rol, {
+    esSuyo: true,
+    turnoDeSuServicio: false,
+  });
   const mi = m.lectura.miServicioHospitalId;
   const puedeTomar =
     i.protocolo.completo &&
     (m.moderador || (!!mi && i.servicioHospitalId === mi)) &&
-    permisosMesa(m.lectura.fase, m.lectura.rol, { esSuyo: true, turnoDeSuServicio: false }).apartar;
+    permisos.apartar;
   const colocar = () => {
     if (faltaCodigoDe(i)) return m.abrir({ tipo: "codigo", item: i });
     m.tomar({ tipo: "cola", item: i, duracionMin: duracion, completo });
@@ -1249,7 +1333,7 @@ function HojaDetalle({
       abierto
       alCerrar={alCerrar}
       titulo={i.complemento || "Cirugía"}
-      descripcion="En la cola"
+      descripcion={i.suspendida ? "Suspendida, por reprogramar" : "En la cola"}
       acciones={
         puedeTomar ? (
           <Boton ancho="completo" icono="asa" onClick={colocar} data-colocar="">
@@ -1298,16 +1382,25 @@ function HojaDetalle({
               <dd>{i.cirujano}</dd>
             </>
           ) : null}
+          {i.suspendida ? (
+            <>
+              <dt>Suspensión</dt>
+              <dd data-suspendida="">{textoDeSuspendida(i.suspendida)}</dd>
+            </>
+          ) : null}
           {!i.protocolo.completo ? (
             <>
               <dt>Protocolo</dt>
               <dd className="mesa-dd-no">
-                Incompleto: falta {i.protocolo.falta.join(", ")}. No se puede apartar hasta
+                Incompleto: {textoDeFalta(i.protocolo.falta, "sigue")}. No se puede apartar hasta
                 completarlo.
               </dd>
             </>
           ) : null}
         </dl>
+        {i.protocolo.completo && permisos.motivo && !permisos.apartar ? (
+          <p className="mesa-nota">{permisos.motivo}</p>
+        ) : null}
         <RanuraRequisitos
           cirugia={i.ref}
           servicioHospitalId={i.servicioHospitalId}

@@ -27,6 +27,7 @@ import {
 } from "@/componentes/ui";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
 import type { EgresosDeHoy } from "@/lib/dominio/censo";
+import type { ConfigLabs } from "@/lib/dominio/historico-labs";
 import {
   ETIQUETA_ESTADO,
   camaAjena,
@@ -49,6 +50,7 @@ import {
   sonApagadasDeFabrica,
   type EstadoVisible,
   conPendientesAbiertos,
+  labsNoBasicos,
 } from "@/lib/dominio/censo";
 import {
   COLUMNA_TAREA,
@@ -111,6 +113,7 @@ import { MarcaFuera } from "../_piso/FueraDeUnidad";
 import { MarcaConjunto } from "../_piso/ManejoConjunto";
 import { AgregarPendiente, ENCABEZADO_COPIA, textoCopia, textoDiagnostico } from "../_piso/Ficha";
 import { TarjetaPaciente } from "../_piso/TarjetaPaciente";
+import { SinToquesDePaso } from "../_piso/recien-movido";
 import { useLlevarAlPendiente } from "../_piso/llevar-al-pendiente";
 import { FranjaAsignados, MarcaParaTi, useAbrirAsignado, useAsignados } from "../_piso/Asignados";
 import { marcaParaTi } from "@/lib/dominio/asignados";
@@ -167,7 +170,11 @@ const TAMANOS_CELDA_CAMA: TamanosCama = {
  * se ocultan. El orden del resto es el del servicio (lo dicta el jefe, 0206): aquí van en el de
  * fábrica y `ordenarSegun` las acomoda.
  */
-function crearColumnas(ctx: ContextoVista, zona: string | null): ColumnaDatos<PacienteDelCenso>[] {
+function crearColumnas(
+  ctx: ContextoVista,
+  zona: string | null,
+  configLabs: ConfigLabs,
+): ColumnaDatos<PacienteDelCenso>[] {
   const medicos = ctx.medicos;
   const lista: ColumnaDatos<PacienteDelCenso>[] = [
     {
@@ -405,21 +412,38 @@ function crearColumnas(ctx: ContextoVista, zona: string | null): ColumnaDatos<Pa
       valor: (p) => p.alertasLab.map((a) => a.texto).join(" · "),
       celda: (p) => {
         const otros = p.alertasLab.filter((a) => a.estudio !== "hb");
-        if (otros.length === 0)
-          return (
-            <span className="text-texto-secundario">
-              {Object.values(p.labs).some(Boolean) ? "En rango" : "Sin laboratorios"}
-            </span>
-          );
         const rojo = otros.some((a) => a.nivel !== "amarillo");
+        const basicos = Object.values(p.labs).some(Boolean);
+        // Lo que no es de los cinco básicos (proBNP, creatinina): se ve, y no se dice «En rango» (pedido 98).
+        const demas = labsNoBasicos(p, configLabs);
         return (
-          <span
-            className={clases(
-              "block max-w-[10rem] truncate font-semibold",
-              rojo ? "text-rojo-texto" : "text-amarillo-texto",
-            )}
-          >
-            {otros.map((a) => a.texto).join(" · ")}
+          <span className="flex max-w-[10rem] flex-col">
+            {otros.length ? (
+              <span
+                className={clases(
+                  "truncate font-semibold",
+                  rojo ? "text-rojo-texto" : "text-amarillo-texto",
+                )}
+              >
+                {otros.map((a) => a.texto).join(" · ")}
+              </span>
+            ) : basicos || !demas.length ? (
+              <span className="text-texto-secundario">
+                {!basicos ? "Sin laboratorios" : demas.length ? "Básicos en rango" : "En rango"}
+              </span>
+            ) : null}
+            {demas.length ? (
+              <span className="truncate" title={demas.map((x) => x.texto).join(" · ")}>
+                {demas.map((x, i) => (
+                  <span key={x.texto}>
+                    {i ? " · " : null}
+                    <span className={x.fuera ? "font-semibold text-rojo-texto" : undefined}>
+                      {x.texto}
+                    </span>
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </span>
         );
       },
@@ -588,7 +612,7 @@ function Contenido({
   useAbrirAsignado(abrirAsignado);
   const [densidad, setDensidad] = useState<"compacta" | "comoda">("compacta");
   const buscador = useRef<HTMLInputElement>(null);
-  const [agregarA, setAgregarA] = useState<{ id: string; abierto: boolean } | null>(null);
+  const [agregarA, setAgregarA] = useState<{ p: PacienteDelCenso; abierto: boolean } | null>(null);
   // Orden de columnas del servicio: la cama fija al inicio; solo el jefe las mueve.
   const ordenColumnas = useOrdenColumnas(censo.config.orden_columnas, esJefe);
   const { orden } = ordenColumnas;
@@ -604,9 +628,12 @@ function Contenido({
   // Nombre corto de cada médico del censo («Dra. Cámara»), el mismo que en el impreso.
   const ctx = useMemo(() => contextoVista(censo.pacientes, yo), [censo.pacientes, yo]);
   const zona = censo.zonaHoraria;
-  const columnas = useMemo(() => crearColumnas(ctx, zona), [ctx, zona]);
+  const columnas = useMemo(
+    () => crearColumnas(ctx, zona, censo.configLabs),
+    [ctx, zona, censo.configLabs],
+  );
   const columnaTarea = useMemo(
-    () => columnaTareaJefe((p) => setAgregarA({ id: p.estancia_id, abierto: true })),
+    () => columnaTareaJefe((p) => setAgregarA({ p, abierto: true })),
     [],
   );
   const columnasVista = useMemo(() => {
@@ -737,6 +764,9 @@ function Contenido({
   );
 
   const elegido = activa ? (pacientes.find((p) => p.estancia_id === activa) ?? null) : null;
+
+  // «Agregar pendiente» del jefe: siempre a quien se le abrió, aunque ya no venga en la lectura.
+  const agregarAhora = pacientes.find((x) => x.estancia_id === agregarA?.p.estancia_id);
 
   const abrirEnEscritorio = useCallback((p: PacienteDelCenso) => setActiva(p.estancia_id), []);
   // El orden de la tabla en la vista oficial vive aquí (no dentro de la tabla) para que la tarjeta
@@ -1065,26 +1095,30 @@ function Contenido({
             ) : grupos.length === 0 ? (
               vacio
             ) : (
-              grupos.map((g) => (
-                <Lista
-                  key={g.clave}
-                  titulo={
-                    <span
-                      className={g.clave === "graves" ? "font-semibold text-rojo-texto" : undefined}
-                    >
-                      {g.titulo} · {g.filas.length}
-                    </span>
-                  }
-                >
-                  {g.filas.map((p) => (
-                    <FilaPaciente
-                      key={p.estancia_id}
-                      p={p}
-                      alAbrir={() => setActiva(p.estancia_id)}
-                    />
-                  ))}
-                </Lista>
-              ))
+              <SinToquesDePaso datos={censo}>
+                {grupos.map((g) => (
+                  <Lista
+                    key={g.clave}
+                    titulo={
+                      <span
+                        className={
+                          g.clave === "graves" ? "font-semibold text-rojo-texto" : undefined
+                        }
+                      >
+                        {g.titulo} · {g.filas.length}
+                      </span>
+                    }
+                  >
+                    {g.filas.map((p) => (
+                      <FilaPaciente
+                        key={p.estancia_id}
+                        p={p}
+                        alAbrir={() => setActiva(p.estancia_id)}
+                      />
+                    ))}
+                  </Lista>
+                ))}
+              </SinToquesDePaso>
             )}
           </div>
         </Pantalla>
@@ -1267,51 +1301,53 @@ function Contenido({
               alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
             />
           ) : (
-            <TablaDatos
-              key={vc.pestana}
-              titulo="Pacientes del censo (datos de prueba)"
-              columnas={columnasVista}
-              filas={visibles}
-              claveFila={(p) => p.estancia_id}
-              ocultas={ocultas}
-              densidad={densidad}
-              seleccion={seleccion}
-              alCambiarSeleccion={setSeleccion}
-              activa={activa}
-              alActivar={abrirEnEscritorio}
-              textoFila={textoCopia}
-              encabezadoCopia={ENCABEZADO_COPIA}
-              alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
-              etiquetaFila={etiquetaFila}
-              orden={ordenTabla}
-              alCambiarOrden={
-                enMiVista
-                  ? (o) =>
-                      ordenarFilasVista(
-                        o && esFiltrable(o.clave)
-                          ? { clave: o.clave, direccion: o.direccion }
-                          : null,
-                      )
-                  : setOrdenOficial
-              }
-              colapsadas={colapsadas}
-              alAlternarColapso={alternarColapso}
-              accionEncabezado={
-                enMiVista
-                  ? (col) =>
-                      esFiltrable(col.clave) ? (
-                        <BotonFiltroColumna
-                          titulo={col.titulo}
-                          {...menuFiltro(col.clave)}
-                          alColapsar={() => alternarColapso(col.clave)}
-                        />
-                      ) : null
-                  : undefined
-              }
-              alMoverColumna={esJefe || enMiVista ? moverColumna : undefined}
-              altoMaximo="calc(100dvh - 9.5rem)"
-              vacio={vacio}
-            />
+            <SinToquesDePaso datos={censo}>
+              <TablaDatos
+                key={vc.pestana}
+                titulo="Pacientes del censo (datos de prueba)"
+                columnas={columnasVista}
+                filas={visibles}
+                claveFila={(p) => p.estancia_id}
+                ocultas={ocultas}
+                densidad={densidad}
+                seleccion={seleccion}
+                alCambiarSeleccion={setSeleccion}
+                activa={activa}
+                alActivar={abrirEnEscritorio}
+                textoFila={textoCopia}
+                encabezadoCopia={ENCABEZADO_COPIA}
+                alCopiar={(m) => piso.avisar({ titulo: m, icono: "copiar", tono: "verde" })}
+                etiquetaFila={etiquetaFila}
+                orden={ordenTabla}
+                alCambiarOrden={
+                  enMiVista
+                    ? (o) =>
+                        ordenarFilasVista(
+                          o && esFiltrable(o.clave)
+                            ? { clave: o.clave, direccion: o.direccion }
+                            : null,
+                        )
+                    : setOrdenOficial
+                }
+                colapsadas={colapsadas}
+                alAlternarColapso={alternarColapso}
+                accionEncabezado={
+                  enMiVista
+                    ? (col) =>
+                        esFiltrable(col.clave) ? (
+                          <BotonFiltroColumna
+                            titulo={col.titulo}
+                            {...menuFiltro(col.clave)}
+                            alColapsar={() => alternarColapso(col.clave)}
+                          />
+                        ) : null
+                    : undefined
+                }
+                alMoverColumna={esJefe || enMiVista ? moverColumna : undefined}
+                altoMaximo="calc(100dvh - 9.5rem)"
+                vacio={vacio}
+              />
+            </SinToquesDePaso>
           )}
 
           <div className="flex h-5 items-center gap-x-4 overflow-hidden px-2 text-leyenda whitespace-nowrap text-texto-secundario">
@@ -1368,16 +1404,13 @@ function Contenido({
         </div>
       </div>
 
-      {esJefe && pacientes.length > 0 ? (
+      {esJefe && agregarA ? (
         <AgregarPendiente
-          abierto={agregarA?.abierto ?? false}
+          abierto={agregarA.abierto}
           // Se queda en ese paciente: si no se guardó, lo escrito regresa a su hoja.
           alCerrar={() => setAgregarA((a) => a && { ...a, abierto: false })}
-          p={
-            pacientes.find((x) => x.estancia_id === agregarA?.id) ??
-            pacientes[0] ??
-            censo.pacientes[0]
-          }
+          p={agregarAhora ?? agregarA.p}
+          egresado={!agregarAhora}
         />
       ) : null}
 

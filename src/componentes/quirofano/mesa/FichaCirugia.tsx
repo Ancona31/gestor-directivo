@@ -1,22 +1,25 @@
 "use client";
 
+import type { LoVistoMesa } from "./useLugaresMesa";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Alerta, Boton, clasesBoton, Icono, Modal } from "@/componentes/ui";
+import { Alerta, Boton, clasesBoton, Icono, Modal, useZona } from "@/componentes/ui";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
+import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { CirugiaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
-  cambiarDuracionAccion,
   decidirDesacuerdoAccion,
   decidirNoListoAccion,
-  liberarAccion,
-  moverAccion,
   responderPropuestaAccion,
 } from "@/lib/servidor/quirofano/mesa/mesa";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { puedeCorregir } from "@/lib/dominio/quirofano/corregir-procedimiento";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { corregirProcedimientoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
+import { useCorregirProcedimiento } from "../CorregirProcedimiento";
 import { AccionesExtemporaneas } from "./autorizar/AccionesExtemporaneas";
 import { ChipServicio } from "./ChipServicio";
 import { CompromisosDeCirugia } from "./compromisos/BotonCompromiso";
@@ -24,6 +27,7 @@ import { useMesaOpcional } from "./contexto";
 import { BotonTurnoCompleto, PasoDuracion } from "./TiempoDeSala";
 import { RanuraRequisitos } from "./RanuraRequisitos";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import {
   claveTurno,
   duracionTexto,
@@ -55,9 +59,12 @@ const ESTADO: Record<CirugiaMesa["estado"], string> = {
  * compromisos de la cirugía (P3) y, con la junta cerrada, las acciones extemporáneas (P4: lo que el
  * jefe cambie queda por autorizar; el lugar anterior se guarda).
  */
-export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugia) {
+export function FichaCirugia({ cirugia: c, lectura: completa, alCerrar }: PropsFichaCirugia) {
+  const lectura = enFecha(completa, c.fecha);
   const m = useMesaOpcional();
+  const zona = useZona();
   const [confirmarLiberar, setConfirmarLiberar] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [duracion, setDuracion] = useState(c.duracionMin);
   const s = lectura.servicios.find((x) => x.id === c.servicioHospitalId);
   const sala = lectura.salas.find((x) => x.id === c.salaId)?.nombre ?? "Sala";
@@ -71,7 +78,8 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
     esSuyo: esSuyo || moderador,
     turnoDeSuServicio: false,
   });
-  const pasado = !!m && c.fecha < m.hoy;
+  // Ya operada, su lugar tampoco se cambia aunque sea de hoy.
+  const pasado = !!m && (c.fecha < m.hoy || !!c.operada);
   // S4: la cirugía de un servicio en SU sala propia es de solo lectura en la mesa.
   const dueno = t ? siglasDueno(lectura, t) : null;
   const deSalaPropia = !!t?.propiaDe && t.propiaDe === c.servicioHospitalId;
@@ -96,7 +104,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
   if (!c.protocolo.completo)
     avisos.push({
       titulo: "Ya no está lista",
-      texto: `Falta ${c.protocolo.falta.join(", ") || "completar el protocolo"}`,
+      texto: textoDeFalta(c.protocolo.falta),
     });
   if (c.protocolo.material === "sin_confirmar")
     avisos.push({
@@ -116,7 +124,8 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
 
   const correr = async (f: Parameters<NonNullable<typeof ejecutar>>[0], exito: string) => {
     if (!ejecutar) return;
-    if (await ejecutar(f, { exito })) alCerrar();
+    setError(null);
+    if (await ejecutar(f, { exito, alFallar: setError })) alCerrar();
   };
 
   const acciones: ReactNode[] = [];
@@ -131,7 +140,11 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
           onClick={() =>
             void correr(
               () =>
-                decidirNoListoAccion({ programacionId: c.programacionId, decision: "se_queda" }),
+                decidirNoListoAccion({
+                  programacionId: c.programacionId,
+                  decision: "se_queda",
+                  visto: vistoDeLugar(c),
+                }),
               "Se queda en su lugar",
             )
           }
@@ -150,7 +163,12 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
           variante="gris"
           onClick={() =>
             void correr(
-              () => decidirNoListoAccion({ programacionId: c.programacionId, decision: "liberar" }),
+              () =>
+                decidirNoListoAccion({
+                  programacionId: c.programacionId,
+                  decision: "liberar",
+                  visto: vistoDeLugar(c),
+                }),
               "Espacio liberado",
             )
           }
@@ -250,8 +268,21 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
         </Link>,
       );
   }
-  const subida = textoMarca(c.subidaEn, m?.zona);
-  const colocada = textoMarca(c.colocadaEn, m?.zona);
+  const procedimiento = useCorregirProcedimiento({
+    cirugia: c,
+    puede:
+      !!m &&
+      !deSalaPropia &&
+      (moderador || lectura.rol === "jefe") &&
+      puedeCorregir(c, { suya: esSuyo, cerrada: c.operada === true }),
+    zona,
+    material: c.revisar?.material === true,
+    hoja: c.revisar?.hoja === true,
+    corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
+    alGuardar: () => m?.refrescar(),
+  });
+  const subida = textoMarca(c.subidaEn, zona);
+  const colocada = textoMarca(c.colocadaEn, zona);
   // Después del cierre el jefe no cambia la duración (P0); el moderador sí.
   const puedeDuracion =
     m && puedeEditar && (esSuyo || moderador) && permisos.mover && (!cerrada || moderador);
@@ -269,38 +300,33 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
   const cambiarCompleto = async (v: boolean) => {
     if (!ejecutar || !c.turno) return;
     const lugar = { salaId: c.salaId, fecha: c.fecha, turno: c.turno, espacio: 1, completo: v };
-    const ok = await ejecutar(
-      () => moverAccion({ programacionId: c.programacionId, version: c.version, lugar }),
-      {
-        exito: v ? "Ocupa el turno completo" : "Vuelve a un espacio",
-        conForzar: (forzar) =>
-          moverAccion({ programacionId: c.programacionId, version: c.version, lugar, forzar }),
-      },
-    );
+    const visto: LoVistoMesa = {};
+    const mandar = (forzar?: boolean) =>
+      m!.lugares.mover(c, lugar, { nombre: pacienteCorto(c.paciente), forzar, visto });
+    const ok = await ejecutar(() => mandar(), {
+      exito: v ? "Ocupa el turno completo" : "Vuelve a un espacio",
+      conForzar: mandar,
+    });
     if (ok) alCerrar();
   };
 
   const guardarDuracion = async () => {
     if (!ejecutar || duracion === c.duracionMin) return;
-    const ok = await ejecutar(
-      () =>
-        cambiarDuracionAccion({
-          programacionId: c.programacionId,
-          version: c.version,
-          duracionMin: duracion,
-        }),
-      {
-        exito: `Tiempo de sala: ${duracionTexto(duracion)}`,
-        conForzar: (forzar) =>
-          cambiarDuracionAccion({
-            programacionId: c.programacionId,
-            version: c.version,
-            duracionMin: duracion,
-            forzar,
-          }),
+    const visto: LoVistoMesa = {};
+    const mandar = (forzar?: boolean) =>
+      m!.lugares.tiempo(c, duracion, { nombre: pacienteCorto(c.paciente), forzar, visto });
+    let choco = false;
+    const ok = await ejecutar(() => mandar(), {
+      exito: `Tiempo de sala: ${duracionTexto(duracion)}`,
+      conForzar: mandar,
+      alChocar: (choque, dejo) => {
+        choco = true;
+        // Con la X sigue lo que se puso; al dejar el de ahora, ese.
+        const ahora = dejo && choque.tipo !== "egresado" ? choque.datos[0]?.ahora : null;
+        if (typeof ahora === "number") setDuracion(ahora);
       },
-    );
-    if (!ok) setDuracion(c.duracionMin);
+    });
+    if (!ok && !choco) setDuracion(c.duracionMin);
   };
 
   return (
@@ -316,8 +342,13 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
         }
         descripcion={ESTADO[c.estado]}
         acciones={
-          acciones.length || nota ? (
+          acciones.length || nota || error ? (
             <div className="mesa-ficha-pie">
+              {error ? (
+                <p role="alert" className="text-pie font-medium text-rojo-texto">
+                  {error}
+                </p>
+              ) : null}
               {nota ? <p className="mesa-nota">{nota}</p> : null}
               {acciones.length ? <div className="mesa-ficha-botones">{acciones}</div> : null}
             </div>
@@ -325,6 +356,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
         }
       >
         <div className="mesa-hoja" data-mesa-hoja="ficha">
+          {procedimiento.panel}
           <dl className="mesa-dl">
             <dt>Paciente</dt>
             <dd>
@@ -340,8 +372,14 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             </dd>
             <dt>Procedimiento</dt>
             <dd>
-              {c.codigo ? <span className="mesa-cod">{c.codigo}</span> : null}
-              {c.complemento}
+              <span className="qx-procedimiento">
+                <span>
+                  {c.codigo ? <span className="mesa-cod">{c.codigo}</span> : null}
+                  {c.complemento}
+                </span>
+                {procedimiento.boton}
+              </span>
+              {procedimiento.antes}
             </dd>
             <dt>Lugar</dt>
             <dd>
@@ -416,16 +454,18 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
               </>
             ) : null}
           </dl>
-          <RanuraRequisitos
-            cirugia={c.ref}
-            servicioHospitalId={c.servicioHospitalId}
-            protocolo={c.protocolo}
-            version={c.version}
-            soloLectura={pasado}
-            paciente={pacienteCorto(c.paciente, true)}
-            operacion={c.complemento}
-            cie9={c.codigo}
-          />
+          {c.operada ? null : (
+            <RanuraRequisitos
+              cirugia={c.ref}
+              servicioHospitalId={c.servicioHospitalId}
+              protocolo={c.protocolo}
+              version={c.version}
+              soloLectura={pasado}
+              paciente={pacienteCorto(c.paciente, true)}
+              operacion={c.complemento}
+              cie9={c.codigo}
+            />
+          )}
           {avisos.length ? (
             <section className="mesa-avisos" aria-label="Avisos">
               <h3>Avisos</h3>
@@ -471,7 +511,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             alElegir: () => {
               setConfirmarLiberar(false);
               void correr(
-                () => liberarAccion({ programacionId: c.programacionId, version: c.version }),
+                () => m!.lugares.liberar(c, { nombre: pacienteCorto(c.paciente) }),
                 permisos.extemporaneo ? "Pedido: queda por autorizar" : "Espacio liberado",
               );
             },

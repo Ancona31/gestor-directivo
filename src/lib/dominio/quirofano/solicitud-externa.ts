@@ -53,11 +53,17 @@ export interface PuntoFormulario {
   fecha: string;
 }
 
+/** Letras que admiten las observaciones para la jefatura (igual que la base). */
+export const OBSERVACIONES_MAX = 500;
+
 export interface FormularioExterna {
   nss: string;
   agregado: string;
   nombre: string;
   edad: string;
+  /** Para llamarle al paciente: el primero es obligatorio; el segundo puede ir vacío (Ángel, 29-dic). */
+  telefono: string;
+  telefono2: string;
   diagnostico: { codigo: OpcionCie | null; texto: string };
   operacion: { codigo: OpcionCie | null; texto: string };
   sangre: { requiere: boolean; paquetes: number | null; tipo: TipoSangre | null };
@@ -66,6 +72,8 @@ export interface FormularioExterna {
   prioritaria: boolean | null;
   ruta: Ruta | null;
   protocolo: Record<PuntoProtocolo, PuntoFormulario>;
+  /** Para la jefatura; pueden ir vacías. */
+  observaciones: string;
 }
 
 export function formularioVacio(): FormularioExterna {
@@ -74,6 +82,8 @@ export function formularioVacio(): FormularioExterna {
     agregado: "",
     nombre: "",
     edad: "",
+    telefono: "",
+    telefono2: "",
     diagnostico: { codigo: null, texto: "" },
     operacion: { codigo: null, texto: "" },
     sangre: { requiere: false, paquetes: null, tipo: null },
@@ -86,7 +96,20 @@ export function formularioVacio(): FormularioExterna {
       vpo: { ok: false, fecha: "" },
       vpa: { ok: false, fecha: "" },
     },
+    observaciones: "",
   };
+}
+
+/** Los 10 dígitos de un teléfono, sin la clave del país, o null. Igual que `app.telefono_diez`. */
+export function telefonoDiez(texto: string): string | null {
+  const d = texto.replace(/\D/g, "").replace(/^521?(?=\d{10}$)/, "");
+  return d.length === 10 ? d : null;
+}
+
+/** «999 000 0001»; lo que no son 10 dígitos se queda como se escribió. */
+export function telefonoVisible(texto: string): string {
+  const d = telefonoDiez(texto);
+  return d ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : texto.trim();
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -176,6 +199,11 @@ export function faltasPorPaso(
   if (f.nombre.trim().length < 3) falta(0, "nombre", "El nombre del paciente");
   const edad = Number(f.edad);
   if (!/^\d{1,3}$/.test(f.edad.trim()) || edad > 120) falta(0, "edad", "La edad");
+  if (!f.telefono.trim()) falta(0, "teléfono", "Un teléfono de contacto");
+  else if (!telefonoDiez(f.telefono))
+    falta(0, "teléfono de 10 dígitos", "El teléfono 1 lleva 10 dígitos");
+  if (f.telefono2.trim() && !telefonoDiez(f.telefono2))
+    falta(0, "teléfono 2 de 10 dígitos", "El teléfono 2 lleva 10 dígitos, o déjalo vacío");
   if (!f.diagnostico.codigo)
     falta(1, "diagnóstico", "El diagnóstico: búscalo y elígelo del catálogo");
   const dx = errorComplementoDe("cie10", f.diagnostico);
@@ -227,7 +255,14 @@ const TIPO_INCAPACIDAD_BD: Record<TipoIncapacidad, "riesgo_trabajo" | "enfermeda
 
 /** Lo que recibe `app.fn_solicitar_externa` (la base vuelve a validar todo). */
 export interface CargaSolicitud {
-  p_paciente: { nss: string; agregado: string; nombre: string; edad: number };
+  p_paciente: {
+    nss: string;
+    agregado: string;
+    nombre: string;
+    edad: number;
+    telefono: string;
+    telefono_2: string | null;
+  };
   p_cirugia: {
     diagnostico_cie10: string | null;
     diagnostico_texto: string;
@@ -236,6 +271,8 @@ export interface CargaSolicitud {
     procedimiento_id: string | null;
     prioritaria: boolean | null;
     ruta: Ruta | null;
+    /** Para la jefatura; el proveedor no las ve. */
+    observaciones: string | null;
     sangre_paquetes: number | null;
     sangre_tipo: TipoSangre | null;
   };
@@ -254,6 +291,8 @@ export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
       agregado: f.agregado.replace(/[\s-]/g, "").toUpperCase(),
       nombre: f.nombre.replace(/\s+/g, " ").trim(),
       edad: Number(f.edad),
+      telefono: telefonoDiez(f.telefono) ?? f.telefono.trim(),
+      telefono_2: telefonoDiez(f.telefono2) ?? (f.telefono2.trim() || null),
     },
     p_cirugia: {
       diagnostico_cie10: f.diagnostico.codigo?.codigo ?? null,
@@ -263,6 +302,7 @@ export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
       procedimiento_id: f.operacion.codigo?.procedimientoId ?? null,
       prioritaria: f.prioritaria,
       ruta: f.ruta,
+      observaciones: f.observaciones.trim() || null,
       sangre_paquetes: f.sangre.requiere ? f.sangre.paquetes : null,
       sangre_tipo: f.sangre.requiere ? f.sangre.tipo : null,
     },
@@ -387,17 +427,7 @@ export function pacienteDeColaExterna(f: FilaColaExterna): PacienteCola {
   };
 }
 
-// ── Mis solicitudes (`app.mis_solicitudes`) ────────────────────────────────────────────────────
-
-export type EstadoSolicitud = "en_cola" | "programada" | "suspendida" | "realizada" | "cancelada";
-
-export const ETIQUETA_ESTADO_SOLICITUD: Record<EstadoSolicitud, string> = {
-  en_cola: "En cola",
-  programada: "Programada",
-  suspendida: "Suspendida",
-  realizada: "Operada",
-  cancelada: "Cancelada",
-};
+// ── Mis solicitudes ────────────────────────────────────────────────────
 
 /** «En la cola desde el 3 de diciembre · espera 5 de 20 días hábiles». */
 export function textoEnCola(enviadaEl: string, espera: number, umbral: number): string {
@@ -407,38 +437,6 @@ export function textoEnCola(enviadaEl: string, espera: number, umbral: number): 
 }
 
 // ── Retirar una solicitud (QX, 0891; decisión del jefe, 11 dic) ────────────────────────────────
-
-/** Lo que se ve de una solicitud: su estado, o «Retirada» si se sacó de la cola. */
-export type EstadoVisibleSolicitud = EstadoSolicitud | "retirada";
-
-export const ETIQUETA_RETIRADA = "Retirada";
-
-/** El retiro lógico: cuándo, por qué y si lo hizo quien mira (si no, la jefatura). */
-export interface RetiroSolicitud {
-  en: string;
-  motivo: string;
-  porMi: boolean;
-}
-
-export function estadoVisible(s: {
-  estado: EstadoSolicitud;
-  retiro: RetiroSolicitud | null;
-}): EstadoVisibleSolicitud {
-  return s.retiro ? "retirada" : s.estado;
-}
-
-/**
- * ¿Se puede retirar? Solo mientras está en la cola SIN fecha (ni programada ni propuesta). El médico
- * retira la suya así; la jefatura, cualquiera así (con fecha, primero la desprograma). La base lo
- * vuelve a decidir (app.fn_retirar_externa).
- */
-export function sePuedeRetirar(s: {
-  estado: EstadoSolicitud;
-  programada: unknown;
-  retiro?: RetiroSolicitud | null;
-}): boolean {
-  return s.estado === "en_cola" && !s.programada && !s.retiro;
-}
 
 /** Motivos de un toque (como el motivo de la maqueta: «Otro» abre el campo). */
 export const MOTIVOS_RETIRO = [
@@ -455,9 +453,4 @@ export function motivoDeRetiro(elegido: string | null, otro: string): string | n
   const texto = (elegido === "Otro" ? otro : (elegido ?? "")).trim().replace(/\s+/g, " ");
   if (!texto) return null;
   return texto.slice(0, MOTIVO_RETIRO_MAX);
-}
-
-/** «Retirada el 3 de diciembre · Se resolvió sin cirugía» (y quién, si no fue quien mira). */
-export function textoRetiro(r: RetiroSolicitud, fecha: string): string {
-  return `Retirada el ${fechaDiaMes(fecha)}${r.porMi ? "" : " por la jefatura"} · ${r.motivo}`;
 }

@@ -10,6 +10,7 @@
 --    se mande sin texto (también el de una estancia «de antes», sin complemento);
 --  · dos unidades: la vecina tiene la misma regla y no ve ni toca las estancias de la otra.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -78,8 +79,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-000001127cc%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000001127bb1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-000001127bb2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-000001127bb1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-000001127bb2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-000001127dd1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-000001127dd2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -87,9 +88,9 @@ grant select, insert, update on k to authenticated;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000001127dd2');
-select app.declarar_personal('00000000-0000-0000-0000-000001127cc2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000001127cc2');
 select pg_temp.como('00000000-0000-0000-0000-000001127dd1');
-select app.declarar_personal('00000000-0000-0000-0000-000001127cc1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000001127cc1');
 
 -- ── 1. Sin complemento no hay ingreso (unidad A) ───────────────────────────────────────
 do $$
@@ -211,12 +212,10 @@ begin
   assert pg_temp.error_de(format('select app.fn_pendientes_diagnostico(%L)', pg_temp.k('tres'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$update public.estancias set diagnostico_texto = 'Otra cosa' where id = %L$q$,
     pg_temp.k('tres'))) like '42501:%';
-  -- La clave de idempotencia de un ingreso de A no le contesta nada de A.
-  e := pg_temp.error_de($q$select pg_temp.ingresar('00000000-0000-0000-0000-000001127e01', '1127000011', 'S72.0', 'Fractura de cadera')$q$);
-  assert e like '22023:%idempotencia%', e;
-  -- …ni siquiera sin texto (la repetición se mira antes que el complemento): no filtra la estancia.
+  -- La clave de idempotencia es de cada servicio: la de un ingreso de A no le contesta nada de A, y
+  -- sin texto le aplica su propia regla.
   e := pg_temp.error_de($q$select pg_temp.ingresar('00000000-0000-0000-0000-000001127e01', '1127000011', 'S72.0', null)$q$);
-  assert e like '22023:%idempotencia%' and e not like '%' || pg_temp.k('tres')::text || '%', e;
+  assert e like '22023:%complemento%' and e not like '%' || pg_temp.k('tres')::text || '%', e;
 
   -- La misma regla en su servicio.
   e := pg_temp.error_de(pg_temp.ingreso_sql('1127000021', 'S72.0', null));
@@ -225,12 +224,12 @@ begin
   assert e like '22023:%complemento%', e;
   e := pg_temp.error_de(pg_temp.ingreso_sql('1127000021', 'S72.0', repeat('x', 301)));
   assert e like '22023:%muy largo%', e;
-  -- El mismo NSS que un paciente de A, en B: es otra persona de otra unidad.
-  r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e21', '1127000011', 'S72.0', 'Fractura de cadera derecha');
+  -- La misma clave y el mismo NSS que un paciente de A, en B: es otra persona de otra unidad.
+  r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e01', '1127000011', 'S72.0', 'Fractura de cadera derecha');
   assert r ->> 'resultado' = 'creada', r::text;
   perform pg_temp.guardar('vecina', (r ->> 'estancia_id')::uuid);
   assert (select count(*) from public.estancias) = 1 and (select count(*) from public.pacientes) = 1;
-  r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e21', '1127000011', 'S72.0', null);
+  r := pg_temp.ingresar('00000000-0000-0000-0000-000001127e01', '1127000011', 'S72.0', null);
   assert r ->> 'resultado' = 'repetida' and (r ->> 'estancia_id')::uuid = pg_temp.k('vecina'), r::text;
 end $$;
 
@@ -241,8 +240,8 @@ begin
   assert (select count(*) from public.estancias) = 6 and not exists (select from public.estancias where id = pg_temp.k('vecina'));
   assert pg_temp.error_de(format($q$select app.fn_corregir_diagnostico(%L, 'S72.0', 'Fractura de cadera derecha')$q$,
     pg_temp.k('vecina'))) like 'P0002:%';
-  assert pg_temp.error_de($q$select pg_temp.ingresar('00000000-0000-0000-0000-000001127e21', '1127000099', null, 'Fractura de prueba')$q$)
-    like '22023:%idempotencia%';
+  -- Con la misma clave, a cada uno le contesta el suyo.
+  assert (pg_temp.ingresar('00000000-0000-0000-0000-000001127e01', '1127000011', 'S72.0', null) ->> 'estancia_id')::uuid = pg_temp.k('tres');
 end $$;
 reset role;
 do $$

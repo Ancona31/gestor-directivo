@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clienteJefe } from "./apoyo/mi-servicio-bloques";
+import { esAccion, seguirPeticiones } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   haySupabase,
@@ -60,12 +61,20 @@ async function entrar(browser: Browser, j: { correo: string; contrasena: string 
 async function detener(page: Page, antes = 0) {
   let soltar = () => {};
   const espera = new Promise<void>((r) => (soltar = r));
+  let llego = () => {};
+  const entregada = new Promise<void>((r) => (llego = r));
   const estado = { vistas: 0, detenida: false };
   await page.route("**/configuracion/material/**", async (ruta) => {
     const p = ruta.request();
     if (p.method() === "POST" && p.headers()["next-action"] && estado.vistas++ === antes) {
       estado.detenida = true;
       await espera;
+      // La trae completa la prueba y se la entrega a la página. No se espera con `response().finished()`: en GitHub no
+      // terminaba nunca, aunque la respuesta ya se había pintado.
+      const respuesta = await ruta.fetch();
+      expect(respuesta.ok()).toBe(true);
+      await ruta.fulfill({ response: respuesta });
+      return llego();
     }
     await ruta.fallback();
   });
@@ -73,9 +82,8 @@ async function detener(page: Page, antes = 0) {
     detenida: () => expect.poll(() => estado.detenida).toBe(true),
     /** La suelta y espera a que llegue y se pinte. */
     soltar: async () => {
-      const llego = page.waitForResponse((r) => !!r.request().headers()["next-action"]);
       soltar();
-      await (await llego).finished();
+      await entregada;
       await page.waitForTimeout(500);
     },
   };
@@ -134,6 +142,32 @@ for (const ancho of [390, 1280]) {
       await nombre.press("Enter");
       await expect.poll(enBase).toBe("Otro nombre de Ana");
       await expect(nombre).toHaveValue("Otro nombre de Ana");
+    });
+
+    test("clave, encendida: si al salir de la pantalla chocó, lo escrito sigue al volver con «atrás»", async ({
+      browser,
+    }) => {
+      const { ana, nombre, enBase } = await claveCambiada(browser, true);
+      await nombre.fill("Nombre de Ana");
+      // Salir guarda solo, y choca con lo de Beto.
+      await ana.evaluate(() => {
+        const w = window as unknown as { next: { router: { push: (h: string) => void } } };
+        w.next.router.push("/mas");
+      });
+      await expect(ana).toHaveURL(/\/mas$/);
+      await ana.waitForTimeout(1_000);
+      const releida = seguirPeticiones(ana, esAccion);
+      await ana.goBack();
+      await releida();
+      await expect(tarjeta(ana)).toContainText("Nombre de Beto");
+      await expect(nombre).toHaveValue("Nombre de Ana");
+      // Cerrar el aviso no lo pierde, y guardarlo vuelve a avisar.
+      await tarjeta(ana).getByRole("button", { name: "Cerrar", exact: true }).click();
+      await expect(tarjeta(ana)).toHaveCount(0);
+      await expect(nombre).toHaveValue("Nombre de Ana");
+      await nombre.press("Enter");
+      await expect(tarjeta(ana)).toContainText("Nombre de Beto");
+      expect(enBase()).toBe("Nombre de Beto");
     });
 
     test("clave, apagada: lo escrito mientras se relee se queda y no pisa lo de la otra persona", async ({

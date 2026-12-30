@@ -7,7 +7,7 @@ import {
   type ClaveLab,
 } from "@/lib/dominio/laboratorios";
 import { formatoDiagnostico } from "@/lib/dominio/censo/diagnostico";
-import { fechaHoraMerida } from "@/lib/dominio/fechas";
+import { fechaHoraEn } from "@/lib/dominio/fechas";
 import { marcaDePie } from "@/lib/marca";
 import { ajustarCama, ajustarTexto, anchoTexto, guardiaQueCabe } from "../ajustar-texto";
 import { DocumentoPDF, MEDIDAS_HOJA } from "../DocumentoPDF";
@@ -603,15 +603,22 @@ function CeldaPendientes({ p, k }: { p: PacienteCenso; k: Kit }) {
 
 type LabDelGrupo = { clave: ClaveLab; valor: number; nivel?: NivelLabCenso };
 
-function gruposLab(p: PacienteCenso): [string, LabDelGrupo[]][] {
-  const grupos = new Map<string, LabDelGrupo[]>();
+type OtrosDelGrupo = NonNullable<PacienteCenso["otrosLaboratorios"]>;
+type GrupoLab = { labs: LabDelGrupo[]; otros: OtrosDelGrupo };
+
+function gruposLab(p: PacienteCenso): [string, GrupoLab][] {
+  const grupos = new Map<string, GrupoLab>();
+  const grupo = (fecha: string) => {
+    const g = grupos.get(fecha) ?? { labs: [], otros: [] };
+    grupos.set(fecha, g);
+    return g;
+  };
   for (const clave of ORDEN_LABS) {
     const med = p.laboratorios[clave];
     if (!med) continue;
-    const lista = grupos.get(med.fecha) ?? [];
-    lista.push({ clave, valor: med.valor, nivel: med.nivel });
-    grupos.set(med.fecha, lista);
+    grupo(med.fecha).labs.push({ clave, valor: med.valor, nivel: med.nivel });
   }
+  for (const o of p.otrosLaboratorios ?? []) grupo(o.fecha).otros.push(o);
   return [...grupos.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1));
 }
 
@@ -626,7 +633,7 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
   if (grupos.length === 0) return <Text style={k.e.centro}>Sin laboratorios</Text>;
   return (
     <View>
-      {grupos.map(([fecha, labs]) => (
+      {grupos.map(([fecha, { labs, otros }]) => (
         <View key={fecha} style={k.e.piezas}>
           <Text style={[k.e.texto, TABULAR, { marginRight: 2 }]}>{`${fechaCorta(fecha)}:`}</Text>
           {labs.map(({ clave, valor, nivel }) => {
@@ -655,6 +662,14 @@ function CeldaLaboratorios({ p, k }: { p: PacienteCenso; k: Kit }) {
               </Text>
             );
           })}
+          {otros.map((o) => (
+            <Text
+              key={o.texto}
+              style={[k.e.texto, TABULAR, { marginRight: 2.2 }, o.fuera ? k.e.alarma : {}]}
+            >
+              {o.texto}
+            </Text>
+          ))}
         </View>
       ))}
     </View>
@@ -1096,7 +1111,7 @@ function valorCampo(campo: CampoMembreteCenso, datos: DatosCenso, m: MembreteCen
     case "fecha":
       return tituloBitacora(datos.fechaBitacora).replace(/^Bitácora del /, "");
     case "generado":
-      return fechaHoraMerida(datos.generadoEn ?? new Date());
+      return datos.zona ? fechaHoraEn(datos.generadoEn ?? new Date(), datos.zona) : null;
     case "guardia":
       return datos.guardia ?? null;
     case "pacientes":
@@ -1764,6 +1779,7 @@ export function PlantillaCenso({
       }}
       leyenda={datos.leyenda}
       generadoEn={datos.generadoEn}
+      zona={datos.zona}
       tamano={hoja}
       orientacion="horizontal"
       margen={m.margen}

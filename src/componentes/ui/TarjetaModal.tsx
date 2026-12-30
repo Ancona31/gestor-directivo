@@ -20,6 +20,7 @@ import {
 } from "./resorte";
 import { ResorteCompositor } from "./resorte-compositor";
 import { cancelPropio } from "./cancelar-dialogo";
+import { mostrarDialogo, olvidarTurno } from "./orden-de-dialogos";
 
 const enfocables =
   'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -120,6 +121,7 @@ export function TarjetaModal({
     // llegar antes de que corran los efectos.
     abiertoRef.current = abierto;
     if (!d || !montado) return;
+    if (!abierto) olvidarTurno(d);
     const r = obtener();
     if (abierto && d.open && d.inert) {
       // Se pidió abrir otra vez A MEDIA SALIDA (p. ej. al volver del recorte de una foto justo
@@ -129,7 +131,7 @@ export function TarjetaModal({
       r.ir(1, RESORTES.modal);
     } else if (abierto && !d.open) {
       d.inert = false;
-      d.showModal();
+      mostrarDialogo(d);
       r.fijar(0);
       r.ir(1, RESORTES.modal);
     } else if (!abierto && d.open) {
@@ -144,6 +146,10 @@ export function TarjetaModal({
           setMontado(false);
         },
       });
+    } else if (!abierto) {
+      // La pantalla se ocultó a media salida y su <dialog> ya se cerró: al volver no queda nada.
+      r.fijar(0);
+      r.ir(0, { alReposo: () => setMontado(false) });
     }
   }, [abierto, montado]);
 

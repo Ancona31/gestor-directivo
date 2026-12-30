@@ -93,8 +93,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true),
   (pg_temp.u('dc'), pg_temp.u('b1'), pg_temp.u('a1'), 'colegiada', pg_temp.u('ca'), true, false, 'pin', true),
   (pg_temp.u('db'), pg_temp.u('b3'), pg_temp.u('a1'), 'proveedor', pg_temp.u('cb'), true, false, 'pin', true);
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  values (pg_temp.u('e9'), pg_temp.u('b3'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-870', 'UTF8')));
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  values (pg_temp.u('e9'), pg_temp.u('b3'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-870', 'UTF8')), now());
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   values (pg_temp.u('d9'), pg_temp.u('b3'), pg_temp.u('a1'), 'kiosko', pg_temp.u('e9'), 'enlace');
 grant execute on all functions in schema pg_temp to public;
@@ -119,8 +119,8 @@ begin
   assert (select count(*) from pg_policy where polrelid = 'public.festivos'::regclass) = 1;
   assert (select polcmd from pg_policy where polrelid = 'public.festivos'::regclass) = 'r';
   foreach f in array array['app.festivos_de(date, date)', 'app.dias_habiles_entre(date, date)',
-                           'app.fn_guardar_festivo(date, text, text, integer)',
-                           'app.fn_anular_festivo(uuid, integer)'] loop
+                           'app.fn_guardar_festivo(date, text, text, integer, jsonb, uuid)',
+                           'app.fn_anular_festivo(uuid, integer, jsonb, uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert not has_function_privilege('service_role', f, 'EXECUTE'), f;
@@ -134,12 +134,13 @@ begin
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert not has_function_privilege('service_role', f, 'EXECUTE'), f;
   end loop;
-  -- Ninguna función de la app recibe un uuid que no sea el del cambio que se anula.
+  -- Ninguna función de la app recibe un uuid que no sea el del cambio que se anula (o la clave contra repetidos).
   assert not exists (select from pg_proc p
                       where p.oid in ('app.festivos_de(date, date)'::regprocedure,
                                       'app.dias_habiles_entre(date, date)'::regprocedure,
-                                      'app.fn_guardar_festivo(date, text, text, integer)'::regprocedure)
-                        and p.proargtypes::oid[] && array['uuid'::regtype::oid]);
+                                      'app.fn_guardar_festivo(date, text, text, integer, jsonb, uuid)'::regprocedure)
+                        and exists (select from unnest(p.proargtypes::oid[], p.proargnames) x(tipo, nombre)
+                                     where x.tipo = 'uuid'::regtype and x.nombre is distinct from 'p_clave'));
 end $$;
 
 -- ── 1. De fábrica ───────────────────────────────────────────────────────────────────────────────

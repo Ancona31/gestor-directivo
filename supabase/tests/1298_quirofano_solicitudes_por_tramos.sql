@@ -9,6 +9,7 @@
 -- 6. El día de cierre es el mismo que da el renglón completo, y la lectura de antes no cambió.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad.
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -57,7 +58,7 @@ create or replace function pg_temp.solicitar(unidad text, nss text, nombre text,
 returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', dx, 'diagnostico_texto', 'Texto del médico ' || dx,
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),
@@ -139,8 +140,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('dc'), pg_temp.u('b1'), pg_temp.u('a1'), 'colegiada', pg_temp.u('ca'), true, false, 'pin', true),
   (pg_temp.u('db'), pg_temp.u('b1'), pg_temp.u('a1'), 'proveedor', pg_temp.u('cb'), true, false, 'pin', true),
   (pg_temp.u('d8'), pg_temp.u('b2'), pg_temp.u('a2'), 'personal', pg_temp.u('c8'), true, false, 'pin', true);
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-1298', 'UTF8')));
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-1298', 'UTF8')), now());
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   values (pg_temp.u('d9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', pg_temp.u('e9'), 'enlace');
 grant execute on all functions in schema pg_temp to public;
@@ -152,12 +153,12 @@ do $$
 declare
   f text;
 begin
-  foreach f in array array['app.concentrado_solicitudes(integer)', 'app.concentrado_buscar(text, integer)'] loop
+  foreach f in array array['app.concentrado_solicitudes(integer, boolean)', 'app.concentrado_buscar(text, integer, boolean)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert pg_get_functiondef(f::regprocedure) ~ 'declare\s+v_servicio uuid := app\.servicio_id\(\);', f;
   end loop;
-  foreach f in array array['app.solicitudes_servicio_detalle(date, date, uuid[])', 'app.solicitudes_servicio_cierres()'] loop
+  foreach f in array array['app.solicitudes_servicio_detalle(date, date, uuid[], boolean)', 'app.solicitudes_servicio_cierres(boolean)'] loop
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert pg_get_functiondef(f::regprocedure) ~ 'declare\s+v_servicio uuid := app\.servicio_id\(\);', f;

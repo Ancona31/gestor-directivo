@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
 import {
   Alerta,
   Avatar,
@@ -15,12 +15,17 @@ import {
 } from "@/componentes/ui";
 import {
   aparato,
+  aunNoEntra,
   cuandoFue,
   diaCorto,
+  diasDeLaHoja,
   insigniasDe,
   nombreTres,
+  sinPin,
+  textoDeSuCodigo,
   textoEnvio,
   textoUltimoIngreso,
+  textoSinCodigo,
   tipoDeCodigoPara,
   type PersonaAcceso,
 } from "@/lib/acceso/accesos-jefatura";
@@ -28,11 +33,16 @@ import { horaDe } from "@/lib/acceso/cuando";
 import { fechaHoraEn } from "@/lib/dominio/fechas";
 import {
   DIAS_SEMANA,
+  empiezaEl,
+  entraA,
   fechaCorta,
   GRADOS,
   iniciales,
   listaDias,
+  cuandoCierra,
   periodo,
+  terminoRotacion,
+  textoPeriodo,
   TIPOS_AUSENCIA,
   TURNOS_LABORALES,
   type ActividadSemanal,
@@ -44,20 +54,20 @@ import { anularCodigos } from "@/lib/servidor/codigos-jefatura";
 import { crearInstalacionSuplente } from "@/lib/servidor/jefatura";
 import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "../../../_acceso/HojaCodigos";
 import {
-  anularAusencia,
   anularSuplencia,
   cerrarDispositivosDe,
   desbloquearPin,
-  registrarAusencia,
   revocarDispositivo,
   revocarEnlacePersona,
   type CampoPersona,
 } from "../../../jefatura/acciones";
 import { EnlaceNuevo } from "../../../jefatura/_componentes/EnlaceNuevo";
+import { LetraDeGuardia, LetrasDeGuardia } from "../../../jefatura/_componentes/LetraDeGuardia";
 import { Pregunta, type DefinicionPregunta } from "../../../jefatura/_componentes/Pregunta";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { useGuardadosDePersona } from "../../../jefatura/_componentes/useGuardadosDePersona";
 import { fichaDeAcceso, type EquipoDePersona } from "../../../jefatura/accesos/acciones";
+import { EditarRotacion } from "../../../jefatura/accesos/EditarRotacion";
 import { FichaAcceso } from "../../../jefatura/accesos/FichaAcceso";
 import { TONO_INSIGNIA } from "../../../jefatura/accesos/tonos";
 import type { GuardiaCatalogo, PersonaFicha } from "../../../jefatura/datos";
@@ -66,6 +76,8 @@ import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
 interface EdicionAbierta {
   titulo: string;
+  /** Debajo del título; si no, el nombre de la persona. */
+  descripcion?: string;
   definicion: DefinicionPregunta;
   vaciable?: boolean;
   guardar: (valor: string | number | null | string[]) => void;
@@ -82,20 +94,6 @@ const TITULOS_CAMPO: Record<CampoPersona, string> = {
 const BOTON_MENU =
   "relative inline-flex size-9 items-center justify-center rounded-full text-acento active:bg-relleno after:absolute after:-inset-1 after:content-['']";
 
-/** Estados en los que aún no hay un PIN que sirva (el contador y la insignia «Sin PIN»). */
-export function sinPin(a: Pick<PersonaAcceso, "estado"> | null | undefined): boolean {
-  return (
-    a?.estado === "falta_pin" || a?.estado === "codigo_vencido" || a?.estado === "codigo_anulado"
-  );
-}
-
-function rotacion(p: PersonaFicha, anio: number): string {
-  if (!p.rotante) return "De planta";
-  return p.finRotacion
-    ? `Rotante hasta el ${fechaCorta(p.finRotacion, anio)}`
-    : "Rotante sin fecha";
-}
-
 /**
  * Ficha única de una persona del servicio (Configuración › Personas y acceso, entrega 2A; maqueta
  * configuracion-organizacion.html, sección B): en secciones que se abren al tocarlas, lo que antes
@@ -110,18 +108,22 @@ export function FichaPersona({
   acceso,
   foto,
   guardias,
+  relevo,
   esModerador,
   titular,
   telegram,
   datosHoja,
   hoy,
   conNombre = true,
+  alReactivarRotacion,
 }: {
   persona: PersonaFicha;
   /** Su estado de acceso (Accesos); null si no está activa. */
   acceso: PersonaAcceso | null;
   foto: string | null;
   guardias: GuardiaCatalogo[];
+  /** El día de las 07:00 siguientes: desde ahí vale un cambio de guardia. */
+  relevo: string;
   /** ¿Modera la colegiada? null si quien mira no puede saberlo. */
   esModerador: boolean | null;
   titular: boolean;
@@ -130,18 +132,38 @@ export function FichaPersona({
   hoy: string;
   /** El nombre en la cabecera de la ficha (en el teléfono ya va en el título grande). */
   conNombre?: boolean;
+  /** «Reactivar rotación» de quien ya terminó la suya. */
+  alReactivarRotacion?: () => void;
 }) {
   const zona = useZona();
   const anio = Number(hoy.slice(0, 4));
   const esBase = p.tipo === "medico_base";
+  // Terminó su rotación: sigue activo en la plantilla, pero ya no entra ni tiene guardia.
+  const termino = p.activo && terminoRotacion(p, hoy);
+  const cierra = p.finRotacion
+    ? cuandoCierra({ finRotacion: p.finRotacion, cierre: p.cierre }, anio, zona)
+    : null;
+  // Aún entrega su última guardia: su acceso se cierra hoy mismo, a la hora de corte.
+  const porCerrar = termino && p.cierre !== null && new Date(p.cierre.en) > new Date();
   const { guardar, ocupado, avisos, error, limpiar } = useCambios();
   const [edicion, setEdicion] = useState<EdicionAbierta | null>(null);
+  // Con las letras de su guardia abiertas: cómo guardarla, con lo que se veía al abrirlas.
+  const [cambiarGuardia, setCambiarGuardia] = useState<((id: string) => void) | null>(null);
+  const idLetras = useId();
   const protegidos = useGuardadosDePersona({
     cambios: { guardar, limpiar },
     guardias,
-    anio,
-    cerrarPregunta: () => setEdicion(null),
+    hoy,
+    cerrarPregunta: () => {
+      setEdicion(null);
+      setCambiarGuardia(null);
+      setGuardarPeriodo(null);
+    },
   });
+  // Con «Rotación» abierta: cómo guardarla, con lo que se veía al abrirla.
+  const [guardarPeriodo, setGuardarPeriodo] = useState<ReturnType<
+    typeof protegidos.periodoDeRotacion
+  > | null>(null);
   const [confirmar, setConfirmar] = useState<"baja" | "equipos" | "revocar" | "foto" | null>(null);
   const [vistaAcceso, setVistaAcceso] = useState<"codigo" | "telefono" | null>(null);
   const [enlaceNuevo, setEnlaceNuevo] = useState<{
@@ -202,6 +224,11 @@ export function FichaPersona({
     const guardarDato = protegidos.dato(p, campo, TITULOS_CAMPO[campo]);
     setEdicion({
       titulo: TITULOS_CAMPO[campo],
+      ...(campo === "turno" && deFuera
+        ? {
+            descripcion: `Con su turno, ${p.nombre} queda como médico de base: conserva su historial y su acceso ya no termina con la suplencia.`,
+          }
+        : {}),
       definicion,
       vaciable: campo === "telegram_usuario" || (campo === "matricula" && !esBase),
       guardar: (valor) => guardarDato(valor === null ? null : String(valor)),
@@ -217,49 +244,20 @@ export function FichaPersona({
     });
   }
 
-  function editarGuardia() {
-    const guardarGuardia = protegidos.guardia(p);
-    setEdicion({
-      titulo: "Guardia",
-      definicion: {
-        tipo: "opcion",
-        valor: p.guardia?.id ?? null,
-        opciones: guardias
-          .filter((g) => g.activa)
-          .map((g) => ({ valor: g.id, etiqueta: `Guardia ${g.nombre}` })),
-      },
-      guardar: (valor) => {
-        if (typeof valor !== "string" || valor === p.guardia?.id) return setEdicion(null);
-        guardarGuardia(valor);
-      },
-    });
+  function alternarLetras() {
+    if (cambiarGuardia) return setCambiarGuardia(null);
+    const cambiar = protegidos.guardia(p);
+    setCambiarGuardia(() => cambiar);
   }
 
-  /** Rotación: de planta o rotante; si es rotante, su fecha de fin (opcional). */
+  /** Rotación: de planta, o rotante con su primer y su último día. */
   function editarRotacion() {
-    const guardarRotacion = protegidos.rotacion(p);
-    setEdicion({
-      titulo: "Rotación",
-      definicion: {
-        tipo: "opcion",
-        valor: p.rotante ? "rotante" : "planta",
-        opciones: [
-          { valor: "planta", etiqueta: "De planta" },
-          { valor: "rotante", etiqueta: "Rotante (con fecha de fin)" },
-        ],
-      },
-      guardar: (valor) => {
-        if (valor !== "rotante") return guardarRotacion(false, null);
-        setEdicion({
-          titulo: "Fin de rotación",
-          definicion: { tipo: "fecha", valor: p.finRotacion ?? "", minimo: hoy },
-          vaciable: true,
-          guardar: (fecha) =>
-            guardarRotacion(true, typeof fecha === "string" && fecha ? fecha : null),
-        });
-      },
-    });
+    const guardarRotacion = protegidos.periodoDeRotacion(p);
+    setGuardarPeriodo(() => guardarRotacion);
   }
+
+  // Quien ya terminó no cambia su fecha: vuelve con otro periodo.
+  const cambiarRotacion = termino ? alReactivarRotacion : editarRotacion;
 
   function pedirSuplencia() {
     const guardarSuplencia = protegidos.suplencia(p);
@@ -303,6 +301,11 @@ export function FichaPersona({
   }
 
   const estadoAcceso = acceso ? insigniasDe(acceso, anio) : [];
+  const sinCodigo = acceso && textoSinCodigo(acceso, hoy, anio);
+  // Al suplente de fuera que hoy no puede tener código no le falta nada: se dicen sus fechas.
+  const faltaPin = sinPin(acceso) && !sinCodigo;
+  const deFuera = Boolean(acceso && acceso.fuera !== undefined);
+  const faltaEntrar = p.activo && !termino && !sinCodigo && aunNoEntra(acceso);
   const envio = acceso && !acceso.ultimoIngreso ? textoEnvio(acceso, new Date(), zona) : null;
   const tipoCodigo = acceso ? tipoDeCodigoPara(acceso) : "alta";
   const nEquipos = equipos?.length ?? acceso?.equipos ?? p.dispositivos;
@@ -327,13 +330,19 @@ export function FichaPersona({
               ? ["Médico de base", datosHoja.servicio].filter(Boolean).join(" · ")
               : [
                   p.grado ? `Residente ${p.grado}` : "Residente",
-                  p.guardia ? `guardia ${p.guardia.nombre}` : null,
+                  p.guardia ? `guardia ${p.guardia.nombre}` : entraA(p, hoy),
+                  empiezaEl(p, hoy),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {!p.activo ? <Insignia tono="gris">Dado de baja</Insignia> : null}
+            {termino && p.finRotacion ? (
+              <Insignia tono="gris">
+                Terminó su rotación el {fechaCorta(p.finRotacion, anio)}
+              </Insignia>
+            ) : null}
             {papeles.map((x) => (
               <Insignia key={x} tono="acento">
                 {x}
@@ -344,7 +353,11 @@ export function FichaPersona({
                 {TIPOS_AUSENCIA[p.ausenteHoy.tipo]} hasta el {fechaCorta(p.ausenteHoy.hasta, anio)}
               </Insignia>
             ) : null}
-            {estadoAcceso.map((i) => (
+            {faltaEntrar ? <Insignia tono="naranja">Aún no entra</Insignia> : null}
+            {(termino || (faltaEntrar && !deFuera)
+              ? []
+              : estadoAcceso.slice(faltaEntrar ? -1 : 0)
+            ).map((i) => (
               <Insignia key={i.texto} tono={TONO_INSIGNIA[i.tono]}>
                 {i.texto}
               </Insignia>
@@ -355,19 +368,53 @@ export function FichaPersona({
 
       {avisos}
 
+      {termino ? (
+        <div className="esquina-continua flex flex-col gap-3 rounded-grupo bg-superficie px-4 py-3.5">
+          <p className="text-cuerpo text-pretty text-texto">
+            {porCerrar
+              ? `Terminó su rotación y salió de su guardia. Su acceso se cierra ${cierra}, para que alcance a entregarla. Su historial se conserva.`
+              : `Se dio de baja al terminar su rotación. Su acceso se cerró ${cierra} y salió de su guardia. Su historial se conserva.`}
+          </p>
+          <Boton onClick={alReactivarRotacion} data-reactivar="">
+            Reactivar rotación
+          </Boton>
+        </div>
+      ) : null}
+
+      {faltaEntrar && acceso ? (
+        <div
+          className="esquina-continua flex flex-col gap-3 rounded-grupo bg-superficie px-4 py-3.5"
+          data-aun-no-entra=""
+        >
+          <p className="text-cuerpo text-pretty text-texto">
+            Aún no entra. Se agregó el {diaCorto(p.agregadoEn, new Date(), zona)} y{" "}
+            {textoDeSuCodigo(acceso, new Date(), zona)}. Conserva su lugar
+            {esBase ? "" : " y su guardia"}: entra con su código y ahí crea su PIN.
+          </p>
+          <Boton onClick={() => setVistaAcceso("codigo")}>
+            {acceso.codigo || acceso.vencioEn || acceso.estado === "codigo_anulado"
+              ? "Mandar otro código"
+              : "Mandar código"}
+          </Boton>
+        </div>
+      ) : null}
+
       <Seccion
         id="datos"
         titulo="Datos"
+        abierta
         estado={
           esBase
             ? p.turno
               ? TURNOS_LABORALES[p.turno as TurnoLaboral]
               : "Sin turno"
-            : p.guardia
-              ? `${p.grado ?? "Sin grado"} · guardia ${p.guardia.nombre}`
-              : "Sin guardia"
+            : termino
+              ? (p.grado ?? "Sin grado")
+              : p.guardia
+                ? `${p.grado ?? "Sin grado"} · guardia ${p.guardia.nombre}`
+                : (entraA(p, hoy) ?? "Sin guardia")
         }
-        atencion={!esBase && !p.guardia && p.activo}
+        atencion={!esBase && !p.guardia && !p.proximaGuardia && p.activo && !termino}
       >
         <FilaLista
           titulo="Nombre"
@@ -383,6 +430,7 @@ export function FichaPersona({
           <>
             <FilaLista
               titulo="Turno laboral"
+              detalle={deFuera ? "Al ponérselo queda como médico de base" : undefined}
               valor={p.turno ? TURNOS_LABORALES[p.turno as TurnoLaboral] : "Sin turno"}
               onClick={() => editarCampo("turno")}
             />
@@ -411,22 +459,63 @@ export function FichaPersona({
               valor={p.grado ?? "Sin grado"}
               onClick={() => editarCampo("grado")}
             />
-            <FilaLista
-              titulo="Guardia"
-              valor={
-                p.guardia ? (
-                  `Guardia ${p.guardia.nombre}`
-                ) : (
-                  <span className="font-semibold text-naranja-texto">Sin guardia</span>
-                )
-              }
-              onClick={p.activo ? editarGuardia : undefined}
-            />
+            {!p.activo || termino ? (
+              <FilaLista
+                titulo="Guardia"
+                detalle={termino ? "Salió de su guardia al terminar" : undefined}
+                valor={termino ? undefined : (p.guardia?.nombre ?? "Sin guardia")}
+              />
+            ) : (
+              <>
+                <FilaLista
+                  titulo="Guardia"
+                  detalle={
+                    p.proximaGuardia ? (
+                      <span className="text-acento">{entraA(p, hoy)}</span>
+                    ) : undefined
+                  }
+                  accesorio={
+                    <LetraDeGuardia
+                      persona={p}
+                      abierta={cambiarGuardia !== null}
+                      controla={idLetras}
+                      alAlternar={alternarLetras}
+                    />
+                  }
+                />
+                {cambiarGuardia ? (
+                  <li>
+                    <LetrasDeGuardia
+                      id={idLetras}
+                      persona={p}
+                      guardias={guardias}
+                      relevo={relevo}
+                      hoy={hoy}
+                      ocupado={ocupado}
+                      alElegir={cambiarGuardia}
+                      alCerrar={() => setCambiarGuardia(null)}
+                    />
+                  </li>
+                ) : null}
+              </>
+            )}
             <FilaLista
               titulo="Rotación"
-              detalle={rotacion(p, anio)}
-              onClick={p.activo ? editarRotacion : undefined}
+              detalle={textoPeriodo(p, anio)}
+              onClick={p.activo ? cambiarRotacion : undefined}
             />
+            {p.rotacionesAnteriores.length ? (
+              <FilaLista
+                titulo="Rotaciones anteriores"
+                detalle={p.rotacionesAnteriores
+                  .map((r) =>
+                    r.inicio
+                      ? periodo(r.inicio, r.fin, anio)
+                      : `hasta el ${fechaCorta(r.fin, anio)}`,
+                  )
+                  .join(" · ")}
+              />
+            ) : null}
           </>
         )}
       </Seccion>
@@ -437,13 +526,17 @@ export function FichaPersona({
         estado={
           !p.activo
             ? "Ya no entra"
-            : sinPin(acceso)
-              ? "Falta su PIN"
-              : acceso
-                ? (estadoAcceso[0]?.texto ?? "Activo")
-                : "Activo"
+            : termino
+              ? porCerrar
+                ? "Se cierra hoy"
+                : "Cerrado"
+              : faltaPin
+                ? "Falta su PIN"
+                : acceso
+                  ? (estadoAcceso.at(deFuera ? -1 : 0)?.texto ?? "Activo")
+                  : "Activo"
         }
-        atencion={p.activo && (sinPin(acceso) || Boolean(p.pinBloqueadoHasta))}
+        atencion={p.activo && !termino && (faltaPin || Boolean(p.pinBloqueadoHasta))}
         abierta
       >
         {acceso ? (
@@ -454,28 +547,35 @@ export function FichaPersona({
               titulo="Estado del PIN"
               detalle={
                 envio ??
-                (sinPin(acceso) ? "Aún no lo crea" : textoUltimoIngreso(acceso, new Date(), zona))
+                (sinPin(acceso)
+                  ? "Aún no lo crea"
+                  : [
+                      "Ya lo creó",
+                      acceso.ultimoIngreso ? textoUltimoIngreso(acceso, new Date(), zona) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · "))
               }
             />
-            <FilaLista
-              icono="enviar"
-              colorIcono="azul"
-              titulo={
-                <span className="text-acento">
-                  {tipoCodigo === "alta"
-                    ? "Mandar otro código de alta"
-                    : "Mandar código para crear PIN nuevo"}
-                </span>
-              }
-              detalle={
-                telegram && acceso.telefonoTapado
-                  ? `Por Telegram al ${acceso.telefonoTapado}`
-                  : acceso.telefonoTapado
-                    ? "Se lo compartes tú"
-                    : "Sin teléfono: se lo compartes tú"
-              }
-              onClick={() => setVistaAcceso("codigo")}
-            />
+            {termino ? null : sinCodigo ? (
+              <FilaLista icono="reloj" colorIcono="gris" titulo={sinCodigo} />
+            ) : (
+              <FilaLista
+                icono="enviar"
+                colorIcono="azul"
+                titulo={
+                  <span className="text-acento">
+                    {tipoCodigo === "alta" ? "Mandar otro código" : "Restablecer PIN"}
+                  </span>
+                }
+                detalle={
+                  tipoCodigo === "alta"
+                    ? "Para su primer ingreso; dura 7 días"
+                    : "Le das un código y crea su PIN nuevo"
+                }
+                onClick={() => setVistaAcceso("codigo")}
+              />
+            )}
             <FilaLista
               icono="telefono"
               colorIcono="gris"
@@ -545,8 +645,15 @@ export function FichaPersona({
             icono="calendario"
             colorIcono="gris"
             titulo="Acceso hasta"
-            valor={p.finRotacion ? fechaCorta(p.finRotacion, anio) : "Sin fecha"}
-            onClick={editarRotacion}
+            valor={cierra ? undefined : "Sin fecha"}
+            detalle={
+              cierra
+                ? termino && !porCerrar
+                  ? `Se cerró ${cierra}`
+                  : `${cierra[0].toUpperCase()}${cierra.slice(1)}${p.cierre?.deGuardia ? ": su último día está de guardia y alcanza a entregarla" : ""}`
+                : undefined
+            }
+            onClick={termino ? undefined : editarRotacion}
           />
         ) : null}
         {p.activo && p.enlace ? (
@@ -738,20 +845,7 @@ export function FichaPersona({
                       etiqueta: "Quitar ausencia",
                       icono: "basura",
                       destructiva: true,
-                      alElegir: () =>
-                        guardar(
-                          () => anularAusencia(a.id),
-                          () => ({
-                            mensaje: `Se quitó la ausencia de ${p.nombre} (${periodo(a.desde, a.hasta, anio)}).`,
-                            deshacer: () =>
-                              registrarAusencia({
-                                personaId: p.id,
-                                tipo: a.tipo,
-                                desde: a.desde,
-                                hasta: a.hasta,
-                              }),
-                          }),
-                        ),
+                      alElegir: () => protegidos.quitarAusencia(p, a),
                     },
                   ]}
                 />
@@ -793,13 +887,21 @@ export function FichaPersona({
       <Pregunta
         abierta={edicion !== null}
         titulo={edicion?.titulo ?? ""}
-        descripcion={p.nombre}
+        descripcion={edicion?.descripcion ?? p.nombre}
         definicion={edicion?.definicion ?? null}
         vaciable={edicion?.vaciable}
         alCerrar={() => setEdicion(null)}
         alGuardar={(v) => edicion?.guardar(v)}
         guardando={ocupado}
         error={error}
+      />
+      <EditarRotacion
+        persona={p}
+        guardar={guardarPeriodo}
+        hoy={hoy}
+        ocupado={ocupado}
+        error={error}
+        alCerrar={() => setGuardarPeriodo(null)}
       />
       {protegidos.tarjeta}
 
@@ -809,6 +911,7 @@ export function FichaPersona({
           foto={foto}
           vistaInicial={vistaAcceso ?? "codigo"}
           telegram={telegram}
+          restablecer
           alCerrar={() => setVistaAcceso(null)}
           alPedir={() => setVistaAcceso(null)}
           alAviso={avisar}
@@ -821,7 +924,7 @@ export function FichaPersona({
                 grupo: esBase ? "Médico de base" : "Residente",
                 codigo,
                 venceEn,
-                fin: x.fin,
+                ...diasDeLaHoja(x),
               },
             ]);
             setHojaAbierta(true);

@@ -8,6 +8,7 @@ import {
   camposFijos,
   CATALOGOS_FABRICA,
   conCamposFijos,
+  conFirmasGuardadas,
   contenidoInicial,
   diagnosticoImpreso,
   MAX_SOLICITUDES_JUNTAS,
@@ -294,5 +295,29 @@ describe("«Imprimir todas» por tandas (26 dic)", () => {
     expect(tandas.flat()).toEqual(todas);
     expect(tandasDeSolicitudes(todas.slice(0, MAX_SOLICITUDES_JUNTAS))).toHaveLength(1);
     expect(tandasDeSolicitudes([])).toEqual([]);
+  });
+});
+
+// 1503 y 1512: la reimpresión lleva a los de la primera vez, no a los de hoy.
+describe("las firmas guardadas con la hoja", () => {
+  const datos = datosDemo();
+  const firma = { nombre: "Dra. Firma De Prueba", matricula: "99000011", tipo: "medico_base" };
+  const autoriza = {
+    persona: "00000000-0000-0000-0000-000000000001",
+    nombre: "Dr. Directivo De Prueba",
+    matricula: null,
+    tipo: "medico_base",
+    suplente: true,
+  };
+  it("mandan sobre las de hoy, cada una en su renglón", () => {
+    const d = conFirmasGuardadas(datos, { firma, autoriza });
+    expect(d.firma).toMatchObject({ nombre: firma.nombre, matricula: "99000011" });
+    // Sin su matrícula, no toma la del jefe de hoy.
+    expect(d.jefe).toMatchObject({ nombre: autoriza.nombre, matricula: null, suplente: true });
+    expect({ ...d, firma: datos.firma, jefe: datos.jefe }).toEqual(datos);
+  });
+  it("sin nada guardado, quedan las de hoy", () => {
+    expect(conFirmasGuardadas(datos, null)).toEqual(datos);
+    expect(conFirmasGuardadas(datos, { firma: null, autoriza: null })).toEqual(datos);
   });
 });

@@ -58,11 +58,15 @@ async function diagnosticar(contenedor: Locator): Promise<Diagnostico> {
       transformContenedor: getComputedStyle(el).transform,
       transformEscena: escena ? getComputedStyle(escena).transform : null,
       animacionesDeScript: deScript.length,
-      transicion: document
-        .getAnimations()
-        .filter((a) =>
-          (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"),
-        ).length,
+      // Con `activeViewTransition`: tapa la pantalla desde que cambia el contenido, antes de animarse.
+      transicion: Math.max(
+        Number(!!(document as { activeViewTransition?: unknown }).activeViewTransition),
+        document
+          .getAnimations()
+          .filter((a) =>
+            (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"),
+          ).length,
+      ),
       moviendo: document.querySelectorAll("[data-moviendo]").length,
       escenaInerte: Boolean(el.closest("[inert]")),
       reserva: reserva.getAttribute("data-reserva-inspector"),
@@ -201,4 +205,21 @@ export async function esperarHidratacion(elemento: Locator) {
       { timeout: 20_000, message: "el elemento no hidrató" },
     )
     .toBe(true);
+}
+
+/**
+ * Se abrió o plegó algo y ese punto era del pendiente de al lado: ahí no recibe toques por 0.3 s. Solo hace falta
+ * cuando el punto cambió de pendiente.
+ */
+export const seAlcanzaALeer = (page: Page) => page.waitForTimeout(350);
+
+/**
+ * Lo que trae el toque propio (el siguiente paciente, «Hecho» donde estaba «Voy yo») recibe toques a los 0.8 s de
+ * pintarse: con la máquina cargada, se pinta después de que ya está en la página.
+ */
+export async function recibeToques(page: Page) {
+  await page.evaluate(
+    () => new Promise<void>((s) => requestAnimationFrame(() => requestAnimationFrame(() => s()))),
+  );
+  await page.waitForTimeout(900);
 }

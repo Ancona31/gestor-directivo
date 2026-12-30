@@ -17,6 +17,7 @@ import {
   type SolicitudPendiente,
   rutaFichaPendiente,
   sePalomea,
+  preguntaCuantosLlegaron,
   seRecabaConUnToque,
 } from "@/lib/dominio/censo";
 import { accionDeRenglon } from "@/lib/dominio/pase/pase";
@@ -85,7 +86,9 @@ export function RenglonPendiente({
   // Palomeado aquí y todavía sin la respuesta de la base.
   const vigente = v.delCenso.get(p.id) ?? null;
   // Recién impresa (10 min) y la puede regresar quien mira: el círculo pregunta antes de seguir.
-  const recien = useRecienImpresa(vigente?.x.solicitud, v.generadoEn);
+  const recien =
+    useRecienImpresa(vigente?.x.solicitud, v.generadoEn) &&
+    !(vigente && contextoPendiente(vigente.p, vigente.x).donadores?.cuentas.length);
   const optimista = piso.oculto(p.id) && !p.cerradoPor && !contestando;
   // Recién hecho: se queda donde estaba y del mismo alto, para que nada se mueva bajo el dedo.
   const quieto = v.enSuLugar.has(p.id) && p.estado !== "abierto";
@@ -107,10 +110,14 @@ export function RenglonPendiente({
     sePalomea(vigente.x) &&
     !enEsperaDelHilo(vigente.x.hilo);
   const simple = palomeable && accion?.etiqueta === "Hecho";
-  // Recabar: la firma o los donadores, con un toque; una imagen, su hoja de fotos. La nota, en la tarjeta.
+  // Recabar: la firma, con un toque; una imagen, su hoja de fotos; los donadores preguntan cuántos llegaron.
   const imagen = Boolean(contexto && fotoAlRecabar(contexto));
   const recaba =
-    palomeable && !contexto?.hilo && (imagen || seRecabaConUnToque({ ...contexto!, tipo: p.tipo }));
+    palomeable &&
+    !contexto?.hilo &&
+    (imagen ||
+      preguntaCuantosLlegaron(contexto!) ||
+      seRecabaConUnToque({ ...contexto!, tipo: p.tipo }));
   const fotos = p.fotos ?? 0;
   // Un toque y ya: se ve palomeado antes de irse a «hechos». Si pide foto y no la tiene, la cámara.
   const directo = simple && !contexto?.hilo && (!contexto?.exigeFoto || fotos > 0);
@@ -288,6 +295,7 @@ export function RenglonPendiente({
         ref={refRenglon}
         data-pedido-hoy={p.pedidoId}
         data-vigente={p.id}
+        data-paciente={p.estanciaId}
         data-situacion={s}
         data-activo={activo ? "" : undefined}
         tabIndex={compacto ? -1 : undefined}
@@ -337,6 +345,7 @@ export function RenglonPendiente({
       data-quieto={quieto ? "" : undefined}
       data-pedido-hoy={p.pedidoId}
       data-vigente={p.id}
+      data-paciente={p.estanciaId}
       data-situacion={s}
       data-activo={activo ? "" : undefined}
       tabIndex={compacto ? -1 : undefined}
@@ -495,7 +504,7 @@ export function RenglonPendiente({
             alAsignar={alAsignar}
             compacto={compacto}
             mas={[
-              ...(recaba && !contexto?.exigeFoto
+              ...(recaba && !contexto?.exigeFoto && !preguntaCuantosLlegaron(contexto!)
                 ? [
                     {
                       etiqueta: imagen ? "Sin foto, con nota" : "Con nota",

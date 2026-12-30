@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { SolicitudBandeja } from "@/lib/acceso/registro";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { SesionJefe } from "./comun";
-import { leerAvisosAcceso, leerConfiguracion, leerRol, leerTurnosDeHoy } from "./lecturas";
+import {
+  leerAvisosAcceso,
+  leerConfiguracion,
+  leerMiMatricula,
+  leerRol,
+  leerTurnosDeHoy,
+} from "./lecturas";
 
 /**
  * Lectores de la jefatura sin Next (§6, punto 5) con un cliente falso: el servicio sale de la
@@ -134,6 +140,8 @@ describe("lectores de la jefatura", () => {
               aviso("a2", "pin_bloqueado", "p1"),
               aviso("a3", "dispositivo_nuevo", null),
               aviso("a4", "egreso_alta", null),
+              aviso("a5", "cirugia_egreso", null),
+              aviso("a6", "externa_completa", "c1"),
             ],
             error: null,
           },
@@ -160,7 +168,11 @@ describe("lectores de la jefatura", () => {
       ["a2", null],
       ["a3", { tipo: "revisar", href: "/jefatura/dispositivos" }],
     ]);
-    expect(r.otros.map((a) => a.id)).toEqual(["a4"]);
+    expect(r.otros.map((a) => [a.id, a.accion])).toEqual([["a4", null]]);
+    expect(r.cirugias.map((a) => a.id)).toEqual(["a5"]);
+    expect(r.completas.map((a) => [a.id, a.accion])).toEqual([
+      ["a6", { tipo: "revisar", href: "/quirofano?programar=c1" }],
+    ]);
     expect(r.pinesSinAviso).toEqual([
       { personaId: "p2", nombre: "Alguien del servicio", hasta: "2026-12-17T13:00:00Z" },
     ]);
@@ -168,5 +180,21 @@ describe("lectores de la jefatura", () => {
     expect(r.total).toBe(3 + 1 + 1);
     expect(r.pinesBloqueados).toBe(2);
     expect(r.dispositivosNuevos).toBe(1);
+  });
+});
+
+describe("leerMiMatricula", () => {
+  const leer = (titular: boolean, tabla: string, data: unknown) => {
+    const { s } = clienteFalso({ [tabla]: [{ data, error: null }] });
+    return leerMiMatricula({ ...s, jefe: { ...s.jefe, titular } });
+  };
+  it("la del titular sale de `jefes`; sin renglón todavía no la escribe", async () => {
+    expect(await leer(true, "jefes", { matricula: "990101" })).toBe("990101");
+    expect(await leer(true, "jefes", null)).toBeNull();
+  });
+  it("la del suplente es la de médico de base; si su ficha no se lee aquí, no se enseña", async () => {
+    expect(await leer(false, "medicos_base", { matricula: "990202" })).toBe("990202");
+    expect(await leer(false, "medicos_base", { matricula: null })).toBeNull();
+    expect(await leer(false, "medicos_base", null)).toBeUndefined();
   });
 });

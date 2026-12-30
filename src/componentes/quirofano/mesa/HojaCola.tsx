@@ -1,13 +1,16 @@
 "use client";
 
+import { TextoSuspendida } from "../TextoSuspendida";
+import type { LoVistoMesa } from "./useLugaresMesa";
 import { useState } from "react";
 import { Icono, Interruptor, Modal } from "@/componentes/ui";
 import { yLista } from "@/lib/dominio/quirofano/tramos";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
-import { duracionDe, ordenarCola } from "@/lib/dominio/quirofano/mesa/cola";
+import { duracionDe, ordenarCola, textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
+import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import type { CirugiaMesa, ItemCola, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
-import { apartarAccion, decidirNoListoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
+import { decidirNoListoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { CapturaCodigo, faltaCodigoDe } from "./CapturaCodigo";
 import { ChipServicio } from "./ChipServicio";
 import { useMesa } from "./contexto";
@@ -23,6 +26,7 @@ import {
   siglasDueno,
 } from "./util";
 import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { IconoTurnoCompleto, PasoDuracion } from "./TiempoDeSala";
 
 export { PasoDuracion } from "./TiempoDeSala";
@@ -104,7 +108,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
       return {
         tono: "no",
         falta: true,
-        texto: `Protocolo incompleto: falta ${i.protocolo.falta.join(", ") || "completar"}`,
+        texto: `Protocolo incompleto: ${textoDeFalta(i.protocolo.falta, "sigue", "completarlo")}`,
       };
     const r = revisarLugar(m.lectura, base, espacio, {
       tipo: "cola",
@@ -140,6 +144,7 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
             programacionId: cambiar.programacionId,
             decision: "cambiar",
             otra: i.ref,
+            visto: vistoDeLugar(cambiar),
           }),
         { exito: "Se cambió por otra" },
       );
@@ -155,9 +160,13 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
       completo,
     };
     const duracionMin = i.duracionMin === null || d !== i.duracionMin ? d : undefined;
-    const envio = { ref: i.ref, lugar, duracionMin };
+    const visto: LoVistoMesa = {};
     const mandar = (forzar?: boolean) =>
-      m.claves.enviar(envio, (clave) => apartarAccion({ ...envio, forzar, clave }));
+      m.lugares.apartar(i.ref, lugar, duracionMin, {
+        nombre: pacienteCorto(i.paciente),
+        forzar,
+        visto,
+      });
     setGuardando(i.ref.id);
     const ok = await m.ejecutar(() => mandar(), {
       exito: `${servicio?.abreviatura ?? ""} · ${sala} · ${fechaNumerica(turno.fecha)}`,
@@ -321,7 +330,11 @@ export function HojaCola({ turno, espacio, extra, cambiar = null, alCerrar }: Pr
                   />
                   {guardando === i.ref.id ? "Guardando…" : j.texto}
                 </span>
-                {i.subidaEn ? (
+                {i.suspendida ? (
+                  <span className="mesa-eli-n4" data-suspendida="">
+                    <TextoSuspendida texto={textoDeSuspendida(i.suspendida)} />
+                  </span>
+                ) : i.subidaEn ? (
                   <span className="mesa-eli-n4" data-subida="">
                     Subida {momentoCorto(i.subidaEn, m.zona)}
                   </span>

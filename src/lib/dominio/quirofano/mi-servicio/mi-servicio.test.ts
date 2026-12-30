@@ -3,15 +3,18 @@ import { horasDelTurno, hhmm, textoHoras } from "../mesa/cadena";
 import { espacioExtra } from "../mesa/extra";
 import { HORARIO_DE_FABRICA, aMinutos } from "../mesa/horario";
 import { cabe, conNueva, quedanMin, textoNoCabe } from "../mesa/suma";
+import { lugarBd } from "../lugar";
 import type { Turno } from "../mesa/tipos";
 import { CASOS_MS } from "./casos";
 import { estadoChip, nombreCorto, textoChip } from "./chip";
 import {
   apilar,
   cambiarIdEnPila,
+  completarPaso,
   idCreado,
   inverso,
   MAX_DESHACER,
+  pasosQueSePueden,
   type PasoDeshacer,
 } from "./deshacer";
 import { destinosDeTurno, destinosValidos } from "./destinos";
@@ -20,7 +23,6 @@ import { claveDestino, filasMs, type FilaMs } from "./filas";
 import { estadoOfrecido } from "./ofrecido";
 import {
   AVISO_JUNTA_MS,
-  completarPaso,
   congeladoEnMiServicio,
   estadoPrestamo,
   juntaAbierta,
@@ -370,13 +372,27 @@ describe("Ofrecido", () => {
 
 describe("Deshacer", () => {
   const lugar = { salaId: "s1", fecha: "2027-01-04", turno: "matutino" as Turno, espacio: 1 };
+  it("una recién programada para hoy se ofrece solo mientras sale su aviso", () => {
+    const paso = (fecha: string): PasoDeshacer => ({
+      tipo: "programar",
+      programacionId: fecha,
+      ref: { tipo: "cirugia", id: "c" },
+      lugar: { salaId: "s", fecha, turno: "matutino", espacio: 1, completo: false },
+      duracionMin: 60,
+    });
+    const pila = [paso("2027-01-12"), paso("2027-01-11")];
+    expect(pasosQueSePueden(pila, "2027-01-11", true)).toBe(pila);
+    expect(pasosQueSePueden(pila, "2027-01-11", false)).toEqual([pila[0]]);
+  });
   it("cada paso tiene su inverso", () => {
     const ref = { tipo: "cirugia" as const, id: "c1" };
+    const enLaBase = lugarBd(lugar);
     expect(
       inverso({ tipo: "programar", programacionId: "p", ref, lugar, duracionMin: 60 }),
     ).toEqual({
       op: "desprogramar",
       programacionId: "p",
+      visto: { lugar: enLaBase },
     });
     expect(
       inverso({ tipo: "desprogramar", programacionId: "p", ref, lugar, duracionMin: 60 }),
@@ -385,6 +401,7 @@ describe("Deshacer", () => {
       ref,
       lugar,
       duracionMin: 60,
+      visto: { lugar: null },
     });
     expect(
       inverso({
@@ -397,6 +414,7 @@ describe("Deshacer", () => {
       op: "mover",
       programacionId: "p",
       lugar,
+      visto: { lugar: { ...enLaBase, espacio: 2 } },
     });
     expect(
       inverso({
@@ -413,6 +431,7 @@ describe("Deshacer", () => {
       fecha: "2027-01-04",
       turno: "matutino",
       orden: ["a", "b"],
+      visto: ["b", "a"],
     });
     expect(
       inverso({
@@ -464,8 +483,8 @@ describe("Deshacer", () => {
 describe("Fechas y chip", () => {
   it("«mar 22 · 18:10» en la zona de la unidad", () => {
     expect(textoMarca("2026-12-23T00:10:00Z", "America/Mexico_City")).toBe("mar 22 · 18:10");
-    expect(textoMarca(null)).toBe("");
-    expect(textoMarca("no es fecha")).toBe("");
+    expect(textoMarca(null, "America/Mexico_City")).toBe("");
+    expect(textoMarca("no es fecha", "America/Mexico_City")).toBe("");
     expect(textoSubida("2026-12-23T00:10:00Z", "America/Mexico_City")).toBe(
       "Subida mar 22 · 18:10",
     );
@@ -543,7 +562,7 @@ describe("S4 · piezas de préstamo para Mi servicio", () => {
   });
   it("«Deshacer»: prestar → recuperar con el id que dio la base; recuperar → prestar", () => {
     const paso = pasoPrestar({ salaId: "s1", fecha: "2027-01-11", turno: "vespertino" }, 1, "");
-    const lleno = completarPaso(paso, { prestamoId: "k9" });
+    const lleno = completarPaso(paso, { prestamoId: "k9" })!;
     expect(inverso(lleno)).toEqual({ op: "recuperar", prestamoId: "k9" });
     expect(inverso(pasoRecuperar(p))).toEqual({
       op: "prestar",

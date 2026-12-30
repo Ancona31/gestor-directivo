@@ -8,7 +8,6 @@ import type {
   Dispositivo,
   Guardias,
   LugarRol,
-  PersonaFicha,
   TurnoDelDia,
   VersionConfig,
 } from "@/lib/datos/jefatura/lecturas";
@@ -46,7 +45,7 @@ export { RUTA_DISPOSITIVOS } from "@/lib/datos/jefatura/lecturas";
  * ausencias y dispositivos. Una lectura por petición: la usan las dos plantillas, Guardias,
  * Accesos y el resumen de Configuración.
  */
-export const leerPlantilla = cache(async (): Promise<{ personas: PersonaFicha[]; hoy: string }> => {
+export const leerPlantilla = cache(async (): ReturnType<typeof lecturas.leerPlantilla> => {
   const { cliente, jefe } = await jefeDeLaPeticion();
   return lecturas.leerPlantilla(cliente, jefe.zonaHoraria);
 });
@@ -96,6 +95,11 @@ export async function leerOcupacion() {
 export async function leerMiFotoDeJefe(): Promise<string | null> {
   const { cliente } = await jefeDeLaPeticion();
   return (await miFoto(cliente).catch(() => null))?.url ?? null;
+}
+
+/** La matrícula del jefe o del suplente que está en su cuenta (undefined: aquí no se puede leer). */
+export async function leerMiMatricula() {
+  return lecturas.leerMiMatricula(await jefeDeLaPeticion());
 }
 
 /** Nombre del servicio del jefe. */

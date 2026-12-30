@@ -12,9 +12,15 @@ import {
   Insignia,
   Lista,
   useVisto,
+  useZona,
 } from "@/componentes/ui";
 import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/dominio/guardado";
-import { agregarOtroNombre, quitarOtroNombre, validarNombreCorto } from "@/lib/material/claves";
+import {
+  agregarOtroNombre,
+  CATEGORIA_PROPIA,
+  quitarOtroNombre,
+  validarNombreCorto,
+} from "@/lib/material/claves";
 import type { FichaClave as Ficha } from "@/lib/material/lectura";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { nombreAlReleer, type NombreSinGuardar } from "@/lib/material/tras-rechazo";
@@ -49,7 +55,7 @@ const FECHA = new Intl.DateTimeFormat("es-MX", {
 const fechaLarga = (iso: string) => (iso ? FECHA.format(new Date(`${iso}T12:00:00Z`)) : "");
 
 /** Lo que el servicio tiene hoy guardado (null = lo de fábrica). */
-function estadoGuardado(f: Ficha): CambioClave {
+export function estadoGuardado(f: Ficha): CambioClave {
   return {
     nombreCorto: f.nombrePropio ? f.nombreCorto : null,
     otrosNombres: f.otrosPropios ? f.otrosNombres : null,
@@ -58,8 +64,14 @@ function estadoGuardado(f: Ficha): CambioClave {
 }
 
 /** Lo mismo, como lo que se vio al guardar o lo que se dejó (al deshacer). */
-const vistoDe = (c: CambioClave): Visto<VistoClave> =>
+export const vistoDe = (c: CambioClave): Visto<VistoClave> =>
   congelar({ nombre_corto: c.nombreCorto, otros_nombres: c.otrosNombres, oculta: c.oculta });
+
+const nombreDe = (f: Ficha): NombreSinGuardar & { texto: string } => ({
+  nombre_corto: estadoGuardado(f).nombreCorto,
+  version: f.version,
+  texto: f.nombreCorto,
+});
 
 /** Un guardado que chocó: qué hay, qué se quería y cómo repetirlo si se elige lo propio. */
 interface Pendiente {
@@ -100,6 +112,7 @@ export function FichaClave({
   alAbrir: (clave: string) => void;
 }) {
   const id = useId();
+  const zona = useZona();
   const { guardar, ocupado, avisos } = useCambios();
   /** Lo último que se tocó fue «Es la misma pieza que»: su aviso sale ahí, no junto al nombre. */
   const [enEquivalencia, setEnEquivalencia] = useState(false);
@@ -117,14 +130,25 @@ export function FichaClave({
    */
   const [sinGuardar, setSinGuardar] = useState<NombreSinGuardar | null>(null);
   const enPantalla = useAlMomento(borrador);
-  // Al llegar otra clave u otra versión, el campo parte de lo guardado.
-  const [deFicha, setDeFicha] = useState(`${ficha.clave}:${ficha.version}:${ficha.nombreCorto}`);
-  const llave = `${ficha.clave}:${ficha.version}:${ficha.nombreCorto}`;
-  if (llave !== deFicha) {
-    setDeFicha(llave);
+  // Al llegar otra versión, el campo enseña el nombre de ahora; lo que se estaba escribiendo se queda, sin guardar.
+  const [deFicha, setDeFicha] = useState(ficha);
+  if (
+    ficha.clave !== deFicha.clave ||
+    ficha.version !== deFicha.version ||
+    ficha.nombreCorto !== deFicha.nombreCorto
+  ) {
+    setDeFicha(ficha);
     if (!sinGuardar) {
-      setBorrador(ficha.nombreCorto);
-      setErrorNombre(null);
+      const visto = nombreDe(deFicha);
+      const queda =
+        borrador.trim() === visto.texto
+          ? null
+          : nombreAlReleer({ escrito: borrador, mandado: null, visto, ahora: nombreDe(ficha) });
+      setSinGuardar(queda);
+      if (!queda) {
+        setBorrador(ficha.nombreCorto);
+        setErrorNombre(null);
+      }
     }
   }
   const [deClave, setDeClave] = useState(ficha.clave);
@@ -156,11 +180,6 @@ export function FichaClave({
           : `${ficha.nombreCortoFabrica} (de fábrica)`
         : String(valor ?? "");
 
-  const nombreDe = (f: Ficha): NombreSinGuardar & { texto: string } => ({
-    nombre_corto: estadoGuardado(f).nombreCorto,
-    version: f.version,
-    texto: f.nombreCorto,
-  });
   /** Una ficha más nueva: el campo enseña el nombre de ahora, salvo lo que se escribió mientras llegaba. */
   function ponerAlDia(
     f: Ficha,
@@ -403,7 +422,7 @@ export function FichaClave({
   const idOtros = `${id}-otros`;
   const idOficial = `${id}-oficial`;
   const resultadosEquivalente = (candidatos.resultados ?? [])
-    .filter((r) => !yaEquivalentes.has(r.clave))
+    .filter((r) => !yaEquivalentes.has(r.clave) && r.categoria !== CATEGORIA_PROPIA)
     .slice(0, 6);
 
   return (
@@ -442,6 +461,7 @@ export function FichaClave({
         modo="deshacer"
         tuyo={tarde?.tuyo ?? ""}
         descripcion={ficha.nombreCorto}
+        zona={zona}
         escribir={escribir}
         alCerrar={() => {
           setTarde(null);

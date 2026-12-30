@@ -22,7 +22,6 @@ import {
   leerRegistroEstancia,
   marcarPendientesVistos,
   reasignarTratante,
-  retirarPorError,
   type CargaPorMedico,
   type DatoCompletado,
   marcarGrave,
@@ -41,9 +40,14 @@ import {
   type DiaAlta,
 } from "@/lib/datos/censo";
 import { deshacerHechoConFotos } from "@/lib/datos/censo/estudios-de-imagen";
+import {
+  deshacerRegistro,
+  leerCirugiasDelRegistro,
+  retirarDelCenso,
+} from "@/lib/datos/censo/registro-por-error";
 import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
-import { detalleResidente } from "@/lib/dominio/guardias";
+import { leerDetallesDeResidentes } from "@/lib/datos/personal-lista";
 import {
   armarPedido,
   SERVICIOS_DE_FABRICA,
@@ -59,6 +63,8 @@ import {
   type TareaPreparacion,
   type YaHecho,
 } from "@/lib/dominio/censo";
+import type { CirugiaDeRegreso, CirugiaVista } from "@/lib/dominio/censo/egreso-con-cirugia";
+import type { CirugiasDelRegistro, RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
 
 /**
  * Operaciones de un toque de las pantallas del piso. Corren con la sesión de quien toca
@@ -72,6 +78,8 @@ export type Resultado<T = undefined> =
       ok: false;
       error: string;
       sesionVencida?: boolean;
+      /** Rechazado por cómo está ahora el paciente: lo que se ve ya cambió. */
+      regla?: true;
       /** Otra persona ya lo cerró o ya lo avanzó (0591): aviso amable y datos frescos, no error. */
       yaHecho?: YaHecho;
       /** Alguien cambió antes el dato, o hay que confirmar lo que se quita: qué hay, quién y cuándo. */
@@ -107,25 +115,9 @@ async function conCaptura<T>(
   }
 }
 
-/**
- * "R2 · Guardia A" de cada residente activo del servicio (vista personal_lista, con la RLS de
- * quien mira): lo que acompaña su nombre donde la ficha dice quién ingresó, quién lo cerró o el
- * tratante temporal. Solo lectura; no toca el censo.
- */
+/** «R2 · Guardia A» de cada residente del servicio, también de quien ya terminó su rotación. Solo lectura. */
 export async function leerDetallesPersonalAccion(): Promise<Resultado<Record<string, string>>> {
-  return conCaptura(async (c) => {
-    const { data, error } = await c
-      .from("personal_lista")
-      .select("id, tipo, grado, guardia")
-      .eq("tipo", "residente");
-    if (error) throw new Error(error.message);
-    const detalles: Record<string, string> = {};
-    for (const p of data ?? []) {
-      const d = p.id ? detalleResidente(p.grado, p.guardia) : null;
-      if (p.id && d) detalles[p.id] = d;
-    }
-    return detalles;
-  }, false);
+  return conCaptura(leerDetallesDeResidentes, false);
 }
 
 /** Resolver con un toque. Devuelve el encadenado ("¿ya se tomaron?") si se abrió. */
@@ -390,17 +382,31 @@ export async function reasignarAccion(estanciaId: string, medicoId: string): Pro
   });
 }
 
-/** Solo el jefe, con motivo: retira al paciente del censo por error (reversible desde Jefatura). */
+/**
+ * Solo el jefe, con motivo: retira al paciente del censo por error, con la cirugía que se pidió en ese ingreso. `vistas`: las que
+ * enseñó la tarjeta; si hay otra, no guarda y la contesta (1497).
+ */
 export async function retirarPorErrorAccion(
   estanciaId: string,
   motivo: string,
-): Promise<Resultado> {
-  const limpio = motivo.trim();
-  if (!limpio) return { ok: false, error: "Escribe el motivo." };
-  return conCaptura(async (c) => {
-    await retirarPorError(c, estanciaId, limpio);
-    return undefined;
-  });
+  vistas?: readonly CirugiaVista[],
+): Promise<Resultado<RegistroQuitado>> {
+  return conCaptura((c) => retirarDelCenso(c, estanciaId, motivo, vistas));
+}
+
+/** Las cirugías que se cancelan al retirarlo y las que conservan su lugar, para decirlo antes (1497). Solo lee. */
+export async function leerCirugiasDelRegistroAccion(
+  estanciaId: string,
+): Promise<Resultado<CirugiasDelRegistro>> {
+  return conCaptura((c) => leerCirugiasDelRegistro(c, estanciaId), false);
+}
+
+/** «Deshacer» de «Retirar por error» y de «Anular ingreso»: contesta su cama y qué pasó con su cirugía (1497). */
+export async function deshacerRegistroAccion(
+  estanciaId: string,
+  registro: string | null,
+): Promise<Resultado<{ cama: string | null; cirugias: CirugiaDeRegreso[] }>> {
+  return conCaptura((c) => deshacerRegistro(c, estanciaId, registro));
 }
 
 // ── «Dar de alta» al paciente al corriente (0530) ──────────────────────────────

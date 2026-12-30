@@ -13,6 +13,7 @@
 -- 4. Equivalencias: par ordenado, veredicto, no consigo misma, no cruza unidades.
 -- 5. Nada se borra.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -123,8 +124,8 @@ select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c2'), 'pin', pg_temp.eq(
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c7'), 'pin', pg_temp.eq('c7'), 'Tel c7', null), pg_temp.u('d7'), true, pg_temp.eq('c7'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c8'), 'pin', pg_temp.eq('c8'), 'Tel c8', null), pg_temp.u('d9'), true, pg_temp.eq('c8'))).id;
 -- Quirófano y kiosko de Ortopedia A.
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d8'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'kiosko'), pg_temp.u('d8'), null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 
 -- ── 0. Privilegios y forma ─────────────────────────────────────────────────────────────────────
@@ -178,7 +179,7 @@ do $$
 begin
   assert (select count(*) from public.claves_material_nacional) = 548;
   assert (select array_agg(categoria order by orden) from app.categorias_claves_material())
-       = array['Placas', 'Tornillos y rondanas', 'Clavos intramedulares', 'Agujas, alambres y cable',
+       = array['Propias del servicio', 'Placas', 'Tornillos y rondanas', 'Clavos intramedulares', 'Agujas, alambres y cable',
                'Fijadores externos', 'Columna', 'Prótesis de cadera', 'Prótesis de rodilla',
                'Prótesis de hombro, codo y pie', 'Prótesis tumoral', 'Cirugía de pie', 'Artroscopia',
                'Injerto y cemento', 'Brocas, fresas y guías'];
@@ -201,8 +202,9 @@ do $$ begin assert (select count(*) from public.claves_material_nacional) = 548;
 select pg_temp.como(pg_temp.u('d6'));
 do $$
 begin
-  assert app.ambito() = 'quirofano';
-  assert (select count(*) from app.clave_material('0608991808')) = 1;
+  assert app.ambito() is null, 'un equipo sin persona (1460)';
+  assert (select count(*) from public.claves_material_nacional) = 0;
+  assert pg_temp.error_de('select * from app.clave_material(''0608991808'')') = '42501';
 end $$;
 -- Proveedor, colegiada, kiosko y médico de base con cuenta sin jefatura: 0 filas y 42501.
 select pg_temp.como(pg_temp.u('d2'));
@@ -229,7 +231,7 @@ end $$;
 select pg_temp.como(pg_temp.u('d8'));
 do $$
 begin
-  assert app.ambito() = 'kiosko';
+  assert app.ambito() is null, 'otro equipo sin persona (1460)';
   assert (select count(*) from public.claves_material_nacional) = 0;
   assert pg_temp.error_de('select * from app.buscar_claves_material(''tornillo'')') = '42501';
 end $$;

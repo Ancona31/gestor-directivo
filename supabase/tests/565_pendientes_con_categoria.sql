@@ -10,6 +10,7 @@
 --     sobreocupación de Ortopedia (no en sus camas propias); el manejo conjunto en cama ajena también.
 -- Dos unidades: la vecina no ve ni toca nada. Sin hora fija.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -73,8 +74,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9985650' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000565c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000565b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000565b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000565b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000565b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000565d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000565d9', null, null)).id;
@@ -99,11 +100,11 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000565d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000565c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000565c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000565d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000565c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000565c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000565d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000565c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000565c1');
 
 -- ── A. Interconsulta con su servicio y su ámbito ────────────────────────────────
 do $$
@@ -166,7 +167,8 @@ begin
                              l.id, gen_random_uuid(), false);
   perform app.fn_marcar_solicitud_impresa(h.id, gen_random_uuid());
   assert (pg_temp.sol(l.id)).formato_emitido_id = h.id, 'segundo tiempo: recabar';
-  perform app.fn_resolver_pendiente(l.id, 'Negativo');
+  perform app.fn_capturar_bateria(e, now(), gen_random_uuid(), '{}',
+                                   '[{"nombre": "PCR de tuberculosis", "valor": "Negativo"}]', p_con_hora => true, p_pendiente => l.id);
   assert (pg_temp.p(l.id)).estado = 'resuelto';
 
   r := app.fn_crear_pendiente(e, 'rx_control', 'TAC de columna lumbar', '{"escrito": true}');

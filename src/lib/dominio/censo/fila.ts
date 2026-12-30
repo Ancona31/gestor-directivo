@@ -3,6 +3,7 @@
  * (timestamptz) o AAAA-MM-DD (date). Es el contrato entre la base y las vistas lista, tabla y
  * tablero; las reglas de este directorio derivan lo demás sobre estas filas.
  */
+import type { DonadoresPaciente } from "./donadores";
 import type { QuirofanoEnPiso } from "./quirofano-en-piso";
 import type { Prioritario } from "../prioritarios";
 import type { LabsUltimos } from "../historico-labs";
@@ -107,7 +108,7 @@ export interface PendienteAbierto {
    * la junta desde `app.solicitudes_de_pendientes()`.
    */
   solicitud?: SolicitudPendiente | null;
-  /** Se imprimió y se dijo que no salió (1443): su hoja, con folio, es la que se vuelve a mandar. */
+  /** Se imprimió y se dijo que no salió (1518): su hoja, con folio, es la que se vuelve a mandar. */
   hojaRegresada?: HojaRegresada | null;
   /**
    * Su lugar en el hilo de una valoración (0462): la VPO/VPA viva (su fase, dueño y pelota) o lo
@@ -158,7 +159,7 @@ export interface ProgramarCirugia {
 export interface MotivoProtocolo {
   /**
    * La clave del semáforo (`hb_baja`, `falta_vpa`, `vpa_no_apto`, `grave`…), el tipo del laboratorio
-   * abierto (`actualizar_labs`, `tomar_tsh`…), `detencion`, `estado` o `sin_protocolo`.
+   * abierto (`actualizar_labs`, `tomar_tsh`…), `falta_valoracion` (1507), `detencion`, `estado` o `sin_protocolo`.
    */
   clave: string;
   nivel: string;
@@ -213,6 +214,21 @@ export interface LabsAlterados {
   alterado: boolean;
   motivos: { clave: string; texto: string }[];
   desde: string | null;
+}
+
+/**
+ * «Programar sin protocolo quirúrgico» vigente (app.programar_directo_vigente, 1509): quién, cuándo y
+ * qué faltaba. No cambia el estado; sigue vigente ya programado, y ahí no se deshace.
+ */
+export interface ProgramarDirecto {
+  id: string;
+  quien: string | null;
+  cuando: string;
+  falta: string[];
+  /** Piel, infección u otro que lo detiene, aunque se haya puesto después. */
+  detenido: string | null;
+  programada: boolean;
+  puede_deshacer: boolean;
 }
 
 export interface JuicioProtocolo {
@@ -386,6 +402,8 @@ export interface FilaCenso {
   programar?: ProgramarCirugia | null;
   /** El juicio del protocolo (0640): el único que dice si está completo. */
   protocolo?: JuicioProtocolo | null;
+  /** «Programar sin protocolo quirúrgico» vigente (1509), o null. */
+  programar_directo?: ProgramarDirecto | null;
   /** Operado (cirugía realizada o ingreso posquirúrgico; app.estancia_operada, 0640). */
   operado?: boolean;
   cirugia: {
@@ -407,6 +425,8 @@ export interface FilaCenso {
    * suspensión vigente. La lectura lo junta aparte (`leerQuirofanoEnPiso`).
    */
   quirofano?: QuirofanoEnPiso | null;
+  /** Cuántos donadores llegaron (1501). La lectura lo junta aparte (`leerDonadores`). */
+  donadores?: DonadoresPaciente;
   /**
    * «Por completar»: lo que falta del ingreso que nació al cerrar su cirugía (1263). La lectura lo
    * junta aparte (`leerIngresosPorCompletar`); ausente si no le falta nada.

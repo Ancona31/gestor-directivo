@@ -12,6 +12,7 @@ import {
 import { completarProtocolo, pacienteEn } from "./salidas";
 import { quitarSesion } from "./sesion";
 import { cajaVisible } from "./caja-visible";
+import { esperarHidratacion } from "./reposo";
 
 /**
  * «Mi servicio» por bloques en las pruebas: un hospital ficticio con dos salas propias (Sala 1 y
@@ -75,11 +76,17 @@ export const NOMBRES: Record<string, [string, string]> = {
 export function externa(
   e: Pick<Escenario, "unidadId" | "servicioId" | "jefePersonal">,
   clave: string,
+  persona?: { nombre: string; nss: string; agregado: string },
 ): string {
-  const [nombre, complemento] = NOMBRES[clave];
+  const [suNombre, complemento] = NOMBRES[clave];
+  const { nombre, nss, agregado } = persona ?? {
+    nombre: suNombre,
+    nss: nssFicticio(),
+    agregado: "1M1980OR",
+  };
   const pa = uuid(
     psql(`insert into public.pacientes (unidad_id, servicio_id, nss, agregado, nombre_completo)
-          values ('${e.unidadId}', '${e.servicioId}', '${nssFicticio()}', '1M1980OR', '${sql(nombre)}')
+          values ('${e.unidadId}', '${e.servicioId}', '${sql(nss)}', '${sql(agregado)}', '${sql(nombre)}')
           returning id`),
   );
   const cx = uuid(
@@ -264,17 +271,30 @@ export async function abrirSemana(page: Page, e: Escenario) {
     timeout: 30_000,
   });
   await expect(page.locator(`[data-ms-chip='${e.prog.ana}']`)).toBeVisible();
+  await esperarHidratacion(chip(page, e.prog.ana));
 }
 
-/** Que terminen las animaciones (cajón, aviso, chips) antes de medir. */
+/** Recarga y espera a que esa tarjeta ya responda: un toque antes de eso se pierde. */
+export async function recargar(page: Page, tarjeta: Locator) {
+  await page.reload();
+  await esperarHidratacion(tarjeta);
+}
+
+/**
+ * Que terminen las animaciones (cajón, aviso, chips) antes de medir. Solo las que corren con el reloj: el título que se encoge al
+ * desplazar la página no termina hasta que alguien la desplaza.
+ */
 export async function quieto(page: Page) {
   await page.evaluate(
     () =>
       new Promise<void>((r) =>
         requestAnimationFrame(() =>
-          Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))).then(
-            () => r(),
-          ),
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((a) => a.timeline === document.timeline)
+              .map((a) => a.finished.catch(() => undefined)),
+          ).then(() => r()),
         ),
       ),
   );

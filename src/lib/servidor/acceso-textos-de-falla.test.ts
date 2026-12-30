@@ -85,6 +85,15 @@ function base(b: Base = {}, admin: Record<string, unknown> = {}) {
   mock.privilegiado = { schema: () => ({ rpc }), auth: { admin } };
   return { rpc, hechas: () => rpc.mock.calls.map(([n]) => n) };
 }
+/** Una tabla leída con filtros: contesta lo que se le puso, o nada. */
+function tablaDe(respuesta: Base[string] | undefined) {
+  const r = typeof respuesta === "function" ? respuesta(1) : (respuesta ?? da([]));
+  const consulta: Record<string, unknown> = {
+    then: (listo: (r: Respuesta) => unknown) => Promise.resolve(r).then(listo),
+  };
+  for (const paso of ["select", "eq", "is", "in"]) consulta[paso] = () => consulta;
+  return consulta;
+}
 /** El navegador: su sesión (`claims`; un Error: el servicio de cuentas no contesta) y su base. */
 function navegador(b: Base = {}, auth: Record<string, unknown> = {}, claims: unknown = null) {
   const rpc = rpcDe(b);
@@ -99,6 +108,7 @@ function navegador(b: Base = {}, auth: Record<string, unknown> = {}, claims: unk
       ...auth,
     },
     schema: () => ({ rpc }),
+    from: (tabla: string) => tablaDe(b[tabla]),
   };
   return { rpc, signOut, hechas: () => rpc.mock.calls.map(([n]) => n) };
 }
@@ -671,6 +681,48 @@ describe("el teléfono al mandar un código", () => {
         ok: true,
         personas: [{ envio: estado, telefonoTapado: null }],
       });
+  });
+
+  it("al suplente de fuera que hoy no puede tener código se le salta; los demás reciben el suyo", async () => {
+    const otro = (n: number) => ID.replace(/b$/, String(n));
+    const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const lista = (suplencias: Respuesta) =>
+      navegador(
+        {
+          jefe_con_zona: jefe,
+          zona_horaria_sesion: da("America/Tijuana"),
+          fn_nuevo_codigo_alta: da(vence),
+          accesos_del_servicio: da(
+            [1, 2, 3, 4].map((n) => ({
+              personal_id: otro(n),
+              nombre: `Persona ${n}`,
+              estado: "falta_pin",
+            })),
+          ),
+          medicos_base: da([1, 2, 3].map((n) => ({ personal_id: otro(n) }))),
+          ausentismos: suplencias,
+          telefono_de: da(null),
+        },
+        {},
+        { sub: ID, session_id: ID, is_anonymous: false },
+      );
+    // 1: ya terminó; 2: empieza en un mes; 3: suple hoy; 4: es del servicio.
+    lista(
+      da([
+        { suplente_id: otro(1), desde: dia(-20), hasta: dia(-10) },
+        { suplente_id: otro(2), desde: dia(30), hasta: dia(40) },
+        { suplente_id: otro(3), desde: dia(-3), hasta: dia(3) },
+      ]),
+    );
+    const r = await entregarCodigosFaltantes(false);
+    expect(r).toMatchObject({
+      ok: true,
+      error: null,
+      personas: [{ personaId: otro(3) }, { personaId: otro(4) }],
+    });
+    // Sin poder leer a quién suplen, se dice: no se adivina.
+    lista(RED);
+    expect(await entregarCodigosFaltantes(false)).toMatchObject({ ok: false });
   });
 
   it("al reintentar: sin leer se dice; leído, vuelve con su teléfono tapado", async () => {

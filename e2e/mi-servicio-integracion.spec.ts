@@ -10,6 +10,7 @@ import {
   clienteJefe,
   entrarJefe,
   quieto,
+  recargar,
   sembrarMiServicio,
   uuid,
   type Escenario,
@@ -128,7 +129,7 @@ test("Ficha: cirujano, sangre y notas; «Poner código»; engrane a Salas y hora
 
   // Sin código (una de antes de pedirlo): se pone desde su ficha.
   psql(`update public.cirugias set procedimiento_planeado_cie9 = null where id = '${e.cx.rosa}'`);
-  await page.reload();
+  await recargar(page, chip(page, e.prog.rosa));
   await chip(page, e.prog.rosa).click();
   const rosa = page.getByRole("dialog", { name: /Rosa May/ });
   await rosa.getByRole("button", { name: "Poner código" }).click();
@@ -165,7 +166,13 @@ test("Teléfono 390: el dedo programa, mueve y reordena; la lista se desplaza; p
   const cdp = await ctx.newCDPSession(page);
   await page.setViewportSize({ width: 390, height: 520 });
   await quieto(page);
-  await cdp.send("Input.synthesizeScrollGesture", { x: 200, y: 380, yDistance: -160 });
+  // El dedo empieza dentro del calendario, mida lo que mida lo de arriba.
+  const lista = await cajaVisible(page.locator("[data-qt-calendario]"));
+  await cdp.send("Input.synthesizeScrollGesture", {
+    x: 200,
+    y: Math.round(lista.y + lista.height - 24),
+    yDistance: -160,
+  });
   expect(await page.locator("[data-qt-calendario]").evaluate((x) => x.scrollTop)).toBeGreaterThan(
     20,
   );
@@ -322,7 +329,7 @@ test("Una sala fija de antes con otro servicio adentro, préstamos y ofrecidos: 
         select '${e.unidadId}', '${e.servicioId}', j.id, '${e.lunes}'::date, daterange('${e.lunes}'::date, '${e.lunes}'::date + 7),
                now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
           from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
-        on conflict (unidad_id, junta_id, semana) do update
+        on conflict (unidad_id, junta_id, dia_junta) do update
           set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en;
         -- Como estaba en staging: fija de Ortopedia con sus chips en «Todos».
         update public.salas set admite = 'todos' where id = '${e.sala1}';

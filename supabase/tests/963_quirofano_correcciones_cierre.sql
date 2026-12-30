@@ -10,6 +10,7 @@
 -- 4. La vecina no ve nada de A (tablero, publicaciones, cierre).
 -- Sin depender de la hora: lo «de hoy» se programa hoy (de la unidad); lo demás, relativo a now().
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -83,7 +84,7 @@ end $$;
 create or replace function pg_temp.solicitar(unidad text, nss text, nombre text) returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura de radio derecho',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),

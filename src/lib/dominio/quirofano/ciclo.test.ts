@@ -7,11 +7,14 @@ import {
   faseCiclo,
   MOTIVO_FASE,
   permisosColegiada,
+  rangoAlMover,
   rangoDiasValido,
+  sieteQueSiguen,
   textoApertura,
   textoDias,
   textoJunta,
   textoRango,
+  textoSiete,
   validarJunta,
   type EstadoColegiada,
 } from "./ciclo";
@@ -121,6 +124,29 @@ describe("juntas", () => {
     );
     expect(validarJunta(base, [{ rango: [5, 6] }])).toMatch(/otra junta/);
     expect(validarJunta({ ...base, apertura: "al_cerrar", aperturaDia: null }, [])).toBeNull();
+  });
+  it("los siete que siguen a la junta cruzan dos semanas y se recorren con ella", () => {
+    expect(sieteQueSiguen(4)).toEqual([-3, -2, -1, 0, 1, 2, 3]);
+    expect(sieteQueSiguen(1)).toEqual([-6, -5, -4, -3, -2, -1, 0]);
+    for (const d of [1, 2, 3, 4, 5]) {
+      expect(rangoDiasValido(sieteQueSiguen(d))).toBe(true);
+      expect(validarJunta({ ...base, dia: d, rango: sieteQueSiguen(d) }, [])).toBeNull();
+    }
+    expect(rangoDiasValido([-7, -6])).toBe(false);
+    expect(rangoAlMover({ dia: 4, rango: sieteQueSiguen(4) }, 2)).toEqual(sieteQueSiguen(2));
+    expect(rangoAlMover(base, 2)).toEqual(base.rango);
+    expect(validarJunta({ ...base, rango: [-4, -3] }, [])).toBe(
+      "Los días que reparte van después de la junta.",
+    );
+    // El viernes de una y el de la otra son el mismo, aunque se cuenten desde lunes distintos.
+    expect(validarJunta({ ...base, rango: [-3, -2] }, [{ rango: [4] }])).toMatch(/otra junta/);
+    expect(validarJunta({ ...base, rango: [-3, -2] }, [{ rango: [0, 1] }])).toBeNull();
+    expect(textoSiete(4)).toBe("De viernes a jueves");
+    expect(textoRango(sieteQueSiguen(4))).toBe(
+      "De viernes a jueves, desde el día siguiente a la junta",
+    );
+    expect(textoRango([-3, -2, -1])).toBe("De viernes a domingo");
+    expect(textoRango([-1])).toBe("Solo el domingo que sigue a la junta");
   });
   it("textos", () => {
     expect(textoRango([0, 1, 2, 3, 4, 5, 6])).toBe("La semana siguiente, de lunes a domingo");

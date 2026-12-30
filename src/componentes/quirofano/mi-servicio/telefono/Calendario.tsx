@@ -1,7 +1,7 @@
 "use client";
 
 import { Icono } from "@/componentes/ui";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -20,6 +20,7 @@ import type {
   LecturaMiServicio,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import {
   destinoDeEspacios,
   duracionCal,
@@ -50,6 +51,8 @@ export interface PropsCalendarioMs extends PropsInteraccion {
   /** La programada que se está arrastrando (para reordenar en su turno). */
   arrastrada: string | null;
   alVerColegiada: (fecha: string) => void;
+  /** Una copia guardada (1470): se ve igual, sin nada que tocar. */
+  copia?: boolean;
 }
 
 const nombreDe = (p: { nombre: string | null; iniciales: string; edad: number | null }) =>
@@ -88,7 +91,7 @@ export function tarjetaMs(
   if (c.protocoloIncompleto.length)
     marcas.push({
       icono: "atencion",
-      texto: `Falta ${c.protocoloIncompleto.join(", ")}`,
+      texto: textoDeFalta(c.protocoloIncompleto),
       tono: "naranja",
     });
   const material = marcaMaterial(c, p.faltaUsado.has(c.cirugiaId));
@@ -140,14 +143,14 @@ export function tarjetaMs(
       "data-completo": completo ? "" : undefined,
       "data-ms-guardando": c.guardando ? "" : undefined,
     },
-    alTocar: () => p.alTocarChip(c),
+    alTocar: p.copia ? undefined : () => p.alTocarChip(c),
   };
 }
 
 function tarjetaColegiada(c: ColegiadaMs, p: PropsCalendarioMs, corto: boolean): TarjetaCal {
   const zona = p.lectura.zona;
-  const hora = paredEnZona(new Date(c.inicio), zona).slice(11, 16);
-  const fin = paredEnZona(new Date(new Date(c.fin).getTime() - 60_000), zona).slice(11, 16);
+  const hora = paredEn(new Date(c.inicio), zona).slice(11, 16);
+  const fin = paredEn(new Date(new Date(c.fin).getTime() - 60_000), zona).slice(11, 16);
   const apartada = textoMarca(c.apartadaEn, zona);
   const quien = nombreDe(c.paciente);
   const material = c.materialPedido?.estado === "no_requiere" ? undefined : c.materialPedido;
@@ -173,12 +176,12 @@ function tarjetaColegiada(c: ColegiadaMs, p: PropsCalendarioMs, corto: boolean):
       c.complemento,
       apartada ? `apartada ${apartada}` : null,
       material ? textoDeMarca(material) : null,
-      "Abrir la mesa",
+      p.copia ? null : "Abrir la mesa",
     ]
       .filter(Boolean)
       .join(" · "),
     datos: { "data-ms-franja": c.programacionId },
-    alTocar: () => p.alVerColegiada(c.fecha),
+    alTocar: p.copia ? undefined : () => p.alVerColegiada(c.fecha),
   };
 }
 
@@ -225,7 +228,7 @@ function celdaMs(
               prestamo={e.prestamo}
               tam={corto ? "semana" : "dia"}
               zona={l.zona}
-              alTocar={() => p.alTocarPrestado(t, e.espacio)}
+              alTocar={p.copia ? undefined : () => p.alTocarPrestado(t, e.espacio)}
             />
           ),
         });
@@ -250,10 +253,13 @@ function celdaMs(
         piezas.push({
           tipo: "libre",
           clave: de(x.espacios[0].espacio),
-          minutos: 0,
-          texto: "Libre",
+          minutos: p.copia ? t.quedanMin : 0,
+          texto: p.copia ? `Libre · ${queda}` : "Libre",
           etiqueta: pasado ? "Libre · día pasado" : `Libre · ${queda}`,
-          datos: { "data-ms-libre": de(x.espacios[0].espacio) },
+          datos: {
+            "data-ms-libre": de(x.espacios[0].espacio),
+            "data-copia": p.copia ? "" : undefined,
+          },
         });
       continue;
     }
@@ -370,7 +376,7 @@ export function calendarioDelDia(
       clave: s.id,
       titulo: s.nombre,
       sub: <EtiquetaOfrecido ofrece={s.ofreceLibres} fase={l.faseJunta} compacta />,
-      libres: n && l.puedeProgramar ? plural(n, "libre", "libres") : null,
+      libres: n && (l.puedeProgramar || p.copia) ? plural(n, "libre", "libres") : null,
       datos: { "data-ms-sala": s.id },
     };
   });

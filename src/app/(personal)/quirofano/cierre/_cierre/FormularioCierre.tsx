@@ -54,14 +54,23 @@ import {
 } from "@/lib/servidor/quirofano/cierre";
 import { CapturaMaterialUsado } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { cirujanosDelDia, conCirujanoDeLaLista } from "@/lib/dominio/quirofano/cirujanos";
+import { fechaEn } from "@/lib/dominio/fechas";
 import {
   borradorDeUsado,
   cargaDeUsado,
+  conOpcionVigente,
   faltaDeUsado,
   seDijo,
   type MaterialUsadoVista,
+  usadoVisto,
 } from "@/lib/material/usado";
-import { buscarPiezasUsadas, guardarMaterialUsado } from "../../../_material/acciones";
+import { congelar } from "@/lib/dominio/guardado";
+import {
+  buscarPiezasUsadas,
+  guardarMaterialUsado,
+  leerMaterialUsado,
+} from "../../../_material/acciones";
 import { MaterialTrasCerrar } from "./MaterialTrasCerrar";
 import { PreguntasSale } from "./ComoSale";
 import { PreguntaDestino } from "./Destino";
@@ -77,6 +86,7 @@ import {
   type ResultadoPosquirurgicoEstado,
 } from "./ResultadoPosquirurgico";
 import "./cierre.css";
+import { NOMBRE_PUNTO, PUNTOS_PROTOCOLO } from "@/lib/dominio/quirofano/vigencias";
 
 /**
  * Cierre de una cirugía (quirofano-dia.md §3 y §4; maqueta «Cierre por QR»): el mismo formulario
@@ -165,7 +175,7 @@ export function FormularioCierre({
   /** Lo pedido y, si el cierre se anuló, lo que ya se había anotado. null: no se pudo leer. */
   usado: MaterialUsadoVista | null;
 }) {
-  const [e, setE] = useState<EstadoCierre>(() =>
+  const [escrito, setE] = useState<EstadoCierre>(() =>
     estadoInicial({
       inicio: c.inicio,
       fin: c.fin,
@@ -188,6 +198,10 @@ export function FormularioCierre({
       zona: c.zona,
     }),
   );
+  // El suplente de fuera solo se ofrece si suplía el día que se operó, o si la cirugía ya era suya.
+  const dia = fechaEn(new Date(escrito.entrada), c.zona);
+  const cirujanos = cirujanosDelDia(c.cirujanos, dia, c.cirujano_id);
+  const e = conCirujanoDeLaLista(escrito, cirujanos);
   const router = useRouter();
   const [, iniciar] = useTransition();
   const [intento, setIntento] = useState(false);
@@ -203,6 +217,10 @@ export function FormularioCierre({
   const [inicialUsado] = useState(() => vistaUsado && borradorDeUsado(vistaUsado));
   const [borrador, setBorrador] = useState(inicialUsado);
   const claveUsado = useRef<string | null>(null);
+  // Lo anotado al abrir: si otra persona anotó otras piezas mientras tanto, se quedan las dos (1387).
+  const [vistoUsado, setVistoUsado] = useState(() =>
+    vistaUsado ? congelar(usadoVisto(vistaUsado)) : undefined,
+  );
   const cambiar = (f: (x: EstadoCierre) => EstadoCierre) => {
     setError(null);
     setE(f);
@@ -218,8 +236,21 @@ export function FormularioCierre({
       cargaDeUsado(borrador),
       vistaUsado?.version ?? null,
       claveUsado.current,
+      vistoUsado,
     ).catch(siFallaLaAccion(SIN_CONEXION));
-    return r.ok ? null : r.error;
+    if (r.ok) return null;
+    // El pedido cambió con esta pantalla abierta y la opción elegida ya no está: «Reintentar» guarda lo mismo en la de ahora.
+    const ahora = borrador.opcionId
+      ? await leerMaterialUsado(c.cirugia_id).catch(siFallaLaAccion(SIN_CONEXION))
+      : null;
+    const vigente = ahora?.ok ? conOpcionVigente(ahora.valor, borrador) : null;
+    if (!ahora?.ok || !vigente) return r.error;
+    claveUsado.current = null;
+    setBorrador(vigente.borrador);
+    if (vistoUsado) setVistoUsado(congelar({ ...vistoUsado, opcion: ahora.valor.opcionId }));
+    return vigente.opcion
+      ? `El pedido cambió: ahora es ${vigente.opcion.nombre}. Lo que anotaste sigue aquí; toca Reintentar para guardarlo.`
+      : "El pedido cambió y esa opción ya no está. Lo que anotaste sigue aquí: toca Reintentar para guardarlo y, después, Cambiar para elegir la opción.";
   }
   const lista = faltan(e);
   const falta = e.realizada === null ? "" : textoFaltas(faltanEnCorto(e));
@@ -243,7 +274,7 @@ export function FormularioCierre({
       />
     );
 
-  const cirujano = c.cirujanos.find((x) => x.id === e.cirujanoId)?.nombre ?? null;
+  const cirujano = cirujanos.find((x) => x.id === e.cirujanoId)?.nombre ?? null;
   const planeada = conCodigo(c.procedimiento_cie9, c.procedimiento);
   const diagnostico = conCodigo(c.diagnostico_cie10, c.diagnostico);
   const sangrado = sangradoMl(e);
@@ -296,7 +327,13 @@ export function FormularioCierre({
       const d = datosNoRealizada(e);
       const r = await noRealizadaAccion(
         c.cirugia_id,
-        { tipo: d.tipo!, causa: d.causa!, detalle: d.detalle, queFalta: d.queFalta },
+        {
+          tipo: d.tipo!,
+          causa: d.causa!,
+          detalle: d.detalle,
+          queFalta: d.queFalta,
+          faltan: d.faltan,
+        },
         via,
         clave.current,
       ).catch(fallaDeAccionCallada);
@@ -550,7 +587,7 @@ export function FormularioCierre({
               </Boton>
             </div>
           ) : null}
-          {!c.cirujanos.length ? (
+          {!cirujanos.length ? (
             <div className="cz-set">
               <span className="cz-k text-texto-secundario">
                 No hay médicos en la lista. El jefe del servicio los da de alta.
@@ -559,7 +596,7 @@ export function FormularioCierre({
           ) : cambiarCirujano || !cirujano ? (
             <div className="cz-set">
               <div className="cz-quick" role="group" aria-label="Quién operó">
-                {c.cirujanos.map((x) => (
+                {cirujanos.map((x) => (
                   <button
                     key={x.id}
                     type="button"
@@ -923,6 +960,30 @@ export function FormularioCierre({
 
           {e.tipo ? (
             <Pregunta titulo="Nota" nota="opcional">
+              {e.tipo === "suspendida" && c.origen === "externa" && !c.internado ? (
+                <div className="cz-ml mb-2" role="group" aria-label="Estudios que faltan">
+                  {PUNTOS_PROTOCOLO.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="cz-op"
+                      aria-pressed={e.faltan.includes(k)}
+                      data-falta-estudio={k}
+                      onClick={() =>
+                        cambiar((x) => ({
+                          ...x,
+                          faltan: x.faltan.includes(k)
+                            ? x.faltan.filter((y) => y !== k)
+                            : [...x.faltan, k],
+                        }))
+                      }
+                    >
+                      <span className="cz-ck" data-varios="" aria-hidden="true" />
+                      {NOMBRE_PUNTO[k]}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <textarea
                 className="cz-ta"
                 value={e.nota}

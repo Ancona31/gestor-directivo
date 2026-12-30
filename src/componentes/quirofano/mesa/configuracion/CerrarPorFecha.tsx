@@ -13,7 +13,14 @@ import {
   cerrarFechaMsAccion,
   quitarCierreMsAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
-import type { AvisarMesa } from "./comun";
+import {
+  textoMotivo,
+  textosDeCierre,
+  textosDeQuitarCierre,
+  vistoDelCierre,
+} from "@/lib/dominio/quirofano/mesa/choque-sala";
+import { SE_CORTO, SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
+import type { AvisarMesa, SinPisar } from "./comun";
 
 const TURNO_OPCIONES = [
   { valor: "", etiqueta: "Todo el día" },
@@ -34,39 +41,92 @@ export function CerrarPorFecha({
   propia,
   alGuardar,
   avisar,
+  sinPisar,
 }: {
   sala: SalaConfigurada;
   editable: boolean;
   propia: boolean;
   alGuardar(): Promise<void>;
   avisar: AvisarMesa;
+  sinPisar: SinPisar;
 }) {
   const cierres = sala.cierres ?? [];
   const [abierta, setAbierta] = useState(false);
+  // Los cierres que se veían al abrir la hoja: si otra persona cierra esa fecha mientras tanto, se pregunta.
+  const [alAbrir, setAlAbrir] = useState(cierres);
 
+  /** El mensaje si no se pudo. Si otra persona ya la había cerrado: «dejado», con su motivo; «sigue», lo escrito. */
   async function cerrar(d: { fecha: string; turno: Turno | null; motivo: string }) {
-    const r = await cerrarFechaMsAccion({ salaId: sala.salaId, ...d }).catch(fallaDeAccionCallada);
-    if (!r) return null;
-    if (!r.ok) return r.mensaje;
+    const visto = vistoDelCierre(alAbrir.find((c) => c.fecha === d.fecha && c.turno === d.turno));
+    const r = await sinPisar.guardar({
+      envio: ["cerrar-fecha", sala.salaId, d],
+      visto,
+      lanzar: (visto, clave) =>
+        cerrarFechaMsAccion({ salaId: sala.salaId, ...d, visto, clave }).catch(
+          fallaDeAccionCallada,
+        ),
+      textos: (c) => textosDeCierre(c, d.motivo, `${sala.nombre} · ${textoCierre(d)}`),
+    });
+    // La hoja sigue abierta: repetirlo es seguro, y si otra persona lo cambió se pregunta.
+    if (!r) return { error: SE_CORTO };
+    if (!r.ok && !r.choque) {
+      if (r.codigo === "conflicto") await alGuardar();
+      return { error: r.mensaje };
+    }
     await alGuardar();
-    return null;
+    return !r.ok ? (r.dejo ? "dejado" : "sigue") : null;
   }
 
   async function quitar(c: CierreSala) {
-    const r = await quitarCierreMsAccion({ excepcionId: c.id, version: c.version }).catch(
-      fallaDeAccionCallada,
-    );
-    if (!r) return;
+    const visto = vistoDelCierre(c);
+    const deEsta = `${sala.nombre} · ${textoCierre(c)}`;
+    const r = await sinPisar.guardar({
+      envio: ["quitar-cierre", c.id],
+      visto,
+      lanzar: (visto, clave) =>
+        quitarCierreMsAccion({ excepcionId: c.id, version: c.version, visto, clave }).catch(
+          fallaDeAccionCallada,
+        ),
+      textos: (x) => textosDeQuitarCierre(x, textoMotivo({ motivo: c.motivo }), deEsta),
+    });
+    if (!r) return avisar(SIN_SABER_SI_SE_GUARDO, "naranja");
     if (!r.ok) {
-      avisar("No se quitó el cierre", "naranja", r.mensaje);
+      if (!r.choque) avisar("No se quitó el cierre", "naranja", r.mensaje);
       await alGuardar();
       return;
     }
     await alGuardar();
-    avisar(`${sala.nombre} abre el ${textoCierre(c)}`, "verde", undefined, async () => {
-      const e = await cerrar({ fecha: c.fecha, turno: c.turno, motivo: c.motivo ?? "" });
-      if (e) avisar("No se pudo deshacer", "naranja", e);
-    });
+    // «Deshacer» la cierra con el motivo que tenía en la base; si otra persona ya había quitado el cierre, nada.
+    const motivo = r.motivo ?? "";
+    avisar(
+      `${sala.nombre} abre el ${textoCierre(c)}`,
+      "verde",
+      undefined,
+      r.cambio
+        ? async () => {
+            const d = await sinPisar.deshacer({
+              envio: ["cerrar-fecha", sala.salaId, c.fecha, c.turno, motivo],
+              visto: vistoDelCierre(null),
+              lanzar: (visto, clave) =>
+                cerrarFechaMsAccion({
+                  salaId: sala.salaId,
+                  fecha: c.fecha,
+                  turno: c.turno,
+                  motivo,
+                  visto,
+                  clave,
+                }).catch(fallaDeAccionCallada),
+              textos: (x) => ({
+                tuyo: "Quitar el cierre",
+                ahora: textoMotivo(x.ahora),
+                descripcion: deEsta,
+              }),
+            });
+            if (d && !d.ok && !d.choque) avisar("No se pudo deshacer", "naranja", d.mensaje);
+            await alGuardar();
+          }
+        : undefined,
+    );
   }
 
   return (
@@ -79,7 +139,10 @@ export function CerrarPorFecha({
           <Boton
             variante="plano"
             tamano="compacto"
-            onClick={() => setAbierta(true)}
+            onClick={() => {
+              setAlAbrir(cierres);
+              setAbierta(true);
+            }}
             className="cm-cerrar-dia"
           >
             <Icono nombre="mas" tamano={15} grosor={2.4} />
@@ -126,8 +189,10 @@ export function CerrarPorFecha({
           alCerrar={() => setAbierta(false)}
           alCerrarFecha={async (d) => {
             const e = await cerrar(d);
-            if (e) return e;
+            if (e === "sigue") return null;
+            if (e && e !== "dejado") return e.error;
             setAbierta(false);
+            if (e) return null;
             avisar(`${sala.nombre} cerrada el ${textoCierre(d)}`, "verde", d.motivo || undefined);
             return null;
           }}

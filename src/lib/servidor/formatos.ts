@@ -18,6 +18,7 @@ import {
   AVISO_HOJA_QUIRURGICA,
   AVISO_VALE_DE_MATERIAL,
   conCamposFijos,
+  conFirmasGuardadas,
   contenidoInicial,
   esFormato,
   esFormatoRetirado,
@@ -230,6 +231,10 @@ interface FilaEmitida {
   estancia_id: string;
   emitido_en: string;
   reimpresion_de: string | null;
+  /** A nombre de quién salió (1503). */
+  firma: Json | null;
+  /** El directivo que autoriza la referencia (1512); nulo en los demás formatos. */
+  autoriza: Json | null;
 }
 
 /**
@@ -297,6 +302,8 @@ export async function generarFormato(
   let estanciaId: string;
   let folio: number | null = null;
   let id: string | null = null;
+  /** Lo que guardó la base con la hoja. */
+  let firmas: Pick<FilaEmitida, "firma" | "autoriza"> | null = null;
   const reimpresion = pedido.modo === "reimprimir" || pedido.modo === "reimprimir_vista";
 
   if (reimpresion) {
@@ -313,11 +320,22 @@ export async function generarFormato(
       // La RLS (formatos_emitidos_leer) solo deja ver las del servicio de la sesión.
       const { data } = await cliente
         .from("formatos_emitidos")
-        .select("id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de")
+        .select(
+          "id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de, firma, autoriza",
+        )
         .eq("id", pedido.hojaId)
         .maybeSingle();
       fila = (data as FilaEmitida | null) ?? null;
       if (!fila) throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
+      // La misma que va a quedar al reimprimir.
+      const hoja = { p_formato_emitido: pedido.hojaId };
+      const [firma, autoriza] = await Promise.all([
+        cliente.schema("app").rpc("fn_firma_de_hoja", hoja),
+        cliente.schema("app").rpc("fn_autoriza_de_hoja", hoja),
+      ]);
+      const error = firma.error ?? autoriza.error;
+      if (error) throw errorDeBase(error);
+      fila = { ...fila, firma: firma.data, autoriza: autoriza.data };
     }
     if (!esFormato(fila.formato)) throw new ErrorFormato(500, "Hoja con un formato desconocido.");
     if (esFormatoRetirado(fila.formato)) throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
@@ -326,6 +344,7 @@ export async function generarFormato(
     estanciaId = fila.estancia_id;
     folio = fila.folio;
     id = fila.id;
+    firmas = fila;
   } else {
     if (!pedido.formato) throw new ErrorFormato(400, "Formato desconocido.");
     if (!pedido.estanciaId) throw new ErrorFormato(400, "Falta el paciente.");
@@ -362,6 +381,7 @@ export async function generarFormato(
     const fila = data as unknown as FilaEmitida;
     folio = fila.folio;
     id = fila.id;
+    firmas = fila;
     // Reintento con la misma clave: la hoja ya registrada (mismo folio y contenido).
     if (esFormato(fila.formato)) contenido = normalizarContenido(fila.formato, fila.contenido);
   }
@@ -377,7 +397,7 @@ export async function generarFormato(
 
   const hoja: HojaFormato = {
     formato,
-    datos,
+    datos: conFirmasGuardadas(datos, firmas),
     contenido,
     identidad,
     pie: {
@@ -562,6 +582,28 @@ async function paraVarias(cliente: ClienteSupabase, ahora: Date) {
   };
 }
 
+/**
+ * La misma hoja sale con quien la firmó y quien la autorizó (1503, 1512). Lo que falta (la hoja es de antes
+ * de guardarlo, o la matrícula se capturó después) lo contesta la base, como al reimprimir.
+ */
+async function conSusFirmas<F extends FilaEmitida>(cliente: ClienteSupabase, f: F): Promise<F> {
+  const completa = (x: Json | null) => Boolean((x as { matricula?: unknown } | null)?.matricula);
+  const hoja = { p_formato_emitido: f.id };
+  const [firma, autoriza] = await Promise.all([
+    completa(f.firma) ? null : cliente.schema("app").rpc("fn_firma_de_hoja", hoja),
+    f.formato !== "referencia" || completa(f.autoriza)
+      ? null
+      : cliente.schema("app").rpc("fn_autoriza_de_hoja", hoja),
+  ]);
+  const error = firma?.error ?? autoriza?.error;
+  if (error) throw errorDeBase(error);
+  return {
+    ...f,
+    firma: firma ? firma.data : f.firma,
+    autoriza: autoriza ? autoriza.data : f.autoriza,
+  };
+}
+
 /** Hojas ya registradas, por su id: solo originales y, por la RLS, solo del servicio de la sesión. */
 async function leerOriginales(
   cliente: ClienteSupabase,
@@ -570,11 +612,17 @@ async function leerOriginales(
   if (!ids.length) return new Map();
   const { data, error } = await cliente
     .from("formatos_emitidos")
-    .select("id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de, pendiente_id")
+    .select(
+      "id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de, pendiente_id, firma, autoriza",
+    )
     .in("id", [...ids])
     .is("reimpresion_de", null);
   if (error) throw new ErrorFormato(500, "No se pudieron leer las hojas.");
-  return new Map((data ?? []).map((f) => [f.id, f]));
+  return new Map(
+    await Promise.all(
+      (data ?? []).map(async (f) => [f.id, await conSusFirmas(cliente, f)] as const),
+    ),
+  );
 }
 
 /**
@@ -597,7 +645,12 @@ export async function generarOriginales(
     if (!f?.pendiente_id || !esFormato(f.formato) || !seEmite(f.formato))
       throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
     const datos = await pdf.datosDe(f.estancia_id);
-    pdf.agregar(f.formato, datos, normalizarContenido(f.formato, f.contenido), f.folio);
+    pdf.agregar(
+      f.formato,
+      conFirmasGuardadas(datos, f),
+      normalizarContenido(f.formato, f.contenido),
+      f.folio,
+    );
     emitidas.push({ pendienteId: f.pendiente_id, id: f.id, folio: f.folio });
   }
   const listo = await pdf.pdf();
@@ -681,7 +734,12 @@ export async function generarSolicitudesJuntas(
     const datos = await pdf.datosDe(f.estancia_id);
     const conFolio = originales.get(suya(f.id, formato) ?? "");
     if (conFolio) {
-      pdf.agregar(formato, datos, normalizarContenido(formato, conFolio.contenido), conFolio.folio);
+      pdf.agregar(
+        formato,
+        conFirmasGuardadas(datos, conFolio),
+        normalizarContenido(formato, conFolio.contenido),
+        conFolio.folio,
+      );
       emitidas.push({ pendienteId: f.id, id: conFolio.id, folio: conFolio.folio });
       continue;
     }
@@ -700,7 +758,7 @@ export async function generarSolicitudesJuntas(
     const fila = data as unknown as FilaEmitida;
     if (esFormato(fila.formato)) contenido = normalizarContenido(fila.formato, fila.contenido);
     emitidas.push({ pendienteId: f.id, id: fila.id, folio: fila.folio });
-    pdf.agregar(formato, datos, contenido, fila.folio);
+    pdf.agregar(formato, conFirmasGuardadas(datos, fila), contenido, fila.folio);
   }
   if (!emitidas.length)
     throw new ErrorFormato(409, "Ya no hay solicitudes por imprimir: se pusieron al día.");

@@ -10,6 +10,7 @@ import {
   destinosDeQuirofanoMas,
   nombreVista,
   padreDeRuta,
+  pestanasDeAdministrativo,
   pestanasDeQuirofano,
   quirofanoEnMas,
   puedeSolicitarExterna,
@@ -25,6 +26,7 @@ import {
   seccionesDelPersonal,
   RUTA_URGENCIA,
   vistaDeRuta,
+  RUTA_ATENCION,
   RUTA_CALENDARIO,
   calendarioEnMas,
 } from "./bloques";
@@ -102,6 +104,21 @@ describe("navegación por bloques", () => {
       etiqueta: "Mi servicio",
       soloTelefono: false,
     });
+  });
+
+  it("las copias guardadas de la programación vuelven a su lista y a su pantalla", () => {
+    const de = (r: string) => {
+      const p = padreDeRuta(r);
+      return p && [p.href, p.etiqueta, p.soloTelefono];
+    };
+    const lista = "/quirofano/anteriores";
+    expect(de(lista)).toEqual([RUTA_QUIROFANO, "Mi servicio", false]);
+    expect(de(`${lista}/2027/01`)).toEqual([lista, "Programaciones anteriores", false]);
+    expect(de(`${lista}/2027/01/12`)).toEqual([`${lista}/2027/01`, "Enero", false]);
+    expect(de(`${lista}/2027/13/12`)).toEqual([lista, "Programaciones anteriores", false]);
+    const colegiadas = `${RUTA_QUIROFANO_COLEGIADA}/anteriores`;
+    expect(de(colegiadas)).toEqual([RUTA_QUIROFANO_COLEGIADA, "Colegiada", false]);
+    expect(de(`${colegiadas}/x`)).toEqual([colegiadas, "Colegiadas anteriores", false]);
   });
 
   it("la urgencia es del bloque Quirófano y vuelve a «Mi servicio» en todos los tamaños", () => {
@@ -290,7 +307,7 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
       ["/jefatura/residentes?persona=x", "/configuracion/personas", "Personas y acceso"],
       ["/jefatura/accesos/", "/configuracion/personas", "Personas y acceso"],
       ["/jefatura/servicio", "/configuracion/piso", "Piso"],
-      ["/jefatura/guardias", "/configuracion/piso", "Piso"],
+      ["/jefatura/guardias", "/configuracion/personas", "Personas y acceso"],
       ["/jefatura/turnos", "/configuracion/hospital", "Hospital e identidad"],
       ["/jefatura/mi-pin", "/configuracion/cuenta", "Mi cuenta"],
     ] as const)
@@ -305,7 +322,7 @@ describe("padre lógico de cada pantalla (botón de volver, punto 34)", () => {
     });
     expect(padreDeRuta("/configuracion/piso/guardias/rol")).toEqual({
       href: "/configuracion/piso/guardias",
-      etiqueta: "Guardias y rol",
+      etiqueta: "Rol y entrega",
       soloTelefono: false,
     });
     expect(padreDeRuta("/configuracion/hospital/horario")?.etiqueta).toBe("Hospital e identidad");
@@ -417,11 +434,22 @@ describe("«Quirófano» en la barra lateral del personal (decisión del jefe, 1
     expect(calendarioEnMas({ esJefe: false, tipo: null })).toBeNull();
     // El jefe (y su suplente) lo tienen en su selector: sin repetirlo en «Más».
     expect(calendarioEnMas({ esJefe: true, tipo: "medico_base" })).toBeNull();
-    expect(vistaDeRuta(`${RUTA_CALENDARIO}?vista=dia`)).toMatchObject({
-      tipo: "bloque",
-      bloque: { clave: "administrativo", pestanas: [] },
-    });
+    for (const r of [`${RUTA_CALENDARIO}?vista=dia`, RUTA_ATENCION])
+      expect(vistaDeRuta(r)).toMatchObject({
+        tipo: "bloque",
+        bloque: { clave: "administrativo" },
+      });
+    expect(padreDeRuta(RUTA_ATENCION)).toBeNull();
     expect(padreDeRuta(RUTA_CALENDARIO)).toBeNull();
+  });
+
+  it("Atención a pacientes, solo el jefe y su suplente; en el teléfono, en su barra de abajo", () => {
+    const { destinos } = BLOQUES.find((b) => b.clave === "administrativo")!;
+    const deJefe = [RUTA_CALENDARIO, RUTA_ATENCION];
+    expect(destinosDe(destinos, "jefe", true).map((d) => d.href)).toEqual(deJefe);
+    expect(pestanasDeAdministrativo(true)?.map((d) => d.href)).toEqual(deJefe);
+    expect(pestanasDeAdministrativo(false)).toBeNull();
+    expect(destinoActivo(destinos, RUTA_ATENCION)).toBe(RUTA_ATENCION);
   });
 
   it("nadie que no sea jefe ve Configuración, ni otros bloques; Piso no cambia", () => {

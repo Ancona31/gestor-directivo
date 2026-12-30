@@ -14,17 +14,20 @@
  *    quien la abrió. Entra con el resorte de la app (compositor); con «reducir movimiento», funde.
  */
 import { usePathname } from "next/navigation";
+import { yaEgreso } from "@/lib/dominio/pase/en-vivo";
 import {
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
+  type SyntheticEvent,
   type PointerEvent as EventoPuntero,
 } from "react";
 import { flushSync } from "react-dom";
 import { clases, copiarTexto, EnlaceTransicion, Icono } from "@/componentes/ui";
 import { cancelPropio } from "@/componentes/ui/cancelar-dialogo";
+import { mostrarDialogo, olvidarTurno } from "@/componentes/ui/orden-de-dialogos";
 import {
   elastico,
   prefiereMenosMovimiento,
@@ -44,6 +47,7 @@ import { Ficha, textoCopia } from "./Ficha";
 import { LecturaDeFicha } from "./LecturaDeFicha";
 import { LimiteFicha } from "./LimiteFicha";
 import { CajaCama } from "./piezas";
+import { useResultadoDeEgreso } from "./resultado-egreso";
 import { anunciarTarjeta, retirarTarjeta } from "./tarjeta-abierta";
 
 /** Lo que dura el doble clic de la fila que la abrió: su segundo clic no toca la tarjeta. */
@@ -70,9 +74,11 @@ export interface ListaTarjeta {
   /** Los pacientes en el orden de la pantalla de donde se abrió. */
   pacientes: readonly PacienteDelCenso[];
   /** El renglón gris bajo el nombre (por omisión: diagnóstico · estado). */
-  detalle?: (p: PacienteDelCenso) => string;
+  detalle?: (p: PacienteDelCenso) => string | undefined;
   /** Pase de visita: la palomita de visto. */
   visto?: (estanciaId: string) => boolean;
+  /** Ya egresó, aunque siga a la vista: la ficha lo dice y no actúa. */
+  egresado?: (estanciaId: string) => boolean;
 }
 
 export function TarjetaPaciente({
@@ -91,6 +97,8 @@ export function TarjetaPaciente({
   volverEtiqueta: string;
 }) {
   const abierto = p !== null;
+  // Al deshacer un egreso el paciente regresa al censo y su ficha se abriría sobre lo que quedó: espera a que se cierre.
+  const espera = useResultadoDeEgreso() !== null;
   // Lo último que se mostró: al cerrar, la tarjeta se va con su contenido.
   const [ultimo, setUltimo] = useState(p);
   if (p && p !== ultimo) setUltimo(p);
@@ -144,9 +152,11 @@ export function TarjetaPaciente({
     const d = dialogo.current;
     abiertoRef.current = abierto;
     if (!d || !montado) return;
+    if (!abierto) olvidarTurno(d);
     const r = obtener();
     const saliendo = d.hasAttribute("data-cerrando");
     if (abierto && (!d.open || saliendo)) {
+      if (espera) return;
       if (!saliendo) {
         const activo = document.activeElement;
         quienAbrio.current = activo instanceof HTMLElement && !d.contains(activo) ? activo : null;
@@ -162,7 +172,7 @@ export function TarjetaPaciente({
       // teléfono la cabecera, la placa y «Agregar pendiente» quedaban fuera de la vista. Visible
       // ya (con opacidad 0, la del resorte en 0) y el foco, a propósito, en el cierre de la barra.
       if (tarjeta.current) tarjeta.current.style.visibility = "visible";
-      d.showModal();
+      mostrarDialogo(d);
       enfocarInicio(d);
       abiertaEn.current = performance.now();
       anunciarTarjeta(d);
@@ -193,7 +203,7 @@ export function TarjetaPaciente({
       d.removeAttribute("data-cerrando");
       setMontado(false);
     }
-  }, [abierto, montado]);
+  }, [abierto, montado, espera]);
 
   // El doble clic en la fila: el primer clic abre la tarjeta y el segundo cae sobre ella. Se lo
   // traga entero (no pulsa el botón o enlace que quedó debajo, no cierra), solo en ese instante.
@@ -315,6 +325,18 @@ function teclaPropia(t: HTMLElement | null): boolean {
   );
 }
 
+/**
+ * En la ficha de quien ya egresó, ni un botón, ni un enlace, ni Intro hacen nada; plegar y copiar sí. Las hojas
+ * que ya estaban abiertas encima se dejan cerrar.
+ */
+function sinActuar(e: SyntheticEvent<HTMLElement>) {
+  const t = e.target as HTMLElement;
+  if (t.closest("dialog") !== e.currentTarget.closest("dialog")) return;
+  if (t.closest("[data-seccion-ficha] > h3 > button, [data-solo-lee]")) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
 function Contenido({
   p,
   lista,
@@ -341,6 +363,8 @@ function Contenido({
   );
   const pos = posicionEnLista(ids, p.estancia_id);
   const [listaAbierta, setListaAbierta] = useState(false);
+  // Egresó con la tarjeta abierta (pedido 115): lo escrito sigue ahí y se puede leer; nada actúa.
+  const egresado = lista.egresado?.(p.estancia_id) ?? false;
 
   // Esc con la lista abierta (lo despacha el <dialog>).
   useEffect(() => {
@@ -685,11 +709,30 @@ function Contenido({
           onPointerCancel={alSoltar}
           className="min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain"
         >
-          <div ref={contenido} className="will-change-transform">
+          {egresado ? (
+            <p
+              role="status"
+              data-ya-egreso=""
+              className="esquina-continua mx-4 mt-3 rounded-2xl bg-relleno px-4 py-3 text-subencabezado font-semibold text-texto"
+            >
+              {yaEgreso(p.paciente.nombre)}
+            </p>
+          ) : null}
+          <div
+            ref={contenido}
+            // El estado de antes ya no vale: lo dice el aviso de arriba.
+            className={clases(
+              "will-change-transform",
+              egresado && "[&_[data-estado-ficha]]:hidden",
+            )}
+            onClickCapture={egresado ? sinActuar : undefined}
+            onSubmitCapture={egresado ? sinActuar : undefined}
+            onKeyDownCapture={egresado ? (e) => e.key === "Enter" && sinActuar(e) : undefined}
+          >
             <LimiteFicha clave={p.estancia_id}>
               <ConservarFotos clave={p.estancia_id}>
                 <LecturaDeFicha>
-                  <Ficha p={p} />
+                  <Ficha p={p} egresado={egresado} />
                 </LecturaDeFicha>
               </ConservarFotos>
             </LimiteFicha>

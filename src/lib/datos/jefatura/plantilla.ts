@@ -1,3 +1,4 @@
+import { crearAusencia } from "@/lib/datos/agenda";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import {
   GRADOS,
@@ -119,7 +120,8 @@ export async function altaResidente(
 /**
  * Cambia un dato de la ficha (app.fn_editar_persona, 1336). Se compara solo ese dato con el que se
  * veía al abrir: lo que otra persona haya cambiado en lo demás no estorba. `igual`: ya decía eso.
- * `valor`: como quedó guardado, para «Deshacer».
+ * `valor`: como quedó guardado, para «Deshacer». `aBase`: era suplente de fuera y con su turno quedó
+ * como médico de base (1465).
  */
 export async function editarPersona(
   s: SesionJefe,
@@ -127,7 +129,7 @@ export async function editarPersona(
   campo: CampoPersona,
   valor: string | null,
   { visto, clave }: ConLoVisto<CampoVisto>,
-): Promise<SalidaConChoque<{ igual: boolean; valor: string | null }>> {
+): Promise<SalidaConChoque<{ igual: boolean; valor: string | null; aBase?: boolean }>> {
   let limpio = valor === null ? null : valor.trim() || null;
   if (campo === "nombre_completo") {
     limpio = limpiarNombre(valor ?? "");
@@ -150,7 +152,10 @@ export async function editarPersona(
     p_visto: visto,
     p_clave: clave,
   });
-  if (!error) return bien({ igual: (data as unknown as { igual: boolean }).igual, valor: limpio });
+  if (!error) {
+    const { igual, a_base: aBase } = data as unknown as { igual: boolean; a_base?: boolean };
+    return bien({ igual, valor: limpio, ...(aBase ? { aBase } : {}) });
+  }
   const choque = malPorChoque(error);
   if (choque) return campo === "telegram_usuario" ? conElTelegram(s, id, choque) : choque;
   if (error.hint === "solo_titular") return mal("Los datos de un jefe los cambia un jefe titular.");
@@ -265,29 +270,21 @@ export interface DatosAusencia {
   hasta: string;
 }
 
-/** Registra una ausencia: mientras dure, la persona no entra al rol de médico tratante. */
+/** Registra una ausencia sin suplente: mientras dure, la persona no entra al rol de médico tratante. */
 export async function registrarAusencia(
   s: SesionJefe,
   d: DatosAusencia,
+  clave: string,
 ): Promise<Salida<{ id: string }>> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.desde) || !/^\d{4}-\d{2}-\d{2}$/.test(d.hasta))
     return mal("Elige las fechas.");
   if (d.hasta < d.desde) return mal("La fecha final no puede ser anterior a la de inicio.");
-  const { data, error } = await s.cliente.schema("app").rpc("fn_guardar_ausencia", {
-    // El generador no sabe que admite nulo: nulo es «nueva».
-    p_id: null as unknown as string,
-    p_persona: d.personaId,
-    p_datos: { tipo: d.tipo, desde: d.desde, hasta: d.hasta, suplente: null },
-  });
-  if (error || !data) return mal(error ? mensajeDeBase(error) : "No se pudo guardar.");
-  return bien({ id: (data as unknown as { id: string }).id });
-}
-
-/** Anula una ausencia (no se borra: queda en la bitácora). */
-export async function anularAusencia(s: SesionJefe, id: string): Promise<Salida> {
-  const { error } = await s.cliente.schema("app").rpc("fn_quitar_ausencia", { p_id: id });
-  if (error) return mal(mensajeDeBase(error));
-  return bien(undefined);
+  return crearAusencia(
+    s,
+    d.personaId,
+    { tipo: d.tipo, desde: d.desde, hasta: d.hasta, suplente: null, cubre: [] },
+    clave,
+  );
 }
 
 /**

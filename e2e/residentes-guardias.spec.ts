@@ -134,7 +134,11 @@ test.describe("escritorio", () => {
   test("guardias: hoy, calendario y agregar una guardia sin borrar nada", async ({ page }) => {
     const { j, residenteB } = await conDosGuardias();
     await entrarJefe(page, j);
-    await page.goto("/jefatura/guardias");
+    // Las direcciones de antes llevan a la nueva (pedido 120).
+    for (const antes of ["/configuracion/piso/guardias/residentes", "/jefatura/guardias"]) {
+      await page.goto(antes);
+      await expect(page).toHaveURL(/\/configuracion\/personas\/residentes\/guardias$/);
+    }
     await expect(page.getByText("Guardia de hoy: A")).toBeVisible();
     await expect(page.getByText(`Cubren: ${j.residente} (R2)`)).toBeVisible();
     const calendario = page.locator("[data-calendario-guardias]");
@@ -151,6 +155,16 @@ test.describe("escritorio", () => {
       psql(`select string_agg(nombre, ',' order by nombre) from public.guardias
              where servicio_id = '${j.servicioId}' and activa`),
     ).toBe("A,B,C");
+
+    // Tocar una guardia lleva a sus integrantes, en Residentes.
+    await page.getByRole("link", { name: /^Guardia B · 1 residente/ }).click();
+    await expect(page).toHaveURL(/\/configuracion\/personas\/residentes\?guardia=/);
+    const grupo = page.getByRole("region", { name: "Guardia B" });
+    await expect(grupo).toBeInViewport();
+    await expect(grupo.getByText(residenteB, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Guardia A" })).toContainText(
+      "Hoy · 1 residente",
+    );
   });
 });
 
@@ -462,7 +476,7 @@ test("«Recibido» desde la tarjeta «Ahora» de Hoy: un toque, sin abrir la ent
     .toBe(deLaQueRecibe);
   // Dado el acuse, la tarjeta pasa al siguiente escalón y la entrega lo dice.
   await expect(page.locator("[data-recibido]")).toHaveCount(0);
-  await expect(ahora).not.toHaveAttribute("data-ahora", "entrega");
+  await expect(page.locator("[data-ahora=entrega]")).toHaveCount(0);
   await page.goto("/hoy/entrega");
   await expect(page.locator("[data-acuse-entrega='recibida']:visible").first()).toContainText(
     new RegExp(`Recibida por ${deLaQueRecibe} a las \\d{2}:\\d{2}`),
@@ -474,7 +488,7 @@ test("«Recibido» desde la tarjeta «Ahora» de Hoy: un toque, sin abrir la ent
     .newPage({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
   await otra.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
   await expect(otra).toHaveURL(/\/hoy$/);
-  await expect(otra.locator("[data-ahora]")).toBeVisible();
+  await expect(otra.locator("[data-entrada-pendientes]")).toBeVisible();
   await expect(otra.locator("[data-recibido]")).toHaveCount(0);
   await otra.close();
 });
@@ -542,7 +556,7 @@ test("arranque en Argus: «arrancan hoy con la Guardia B» en dos toques, y ese 
   const { j, residenteB } = await conDosGuardias();
   await page.setViewportSize({ width: 1440, height: 900 });
   await entrarJefe(page, j);
-  await page.goto("/jefatura/guardias");
+  await page.goto("/configuracion/personas/residentes/guardias");
   const fila = page.getByRole("button", { name: /Arranque en Argus/ });
   await esperarHidratacion(fila);
   await fila.click();
@@ -612,7 +626,7 @@ test("sin rotación de guardias la entrega se recorre, pero no se cierra ni inve
   await expect(aviso.getByRole("link")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Entregar guardia" })).toHaveCount(0);
 
-  // El jefe ve el enlace a Configuración › Guardias.
+  // El jefe ve el enlace a «Guardias y rotación».
   await page.context().clearCookies();
   await entrarJefe(page, j);
   await page.goto("/hoy/entrega");
@@ -620,7 +634,7 @@ test("sin rotación de guardias la entrega se recorre, pero no se cierra ni inve
   await expect(e.pregunta).toHaveText("Faltan las guardias");
   await expect(
     e.actual.locator("[data-sin-guardias]").getByRole("link", { name: "Configurar guardias" }),
-  ).toHaveAttribute("href", "/jefatura/guardias");
+  ).toHaveAttribute("href", "/configuracion/personas/residentes/guardias");
 });
 
 test("computadora del piso: al elegir nombre se ve «R2 · Guardia A»", async ({ page }) => {

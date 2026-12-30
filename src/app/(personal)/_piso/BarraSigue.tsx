@@ -24,10 +24,15 @@ import {
   type Mostrado,
 } from "./barra-sigue";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
 import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
 import { useTarjetaAbierta } from "./tarjeta-abierta";
 
-const DIALOGO_ABIERTO = "dialog[open]:not([data-cerrando])";
+/** El diálogo abierto donde va la barra, sin contar el de su propia tarjeta de choque. */
+const dialogoAbierto = () =>
+  [...document.querySelectorAll("dialog[open]:not([data-cerrando])")].find(
+    (d) => d.querySelector('[data-prueba="choque-de-guardado"]')?.closest("dialog") !== d,
+  ) ?? null;
 
 /** Cuánto se queda a la vista (la pendientera pide no menos de 10 s). */
 const DURACION_MS = 10_000;
@@ -49,6 +54,8 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   const visible = usePasoVisible(h.estanciaId);
   const [deshecho, setDeshecho] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Alguien ya lo cambió: la tarjeta toma el lugar de la barra, que se va con ella.
+  const [noSePuede, setNoSePuede] = useState<PreguntaDeChoque | null>(null);
   const [deshaciendo, iniciar] = useTransition();
   // Mientras se pueda deshacer, el aviso de prioritarios no se abre encima.
   useAnunciaDeshacer(Boolean(h.deshacer) && !deshecho);
@@ -61,7 +68,7 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   // otra pantalla, como la ficha empujada del teléfono).
   useLayoutEffect(() => {
     const medir = () => {
-      const d = document.querySelector(DIALOGO_ABIERTO);
+      const d = dialogoAbierto();
       setDestino(d);
       const x = window.innerWidth / 2;
       const y = window.innerHeight - 24;
@@ -89,20 +96,20 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   useEffect(() => {
     if (!destino) return;
     // Si queda otro abierto (la tarjeta bajo la hoja que se cerró), pasa a él.
-    const alCerrar = () => setDestino(document.querySelector(DIALOGO_ABIERTO));
+    const alCerrar = () => setDestino(dialogoAbierto());
     destino.addEventListener("close", alCerrar);
     return () => destino.removeEventListener("close", alCerrar);
   }, [destino]);
 
   // Se va sola; tocarla o enfocarla no la detiene (no bloquea a nadie), pero «Deshacer» reinicia.
   useEffect(() => {
-    if (deshaciendo) return;
+    if (deshaciendo || noSePuede) return;
     const t = window.setTimeout(
       () => cerrarSigue(h.id),
       deshecho ? DURACION_DESHECHO_MS : DURACION_MS,
     );
     return () => window.clearTimeout(t);
-  }, [h.id, deshecho, deshaciendo]);
+  }, [h.id, deshecho, deshaciendo, noSePuede]);
 
   // Lo siguiente: el paso de la ficha a la vista (si no es lo que se acaba de hacer); si no,
   // «Volver a Hoy» (fuera de Hoy). Uno solo.
@@ -151,7 +158,8 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
         .hacer()
         .catch(siFallaLaAccion(() => "No hubo conexión. Intenta de nuevo."));
       if (e) {
-        setError(e);
+        if (typeof e === "string") setError(e);
+        else setNoSePuede(e);
         // Si no se deshizo porque alguien ya lo cambió, lo de abajo se ve como está ahora.
         router.refresh();
       } else {
@@ -212,8 +220,8 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
           <Icono nombre="cruz" tamano={14} grosor={2.4} />
         </button>
       </div>
-      {(h.deshacer || h.otra || h.conIcono || h.imprimir) && !deshecho ? (
-        <div className="flex min-h-11 items-center gap-1">
+      {(h.deshacer || h.otra || h.conIcono?.length || h.imprimir) && !deshecho ? (
+        <div className="flex min-h-11 flex-wrap items-center gap-1">
           {h.deshacer ? (
             <button
               type="button"
@@ -226,20 +234,21 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
               {deshaciendo ? "Deshaciendo…" : (h.deshacer.etiqueta ?? "Deshacer")}
             </button>
           ) : null}
-          {h.conIcono ? (
+          {h.conIcono?.map((x) => (
             <button
+              key={x.etiqueta}
               type="button"
-              aria-label={h.conIcono.etiqueta}
+              aria-label={x.etiqueta}
               onClick={() => {
-                h.conIcono!.alElegir();
+                x.alElegir();
                 cerrarSigue(h.id);
               }}
               className="boton-resorte inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-subencabezado font-semibold text-acento"
             >
-              <Icono nombre={h.conIcono.icono} tamano={16} grosor={2.2} />
-              <span aria-hidden="true">{h.conIcono.texto}</span>
+              <Icono nombre={x.icono} tamano={16} grosor={2.2} />
+              <span aria-hidden="true">{x.texto}</span>
             </button>
-          ) : null}
+          ))}
           {h.imprimir ? (
             <button
               type="button"
@@ -278,7 +287,14 @@ function Contenido({ h, ruta }: { h: Mostrado; ruta: string }) {
   );
 
   if (typeof document === "undefined") return null;
-  return createPortal(barra, destino?.isConnected ? destino : document.body);
+  const lugar = destino?.isConnected ? destino : document.body;
+  // En el mismo lugar que la barra: si la ficha se abre después, la tarjeta pasa a ella y queda encima.
+  if (noSePuede)
+    return createPortal(
+      <TarjetaDeChoque pregunta={noSePuede} alCerrar={() => cerrarSigue(h.id)} />,
+      lugar,
+    );
+  return createPortal(barra, lugar);
 }
 
 /**

@@ -102,6 +102,14 @@ describe("casos de uso de la jefatura", () => {
       expect(from).not.toHaveBeenCalled();
     });
 
+    it("avisa si con su turno el suplente de fuera quedó como médico de base", async () => {
+      const { s } = sesionFalsa({ rpc: { data: { igual: false, a_base: true }, error: null } });
+      expect((await editarPersona(s, "p1", "turno", "matutino", lo)).resultado).toEqual({
+        ok: true,
+        valor: { igual: false, valor: "matutino", aBase: true },
+      });
+    });
+
     it("la validación corta antes de tocar la base", async () => {
       const { s, rpc } = sesionFalsa();
       const error = async (...a: [Parameters<typeof editarPersona>[2], string | null]) =>
@@ -124,6 +132,15 @@ describe("casos de uso de la jefatura", () => {
         [
           { code: "23505", message: "Ya hay alguien con esa matrícula en la unidad (matricula)" },
           "Ya hay alguien con esa matrícula en la unidad.",
+        ],
+        [
+          {
+            code: "23505",
+            message: "Esa matrícula es de un suplente de fuera (matricula)",
+            hint: "matricula_de_suplente",
+            details: "Dr. Prueba Uno",
+          },
+          "Esa matrícula es de Dr. Prueba Uno, suplente de fuera. En Personas y acceso abre su ficha y ponle turno: queda como médico de base con su historial.",
         ],
         [
           { code: "22023", message: "El médico de base lleva matrícula" },

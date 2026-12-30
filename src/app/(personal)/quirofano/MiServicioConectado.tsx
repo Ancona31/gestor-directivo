@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
+import { useLlegadaDeProgramar } from "@/componentes/quirofano/useLlegadaDeProgramar";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
@@ -15,6 +16,7 @@ import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 export function MiServicioConectado({
   carga,
   yo,
+  programarInicial,
   ...props
 }: {
   carga: CargaMiServicio;
@@ -28,7 +30,18 @@ export function MiServicioConectado({
   inicioBarra?: ReactNode;
   rutaAjustes: string | null;
 }) {
-  return <MiServicio carga={carga} yo={yo} enVivo={(v) => <Escucha {...v} yo={yo} />} {...props} />;
+  const llegada = useLlegadaDeProgramar(programarInicial);
+  return (
+    <MiServicio
+      carga={carga}
+      yo={yo}
+      enVivo={(v) => <Escucha {...v} yo={yo} />}
+      programarInicial={llegada.id}
+      llegada={llegada.n}
+      alSoltarLlegada={llegada.alSoltar}
+      {...props}
+    />
+  );
 }
 
 function Escucha({

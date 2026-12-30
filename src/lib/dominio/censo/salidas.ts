@@ -12,6 +12,8 @@ import type {
   MedioEgreso,
   DecisionPendiente,
 } from "./tipos";
+import type { EstadoVisto, GraveVisto } from "./lo-visto";
+import type { MotivoPorCorregir } from "./motivo-del-estado";
 import { instanteDePared } from "../corte-guardia";
 import { fechaEnZona, paredEnZona } from "../fechas";
 import { ahoraDelServidor } from "../reloj";
@@ -34,6 +36,7 @@ import { camaAjena } from "./reglas";
 import { duracionCorta } from "./antiguedad";
 import { textoLaboratorio } from "./laboratorios";
 import { CAUSA_SIN_AMBULANCIA } from "./demora";
+import type { CirugiaDelPlan } from "./egreso-con-cirugia";
 
 /** Así empieza lo que contesta la base si otro egreso llegó antes (1376): quién, cuándo y qué quedó. */
 export const YA_ESTABA_EGRESADO = "Ya estaba egresado";
@@ -167,6 +170,9 @@ export interface ContextoSalida {
   otroServicio?: ContextoOtroServicio;
 }
 
+/** El motivo de «en evolución» al registrar un traslado a otra unidad. */
+export const ESPERA_TRASLADO = "Espera de traslado a otra unidad";
+
 /** Operaciones de la salida, en orden. La primera es siempre la salida (con su motivo). */
 export type OperacionSalida =
   | { tipo: "salida"; salida: SalidaOperado; motivo?: string }
@@ -252,6 +258,53 @@ export interface PendienteParaEgreso {
   sinSuFoto?: boolean;
 }
 
+/** Lo mínimo del paciente que ven todos los embudos (línea de lo ya resuelto). */
+export interface PacienteSalida {
+  estanciaId: string;
+  nombre: string;
+  cama: string | null;
+  /** La cama es de otro servicio (0151). */
+  camaAjena: boolean;
+  /** Con quién tiene anotada la misma cama (1376): se corrige cambiando de cama a uno. */
+  comparteCama?: string | null;
+  /** Fuera de la unidad sin cama (0191): la cama que se liberó, o "" si no tenía. */
+  fueraSinCama?: string | null;
+  /** Espera cama (0193, 0410): «en urgencias (Pasillo 1)», «en recuperación» y desde cuándo. */
+  espera?: { lugar: string; desde: string; aproximada?: boolean | null } | null;
+  diagnostico: string;
+  /** El que se ve (puede ser «Completar protocolo»). */
+  estado: EstadoVisible;
+  estadoMotivo: string | null;
+  /** El motivo escrito, para corregirlo en «Actualizar hoy» (1431); null si no hay. */
+  motivo?: MotivoPorCorregir | null;
+  /** Los que guarda la base, no los que se ven: con ellos se compara al guardar (1419). */
+  estadoVisto: EstadoVisto;
+  graveVisto: GraveVisto;
+  /** Espacio de borradores de quien captura (`salidas:<persona>`). */
+  espacio: string;
+  /**
+   * Protocolo prequirúrgico abierto y sin operarse (0421): para irse pide antes por qué se va sin
+   * operarse (la base lo exige igual).
+   */
+  protocoloPendiente?: boolean;
+  /**
+   * Una revaloración espera a que mejore (pendiente «en condiciones» abierto): «Actualizar hoy»
+   * ofrece «Ya está en condiciones de revalorar». El texto dice qué pasa al elegirla.
+   */
+  esperaCondiciones?: string | null;
+  /**
+   * Pendientes vivos que no son del protocolo, en texto (Ángel, 4 dic): con alguno, «Ya puede
+   * irse» avisa «Este paciente todavía tiene pendientes» y los muestra en lugar de guardarse.
+   */
+  pendientesVivos?: readonly string[];
+}
+
+/** Quién es y dónde está: lo que dice la línea de arriba del embudo. */
+export type IdentidadSalida = Pick<
+  PacienteSalida,
+  "estanciaId" | "nombre" | "cama" | "camaAjena" | "fueraSinCama" | "espera" | "diagnostico"
+>;
+
 export interface ContextoEgreso {
   estado: EstadoVisible;
   ambulanciaSugerida: boolean;
@@ -284,7 +337,15 @@ export interface ContextoEgreso {
    * vuelve a preguntar «¿Ya está la ambulancia?». El resto del embudo, incluida la hora, igual.
    */
   yaSeFue?: boolean;
+  /** Ya se dijo que se va en ambulancia y la espera (1475); vale aunque el motivo se pregunte otra vez. */
+  ambulanciaPedida?: boolean;
 }
+
+/** Cómo se va, mientras no se diga otra cosa: lo que ya se dijo manda sobre lo que sugiere su diagnóstico. */
+export const medioSugerido = (
+  c: Pick<ContextoEgreso, "ambulanciaSugerida" | "ambulanciaPedida" | "yaSeFue">,
+): MedioEgreso =>
+  c.yaSeFue || c.ambulanciaPedida || c.ambulanciaSugerida ? "ambulancia" : "propios_medios";
 
 /** ¿Se pregunta «¿Ya está la ambulancia?»? Solo si se va en ambulancia y no viene de «Ya se fue». */
 export const preguntaAmbulancia = (a: Respuestas, c: Pick<ContextoEgreso, "yaSeFue">) =>
@@ -334,7 +395,9 @@ export function notaPrioritarioAlEgreso(tipo: string | null | undefined): string
 export function sinCirugiaDelEgreso(a: Respuestas, c: ContextoEgreso): MotivoSinCirugia | null {
   if (!c.protocoloPendiente) return null;
   if (a.tipo === "alta_voluntaria" || a.tipo === "traslado") return a.tipo;
-  if (a.tipo === "alta" && a.sin_cirugia === "manejo_conservador") return "manejo_conservador";
+  // «Manejo conservador», o lo que se eligió en la alerta de la cirugía programada (1475).
+  if (a.tipo === "alta" && esMotivoSinCirugia(a.sin_cirugia) && !egresoPorMotivo(a.sin_cirugia))
+    return a.sin_cirugia;
   return null;
 }
 
@@ -531,6 +594,8 @@ export interface PlanEgreso {
   egresoEn?: string;
   /** Se va sin operarse con el protocolo abierto: se cierra antes de egresar (0421). */
   sinCirugia?: MotivoSinCirugia;
+  /** Su cirugía programada: el motivo y lo que se veía de ella (1475). Sin ella: no se veía ninguna. */
+  cirugia?: CirugiaDelPlan;
 }
 
 export function planEgreso(a: Respuestas, c: ContextoEgreso): PlanEgreso {
@@ -594,11 +659,19 @@ export const CAUSAS_ALTA_DEMORADA = [
  * lo pregunta antes. Al elegir, app.fn_se_va_sin_operarse cierra el protocolo como «ya no aplica»
  * con ese motivo; alta voluntaria y traslado siguen al embudo de egreso con ese tipo.
  */
-export type MotivoSinCirugia = "manejo_conservador" | "alta_voluntaria" | "traslado";
+export type MotivoSinCirugia =
+  | "manejo_conservador"
+  | "alta_voluntaria"
+  | "traslado"
+  /** Los dos siguientes, solo desde la alerta de la cirugía programada (1475). */
+  | "no_quiere"
+  | "otra_causa";
 export const MOTIVOS_SIN_CIRUGIA: readonly MotivoSinCirugia[] = [
   "manejo_conservador",
   "alta_voluntaria",
   "traslado",
+  "no_quiere",
+  "otra_causa",
 ];
 export const esMotivoSinCirugia = (v: unknown): v is MotivoSinCirugia =>
   MOTIVOS_SIN_CIRUGIA.includes(v as MotivoSinCirugia);
@@ -619,6 +692,8 @@ export const ETIQUETA_SIN_CIRUGIA: Record<MotivoSinCirugia, string> = {
   manejo_conservador: "Manejo conservador (no se opera)",
   alta_voluntaria: "Alta voluntaria",
   traslado: "Traslado a otra unidad",
+  no_quiere: "Ya no se quiere operar",
+  otra_causa: "Otra causa",
 };
 
 // ── Actualizar hoy ─────────────────────────────────────────────────────────────

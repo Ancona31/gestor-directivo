@@ -8,6 +8,7 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { GuardiaEn } from "@/lib/datos/guardias";
 import type { QuirofanoEnPiso } from "@/lib/dominio/censo/quirofano-en-piso";
+import { leerDonadores } from "./donadores";
 import { leerQuirofanoEnPiso } from "./quirofano-en-piso";
 import {
   motivoVigente,
@@ -17,6 +18,7 @@ import {
   ambulanciaSugerida,
   avisosProgramacion,
   avisosDelProtocolo,
+  conValoracionesQueFaltan,
   sugerenciaReprogramar,
   diagnosticoHbControl,
   textoSuplencia,
@@ -45,6 +47,7 @@ import {
   demorasDesdeBase,
   type AltaIniciada,
   type DemoraDeAlta,
+  type DonadoresPaciente,
   type HilosDeValoracion,
   ETIQUETA_ESTADO,
   type HojaRegresada,
@@ -88,6 +91,8 @@ export interface PacienteDelCenso extends FilaCenso {
    * Para mandar a la base, `estadoGuardado` (reglas.ts).
    */
   estadoEfectivo: EstadoVisible;
+  /** `estado_motivo` como está en la base, para corregirlo (1431). */
+  motivoGuardado?: string | null;
   siguientePaso: SiguientePaso;
   alertasLab: AlertaLab[];
   alertaTiempo: AlertaTiempo | null;
@@ -185,7 +190,7 @@ export async function leerSolicitudes(
   return (await leerSolicitudesYHojas(cliente)).solicitudes;
 }
 
-/** Con las hojas de lo que volvió a «Falta pedir» («No se imprimió», 1443), que vienen en la misma lectura. */
+/** Con las hojas de lo que volvió a «Falta pedir» («No se imprimió», 1518), que vienen en la misma lectura. */
 export async function leerSolicitudesYHojas(cliente: ClienteSupabase): Promise<{
   solicitudes: Map<string, SolicitudPendiente>;
   regresadas: Map<string, HojaRegresada>;
@@ -282,6 +287,7 @@ export async function leerCensoDelDia(
     demoras,
     porCompletar,
     sinContestar,
+    donadores,
   ] = await Promise.all([
     crudoP,
     leerAsignaciones(cliente),
@@ -293,6 +299,7 @@ export async function leerCensoDelDia(
     leerDemoras(cliente),
     opciones.porCompletar ?? leerIngresosPorCompletar(cliente),
     leerAntecedentesSinContestar(cliente),
+    leerDonadores(cliente),
   ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
@@ -312,6 +319,7 @@ export async function leerCensoDelDia(
     demoras,
     porCompletar,
     sinContestar,
+    donadores,
     regresadas,
   );
 }
@@ -363,13 +371,15 @@ export function armarCenso(
   demoras: ReadonlyMap<string, DemoraDeAlta> = new Map(),
   porCompletar: ReadonlyMap<string, IngresoPorCompletar> = new Map(),
   sinContestar: SinContestar = null,
+  donadores: ReadonlyMap<string, DonadoresPaciente> = new Map(),
   regresadas: ReadonlyMap<string, HojaRegresada> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? {});
   const pacientes = c.pacientes.map((fila, i): PacienteDelCenso => {
     // Lo que falta de un ingreso que nació al cerrar su cirugía («Por completar», 1263).
-    const crudo = conFaltasDelIngreso(fila, porCompletar);
+    // Y su semáforo con la valoración de otra especialidad que falta (1507).
+    const crudo = conValoracionesQueFaltan(conFaltasDelIngreso(fila, porCompletar));
     // La asignación de cada pendiente que pidió un médico de base (0352) y, si el jefe lo marcó,
     // su prioritario (0380), junto al pendiente.
     // Y su primer tiempo cumplido si es una solicitud (0401): el texto se lee según su tiempo.
@@ -382,7 +392,10 @@ export function armarCenso(
     const alta = altas.get(crudo.estancia_id);
     // Y su alta demorada guardada con quién y cuándo (1126).
     const demora = crudo.estado === "alta_demorada" ? demoras.get(crudo.estancia_id) : undefined;
+    // Y cuántos donadores llegaron (1501).
+    const suyos = donadores.get(crudo.estancia_id);
     const f =
+      suyos ||
       asignaciones.size ||
       prioritarios.size ||
       solicitudes.size ||
@@ -397,6 +410,7 @@ export function armarCenso(
             ...crudo,
             ...(alta ? { alta_iniciada: alta } : {}),
             ...(demora ? { demora } : {}),
+            ...(suyos ? { donadores: suyos } : {}),
             ...(recomendacionesServicios
               ? { recomendaciones_servicios: recomendacionesServicios }
               : {}),
@@ -437,6 +451,7 @@ export function armarCenso(
         estado === "en_evolucion" && f.estado !== "en_evolucion"
           ? motivoDelEstado({ ...f, estadoEfectivo: estado })
           : motivoVigente(f.estado_motivo),
+      motivoGuardado: f.estado_motivo,
       numero: i + 1,
       estadoEfectivo: estado,
       siguientePaso: siguientePaso(f, ahora),

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   clavesDeGuardado,
   congelar,
@@ -11,6 +11,7 @@ import {
 import {
   aceptaVacio,
   escribirCampo,
+  escribirPeriodo,
   escribirRotacion,
   mismosDias,
   textoRotacion,
@@ -18,21 +19,35 @@ import {
   type CampoVisto,
   type DiasVistos,
   type GuardiaVista,
+  type PeriodoVisto,
   type RotacionVista,
   type SuplenciasVistas,
 } from "@/lib/dominio/guardado-personas";
-import { fechaCorta, listaDias, periodo, type ActividadSemanal } from "@/lib/dominio/plantilla";
+import type { DatosAusenciaAgenda } from "@/lib/dominio/agenda";
+import {
+  aLasSiete,
+  fechaCorta,
+  listaDias,
+  periodo,
+  TIPOS_AUSENCIA,
+  type ActividadSemanal,
+  type TipoAusencia,
+} from "@/lib/dominio/plantilla";
 import {
   anularSuplencia,
-  asignarGuardia,
+  cambiarGuardia,
+  cambiarPeriodo,
   cambiarRotacion,
   darDeBajaOReactivar,
+  deshacerReactivacion,
   guardarDatoDePersona,
   guardarDias,
   nombrarSuplente,
+  reactivarRotacion,
   type Resultado,
 } from "../acciones";
-import type { GuardiaCatalogo, PersonaFicha } from "../datos";
+import { quitarAusencia, regresarAusencia } from "../../administrativo/acciones";
+import type { AusenciaFicha, GuardiaCatalogo, PersonaFicha } from "../datos";
 import type { useCambios } from "./useCambios";
 import { loPusisteALas, useTarjetaDeChoque, type TarjetaDeChoque } from "./useTarjetaDeChoque";
 
@@ -44,7 +59,13 @@ const YA_CAMBIO: Record<CampoPersona, string> = {
   telegram_usuario: "El usuario de Telegram ya cambió",
 };
 
-const valorDe = (p: PersonaFicha, campo: CampoPersona): string | null =>
+/** Lo que hace falta de alguien para cambiarle un dato. */
+export type PersonaConDatos = Pick<
+  PersonaFicha,
+  "id" | "tipo" | "nombre" | "matricula" | "grado" | "turno" | "telegram"
+>;
+
+const valorDe = (p: PersonaConDatos, campo: CampoPersona): string | null =>
   ({
     nombre_completo: p.nombre,
     matricula: p.matricula,
@@ -63,25 +84,36 @@ const valorDe = (p: PersonaFicha, campo: CampoPersona): string | null =>
 export function useGuardadosDePersona({
   cambios: { guardar: guardarCambio, limpiar },
   guardias,
-  anio,
+  hoy,
   cerrarPregunta,
 }: {
   cambios: Pick<ReturnType<typeof useCambios>, "guardar" | "limpiar">;
   guardias: readonly GuardiaCatalogo[];
-  anio: number;
+  hoy: string;
   cerrarPregunta: () => void;
 }): {
   /** `titulo`: cómo se llama el dato en esa pantalla. */
-  dato: (p: PersonaFicha, campo: CampoPersona, titulo: string) => (valor: string | null) => void;
+  dato: (p: PersonaConDatos, campo: CampoPersona, titulo: string) => (valor: string | null) => void;
   /** Dar de baja o reactivar. No choca: o sigue como se vio, o ya está como se quiere. */
   cambiarA: (p: PersonaFicha, activo: boolean, alTerminar?: () => void) => void;
   rotacion: (p: PersonaFicha) => (rotante: boolean, fin: string | null) => void;
+  /** El periodo completo: primer y último día, o de planta (sin fechas). */
+  periodoDeRotacion: (p: PersonaFicha) => (nuevo: PeriodoVisto["rotacion"]) => void;
+  /** «Reactivar»: otro periodo para quien ya terminó. `mensaje`: qué se dice al quedar. */
+  reactivar: (
+    p: PersonaFicha,
+  ) => (alta: { inicio: string; fin: string; guardia: string | null }, mensaje: string) => void;
   guardia: (p: PersonaFicha) => (guardiaId: string) => void;
   dias: (p: PersonaFicha, actividad: ActividadSemanal) => (dias: number[]) => void;
   suplencia: (p: PersonaFicha) => (desde: string, hasta: string) => void;
+  quitarAusencia: (p: PersonaFicha, a: AusenciaFicha) => void;
   tarjeta: ReactNode;
 } {
   const { abrir, tarjeta } = useTarjetaDeChoque(limpiar);
+  const anio = Number(hoy.slice(0, 4));
+  // La guardia que esta pantalla acaba de guardar, mientras la ficha recargada no llega: quien toca otra
+  // letra enseguida compara con la suya, no con la de antes (chocaría consigo mismo).
+  const puesta = useRef(new Map<string, { antes: Set<string | null>; id: string }>());
 
   /** La acción, y la tarjeta si la base contesta que otra persona lo cambió antes. */
   const vigilar =
@@ -106,7 +138,7 @@ export function useGuardadosDePersona({
     if (ok) cerrarPregunta();
   };
 
-  function dato(p: PersonaFicha, campo: CampoPersona, titulo: string) {
+  function dato(p: PersonaConDatos, campo: CampoPersona, titulo: string) {
     const { clave, soltar } = clavesDeGuardado();
     const alAbrir = `Al abrir decía «${escribirCampo(campo, valorDe(p, campo))}»`;
     const escribir = (_: string, valor: unknown) => escribirCampo(campo, valor);
@@ -135,7 +167,9 @@ export function useGuardadosDePersona({
           const puesto = loPusisteALas();
           const antes = visto[campo] ?? null;
           return {
-            mensaje: `${titulo} de ${p.nombre} guardado.`,
+            mensaje: r.aBase
+              ? `${p.nombre} quedó como médico de base.`
+              : `${titulo} de ${p.nombre} guardado.`,
             // Si ya decía eso, no hay nada suyo que deshacer; y a vacío solo regresa lo que puede quedar vacío.
             deshacer:
               r.igual || (antes === null && !aceptaVacio(campo, p.tipo))
@@ -243,21 +277,144 @@ export function useGuardadosDePersona({
     return (rotante: boolean, fin: string | null) => intentar(rotante, fin, visto);
   }
 
+  function periodoDeRotacion(p: PersonaFicha) {
+    const { clave, soltar } = clavesDeGuardado();
+    const alAbrirla = { rotante: p.rotante, inicio: p.inicioRotacion, fin: p.finRotacion };
+    const escribir = (_: string, valor: unknown) => escribirPeriodo(valor, anio);
+    const intentar = (
+      nuevo: PeriodoVisto["rotacion"],
+      visto: Visto<Pick<PeriodoVisto, "rotacion">>,
+    ) => {
+      const tuyo = escribirPeriodo(nuevo, anio);
+      guardarCambio(
+        vigilar(
+          () => cambiarPeriodo(p.id, nuevo, { visto, clave: clave([nuevo, visto]) }),
+          (choque) => ({
+            modo: "elegir",
+            titulo: "La rotación ya cambió",
+            descripcion: p.nombre,
+            escribir,
+            tuyo,
+            alAbrir: `Al abrir decía «${escribirPeriodo(alAbrirla, anio)}»`,
+            textoDejar: "Dejar lo de ahora",
+            textoPoner: "Poner lo mío",
+            alPoner: () => {
+              soltar(choque);
+              intentar(nuevo, vistoTrasChoque(visto, choque));
+            },
+          }),
+        ),
+        ({ igual, ...antes }) => {
+          const claveDeshacer = crypto.randomUUID();
+          const puesto = loPusisteALas();
+          return {
+            mensaje: !nuevo.rotante
+              ? `${p.nombre} es de planta.`
+              : !nuevo.fin
+                ? `${p.nombre} es rotante, sin fecha de fin.`
+                : `${p.nombre} rota ${
+                    nuevo.inicio
+                      ? periodo(nuevo.inicio, nuevo.fin, anio)
+                      : `hasta el ${fechaCorta(nuevo.fin, anio)}`
+                  }. Al terminar se da de baja solo.`,
+            // Si ya estaba así, no hay nada suyo que deshacer.
+            deshacer: igual
+              ? undefined
+              : vigilar(
+                  () =>
+                    cambiarPeriodo(p.id, antes, {
+                      visto: congelar({ rotacion: nuevo }),
+                      clave: claveDeshacer,
+                    }),
+                  () => ({
+                    modo: "deshacer",
+                    descripcion: `Rotación · ${p.nombre}`,
+                    escribir,
+                    tuyo,
+                    cuandoTuyo: puesto,
+                  }),
+                ),
+          };
+        },
+        alTerminar,
+      );
+    };
+    const visto = congelar<Pick<PeriodoVisto, "rotacion">>({ rotacion: alAbrirla });
+    return (nuevo: PeriodoVisto["rotacion"]) => intentar(nuevo, visto);
+  }
+
+  const nombreDe = (id: unknown) => guardias.find((g) => g.id === id)?.nombre;
+  const escribirGuardia = (id: unknown) => {
+    if (!id) return "Sin guardia";
+    const nombre = nombreDe(id);
+    return nombre ? `Guardia ${nombre}` : "Otra guardia";
+  };
+
+  /**
+   * Si otra persona ya lo reactivó, se cierra la hoja y se avisa con el texto común: la ficha ya enseña
+   * su periodo. «Deshacer» sí enseña la tarjeta si después le cambiaron el periodo o la guardia.
+   */
+  function reactivar(p: PersonaFicha) {
+    const { clave, soltar } = clavesDeGuardado();
+    const visto = congelar<PeriodoVisto>({
+      rotacion: { rotante: p.rotante, inicio: p.inicioRotacion, fin: p.finRotacion },
+      guardia: null,
+    });
+    return (alta: { inicio: string; fin: string; guardia: string | null }, mensaje: string) =>
+      guardarCambio(
+        soltando(soltar, async () => {
+          const r = await reactivarRotacion(p.id, alta, { visto, clave: clave(alta) });
+          if (!r.ok && r.choque) cerrarPregunta();
+          return r;
+        }),
+        (r) => {
+          const claveDeshacer = crypto.randomUUID();
+          const puesto = loPusisteALas();
+          const { anterior } = r;
+          const dejo: PeriodoVisto = {
+            rotacion: { rotante: true, inicio: alta.inicio, fin: alta.fin },
+            guardia: alta.guardia,
+          };
+          const escribir = (dato: string, valor: unknown) =>
+            dato === "guardia" ? escribirGuardia(valor) : escribirPeriodo(valor, anio);
+          return {
+            mensaje,
+            // Si ya estaba así, no hay nada suyo que deshacer.
+            deshacer: anterior
+              ? vigilar(
+                  () =>
+                    deshacerReactivacion(anterior, { visto: congelar(dejo), clave: claveDeshacer }),
+                  () => ({
+                    modo: "deshacer",
+                    descripcion: `Rotación · ${p.nombre}`,
+                    escribir,
+                    tuyo: `${escribirPeriodo(dejo.rotacion, anio)} · ${escribirGuardia(alta.guardia)}`,
+                    cuandoTuyo: puesto,
+                  }),
+                )
+              : undefined,
+          };
+        },
+        alTerminar,
+      );
+  }
+
+  /** Vale desde las 07:00 siguientes: se compara con la que ya tendría entonces. */
   function guardia(p: PersonaFicha) {
     const { clave, soltar } = clavesDeGuardado();
-    const anterior = p.guardia;
-    const nombreDe = (id: unknown) => guardias.find((g) => g.id === id)?.nombre;
-    const escribir = (_: string, id: unknown) => {
-      if (!id) return "Sin guardia";
-      const nombre = nombreDe(id);
-      return nombre ? `Guardia ${nombre}` : "Otra guardia";
-    };
+    const enPantalla = (p.proximaGuardia ?? p.guardia)?.id ?? null;
+    const mia = puesta.current.get(p.id);
+    // Ya llegó: lo que cambie después es de otra persona.
+    if (mia?.id === enPantalla) puesta.current.delete(p.id);
+    const anterior = mia?.antes.has(enPantalla) ? mia.id : enPantalla;
+    const escribir = (_: string, id: unknown) => escribirGuardia(id);
     const intentar = (id: string, visto: Visto<GuardiaVista>) => {
       const tuyo = escribir("", id);
       guardarCambio(
         vigilar(
-          () => asignarGuardia(p.id, id, { visto, clave: clave([id, visto]) }),
+          () => cambiarGuardia(p.id, id, { visto, clave: clave([id, visto]) }),
           (choque) => {
+            puesta.current.delete(p.id);
             const ahora = choque.tipo === "egresado" ? null : nombreDe(choque.datos[0]?.ahora);
             return {
               modo: "elegir",
@@ -265,7 +422,7 @@ export function useGuardadosDePersona({
               descripcion: p.nombre,
               escribir,
               tuyo,
-              alAbrir: `Al abrir decía «${escribir("", anterior?.id)}»`,
+              alAbrir: `Al abrir decía «${escribir("", anterior)}»`,
               textoDejar: ahora ? `Dejar guardia ${ahora}` : "Dejar lo de ahora",
               textoPoner: `Poner guardia ${nombreDe(id) ?? ""}`.trim(),
               alPoner: () => {
@@ -276,21 +433,35 @@ export function useGuardadosDePersona({
           },
         ),
         (r) => {
+          const antesDeEsta = new Set([
+            ...(puesta.current.get(p.id)?.antes ?? []),
+            enPantalla,
+            visto.guardia ?? null,
+          ]);
+          antesDeEsta.delete(id);
+          puesta.current.set(p.id, { antes: antesDeEsta, id });
           const claveDeshacer = crypto.randomUUID();
           const puesto = loPusisteALas();
           // La que había al guardar este intento: tras un choque es la que puso la otra persona.
-          const antes = guardias.find((g) => g.id === visto.guardia && g.activa);
+          const antes = visto.guardia ?? null;
+          // Sin guardia solo regresa quien hoy no tiene ninguna.
+          const regresa = antes
+            ? antes === p.guardia?.id || guardias.some((g) => g.id === antes && g.activa)
+            : !p.guardia;
+          const nombre = nombreDe(id) ?? "";
           return {
-            mensaje: `${p.nombre} pasa a la guardia ${nombreDe(id) ?? ""} desde hoy.`,
+            mensaje: r.vuelve
+              ? `${p.nombre} se queda en la ${nombre}.`
+              : `${p.nombre} ${p.guardia ? "pasa" : "entra"} a la ${nombre} ${aLasSiete(r.desde, hoy)}.`,
             // Si ya estaba así, no hay nada suyo que deshacer.
             deshacer:
-              antes && !r.igual
+              regresa && !r.igual
                 ? vigilar(
-                    () =>
-                      asignarGuardia(p.id, antes.id, {
-                        visto: congelar({ guardia: id }),
-                        clave: claveDeshacer,
-                      }),
+                    () => {
+                      puesta.current.delete(p.id);
+                      const lo = { visto: congelar({ guardia: id }), clave: claveDeshacer };
+                      return cambiarGuardia(p.id, antes, lo, r.desde);
+                    },
                     () => ({
                       modo: "deshacer",
                       descripcion: `Guardia · ${p.nombre}`,
@@ -305,7 +476,7 @@ export function useGuardadosDePersona({
         alTerminar,
       );
     };
-    const visto = congelar<GuardiaVista>({ guardia: anterior?.id ?? null });
+    const visto = congelar<GuardiaVista>({ guardia: anterior });
     return (id: string) => intentar(id, visto);
   }
 
@@ -362,5 +533,57 @@ export function useGuardadosDePersona({
       );
   }
 
-  return { dato, cambiarA, rotacion, guardia, dias, suplencia, tarjeta };
+  /** Se quita en un toque: lo visto es lo que enseña la ficha. «Deshacer» la regresa con sus suplentes. */
+  function quitar(p: PersonaFicha, a: AusenciaFicha) {
+    const { clave, soltar } = clavesDeGuardado();
+    const escribir = (campo: string, valor: unknown) => {
+      if (campo === "tipo") return TIPOS_AUSENCIA[valor as TipoAusencia] ?? "Otro tipo";
+      if (campo === "suplente") return valor ? "Con otro suplente" : "Sin suplente";
+      if (campo === "cubre") return `Cubre ${(valor as string[]).length} de sus guardias`;
+      return `${campo === "desde" ? "Desde el" : "Hasta el"} ${fechaCorta(String(valor), anio)}`;
+    };
+    const intentar = (visto: Visto<DatosAusenciaAgenda>) =>
+      guardarCambio(
+        vigilar(
+          () => quitarAusencia(a.id, { visto, clave: clave(visto) }),
+          (choque) => ({
+            modo: "elegir",
+            titulo: "La ausencia ya cambió",
+            descripcion: p.nombre,
+            escribir,
+            tuyo: "Quitarla",
+            alAbrir: `Al abrir decía «${TIPOS_AUSENCIA[a.tipo]}, ${periodo(a.desde, a.hasta, anio)}»`,
+            textoDejar: "Dejarla como está",
+            textoPoner: "Quitarla",
+            alPoner: () => {
+              soltar(choque);
+              intentar(vistoTrasChoque(visto, choque));
+            },
+          }),
+        ),
+        (r) => {
+          const claveDeshacer = crypto.randomUUID();
+          return {
+            mensaje: `Se quitó la ausencia de ${p.nombre} (${periodo(a.desde, a.hasta, anio)}).`,
+            // Si ya la había quitado otra persona, no hay nada suyo que deshacer.
+            deshacer: r.datos ? () => regresarAusencia(r, claveDeshacer) : undefined,
+          };
+        },
+      );
+    const { tipo, desde, hasta, suplente, cubre } = a;
+    intentar(congelar<DatosAusenciaAgenda>({ tipo, desde, hasta, suplente, cubre }));
+  }
+
+  return {
+    dato,
+    cambiarA,
+    rotacion,
+    periodoDeRotacion,
+    reactivar,
+    guardia,
+    dias,
+    suplencia,
+    quitarAusencia: quitar,
+    tarjeta,
+  };
 }

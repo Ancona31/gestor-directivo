@@ -47,6 +47,24 @@ create or replace function pg_temp.cx(cirugia uuid) returns public.cirugias
 language sql security definer as $$ select * from public.cirugias where id = cirugia $$;
 create or replace function pg_temp.fila(cirugia uuid) returns public.cirugia_urgencias
 language sql security definer as $$ select * from public.cirugia_urgencias where cirugia_id = cirugia $$;
+-- Como si la urgencia hubiera entrado hace dos días y siguiera sin cerrarse: Quirófano pide cerrarla.
+create or replace function pg_temp.hace_dos_dias(cirugia uuid) returns void
+language plpgsql security definer as $$
+begin
+  set local session_replication_role = replica;
+  update public.cirugia_urgencias set entrada_en = now() - interval '2 days' where cirugia_id = cirugia;
+  set local session_replication_role = origin;
+end $$;
+create or replace function pg_temp.sin_cierre(cirugia uuid) returns uuid
+language sql security definer as $$
+  select app.quirofano_pendiente_sin_cierre(cirugia) $$;
+create or replace function pg_temp.por_cerrar(estancia uuid) returns text
+language sql security definer as $$
+  select string_agg(p.estado || '|' || (p.regla_clave like 'cierre\_%'), ' ' order by p.estado) from public.pendientes p
+   where p.estancia_id = estancia and p.descripcion like 'Cerrar la cirugía%' $$;
+create or replace function pg_temp.causas(cirugia uuid) returns text
+language sql security definer as $$
+  select string_agg(s.tipo || '|' || s.causa, ' ') from public.cirugia_suspensiones s where s.cirugia_id = cirugia and s.anulada_en is null $$;
 -- ¿Aparece la cirugía en alguna parte de una lectura?
 create or replace function pg_temp.menciona(l jsonb, id uuid) returns boolean
 language sql as $$ select position(id::text in l::text) > 0 $$;
@@ -110,8 +128,8 @@ grant select, insert, update on k to authenticated;
 -- ── Forma: la de Quirófano sigue interna; anular el ingreso, de la sesión ─────────────────────────
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.fn_anular_ingreso(uuid, text)', 'EXECUTE');
-  assert not has_function_privilege('anon', 'app.fn_anular_ingreso(uuid, text)', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.fn_anular_ingreso(uuid, text, jsonb)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.fn_anular_ingreso(uuid, text, jsonb)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.quirofano_anular_urgencia_de_estancia(uuid)', 'EXECUTE');
 end $$;
 
@@ -156,23 +174,42 @@ begin
   perform pg_temp.como(pg_temp.u('d6'));
   r := app.fn_anular_ingreso(pg_temp.k('e1'), 'Se capturó en el paciente equivocado');
   assert (r ->> 'anulada')::boolean and not (r ->> 'repetida')::boolean, r::text;
+  -- 1497: la quita Quirófano con las demás, y quien lo anuló puede deshacerlo.
+  assert (r ->> 'se_deshace')::boolean and jsonb_array_length(r #> '{quirofano,quitadas}') = 1, r::text;
   c := pg_temp.cx(pg_temp.k('cx1'));
   u := pg_temp.fila(pg_temp.k('cx1'));
-  assert c.estado = 'cancelada' and c.estancia_id is null, c::text;
+  assert c.estado = 'cancelada' and c.estancia_id = pg_temp.k('e1'), c::text;
   assert u.anulada_en is not null and u.anulada_motivo = 'ingreso_anulado', u::text;
-  assert not exists (select from public.cirugia_suspensiones s where s.cirugia_id = c.id);
+  assert pg_temp.causas(c.id) = 'cancelada|egreso_registro_error', pg_temp.causas(c.id);
   -- Fuera de todo: urgencias de la guardia, «Cómo va la guardia» y la entrega de guardia.
   assert not pg_temp.en_la_guardia(app.urgencias_de_la_guardia(), c.id);
   assert not pg_temp.menciona(app.hoy_en_el_piso(), c.id), 'sigue en «Cómo va la guardia»';
   assert not pg_temp.menciona(app.entrega_de_guardia(), c.id), 'sigue en la entrega de guardia';
   assert not pg_temp.menciona(app.entrega_de_guardia(), pg_temp.k('e1')), 'el ingreso anulado sigue en la entrega';
-  -- Nada «Operado el…»: ninguna cirugía realizada del paciente ni ligada a la estancia.
-  assert not exists (select from public.cirugias x where x.estancia_id = pg_temp.k('e1'));
+  -- Nada «Operado el…»: ninguna cirugía realizada del paciente.
   assert not exists (select from public.cirugias x where x.paciente_id = c.paciente_id and x.estado = 'realizada');
   -- Repetir: la misma respuesta, nada cambia.
   r := app.fn_anular_ingreso(pg_temp.k('e1'));
   assert (r ->> 'repetida')::boolean, r::text;
-  assert (pg_temp.fila(pg_temp.k('cx1'))).anulada_en = u.anulada_en;
+  assert (pg_temp.cx(pg_temp.k('cx1'))).estado = 'cancelada' and (pg_temp.fila(pg_temp.k('cx1'))).anulada_en = u.anulada_en;
+end $$;
+
+-- ── 1b. Deshacer: el paciente vuelve con su urgencia, y «Cerrar la cirugía» vuelve a pedirse una sola vez ─
+do $$
+declare r jsonb;
+begin
+  perform pg_temp.como(pg_temp.u('d6'));
+  r := app.fn_deshacer_registro_error(pg_temp.k('e1'));
+  assert (pg_temp.cx(pg_temp.k('cx1'))).estado = 'programada' and (pg_temp.cx(pg_temp.k('cx1'))).estancia_id = pg_temp.k('e1'), r::text;
+  assert pg_temp.en_la_guardia(app.urgencias_de_la_guardia(), pg_temp.k('cx1')) and pg_temp.menciona(app.hoy_en_el_piso(), pg_temp.k('cx1'));
+  perform pg_temp.hace_dos_dias(pg_temp.k('cx1'));
+  perform pg_temp.sin_cierre(pg_temp.k('cx1'));
+  assert pg_temp.por_cerrar(pg_temp.k('e1')) = 'abierto|true', pg_temp.por_cerrar(pg_temp.k('e1'));
+  perform app.fn_anular_ingreso(pg_temp.k('e1'), 'Otra vez');
+  perform app.fn_deshacer_registro_error(pg_temp.k('e1'));
+  assert pg_temp.por_cerrar(pg_temp.k('e1')) = 'abierto|true cancelado|true', pg_temp.por_cerrar(pg_temp.k('e1'));
+  r := app.fn_anular_ingreso(pg_temp.k('e1'), 'Y otra');
+  assert (pg_temp.cx(pg_temp.k('cx1'))).estado = 'cancelada' and (r ->> 'se_deshace')::boolean;
 end $$;
 
 -- ── 2b. La urgencia de B sigue intacta y B no ve nada de A ───────────────────────────────────────

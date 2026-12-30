@@ -9,6 +9,8 @@ import type { Page } from "@playwright/test";
  *  - encimados: dos palabras visibles cuyas cajas se cruzan;
  *  - la página se sale a lo ancho.
  * Se salta lo oculto a lectores (aria-hidden), lo solo para lectores (sr-only) y la hoja impresa.
+ * El nombre de quien entró, abajo en la barra lateral, se recorta con «…» a propósito según lo largo que
+ * sea (completo al pasar el cursor y para lectores): solo ese elemento no cuenta como recorte.
  * Con `selector`, mira solo ese bloque (si existe).
  */
 export async function colisiones(page: Page, selector?: string): Promise<string[]> {
@@ -35,6 +37,7 @@ export async function colisiones(page: Page, selector?: string): Promise<string[
         (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
       );
       if (!tieneTexto) continue;
+      if (el.matches("nav[aria-label='Secciones'] a[aria-label$=': Mi acceso'] b")) continue;
       const e = getComputedStyle(el);
       if (el.scrollWidth > el.clientWidth + 1 && e.overflowX !== "visible")
         fallas.push(`recortado: «${el.textContent?.trim().slice(0, 50)}»`);
@@ -62,6 +65,18 @@ export async function colisiones(page: Page, selector?: string): Promise<string[
         if (cy < c.top || cy > c.bottom || cx < c.left || cx > c.right) return true;
       }
       return false;
+    };
+    // De una palabra que asoma a medias en el borde de un contenedor que desplaza, solo la parte que se ve.
+    const loQueSeVe = (padre: HTMLElement, r: DOMRect) => {
+      let { top, bottom } = r;
+      for (let x = padre.parentElement; x; x = x.parentElement) {
+        const e = getComputedStyle(x);
+        if (e.overflowX === "visible" && e.overflowY === "visible") continue;
+        const c = x.getBoundingClientRect();
+        top = Math.max(top, c.top);
+        bottom = Math.min(bottom, c.bottom);
+      }
+      return new DOMRect(r.left, top, r.width, Math.max(0, bottom - top));
     };
     // Lo pegado de una caja que se desplaza por dentro (encabezados de día y columna de turnos del
     // tablero): al desplazarla, lo de abajo pasa por debajo y puede quedar tapado solo en parte.
@@ -122,7 +137,7 @@ export async function colisiones(page: Page, selector?: string): Promise<string[
         // Dos rectángulos en renglones distintos: la palabra se partió.
         if (rects.some((r) => Math.abs(r.top - r0.top) > r0.height / 2))
           fallas.push(`palabra partida: «${m[0]}»`);
-        cajas.push({ texto: m[0], r: r0 });
+        cajas.push({ texto: m[0], r: loQueSeVe(padre, r0) });
       }
     }
     for (let i = 0; i < cajas.length; i++)

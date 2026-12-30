@@ -5,6 +5,7 @@
 -- servicio y no con lo de la vecina; y que la vecina no recibe nada.
 -- En Postgres pelado se usa el mismo sustituto de Realtime que 590 (se va con el rollback).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -72,8 +73,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000690c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000690b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000690b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000690b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000690b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000690d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000690d9', null, null)).id;
 create temp table huellas (quien text primary key, v text);
@@ -95,12 +96,18 @@ declare
     'pendiente_aplazamientos', 'pendiente_serie_cambios', 'adjuntos', 'baterias_laboratorio',
     'estancia_estados', 'estancia_egresos_deshechos', 'salidas_de_unidad', 'salidas_operado',
     'cambios_de_servicio', 'cirugias', 'cirugia_preparacion', 'programar_eventos',
-    'programar_detenciones', 'protocolo_excepciones', 'labs_alterados_excepciones', 'formatos_emitidos', 'entrega_vigilar',
+    'programar_detenciones', 'protocolo_excepciones', 'programaciones_directas', 'labs_alterados_excepciones', 'formatos_emitidos', 'entrega_vigilar',
     'valoracion_pedidos', 'valoracion_vueltas', 'valoracion_pelotas', 'valoracion_decisiones',
     'camas', 'configuracion_servicio', 'entregas_guardia', 'acuses_entrega', 'entregas_pedidas',
     'guardia_asignaciones', 'prioridad_no_se_pudo', 'pacientes', 'camas_por_aclarar',
     -- 1409: la agenda del servicio.
     'ausentismos', 'suplencias_guardia', 'eventos_servicio', 'fechas_sin_vacaciones', 'reglas_residentes', 'decisiones_r1',
+    -- 1432: los turnos de la jefatura.
+    'turnos', 'turnos_jornadas',
+    -- 1501: cuántos paquetes llegaron de los donadores.
+    'pendiente_donadores',
+    -- 1439, 1440, 1447, 1451 y 1456: lo que piden los pacientes, sus quejas y los anuncios.
+    'atencion_casos', 'atencion_personas', 'atencion_comprobantes', 'atencion_quejas', 'atencion_fechas_vistas', 'atencion_anuncios',
     -- 0700: la confirmación de una subida (archivos) avisa a los pacientes que la adjuntan.
     'archivos'];
   v_faltan text[];
@@ -135,9 +142,9 @@ end $$;
 -- Sesiones.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000690d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000690c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000690c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000690d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000690c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000690c1');
 
 -- Res Uno ingresa a dos pacientes; la vecina a uno.
 select pg_temp.nueva_tx();

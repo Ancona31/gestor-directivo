@@ -5,6 +5,7 @@ import {
   ambulanciaPedida,
   causaDeDemora,
   demorasDesdeBase,
+  consultaDelEgreso,
   esSinAmbulancia,
   lineaDeDemora,
   quienYCuandoDemora,
@@ -77,6 +78,12 @@ describe("quién y cuándo", () => {
       "Sin ambulancia · la marcó R2 Ana Prueba a las 10:40",
     );
     expect(lineaDeDemora("Papeleo", null, AHORA)).toBe("Papeleo");
+  });
+  it("los enlaces al egreso del paciente se reconocen, con lo que piden; los demás no", () => {
+    expect(consultaDelEgreso(rutaYaSeFue("e1"), "e1")).toBe("se_fue=1&estancia=e1");
+    expect(consultaDelEgreso("/censo/e1/egreso", "e1")).toBe("estancia=e1");
+    expect(consultaDelEgreso("/censo/e2/egreso", "e1")).toBeNull();
+    expect(consultaDelEgreso("/censo/e1/alta-demorada", "e1")).toBeNull();
   });
   it("«Ya se fue» lleva al egreso con la ambulancia ya contestada", () => {
     expect(rutaYaSeFue("e1")).toBe("/censo/e1/egreso?se_fue=1");

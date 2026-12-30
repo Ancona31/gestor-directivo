@@ -75,6 +75,9 @@ lo propio vive en `mesa/telefono/`. Reemplaza las pestañas «Lo mío · Me pide
   (quedarse sobre un día lo abre). «Mover» en la ficha hace lo mismo con toques. Reglas y permisos: los de
   pantalla grande (`puedeMover`, `evaluarSoltar`, `revisarLugar` y las mismas operaciones). Soltarla en su
   mismo turno no la mueve. Después del cierre, lo del jefe queda por autorizar.
+- **Corregir el procedimiento** (Ángel, 29-dic; 1498), en computadora y teléfono: «Cambiar» en la ficha, igual que en «Mi
+  servicio» (`quirofano-mi-servicio.md`). Lo ven el jefe del servicio de la cirugía, su suplente y quien la puso en la mesa,
+  hasta que se cierra. La de su sala propia se corrige en «Mi servicio».
 - **Deshacer:** los últimos 10 cambios de esa pantalla (apartar, mover, regresar a la cola, tiempo de
   sala), con la operación contraria: la base vuelve a revisar todo. No se ofrece para lo que quedó por
   autorizar ni si alguien más ya cambió esa cirugía.
@@ -138,6 +141,11 @@ lo propio vive en `mesa/telefono/`. Reemplaza las pestañas «Lo mío · Me pide
   ahí; se ve a dónde pasaría la del otro. El dueño acepta o no; aceptar mueve la suya al primer lugar
   donde cabe. Una petición pendiente por cirugía **(supuesto: caduca al iniciar la junta)**.
 
+**Dos personas a la vez (1453, con el interruptor de guardados encendido).** Apartar, mover, regresar a la cola, el tiempo y
+«Proponer espacios» siguen las mismas reglas que «Mi servicio» (`quirofano-mi-servicio.md` §2). De quien la cambió se dice el nombre
+y cuándo. En el lote, si una ya tiene lugar no se aparta ninguna y se dice cuál; «Dejar el de ahora» la suelta y aparta las demás.
+«Deshacer» existe solo en el teléfono, como antes.
+
 ## 5. Requisitos
 
 Se ven y se palomean en la ficha y en el detalle de la cola:
@@ -148,8 +156,15 @@ Se ven y se palomean en la ficha y en el detalle de la cola:
 | Material | No (aviso naranja si no está confirmado) | Su origen (solicitud de material). |
 | Donación de hemocomponentes | **No**; cumplida con 1 donador | El jefe del servicio y el moderador (Donadores 0 · 1 · 2). |
 
+Si Piso pidió donadores, su servicio ve junto a los de la mesa lo que cuenta Piso: «En Piso · Donadores: 1 de 2» (1515). Ninguno
+de los dos números cambia al otro, y los demás servicios no lo ven.
+
 Un apartado que deja de estar listo conserva su lugar con aviso; el moderador decide «Se queda»,
 «Cambiar por otra» o «Liberar».
+
+Una cirugía ya operada no tiene requisitos por cumplir (1484): su protocolo cuenta como completo, su ficha
+no los enseña, ni en la mesa ni en «Mi servicio», y la mesa no ofrece decidir, mover ni liberar su lugar. Si
+se anula el cierre, se revisa como antes.
 
 ## 6. La junta (moderador)
 
@@ -234,9 +249,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
 
 - **La franja «Liberar la de mañana»** (maqueta aprobada por Ángel el 25-dic; sustituye al aviso de las
   14:00). Arriba de «Mi servicio» y de la Colegiada, en celular y computadora, solo a moderadores. Dos
-  toques: la franja y, en su hoja, «Liberar e imprimir», viendo antes cuántas cirugías van y qué les
+  toques: la franja y, en su hoja, «Liberar», viendo antes cuántas cirugías van y qué les
   falta. Estados: aún no es hora («se libera a las 14:00», imprime el borrador) · falta liberar ·
-  atrasada, en rojo (ya empezó el día sin liberar) · con cambios («Sacar versión 2») · ya liberada
+  atrasada, en rojo (ya empezó el día sin liberar) · con cambios («La de mañana tiene 1 cambio sin publicar», qué cambió y «Publicar versión 2») · ya liberada
   («Compartir», la dirección pública). Sin cirugías por delante, no sale. Si desde
   las 14:00 faltan la de hoy y la de mañana, pide la de mañana y la de hoy se libera desde la misma
   hoja. No tiene «×». Mientras se arrastra una cirugía no cambia y, en el
@@ -272,6 +287,9 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     cambios sin liberar lo avisa sin decir cuáles. Lo que cambió y no se enseña ahí (el diagnóstico, por
     ejemplo) no se menciona. Si sale otra versión mientras se mira, entra sola en segundos, lo dice y no
     mueve lo que se está leyendo; el aviso de cambios sin liberar, cada 2 minutos.
+  - **La que quitó un egreso (1424)** sale «YA NO VA» sin esperar otra versión, con la cama que se liberó y sin decir
+    por qué. La copia liberada y la hoja impresa no cambian; la oficial la marca como cambio, igual que siempre. Si el
+    egreso se deshace y vuelve a su lugar, se ve normal otra vez.
   - **Imprimir** (el día que se ve o todos): carta horizontal, siempre clara, con logo y encabezado en cada
     hoja, cada día en hoja nueva y «Hoja 1 de 5». Una sala que cabe completa no se parte; si no cabe, sigue en
     la otra y repite su nombre. Los filtros de la pantalla no cuentan.
@@ -282,25 +300,34 @@ Aprobada por Ángel sobre la maqueta «Programación oficial» (22-dic). Pantall
     «Sin conexión» y «Reintentar». Los datos no vienen en el código de la página: se piden aparte.
   - **Rápido desde un teléfono:** la primera lectura se pide desde el principio y se pinta sin esperar al
     programa de la página (`adelanto.ts`). Ese adelanto se quita solo a los 15 segundos si el programa no toma
-    el control. El logo se pide aparte y no detiene los nombres. Sin JavaScript, la página lo dice.
+    el control, con «Reintentar». Con el enlace apagado, o si no llegó respuesta, también lo dice sin el
+    programa, con las mismas palabras. El logo se pide aparte y no detiene los nombres. Sin JavaScript, la
+    página lo dice.
   - **Protección:** la base guarda solo la huella del token (`privado.programacion_enlaces`). El vigente abre
     siempre; el freno por origen es para quien prueba enlaces que nunca existieron. Cada lectura con datos
     queda registrada. Al robot que arma la vista previa de un mensaje se le entrega solo el título. Sin caché,
     sin Referer, fuera de buscadores y nunca dentro de otra página, también en `api/quirofano/dia`. Apagada,
     cambiada e inexistente se ven igual.
+- **Publicar, imprimir y compartir van cada uno por su lado** (Ángel, 30-dic; maqueta aprobada). En la
+  programación oficial y en la franja, «Imprimir», «Compartir» y publicar («Liberar» la primera vez,
+  «Publicar versión 2» después) son botones distintos. Publicar solo publica: no abre la impresión ni la hoja
+  para compartir. Antes de publicar una versión se ve qué cambió. Imprimir y compartir no publican: con
+  cambios pendientes sale y se comparte la versión que sigue publicada, y se dice. En el teléfono, con
+  cambios, la franja trae «Publicar», y en su hoja van también «Imprimir» y «Compartir». La franja nombra al
+  paciente «Rosa M. K.» en Mi servicio y solo con iniciales en la Colegiada.
 - **Cuándo se libera.** De lunes a jueves, a las 14:00, el día siguiente; el viernes a las 14:00, el
   sábado, el domingo y el lunes en un paquete (jornada acumulada). Con festivos (los de la unidad), el
   último día hábil libera todo hasta el siguiente día hábil, incluido. La hora es la de la unidad.
   Antes solo se imprime borrador. Lo que no se liberó a tiempo se puede liberar después (el sábado, o
   el mismo día); un día que ya pasó, no.
-- **Quién y cómo.** «Liberar e imprimir», un toque de un moderador; nunca se libera sola. A las 14:00
+- **Quién y cómo.** «Liberar», un toque de un moderador; nunca se libera sola. A las 14:00
   la franja lo pide, dentro de la app; ni Telegram ni correo.
 - **Lo que falta** (cirujano, CIE-10, CIE-9, diagnóstico, procedimiento, cama, afiliación, agregado,
   edad, sexo) se señala y no bloquea; en la hoja va en blanco. «Cama o externo» de un servicio sin
   Argus se completa ahí mismo.
 - **Copia y versiones.** Al liberar se guarda una copia inmutable de cada día: contenido, versión,
   hora y quién. Los cambios se detectan comparando contra esa copia: sala, turno, hora, servicio,
-  cirujano, diagnóstico, procedimiento y datos del paciente (la edad no), también en salas propias. «Sacar versión 2» es solo del día que cambió y marca cada cambio con marco grueso y
+  cirujano, diagnóstico, procedimiento y datos del paciente (la edad no), también en salas propias. «Publicar versión 2» es solo del día que cambió y marca cada cambio con marco grueso y
   franja negra: «CAMBIÓ» (antes y ahora), «NUEVA» o «YA NO VA» (tachada). Reimprimir una versión saca
   lo mismo.
 - **Anestesiólogo**: opcional, por sala y turno, ajustable en una sola cirugía, con los nombres ya

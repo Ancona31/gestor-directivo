@@ -11,8 +11,21 @@
  */
 import type { Json } from "@/tipos/bd";
 import type { Visto } from "@/lib/dominio/guardado";
+import {
+  leerReemplazo,
+  type Antes,
+  type LugarBd,
+  type LugarVisto,
+  type Reemplazo,
+} from "@/lib/dominio/quirofano/lugar";
 import { nombresDelChoque } from "@/lib/datos/quirofano/choque-codigo";
 import { codigosVistosValidos, type CodigosVistos } from "@/lib/dominio/quirofano/choque-codigo";
+import type { ServicioVisto } from "@/lib/dominio/quirofano/choque-servicio";
+import type {
+  CompromisoVisto,
+  EstadoCompromiso,
+} from "@/lib/dominio/quirofano/mesa/choque-compromiso";
+import type { HorarioVisto, ReglasVistas } from "@/lib/dominio/quirofano/mesa/choque-horario";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
   Aceptacion,
@@ -35,6 +48,7 @@ import {
   esTurno,
   fallo,
   version,
+  vistoYClaveValidos,
 } from "./comun";
 
 /** Un lugar de la mesa: sala, día quirúrgico, turno y espacio (o el turno completo). */
@@ -57,6 +71,8 @@ export interface Colocada {
   fin: string;
   forzada: boolean;
   porAutorizar: boolean;
+  /** Qué reemplazó este guardado y cómo quedó, para deshacerlo. */
+  reemplazo: Reemplazo;
 }
 
 const lugarValido = (l: LugarMesa | null | undefined): l is LugarMesa =>
@@ -79,8 +95,21 @@ function colocada(d: unknown): Colocada {
     fin: String(x.fin ?? ""),
     forzada: x.forzada === true,
     porAutorizar: x.por_autorizar === true || x.autorizacion === "por_autorizar",
+    reemplazo: leerReemplazo(d),
   };
 }
+
+/** Sin pisar lo de otra persona (1453): lo que se veía, la clave contra repetidos y, al deshacer, lo reemplazado. */
+interface SinPisar {
+  visto?: Visto<object>;
+  clave?: string;
+}
+type ConDeshacer = SinPisar & { deshacer?: Antes | null };
+const sinPisarBd = (d: SinPisar) => ({ p_visto: d.visto as Json | undefined, p_clave: d.clave });
+const deshacerBd = (d: ConDeshacer) => ({
+  ...sinPisarBd(d),
+  p_deshacer: (d.deshacer ?? undefined) as Json | undefined,
+});
 
 /** El estado que se pinta en la mesa para lo que acaba de quedar. */
 export function estadoLugarDe(c: Colocada): EstadoLugar {
@@ -98,12 +127,11 @@ export async function apartar(
     lugar: LugarMesa;
     duracionMin?: number | null;
     forzar?: boolean;
-    clave?: string;
-  },
+  } & ConDeshacer,
 ): Promise<ResultadoMesa<{ colocada: Colocada }>> {
   if (!esRef(d?.ref) || !lugarValido(d.lugar)) return DATOS;
   if (d.duracionMin != null && !enteroEntre(d.duracionMin, 10, 960)) return DATOS;
-  if (d.clave !== undefined && !esId(d.clave)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_apartar", {
     p_ref_tipo: d.ref.tipo,
     p_ref_id: d.ref.id,
@@ -114,7 +142,7 @@ export async function apartar(
     p_completo: d.lugar.completo === true,
     p_duracion_min: d.duracionMin ?? undefined,
     p_forzar: d.forzar === true,
-    p_clave: d.clave,
+    ...deshacerBd(d),
   });
   if (error) return fallo(error);
   return { ok: true, avisos: avisosDe(data), colocada: colocada(data) };
@@ -123,7 +151,16 @@ export async function apartar(
 /** «Enviar» de «Proponer espacios» (moderador): todo o nada, nunca forzado. */
 export async function apartarLote(
   cliente: ClienteSupabase,
-  d: { items: { ref: RefCirugia; lugar: LugarMesa; duracionMin: number }[]; clave?: string },
+  d: {
+    items: {
+      ref: RefCirugia;
+      lugar: LugarMesa;
+      duracionMin: number;
+      /** Dónde se veía (null: en la cola). */
+      visto?: { lugar: LugarBd | null };
+    }[];
+    clave?: string;
+  },
 ): Promise<ResultadoMesa<{ colocadas: Colocada[] }>> {
   const items = d?.items;
   if (!Array.isArray(items) || items.length === 0 || items.length > 200) return DATOS;
@@ -144,19 +181,35 @@ export async function apartarLote(
       espacio: i.lugar.completo ? 1 : i.lugar.espacio,
       completo: i.lugar.completo === true,
       duracion_min: i.duracionMin,
-    })),
+      ...(i.visto ? { visto: { lugar: i.visto.lugar } } : {}),
+    })) as unknown as Json,
     p_clave: d.clave,
   });
   if (error) return fallo(error);
   const lista = (data as { programaciones?: unknown[] } | null)?.programaciones ?? [];
-  return { ok: true, avisos: lista.flatMap((x) => avisosDe(x)), colocadas: lista.map(colocada) };
+  // El mismo aviso de varias se dice una vez.
+  return {
+    ok: true,
+    avisos: [...new Set(lista.flatMap((x) => avisosDe(x)))],
+    colocadas: lista.map(colocada),
+  };
 }
 
 export async function mover(
   cliente: ClienteSupabase,
-  d: { programacionId: string; version: number; lugar: LugarMesa; forzar?: boolean },
+  d: {
+    programacionId: string;
+    version: number;
+    lugar: LugarMesa;
+    forzar?: boolean;
+  } & ConDeshacer,
 ): Promise<ResultadoMesa<{ colocada: Colocada }>> {
-  if (!esId(d?.programacionId) || !lugarValido(d.lugar) || version(d.version) === undefined)
+  if (
+    !esId(d?.programacionId) ||
+    !lugarValido(d.lugar) ||
+    version(d.version) === undefined ||
+    !vistoYClaveValidos(d)
+  )
     return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_mover", {
     p_programacion: d.programacionId,
@@ -167,6 +220,7 @@ export async function mover(
     p_espacio: (d.lugar.completo ? 1 : d.lugar.espacio) as number,
     p_completo: d.lugar.completo === true,
     p_forzar: d.forzar === true,
+    ...deshacerBd(d),
   });
   if (error) return fallo(error);
   return { ok: true, avisos: avisosDe(data), colocada: colocada(data) };
@@ -174,30 +228,56 @@ export async function mover(
 
 export async function liberar(
   cliente: ClienteSupabase,
-  d: { programacionId: string; version?: number },
-): Promise<ResultadoMesa<{ liberada: boolean; porAutorizar: boolean }>> {
-  if (!esId(d?.programacionId)) return DATOS;
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_mesa_liberar", { p_programacion: d.programacionId, p_version: version(d.version) });
+  d: { programacionId: string; version?: number } & ConDeshacer,
+): Promise<
+  ResultadoMesa<{
+    liberada: boolean;
+    porAutorizar: boolean;
+    /** Volvió a suspendida: se le quitó el lugar con el que se reprogramó (1455). */
+    suspendida: boolean;
+    /** Si volvió a suspendida, con qué se vuelve a apartar: esa cirugía, no su estancia. */
+    ref: RefCirugia | null;
+    reemplazo: Reemplazo;
+  }>
+> {
+  if (!esId(d?.programacionId) || !vistoYClaveValidos(d)) return DATOS;
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_liberar", {
+    p_programacion: d.programacionId,
+    p_version: version(d.version),
+    ...deshacerBd(d),
+  });
   if (error) return fallo(error);
-  const x = (data ?? {}) as { liberada?: boolean; por_autorizar?: boolean };
+  const x = (data ?? {}) as {
+    liberada?: boolean;
+    por_autorizar?: boolean;
+    suspendida?: boolean;
+    ref?: RefCirugia | null;
+  };
   return {
     ok: true,
     avisos: [],
     liberada: x.liberada === true,
     porAutorizar: x.por_autorizar === true,
+    suspendida: x.suspendida === true,
+    ref: x.ref ?? null,
+    reemplazo: leerReemplazo(data),
   };
 }
 
 export async function cambiarDuracion(
   cliente: ClienteSupabase,
-  d: { programacionId: string; version: number; duracionMin: number; forzar?: boolean },
+  d: {
+    programacionId: string;
+    version: number;
+    duracionMin: number;
+    forzar?: boolean;
+  } & SinPisar,
 ): Promise<ResultadoMesa<{ colocada: Colocada }>> {
   if (
     !esId(d?.programacionId) ||
     version(d.version) === undefined ||
-    !enteroEntre(d.duracionMin, 10, 960)
+    !enteroEntre(d.duracionMin, 10, 960) ||
+    !vistoYClaveValidos(d)
   )
     return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_duracion", {
@@ -205,6 +285,7 @@ export async function cambiarDuracion(
     p_version: d.version,
     p_duracion_min: d.duracionMin,
     p_forzar: d.forzar === true,
+    ...sinPisarBd(d),
   });
   if (error) return fallo(error);
   return { ok: true, avisos: avisosDe(data), colocada: colocada(data) };
@@ -243,16 +324,24 @@ export async function decidirDesacuerdo(
 
 export async function decidirNoListo(
   cliente: ClienteSupabase,
-  d: { programacionId: string; decision: "se_queda" | "cambiar" | "liberar"; otra?: RefCirugia },
+  d: {
+    programacionId: string;
+    decision: "se_queda" | "cambiar" | "liberar";
+    otra?: RefCirugia;
+    /** El lugar que se veía: si ya la movieron, no se decide sobre el nuevo. */
+    visto?: Visto<LugarVisto>;
+  },
 ): Promise<ResultadoMesa<{ nuevaProgramacionId: string | null }>> {
   if (!esId(d?.programacionId) || !["se_queda", "cambiar", "liberar"].includes(d.decision))
     return DATOS;
   if (d.decision === "cambiar" && !esRef(d.otra)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_no_listo", {
     p_programacion: d.programacionId,
     p_decision: d.decision,
     p_ref_tipo: d.otra?.tipo,
     p_ref_id: d.otra?.id,
+    p_visto: d.visto as Json | undefined,
   });
   if (error) return fallo(error);
   const nueva =
@@ -448,6 +537,42 @@ export async function completarCodigo(
   return { ok: true, avisos: [] };
 }
 
+/** 1498: corrige el procedimiento de una cirugía ya programada, desde la mesa (también de quien solo usa la colegiada). */
+export async function corregirProcedimiento(
+  cliente: ClienteSupabase,
+  d: {
+    programacionId: string;
+    operacion: { codigo: string; complemento: string };
+    /** Lo que decía al abrir. */
+    visto: Visto<CodigosVistos>;
+    clave?: string;
+  },
+): Promise<ResultadoMesa> {
+  const o = d?.operacion;
+  if (
+    !esId(d?.programacionId) ||
+    typeof o?.codigo !== "string" ||
+    o.codigo.length > 12 ||
+    typeof o.complemento !== "string" ||
+    o.complemento.length > 500 ||
+    !codigosVistosValidos(d.visto) ||
+    (d.clave !== undefined && !esId(d.clave))
+  )
+    return DATOS;
+  const { error } = await cliente.schema("app").rpc("fn_mesa_corregir_procedimiento", {
+    p_programacion: d.programacionId,
+    p_procedimiento_cie9: o.codigo,
+    p_procedimiento_texto: o.complemento,
+    p_visto: d.visto as Json,
+    p_clave: d.clave,
+  });
+  if (error) {
+    const f = fallo(error);
+    return f.choque ? { ...f, nombres: await nombresDelChoque(cliente, f.choque, d) } : f;
+  }
+  return { ok: true, avisos: [] };
+}
+
 // ── Presentes ─────────────────────────────────────────────────────────────────
 
 /** Auto-presente: al abrir la mesa durante la junta (no hace nada fuera de ella o si lo quitaron). */
@@ -500,7 +625,14 @@ export interface DatosCompromiso {
 
 export async function guardarCompromiso(
   cliente: ClienteSupabase,
-  d: { id: string | null; datos: DatosCompromiso; version?: number; clave?: string },
+  d: {
+    id: string | null;
+    datos: DatosCompromiso;
+    version?: number;
+    clave?: string;
+    /** Al corregir uno ya anotado: lo que se toca, como se veía (1441). */
+    visto?: Visto<CompromisoVisto>;
+  },
 ): Promise<ResultadoMesa<{ id: string }>> {
   if (d?.id !== null && !esId(d?.id)) return DATOS;
   const x = d.datos ?? {};
@@ -527,12 +659,13 @@ export async function guardarCompromiso(
     if (!esFecha(x.paraFecha)) return DATOS;
     p.para_fecha = x.paraFecha;
   }
-  if (d.clave !== undefined && !esId(d.clave)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_compromiso", {
     p_compromiso: d.id as string,
     p_datos: p as never,
     p_version: version(d.version),
     p_clave: d.clave,
+    p_visto: d.visto as Json | undefined,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [], id: String((data as { id?: string } | null)?.id ?? "") };
@@ -540,13 +673,27 @@ export async function guardarCompromiso(
 
 export async function revisarCompromiso(
   cliente: ClienteSupabase,
-  d: { id: string; estado: "cumplido" | "no_cumplido" | "pendiente"; version?: number },
+  d: {
+    id: string;
+    estado: EstadoCompromiso;
+    version?: number;
+    /** Cómo se veía al tocar (1441). */
+    visto?: Visto<{ estado: EstadoCompromiso }>;
+    clave?: string;
+  },
 ): Promise<ResultadoMesa> {
-  if (!esId(d?.id) || !["cumplido", "no_cumplido", "pendiente"].includes(d.estado)) return DATOS;
+  if (
+    !esId(d?.id) ||
+    !["cumplido", "no_cumplido", "pendiente"].includes(d.estado) ||
+    !vistoYClaveValidos(d)
+  )
+    return DATOS;
   const { error } = await cliente.schema("app").rpc("fn_revisar_compromiso", {
     p_compromiso: d.id,
     p_estado: d.estado,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };
@@ -581,6 +728,9 @@ export async function guardarHorario(
     /** null en una sala = volver a heredar el del hospital. */
     horarios: { jornada: Jornada; turno: Turno; horario: HorarioTurno }[] | null;
     version?: number;
+    /** Las horas que se tocaron, como se veían (1425). */
+    visto?: Visto<HorarioVisto>;
+    clave?: string;
   },
 ): Promise<ResultadoMesa<{ recalculados: number }>> {
   if (d?.salaId !== null && !esId(d?.salaId)) return DATOS;
@@ -590,11 +740,14 @@ export async function guardarHorario(
     (!Array.isArray(d.horarios) || d.horarios.length === 0 || d.horarios.length > 6)
   )
     return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_horario", {
     p_sala: d.salaId as string,
     p_horarios: (d.horarios?.map((h) => ({ jornada: h.jornada, turno: h.turno, ...h.horario })) ??
       null) as never,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return {
@@ -612,16 +765,22 @@ export async function guardarReglas(
     /** Tiempo de sala de fábrica (30–600); sin él no cambia. */
     tiempoSalaMin?: number;
     version?: number;
+    /** La regla que se tocó, como se veía (1425). */
+    visto?: Visto<ReglasVistas>;
+    clave?: string;
   },
 ): Promise<ResultadoMesa> {
   if (!enteroEntre(d?.espaciosPorTurno, 1, 6) || !enteroEntre(d.extraSiSobranMin, 0, 720))
     return DATOS;
   if (d.tiempoSalaMin !== undefined && !enteroEntre(d.tiempoSalaMin, 30, 600)) return DATOS;
+  if (!vistoYClaveValidos(d)) return DATOS;
   const { error } = await cliente.schema("app").rpc("fn_mesa_guardar_reglas", {
     p_espacios: d.espaciosPorTurno,
     p_extra_min: d.extraSiSobranMin,
     p_version: version(d.version),
     p_tiempo_sala: d.tiempoSalaMin,
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
   return { ok: true, avisos: [] };
@@ -633,9 +792,12 @@ export async function guardarServicioMesa(
     servicioHospitalId: string;
     datos: { icono?: string | null; respondeCompromisos?: boolean; abreviatura?: string };
     version?: number;
+    /** Lo que se toca, como se veía (1426). */
+    visto?: Visto<ServicioVisto>;
+    clave?: string;
   },
-): Promise<ResultadoMesa> {
-  if (!esId(d?.servicioHospitalId) || !d.datos) return DATOS;
+): Promise<ResultadoMesa<{ cambio: boolean }>> {
+  if (!esId(d?.servicioHospitalId) || !d.datos || !vistoYClaveValidos(d)) return DATOS;
   const p: Record<string, unknown> = {};
   if (d.datos.icono !== undefined) {
     if (d.datos.icono !== null && !/^[a-z0-9-]{1,40}$/.test(d.datos.icono)) return DATOS;
@@ -644,11 +806,17 @@ export async function guardarServicioMesa(
   if (d.datos.respondeCompromisos !== undefined)
     p.responde_compromisos = d.datos.respondeCompromisos === true;
   if (d.datos.abreviatura !== undefined) p.abreviatura = String(d.datos.abreviatura).trim();
-  const { error } = await cliente.schema("app").rpc("fn_mesa_guardar_servicio", {
+  const { data, error } = await cliente.schema("app").rpc("fn_mesa_guardar_servicio", {
     p_servicio_hospital: d.servicioHospitalId,
     p_datos: p as never,
     p_version: version(d.version),
+    p_visto: d.visto as Json | undefined,
+    p_clave: d.clave,
   });
   if (error) return fallo(error);
-  return { ok: true, avisos: [] };
+  return {
+    ok: true,
+    avisos: [],
+    cambio: (data as { cambio?: boolean } | null)?.cambio === true,
+  };
 }

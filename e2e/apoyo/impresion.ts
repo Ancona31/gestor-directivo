@@ -204,18 +204,24 @@ export async function comparticiones(
   );
 }
 
-/** El texto de un PDF (con pdf.js, que ya es dependencia de la app), espacios normalizados. */
-export async function textoDePdf(pdf: Buffer): Promise<string> {
+/** El texto de cada hoja de un PDF (con pdf.js, que ya es dependencia de la app), espacios normalizados. */
+export async function textoPorHoja(pdf: Buffer): Promise<string[]> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const tarea = pdfjs.getDocument({ data: new Uint8Array(pdf), useSystemFonts: true });
   const doc = await tarea.promise;
-  const partes: string[] = [];
+  const hojas: string[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const c = await (await doc.getPage(n)).getTextContent();
-    for (const i of c.items) if ("str" in i) partes.push(i.str);
+    const partes = c.items.flatMap((i) => ("str" in i ? [i.str] : []));
+    hojas.push(partes.join(" ").replace(/\s+/g, " "));
   }
   await tarea.destroy();
-  return partes.join(" ").replace(/\s+/g, " ");
+  return hojas;
+}
+
+/** El texto completo de un PDF, espacios normalizados. */
+export async function textoDePdf(pdf: Buffer): Promise<string> {
+  return (await textoPorHoja(pdf)).join(" ").replace(/\s+/g, " ");
 }
 
 /** Cómo se presenta un aparato a la página (lo que lee src/componentes/impresion/camino.ts). */

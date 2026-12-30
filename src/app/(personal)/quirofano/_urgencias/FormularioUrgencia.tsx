@@ -36,6 +36,7 @@ import {
   cargaUrgencia,
   conPacienteDelCenso,
   faltasUrgencia,
+  formularioConPaciente,
   formularioUrgenciaVacio,
   horaEnZona,
   type FormularioUrgencia as Formulario,
@@ -45,19 +46,23 @@ import {
 import type { FormularioUrgenciaBase } from "@/lib/datos/quirofano/urgencias";
 import {} from "@/lib/servidor/quirofano/solicitud-externa";
 import { solicitarUrgencia } from "@/lib/servidor/quirofano/urgencias";
-import { PanelPedirMaterial, rutaDelVale, ValeDeMaterial } from "@/componentes/material";
+import { PanelPedirMaterial } from "@/componentes/material";
 import { claveDeEnvio, SIN_CONEXION } from "@/componentes/material/fuentes";
+import { esViejo } from "@/lib/material/guardado";
 import { cargaDePedido, type PedidoBorrador } from "@/lib/material/pedido";
-import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { completarPedido, marcarValeImpreso } from "../../_material/acciones";
+import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { completarPedido } from "../../_material/acciones";
+import { ImprimirVale } from "../../_material/ImprimirVale";
 import { fuentesDePedir } from "../../_material/fuentes";
 import { Eleccion } from "../_externa/Eleccion";
+import { cirujanosDelDia, conCirujanoDeLaLista } from "@/lib/dominio/quirofano/cirujanos";
 import { ImprimirPaquete } from "./ImprimirPaquete";
 
 /** La urgencia ya registrada y qué pasó con su material (null: no requiere). */
 interface Hecha {
   urgencia: Urgencia;
-  material: null | "pedido" | { error: string };
+  /** Si no quedó completo, por qué; `viejo`: ya hay otro pedido y volver a pedir no lo cambia. */
+  material: null | "pedido" | { error: string; viejo?: boolean };
 }
 
 const quitarAcentos = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -80,12 +85,22 @@ function cirujanoDeFabrica(base: FormularioUrgenciaBase): string | null {
 export function FormularioUrgencia({
   base,
   esJefe,
+  llega = null,
 }: {
   base: FormularioUrgenciaBase;
+  /** La estancia con la que se abre, desde su ficha: llega ya elegida. */
+  llega?: string | null;
   /** La jefatura ve además quién trae cada pieza. */
   esJefe: boolean;
 }) {
-  const [f, setF] = useState<Formulario>(() => formularioUrgenciaVacio(cirujanoDeFabrica(base)));
+  const deLaFicha = llega ? (base.censo.find((p) => p.estanciaId === llega) ?? null) : null;
+  const [escrito, setF] = useState<Formulario>(() =>
+    formularioConPaciente(cirujanoDeFabrica(base), deLaFicha),
+  );
+  // El suplente de fuera solo se ofrece los días que suple: si cambia el día, se vuelve a elegir.
+  const dia = (escrito.entrada || horaLocal(base.ahora, base.zona)).slice(0, 10);
+  const cirujanos = useMemo(() => cirujanosDelDia(base.cirujanos, dia), [base.cirujanos, dia]);
+  const f = useMemo(() => conCirujanoDeLaLista(escrito, cirujanos), [escrito, cirujanos]);
   const [busqueda, setBusqueda] = useState("");
   const [intentado, setIntentado] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -128,7 +143,7 @@ export function FormularioUrgencia({
     const r = await completarPedido(cirugiaId, cargaDePedido(pedido), claveMaterial.current).catch(
       siFallaLaAccion(SIN_CONEXION),
     );
-    return r.ok ? "pedido" : { error: r.error };
+    return r.ok ? "pedido" : { error: r.error, viejo: esViejo(r) };
   }
 
   async function guardar() {
@@ -181,25 +196,31 @@ export function FormularioUrgencia({
           {u.guardiaTexto} · entró {horaEnZona(u.entradaEn, base.zona)} · {u.paciente.nombre}
         </Aviso>
         {material && material !== "pedido" ? (
-          <Aviso tono="atencion" titulo="Falta completar el material" anunciar="urgente">
+          <Aviso
+            tono="atencion"
+            titulo={material.viejo ? "El material ya es otro" : "Falta completar el material"}
+            anunciar="urgente"
+          >
             <p>
               La urgencia ya quedó; no la registres otra vez. Su material quedó solo como «
               {f.material.texto}». {material.error}
             </p>
-            <Boton
-              className="mt-2"
-              tamano="compacto"
-              cargando={reintentando}
-              onClick={async () => {
-                setReintentando(true);
-                const otra = await pedirElMaterial(u.cirugiaId);
-                setReintentando(false);
-                setHecha({ urgencia: u, material: otra });
-              }}
-              data-reintentar-material=""
-            >
-              Pedir otra vez
-            </Boton>
+            {material.viejo ? null : (
+              <Boton
+                className="mt-2"
+                tamano="compacto"
+                cargando={reintentando}
+                onClick={async () => {
+                  setReintentando(true);
+                  const otra = await pedirElMaterial(u.cirugiaId);
+                  setReintentando(false);
+                  setHecha({ urgencia: u, material: otra });
+                }}
+                data-reintentar-material=""
+              >
+                Pedir otra vez
+              </Boton>
+            )}
           </Aviso>
         ) : null}
         <ImprimirPaquete
@@ -219,12 +240,9 @@ export function FormularioUrgencia({
           }
         />
         {material === "pedido" ? (
-          <ValeDeMaterial
-            ruta={rutaDelVale({ cirugiaId: u.cirugiaId })}
+          <ImprimirVale
+            destino={{ cirugiaId: u.cirugiaId }}
             paciente={u.paciente.nombre}
-            alImprimir={() =>
-              void marcarValeImpreso({ cirugiaId: u.cirugiaId }).catch(fallaDeAccionCallada)
-            }
             disparador={
               <BotonImprimir
                 titulo="Imprimir solicitud"
@@ -265,6 +283,17 @@ export function FormularioUrgencia({
         <Aviso tono="info" titulo="Elige tu nombre para registrar">
           Las urgencias quedan a nombre de quien las registra.
         </Aviso>
+      ) : null}
+
+      {llega && (!deLaFicha || deLaFicha.urgenciaAbierta) ? (
+        <Aviso
+          tono="atencion"
+          titulo={
+            deLaFicha
+              ? `${deLaFicha.paciente} ya tiene una urgencia sin cerrar`
+              : "Ese paciente ya no está en el censo"
+          }
+        />
       ) : null}
 
       <Lista titulo="Paciente">
@@ -552,7 +581,7 @@ export function FormularioUrgencia({
         <Lista titulo="Cirujano, sangre y material">
           <FilaSelector
             etiqueta="Cirujano"
-            opciones={base.cirujanos}
+            opciones={cirujanos}
             valor={f.cirujanoId}
             invalido={marca(!f.cirujanoId)}
             alCambiar={(cirujanoId) => cambiar((x) => ({ ...x, cirujanoId }))}
@@ -756,7 +785,7 @@ function BotonImprimir({
 function horaLocal(instante: string, zona: string): string {
   const d = instante ? new Date(instante) : new Date();
   const p = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zona || undefined,
+    timeZone: zona,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

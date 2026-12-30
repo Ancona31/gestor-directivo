@@ -3,7 +3,6 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
-  crearEnlace,
   crearEnlacePersona,
   crearEnlacePiso,
   darPin,
@@ -813,9 +812,7 @@ test("jefe: tras «Cerrar sesión», «Atrás» siempre responde y no vuelve a l
   }
 });
 
-test("abrir «Elige tu nombre» no borra el ingreso a medias; elegir otro nombre sí", async ({
-  browser,
-}) => {
+test("abrir «Elige tu nombre» no borra el ingreso a medias", async ({ browser }) => {
   const j = await sembrarJefatura();
   // En su teléfono, su nombre ya es el suyo: lo regresa a su pantalla.
   const suyo = await navegador(browser);
@@ -835,83 +832,4 @@ test("abrir «Elige tu nombre» no borra el ingreso a medias; elegir otro nombre
   expect(await todoLoGuardado(page)).toContain(otro);
   await page.goto("/hoy");
   await expect(aMedias(page).first()).toBeVisible();
-
-  // Donde sí se elige (quirófano): el mismo nombre conserva lo suyo; otro lo borra.
-  const compartida = await navegador(browser);
-  await compartida.goto(`/e/${await crearEnlace(j.servicioId, "quirofano")}`);
-  const elegir = async (nombre: string) => {
-    const opcion = compartida.getByText(nombre, { exact: true });
-    await expect(opcion).toBeVisible();
-    await compartida.waitForLoadState("networkidle");
-    await opcion.click();
-    await expect(compartida.getByRole("heading", { level: 1 })).toHaveText(`Hola, ${nombre}`);
-  };
-  await elegir(j.residente);
-  await compartida.evaluate((texto) => sessionStorage.setItem("embudo:prueba", texto), ESCRITO);
-  await compartida.goto("/elige-nombre");
-  await elegir(j.residente);
-  expect(await todoLoGuardado(compartida)).toContain(ESCRITO);
-  await compartida.getByRole("link", { name: "No soy yo" }).click();
-  await elegir(j.medicos[0]);
-  await expect.poll(() => todoLoGuardado(compartida)).not.toContain(ESCRITO);
-});
-
-test("donde se elige el nombre: sin respuesta, lo de la anterior se borra al cargar; lo de la misma persona no, tampoco sin red", async ({
-  browser,
-}) => {
-  const j = await sembrarJefatura();
-  for (const seguir of ["recargar", "inicio", "misma"] as const) {
-    const page = await navegador(browser);
-    await page.goto(`/e/${await crearEnlace(j.servicioId, "quirofano")}`);
-    const nombre = (n: string) => page.getByText(n, { exact: true });
-    const saludo = page.getByRole("heading", { level: 1 });
-    const lista = page.getByRole("group", { name: "¿Quién eres?" });
-    const sinRespuesta = page.getByText("No llegó la respuesta", { exact: false });
-    const abrirLista = async () => {
-      await page.goto("/elige-nombre");
-      await expect(lista).toBeVisible();
-      await page.waitForLoadState("networkidle");
-    };
-    await expect(lista).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    await nombre(j.residente).click();
-    await expect(saludo).toHaveText(`Hola, ${j.residente}`);
-    await page.evaluate((texto) => sessionStorage.setItem("embudo:prueba", texto), ESCRITO);
-
-    // Sin red, elegir otro nombre no llega: sigue siendo de quien lo escribió.
-    await abrirLista();
-    await page.context().setOffline(true);
-    await nombre(j.medicos[0]).click();
-    await expect(sinRespuesta).toBeVisible();
-    expect(await todoLoGuardado(page)).toContain(ESCRITO);
-    await page.context().setOffline(false);
-    await page.goto("/inicio");
-    await expect(saludo).toHaveText(`Hola, ${j.residente}`);
-    expect(await todoLoGuardado(page)).toContain(ESCRITO);
-
-    // El servidor lo recibe y la respuesta no llega.
-    await abrirLista();
-    await page.route(
-      "**/elige-nombre*",
-      async (ruta) => {
-        // `fetch` deja puestas las cookies de esa respuesta: si no llega, tampoco llegan.
-        const antes = await page.context().cookies();
-        await ruta.fetch({ maxRedirects: 0 });
-        await page.context().addCookies(antes);
-        await ruta.abort();
-      },
-      { times: 1 },
-    );
-    const elegido = seguir === "misma" ? j.residente : j.medicos[0];
-    await nombre(elegido).click();
-    await expect(sinRespuesta).toBeVisible();
-    if (seguir === "recargar") {
-      await page.reload();
-      await expect(lista).toBeVisible();
-    } else await page.goto("/inicio");
-    if (seguir !== "recargar") await expect(saludo).toHaveText(`Hola, ${elegido}`);
-    if (seguir === "misma") expect(await todoLoGuardado(page)).toContain(ESCRITO);
-    else await expect.poll(() => todoLoGuardado(page)).not.toContain(ESCRITO);
-    await page.context().close();
-  }
 });

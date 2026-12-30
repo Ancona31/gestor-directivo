@@ -18,6 +18,7 @@
 -- Sin depender de la hora: lo «de hoy» se programa hoy (de la unidad) y las horas reales del cierre
 -- son relativas a now(); lo que necesita otra hora se mueve a mano (como superusuario).
 begin;
+\ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -94,7 +95,7 @@ end $$;
 create or replace function pg_temp.solicitar(unidad text, nss text, nombre text) returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura de radio derecho',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),
@@ -201,7 +202,7 @@ begin
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;
   end loop;
   foreach f in array array['app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)',
-                           'app.fn_suspender(uuid, text, text, text, text, text, uuid)',
+                           'app.fn_suspender(uuid, text, text, text, text, text, uuid, text[])',
                            'app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)',
                            'app.cirugia_de_qr(text)', 'app.cierre_de_cirugia(uuid)', 'app.cola_suspendidas()',
                            'app.sin_cierre_registrado()'] loop

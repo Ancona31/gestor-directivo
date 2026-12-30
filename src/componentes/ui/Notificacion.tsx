@@ -5,6 +5,7 @@ import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 import { elastico, proyectar, RESORTES, prefiereMenosMovimiento } from "./resorte";
 import { ResorteCompositor } from "./resorte-compositor";
+import { sinSegundoToque } from "./segundo-toque";
 
 export interface PropsNotificacion {
   visible: boolean;
@@ -29,9 +30,10 @@ export interface PropsNotificacion {
   accion?: { etiqueta: string; alElegir: () => void };
   /**
    * Segundo botón, redondo y con ícono, antes de `accion` (p. ej. "Tomar foto" junto a
-   * "Deshacer"). Se elige en el mismo toque del gesto (puede abrir la cámara). También cierra.
+   * "Deshacer"). Se elige en el mismo toque del gesto (puede abrir la cámara). También cierra. Pueden
+   * ser varios; si no caben en un renglón, bajan.
    */
-  accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
+  accionIcono?: AccionConIcono | readonly AccionConIcono[];
   /**
    * Varias salidas con su texto («No se imprimió», «Dejar pendiente»), en su propio renglón y del mismo
    * peso. En lugar de `accion` y `accionIcono`. También cierran.
@@ -42,6 +44,13 @@ export interface PropsNotificacion {
    * impresión encima, en Safari y Firefox el aviso se iba sin que nadie lo viera.
    */
   desdeQueVuelve?: boolean;
+}
+
+interface AccionConIcono {
+  etiqueta: string;
+  icono: NombreIcono;
+  texto?: string;
+  alElegir: () => void;
 }
 
 /** Lo que dice que la persona ya está otra vez en la página. */
@@ -161,6 +170,7 @@ export function Notificacion({
   useEffect(() => () => resorte.current?.detener(), []);
 
   if (!montada) return null;
+  const iconos = [accionIcono ?? []].flat();
   return (
     <div
       ref={ref}
@@ -236,7 +246,12 @@ export function Notificacion({
         </span>
         {mensaje || deQuien ? (
           <span className="text-subencabezado wrap-anywhere text-texto-secundario" data-mensaje="">
-            {mensaje ? <span className={clases(deQuien && "line-clamp-2")}>{mensaje}</span> : null}
+            {/* Una advertencia se lee entera: solo el mensaje corriente se corta para dejar ver de quién es. */}
+            {mensaje ? (
+              <span className={clases(deQuien && tono !== "naranja" && "line-clamp-2")}>
+                {mensaje}
+              </span>
+            ) : null}
             {mensaje && deQuien ? <span className="sr-only"> · </span> : null}
             {deQuien ? (
               <span className="block font-medium text-texto" data-de-quien="">
@@ -266,34 +281,37 @@ export function Notificacion({
             </button>
           ))}
         </span>
-      ) : accion || accionIcono ? (
+      ) : accion || iconos.length ? (
         <span className="ml-auto flex max-w-full flex-wrap justify-end gap-2 self-center">
-          {accionIcono ? (
+          {iconos.map((x) => (
             <button
+              key={x.etiqueta}
               type="button"
-              aria-label={accionIcono.etiqueta}
-              title={accionIcono.etiqueta}
+              aria-label={x.etiqueta}
+              title={x.etiqueta}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
-                accionIcono.alElegir();
+                sinSegundoToque(e);
+                x.alElegir();
                 alCerrar();
               }}
               className={clases(
                 "boton-resorte relative inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-acento-suave text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']",
-                accionIcono.texto ? "px-3" : "w-9",
+                x.texto ? "px-3" : "w-9",
               )}
             >
-              <Icono nombre={accionIcono.icono} tamano={17} grosor={2.2} />
-              {accionIcono.texto ? <span aria-hidden="true">{accionIcono.texto}</span> : null}
+              <Icono nombre={x.icono} tamano={17} grosor={2.2} />
+              {x.texto ? <span aria-hidden="true">{x.texto}</span> : null}
             </button>
-          ) : null}
+          ))}
           {accion ? (
             <button
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
+                sinSegundoToque(e);
                 accion.alElegir();
                 alCerrar();
               }}

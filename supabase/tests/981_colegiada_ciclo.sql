@@ -149,8 +149,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
   (pg_temp.u('dc'), pg_temp.u('b1'), pg_temp.u('a1'), 'colegiada', pg_temp.u('ca'), true, false, 'pin', true),
   (pg_temp.u('de'), pg_temp.u('b1'), pg_temp.u('a1'), 'colegiada', pg_temp.u('ce'), true, false, 'pin', true),
   (pg_temp.u('db'), pg_temp.u('b1'), pg_temp.u('a1'), 'proveedor', pg_temp.u('cb'), true, false, 'pin', true);
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-970', 'UTF8')));
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  values (pg_temp.u('e9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', sha256(convert_to('kiosko-970', 'UTF8')), now());
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   values (pg_temp.u('d9'), pg_temp.u('b1'), pg_temp.u('a1'), 'kiosko', pg_temp.u('e9'), 'enlace');
 insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values (pg_temp.u('a2'), pg_temp.u('b2'));
@@ -178,9 +178,9 @@ begin
                             and pg_get_expr(polqual, polrelid) like '%ve_colegiada()%')
               from pg_policy where polrelid = ('public.' || t)::regclass), t;
   end loop;
-  foreach f in array array['app.fn_guardar_junta(uuid, jsonb, integer)', 'app.fn_quitar_junta(uuid, integer)',
-                           'app.fn_pausar_colegiada(boolean)', 'app.fn_abrir_ciclo(uuid)',
-                           'app.fn_mover_junta(uuid, timestamptz, integer)', 'app.fn_iniciar_junta(uuid, integer)',
+  foreach f in array array['app.fn_guardar_junta(uuid, jsonb, integer, jsonb, uuid)', 'app.fn_quitar_junta(uuid, integer, jsonb, uuid)',
+                           'app.fn_pausar_colegiada(boolean)', 'app.fn_abrir_ciclo(uuid, date)',
+                           'app.fn_mover_junta(uuid, timestamptz, integer, jsonb, uuid)', 'app.fn_iniciar_junta(uuid, integer)',
                            'app.fn_cerrar_colegiada(uuid, integer)', 'app.estado_colegiada()'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;

@@ -64,6 +64,7 @@ describe("la píldora del teléfono", () => {
       "/quirofano/solicitudes",
       "/quirofano/mas",
       "/administrativo",
+      "/administrativo/atencion",
     ])
       expect(pildoraDeRuta(r), r).toBe("todos");
   });
@@ -84,6 +85,10 @@ describe("la píldora del teléfono", () => {
       "/quirofano/cierre/x",
       "/quirofano/configuracion/vigencias",
       "/quirofano/colegiada/oficial",
+      "/quirofano/anteriores",
+      "/quirofano/anteriores/2027/01/12",
+      "/quirofano/colegiada/anteriores",
+      "/quirofano/colegiada/anteriores/x",
       "/censo/ingresar",
     ])
       expect(pildoraDeRuta(r), r).toBeNull();

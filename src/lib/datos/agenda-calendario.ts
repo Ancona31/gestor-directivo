@@ -5,7 +5,7 @@
  */
 import type { Calendario, CirugiaCalendario } from "@/lib/dominio/agenda-calendario";
 import type { CirugiaBd } from "@/lib/dominio/quirofano/tablero/adaptador";
-import { leerAgenda } from "./agenda";
+import { leerAgenda, leerDeFuera } from "./agenda";
 import type { ClienteSupabase } from "./cookies";
 import { leerTableroServicio } from "./quirofano/programacion";
 
@@ -17,6 +17,7 @@ function cirugiaDelCalendario(c: CirugiaBd): CirugiaCalendario {
     inicio: c.inicio_min,
     duracion: c.duracion_min,
     sala: c.sala,
+    salaPropia: c.sala_propia,
     estado: c.estado,
     cirujanoId: c.cirujano_id,
     cirujano: c.cirujano,
@@ -37,13 +38,15 @@ export async function leerCalendario(
   desde: string,
   hasta: string,
 ): Promise<Calendario | null> {
-  const [agenda, tablero] = await Promise.all([
+  const [agenda, tablero, deFuera] = await Promise.all([
     leerAgenda(cliente, desde, hasta),
     leerTableroServicio(cliente, desde, hasta).catch(() => null),
+    leerDeFuera(cliente),
   ]);
   if (!agenda) return null;
   return {
     agenda,
+    deFuera: deFuera ?? [],
     quirofano: tablero && {
       // El tablero trae un día de más a cada lado.
       cirugias: tablero.cirugias

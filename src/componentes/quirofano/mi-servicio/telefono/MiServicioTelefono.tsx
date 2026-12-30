@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
-  useTransition,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -21,12 +21,15 @@ import {
   Modal,
   Notificacion,
   type ElementoMenu,
+  useZona,
 } from "@/componentes/ui";
+import { duracionDeAviso } from "@/lib/dominio/quirofano/duracion-aviso";
+import { RUTA_ANTERIORES } from "@/lib/dominio/quirofano/copias";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { EnlaceTransicion, useNavegar } from "@/componentes/ui/navegacion-transicion";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { colorDe } from "@/lib/dominio/quirofano/colores";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import type { FaltaCodigo } from "@/lib/dominio/quirofano/codigo-al-programar";
 import {
   DIAS_SEMANA,
@@ -42,6 +45,8 @@ import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import type { ItemCola, PacienteMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   apilar,
+  pasosQueSePueden,
+  completarPaso,
   cambiarIdEnPila,
   idCreado,
   inverso,
@@ -50,17 +55,12 @@ import {
 } from "@/lib/dominio/quirofano/mi-servicio/deshacer";
 import { destinosValidos, type Destino } from "@/lib/dominio/quirofano/mi-servicio/destinos";
 import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
-import {
-  pistaDePaso,
-  type OpComprobable,
-  type PistaMs,
-} from "@/lib/dominio/quirofano/mi-servicio/comprobar";
+import { pistaDePaso, type PistaMs } from "@/lib/dominio/quirofano/mi-servicio/comprobar";
 import {
   adelantoDeMover,
   adelantoDeProgramar,
   type Adelanto,
 } from "@/lib/dominio/quirofano/mi-servicio/adelanto";
-import { completarPaso } from "@/lib/dominio/quirofano/mi-servicio/prestamos";
 import { ordenTrasSoltar } from "@/lib/dominio/quirofano/mi-servicio/reordenar";
 import type {
   CirugiaMs,
@@ -169,6 +169,13 @@ import { useDatosMs, useMesMs } from "./useDatosMs";
 import { reacomodar } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { PendientesMs } from "../PendientesMs";
 import { useAdelantos } from "../useAdelantos";
+import { useSinPisar, type ConVisto, type LoVisto } from "../useSinPisar";
+import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
+import { esLaQueLlega } from "@/lib/dominio/quirofano/mi-servicio/directo";
+import type { OpSinPisar } from "@/lib/dominio/quirofano/mi-servicio/sin-pisar";
+import { useAlSoltarLlegada } from "../useAlSoltarLlegada";
+import { useEnCurso } from "../useEnCurso";
+import { porQueNoQuedo, trasElDobleToque } from "../util";
 import {
   SelectorDias,
   VistaDiaTel,
@@ -200,6 +207,8 @@ export function useModoMs(): ModoPantalla {
 type Aviso = {
   titulo: string;
   mensaje?: string;
+  /** De qué paciente es: puede haber ya otra tomada. */
+  deQuien?: string;
   tono: "verde" | "naranja" | "rojo" | "acento";
   deshacer?: boolean;
   /** Se queda hasta que se toca o llega otro. */
@@ -215,7 +224,17 @@ type Pregunta = {
   destructiva?: boolean;
   hacer: () => void;
 };
-type PideCodigo = { ref: RefMs; complemento: string; falta: FaltaCodigo; seguir: () => void };
+type PideCodigo = {
+  ref: RefMs;
+  paciente: PacienteMesa;
+  complemento: string;
+  falta: FaltaCodigo;
+  seguir: () => void;
+};
+/** Al contestarla puede haber ya otra tomada: dice de quién es. */
+const preguntaDe = (quien: string | undefined, texto: string) =>
+  quien ? `${quien}. ${texto}` : texto;
+const nombreDe = (p: PacienteMesa) => p.nombre ?? p.iniciales;
 type Moviendo = { c: CirugiaMs; completo: boolean };
 type Levantada = {
   paciente: PacienteMesa;
@@ -228,7 +247,8 @@ type SoloRevisar = { soloRevisar?: boolean };
 type OpcionesProgramar = SoloRevisar & {
   festivoOk?: boolean;
   sinProtocolo?: boolean;
-  clave?: string;
+  /** Lo que ya se enseñó en la tarjeta: sigue valiendo tras confirmar. */
+  visto?: LoVisto;
 };
 
 export interface PropsMiServicioTelefono {
@@ -238,6 +258,10 @@ export interface PropsMiServicioTelefono {
   /** «N sin cierre», «N sin código» (lo arma la página). */
   /** `?programar=<estancia|cirugía>`: llega tomada (una vez). */
   programar?: string | null;
+  /** Sube con cada «Programar» que llega con la pantalla ya armada: se suelta la anterior y se toma la nueva. */
+  llegada?: number;
+  /** La que llegó ya no está tomada. */
+  alSoltarLlegada?: () => void;
   /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
   oficial?: LecturaOficial | null;
   /** Manda pacientes de consulta externa: «Mis solicitudes» y «Solicitar cirugía» en el menú. */
@@ -272,6 +296,8 @@ export function MiServicioTelefono({
   carga,
   urgencias = null,
   programar = null,
+  llegada = 0,
+  alSoltarLlegada,
   solicitaExterna = false,
   rutaAjustes = null,
   oficial = null,
@@ -286,6 +312,12 @@ export function MiServicioTelefono({
     (a: Omit<Aviso, "n">) => setAviso((v) => ({ ...a, n: (v?.n ?? 0) + 1 })),
     [],
   );
+  const numeroAviso = aviso?.n;
+  /** Solo ese: «Revisar» ya puso otro en su lugar. Estable: si cambiara en cada repintado, su tiempo volvería a empezar. */
+  const cerrarAviso = useCallback(
+    () => setAviso((a) => (a?.n === numeroAviso ? null : a)),
+    [numeroAviso],
+  );
 
   const fallo = useCallback(
     (
@@ -293,15 +325,23 @@ export function MiServicioTelefono({
       revisar?: () => void,
       /** La que ya se veía en su lugar regresó: el motivo se queda hasta que se lea. */
       regreso = false,
+      deQuien?: string,
     ) =>
       seQueda(r)
         ? avisar({
             titulo: r.mensaje,
+            deQuien,
             tono: "naranja",
             fijo: true,
             revisar: r.pista === SIN_SABER ? revisar : undefined,
           })
-        : avisar({ titulo: "No se pudo", mensaje: r.mensaje, tono: "rojo", fijo: regreso }),
+        : avisar({
+            titulo: "No se pudo",
+            mensaje: r.mensaje,
+            deQuien,
+            tono: "rojo",
+            fijo: regreso,
+          }),
     [avisar],
   );
   /** Lo que se ve: lo leído con lo que se está guardando ya en su lugar. */
@@ -311,8 +351,6 @@ export function MiServicioTelefono({
     acomodar,
     tarjetaDeCola,
     correr: enFila,
-    claveDe,
-    soltarClave,
     guardando: hayGuardando,
   } = useAdelantos({
     lectura: datos.lectura,
@@ -320,6 +358,8 @@ export function MiServicioTelefono({
     releer: datos.recargar,
     alFallarCola: fallo,
   });
+  const zona = useZona();
+  const { sinPisar, tarjeta: tarjetaDeLugar } = useSinPisar(zona);
   /** Nada se imprime ni se deshace sobre lo que aún no es firme. */
   const guardando = hayGuardando || datos.deMemoria;
   const hoy = lectura?.hoy ?? carga.hoy;
@@ -331,24 +371,26 @@ export function MiServicioTelefono({
     lectura && lectura.dias.includes(carga.dia) ? carga.dia : carga.dia || hoy,
   );
   // `?programar=` de una detenida: la cola se abre en su pestaña para que se vea por qué.
-  const [detenidoInicial] = useState<PestanaCola | null>(() => {
+  const detenidaAlLlegar = (): PestanaCola | null => {
     if (!programar) return null;
     for (const p of ["piso", "externa", "suspendidas"] as const) {
-      const i = carga.cola[p].find((x) => x.ref.id.toLowerCase() === programar.toLowerCase());
+      const i = carga.cola[p].find((x) => esLaQueLlega(x, programar));
       if (i?.detenido) return p;
     }
     return null;
-  });
+  };
+  const [detenidoInicial] = useState(detenidaAlLlegar);
   const [pestana, setPestana] = useState<PestanaCola>(detenidoInicial ?? "piso");
   const [filtro, setFiltro] = useState<FiltroCola>(FILTRO_INICIAL);
   const [colaAbierta, setColaAbierta] = useState(!!detenidoInicial);
-  const [tomada, setTomada] = useState<TomadaMs | null>(() => {
+  const tomadaAlLlegar = (): TomadaMs | null => {
     if (!programar) return null;
-    const i = [...carga.cola.piso, ...carga.cola.externa, ...carga.cola.suspendidas].find(
-      (x) => x.ref.id.toLowerCase() === programar.toLowerCase(),
+    const i = [...carga.cola.piso, ...carga.cola.externa, ...carga.cola.suspendidas].find((x) =>
+      esLaQueLlega(x, programar),
     );
     return i && !i.detenido ? { item: i, duracionMin: duracionDeItem(i), completo: false } : null;
-  });
+  };
+  const [tomada, setTomada] = useState(tomadaAlLlegar);
   const [moviendo, setMoviendo] = useState<Moviendo | null>(null);
   const [elegir, setElegir] = useState<LugarElegir | null>(null);
   const [fichaId, setFichaId] = useState<string | null>(null);
@@ -358,20 +400,51 @@ export function MiServicioTelefono({
   const [pregunta, setPregunta] = useState<Pregunta | null>(null);
   const [pideCodigo, setPideCodigo] = useState<PideCodigo | null>(null);
   const [errorFicha, setErrorFicha] = useState<string | null>(null);
-  const [pila, setPila] = useState<PasoDeshacer[]>([]);
-  const [ocupado, iniciar] = useTransition();
+  const [pasos, setPila] = useState<PasoDeshacer[]>([]);
+  const conAviso = !!aviso?.deshacer;
+  const pila = useMemo(() => pasosQueSePueden(pasos, hoy, conAviso), [pasos, hoy, conAviso]);
+  const [ocupado, iniciar] = useEnCurso();
   const conCodigo = useRef(new Set<string>());
   const cuerpo = useRef<HTMLDivElement>(null);
 
-  const { poner } = useDireccionPropia();
-  // `?programar=` ya tomado: fuera de la dirección (recargar no lo repite).
-  useEffect(() => {
-    if (!programar) return;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("programar")) return;
-    url.searchParams.delete("programar");
-    poner(url);
-  }, [programar, poner]);
+  // Mantiene la dirección propia: `?programar=` se quita al llegar (MiServicioConectado).
+  useDireccionPropia();
+  const [llegadaVista, setLlegadaVista] = useState(llegada);
+  if (llegada !== llegadaVista) {
+    setLlegadaVista(llegada);
+    const detenida = detenidaAlLlegar();
+    setTomada(tomadaAlLlegar());
+    setMoviendo(null);
+    setColaAbierta(!!detenida);
+    setPestana(detenida ?? "piso");
+    setElegir(null);
+    setFichaId(null);
+    setPrestado(null);
+    setHojasFecha(null);
+    setPregunta(null);
+    setPideCodigo(null);
+    setErrorFicha(null);
+    // Como al abrirla: en el Mes no hay dónde ponerla.
+    setVistaCruda(vistaDeLaDireccion(modo, carga));
+    setDia(carga.dia || hoy);
+  }
+  /** La llegada de ahora, para lo que se quedó a medias con la anterior: ya no pregunta nada. */
+  const llegadaDeAhora = useRef(llegada);
+  /** La hoja del código que sigue abierta: si se cerró mientras se guardaba, esa cirugía ya no se programa. */
+  const pideAhora = useRef(pideCodigo);
+  useLayoutEffect(() => {
+    llegadaDeAhora.current = llegada;
+    pideAhora.current = pideCodigo;
+  }, [llegada, pideCodigo]);
+  useAlSoltarLlegada(
+    programar,
+    tomada && tomada.tipo !== "mover"
+      ? programar && esLaQueLlega(tomada.item, programar)
+        ? programar
+        : tomada.item.ref.id
+      : null,
+    alSoltarLlegada,
+  );
 
   // La semana del día que se ve. El Mes del plegable no la pide; el del teléfono sí (lista del día).
   const lunesVer = lunesDe(dia);
@@ -389,28 +462,55 @@ export function MiServicioTelefono({
   const dudas = useRef(new Set<string>());
   /**
    * Guarda sin afirmar lo que no se sabe (si se pierde la respuesta, primero mira si quedó), en su turno,
-   * y vuelve a leer. Con `adelanto`, la cirugía ya se ve en su lugar. Llamarla FUERA de una transición: lo
-   * que se pinta adentro espera a que termine.
+   * y vuelve a leer. Con `adelanto`, la cirugía ya se ve en su lugar.
    */
   const leida = datos.lectura;
+  const deQuien = useCallback(
+    (op: OpSinPisar): string | undefined => {
+      const p =
+        op.op === "programar"
+          ? [...cola.piso, ...cola.externa, ...cola.suspendidas].find((x) => x.ref.id === op.ref.id)
+              ?.paciente
+          : "programacionId" in op && lectura
+            ? cirugiaPorId(lectura, op.programacionId)?.paciente
+            : undefined;
+      return p && nombreDe(p);
+    },
+    [cola, lectura],
+  );
   const guardar = useCallback(
     <T extends object>(
-      op: OpComprobable,
-      lanzar: (version: (c: CirugiaMs) => number) => Promise<ResultadoMs<T>>,
-      o: SoloRevisar & { pista?: PistaMs; adelanto?: Adelanto | null } = {},
+      op: OpSinPisar,
+      lanzar: (version: (c: CirugiaMs) => number, v: ConVisto) => Promise<ResultadoMs<T>>,
+      o: SoloRevisar & {
+        pista?: PistaMs;
+        adelanto?: Adelanto | null;
+        /** De quién es: si otra persona ya la programó, no está en lo leído. */
+        nombre?: string;
+        deshaciendo?: boolean;
+        visto?: LoVisto;
+      } = {},
     ) =>
       enFila(o.soloRevisar ? null : (o.adelanto ?? null), (version) =>
-        conComprobacion({
-          op,
-          lanzar: () => lanzar(version),
-          antes: leida,
-          pista: o.pista,
-          dudas: dudas.current,
-          soloRevisar: o.soloRevisar,
-          alRevisar: () => avisar({ titulo: REVISANDO, tono: "naranja", fijo: true }),
-        }),
+        sinPisar(op, { lectura, ...o }, (v) =>
+          conComprobacion({
+            op,
+            lanzar: () => lanzar(version, v),
+            antes: leida,
+            pista: o.pista,
+            dudas: dudas.current,
+            soloRevisar: o.soloRevisar,
+            alRevisar: () =>
+              avisar({
+                titulo: REVISANDO,
+                deQuien: o.nombre ?? deQuien(op),
+                tono: "naranja",
+                fijo: true,
+              }),
+          }),
+        ),
       ),
-    [leida, enFila, avisar],
+    [leida, lectura, enFila, sinPisar, avisar, deQuien],
   );
   /** Cómo se pinta esa operación mientras se guarda; null si no mueve nada a la vista. */
   const adelantoDe = useCallback(
@@ -433,9 +533,14 @@ export function MiServicioTelefono({
 
   /** Corre una operación (también las de «Deshacer» y las de préstamos) y vuelve a leer. */
   const correr = useCallback(
-    async (op: OpMs, o: SoloRevisar & { pista?: PistaMs } = {}): Promise<ResultadoMs<object>> => {
-      const clave = op.op === "programar" ? claveDe(op) : crypto.randomUUID();
-      const lanzar = (version: (c: CirugiaMs) => number): Promise<ResultadoMs<object>> => {
+    async (
+      op: OpMs,
+      o: SoloRevisar & { pista?: PistaMs; deshaciendo?: boolean } = {},
+    ): Promise<ResultadoMs<object>> => {
+      const lanzar = (
+        version: (c: CirugiaMs) => number,
+        v: ConVisto,
+      ): Promise<ResultadoMs<object>> => {
         // «Deshacer» va sin versión: la base mira si todavía se puede.
         const conVersion = (id: string, vista?: number) => {
           const c = vista === undefined || !lectura ? null : cirugiaPorId(lectura, id);
@@ -446,6 +551,8 @@ export function MiServicioTelefono({
             return desprogramarMsAccion({
               programacionId: op.programacionId,
               version: conVersion(op.programacionId, op.version),
+              deshacer: op.deshacer,
+              ...v,
             }).catch(sinRespuesta);
           case "programar": {
             const d = {
@@ -453,11 +560,16 @@ export function MiServicioTelefono({
               duracionMin: op.duracionMin,
               sinProtocolo: op.sinProtocolo,
               festivoOk: op.festivoOk,
-              clave,
+              ...v,
             };
-            return cola.suspendidas.some((x) => x.ref.id === op.ref.id)
+            return op.suspendida || cola.suspendidas.some((x) => x.ref.id === op.ref.id)
               ? reprogramarMsAccion({ cirugiaId: op.ref.id, ...d }).catch(sinRespuesta)
-              : programarMsAccion({ ref: op.ref, codigos: op.codigos, ...d }).catch(sinRespuesta);
+              : programarMsAccion({
+                  ref: op.ref,
+                  codigos: op.codigos,
+                  deshacer: op.deshacer,
+                  ...d,
+                }).catch(sinRespuesta);
           }
           case "mover":
             return moverMsAccion({
@@ -465,6 +577,8 @@ export function MiServicioTelefono({
               version: conVersion(op.programacionId, op.version),
               lugar: op.lugar,
               festivoOk: op.festivoOk,
+              deshacer: op.deshacer,
+              ...v,
             }).catch(sinRespuesta);
           case "ordenarTurno":
             return ordenarTurnoMsAccion({
@@ -474,15 +588,18 @@ export function MiServicioTelefono({
               orden: op.orden,
               arrastrada: op.arrastrada,
               versiones: op.versiones,
+              espacios: op.espacios,
+              ...v,
             }).catch(sinRespuesta);
           case "duracion":
             return cambiarDuracionMsAccion({
               programacionId: op.programacionId,
               version: conVersion(op.programacionId, op.version),
               duracionMin: op.duracionMin,
+              ...v,
             }).catch(sinRespuesta);
           case "recuperar":
-            return recuperarMsAccion({ prestamoId: op.prestamoId }).catch(sinRespuesta);
+            return recuperarMsAccion({ prestamoId: op.prestamoId, ...v }).catch(sinRespuesta);
           case "prestar":
             return prestarMsAccion({
               salaId: op.salaId,
@@ -490,20 +607,20 @@ export function MiServicioTelefono({
               turno: op.turno,
               espacio: op.espacio,
               completo: op.completo,
-              clave,
+              ...v,
             }).catch(sinRespuesta);
         }
       };
-      const r = await guardar(op, lanzar, { ...o, adelanto: adelantoDe(op) });
-      if (!seQueda(r)) soltarClave(clave);
-      return r;
+      return guardar(op, lanzar, { ...o, adelanto: adelantoDe(op) });
     },
-    [lectura, cola, guardar, adelantoDe, claveDe, soltarClave],
+    [lectura, cola, guardar, adelantoDe],
   );
 
   const deshacer = useCallback(
     async (paso: PasoDeshacer, sinProtocolo = false, soloRevisar = false) => {
       const inv = inverso(paso);
+      const suya = llegadaDeAhora.current;
+      const quien = deQuien(inv);
       // El festivo ya se había confirmado; lo clínico (sin protocolo, laboratorios) se vuelve a preguntar.
       const r = await correr(
         inv.op === "programar"
@@ -511,49 +628,75 @@ export function MiServicioTelefono({
           : inv.op === "mover"
             ? { ...inv, festivoOk: true }
             : inv,
-        { pista: pistaDePaso(paso), soloRevisar },
+        { pista: pistaDePaso(paso), soloRevisar, deshaciendo: true },
       );
       if (r.ok) {
         const x = idCreado(paso, r);
         if (x) setPila((p) => cambiarIdEnPila(p, x.viejo, x.nuevo));
-        avisar({ titulo: "Deshecho", tono: "acento" });
-      } else if ((r.codigo === "sin_protocolo" || r.codigo === "labs_alterados") && !sinProtocolo)
+        avisar({ titulo: "Deshecho", deQuien: quien, tono: "acento" });
+      } else if (r.choque) {
+        // La tarjeta ya dijo qué hay y quién la cambió.
+      } else if (
+        (r.codigo === "sin_protocolo" || r.codigo === "labs_alterados") &&
+        !sinProtocolo &&
+        suya === llegadaDeAhora.current
+      )
         setPregunta({
           titulo:
             r.codigo === "labs_alterados" ? "Laboratorios alterados" : "Sin protocolo completo",
-          mensaje: `${r.mensaje} ¿La programas de todos modos?`,
+          mensaje: preguntaDe(quien, `${r.mensaje} ¿La programas de todos modos?`),
           etiqueta: "Programar",
           hacer: () => void deshacerRef.current(paso, true),
         });
       else if (seQueda(r)) {
-        fallo(r, () => void deshacerRef.current(paso, sinProtocolo, true));
+        fallo(r, () => void deshacerRef.current(paso, sinProtocolo, true), false, quien);
         if (r.pista === NO_QUEDO) setPila((p) => apilar(p, paso));
       } else
         avisar({
           titulo: "Ya no se puede deshacer",
           mensaje: r.codigo === "ocupado" ? "Ese lugar se ocupó." : r.mensaje,
+          deQuien: quien,
           tono: "rojo",
         });
     },
-    [correr, avisar, fallo],
+    [correr, avisar, fallo, deQuien],
   );
   const deshacerRef = useRef(deshacer);
   useEffect(() => {
     deshacerRef.current = deshacer;
   }, [deshacer]);
+  /** Un toque deshace uno: el segundo de un doble toque no sigue con el de antes. */
+  const deshaciendo = useRef(false);
+  const [seDeshace, setSeDeshace] = useState(false);
   const deshacerUltimo = useCallback(async () => {
     const paso = pila[pila.length - 1];
-    if (!paso) return;
-    setPila((p) => p.slice(0, -1));
-    await deshacer(paso);
+    if (!paso || deshaciendo.current) return;
+    deshaciendo.current = true;
+    setSeDeshace(true);
+    const inicio = Date.now();
+    setPila((p) => p.filter((x) => x !== paso));
+    try {
+      await deshacer(paso);
+    } finally {
+      await trasElDobleToque(inicio);
+      deshaciendo.current = false;
+      setSeDeshace(false);
+    }
   }, [pila, deshacer]);
 
   const hecho = useCallback(
-    (paso: PasoDeshacer | null, titulo: string, mensaje?: string, avisos: string[] = []) => {
+    (
+      paso: PasoDeshacer | null,
+      titulo: string,
+      mensaje?: string,
+      avisos: string[] = [],
+      quien?: string,
+    ) => {
       if (paso) setPila((p) => apilar(p, paso));
       avisar({
         titulo,
         mensaje: [mensaje, ...avisos].filter(Boolean).join(" · ") || undefined,
+        deQuien: quien,
         tono: avisos.length ? "naranja" : "verde",
         deshacer: !!paso,
       });
@@ -573,20 +716,19 @@ export function MiServicioTelefono({
     if (item.sinCodigo && !conCodigo.current.has(item.ref.id) && !o.soloRevisar) {
       setPideCodigo({
         ref: item.ref,
+        paciente: item.paciente,
         complemento: item.complemento,
         falta: { operacion: true, diagnostico: false },
-        seguir: () => {
-          conCodigo.current.add(item.ref.id);
-          programarItem(item, lugar, duracionMin, o);
-        },
+        seguir: () => programarItem(item, lugar, duracionMin, o),
       });
       return;
     }
     const op = { op: "programar", ref: item.ref, lugar, duracionMin } as const;
-    const clave = o.clave ?? claveDe(op);
+    const visto = o.visto ?? {};
+    const quien = nombreDe(item.paciente);
     const guardado = guardar(
       op,
-      () =>
+      (_version, v) =>
         item.cola === "suspendidas"
           ? reprogramarMsAccion({
               cirugiaId: item.ref.id,
@@ -594,7 +736,7 @@ export function MiServicioTelefono({
               duracionMin,
               festivoOk: o.festivoOk,
               sinProtocolo: o.sinProtocolo,
-              clave,
+              ...v,
             }).catch(sinRespuesta)
           : programarMsAccion({
               ref: item.ref,
@@ -602,10 +744,12 @@ export function MiServicioTelefono({
               duracionMin,
               festivoOk: o.festivoOk,
               sinProtocolo: o.sinProtocolo,
-              clave,
+              ...v,
             }).catch(sinRespuesta),
       {
         soloRevisar: o.soloRevisar,
+        visto,
+        nombre: quien,
         adelanto: adelantoDeProgramar(
           crypto.randomUUID(),
           item,
@@ -619,59 +763,75 @@ export function MiServicioTelefono({
       setTomada(null);
       setElegir(null);
     }
+    const suya = llegadaDeAhora.current;
     iniciar(async () => {
       const r = await guardado;
-      if (!seQueda(r)) soltarClave(clave);
       if (!r.ok) {
+        if (r.choque) return;
+        // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
+        if (suya !== llegadaDeAhora.current && !seQueda(r))
+          return fallo({ ...r, mensaje: porQueNoQuedo(r) }, undefined, true, quien);
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
-            mensaje: "Se puede, pero confírmalo.",
+            mensaje: preguntaDe(quien, "Se puede, pero confírmalo."),
             etiqueta: "Programar",
-            hacer: () => programarItem(item, lugar, duracionMin, { ...o, festivoOk: true, clave }),
+            hacer: () => programarItem(item, lugar, duracionMin, { ...o, festivoOk: true, visto }),
           });
         if (r.codigo === "sin_protocolo" || r.codigo === "labs_alterados")
           return setPregunta({
             titulo:
               r.codigo === "labs_alterados" ? "Laboratorios alterados" : "Sin protocolo completo",
-            mensaje: `${r.mensaje} ¿La programas de todos modos?`,
+            mensaje: preguntaDe(quien, `${r.mensaje} ¿La programas de todos modos?`),
             etiqueta: "Programar",
             hacer: () =>
-              programarItem(item, lugar, duracionMin, { ...o, sinProtocolo: true, clave }),
+              programarItem(item, lugar, duracionMin, { ...o, sinProtocolo: true, visto }),
           });
         if (r.codigo === "procedimiento" || r.codigo === "diagnostico")
           return setPideCodigo({
             ref: item.ref,
+            paciente: item.paciente,
             complemento: item.complemento,
             falta: {
               operacion: r.codigo === "procedimiento",
               diagnostico: r.codigo === "diagnostico",
             },
-            seguir: () => programarItem(item, lugar, duracionMin, { ...o, clave: undefined }),
+            seguir: () => programarItem(item, lugar, duracionMin, { ...o, visto }),
           });
         return fallo(
           r,
-          () => programarItem(item, lugar, duracionMin, { ...o, clave, soloRevisar: true }),
+          () => programarItem(item, lugar, duracionMin, { ...o, visto, soloRevisar: true }),
           true,
+          quien,
         );
       }
       hecho(
-        {
-          tipo: "programar",
-          programacionId: r.programacionId,
-          ref: item.ref,
-          lugar,
-          duracionMin,
-        },
+        completarPaso(
+          {
+            tipo: "programar",
+            programacionId: r.programacionId,
+            ref: item.ref,
+            lugar,
+            duracionMin,
+          },
+          r,
+        ),
         "Programada",
         `${sala(lugar.salaId)} · ${r.inicio ? textoHorasIso(r.inicio, r.fin, lectura.zona) : ""}`,
         r.avisos,
+        quien,
       );
     });
   }
 
-  function moverA(m: Moviendo, lugar: LugarMs, o: SoloRevisar & { festivoOk?: boolean } = {}) {
+  function moverA(
+    m: Moviendo,
+    lugar: LugarMs,
+    o: SoloRevisar & { festivoOk?: boolean; visto?: LoVisto } = {},
+  ) {
     if (!lectura) return;
+    // Como se veía al tomarla: puede ser de otra semana, que esta lectura ya no trae.
+    const visto = o.visto ?? { current: vistoDeLugar(m.c) };
     const antes = turnoDeProgramacion(lectura, m.c.programacionId);
     const desde: LugarMs = {
       salaId: m.c.salaId,
@@ -682,35 +842,56 @@ export function MiServicioTelefono({
     };
     const guardado = guardar(
       { op: "mover", programacionId: m.c.programacionId, lugar },
-      (version) =>
+      (version, v) =>
         moverMsAccion({
           programacionId: m.c.programacionId,
           version: version(m.c),
           lugar,
           festivoOk: o.festivoOk,
+          ...v,
         }).catch(sinRespuesta),
       {
         soloRevisar: o.soloRevisar,
+        visto,
+        nombre: nombreDe(m.c.paciente),
         adelanto: adelantoDeMover(crypto.randomUUID(), m.c, lugar),
       },
     );
     if (!o.soloRevisar) setMoviendo(null);
+    const suya = llegadaDeAhora.current;
     iniciar(async () => {
       const r = await guardado;
       if (!r.ok) {
+        if (r.choque) return;
+        // Ya llegó otra de «Programar»: de esta solo se dice por qué no quedó.
+        if (suya !== llegadaDeAhora.current && !seQueda(r))
+          return fallo(
+            { ...r, mensaje: porQueNoQuedo(r) },
+            undefined,
+            true,
+            nombreDe(m.c.paciente),
+          );
         if (r.codigo === "festivo")
           return setPregunta({
             titulo: `Es ${lectura.festivos[lugar.fecha] ?? "día festivo"}`,
-            mensaje: "Se puede, pero confírmalo.",
+            mensaje: preguntaDe(nombreDe(m.c.paciente), "Se puede, pero confírmalo."),
             etiqueta: "Mover",
-            hacer: () => moverA(m, lugar, { festivoOk: true }),
+            hacer: () => moverA(m, lugar, { festivoOk: true, visto }),
           });
         setErrorFicha(r.mensaje);
-        return fallo(r, () => moverA(m, lugar, { ...o, soloRevisar: true }), true);
+        return fallo(
+          r,
+          () => moverA(m, lugar, { ...o, soloRevisar: true }),
+          true,
+          nombreDe(m.c.paciente),
+        );
       }
       setErrorFicha(null);
       hecho(
-        { tipo: "mover", programacionId: m.c.programacionId, desde, hacia: lugar },
+        completarPaso(
+          { tipo: "mover", programacionId: m.c.programacionId, desde, hacia: lugar },
+          r,
+        ),
         lugar.salaId === desde.salaId && lugar.fecha === desde.fecha && lugar.turno === desde.turno
           ? lugar.completo
             ? "Ocupa el turno completo"
@@ -718,6 +899,7 @@ export function MiServicioTelefono({
           : "Movida",
         `${sala(lugar.salaId)} · ${r.inicio ? textoHorasIso(r.inicio, r.fin, lectura.zona) : ""}`,
         r.avisos,
+        nombreDe(m.c.paciente),
       );
     });
   }
@@ -733,23 +915,28 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "ordenarTurno", ...lugar, orden },
-        () => ordenarTurnoMsAccion({ ...lugar, orden, arrastrada }).catch(sinRespuesta),
+        (_version, v) =>
+          ordenarTurnoMsAccion({ ...lugar, orden, arrastrada, ...v }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {
+        if (r.choque) return;
         setErrorFicha(r.mensaje);
         return fallo(r, () => ordenar(t, antes, orden, arrastrada, { soloRevisar: true }));
       }
       setErrorFicha(null);
       hecho(
-        {
-          tipo: "ordenar",
-          salaId: t.salaId,
-          fecha: t.fecha,
-          turno: t.turno,
-          antes,
-          despues: orden,
-        },
+        completarPaso(
+          {
+            tipo: "ordenar",
+            salaId: t.salaId,
+            fecha: t.fecha,
+            turno: t.turno,
+            antes,
+            despues: orden,
+          },
+          r,
+        ),
         "Orden del turno cambiado",
       );
     });
@@ -758,7 +945,7 @@ export function MiServicioTelefono({
   function desprogramar(c: CirugiaMs) {
     setPregunta({
       titulo: "¿Desprogramar?",
-      mensaje: "La cirugía vuelve a «Por programar».",
+      mensaje: "La cirugía se queda sin fecha.",
       etiqueta: "Desprogramar",
       destructiva: true,
       hacer: () => quitarFecha(c),
@@ -771,37 +958,49 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "desprogramar", programacionId: c.programacionId },
-        (version) =>
-          desprogramarMsAccion({ programacionId: c.programacionId, version: version(c) }).catch(
-            sinRespuesta,
-          ),
+        (version, v) =>
+          desprogramarMsAccion({
+            programacionId: c.programacionId,
+            version: version(c),
+            ...v,
+          }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {
+        // Con la X la ficha sigue; al dejar lo de ahora se vuelve a leer y se ve.
+        if (r.choque) return;
         setErrorFicha(r.mensaje);
-        return fallo(r, () => quitarFecha(c, { soloRevisar: true }));
+        return fallo(r, () => quitarFecha(c, { soloRevisar: true }), false, nombreDe(c.paciente));
       }
       setFichaId(null);
       hecho(
         lugar
-          ? {
-              tipo: "desprogramar",
-              programacionId: c.programacionId,
-              ref:
-                c.ref.tipo === "estancia"
-                  ? { tipo: "estancia", id: c.ref.id }
-                  : { tipo: "cirugia", id: c.cirugiaId },
-              lugar: {
-                salaId: lugar.turno.salaId,
-                fecha: lugar.turno.fecha,
-                turno: lugar.turno.turno,
-                espacio: lugar.espacio,
-                completo: c.turnoCompleto,
+          ? completarPaso(
+              {
+                tipo: "desprogramar",
+                programacionId: c.programacionId,
+                ref:
+                  c.ref.tipo === "estancia"
+                    ? { tipo: "estancia", id: c.ref.id }
+                    : { tipo: "cirugia", id: c.cirugiaId },
+                lugar: {
+                  salaId: lugar.turno.salaId,
+                  fecha: lugar.turno.fecha,
+                  turno: lugar.turno.turno,
+                  espacio: lugar.espacio,
+                  completo: c.turnoCompleto,
+                },
+                duracionMin: c.duracionMin,
               },
-              duracionMin: c.duracionMin,
-            }
+              r,
+            )
           : null,
-        "Volvió a «Por programar»",
+        (r as { suspendida?: boolean }).suspendida
+          ? "Volvió a «Suspendidas»"
+          : "Volvió a «Por programar»",
+        undefined,
+        [],
+        nombreDe(c.paciente),
       );
     });
   }
@@ -811,17 +1010,20 @@ export function MiServicioTelefono({
     iniciar(async () => {
       const r = await guardar(
         { op: "duracion", programacionId: c.programacionId, duracionMin: min },
-        (version) =>
+        (version, v) =>
           cambiarDuracionMsAccion({
             programacionId: c.programacionId,
             version: version(c),
             duracionMin: min,
+            ...v,
           }).catch(sinRespuesta),
         o,
       );
       if (!r.ok) {
+        if (r.choque) return;
         setErrorFicha(r.mensaje);
-        if (seQueda(r)) fallo(r, () => duracion(c, min, { soloRevisar: true }));
+        if (seQueda(r))
+          fallo(r, () => duracion(c, min, { soloRevisar: true }), false, nombreDe(c.paciente));
         return;
       }
       setAviso((a) => (a?.titulo === REVISANDO ? null : a));
@@ -1082,7 +1284,7 @@ export function MiServicioTelefono({
     vista: vistaReal,
     dia,
     hoy,
-    zona: lectura?.zona ?? carga.zona,
+    zona,
     turnos: lectura ? mapa(lectura) : new Map(),
     puede: !!lectura?.puedeProgramar,
     ocupado,
@@ -1131,7 +1333,8 @@ export function MiServicioTelefono({
           undefined,
           r.avisos,
         );
-      } else fallo(r, () => void contexto.ejecutar(op, { ...o, soloRevisar: true }));
+      } else if (!r.choque)
+        fallo(r, () => void contexto.ejecutar(op, { ...o, soloRevisar: true }), false, deQuien(op));
       return r;
     },
     deshacerUltimo,
@@ -1184,6 +1387,11 @@ export function MiServicioTelefono({
       etiqueta: "Hojas de mañana",
       icono: "imprimir" as const,
       alElegir: () => setHojasFecha(manana),
+    },
+    {
+      etiqueta: "Programaciones anteriores",
+      icono: "reloj" as const,
+      alElegir: () => router.push(RUTA_ANTERIORES),
     },
     ...(puede
       ? [
@@ -1248,7 +1456,7 @@ export function MiServicioTelefono({
       type="button"
       className="mt-ib"
       onClick={() => void deshacerUltimo()}
-      disabled={!pila.length || ocupado || guardando}
+      disabled={!pila.length || ocupado || guardando || seDeshace}
       aria-label="Deshacer el último cambio"
       data-pista="Deshacer el último cambio"
       data-ms-deshacer=""
@@ -1357,11 +1565,7 @@ export function MiServicioTelefono({
         {segmentos}
         {botonCola}
         {urgencias}
-        <PendientesMs
-          avisos={datos.avisos}
-          zona={lectura?.zona ?? carga.zona}
-          alGuardar={() => void datos.recargar()}
-        />
+        <PendientesMs avisos={datos.avisos} zona={zona} alGuardar={() => void datos.recargar()} />
         <span className="mst-hueco" />
         {botonDeshacer}
         {botonMenu}
@@ -1696,6 +1900,46 @@ export function MiServicioTelefono({
 
   const fichaTurno = ficha && lectura ? turnoDeProgramacion(lectura, ficha.programacionId) : null;
 
+  // En el teléfono, el que se queda con alguien por colocar: arriba taparía los días que hay que tocar. Al soltarla no se
+  // mueve. El que se va solo sigue arriba: abajo dejaría sin lugar al calendario en los más chicos.
+  const [lugarAviso, setLugarAviso] = useState({ n: 0, abajo: false });
+  if (aviso) {
+    const abajo =
+      telefono &&
+      !!aviso.fijo &&
+      (!!tomaTelefono || (lugarAviso.n === aviso.n && lugarAviso.abajo));
+    if (lugarAviso.n !== aviso.n || lugarAviso.abajo !== abajo)
+      setLugarAviso({ n: aviso.n, abajo });
+  }
+  const avisoAbajo = telefono && lugarAviso.abajo;
+  const notificacion = (
+    <Notificacion
+      key={aviso?.n}
+      visible={!!aviso}
+      alCerrar={cerrarAviso}
+      titulo={aviso?.titulo ?? ""}
+      mensaje={aviso?.mensaje}
+      deQuien={aviso?.deQuien}
+      icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
+      tono={aviso?.tono ?? "verde"}
+      duracion={aviso?.fijo ? 0 : duracionDeAviso(5000, aviso?.titulo, aviso?.mensaje)}
+      posicion={avisoAbajo ? "abajo" : "pantalla"}
+      accion={
+        aviso?.deshacer && !seDeshace
+          ? {
+              etiqueta: "Deshacer",
+              alElegir: () => {
+                setAviso(null);
+                void deshacerUltimo();
+              },
+            }
+          : aviso?.revisar
+            ? { etiqueta: "Revisar", alElegir: aviso.revisar }
+            : undefined
+      }
+    />
+  );
+
   return (
     <ContextoMs.Provider value={contexto}>
       <section
@@ -1717,7 +1961,7 @@ export function MiServicioTelefono({
             {puede || datos.avisos.faltaUsado.length ? (
               <CampanaMs
                 avisos={datos.avisos}
-                zona={lectura?.zona ?? carga.zona}
+                zona={zona}
                 alGuardar={() => void datos.recargar()}
               />
             ) : null}
@@ -1729,6 +1973,7 @@ export function MiServicioTelefono({
         <FranjaLiberar
           inicial={oficial}
           rutaMesa={RUTA_QUIROFANO_COLEGIADA}
+          conNombre
           clave={datos.version}
           quieto={!!arrastre.activo}
           oculta={telefono && !!(tomada || moviendo)}
@@ -1742,6 +1987,7 @@ export function MiServicioTelefono({
         {telefono ? (
           <>
             {pantallaTelefono()}
+            {avisoAbajo ? <div className="mst-aviso-abajo">{notificacion}</div> : null}
             {tomaTelefono ?? (
               <PieTelefono>
                 {puede ? (
@@ -1749,7 +1995,7 @@ export function MiServicioTelefono({
                     icono="deshacer"
                     etiqueta="Deshacer el último cambio"
                     onClick={() => void deshacerUltimo()}
-                    disabled={!pila.length || ocupado || guardando}
+                    disabled={!pila.length || ocupado || guardando || seDeshace}
                     data-ms-deshacer=""
                   />
                 ) : null}
@@ -1777,7 +2023,8 @@ export function MiServicioTelefono({
         alPestana={setPestana}
         filtro={filtro}
         alFiltro={setFiltro}
-        zona={lectura?.zona ?? carga.zona}
+        zona={zona}
+        hoy={hoy}
         puedeProgramar={puede}
         alTomar={tomar}
         alGuardar={() => void datos.recargar()}
@@ -1885,6 +2132,7 @@ export function MiServicioTelefono({
         ) : null}
       </HojaHojasDelDia>
       {tarjetaDeCola}
+      {tarjetaDeLugar}
       {pideCodigo ? (
         <Modal
           abierto
@@ -1903,13 +2151,25 @@ export function MiServicioTelefono({
             }
             falta={pideCodigo.falta}
             textoBoton="Guardar y seguir"
-            zona={lectura?.zona ?? carga.zona}
+            zona={zona}
             alCambiar={() => void datos.recargar()}
             alCancelar={() => setPideCodigo(null)}
+            alFallar={(mensaje) => {
+              if (pideAhora.current !== pideCodigo)
+                avisar({
+                  titulo: "No se guardó el código",
+                  mensaje,
+                  deQuien: nombreDe(pideCodigo.paciente),
+                  tono: "naranja",
+                  fijo: true,
+                });
+            }}
             alListo={() => {
-              const x = pideCodigo;
+              // Su código ya quedó, aunque no siga: no se vuelve a pedir.
+              if (pideCodigo.falta.operacion) conCodigo.current.add(pideCodigo.ref.id);
+              if (pideAhora.current !== pideCodigo) return void datos.recargar();
               setPideCodigo(null);
-              x.seguir();
+              pideCodigo.seguir();
             }}
           />
         </Modal>
@@ -1932,30 +2192,7 @@ export function MiServicioTelefono({
           },
         ]}
       />
-      <Notificacion
-        key={aviso?.n}
-        visible={!!aviso}
-        // Solo este: «Revisar» ya puso otro en su lugar.
-        alCerrar={() => setAviso((a) => (a?.n === aviso?.n ? null : a))}
-        titulo={aviso?.titulo ?? ""}
-        mensaje={aviso?.mensaje}
-        icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
-        tono={aviso?.tono ?? "verde"}
-        duracion={aviso?.fijo ? 0 : 5000}
-        accion={
-          aviso?.deshacer
-            ? {
-                etiqueta: "Deshacer",
-                alElegir: () => {
-                  setAviso(null);
-                  void deshacerUltimo();
-                },
-              }
-            : aviso?.revisar
-              ? { etiqueta: "Revisar", alElegir: aviso.revisar }
-              : undefined
-        }
-      />
+      {avisoAbajo ? null : notificacion}
     </ContextoMs.Provider>
   );
 }
@@ -1994,7 +2231,7 @@ function textoHorasIso(inicio: string, fin: string, zona: string): string {
   const aMin = (iso: string) => {
     const t = new Date(iso);
     if (Number.isNaN(t.getTime())) return null;
-    const p = paredEnZona(t, zona);
+    const p = paredEn(t, zona);
     return Number(p.slice(11, 13)) * 60 + Number(p.slice(14, 16));
   };
   const a = aMin(inicio);

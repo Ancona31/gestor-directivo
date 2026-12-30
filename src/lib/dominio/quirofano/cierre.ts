@@ -20,6 +20,7 @@
 import { errorComplemento } from "../complemento";
 import type { GrupoCausa, TipoNoRealizada } from "./causas";
 import { causasDe } from "./causas";
+import type { PuntoProtocolo } from "./vigencias";
 
 export type Herida = "limpia" | "limpia_contaminada" | "contaminada" | "sucia_infectada";
 
@@ -106,12 +107,14 @@ export interface EstadoCierre {
   como: ComoSeQueda;
   /** Hora de la defunción, «HH:MM» en la zona de la unidad; nunca viene puesta. */
   horaDefuncion: string;
-  zona: string | undefined;
+  zona: string;
   // No se realizó
   tipo: TipoNoRealizada | null;
   grupo: GrupoCausa | null;
   causa: string | null;
   nota: string;
+  /** Consulta externa suspendida: los estudios que faltan para reprogramarla (1416). */
+  faltan: PuntoProtocolo[];
 }
 
 export interface InicioCierre {
@@ -129,7 +132,7 @@ export interface InicioCierre {
    * ya se fue). Sin definir, no se pregunta.
    */
   destino?: "interna" | "casa" | null;
-  zona?: string;
+  zona: string;
 }
 
 const redondear = (ms: number) => Math.round(ms / 60_000 / PASO_MINUTOS) * PASO_MINUTOS * 60_000;
@@ -165,6 +168,7 @@ export function estadoInicial(d: InicioCierre): EstadoCierre {
     grupo: null,
     causa: null,
     nota: "",
+    faltan: [],
   };
 }
 
@@ -491,5 +495,6 @@ export function datosNoRealizada(e: EstadoCierre) {
     causa: e.causa,
     detalle: e.tipo === "cancelada" ? nota : null,
     queFalta: e.tipo === "suspendida" ? nota : null,
+    faltan: e.tipo === "suspendida" ? e.faltan : [],
   };
 }

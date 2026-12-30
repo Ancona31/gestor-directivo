@@ -9,6 +9,7 @@
 -- Dos unidades: la vecina no ve ni toca nada. Sin depender de la hora (el plazo de 10 min se
 -- prueba moviendo hacia atrás la hora de la decisión).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -100,8 +101,18 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000467c1', '00000000-0000-0000-0000-0000000467a1', '00000000-0000-0000-0000-0000000467b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000467c2', '00000000-0000-0000-0000-0000000467a1', '00000000-0000-0000-0000-0000000467b1', null, 'R3');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000467b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000467b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000467d1', null, null)).id;
+-- pedido 98: el laboratorio que pidió quien valora se cumple con su resultado y su día, no con «Hecho».
+create or replace function pg_temp.cumplir_lab(p uuid) returns void language sql as $$
+  select app.fn_capturar_bateria(x.estancia_id, now(), gen_random_uuid(),
+           coalesce((select jsonb_object_agg(k, case k when 'hb' then 13 when 'plaquetas' then 250000 when 'glucosa' then 100
+                                                     when 'tp' then 12 else 1 end)
+                       from unnest(app.estudios_faltantes(x.datos)) k), '{}'),
+           case when x.datos ? 'raro' then jsonb_build_array(jsonb_build_object(
+             'nombre', x.datos ->> 'raro', 'valor', 'Normal', 'de', x.datos ->> 'raro')) else '[]' end, true, null, null, p)
+    from public.pendientes x where x.id = p
+$$;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -116,10 +127,10 @@ begin
   assert (select count(*) from information_schema.columns c
            where c.table_schema = 'public' and c.table_name = 'valoracion_decisiones'
              and c.column_name in ('unidad_id', 'servicio_id') and c.is_nullable = 'NO') = 2;
-  foreach f in array array['app.fn_decidir_no_candidato(uuid, text, text, text, uuid)',
-                           'app.fn_decidir_no_se_pudo(uuid, text, uuid)', 'app.fn_deshacer_decision(uuid)',
+  foreach f in array array['app.fn_decidir_no_candidato(uuid, text, text, text, uuid, uuid)',
+                           'app.fn_decidir_no_se_pudo(uuid, text, uuid, uuid)', 'app.fn_deshacer_decision(uuid)',
                            'app.fn_pedir_revaloracion(uuid, public.tipo_valoracion, text, uuid)',
-                           'app.fn_deshacer_pedir_revaloracion(uuid)', 'app.fn_ya_en_condiciones(uuid, text, uuid)',
+                           'app.fn_deshacer_pedir_revaloracion(uuid)', 'app.fn_ya_en_condiciones(uuid, text, uuid, text, text, jsonb)',
                            'app.fn_deshacer_en_condiciones(uuid)', 'app.fn_todavia_no_en_condiciones(uuid, jsonb)',
                            'app.urgencia_de(uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
@@ -133,7 +144,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000467d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000467c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000467c1');
 
 -- ── 1. «No es candidato»: nace la pregunta de la jefatura; el residente no decide ─
 do $$
@@ -236,7 +247,7 @@ end $$;
 
 -- ── 4. «No se pudo»: el residente decide, o se lo pasa al jefe ───────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000467d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000467c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000467c1');
 do $$
 declare m uuid; eco uuid; r jsonb; n jsonb;
 begin
@@ -246,7 +257,7 @@ begin
   perform app.fn_valoracion_no_apta(m, 'Soplo', 'revalora', null,
             '[{"que":"estudio","estudio":"eco"},{"que":"laboratorios","texto":"Biometría hemática"}]');
   eco := pg_temp.hijo(m, 'estudio_gabinete');
-  perform app.fn_resolver_pendiente(pg_temp.hijo(m, 'lab_especial'), 'Hecho');
+  perform pg_temp.cumplir_lab(pg_temp.hijo(m, 'lab_especial'));
   -- No hay ecocardiograma en la unidad: «Ya no aplica».
   perform app.fn_decidir_pendiente(eco, 'no_aplica', 'No hay ecocardiograma en la unidad');
   n := pg_temp.nodo(m);
@@ -271,7 +282,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_decidir_no_se_pudo('%s', 'otra_forma')$q$, m)) like 'P0001:%';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000467d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000467c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000467c1');
 do $$
 declare m uuid := pg_temp.k('d_vpo'); r jsonb;
 begin
@@ -290,7 +301,7 @@ begin
   assert pg_temp.nodo(m) #>> '{pelota,pelota}' = 'residente';
   perform app.fn_pendiente_solicitar(pg_temp.hijo(m, 'lab_especial'));
   assert pg_temp.nodo(m) #>> '{pelota,pelota}' = 'estudio', pg_temp.nodo(m);
-  perform app.fn_resolver_pendiente(pg_temp.hijo(m, 'lab_especial'), 'Hecho');
+  perform pg_temp.cumplir_lab(pg_temp.hijo(m, 'lab_especial'));
   assert pg_temp.nodo(m) #>> '{pelota,pelota}' = 'paciente', pg_temp.nodo(m);
 end $$;
 
@@ -309,6 +320,22 @@ begin
   -- Deshacer: vuelve a esperar al paciente.
   r2 := app.fn_deshacer_en_condiciones(pg_temp.k('d_act'));
   assert r2 ->> 'reabiertos' = '1' and pg_temp.fase(m) = 'espera' and pg_temp.hijo(m, 'en_condiciones') is not null, r2;
+  -- Con el motivo corregido (1431): se guarda junto y se deshace junto. Se regresa al final, para no mover lo que sigue.
+  begin
+    perform app.fn_cambiar_estado(pg_temp.k('d'), 'en_evolucion', 'Por petición del médico de base: para vigilar');
+    assert pg_temp.error_de(format($q$select app.fn_ya_en_condiciones('%s', p_motivo => 'x', p_motivo_visto => 'lo de antes')$q$,
+                                   pg_temp.k('d'))) like 'PT409:%para vigilar%';
+    assert pg_temp.fase(m) = 'espera', 'no se guardó a medias';
+    r := app.fn_ya_en_condiciones(pg_temp.k('d'), p_motivo => 'ya compensado',
+                                  p_motivo_visto => 'Por petición del médico de base: para vigilar');
+    assert r ->> 'cerrados' = '1' and pg_temp.fase(m) = 'revalorar', r;
+    assert (select estado_motivo = 'Por petición del médico de base: ya compensado' from public.estancias where id = pg_temp.k('d'));
+    r2 := app.fn_deshacer_en_condiciones((r ->> 'actualizacion_id')::uuid);
+    assert r2 ->> 'reabiertos' = '1' and pg_temp.fase(m) = 'espera', r2;
+    assert (select estado_motivo = 'Por petición del médico de base: para vigilar' from public.estancias where id = pg_temp.k('d'));
+    raise exception 'regresa' using errcode = 'ZZ999';
+  exception when sqlstate 'ZZ999' then null;
+  end;
 end $$;
 
 -- ── 6. «Pedir revaloración» a un toque (aviso de los 30 días) ───────────────────
@@ -355,7 +382,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_agregar_pedido('%s', '[{"que":"existente","pendiente":"%s"}]')$q$, ma, mo))
          like 'P0001:%';
   -- Al cumplirse, las dos regresan a «Solicitar revaloración».
-  perform app.fn_resolver_pendiente(lab, 'Hecho');
+  perform pg_temp.cumplir_lab(lab);
   assert pg_temp.fase(mo) = 'revalorar' and pg_temp.fase(ma) = 'revalorar';
 end $$;
 
@@ -387,7 +414,7 @@ end $$;
 -- ── 9. Recomendaciones de quien pidió algo más y ya no vuelve ───────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000467d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000467c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000467c1');
 do $$
 declare e uuid; m uuid; i uuid; rec jsonb;
 begin

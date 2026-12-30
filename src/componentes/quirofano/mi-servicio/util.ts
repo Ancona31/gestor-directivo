@@ -2,9 +2,10 @@
  * Piezas puras del tablero «Mi servicio» por bloques (S1): renglones de la rejilla, conteos del día,
  * órdenes de la cola y textos cortos. Cortesía para la pantalla: lo que manda es la base.
  */
-import { fechaCorta } from "@/lib/dominio/quirofano/dia";
+import { textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
 import { hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import { esDirecta, textoOtraCirugia } from "@/lib/dominio/quirofano/mi-servicio/directo";
 import {
   cirugiasDelDia,
   cirugiasDelTurno,
@@ -17,6 +18,7 @@ import type {
   LecturaMiServicio,
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 
 export const TURNOS: readonly Turno[] = ["matutino", "vespertino", "nocturno"];
 
@@ -143,15 +145,7 @@ export function ordenarCola(
 
 /** «Suspendida dom 21 dic · causa. Falta: …» (null si no está suspendida). */
 export function textoSuspension(i: ItemColaMs): string | null {
-  const s = i.suspension;
-  if (!s) return null;
-  return [
-    s.fecha ? `Suspendida ${fechaCorta(s.fecha)}` : "Suspendida",
-    s.causa,
-    s.falta ? `Falta: ${s.falta}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  return i.suspension ? textoDeSuspendida(i.suspension) : null;
 }
 
 /** Lo que cambió de una programada después de publicar su día (null si nada, o ya se reimprimió). */
@@ -170,22 +164,44 @@ export function cambioTrasPublicar(l: LecturaMiServicio | null, c: CirugiaMs): s
 export function porQueNoSeToma(i: ItemColaMs): string | null {
   if (i.detenido)
     return `${i.detenido.titulo}${i.detenido.detalle ? ` · ${i.detenido.detalle}` : ""}`;
-  if (i.material === "falta_pedir") return "Falta elegir el material";
+  if (i.material === "falta_pedir" && !esDirecta(i)) return "Falta elegir el material";
   return null;
 }
 
-/** Lo que falta del protocolo, sin el material: ese lo dicen su insignia y su botón. */
+/** Nadie ha contestado si esta cirugía lleva material (1510): se dice, no detiene. */
+export const FALTA_DECIR_MATERIAL = "Falta decir si lleva material";
+
+/** Lo que falta del protocolo, sin lo que ya tiene su propia marca: el material y los laboratorios alterados. */
 export const faltaSinMaterial = (i: ItemColaMs): string[] =>
-  i.protocolo.falta.filter((x) => x !== "Falta elegir el material");
+  i.protocolo.falta.filter(
+    (x) =>
+      x !== "Falta elegir el material" &&
+      x !== FALTA_DECIR_MATERIAL &&
+      !(i.labsAlterados && x === "Laboratorios alterados en Piso"),
+  );
 
 /** Marcas cortas de una de la cola (para el renglón y su burbuja). */
 export function marcasItem(i: ItemColaMs): string[] {
   const out: string[] = [];
+  const otra = textoOtraCirugia(i);
+  if (otra) out.push(otra);
   if (i.relojHoras) out.push(`Reloj de cadera ${Math.round(i.relojHoras)} h`);
   if (i.sinCodigo) out.push("Sin código");
-  const falta = faltaSinMaterial(i);
-  if (!i.protocolo.completo && falta.length) out.push(`Falta ${falta.join(", ")}`);
+  const falta = faltaSinMaterial(i).filter(
+    (x) => !(i.sinProtocolo && x === "Marcado «Sin protocolo completo» en Piso"),
+  );
+  if (!i.protocolo.completo && falta.length) out.push(textoDeFalta(falta));
   if (i.sinProtocolo) out.push("Sin protocolo completo");
+  if (i.material === "falta_pedir" && esDirecta(i)) out.push("Falta elegir el material");
+  if (i.material === "sin_contestar") out.push(FALTA_DECIR_MATERIAL);
   if (i.labsAlterados) out.push("Laboratorios alterados");
   return out;
 }
+
+/** Espera a que pase el tiempo de un doble toque desde `inicio` (`Date.now()`): lo que sigue ya es otro toque. */
+export const trasElDobleToque = (inicio: number) =>
+  new Promise<void>((r) => setTimeout(r, Math.max(0, 400 - (Date.now() - inicio))));
+
+/** Por qué no quedó, cuando ya no se pregunta nada: el aviso no pide confirmar lo que ya no se puede. */
+export const porQueNoQuedo = (r: { codigo: string | null; mensaje: string }) =>
+  r.codigo === "festivo" ? "Es día festivo y faltó confirmarlo." : r.mensaje;

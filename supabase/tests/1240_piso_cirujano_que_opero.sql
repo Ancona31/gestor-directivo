@@ -9,6 +9,7 @@
 --     tratante a mano y, sin elegirlo, queda sin tratante.
 --  5. Dos unidades: la vecina no ve ni toca nada. Datos ficticios.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -46,8 +47,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select id, unidad_id, servicio_id, null, 'R2' from public.personal
  where id in (pg_temp.u('c04'), pg_temp.u('c14'));
-create temp table tok as select app.crear_enlace(pg_temp.u('bb1'), 'personal') as a,
-                                app.crear_enlace(pg_temp.u('bb2'), 'personal') as b;
+create temp table tok as select app.crear_enlace_piso(pg_temp.u('bb1')) as a,
+                                app.crear_enlace_piso(pg_temp.u('bb2')) as b;
 select (app.canjear_enlace((select a from tok), pg_temp.u('dd1'), null, null)).id;
 select (app.canjear_enlace((select b from tok), pg_temp.u('dd2'), null, null)).id;
 
@@ -95,9 +96,9 @@ grant select on casos to authenticated;
 
 set local role authenticated;
 select pg_temp.como(pg_temp.u('dd2'));
-select app.declarar_personal(pg_temp.u('c14'));
+select pg_temp.entrar_al_piso(pg_temp.u('c14'));
 select pg_temp.como(pg_temp.u('dd1'));
-select app.declarar_personal(pg_temp.u('c04'));
+select pg_temp.entrar_al_piso(pg_temp.u('c04'));
 
 -- ── 1. Las cirugías que ofrece el ingreso ──────────────────────────────────────────────
 do $$

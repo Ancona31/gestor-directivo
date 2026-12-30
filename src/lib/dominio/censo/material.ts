@@ -44,7 +44,7 @@ export const YA_LLEGO_MATERIAL = "Ya llegó el material";
 export interface MaterialGuardado {
   folio: number;
   impresoEn: string | null;
-  /** La impresión que quien mira puede quitar: la última, suya y de menos de 10 minutos (1414, 1443). */
+  /** La impresión que quien mira puede quitar: la última, suya y de menos de 10 minutos (1414, 1518). */
   impresion: string | null;
 }
 

@@ -10,7 +10,7 @@
 
 import type { EstadoEnLista } from "@/lib/material/pedido";
 import { validarAgregado } from "../agregado";
-import { paredEnZona } from "../fechas";
+import { paredEn } from "../fechas";
 import { nssParaGuardar, validarNssQuirofano } from "./nss";
 import { errorComplementoDe, type OpcionCie } from "./cie";
 import { DIAS_SEMANA, MESES, sumarDias } from "./dia";
@@ -46,8 +46,8 @@ export const HORA_CAMBIO_GUARDIA = 7;
  * Día de guardia («AAAA-MM-DD») de un instante en la zona de la unidad: de las 07:00 de un día a las
  * 07:00 del siguiente. Una urgencia de las 03:40 cuenta en la guardia que empezó el día anterior.
  */
-export function guardiaDe(instante: Date, zona: string | null | undefined): string {
-  const pared = paredEnZona(instante, zona);
+export function guardiaDe(instante: Date, zona: string): string {
+  const pared = paredEn(instante, zona);
   const fecha = pared.slice(0, 10);
   const hora = Number(pared.slice(11, 13));
   return hora < HORA_CAMBIO_GUARDIA ? sumarDias(fecha, -1) : fecha;
@@ -61,9 +61,9 @@ export function textoGuardia(guardia: string): string {
 }
 
 /** «03:40» de un instante en la zona de la unidad. */
-export function horaEnZona(instante: string | Date, zona: string | null | undefined): string {
+export function horaEnZona(instante: string | Date, zona: string): string {
   const d = typeof instante === "string" ? new Date(instante) : instante;
-  return paredEnZona(d, zona).slice(11, 16);
+  return paredEn(d, zona).slice(11, 16);
 }
 
 /** Hojas del paquete: solicitud con QR y laboratorios; con sangre, también el banco de sangre. */
@@ -247,6 +247,17 @@ export function conPacienteDelCenso(
     tipoSangre: f.tipoSangre ?? p.tipoSangre,
     cirujanoId: f.cirujanoId ?? p.tratanteId,
   };
+}
+
+/** El formulario al abrirlo desde la ficha: con su paciente ya elegido, salvo que ya tenga una urgencia sin cerrar. */
+export function formularioConPaciente(
+  cirujanoId: string | null,
+  p: (PacienteDelCenso & { diagnosticoDescripcion?: string | null }) | null,
+): FormularioUrgencia {
+  const vacio = formularioUrgenciaVacio(cirujanoId);
+  return p && !p.urgenciaAbierta
+    ? conPacienteDelCenso(vacio, p, p.diagnosticoDescripcion ?? null)
+    : vacio;
 }
 
 // ── Lo que se lee de la base ───────────────────────────────────────────────────────────────────

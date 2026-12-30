@@ -14,6 +14,7 @@
 -- Dos unidades (Mérida y Hermosillo): la vecina no ve ni toca nada. Independiente de la hora real
 -- (todo es relativo a now() y a los periodos que nacieron).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -111,8 +112,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000602c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000602b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000602b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000602b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000602b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000602d' || n)::uuid, null, null)).id
   from unnest(array[1, 2]) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000602d9', null, null)).id;
@@ -133,11 +134,11 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000602d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000602c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000602c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000602d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000602c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000602c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000602d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000602c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000602c1');
 
 -- Pacientes de A (Res Uno) y uno de B (Res Vecino).
 do $$
