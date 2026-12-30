@@ -112,21 +112,6 @@
       "fn_series_al_dia",
       "fn_todavia_no_en_condiciones",
       "fn_urgencia_del_ingreso"
-    ],
-    "acceso": [
-      "fn_actualizar_envio",
-      "fn_cambiar_pin",
-      "fn_definir_pin",
-      "fn_desbloquear_con_pin",
-      "fn_desbloquear_pin",
-      "fn_desbloquear_piso",
-      "fn_guardar_apariencia",
-      "fn_olvide_con_passkey",
-      "fn_quitar_espera_colegiada",
-      "fn_quitar_foto",
-      "fn_quitar_logo",
-      "fn_registrar_logo",
-      "fn_restablecer_pin"
     ]
   },
   "directas": {
