@@ -224,6 +224,26 @@ export async function retirarSolicitud(
   return { ok: true };
 }
 
+/**
+ * La jefatura (titular o suplente) la marca como prioritaria, o se lo quita, mientras siga viva. Sube
+ * sola al principio de consulta externa. Repetirla no cambia nada.
+ */
+export async function marcarPrioritaria(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+  prioritaria: boolean,
+): Promise<Hecho> {
+  if (!UUID.test(cirugiaId) || typeof prioritaria !== "boolean")
+    return { ok: false, error: NO_SE_PUDO };
+  const { error } = await cliente
+    .schema("app")
+    .rpc("fn_prioritaria_externa", { p_cirugia: cirugiaId, p_prioritaria: prioritaria });
+  if (!error) return { ok: true };
+  if (codigoDeSqlstate(error.code) === "sin_permiso")
+    return { ok: false, error: "Solo la jefatura la marca como prioritaria." };
+  return { ok: false, ...mensaje(error) };
+}
+
 export interface EnvioEstudios {
   /** La fecha de cada estudio que se actualiza («AAAA-MM-DD»). */
   fechas: Partial<Record<PuntoProtocolo, string>>;

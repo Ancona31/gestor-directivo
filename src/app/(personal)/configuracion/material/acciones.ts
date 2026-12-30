@@ -9,7 +9,7 @@ import type {
   VistoClave,
 } from "@/lib/datos/material/claves";
 import type { ConVisto, Resultado } from "@/lib/datos/material/comun";
-import type { FichaClave, ResultadoClave } from "@/lib/material/lectura";
+import type { ClaveParecida, FichaClave, ResultadoClave } from "@/lib/material/lectura";
 import { conJefe } from "./_comun/conJefe";
 
 /**
@@ -48,4 +48,29 @@ export async function marcarEquivalencia(
   guardado: ConVisto<{ veredicto: Veredicto | null }>,
 ): Promise<Resultado<EquivalenciaGuardada>> {
   return conJefe((cliente) => casos.marcarEquivalencia(cliente, clave, otra, veredicto, guardado));
+}
+
+/** Lo que ya existe y se parece a la clave que se quiere agregar. */
+export async function clavesParecidas(
+  clave: unknown,
+  descripcion: unknown,
+): Promise<Resultado<ClaveParecida[]>> {
+  return conJefe((cliente) => casos.clavesParecidas(cliente, clave, descripcion));
+}
+
+/** Agrega una clave propia del servicio. */
+export async function agregarClavePropia(
+  clave: unknown,
+  descripcion: unknown,
+  vistas: unknown,
+  guardado: unknown,
+): Promise<Resultado<{ clave: string }>> {
+  return conJefe((cliente) =>
+    casos.agregarClavePropia(cliente, clave, descripcion, vistas, guardado),
+  );
+}
+
+/** «Deshacer» recién agregada. */
+export async function deshacerClavePropia(clave: unknown): Promise<Resultado<undefined>> {
+  return conJefe((cliente) => casos.deshacerClavePropia(cliente, clave));
 }

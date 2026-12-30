@@ -12,7 +12,7 @@ const sinCambios = () => () => {};
  * cualquier redibujo. Fuera de la hidratación no hace nada: ahí el campo siempre sale con `valor`.
  */
 export function useAdoptarValor(
-  ref: RefObject<HTMLInputElement | HTMLSelectElement | null>,
+  ref: RefObject<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>,
   valor: string,
   alCambiar: (valor: string) => void,
 ) {

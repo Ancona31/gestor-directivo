@@ -49,7 +49,13 @@ async function solicitar(j: Jefatura, medico: string, paciente: string): Promise
   const cliente = clientes.get(llave) ?? (await dispositivoDe(j.servicioId, medico));
   clientes.set(llave, cliente);
   const { data, error } = await cliente.schema("app").rpc("fn_solicitar_externa", {
-    p_paciente: { nss: nssFicticio(), agregado: "1M1985OR", nombre: paciente, edad: 41 },
+    p_paciente: {
+      nss: nssFicticio(),
+      agregado: "1M1985OR",
+      nombre: paciente,
+      edad: 41,
+      telefono: "9990000001",
+    },
     p_cirugia: {
       diagnostico_cie10: "S52.3",
       diagnostico_texto: "Fractura de radio derecho",

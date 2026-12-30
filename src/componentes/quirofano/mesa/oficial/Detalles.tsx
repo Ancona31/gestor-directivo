@@ -15,6 +15,7 @@ import {
   type FilaOficial,
   type VersionOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
+import { textoPublicar } from "@/lib/dominio/quirofano/mesa/franja";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
 import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
 
@@ -335,45 +336,73 @@ export function HojaFaltan({
   );
 }
 
+/** Qué cambió, antes de publicar la versión nueva. */
 export function HojaCambios({
-  dia,
+  dias,
   ocupado,
-  alSacar,
+  alPublicar,
+  alVersiones,
   alCerrar,
 }: {
-  dia: DiaOficial;
+  dias: readonly DiaOficial[];
   ocupado: boolean;
-  alSacar: () => void;
+  /** Sin él solo se ve: ese día ya no se publica. */
+  alPublicar: (() => void) | null;
+  alVersiones: () => void;
   alCerrar: () => void;
 }) {
-  const v = dia.versiones[0]?.version ?? 1;
+  const varios = dias.length > 1;
   return (
     <Hoja
       abierto
       alCerrar={alCerrar}
-      titulo={contar(dia.cambios.length, "cambio")}
-      descripcion={`La versión ${v} no se altera`}
+      titulo={`${contar(
+        dias.reduce((n, d) => n + d.cambios.length, 0),
+        "cambio",
+      )} sin publicar`}
+      descripcion={
+        varios
+          ? "Las versiones de antes no se alteran"
+          : `La versión ${dias[0].versiones[0]?.version ?? 1} no se altera`
+      }
       acciones={
-        <Boton icono="imprimir" ancho="movil" cargando={ocupado} onClick={alSacar}>
-          Sacar versión {v + 1}
-        </Boton>
+        alPublicar ? (
+          <Boton
+            icono="cheque"
+            ancho="movil"
+            cargando={ocupado}
+            onClick={alPublicar}
+            data-publicar=""
+          >
+            {textoPublicar(dias)}
+          </Boton>
+        ) : null
       }
     >
       <div className="po-hoja">
         <div className="po-op" data-lista-cambios="">
-          {dia.cambios.map((c) => (
-            <div key={c.clave} className="po-camb">
-              <b>{c.paciente ?? "Sin nombre"}</b>
-              {c.tipo === "cambio" ? (
-                <>
-                  <small>Antes: {c.de}</small>
-                  <small>Ahora: {c.a}</small>
-                </>
-              ) : (
-                <small>{c.tipo === "nueva" ? `Se agregó: ${c.a}` : `Ya no va: ${c.de}`}</small>
-              )}
-            </div>
-          ))}
+          {dias.flatMap((d) =>
+            d.cambios.map((c) => (
+              <div key={`${d.fecha}|${c.clave}`} className="po-camb">
+                <b>{c.paciente ?? "Sin nombre"}</b>
+                {varios ? <small>{diaMes(d.fecha)}</small> : null}
+                {c.tipo === "cambio" ? (
+                  <>
+                    <small>Antes: {c.de}</small>
+                    <small>Ahora: {c.a}</small>
+                  </>
+                ) : (
+                  <small>{c.tipo === "nueva" ? `Se agregó: ${c.a}` : `Ya no va: ${c.de}`}</small>
+                )}
+              </div>
+            )),
+          )}
+        </div>
+        <div className="po-op">
+          <button type="button" onClick={alVersiones} data-ver-versiones="">
+            <span>Ver las versiones publicadas</span>
+            <Icono nombre="chevron-derecha" tamano={15} />
+          </button>
         </div>
       </div>
     </Hoja>

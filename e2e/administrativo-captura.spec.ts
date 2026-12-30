@@ -61,9 +61,17 @@ test("el jefe captura una ausencia con suplente y un evento; los demás solo ven
   await expect(hoja).toBeHidden();
   await page.getByRole("button", { name: "Agregar", exact: true }).click();
   await hoja.getByRole("button", { name: "Evento", exact: true }).click();
+  await hoja.getByLabel("Nombre (opcional)").fill("Revisión de casos");
+  await hoja.getByLabel("Empieza").selectOption("08:00");
+  await hoja.getByLabel("Dura").selectOption("90");
+  await expect(hoja.getByText("De 08:00 a 09:30")).toBeVisible();
   await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(page.getByText("Evento guardado")).toBeVisible();
   expect(vigentes("eventos_servicio")).toBe("1");
+  expect(
+    psql(`select nombre || ' ' || duracion from public.eventos_servicio
+           where servicio_id = '${j.servicioId}' and anulado_en is null`),
+  ).toBe("Revisión de casos 90");
   await page.getByRole("button", { name: "Deshacer", exact: true }).click();
   await expect(page.getByText("Se quitó el evento")).toBeVisible();
   expect(vigentes("eventos_servicio")).toBe("0");

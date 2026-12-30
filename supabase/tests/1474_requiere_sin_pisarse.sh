@@ -50,7 +50,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   ('$P_CARLA', '$UB', '$SB', 'residente', 'Carla Vecina', null), ('$P_JEFA', '$UA', '$SA', 'jefe', 'Jefa Ficticia', '$JEFA');
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
   ('$P_BASE1', '$UA', '$SA', 'medico_base', 'Dra. Base Uno'), ('$P_BASE2', '$UA', '$SA', 'medico_base', 'Dr. Base Dos');
-insert into public.medicos_base (personal_id, unidad_id, servicio_id, orden_rol) values ('$P_BASE1', '$UA', '$SA', 1), ('$P_BASE2', '$UA', '$SA', 2);
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, orden_rol, matricula) values
+  ('$P_BASE1', '$UA', '$SA', 1, '14740001'), ('$P_BASE2', '$UA', '$SA', 2, '14740002');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values
   ('$P_ANA', '$UA', '$SA', 'R2'), ('$P_BETO', '$UA', '$SA', 'R3'), ('$P_CARLA', '$UB', '$SB', 'R1');
 insert into public.sesiones_dispositivo

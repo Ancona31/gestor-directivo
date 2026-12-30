@@ -33,7 +33,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.id('e1'), pg_temp.id('a1'), pg_temp.id('b1'), 'jefe', 'Ana Ficticia', pg_temp.id('f1')),
   (pg_temp.id('e2'), pg_temp.id('a1'), pg_temp.id('b1'), 'medico_base', 'Beto Ficticio', pg_temp.id('f2')),
   (pg_temp.id('e3'), pg_temp.id('a2'), pg_temp.id('b2'), 'jefe', 'Vera Ficticia', pg_temp.id('f3'));
-insert into public.medicos_base (personal_id, unidad_id, servicio_id) values (pg_temp.id('e2'), pg_temp.id('a1'), pg_temp.id('b1'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values (pg_temp.id('e2'), pg_temp.id('a1'), pg_temp.id('b1'), '13250002');
 insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta) values
   (pg_temp.id('a1'), pg_temp.id('b1'), pg_temp.id('e2'), current_date - 2, current_date + 2);
 create function pg_temp.g(n text, s text default 'b1') returns uuid language sql as $$

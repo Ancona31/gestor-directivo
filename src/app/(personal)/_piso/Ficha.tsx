@@ -99,7 +99,6 @@ import {
   marcarGraveAccion,
   marcarVistosAccion,
   reasignarAccion,
-  retirarPorErrorAccion,
 } from "./acciones";
 import { AnularIngreso } from "@/componentes/censo/ingreso/AnularIngreso";
 import { SeccionFotosDePendientes, useFotosDePendientes } from "./FotosDePendientes";
@@ -114,6 +113,8 @@ import {
   type EstadoEscrito,
 } from "./PedidoConPreguntas";
 import { useEnCaminoDe } from "./en-camino";
+import { useRetirarPorError } from "./RetirarPorError";
+import { useRegistroQuitado } from "./registro-quitado";
 import { envioDe, useRegreso, type EnvioDePendiente } from "./mandar-pendiente";
 import { RenglonAntecedente } from "./RenglonAntecedente";
 import { RenglonGuardando } from "./RenglonGuardando";
@@ -294,7 +295,8 @@ export function Ficha({
   const [ocupado, iniciar] = useTransition();
   const [modalAgregar, setModalAgregar] = useState(false);
   const [modalReasignar, setModalReasignar] = useState(false);
-  const [modalRetirar, setModalRetirar] = useState(false);
+  const retiro = useRetirarPorError(p);
+  const registroQuitado = useRegistroQuitado();
   const [modalDx, setModalDx] = useState(false);
   // «Dar de alta» (0530): solo al corriente; abre «¿Para cuándo?».
   const [paraCuando, setParaCuando] = useState(false);
@@ -1413,8 +1415,12 @@ export function Ficha({
                 icono="deshacer"
                 colorIcono="gris"
                 titulo="Retirar por error"
-                detalle="Sale del censo sin egreso; se puede restituir"
-                onClick={() => setModalRetirar(true)}
+                detalle={
+                  retiro.abriendo
+                    ? "Revisando su cirugía…"
+                    : "Sale del censo sin egreso; se puede restituir"
+                }
+                onClick={retiro.abrir}
               />
             </Lista>
           ) : null}
@@ -1961,14 +1967,10 @@ export function Ficha({
         {p.anulableHasta ? (
           <AnularIngreso
             estanciaId={p.estancia_id}
+            paciente={p.paciente.nombre}
             anulableHasta={p.anulableHasta}
-            alAnular={() => {
-              piso.avisar({
-                titulo: "Ingreso anulado",
-                mensaje: `${p.paciente.nombre} · no cuenta en el censo ni en ninguna estadística`,
-                icono: "deshacer",
-                tono: "acento",
-              });
+            alAnular={(r, vistas) => {
+              registroQuitado("anular", p, r, vistas);
               router.refresh();
             }}
           />
@@ -2098,7 +2100,7 @@ export function Ficha({
       {piso.esJefe ? (
         <>
           <Reasignar abierto={modalReasignar} alCerrar={() => setModalReasignar(false)} p={p} />
-          <Retirar abierto={modalRetirar} alCerrar={() => setModalRetirar(false)} p={p} />
+          {retiro.nodo}
         </>
       ) : null}
       {alEgreso.egreso}
@@ -2632,85 +2634,6 @@ function Reasignar({
           })}
         </Lista>
       )}
-    </Modal>
-  );
-}
-
-/** Solo el jefe: retirar del censo por error, con motivo (sin egreso; se restituye en Jefatura). */
-function Retirar({
-  abierto,
-  alCerrar,
-  p,
-}: {
-  abierto: boolean;
-  alCerrar: () => void;
-  p: PacienteDelCenso;
-}) {
-  const piso = usePiso();
-  const [motivo, setMotivo] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
-  function retirar() {
-    guardarAccion(
-      iniciar,
-      {
-        nombre: "Retirar por error",
-        accion: retirarPorErrorAccion,
-        args: () => [p.estancia_id, motivo],
-        repetible: true,
-      },
-      (r) => {
-        if (!r.ok) {
-          if (r.sesionVencida) piso.revisar(r);
-          setError(r.error);
-          return;
-        }
-        setMotivo("");
-        alCerrar();
-        piso.avisar({
-          titulo: "Retirado del censo por error",
-          mensaje: `${p.paciente.nombre} · se restituye en Jefatura › Servicio`,
-          icono: "deshacer",
-          tono: "acento",
-        });
-      },
-    );
-  }
-  return (
-    <Modal
-      abierto={abierto}
-      alCerrar={alCerrar}
-      titulo="Retirar por error"
-      descripcion="Sale del censo sin egreso y no cuenta en ninguna estadística. Se puede restituir desde Jefatura."
-      tamano="chico"
-      cerrarConVelo={!motivo}
-      acciones={
-        <>
-          <Boton
-            variante="peligro"
-            onClick={retirar}
-            cargando={guardando}
-            textoCargando="Guardando…"
-            disabled={!motivo.trim()}
-          >
-            Retirar del censo
-          </Boton>
-          <Boton variante="gris" onClick={alCerrar}>
-            Cancelar
-          </Boton>
-        </>
-      }
-    >
-      <Campo
-        variante="area"
-        etiqueta={`Motivo · ${p.paciente.nombre}`}
-        placeholder="Ej. Se capturó dos veces"
-        rows={2}
-        value={motivo}
-        onChange={(e) => setMotivo(e.target.value)}
-        error={error ?? undefined}
-        maxLength={300}
-      />
     </Modal>
   );
 }

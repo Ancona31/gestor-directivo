@@ -6,6 +6,7 @@ import {
   lugarDe,
   MAX_PASOS,
   mismoLugar,
+  pasosMesaQueSePueden,
   sigueComoQuedo,
   type LugarTel,
   type PasoMesa,
@@ -41,6 +42,15 @@ describe("Deshacer en la mesa del teléfono", () => {
     for (let i = 0; i < 14; i++) pila = apilarPaso(pila, { ...mover, programacionId: `p${i}` });
     expect(pila).toHaveLength(MAX_PASOS);
     expect(pila[0].programacionId).toBe("p4");
+  });
+  it("una recién apartada para hoy se ofrece solo mientras sale su aviso", () => {
+    const pila: PasoMesa[] = [
+      mover,
+      { tipo: "apartar", programacionId: "p2", hacia: a },
+      { tipo: "apartar", programacionId: "p3", hacia: b },
+    ];
+    expect(pasosMesaQueSePueden(pila, a.fecha, true)).toBe(pila);
+    expect(pasosMesaQueSePueden(pila, a.fecha, false)).toEqual([pila[0], pila[2]]);
   });
   it("compara lugares: en turno completo no cuenta el espacio", () => {
     expect(mismoLugar(a, { ...a })).toBe(true);

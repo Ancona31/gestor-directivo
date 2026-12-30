@@ -14,7 +14,6 @@ import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, comprobar } from "@/lib/acceso/sin
 import {
   capturarBateria,
   capturarValoracion,
-  anularIngreso,
   reasignarTratante,
   cambiarEstado,
   codigoFalla,
@@ -35,6 +34,7 @@ import {
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Resultado } from "@/lib/datos/errores";
 import { errorCenso } from "./errores";
+import { anularIngreso } from "./registro-por-error";
 import { sesionDeCaptura } from "./sesion";
 import { leerVigente } from "./vigente";
 import {
@@ -72,6 +72,8 @@ import {
   type DatosProtocolo,
   type FaltaProtocolo,
 } from "@/lib/dominio/censo/ingreso";
+import type { CirugiaVista } from "@/lib/dominio/censo/egreso-con-cirugia";
+import type { RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
 import { validarNssCaptura } from "@/lib/dominio/nss";
 import { leerZonaDeLaUnidad } from "./zona";
 import { cerrarEstudioDeImagen, prepararEstudioDeImagen } from "./estudios-de-imagen";
@@ -680,16 +682,19 @@ export async function guardarProtocoloCompleto(
 }
 
 // ── Anular el ingreso (plazo de la base, 15 min; quien ingresó o el jefe) ─────
-/** Anular el ingreso recién hecho (plazo de la base, 15 min; quien ingresó o el jefe). */
+/**
+ * Anular el ingreso recién hecho (plazo de la base, 15 min; quien ingresó o el jefe), con la cirugía que se pidió en él. `vistas`: las
+ * que enseñó la tarjeta; si hay alguna que no se veía, no guarda y contesta cuáles son (1497).
+ */
 export async function anularIngresoReciente(
   cliente: ClienteSupabase,
   estanciaId: string,
-): Promise<Respuesta<{ anulada: boolean }>> {
+  vistas: readonly CirugiaVista[] = [],
+): Promise<Respuesta<RegistroQuitado>> {
   if (!UUID.test(String(estanciaId)))
     return { ok: false, codigo: "dato", error: "No se reconoce el ingreso." };
   try {
-    const r = await anularIngreso(cliente, estanciaId, "Anulado desde el aviso del ingreso");
-    return { ok: true, valor: { anulada: r.anulada || r.repetida } };
+    return { ok: true, valor: await anularIngreso(cliente, estanciaId, vistas) };
   } catch (e) {
     return { ok: false, ...falla(e) };
   }

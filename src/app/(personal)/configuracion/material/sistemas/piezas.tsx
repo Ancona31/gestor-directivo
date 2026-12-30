@@ -2,6 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 import { clases, Icono } from "@/componentes/ui";
+import { CATEGORIA_PROPIA } from "@/lib/material/claves";
 import type { MapaContratadas } from "@/lib/material/contratos";
 import type { ResultadoClave } from "@/lib/material/lectura";
 import { useQuienLoTrae } from "./contratadas";
@@ -152,6 +153,7 @@ export function BuscadorDePiezas({
   alAlternar,
   limite = RESULTADOS_A_LA_VISTA,
   ocupado = false,
+  conPropias = false,
 }: {
   texto: string;
   /** Claves ya puestas (se ven con ✓ y se pueden quitar). */
@@ -159,6 +161,8 @@ export function BuscadorDePiezas({
   alAlternar: (r: ResultadoClave, puesta: boolean) => void;
   limite?: number;
   ocupado?: boolean;
+  /** También las que agregó el servicio. Los contratos solo llevan las del catálogo nacional. */
+  conPropias?: boolean;
 }) {
   const busqueda = useBusquedaClaves(texto);
   const quien = useQuienLoTrae();
@@ -180,13 +184,16 @@ export function BuscadorDePiezas({
         Buscando…
       </p>
     );
-  if (busqueda.resultados.length === 0)
+  const resultados = conPropias
+    ? busqueda.resultados
+    : busqueda.resultados.filter((r) => r.categoria !== CATEGORIA_PROPIA);
+  if (resultados.length === 0)
     return (
       <p className="px-1 py-2 text-pie text-texto-secundario" role="status">
         Nada con ese nombre en el catálogo. Prueba con otra palabra o la clave.
       </p>
     );
-  const visibles = busqueda.resultados.slice(0, limite);
+  const visibles = resultados.slice(0, limite);
   return (
     <ul role="list" aria-label="Piezas del catálogo" className="flex list-none flex-col pl-0">
       {visibles.map((r) => {
@@ -199,6 +206,7 @@ export function BuscadorDePiezas({
               <>
                 {r.clave}
                 {r.excluida ? <span className="text-rojo-texto"> · excluida</span> : null}
+                {r.categoria === CATEGORIA_PROPIA ? " · propia del servicio" : null}
                 {textoContratada(quien, r.clave)}
               </>
             }
@@ -213,7 +221,7 @@ export function BuscadorDePiezas({
           />
         );
       })}
-      {busqueda.resultados.length > visibles.length ? (
+      {resultados.length > visibles.length ? (
         <li className="px-1 pt-2 text-pie text-texto-secundario">
           Hay más: afina la búsqueda con la medida o la clave.
         </li>

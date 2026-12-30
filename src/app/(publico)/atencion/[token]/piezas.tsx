@@ -2,7 +2,7 @@
 
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Aviso, Icono, IconoRecuadro } from "@/componentes/ui";
-import { FALTAS, type Falta } from "@/lib/dominio/atencion";
+import { diaCompleto, FALTAS, horaHablada, type Falta } from "@/lib/dominio/atencion";
 import type { Pedir } from "./usePaciente";
 
 export const Titulo = ({ children }: { children: ReactNode }) => (
@@ -42,6 +42,23 @@ export function Atras({ alVolver }: { alVolver: () => void }) {
 export const Informes = () => (
   <p className="px-2 text-center text-cuerpo text-balance text-texto-secundario">{INFORMES}</p>
 );
+/** El día y la hora probables. */
+export const Cuando = ({
+  que,
+  fecha,
+  hora,
+}: {
+  que: string;
+  fecha: string;
+  hora: string | null;
+}) => (
+  <Tarjeta>
+    <p className="text-cuerpo text-texto-secundario">{que}</p>
+    <p className="text-titulo-grande font-bold text-balance">{diaCompleto(fecha)}</p>
+    {hora ? <p className="text-titulo-2 font-semibold tabular-nums">{horaHablada(hora)}</p> : null}
+  </Tarjeta>
+);
+
 export const INFORMES = "Pregunte cómo sigue en el módulo de informes.";
 
 export function Solo({

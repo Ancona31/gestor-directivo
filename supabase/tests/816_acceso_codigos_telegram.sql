@@ -387,7 +387,7 @@ begin
   assert app.telefono_de(pg_temp.u('c1')) = '9995550178', 'quien ya estaba no cambia';
   -- Sin teléfonos, como antes (cuatro argumentos).
   assert (select count(*) from app.fn_agregar_personas(array['Ofelia Sin Tel'], array[pg_temp.h('1004')],
-                                                       'medico_base', null)) = 1;
+                                                       'residente', null)) = 1;
 end $$;
 -- Alta en bloque de la colegiada con teléfono (campo nuevo opcional).
 do $$

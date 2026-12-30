@@ -47,6 +47,7 @@ async function llenar(page: Page) {
   await page.locator('[data-campo="nss"]').fill("4316207758");
   await page.locator('[data-campo="agregado"]').fill("1M1985OR");
   await page.locator('[data-campo="nombre"]').fill("Josué Prueba Canul");
+  await page.locator('[data-campo="telefono"]').fill("9990000001");
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
   await page.locator('[data-buscador-cie="cie9"] [data-poner-lado="derecho"]').click();

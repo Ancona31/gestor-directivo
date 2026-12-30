@@ -14,7 +14,7 @@ import {
 import { imprimirFormato } from "./apoyo/impresion";
 import { nssFicticio } from "./apoyo/censo";
 import { agregarPendiente } from "./apoyo/agregar-pendiente";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { esperarHidratacion, seAlcanzaALeer } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -330,6 +330,7 @@ test("pendiente simple: un toque (p9); con evidencia, «¿Quedó hecho?» con no
   const tarjeta = page.locator(`[data-vigente="${id}"]`);
   await esperarHidratacion(tarjeta.locator("[data-abrir-pendiente]"));
   await tarjeta.locator("[data-abrir-pendiente]").click();
+  await seAlcanzaALeer(page); // ahí estaba el pendiente de abajo
   await tarjeta.locator('[data-evidencia="hoja"]').click();
   const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   await expect(hoja).toBeVisible();

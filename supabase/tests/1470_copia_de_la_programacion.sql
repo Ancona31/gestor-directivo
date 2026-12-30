@@ -253,8 +253,13 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   l := app.ms_semana(pg_temp.d('L'));
   select contenido -> 'lectura' into strict c from public.programaciones_guardadas where fecha = k;
-  assert c -> 'turnos' = (select jsonb_agg(t order by o) from jsonb_array_elements(l -> 'turnos') with ordinality x (t, o)
-                           where t ->> 'fecha' = k::text), 'los turnos';
+  -- «laProgramaste» (1498) es de quien mira: la copia es de todos y no lo dice de nadie. Lo demás, igual.
+  l := jsonb_set(l, '{turnos}', (select jsonb_agg(t order by o) from jsonb_array_elements(l -> 'turnos') with ordinality x (t, o)
+                                  where t ->> 'fecha' = k::text));
+  assert (l -> 'turnos')::text like '%"laProgramaste": true%', 'quien mira sí la programó';
+  assert (c -> 'turnos')::text like '%"laProgramaste": false%' and (c -> 'turnos')::text not like '%"laProgramaste": true%',
+    'la copia no dice que la programó quien mira';
+  assert c -> 'turnos' = replace((l -> 'turnos')::text, '"laProgramaste": true', '"laProgramaste": false')::jsonb, 'los turnos';
   assert c -> 'salas' = l -> 'salas' and c -> 'servicio' = l -> 'servicio' and c ->> 'lunes' = l ->> 'lunes';
   assert c -> 'dias' = jsonb_build_array(k) and not (c ->> 'puedeProgramar')::boolean;
   -- Cada quien, las de su servicio; la colegiada de otros servicios no entra a Mi servicio.
@@ -301,7 +306,11 @@ begin
   foreach q in array array['f1', 'f3', 'da', 'db'] loop
     if q in ('da', 'db') then perform pg_temp.como(pg_temp.u(q)); else perform pg_temp.cuenta(pg_temp.u(q)); end if;
     r := app.colegiada_guardada(pg_temp.u('a8'));
-    assert pg_temp.en_orden(r -> 'lectura' -> 'turnos') = pg_temp.en_orden(pg_temp.mesa_ahora(j - 6, j)), q || ': los turnos';
+    -- «laProgramaste» (1498) es de quien mira: la copia no lo dice de nadie. Lo demás, igual.
+    assert (r -> 'lectura' -> 'turnos')::text not like '%"laProgramaste": true%', q || ': la copia no dice quién la programó';
+    assert pg_temp.en_orden(r -> 'lectura' -> 'turnos')
+           = pg_temp.en_orden(replace(pg_temp.mesa_ahora(j - 6, j)::text, '"laProgramaste": true', '"laProgramaste": false')::jsonb),
+           q || ': los turnos';
     assert r -> 'lectura' ->> 'rol' = app.mesa_semana(pg_temp.d('L')) ->> 'rol', q;
     assert (r::text like '%Externa Ficticia 01%') = (q = 'f1'), q || ': la de TyO';
     assert (r::text like '%Externa Ficticia 02%') = (q in ('f1', 'f3')), q || ': la de Cirugía';

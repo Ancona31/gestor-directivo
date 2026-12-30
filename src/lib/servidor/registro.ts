@@ -30,7 +30,7 @@ export async function pedirAcceso(
   enviado: DatosSolicitud,
   pin: string,
 ): Promise<ResultadoRegistro> {
-  const { nombre, categoria, grado, rotante, servicioHospital } = enviado ?? {};
+  const { nombre, categoria, grado, rotante, servicioHospital, matricula } = enviado ?? {};
   const datos: DatosSolicitud = {
     nombre: String(nombre ?? "").slice(0, 220),
     categoria: CATEGORIAS.includes(categoria as CategoriaSolicitud)
@@ -38,6 +38,7 @@ export async function pedirAcceso(
       : null,
     grado: esGrado(grado) ? grado : null,
     rotante: rotante === true,
+    matricula: String(matricula ?? "").slice(0, 40),
     // Un id de la lista cerrada; la base comprueba que es de la unidad del enlace.
     servicioHospital:
       typeof servicioHospital === "string" && UUID.test(servicioHospital) ? servicioHospital : null,

@@ -343,7 +343,7 @@ begin
                                  pg_temp.k('s2'), pg_temp.d(0), 'matutino')) like 'PT409:%';
   -- Lo de otro servicio no se toca.
   perform pg_temp.como(pg_temp.u('d3'));
-  assert pg_temp.error_de(format('select app.fn_mesa_liberar(%L)', pg_temp.k('q1'))) like '42501:%';
+  assert pg_temp.error_de(format('select app.fn_mesa_liberar(%L)', pg_temp.k('q1'))) like 'P0002:%';
   -- Argus: la jefa de Cirugía general ve su cirugía de consulta externa; el moderador no hasta que la sube.
   perform pg_temp.cuenta(pg_temp.u('f3'));
   c := app.mesa_cola();

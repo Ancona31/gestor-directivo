@@ -217,13 +217,8 @@ export function Paciente({ token }: { token: string }) {
         <Fecha
           cirugia={inicio.cirugia}
           enPiso={!!inicio.piso}
-          telefono={inicio.telefono}
           pedir={pedir}
           alVolver={ir("inicio")}
-          alCambiarTelefono={() => {
-            setSigue("fecha");
-            setPaso("contacto");
-          }}
         />
       );
     case "piso":

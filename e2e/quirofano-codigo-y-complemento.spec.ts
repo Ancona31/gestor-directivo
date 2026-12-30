@@ -115,6 +115,7 @@ async function llenarResto(page: Page, nss: string, nombre: string) {
   await page.locator('[data-campo="nss"]').fill(nss);
   await page.locator('[data-campo="agregado"]').fill("1m1985or");
   await page.locator('[data-campo="nombre"]').fill(nombre);
+  await page.locator('[data-campo="telefono"]').fill("9990000001");
   await eleccion(page, "¿Requiere material de osteosíntesis?", "No");
   await eleccion(page, "¿Está incapacitado?", "No");
   await eleccion(page, "Prioridad", "Puede esperar");

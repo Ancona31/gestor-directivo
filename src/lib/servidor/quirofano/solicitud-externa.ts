@@ -35,6 +35,7 @@ import { confirmarSubida, urlDeLectura } from "@/lib/servidor/archivos";
  *  - buscarOperacionExterna(texto)                 buscador CIE-9 (lo usa el ingreso de Piso).
  *  - guardarVigenciasExterna(valores, version)      jefe y suplente.
  *  - retirarSolicitudExterna(cirugia, motivo, version)  quien la mandó (sin fecha) o la jefatura.
+ *  - marcarSolicitudPrioritaria(cirugia, sí o no)  la jefatura.
  *  - renovarEstudiosExterna(cirugia, envio)          las fechas de los estudios nuevos (1416).
  * El archivo nunca pasa por aquí: el navegador lo sube directo a Storage.
  *
@@ -155,6 +156,19 @@ export async function retirarSolicitudExterna(
   if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
   const r = await casos.retirarSolicitud(s.cliente, cirugiaId, motivo, version);
+  if (r.ok) refresh();
+  return r;
+}
+
+/** La jefatura la marca como prioritaria, o se lo quita. */
+export async function marcarSolicitudPrioritaria(
+  cirugiaId: string,
+  prioritaria: boolean,
+): Promise<Hecho> {
+  const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+  const r = await casos.marcarPrioritaria(s.cliente, cirugiaId, prioritaria);
   if (r.ok) refresh();
   return r;
 }

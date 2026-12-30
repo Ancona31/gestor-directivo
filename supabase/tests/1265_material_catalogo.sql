@@ -179,7 +179,7 @@ do $$
 begin
   assert (select count(*) from public.claves_material_nacional) = 548;
   assert (select array_agg(categoria order by orden) from app.categorias_claves_material())
-       = array['Placas', 'Tornillos y rondanas', 'Clavos intramedulares', 'Agujas, alambres y cable',
+       = array['Propias del servicio', 'Placas', 'Tornillos y rondanas', 'Clavos intramedulares', 'Agujas, alambres y cable',
                'Fijadores externos', 'Columna', 'Prótesis de cadera', 'Prótesis de rodilla',
                'Prótesis de hombro, codo y pie', 'Prótesis tumoral', 'Cirugía de pie', 'Artroscopia',
                'Injerto y cemento', 'Brocas, fresas y guías'];

@@ -40,7 +40,7 @@ create or replace function pg_temp.pedir(codigo text, sid uuid, nombre text, cat
                                           servicio_hospital uuid, n integer) returns text
 language sql as $$
   select app.fn_registrar_solicitud(codigo, sid, nombre, categoria, null, false, pg_temp.prehash(n),
-                                    pg_temp.equipo(n), servicio_hospital)
+                                    pg_temp.equipo(n), servicio_hospital, case categoria when 'medico_base' then (11010000 + n)::text end)
 $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
