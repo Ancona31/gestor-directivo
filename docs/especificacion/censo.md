@@ -441,14 +441,27 @@ Origen y citas: `docs/especificacion/origen/fallas-de-fondo-6-dic.md`. Migracion
   reprogramar: <motivo>»**, que cada quien cierra; queda una marca discreta «Reprogramar» en la
   fila. Si el motivo cambia, la burbuja vuelve. No crea pendientes ni cambia el estado. (El cierre
   se recuerda por dispositivo.)
-- **Camino 2: «Programar sin protocolo / de urgencia»** (0641). Solo jefe y médicos de base (lo
-  comprueba la base). Motivo obligatorio de un toque: Urgencia · Indicación de la dirección o del
-  servicio · No hay especialista en la unidad · Otro (con texto). Muestra todo lo que falta o es
-  «no apto» antes de confirmar y guarda quién, cuándo, motivo y lo que faltaba
-  (`public.protocolo_excepciones`). El paciente queda «Sin protocolo completo» en la ficha, el
-  censo y el pase; los pendientes siguen abiertos; la marca termina sola cuando el protocolo se
-  completa. La deshace quien la puso o el jefe. La urgencia aceptada (0467) se lee como la misma
-  excepción. No salta las detenciones de «Programar» (piel o infección, otro).
+- **«Programar sin protocolo», directo a Quirófano** (1509, 30-dic-2026; cambia el camino 2 del
+  6-dic). Solo jefe y médicos de base (lo comprueba la base). Sin paso de motivo.
+  - **Grave**, en cualquier estado, también operado: «Programar sin protocolo» abre «Solicitar
+    urgencia» de Quirófano con el paciente ya puesto (`/quirofano/urgencia?paciente=<estancia>`). La
+    urgencia conserva su motivo y guarda lo suyo; Piso no guarda nada más.
+  - **Sin estar grave**: en «Acciones», «Programar sin protocolo quirúrgico». Una advertencia dice
+    que no tiene protocolo completo y lo que falta, también el material sin elegir; «Continuar» sigue
+    a «Mi servicio» con el paciente puesto (`/quirofano?programar=<estancia>`) para darle día y sala.
+    El médico de base no da día: se le dice que quedó en «Por programar» y que la jefatura le da día
+    y sala. Vale también para el operado en evolución, sin iniciar otra vez el protocolo.
+  - Se guarda quién, cuándo y qué faltaba (`public.programaciones_directas`). Tocar el botón no
+    cambia el estado, los pendientes ni la primera cirugía. La ficha lo dice, con «Deshacer» para
+    quien lo puso o el jefe mientras no esté programado. Sigue vigente si la cirugía regresa a la
+    cola o se suspende; termina cuando se realiza o se cancela, y no cuenta al egresar.
+  - No salta lo que lo detiene (piel o infección, otro). Con hemoglobina para transfundir o glucosa
+    no operable, quien está en protocolo sigue por «Programar de todos modos», con su motivo (0960);
+    en los demás, el valor se dice en la advertencia.
+  - Quirófano pregunta `app.programar_directo_vigente(estancia)`: quién, cuándo y qué faltaba, o nulo.
+  - Las marcas «Sin protocolo completo» (0641) ya puestas siguen como estaban: se ven en la ficha, el
+    censo y el pase, terminan solas al completarse el protocolo y las deshace quien la puso o el jefe.
+    La urgencia aceptada (0467) se lee como la misma excepción.
 - **Material de osteosíntesis** (0642): termina al imprimir la hoja o al entregarla sin imprimir
   (lo primero), como «Material solicitado» con quién y cuándo; sin recabar. El dato queda para
   Quirófano (`app.material_solicitado_de`); el flujo de Quirófano no se construye aquí.

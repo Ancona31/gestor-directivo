@@ -214,6 +214,21 @@ export interface LabsAlterados {
   desde: string | null;
 }
 
+/**
+ * «Programar sin protocolo quirúrgico» vigente (app.programar_directo_vigente, 1509): quién, cuándo y
+ * qué faltaba. No cambia el estado; sigue vigente ya programado, y ahí no se deshace.
+ */
+export interface ProgramarDirecto {
+  id: string;
+  quien: string | null;
+  cuando: string;
+  falta: string[];
+  /** Piel, infección u otro que lo detiene, aunque se haya puesto después. */
+  detenido: string | null;
+  programada: boolean;
+  puede_deshacer: boolean;
+}
+
 export interface JuicioProtocolo {
   listo: boolean;
   requiere: boolean;
@@ -385,6 +400,8 @@ export interface FilaCenso {
   programar?: ProgramarCirugia | null;
   /** El juicio del protocolo (0640): el único que dice si está completo. */
   protocolo?: JuicioProtocolo | null;
+  /** «Programar sin protocolo quirúrgico» vigente (1509), o null. */
+  programar_directo?: ProgramarDirecto | null;
   /** Operado (cirugía realizada o ingreso posquirúrgico; app.estancia_operada, 0640). */
   operado?: boolean;
   cirugia: {
