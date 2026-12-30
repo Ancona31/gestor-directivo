@@ -136,7 +136,7 @@ describe("Quirófano en Piso (E1, Q3B)", () => {
     expect(reprogramada.suspension).toBeNull();
   });
 
-  it("suspendida y luego operada de urgencia (1525): queda la operación, no la suspensión", () => {
+  it("suspendida y luego operada de urgencia (1528): queda la operación, no la suspensión", () => {
     const s = {
       cirugia_id: "s",
       tipo: "suspendida" as const,

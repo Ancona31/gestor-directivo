@@ -1135,7 +1135,7 @@ function SelectorProtocolo({
 
 // ── Piezas de la tabla y las tarjetas ────────────────────────────────────────────────────────────
 
-/** 1525: la base cierra así la suspendida que se operó de urgencia. */
+/** 1528: la base cierra así la suspendida que se operó de urgencia. */
 const SE_OPERO_DE_URGENCIA = "Se operó de urgencia";
 
 function PildoraEstado({ s }: { s: SolicitudServicio }) {

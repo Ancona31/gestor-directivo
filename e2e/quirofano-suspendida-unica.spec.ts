@@ -12,8 +12,9 @@ import { pacienteEn } from "./apoyo/salidas";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Pedido 154 (1525): una operación suspendida no deja otra abierta.
- *  1. Al ingresar a quien traía suspendida una de consulta externa, se ofrece y se liga esa misma.
+ * Pedido 154 (1528): una operación suspendida no deja otra abierta.
+ *  1. Al ingresar por cualquier vía a quien traía suspendida una de consulta externa, se ofrece y se liga esa misma; o se
+ *     deja pendiente y no se liga.
  *  2. Operado de urgencia de lo mismo, la suspendida sale sola de Suspendidas, con aviso y «Deshacer», al
  *     cerrar y al volver a abrir la ya cerrada.
  * Datos ficticios. Con CAPTURAS_154=<carpeta> deja además las vistas.
@@ -71,7 +72,8 @@ const comoEsta = (id: string) =>
           from public.cirugias c join public.cirugia_suspensiones s on s.cirugia_id = c.id where c.id = '${id}'`);
 const DIA = /\d{1,2} de [a-z]+/;
 
-test("al ingresar, la externa suspendida se ofrece y se liga esa misma", async ({ page }) => {
+/** Alguien con una suspendida de consulta externa, en el ingreso por esa vía y ya con su diagnóstico y su estudio. */
+async function ingresando(page: Page, via: string) {
   const s = await sembrarCensoIngreso();
   const nss = nssFicticio();
   const paciente = randomUUID();
@@ -80,7 +82,7 @@ test("al ingresar, la externa suspendida se ofrece y se liga esa misma", async (
   const cirugia = suspendida(s, { paciente });
 
   await entrarComoResidente(page, s);
-  await page.goto("/censo/ingresar?via=consulta_externa");
+  await page.goto(`/censo/ingresar?via=${via}`);
   await embudo(page).getByLabel("NSS").fill(nss);
 
   await paso(page)
@@ -91,6 +93,15 @@ test("al ingresar, la externa suspendida se ofrece y se liga esa misma", async (
   await embudo(page).getByLabel("Complemento diagnóstico").fill("Fractura de cadera derecha");
   await opcion(page, "Continuar").click();
   await estudioDeImagen(page, "no_aplica");
+  return { paciente, cirugia };
+}
+const alResumen = (page: Page) =>
+  embudo(page)
+    .getByRole("button", { name: /Ir al resumen/ })
+    .click();
+
+test("al ingresar, la externa suspendida se ofrece y se liga esa misma", async ({ page }) => {
+  const { paciente, cirugia } = await ingresando(page, "consulta_externa");
   await opcion(page, /^Se interna para operarse/).click();
 
   // La suspendida, con su día, su causa y su cirujano; no viene elegida.
@@ -131,6 +142,44 @@ test("al ingresar, la externa suspendida se ofrece y se liga esa misma", async (
   ).toBe("1|1");
   expect(comoEsta(cirugia)).toBe("suspendida|abierta|");
 });
+
+for (const [via, entra, liga] of [
+  ["urgencias", async () => {}, true],
+  // «Ir al resumen» pasa antes por la pregunta.
+  ["otro_servicio", alResumen, true],
+  ["consulta_externa", (page: Page) => opcion(page, /^Otra razón/).click(), false],
+] as const)
+  test(`por ${via}${liga ? "" : ", otra razón"}: ${liga ? "se liga la misma" : "la deja pendiente y no se liga"}`, async ({
+    page,
+  }) => {
+    const { paciente, cirugia } = await ingresando(page, via);
+    await entra(page);
+    await expect(pregunta(page)).toHaveText("¿Cuál es su cirugía?");
+    const suya = paso(page).locator(`[data-ligable="${cirugia}"]`);
+    await expect(suya).toHaveAttribute("aria-pressed", "false");
+    expect(await colisiones(page, "[data-paso]:not([data-saliente])")).toEqual([]);
+    await foto(page, `ingreso-${via}`);
+    await (liga ? suya : opcion(page, /^Ninguna de estas/)).click();
+    await expect(pregunta(page)).not.toHaveText("¿Cuál es su cirugía?");
+    if (via !== "otro_servicio") await alResumen(page);
+    // Lo que falte por contestar no es esto.
+    const material = opcion(page, /^No requiere material|^No$/);
+    const fila = embudo(page).locator("#s-suspendida");
+    await expect(material.or(fila).first()).toBeVisible();
+    if (!(await fila.isVisible())) await material.click();
+    await expect(fila).toContainText(
+      liga ? /Se liga: suspendida el \d{1,2} de [a-z]+/ : /Ninguna de estas/,
+    );
+    await foto(page, `resumen-${via}`);
+    await opcion(page, "Ingresar al censo").click();
+    await irAlCensoTrasIngresar(page);
+    expect(
+      psql(
+        `select count(*) || '|' || count(c.estancia_id) from public.cirugias c where c.paciente_id = '${paciente}'`,
+      ),
+    ).toBe(liga ? "1|1" : "1|0");
+    expect(comoEsta(cirugia)).toBe("suspendida|abierta|");
+  });
 
 test("operado de urgencia de lo mismo: sale de Suspendidas, y «Deshacer» la regresa con su material", async ({
   page,

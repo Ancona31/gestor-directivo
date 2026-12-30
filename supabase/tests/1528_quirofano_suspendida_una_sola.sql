@@ -1,4 +1,4 @@
--- 1525 · Una suspendida no se repite ni se queda abierta cuando ya se operó. Dos hospitales: Ana (jefa) y Beto (suplente) en A;
+-- 1528 · Una suspendida no se repite ni se queda abierta cuando ya se operó. Dos hospitales: Ana (jefa) y Beto (suplente) en A;
 -- Carla (jefa) en B, la vecina. Todo ficticio.
 --  1. Forma y permisos. 2. Al ingresar se ofrece y se liga; no se crea otra. 3. De qué lado es.
 --  4. La urgencia operada la cierra; la suspensión no se edita. 5. Cuándo no. 6. «Deshacer» y repetir. 7. Material.
@@ -73,7 +73,7 @@ declare f text; quien text;
 begin
   foreach f in array array['app.lado_de_cirugia(public.cirugias)', 'app.suspendida_que_se_opero(public.cirugias)', 'app.suspendida_operada_json(public.cirugias)',
       'app.suspendida_ya_operada(public.cirugias, uuid)', 'app.suspendida_operada_regresa(public.cirugias, boolean)',
-      'app.suspension_operada_el(public.cirugia_suspensiones)', 'app.exigir_sin_suspendida(public.estancias)'] loop
+      'app.suspension_operada_el(public.cirugia_suspensiones)', 'app.exigir_sin_suspendida(public.estancias, text, text)'] loop
     foreach quien in array array['anon', 'authenticated', 'service_role'] loop
       assert not has_function_privilege(quien, f, 'execute'), quien || ' ' || f;
     end loop;
@@ -130,6 +130,47 @@ begin
     r := app.fn_ms_reprogramar(c, pg_temp.t('propia-' || h), pg_temp.dia('u' || h), 'matutino', 1::smallint, false, 60, p_sin_protocolo => true, p_festivo_ok => true);
     assert pg_temp.como_esta('liga' || h) = 'programada|1|cerrada' and pg_temp.cirugias('liga' || h) = 1, r::text;
     perform app.exigir_sin_suspendida(x) from public.estancias x where x.id = e;
+  end loop;
+end $$;
+-- Entra por cualquier vía: se liga la misma. Si se deja pendiente, no se liga, y programar lo mismo no crea otra.
+do $$
+declare r jsonb; h text; v text; v_nss text; e uuid; c uuid; n integer := 10; x public.estancias;
+begin
+  foreach h in array array['a', 'b'] loop
+    foreach v in array array['urgencias', 'otro_servicio', 'consulta_externa', 'posquirurgico'] loop
+      n := n + 1;
+      c := pg_temp.externa(h, 9, '79.35', 'Clavo de fémur derecho');
+      v_nss := '98014601' || n;
+      update public.pacientes p set nss = v_nss from public.cirugias y where y.paciente_id = p.id and y.id = c;
+      perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
+      update public.cirugias set estado = 'programada' where id = c;
+      perform app.fn_suspender(c, 'suspendida', 'falta_insumos');
+      r := app.cirugias_ligables(v_nss, '1M1990OR');
+      assert r #>> '{0,cirugia_id}' = c::text and r #>> '{0,suspendida,lado}' = 'derecho', v || r::text;
+      e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Externa Ficticia', p_via_ingreso => v::public.via_ingreso,
+        p_via_ingreso_detalle => case when v = 'otro_servicio' then 'Medicina interna' end,
+        p_nss => v_nss, p_agregado => '1M1990OR', p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura ficticia Garden IV', p_lado => 'derecho',
+        p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false, p_requiere_protocolo => true) ->> 'estancia_id')::uuid;
+      select * into x from public.estancias where id = e;
+      assert (select estancia_id is null from public.cirugias where id = c), v || ': no se liga sola';
+      -- Lo mismo no nace otra vez; otra operación, el otro lado o la de otro paciente, sí.
+      assert pg_temp.falla(format('select app.exigir_sin_suspendida(y, ''79.35'', ''Clavo de fémur'') from public.estancias y where id = %L', e)) ->> 'pista' = 'suspendida', v;
+      assert pg_temp.falla(format('select app.exigir_sin_suspendida(y) from public.estancias y where id = %L', e)) ->> 'pista' = 'suspendida', v;
+      assert pg_temp.falla(format('select app.fn_mesa_completar_codigo(''estancia'', %L, ''79.35'', ''Clavo de fémur'')', e)) ->> 'pista' = 'suspendida', v;
+      perform app.exigir_sin_suspendida(x, '81.51', 'Prótesis de cadera derecha');
+      perform app.exigir_sin_suspendida(x, '79.35', 'Clavo de fémur izquierdo');
+      assert (select count(*) from public.cirugias y where y.paciente_id = x.paciente_id) = 1, v;
+      -- La vecina no la liga.
+      perform pg_temp.soy(case h when 'a' then 'carla' else 'ana' end);
+      assert pg_temp.falla(format('select app.fn_ligar_cirugia(%L, %L)', e, c)) ->> 'codigo' = 'P0002', v;
+      perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
+      r := app.fn_ligar_cirugia(e, c, (select version from public.cirugias where id = c));
+      assert r ->> 'estado_paciente' = x.estado::text and not (r ->> 'repetido')::boolean, v || r::text;
+      assert (select y.estado || '|' || (y.estancia_id = e) from public.cirugias y where id = c) = 'suspendida|true'
+         and app.cola_suspendidas() @> jsonb_build_array(jsonb_build_object('cirugia_id', c)), v;
+      assert pg_temp.falla(format('select app.fn_mesa_completar_codigo(''estancia'', %L, ''81.51'', ''Prótesis'')', e)) ->> 'pista' = 'suspendida', v;
+      assert (select count(*) from public.cirugias y where y.paciente_id = x.paciente_id) = 1, v;
+    end loop;
   end loop;
 end $$;
 -- Egresó con ella: ya no se ofrece.

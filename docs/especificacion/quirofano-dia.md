@@ -81,7 +81,7 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
 - Cirugía sin cierre: reglas del 30-nov (tope de 6 horas, «Sin cierre registrado», nunca se inventa
   una hora, lista para el jefe).
 
-### La suspendida que se opera de urgencia (Ángel, 30-dic; 1525)
+### La suspendida que se opera de urgencia (Ángel, 30-dic; 1528)
 
 - Al cerrar una **urgencia**, si el paciente tenía una suspendida por reprogramar del **mismo código y lado**, esa
   sale sola de Suspendidas. El cierre lo avisa («Salió de Suspendidas la del 12 de enero») con «Deshacer», que

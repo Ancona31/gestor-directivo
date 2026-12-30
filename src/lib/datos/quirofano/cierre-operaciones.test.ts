@@ -35,7 +35,7 @@ describe("casos de uso de Quirófano con un cliente recibido", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("«Deshacer» de la suspendida que se cerró sola (1525): qué pasó con su material", async () => {
+  it("«Deshacer» de la suspendida que se cerró sola (1528): qué pasó con su material", async () => {
     expect(await deshacerSuspendidaOperada(cliente, "x")).toMatchObject({ ok: false });
     expect(rpc).not.toHaveBeenCalled();
     for (const [de, a] of [

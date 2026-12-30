@@ -174,7 +174,9 @@ import {
   TRATAMIENTO_DE_PROPOSITO,
   cirugiaALigar,
   ligablesDelProposito,
-  ligarOk,
+  pasoPorLigar,
+  suspendidaALigar,
+  suspendidasAparte,
   pideMaterial,
   posoperadoDeExterna,
   urgenciaRegistrada,
@@ -655,11 +657,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   }, [faltaFamilia, nssClave]);
   const familiares = familia?.nss === nssClave ? familia.pacientes : [];
 
-  // ── Su cirugía en Quirófano (0951, 0967): consulta externa y urgencia sin programar ──
+  // ── Su cirugía en Quirófano (0951, 0967) y su suspendida (1528), por cualquier vía ──
   // Con NSS y agregado válidos, las cirugías ligables de ese paciente (en el servicio de la sesión).
-  const quiereLigables = d.via === "consulta_externa" || urgenciaSinRegistro(d);
   useEffect(() => {
-    if (!abierto || !quiereLigables || !nssClave || !agrClave) return;
+    if (!abierto || !nssClave || !agrClave) return;
     let vigente = true;
     void buscarCirugiasLigables(nssClave, agrClave)
       .then((r) => {
@@ -673,7 +674,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     return () => {
       vigente = false;
     };
-  }, [abierto, quiereLigables, nssClave, agrClave]);
+  }, [abierto, nssClave, agrClave]);
   /** Escribió un agregado casi igual al de alguien ya guardado: ¿es la misma persona? */
   const parecido =
     paso === "agregado" && !d.conocido && agregadoOk(d.agregado) && !esperandoNss
@@ -1796,21 +1797,25 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               </BotonPie>
             ) : undefined,
         };
-      case "ligar": {
-        const lista = ligablesDelProposito(d);
-        const elegida = cirugiaALigar(d);
+      case "ligar":
+      case "suspendida": {
+        // «suspendida»: la que esperaba fecha de quien entra por otra cosa.
+        const aparte = paso === "suspendida";
+        const operada = !aparte && d.proposito === "posoperado";
+        const lista = aparte ? suspendidasAparte(d) : ligablesDelProposito(d);
+        const elegida = aparte ? suspendidaALigar(d) : cirugiaALigar(d);
+        const ligarla = (id: string) => (x: DatosEmbudoIngreso) =>
+          aparte ? { ...x, ligarSuspendida: id } : { ...x, ligar: id };
         return {
-          seccion: "Consulta externa",
-          pregunta:
-            d.proposito === "posoperado" ? "¿De qué cirugía viene?" : "¿Cuál es su cirugía?",
-          ayuda:
-            d.proposito === "posoperado"
-              ? "Ya está cerrada en Quirófano: se liga y no se captura dos veces."
-              : !lista.some((c) => c.suspendida)
-                ? "Ya está programada en Quirófano: entra «Programado» con su día."
-                : lista.length > 1
-                  ? "Elige la que se le va a hacer."
-                  : "Se suspendió y espera fecha: se reprograma esa misma.",
+          seccion: aparte ? "Cirugía" : "Consulta externa",
+          pregunta: operada ? "¿De qué cirugía viene?" : "¿Cuál es su cirugía?",
+          ayuda: operada
+            ? "Ya está cerrada en Quirófano: se liga y no se captura dos veces."
+            : !lista.some((c) => c.suspendida)
+              ? "Ya está programada en Quirófano: entra «Programado» con su día."
+              : lista.length > 1
+                ? "Elige la que se le va a hacer."
+                : "Se suspendió y espera fecha: se reprograma esa misma.",
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Cirugías en Quirófano">
               {lista.map((c) => (
@@ -1828,10 +1833,10 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   ]
                     .filter(Boolean)
                     .join(" · ")}
-                  icono={d.proposito === "posoperado" ? "tijeras" : "calendario"}
-                  color={d.proposito === "posoperado" ? "morado" : "turquesa"}
+                  icono={operada ? "tijeras" : "calendario"}
+                  color={operada ? "morado" : "turquesa"}
                   seleccionada={elegida?.cirugiaId === c.cirugiaId}
-                  onClick={() => elegir((x) => ({ ...x, ligar: c.cirugiaId }))}
+                  onClick={() => elegir(ligarla(c.cirugiaId))}
                 />
               ))}
               <OpcionEmbudo
@@ -1840,16 +1845,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 descripcion="Ingresa sin ligar una cirugía"
                 icono="cruz"
                 color="gris"
-                seleccionada={d.ligar === ""}
-                onClick={() => elegir((x) => ({ ...x, ligar: "" }))}
+                seleccionada={(aparte ? d.ligarSuspendida : d.ligar) === ""}
+                onClick={() => elegir(ligarla(""))}
               />
             </GrupoOpcionesEmbudo>
           ),
           pie: elegida ? (
-            <BotonPie
-              id="f-ligar"
-              onClick={() => listo((x) => ({ ...x, ligar: elegida.cirugiaId }))}
-            >
+            <BotonPie id="f-ligar" onClick={() => listo(ligarla(elegida.cirugiaId))}>
               Continuar
             </BotonPie>
           ) : undefined,
@@ -3164,6 +3166,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           titular: titularValido,
           cirugiaInfo: {
             procedimiento: c.procedimiento,
+            cie9: c.procedimientoCie9,
             fin: c.fin,
             sangradoMl: c.sangradoMl,
             mayor: c.mayor,
@@ -3869,8 +3872,23 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     }`
                   : undefined
               }
-              etiqueta={pendiente(!ligarOk(d))}
+              etiqueta={pendiente(pasoPorLigar(d) === "ligar")}
               onClick={editar(ligablesDelProposito(d).length ? "ligar" : "proposito")}
+            />
+          ) : null}
+          {suspendidasAparte(d).length ? (
+            <FilaResumen
+              id="s-suspendida"
+              clave="Cirugía"
+              valor={
+                suspendidaALigar(d)
+                  ? `Se liga: suspendida el ${fechaDiaMes(suspendidaALigar(d)!.suspendida!.fecha)}`
+                  : d.ligarSuspendida === ""
+                    ? "Ninguna de estas"
+                    : "—"
+              }
+              etiqueta={pendiente(pasoPorLigar(d) === "suspendida")}
+              onClick={editar("suspendida")}
             />
           ) : null}
           {d.via !== "otro_servicio" ? (
@@ -4176,8 +4194,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 // Falta decir si se liga la suspendida, o el Sí/No del material: primero esa pregunta y,
                 // al contestarla, el resumen.
                 enviar(
-                  !ligarOk(d)
-                    ? { tipo: "editar", paso: "ligar" }
+                  pasoPorLigar(d)
+                    ? { tipo: "editar", paso: pasoPorLigar(d)! }
                     : materialOk(d)
                       ? { tipo: "resumen" }
                       : { tipo: "editar", paso: "material" },

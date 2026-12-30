@@ -16,7 +16,7 @@ const MATERIAL = {
 } as const;
 
 /**
- * La suspendida que salió sola de Suspendidas al operarla de urgencia (pedido 154, 1525), con «Deshacer».
+ * La suspendida que salió sola de Suspendidas al operarla de urgencia (pedido 154, 1528), con «Deshacer».
  * Sale al terminar de cerrar y al volver a abrir la ya cerrada; `cirugiaId` es la urgencia.
  */
 export function SuspendidaOperada({

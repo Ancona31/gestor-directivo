@@ -28,7 +28,7 @@ export interface SuspensionBd {
   en: string;
   via: "qr" | "mano";
   resuelta: boolean;
-  /** 1525: no se reprogramó; se operó de urgencia ese día. */
+  /** 1528: no se reprogramó; se operó de urgencia ese día. */
   operada_el: string | null;
   /** Su paciente egresó: dejó de esperar fecha (1424). */
   salio_en: string | null;
@@ -59,7 +59,7 @@ export interface ExternaBd {
   puede_retirar: boolean;
 }
 
-/** 1525: la suspendida que se cerró sola al operarla de urgencia, para el aviso y su «Deshacer». */
+/** 1528: la suspendida que se cerró sola al operarla de urgencia, para el aviso y su «Deshacer». */
 export interface SuspendidaOperadaBd {
   cirugia_id: string;
   /** El día en que se suspendió. */

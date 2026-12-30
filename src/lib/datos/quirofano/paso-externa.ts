@@ -6,7 +6,7 @@
  *
  *  - leerCirugiasLigables(nss, agregado)  `app.cirugias_ligables`: las cirugías de ese paciente (en
  *        la unidad y el servicio de la sesión) que se pueden ligar: programadas (para operarse, con
- *        su día, turno y hora), suspendidas de consulta externa que esperan fecha (1525) o realizadas (posoperado). Lista vacía si no hay o el NSS no sirve.
+ *        su día, turno y hora), suspendidas de consulta externa que esperan fecha (1528) o realizadas (posoperado). Lista vacía si no hay o el NSS no sirve.
  *  - ligarCirugia(estancia, cirugía)      `app.fn_ligar_cirugia`: liga una a la estancia recién
  *        ingresada del mismo paciente. La base deja al paciente «Programado» (con su fecha en la
  *        preparación) o «En evolución · Vigilancia posquirúrgica» (posoperado).
@@ -25,10 +25,12 @@ export interface CirugiaLigable {
   cirujano: { id: string; nombre: string } | null;
   /** «3 de diciembre, turno matutino, primera hora» (si está programada). */
   programada: { fecha: string; turno: string | null; inicio: string; texto: string } | null;
-  /** 1525: se suspendió y espera fecha; ligada, se reprograma esa misma. */
+  /** 1528: se suspendió y espera fecha; ligada, se reprograma esa misma. */
   suspendida?: {
     fecha: string;
     causa: string | null;
+    /** Null si no se sabe. */
+    lado?: string | null;
     /** Lleva material y ya no está pedido: el ingreso lo pregunta. */
     faltaMaterial: boolean;
   } | null;
@@ -69,6 +71,7 @@ export function cirugiaLigableDeLaBase(crudo: unknown): CirugiaLigable | null {
       ? {
           fecha: texto(su.fecha) ?? "",
           causa: texto(su.causa),
+          lado: texto(su.lado),
           faltaMaterial: su.falta_material === true,
         }
       : null,

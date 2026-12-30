@@ -80,7 +80,7 @@ export interface ResultadoCerrar {
   /** 1262: a dónde fue el de consulta externa y cómo quedó su ingreso. */
   destino: Destino | null;
   ingreso: ResultadoIngreso | null;
-  /** 1525: la suspendida que salió de Suspendidas porque era esta misma operación. */
+  /** 1528: la suspendida que salió de Suspendidas porque era esta misma operación. */
   suspendida: SuspendidaOperadaBd | null;
 }
 
@@ -144,7 +144,7 @@ export type MaterialQueRegresa = "regreso" | "otro" | null;
 
 /**
  * «Deshacer» de la suspendida que se cerró sola al operarla de urgencia
- * (`app.fn_deshacer_suspendida_operada`, 1525): regresa a Suspendidas con su material. `cirugiaId` es la
+ * (`app.fn_deshacer_suspendida_operada`, 1528): regresa a Suspendidas con su material. `cirugiaId` es la
  * urgencia; repetirlo no cambia nada.
  */
 export async function deshacerSuspendidaOperada(

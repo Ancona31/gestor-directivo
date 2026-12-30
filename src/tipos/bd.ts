@@ -1911,7 +1911,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "exigir_sin_suspendida":
-{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: undefined
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_cie9"?: string,"p_texto"?: string }; Returns: undefined
                            },
 "expandir_termino":
 { Args: { "p": string }; Returns: string
