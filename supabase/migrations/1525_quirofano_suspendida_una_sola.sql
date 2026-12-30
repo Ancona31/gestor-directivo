@@ -98,8 +98,19 @@ begin
   if app.suspendida_que_se_opero(u) is distinct from v_id then
     return null;
   end if;
-  -- El que se pidió en Piso y la esperaba también es suyo.
+  -- Su pedido se hizo después de salir de la urgencia: alguien todavía la espera, y sigue pendiente.
+  if exists (select from public.solicitudes_material x
+              left join public.pendientes p on p.id = x.pendiente_id and p.servicio_id = x.servicio_id
+             where x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.cirugia_id = v_id and x.anulada_en is null
+               and greatest(x.creado_en, p.creado_en) > app.material_salida(u)) then
+    return null;
+  end if;
+  -- El que se pidió en Piso y la esperaba también es suyo; el de después de salir es para lo que sigue.
   m := (app.material_destino(v_servicio, v_unidad, v_id, null)).m;
+  if m.creado_en > app.material_salida(u)
+     or exists (select from public.pendientes p where p.id = m.pendiente_id and p.servicio_id = v_servicio and p.creado_en > app.material_salida(u)) then
+    m := null;
+  end if;
   update public.solicitudes_material x set cirugia_id = v_id
    where x.id = m.id and x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.cirugia_id is null and x.anulada_en is null;
   perform app.material_al_quitar_cirugia(v_id);
@@ -107,14 +118,8 @@ begin
    where cirugia_id = v_id and servicio_id = v_servicio and unidad_id = v_unidad and tipo = 'suspendida'
      and resuelta_en is null and anulada_en is null;
   update public.cirugias set estado = 'cancelada' where id = v_id and servicio_id = v_servicio and unidad_id = v_unidad;
-  -- Sin otra por hacer, su pendiente de material tampoco se pide: como en app.material_al_operar.
-  if u.estancia_id is not null and app.material_sin_senas_de_otra(u) then
-    update public.pendientes
-       set estado = 'cancelado', cerrado_en = now(), cerrado_por = p_quien, cierre_decision = 'no_aplica',
-           cierre_nota = 'Ya se operó', datos = datos || jsonb_build_object('ya_se_opero', u.id)
-     where servicio_id = v_servicio and unidad_id = v_unidad and estancia_id = u.estancia_id and tipo = 'material_osteosintesis'
-       and estado = 'abierto' and creado_en <= app.material_salida(u);
-  end if;
+  -- Ya sin ella por hacer: su pendiente de material tampoco se pide.
+  perform app.material_al_operar(u, p_quien);
   perform app.quirofano_enviar(v_unidad, null, null, null);  -- «Suspendidas», en vivo
   return app.suspendida_operada_json(u);
 end $$;
@@ -160,6 +165,10 @@ begin
    where id = s.id and servicio_id = v_servicio and unidad_id = v_unidad;
   perform set_config('app.suspension_regresa', '', true);
   update public.cirugias set estado = 'suspendida' where id = c.id and servicio_id = v_servicio and unidad_id = v_unidad;
+  -- Primero su pendiente: el pedido que regresa apunta al que renace.
+  if u.estancia_id is not null then
+    perform app.material_al_anular_cierre(v_servicio, u.estancia_id, u.id);
+  end if;
   if v_pedido then
     v_material := coalesce(app.material_al_regresar_cirugia(c.id), 'otro');
   end if;
@@ -176,9 +185,6 @@ begin
        where id = d.id and servicio_id = v_servicio and unidad_id = v_unidad;
       perform set_config('app.directa_regresa', '', true);
     end if;
-  end if;
-  if u.estancia_id is not null then
-    perform app.material_al_anular_cierre(v_servicio, u.estancia_id, u.id);
   end if;
   perform app.quirofano_enviar(v_unidad, null, null, null);
   return jsonb_build_object('cirugia_id', c.id, 'material', v_material);
@@ -252,6 +258,15 @@ end$b$);
   end if;
 
   -- Ya estaba internado: lo que el cierre disparó en Piso.$b$);
+
+  -- «Otro» también es el que se pidió en Piso mientras tanto; y su pendiente puede haber renacido aquí.
+  perform pg_temp.cambiar_1525('app.material_al_regresar_cirugia(uuid)',
+    $a$x.cirugia_id = c.id and x.anulada_en is null);$a$,
+    $b$x.anulada_en is null
+                       and (x.cirugia_id = c.id  -- 1525
+                            or (x.cirugia_id is null and x.estancia_id = c.estancia_id and x.creado_en > antes.apartada_en)));$b$,
+    $a$and y.datos ->> 'del_egreso' = x.id::text;$a$,
+    $b$and x.id::text in (y.datos ->> 'del_egreso', case when y.datos ? 'regreso_al_anular' then y.datos ->> 'deshace' end);  -- 1525$b$);
 
   -- Al ingresar.
   perform pg_temp.cambiar_1525('app.cirugia_es_ligable(public.cirugias)',

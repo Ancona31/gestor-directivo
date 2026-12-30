@@ -20,7 +20,10 @@ import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supaba
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(180_000);
-test.use({ viewport: { width: 390, height: 844 } });
+test.use({
+  viewport: { width: 390, height: 844 },
+  ...(process.env.CAPTURAS_154 ? { deviceScaleFactor: 2 } : {}),
+});
 test.beforeEach(async ({ context }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() });
 });

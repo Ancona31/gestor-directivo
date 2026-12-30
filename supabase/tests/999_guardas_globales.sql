@@ -1995,6 +1995,13 @@ begin
     ('app.cierre_de_cirugia(uuid)', '{authenticated}'),
     ('app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_suspendida_operada(uuid)', '{authenticated}'),  -- 1525
+    ('app.exigir_sin_suspendida(public.estancias)', '{}'),
+    ('app.lado_de_cirugia(public.cirugias)', '{}'),
+    ('app.suspendida_operada_json(public.cirugias)', '{}'),
+    ('app.suspendida_operada_regresa(public.cirugias, boolean)', '{}'),
+    ('app.suspendida_que_se_opero(public.cirugias)', '{}'),
+    ('app.suspendida_ya_operada(public.cirugias, uuid)', '{}'),
+    ('app.suspension_operada_el(public.cirugia_suspensiones)', '{}'),
     ('app.fn_suspender(uuid, text, text, text, text, text, uuid, text[])', '{authenticated}'),
     ('app.cola_suspendidas()', '{authenticated}'),
     ('app.sin_cierre_registrado()', '{authenticated}'),

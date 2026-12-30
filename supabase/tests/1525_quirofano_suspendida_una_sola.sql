@@ -56,9 +56,9 @@ create function pg_temp.en_suspendidas(n text) returns boolean language sql as $
   select app.cola_suspendidas() @> jsonb_build_array(jsonb_build_object('cirugia_id', pg_temp.t('c-' || n))) $$;
 create function pg_temp.cirugias(n text) returns integer language sql as $$
   select count(*)::integer from public.cirugias c join public.estancias e on e.paciente_id = c.paciente_id where e.id = pg_temp.t('e-' || n) $$;
-create function pg_temp.pide(n text, p_nombre text, suelto boolean default false, h text default 'a') returns void language sql as $$
-  insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, solicitada_por)
-  select e.unidad_id, e.servicio_id, 'piso', case when not suelto then pg_temp.t('c-' || n) end, e.id, p_nombre, 'solicitado', pg_temp.k(case h when 'a' then 'p-ana' else 'p-carla' end)
+create function pg_temp.pide(n text, p_nombre text, suelto boolean default false, h text default 'a', p_en timestamptz default now() - interval '1 day') returns void language sql as $$
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, creado_en, solicitada_en, solicitada_por)
+  select e.unidad_id, e.servicio_id, 'piso', case when not suelto then pg_temp.t('c-' || n) end, e.id, p_nombre, 'solicitado', p_en, p_en, pg_temp.k(case h when 'a' then 'p-ana' else 'p-carla' end)
     from public.estancias e where e.id = pg_temp.t('e-' || n) $$;
 -- «nombre|estado|vivo o cancelado» de cada pedido suyo.
 create function pg_temp.pedidos(n text) returns text language sql as $$
@@ -282,22 +282,66 @@ begin
   assert r #>> '{suspendida,material}' = 'Placa que espera' and pg_temp.pedidos('esp') = 'Placa que espera|solicitado|cancelado', r::text || pg_temp.pedidos('esp');
 
   -- Otra persona pidió otro mientras tanto: ese vale y el de antes no regresa.
-  perform pg_temp.pide('esp', 'Otro de otra persona');
+  perform pg_temp.pide('esp', 'Otro de otra persona', p_en => now());
   perform pg_temp.soy('beto');
   r := app.fn_deshacer_suspendida_operada(pg_temp.t('u-esp'));
   assert r ->> 'material' = 'otro' and pg_temp.pedidos('esp') = 'Otro de otra persona|solicitado|vivo # Placa que espera|solicitado|cancelado', r::text || pg_temp.pedidos('esp');
   assert pg_temp.como_esta('esp') = 'suspendida|1|abierta';
+
+  -- También si ese otro se pidió en Piso y todavía espera cirugía: no quedan dos vivos.
+  perform pg_temp.suspendida('piso', 'Clavo de fémur derecho');
+  perform pg_temp.hace('piso');
+  perform pg_temp.pide('piso', 'El de antes');
+  perform pg_temp.urgencia('piso', 'Clavo de fémur derecho');
+  r := pg_temp.cierra('piso');
+  assert r #>> '{suspendida,material}' = 'El de antes', r::text;
+  perform pg_temp.pide('piso', 'El que espera', true, p_en => now() + interval '1 second');
+  r := app.fn_deshacer_suspendida_operada(pg_temp.t('u-piso'));
+  assert r ->> 'material' = 'otro' and pg_temp.pedidos('piso') = 'El de antes|solicitado|cancelado', r::text || pg_temp.pedidos('piso');
+  assert (select string_agg(nombre, ',') from public.solicitudes_material where estancia_id = pg_temp.t('e-piso') and anulada_en is null) = 'El que espera';
+
+  -- Lo que se pidió después de salir es para lo que sigue: si es de la suspendida, sigue pendiente; si espera, se queda.
+  perform pg_temp.suspendida('luego', 'Clavo de fémur derecho');
+  perform pg_temp.hace('luego');
+  perform pg_temp.pide('luego', 'Pedido después', p_en => now());
+  perform pg_temp.urgencia('luego', 'Clavo de fémur derecho');
+  r := pg_temp.cierra('luego');
+  assert r -> 'suspendida' = 'null' and pg_temp.pedidos('luego') = 'Pedido después|solicitado|vivo', r::text || pg_temp.pedidos('luego');
+  assert pg_temp.como_esta('luego') = 'suspendida|1|abierta';
+  perform pg_temp.suspendida('sigue', 'Clavo de fémur derecho');
+  perform pg_temp.hace('sigue');
+  perform pg_temp.pide('sigue', 'Para lo que sigue', true, p_en => now());
+  perform pg_temp.urgencia('sigue', 'Clavo de fémur derecho');
+  r := pg_temp.cierra('sigue');
+  assert r #>> '{suspendida,cirugia_id}' = pg_temp.t('c-sigue')::text and r #> '{suspendida,material}' = 'null', r::text;
+  assert (select count(*) from public.solicitudes_material where estancia_id = pg_temp.t('e-sigue') and cirugia_id is null and anulada_en is null) = 1;
 
   -- El pendiente de elegirlo deja de pedirse, y regresa.
   perform pg_temp.suspendida('pen', 'Clavo de fémur derecho');
   perform pg_temp.hace('pen');
   insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, creado_en)
     values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.t('e-pen'), 'material_osteosintesis', 'manual', now() - interval '1 day');
+  perform pg_temp.pide('pen', 'Con su pendiente');
+  update public.solicitudes_material m set pendiente_id = p.id from public.pendientes p
+   where p.estancia_id = pg_temp.t('e-pen') and p.tipo = 'material_osteosintesis' and m.cirugia_id = pg_temp.t('c-pen');
   perform pg_temp.urgencia('pen', 'Clavo de fémur derecho');
-  r := pg_temp.cierra('pen');
-  assert r -> 'suspendida' <> 'null' and pg_temp.pendientes('pen', 'material_osteosintesis') = 0;
-  perform app.fn_deshacer_suspendida_operada(pg_temp.t('u-pen'));
-  assert pg_temp.pendientes('pen', 'material_osteosintesis') = 1;
+  for i in 1..2 loop
+    r := pg_temp.cierra('pen');
+    assert r #>> '{suspendida,material}' = 'Con su pendiente' and pg_temp.pendientes('pen', 'material_osteosintesis') = 0, r::text;
+    if i = 1 then
+      r := app.fn_deshacer_suspendida_operada(pg_temp.t('u-pen'));
+      assert r ->> 'material' = 'igual', r::text;
+    else
+      perform app.fn_anular_cierre(pg_temp.t('u-pen'), 'Se cerró la de otro paciente');
+    end if;
+    assert pg_temp.pendientes('pen', 'material_osteosintesis') = 1 and pg_temp.pedidos('pen') = 'Con su pendiente|solicitado|vivo', pg_temp.pedidos('pen');
+    -- El pedido apunta al pendiente que renació.
+    assert (select p.estado = 'abierto' from public.solicitudes_material m join public.pendientes p on p.id = m.pendiente_id
+             where m.cirugia_id = pg_temp.t('c-pen') and m.anulada_en is null), 'su pendiente, vuelta ' || i;
+    if i = 1 then
+      perform app.fn_anular_cierre(pg_temp.t('u-pen'), 'Otra vez');
+    end if;
+  end loop;
 end $$;
 
 -- ── 8. «Anular cierre» ───────────────────────────────────────────────────────────────────────────
