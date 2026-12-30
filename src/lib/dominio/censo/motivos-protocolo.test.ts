@@ -4,6 +4,9 @@ import {
   GRAVES_DEL_PROTOCOLO,
   esGraveDelProtocolo,
   accesoMotivoProtocolo,
+  conValoracionesQueFaltan,
+  esValoracionQueFalta,
+  servicioQueFalta,
   avisosDelProtocolo,
   esAvisoDelProtocolo,
   leyendaAvisos,
@@ -90,6 +93,35 @@ describe("un solo juez del protocolo (0640)", () => {
     ]);
     // Si el embudo pide toma, el laboratorio abierto se resuelve ahí.
     expect(motivosFueraDelEmbudo(m, true).map((x) => x.clave)).toEqual(["detencion"]);
+  });
+
+  it("la valoración de otra especialidad (1507): acceso, resumen del embudo y semáforo", () => {
+    const falta = {
+      clave: "falta_valoracion",
+      nivel: "amarillo",
+      texto: "Falta valoración de Cardiología",
+      pendiente_id: "i1",
+    };
+    const j = juicio(falta);
+    const m = motivosDelProtocolo(j, E, {});
+    expect(m[0].acceso).toEqual({
+      href: `/censo?paciente=${E}&pendiente=i1`,
+      etiqueta: "Ver la interconsulta",
+    });
+    // El embudo no la captura: su resumen no puede decir «Tiene protocolo completo».
+    expect(motivosFueraDelEmbudo(m, true).map((x) => x.texto)).toEqual([falta.texto]);
+    expect(servicioQueFalta(falta)).toBe("Cardiología");
+    expect(esValoracionQueFalta({ protocolo: j }, "i1")).toBe(true);
+    expect(esValoracionQueFalta({ protocolo: j }, "otro")).toBe(false);
+    const semaforo = (color: "verde" | "rojo") => ({ color, motivos: [] });
+    const con = (color: "verde" | "rojo", protocolo: JuicioProtocolo) =>
+      conValoracionesQueFaltan({ semaforo: semaforo(color), protocolo }).semaforo;
+    expect(con("verde", j)).toEqual({
+      color: "amarillo",
+      motivos: [{ clave: falta.clave, nivel: "amarillo", texto: falta.texto }],
+    });
+    expect(con("rojo", j).color).toBe("rojo");
+    expect(con("verde", juicio())).toEqual(semaforo("verde"));
   });
 
   it("falta y aviso: una sola lista, espejo de app.protocolo_es_aviso", () => {

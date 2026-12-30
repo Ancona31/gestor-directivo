@@ -30,6 +30,7 @@ import { estadoEfectivo } from "./reglas";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { esPendienteDeDiagnostico } from "./diagnostico";
 import { quienYCuandoDemora, textoEnEspera } from "./demora";
+import { esValoracionQueFalta } from "./motivos-protocolo";
 import type { FilaCenso } from "./fila";
 import type { OrigenPendiente, TipoPendiente } from "./tipos";
 
@@ -197,7 +198,12 @@ type Entrada = Pick<
   | "grave"
   | "pendientes"
 > &
-  Partial<Pick<FilaCenso, "actualizacion" | "programar" | "valoraciones" | "demora" | "operado">>;
+  Partial<
+    Pick<
+      FilaCenso,
+      "actualizacion" | "programar" | "valoraciones" | "demora" | "operado" | "protocolo"
+    >
+  >;
 
 export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
   const estado = estadoEfectivo(f.estado, f.prealta_hasta, ahora);
@@ -257,7 +263,9 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
         accionable: true,
       };
     }
-    const protocolo = f.pendientes.filter((p) => esPiezaDelProtocolo(p.tipo, f.operado));
+    const protocolo = f.pendientes.filter(
+      (p) => esPiezaDelProtocolo(p.tipo, f.operado) || esValoracionQueFalta(f, p.id),
+    );
     if (protocolo.length > 0 || estado === "recien_ingresado") {
       return {
         accion: "completar_protocolo",

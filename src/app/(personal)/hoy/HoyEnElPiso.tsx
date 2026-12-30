@@ -24,6 +24,7 @@ import {
   cirugiaPorCerrar,
   destinoDePendiente,
   esPiezaDelProtocolo,
+  esValoracionQueFalta,
   PREGUNTA_DE_PENDIENTE,
   ETIQUETA_EGRESO,
   ETIQUETA_ESTADO,
@@ -524,7 +525,7 @@ function Contenido({
         tratanteId: p.medico_tratante?.id ?? null,
         siguientePaso: p.siguientePaso,
         faltaProtocolo: p.pendientes
-          .filter((x) => esPiezaDelProtocolo(x.tipo, p.operado))
+          .filter((x) => esPiezaDelProtocolo(x.tipo, p.operado) || esValoracionQueFalta(p, x.id))
           .map((x) => enFrase(textoPendiente(x).split(" · ")[0])),
         faltaParaProgramar: (() => {
           const e = p.programar ? estadoProgramar(p.programar) : null;

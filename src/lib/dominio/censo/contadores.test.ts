@@ -148,6 +148,27 @@ describe("siguiente paso: una sola acción principal (orden de nextStep de la ma
     origen: "pasa" as const,
     desde: horasAntes(30),
   };
+
+  it("la interconsulta que detiene cuenta como lo que falta (1507)", () => {
+    const p = pendiente("interconsulta", "Cardiología");
+    const protocolo = {
+      listo: false,
+      requiere: true,
+      motivos: [
+        {
+          clave: "falta_valoracion",
+          nivel: "amarillo",
+          texto: "Falta valoración de Cardiología",
+          pendiente_id: p.id,
+        },
+      ],
+    };
+    expect(paso({ estado: "recien_ingresado", pendientes: [p], protocolo })).toMatchObject({
+      accion: "completar_protocolo",
+      texto: "Completar protocolo · falta 1",
+      detalle: "Interconsulta a Cardiología",
+    });
+  });
   const actualizadoHoy = {
     valor: "sigue_igual" as const,
     texto: null,
