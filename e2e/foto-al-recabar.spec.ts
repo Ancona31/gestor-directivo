@@ -460,9 +460,8 @@ test("el «Deshacer» de la lista también regresa las dos, y deja la foto que y
   await circulo(page, s.ids.tac).click();
   await guardarSuFoto(page, "tac");
   await expect.poll(() => quedo(s.ids.tac, s.e)).toBe("resuelto · 1");
-  await page.reload();
-  await page.locator("[data-plegados]:visible").first().click();
-  await page.locator("[data-deshacer-hecho]:visible").first().click();
+  // Tocar «Completados» antes de que responda pierde el toque: con el equipo cargado, la lista no se abría.
+  await deshacerDeLaLista(page);
   await expect.poll(() => quedo(s.ids.tac, s.e)).toBe("resuelto,abierto · 0");
   await page.context().close();
 });
