@@ -191,7 +191,7 @@ export function HojaCierre({
     setResultado(null);
     setError(null);
   }
-  // VPO/VPA: lo que ya contestaron se enseña y va con el guardado, para no tapar lo que no se vio (1591).
+  // VPO/VPA: lo que ya contestaron se enseña y va con el guardado, para no tapar lo que no se vio (1502).
   const tipoValoracion: "vpa" | "vpo" = abierta?.tipo === "vpa" ? "vpa" : "vpo";
   const { contestada, revisar, releer } = useLoContestado(
     abierta && cierreDe(abierta.tipo) === "valoracion"

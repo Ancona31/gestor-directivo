@@ -1,4 +1,4 @@
--- 1501: «¿Quién lo operó?» también ofrece al suplente de fuera (1446) al día siguiente del último que suple.
+-- 1500: «¿Quién lo operó?» también ofrece al suplente de fuera (1446) al día siguiente del último que suple.
 -- app.datos_para_ingreso trae una lista aparte, `cirujanos_de_fuera`: los que suplen hoy o suplieron ayer, con el día del
 -- hospital, y si ya terminaron. Solo id, nombre y eso. `medicos` no cambia: de ahí salen el tratante y las demás listas.
 -- Aquí solo se ofrece. Si se guarda, lo decide el ingreso con el día de la cirugía.

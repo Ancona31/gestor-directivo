@@ -70,7 +70,7 @@ export interface DatosParaIngreso {
   medicos: MedicoIngreso[];
   /** El jefe activo del servicio: puede haber operado, pero no es tratante (no va en `medicos`). */
   jefes: { id: string; nombre: string }[];
-  /** Suplentes de fuera para «¿Quién lo operó?»: los decide la base (1501). No son tratantes por estar aquí. */
+  /** Suplentes de fuera para «¿Quién lo operó?»: los decide la base (1500). No son tratantes por estar aquí. */
   cirujanosDeFuera: CirujanoDeFuera[];
   camasLibres: string[];
   camasOcupadas: string[];
@@ -99,7 +99,7 @@ interface Crudo {
   yo: { id: string; nombre: string; tipo: string } | null;
   siguiente_rol: { id: string; nombre: string } | null;
   medicos: { id: string; nombre: string; en_rol: boolean; ausente: boolean }[];
-  /** Falta si la base aún no tiene la 1501. */
+  /** Falta si la base aún no tiene la 1500. */
   cirujanos_de_fuera?: CirujanoDeFuera[];
   camas_libres: string[];
   camas_ocupadas: string[];

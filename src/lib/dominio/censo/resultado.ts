@@ -70,7 +70,7 @@ export interface ResultadoPendiente {
   material: MaterialGuardado | null;
   /** Era confirmar que llegó el material (1295). */
   llegada: boolean;
-  /** Cuántos paquetes de donadores iban al completarlo y lo que se fue diciendo (1502). */
+  /** Cuántos paquetes de donadores iban al completarlo y lo que se fue diciendo (1501). */
   donadores: (LlegadaDonadores & { cuentas: CuentaDonadores[] }) | null;
   /** Fotos vivas ligadas (para las listas que no traen las fotos: pase, pendientes de hoy). */
   fotos: number;

@@ -1,10 +1,10 @@
--- 1591 · «Completar protocolo» no guarda encima de lo que no se vio: un «No apto» nunca queda tapado, otra toma se dice antes de
+-- 1502 · «Completar protocolo» no guarda encima de lo que no se vio: un «No apto» nunca queda tapado, otra toma se dice antes de
 -- agregar la suya y «Se tomaron» no cierra lo que otra persona apenas pidió. Lo propio no se pregunta, lo repetido se contesta y
 -- sin lo visto se guarda como antes. Dos hospitales y otro servicio del mismo hospital. Todo inventado.
 begin;
 \ir lib/computadora_del_piso.sql
 
-create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1591-' || n)::uuid $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1502-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', pg_temp.k(n)::text, true) $$;
 -- Corre algo y lo regresa: qué contestó, o por qué no; nunca deja nada guardado.
@@ -179,7 +179,7 @@ begin
   -- Sin pendiente abierto también avisa: antes el «No apto» quedaba tapado.
   r := pg_temp.tras('beto', array[pg_temp.valora('sin', 'vpo', 'no_apto')], pg_temp.valora('sin', 'vpo', 'apto', null, s), 'sin');
   assert (r ->> 'detalle')::jsonb #>> '{datos,0,ahora,resultado}' = 'no_apto' and (r ->> 'intacto')::boolean, 'sin pendiente abierto: ' || r;
-  raise notice '1591: % cambios de otra persona: avisan y no guardan', n;
+  raise notice '1502: % cambios de otra persona: avisan y no guardan', n;
 end $$;
 
 -- Lo propio nunca esconde lo ajeno; lo que se vio y se anuló también es un cambio; dos tomas del mismo día son válidas.
@@ -270,7 +270,7 @@ begin
   perform pg_temp.soy('ana');
   r := pg_temp.prueba('select to_jsonb(' || pg_temp.valora('sin', 'vpo', 'apto', null, jsonb_build_object('vpo', v -> 'vpo')) || ')');
   assert r ->> 'pista' = 'dato_cambio' and r::text !~ 'Carla|no_apto', 'dice algo del otro hospital: ' || r;
-  raise notice '1591: la vecina no ve ni toca nada';
+  raise notice '1502: la vecina no ve ni toca nada';
 end $$;
 
 -- Lo mal formado se dice, y las firmas de antes ya no están.

@@ -617,7 +617,7 @@ export type CirujanoDeFuera = Persona & { termino: boolean };
 /**
  * «¿Quién lo operó?» en la urgencia sin registrar: el jefe del servicio primero (como en Quirófano)
  * y los médicos de base en su orden; al final, el suplente de fuera que terminó ayer (lo decide la
- * base, 1501). Solo para el cirujano: el tratante y el titular suplido salen de `medicos`, donde ni
+ * base, 1500). Solo para el cirujano: el tratante y el titular suplido salen de `medicos`, donde ni
  * el jefe ni él van.
  */
 export function cirujanosDelPosquirurgico(

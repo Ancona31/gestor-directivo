@@ -142,7 +142,7 @@ export async function cerrarPendienteAccion(
   });
 }
 
-/** «¿Cuántos paquetes llegaron?» de los donadores (1502): con 1 o más se completa; con 0 sigue abierto. */
+/** «¿Cuántos paquetes llegaron?» de los donadores (1501): con 1 o más se completa; con 0 sigue abierto. */
 export async function registrarDonadoresAccion(
   pendienteId: string,
   d: { llegaron: number; comentario?: string; visto?: string | null },
@@ -259,7 +259,7 @@ export async function capturarValoracionAccion(
   nota?: string,
   pendienteId?: string,
   clave?: string,
-  /** La respuesta que se veía: si ya hay otra, la base no guarda (1591). */
+  /** La respuesta que se veía: si ya hay otra, la base no guarda (1502). */
   visto?: unknown,
 ): Promise<Resultado<{ valoracionId: string }>> {
   if (

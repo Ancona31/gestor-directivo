@@ -92,7 +92,7 @@ begin
   assert (pg_temp.sol(d.id)).id is null, 'Emitida pero sin salir: sigue en «pedir»';
   r := app.fn_marcar_solicitud_impresa(h.id, gen_random_uuid());
   assert (pg_temp.sol(d.id)).formato_emitido_id = h.id and (pg_temp.sol(d.id)).folio = h.folio, r::text;
-  -- Se cierra diciendo cuántos llegaron (1502).
+  -- Se cierra diciendo cuántos llegaron (1501).
   perform app.fn_registrar_donadores(d.id, 2);
   assert (select estado = 'resuelto' from public.pendientes where id = d.id);
 end $$;

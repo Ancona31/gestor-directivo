@@ -130,7 +130,7 @@ describe("lo que enseña un embudo, para la base (1459)", () => {
     for (const x of [undefined, null, {}, "x", { otra: 1 }, { cama: 1, estado: {} }])
       expect(vistoDelEmbudoValido(x)).toBeUndefined();
   });
-  it("de «Completar protocolo», cuál se vio y si estaba pedido (1591)", () => {
+  it("de «Completar protocolo», cuál se vio y si estaba pedido (1502)", () => {
     expect(
       vistoDelEmbudoValido({
         vpo: { id: "v", resultado: "no_apto", nota: "Tos" },

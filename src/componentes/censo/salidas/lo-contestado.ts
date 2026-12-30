@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Lo que ya contestaron de una VPO o VPA, para la hoja que la captura desde un pendiente (1591): se lee al abrirla, se enseña, y
+ * Lo que ya contestaron de una VPO o VPA, para la hoja que la captura desde un pendiente (1502): se lee al abrirla, se enseña, y
  * con eso se guarda. Lo que nadie vio no se tapa.
  */
 import { useEffect, useRef, useState } from "react";

@@ -63,7 +63,7 @@ describe("datos del ingreso: el jefe, aparte de los médicos", () => {
   });
 });
 
-describe("datos del ingreso: los cirujanos de fuera (1501)", () => {
+describe("datos del ingreso: los cirujanos de fuera (1500)", () => {
   const sinJefe = { data: [], error: null };
   it("pasan como los manda la base, sin entrar en `medicos`", async () => {
     const cirujanos_de_fuera = [{ id: "f1", nombre: "Dr. Prueba De Fuera", termino: true }];

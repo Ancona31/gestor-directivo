@@ -12,7 +12,7 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// «Donadores» siempre pregunta cuántos llegaron (Ángel, 29-dic-2026; 1502): con 0 sigue abierto y guarda su
+// «Donadores» siempre pregunta cuántos llegaron (Ángel, 29-dic-2026; 1501): con 0 sigue abierto y guarda su
 // comentario; con 1 o más se completa y la ficha dice «1 de 2». Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });

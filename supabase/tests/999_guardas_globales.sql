@@ -1080,7 +1080,7 @@ begin
     ('app.cuota_de_fabrica_al_dia()', '{}'),
     -- Resultado agregado después al laboratorio especial (0671, g1).
     ('app.fn_agregar_resultado_pendiente(uuid, text, uuid)', '{authenticated}'),
-    -- 1502: cuántos paquetes llegaron de los donadores.
+    -- 1501: cuántos paquetes llegaron de los donadores.
     ('app.pendiente_donadores_solo_se_anula()', '{}'),
     ('app.donadores_cuenta(uuid, uuid)', '{authenticated}'),
     ('app.donadores_de_pacientes(uuid[])', '{authenticated}'),

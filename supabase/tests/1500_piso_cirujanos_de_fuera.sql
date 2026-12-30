@@ -1,4 +1,4 @@
--- Pruebas de 1501: `cirujanos_de_fuera` trae al suplente de fuera mientras suple y al día siguiente, y ninguna otra lista lo trae ya.
+-- Pruebas de 1500: `cirujanos_de_fuera` trae al suplente de fuera mientras suple y al día siguiente, y ninguna otra lista lo trae ya.
 -- Dos hospitales («a» y «b») a 25 horas de diferencia: su día nunca es el mismo. Se mueven las fechas, no el reloj.
 begin;
 \ir lib/dos_hospitales.sql

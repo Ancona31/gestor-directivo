@@ -406,7 +406,7 @@ export interface FilaCenso {
    * suspensión vigente. La lectura lo junta aparte (`leerQuirofanoEnPiso`).
    */
   quirofano?: QuirofanoEnPiso | null;
-  /** Cuántos donadores llegaron (1502). La lectura lo junta aparte (`leerDonadores`). */
+  /** Cuántos donadores llegaron (1501). La lectura lo junta aparte (`leerDonadores`). */
   donadores?: DonadoresPaciente;
   /**
    * «Por completar»: lo que falta del ingreso que nació al cerrar su cirugía (1263). La lectura lo

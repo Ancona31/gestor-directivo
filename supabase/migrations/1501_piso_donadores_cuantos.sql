@@ -1,4 +1,4 @@
--- 1502 · Piso: cuántos paquetes llegaron de los donadores (pedido 127 e y f).
+-- 1501 · Piso: cuántos paquetes llegaron de los donadores (pedido 127 e y f).
 --   1. Cada cuenta es un renglón nuevo de public.pendiente_donadores: cuántos, comentario, quién y cuándo. Nada se reescribe;
 --      «Deshacer» la marca como anulada, o reabre el pendiente si esa cuenta lo cerró.
 --   2. Con 0 el pendiente sigue abierto; con 1 o más se cierra, aunque falten.
@@ -27,7 +27,7 @@ create table public.pendiente_donadores (
   constraint pendiente_donadores_anulado check ((anulado_por is null) = (anulado_en is null))
 );
 comment on table public.pendiente_donadores is
-  'Cuántos paquetes llegaron cada vez que se preguntó por los donadores de un pendiente (1502). Solo se agrega; anulado: «Deshacer».';
+  'Cuántos paquetes llegaron cada vez que se preguntó por los donadores de un pendiente (1501). Solo se agrega; anulado: «Deshacer».';
 create index pendiente_donadores_pendiente on public.pendiente_donadores (servicio_id, pendiente_id);
 create index pendiente_donadores_estancia on public.pendiente_donadores (servicio_id, estancia_id);
 
@@ -265,7 +265,7 @@ declare
   d text := pg_get_functiondef(p_firma::regprocedure);
 begin
   if (length(d) - length(replace(d, p_antes, ''))) / length(p_antes) <> 1 then
-    raise exception '1502: % cambió; revisa dónde entra: %', p_firma, p_antes;
+    raise exception '1501: % cambió; revisa dónde entra: %', p_firma, p_antes;
   end if;
   execute replace(d, p_antes, p_despues);
 end $$;
@@ -274,7 +274,7 @@ end $$;
 select pg_temp.cambiar('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)',
 $a$  -- «Pendiente simple» (otro): la nota de cierre es opcional (0565).
 $a$,
-$b$  -- 1502: los donadores se completan diciendo cuántos llegaron (app.fn_registrar_donadores).
+$b$  -- 1501: los donadores se completan diciendo cuántos llegaron (app.fn_registrar_donadores).
   if p.estado = 'abierto' and p_decision = 'hecho' and p.tipo = 'donadores' and not app.le_falta_su_foto(p) then
     raise exception 'Di cuántos paquetes llegaron' using errcode = 'P0001', hint = 'falta_cuantos';
   end if;

@@ -126,7 +126,7 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
   },
   // Ángel (t5, u2): los donadores llevan su «Solicitud de donación» (la hoja de hemoderivados con
   // «Se requieren N paquetes globulares · gestionar donación de sangre»); ya no comparten la de
-  // «Transfundir» (0566). Se imprime y se dice cuántos llegaron (1502).
+  // «Transfundir» (0566). Se imprime y se dice cuántos llegaron (1501).
   donadores: {
     formato: "transfusion",
     recabar: "Confirmar donadores",

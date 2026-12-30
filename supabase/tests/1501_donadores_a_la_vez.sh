@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dos personas dicen A LA VEZ cuántos donadores llegaron: dos conexiones de verdad. Nada se cuenta dos veces ni se pisa.
-# Uso: BD_LOCAL=<base> supabase/tests/1502_donadores_a_la_vez.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1501_donadores_a_la_vez.sh   (la base ya con migraciones)
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"
 
