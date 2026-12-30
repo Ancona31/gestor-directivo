@@ -8,6 +8,7 @@
 -- prueba de vitest src/lib/dominio/censo/ocupacion.test.ts lo lee de ESTE archivo y comprueba que el
 -- tablero, el encabezado del censo y el impreso muestran esas mismas cifras (ata SQL y TypeScript).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -72,8 +73,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000243c1', '00000000-0000-0000-0000-0000000243a1', '00000000-0000-0000-0000-0000000243b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000243c2', '00000000-0000-0000-0000-0000000243a2', '00000000-0000-0000-0000-0000000243b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000243b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000243b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000243b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000243b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000243d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000243d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -89,7 +90,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000243d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000243c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000243c1');
 
 -- ── Escenario de A: uno en cada situación ───────────────────────────────────────
 do $$
@@ -177,7 +178,7 @@ set local role authenticated;
 
 -- ── La vecina: no ve a A y lo suyo se cuenta aparte ─────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000243d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000243c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000243c2');
 do $$
 declare o record;
 begin

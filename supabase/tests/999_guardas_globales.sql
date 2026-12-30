@@ -129,6 +129,8 @@ begin
     ('eventos_acceso', 'registro de solo inserción de los eventos del acceso (desbloqueos, PIN, passkeys); ya es la bitácora de lo que registra'),
     ('fotos_ocupacion', 'cálculo derivado que escriben solo la tarea programada y la reconstrucción (0244); no es captura de nadie y se rehace cada hora el día en curso'),
     ('censos_diarios', 'copia inmutable de solo inserción que escribe solo la tarea programada (0680); no es captura de nadie, no cambia ni se borra'),
+    ('programaciones_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1470); no es captura de nadie, no cambia ni se borra'),
+    ('colegiadas_guardadas', 'copia inmutable de solo inserción que escribe solo la tarea programada (1470); no es captura de nadie, no cambia ni se borra'),
     ('exportaciones_censos', 'registro inmutable de solo inserción de cada exportación del historial de censos (0691); ya es la bitácora de lo que registra'),
     ('depuraciones_censos', 'registro permanente e inmutable de solo inserción de cada depuración del historial de censos (0691); ya es la bitácora de lo que registra'),
     ('rol_tratante', 'puntero técnico del rol que mueve app.asignar_medico_rol; cada asignación queda en la auditoría de estancias (medico_tratante_id)'),
@@ -413,7 +415,7 @@ begin
     ('app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid, jsonb)', '{authenticated}'),
     ('app.fn_preparar_cirugia(uuid, date)', '{authenticated}'),
     ('app.fn_marcar_preparacion(uuid, public.tarea_preparacion, boolean)', '{authenticated}'),
-    ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid)', '{authenticated}'),
+    ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid, jsonb, text, uuid)', '{authenticated}'),
     ('app.fn_cambiar_cama(uuid, text, boolean, integer, boolean, jsonb, uuid)', '{authenticated}'),
     ('app.censo_del_dia()', '{authenticated}'),
     -- Embudo de ingreso (0071)
@@ -510,6 +512,9 @@ begin
     ('app.configurar_almacenamiento_anuncios()', '{}'),
     ('app.fn_anuncio(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
+    -- 1468: la lista de turnos en la tele, «Ya entró» y «Terminó».
+    ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1451: Quejas y cambio de médico.
     ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
@@ -674,7 +679,6 @@ begin
     ('app.fn_crear_enlace_persona(uuid)', '{authenticated}'),
     ('app.fn_revocar_enlace_persona(uuid)', '{authenticated}'),
     ('app.enlaces_del_personal()', '{authenticated}'),
-    ('app.crear_enlace(uuid, public.ambito_acceso)', '{service_role}'),
     ('app.canjear_enlace(text, uuid, text, inet, uuid)', '{service_role}'),
     ('app.parametro_acceso(uuid, text, integer)', '{}'),
     ('app.parametro_de(jsonb, text, integer)', '{}'),  -- 1300: solo por app.estado_de_sesion
@@ -1091,6 +1095,18 @@ begin
     ('app.congelar_censo(uuid)', '{}'),
     ('app.tomar_censo_diario_servicio(uuid)', '{}'),
     ('app.tomar_censos_diarios()', '{}'),
+    -- Copia guardada de la programación (1470).
+    ('app.ms_dias(jsonb, date, date)', '{}'),
+    ('app.mesa_dias(jsonb, date, date, jsonb)', '{}'),
+    ('app.copia_alergias(uuid, uuid[])', '{}'),
+    ('app.copia_ve(jsonb, jsonb)', '{}'),
+    ('app.copia_cirugias(jsonb)', '{}'),
+    ('app.copia_contexto(uuid, uuid)', '{}'),
+    ('app.guardar_programacion_del_servicio(uuid, timestamptz)', '{}'),
+    ('app.guardar_colegiada(uuid, timestamptz)', '{}'),
+    ('app.guardar_colegiadas_de_la_unidad(uuid, timestamptz)', '{}'),
+    ('app.guardar_programaciones(timestamptz)', '{}'),
+    ('app.colegiada_guardada(uuid)', '{authenticated}'),
     -- Exportar, depurar y límite del historial de censos (0691, m1).
     ('app.bytes_de_censo(public.censos_diarios)', '{}'),
     ('app.limite_censos_mb(uuid)', '{}'),
@@ -2022,10 +2038,10 @@ begin
     ('app.fn_resolver_cambio(uuid, boolean, text, text, integer)', '{}'),
     ('app.colegiada_cirugia_vista(public.programaciones_quirofano, boolean, uuid, uuid, uuid)', '{}'),
     ('app.colegiada_labs_de(public.cirugias, public.estancias)', '{}'),
-    ('app.tablero_colegiado(date, date)', '{authenticated}'),
+    ('app.tablero_colegiado(date, date)', '{}'),
     ('app.colegiada_compromiso_json(public.colegiada_compromisos)', '{}'),
     ('app.colegiada_lugar_json(uuid, uuid, timestamptz)', '{}'),
-    ('app.panel_colegiada(uuid)', '{authenticated}'),
+    ('app.panel_colegiada(uuid)', '{}'),
     -- 0990–0993 · Quirófano, personas, acta y enlace de la colegiada (E4C): internas sin grant; las
     -- de la sesión, authenticated (moderador o quien ve la colegiada, lo decide la base); la página
     -- pública, SOLO service_role (privilegiado/enlace-colegiada.ts, tras validar el token).
@@ -2173,9 +2189,11 @@ begin
     ('app.mesa_contexto()', '{}'),
     ('app.mesa_crear_programacion(uuid,text,uuid,uuid,uuid,date,turno_quirurgico,integer,boolean,timestamp with time zone,timestamp with time zone,estado_programacion,text,text,text,boolean,uuid,uuid,uuid)', '{}'),
     ('app.mesa_datos_tomar(uuid,jsonb,jsonb,uuid)', '{}'),
+    ('app.mesa_de_su_servicio(jsonb,uuid,uuid)', '{}'),
     ('app.mesa_diferir()', '{}'),
     ('app.mesa_duracion_sugerida(uuid,text,uuid)', '{}'),
     ('app.mesa_es_suyo(jsonb,uuid,uuid)', '{}'),
+    ('app.mesa_la_toca(jsonb,uuid,uuid,text,uuid)', '{}'),
     ('app.mesa_exigir_configurar(jsonb)', '{}'),
     ('app.mesa_filas_turno(uuid,uuid,date,turno_quirurgico,uuid)', '{}'),
     ('app.mesa_hhmm(integer)', '{}'),
@@ -2224,6 +2242,8 @@ begin
     ('app.mesa_turno_abierto(uuid,uuid,date,turno_quirurgico)', '{}'),
     ('app.mesa_turno_json(jsonb,uuid,date,turno_quirurgico)', '{}'),
     ('app.mesa_ve_nombre(jsonb,uuid)', '{}'),
+    ('app.mesa_subida(uuid,text,uuid)', '{}'),
+    ('app.mesa_ve(jsonb,uuid,text,uuid)', '{}'),
     -- 1180 · Mesa (P5): salas y servicios de apoyo desde la configuración de la colegiada.
     ('app.mesa_configuracion_salas()', '{authenticated}'),
     ('app.fn_mesa_guardar_dias_sala(uuid,jsonb,integer,jsonb,uuid)', '{authenticated}'),
@@ -2274,6 +2294,14 @@ begin
     ('app.lugar_ahora(programaciones_quirofano,jsonb)', '{}'),
     ('app.aviso_se_queda(programaciones_quirofano,integer,jsonb)', '{}'),
     ('app.suspendidas_de(uuid,uuid)', '{}'),
+    ('app.colegiada_arranque(public.colegiada_ciclos)', '{}'),
+    ('app.colegiada_de_semana(uuid,date)', '{}'),
+    ('app.colegiada_dias_semana(smallint[])', '{}'),
+    ('app.colegiada_poner_dia_junta()', '{}'),
+    ('app.colegiada_proximo_de(uuid,public.colegiada_juntas,timestamptz)', '{}'),
+    ('app.colegiada_rango_libre(uuid,smallint[],date,daterange)', '{}'),
+    ('app.colegiada_siete_que_siguen(smallint)', '{}'),
+    ('app.colegiada_sin_huecos(uuid,public.colegiada_juntas,timestamptz)', '{}'),
     ('app.mesa_item_suspendida(uuid,jsonb,boolean,boolean)', '{}'),
     ('app.suspension_abierta(uuid,text,uuid)', '{}'),
     ('app.suspension_resolver(uuid,text,uuid)', '{}'),
@@ -2384,9 +2412,11 @@ begin
     ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
     ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),
-    -- 1446 · Suplente de fuera: piezas internas.
+    -- 1446 y 1465 · Suplente de fuera: piezas internas.
     ('app.es_de_fuera(uuid)', '{}'),
     ('app.suplente_de_fuera(personal, jsonb)', '{}'),
+    ('app.exigir_matricula_sin_suplente(uuid,uuid,text)', '{}'),
+    ('app.paso_a_base_con_su_turno(personal)', '{}'),
     -- 1448 · Suplente de fuera en Quirófano: piezas internas.
     ('app.opera_ese_dia(uuid, uuid, date)', '{}'),
     ('app.cirujano_para_elegir(personal)', '{}'),

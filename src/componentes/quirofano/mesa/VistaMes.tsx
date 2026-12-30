@@ -67,7 +67,7 @@ export function VistaMes({ mes, mesInicio }: { mes: DiaMes[]; mesInicio: string 
                   data-pasado={pasado || undefined}
                   data-hoy={f === m.hoy || undefined}
                   data-finde={esFinDeSemana(f) || undefined}
-                  data-junta={junta || undefined}
+                  data-junta={(junta && ciclo.desde <= f && f <= ciclo.hasta) || undefined}
                   onClick={() => m.irADia(f)}
                   aria-label={`${texto}: ver el día`}
                   data-mesa-pista={texto}

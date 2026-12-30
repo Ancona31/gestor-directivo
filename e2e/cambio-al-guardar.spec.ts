@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { avisoVisto } from "./apoyo/avisos";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { camasDelCatalogo, pacienteEn, type OpcionesPaciente } from "./apoyo/salidas";
@@ -54,6 +55,7 @@ const foto = (id: string) =>
     ${[
       "pendientes",
       "manejos_conjuntos",
+      "salidas_operado",
       "pendiente_actualizaciones",
       "valoracion_vueltas",
       "valoracion_decisiones",
@@ -123,6 +125,28 @@ const estancia = (id: string, columna: string) =>
   psql(`select coalesce(${columna}::text, '') from public.estancias where id = '${id}'`);
 
 const CASOS: Caso[] = [
+  {
+    nombre: "salida del operado",
+    paciente: { operado: { sangradoMl: 20 } },
+    ruta: (d) => `/censo/${d.id}/salida`,
+    contestar: async (page) => {
+      await toca(page, /^Prealta/);
+      await resumen(page);
+    },
+    guardar: (page) => confirmar(page),
+    cambiar: fiebre,
+    dato: "estado",
+    dice: "Fiebre, anotó la segunda",
+    sigue: async (page) => {
+      await resumen(page);
+      await expect(paso(page)).toContainText("Queda como: Prealta");
+    },
+    quedo: (d) =>
+      psql(
+        `select coalesce(string_agg(salida::text, ','), '') from public.salidas_operado where estancia_id = '${d.id}'`,
+      ),
+    queda: "prealta",
+  },
   {
     nombre: "egreso",
     paciente: { estado: "listo_para_alta", pendientes: ["curacion"] },
@@ -332,6 +356,7 @@ for (const c of CASOS)
     await c.sigue(page);
     expect(c.quedo(d)).not.toBe(c.queda);
     // Ya visto, el siguiente toque sí guarda.
+    await avisoVisto(page);
     await c.guardar(page);
     await expect.poll(() => c.quedo(d), T).toBe(c.queda);
   });

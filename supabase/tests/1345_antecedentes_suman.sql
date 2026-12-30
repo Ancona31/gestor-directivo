@@ -2,6 +2,7 @@
 -- regresa solo lo propio. Con el interruptor encendido y apagado. Dos hospitales y otro servicio del mismo hospital: la
 -- vecina no ve ni toca nada. La concurrencia real está en 1345_antecedentes_a_la_vez.sh. Todo inventado.
 begin;
+\ir lib/computadora_del_piso.sql
 
 create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1345-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
@@ -35,11 +36,11 @@ declare x record; v text; s text := '';
 begin
   for x in select g.* from gente g order by g.s, g.n loop
     if s <> x.s then  -- un enlace por servicio: hacer otro cierra las sesiones del primero
-      v := app.crear_enlace(pg_temp.k(x.s), 'personal');
+      v := app.crear_enlace_piso(pg_temp.k(x.s));
       s := x.s;
     end if;
     perform app.canjear_enlace(v, pg_temp.k(x.n), 'prueba', null);
-    update public.sesiones_dispositivo set personal_declarado_id = pg_temp.k('p-' || x.n) where id = pg_temp.k(x.n);
+    perform pg_temp.entrar_al_piso(pg_temp.k('p-' || x.n), pg_temp.k(x.n));
   end loop;
   perform app.proteger_guardados(pg_temp.k('sa'), 'piso', true), app.proteger_guardados(pg_temp.k('sb'), 'piso', true),
           app.proteger_guardados(pg_temp.k('sd'), 'piso', true);

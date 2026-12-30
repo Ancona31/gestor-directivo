@@ -43,6 +43,7 @@ import {
   escribirMotivo,
   motivoQueSeManda,
   motivoTrasAviso,
+  motivoYaVisto,
   type MotivoEscrito,
   type MotivoPorCorregir,
   type ValorActualizacion,
@@ -74,8 +75,10 @@ import {
   yaEnCondicionesAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
 import { ESPERA_TRASLADO, YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
+import type { SalidaOperado } from "@/lib/dominio/censo/tipos";
 import type { CamaApartada } from "./camas-apartadas";
 import {
+  codigoDe,
   EmbudoPasos,
   useGuardarAparte,
   type ChoqueDelEmbudo,
@@ -243,7 +246,13 @@ export function Resuelto({ p }: { p: IdentidadSalida }) {
 export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
   r.ok
     ? { ok: true }
-    : { ok: false, codigo: r.codigo, error: r.error, cambio: cambioLoVisto(r.choque) };
+    : {
+        ok: false,
+        codigo: r.codigo,
+        error: r.error,
+        cambio: cambioLoVisto(r.choque),
+        yaSalio: r.error.startsWith(YA_ESTABA_EGRESADO),
+      };
 export const choqueDe = (r: RespuestaSalida<unknown>): Choque | null =>
   r.ok ? null : (r.choque ?? null);
 /** Lo mismo, con lo que se pregunta si otra persona cambió antes lo mismo (1419). */
@@ -431,6 +440,12 @@ export function ConHecho({
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
+const TEXTO_SALIDA: Record<SalidaOperado, string> = {
+  alta: "Alta",
+  prealta: "Prealta",
+  en_evolucion: "En evolución",
+};
+
 export function EmbudoSalida({
   p,
   cirugiaId,
@@ -489,22 +504,31 @@ export function EmbudoSalida({
               }
             />
           )}
-          alGuardar={async (a) => {
+          alGuardar={async (a, _, loVisto) => {
             const guardar = async (
               ops: ReturnType<typeof planSalida>,
               visto: LoVistoDeGrave,
             ): Promise<ResultadoGuardado> => {
               const r = await registrarSalidaDelOperadoAccion(p.estanciaId, cirugiaId, ops, {
                 visto,
+                loVisto,
                 clave: v.clave(ops),
               }).catch(noSabemos);
+              // Otra persona le cambió el estado: no se guardó nada; se ve lo de ahora y se vuelve a tocar (1473).
+              const sinVer = aGuardado(r);
+              if (!sinVer.ok && sinVer.cambio) return sinVer;
               if (!r.ok)
                 return conChoque(r, (choque) => {
                   const grave = ops.find((o) => o.tipo === "grave");
+                  const salida = ops.find((o) => o.tipo === "salida");
                   const comun = {
                     choque,
                     paciente: p.nombre,
-                    tuyo: `Grave: ${grave?.motivo ?? ""}`,
+                    tuyo: grave
+                      ? `Grave: ${grave.motivo}`
+                      : [TEXTO_SALIDA[a.salida as SalidaOperado], salida?.motivo]
+                          .filter(Boolean)
+                          .join(": "),
                   };
                   if (choque.tipo === "egresado") return { ...comun, elegir: null };
                   return {
@@ -822,6 +846,8 @@ export function EmbudoActualizar({
         <EmbudoPasos
           borrador={borrador}
           revisa={["estado", "pendientes", "hoy"]}
+          claveDelEnvio={clave}
+          alVerElCambio={(v) => setMotivo((m) => motivoYaVisto(m, p.motivo, v.estado.motivo))}
           titulo={() => "Actualizar hoy"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -888,7 +914,7 @@ export function EmbudoActualizar({
                 ? { ok: true }
                 : {
                     ok: false,
-                    codigo: "dato",
+                    codigo: codigoDe(r),
                     error: r.error,
                     cambio: "choque" in r && cambioLoVisto(r.choque),
                   };

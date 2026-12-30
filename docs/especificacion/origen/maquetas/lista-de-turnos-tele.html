@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Lista de turnos en la tele</title>
+<meta name="claude:search" content="Maqueta interactiva de la tele de una sala de espera: la lista de turnos del día con los lugares ocupados y los libres, el que pasa, el QR y los anuncios. El jefe toca «Siguiente paciente», «Ya entró» y «Terminó» y la tele cambia al momento. Botones para ver cada estado (pase, en atención, terminado, al abrir, llena, límite de 30, día sin turnos y lista apagada) y la parte del jefe con su interruptor. Todos los datos son inventados.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--fondo:light-dark(#f2f2f7,#000);--sup:light-dark(#fff,#1c1c1e);--tinta:light-dark(#1d1d1f,#f5f5f7);--gris:light-dark(#5f5f66,#a8a8ad);--raya:light-dark(#d9d9de,#38383b);--relleno:light-dark(#e9e9ee,#2c2c2e);--azul:light-dark(#0066cc,#4aa3ff);--solido:#0071e3;--suave:light-dark(#dcebff,#13314f);--nar:light-dark(#8a4b00,#ffb95c);--nars:light-dark(#ffeed6,#42301a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:1320px;margin:auto;padding:28px max(16px,3vw) 56px}
+h1,h2,h3,p,ol{margin:0;padding:0}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.03em}
+main>p,.nota{color:var(--gris)}main>p{margin-top:6px}
+h2.sec{font-size:26px;letter-spacing:-.025em;line-height:1.15;margin:44px 0 14px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--solido);outline-offset:2px}
+.fila{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
+.fila button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--relleno);font-weight:600;transition:transform .1s}
+.fila button:active{transform:scale(.97)}
+.fila [aria-pressed=true]{background:var(--solido);color:#fff}
+.par{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px;align-items:stretch}
+.mando{background:var(--sup);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.mando h2{font-size:15px;font-weight:600;color:var(--gris);letter-spacing:0;line-height:1.3}
+.mando .quien{flex:1;display:grid;align-content:center;gap:2px}
+.mando .quien b{font-size:54px;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.mando .quien strong{font-size:24px;line-height:1.2;letter-spacing:-.02em}.mando .quien span{color:var(--gris)}
+.mando button{min-height:50px;border-radius:25px;background:var(--relleno);color:var(--azul);font-weight:600;font-size:17px;transition:transform .1s}
+.mando button:active{transform:scale(.97)}.mando button.p{background:var(--solido);color:#fff}.mando button:disabled{opacity:.4;cursor:default}
+.mando small{font-size:14px;line-height:1.35;color:var(--gris);min-height:2.7em}
+@media(max-width:900px){.par{grid-template-columns:minmax(0,1fr)}.mando .quien{min-height:110px}}
+.fila.hacer{margin:14px 0 0}.fila.hacer button{background:var(--sup);color:var(--azul)}
+.fila button:disabled{opacity:.4;cursor:default}
+/* La tele: todo en em de su ancho. */
+.marco{container-type:inline-size;border-radius:clamp(8px,1.4vw,18px);overflow:hidden;border:clamp(4px,.8vw,10px) solid #111;background:#111}
+.tele{aspect-ratio:16/9;font-size:1cqw;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);background:var(--sup);overflow:hidden;line-height:1.15;letter-spacing:-.025em}
+.lista{display:grid;grid-template-rows:auto minmax(0,1fr);padding:2.4em 2.6em 2.2em;gap:1.6em}
+.cab{display:flex;align-items:center;gap:1.8em;min-height:8.4em}
+.cab b{font-size:8.6em;font-weight:700;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:-.05em;color:var(--azul)}
+.cab h2{font-size:3.7em;font-weight:700;letter-spacing:-.035em;line-height:1.06;text-wrap:balance}
+.cab p{font-size:2em;font-weight:500;color:var(--gris);margin-top:.25em}
+.casillas{list-style:none;display:grid;gap:.75em;grid-auto-flow:row}
+.casillas li{display:grid;grid-template-columns:auto 1fr;align-content:center;align-items:center;row-gap:.25em;padding:0 1.2em;border-radius:1.1em;background:var(--suave);overflow:hidden;position:relative}
+.casillas b{font-size:2.7em;line-height:1;font-weight:700;color:var(--azul);font-variant-numeric:tabular-nums}
+.casillas span{grid-row:2;grid-column:1/-1;font-size:2.5em;line-height:1.05;font-weight:600;white-space:nowrap}
+.casillas .libre{background:none;border:.2em dashed var(--raya)}
+.casillas .libre b,.casillas .libre span{color:var(--gris);font-weight:500}
+.casillas .paso{background:var(--relleno)}
+.casillas .paso b,.casillas .paso span{color:var(--gris);font-weight:500}
+.casillas .paso svg{justify-self:end;flex:none;width:1.9em;height:1.9em;stroke:var(--gris)}
+.casillas .pasa{background:var(--solido);color:#fff;box-shadow:0 0 0 .45em light-dark(#0071e355,#4aa3ff77)}
+.casillas .pasa b{color:#fff}
+.casillas .pasa i{justify-self:end;font-weight:700;font-size:2.1em;line-height:1;font-style:normal;background:#fff;color:#0058b0;padding:.22em .5em;border-radius:1em}
+.cab.con{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2em;align-items:stretch}
+.ahora{border-radius:1.6em;padding:1em 1.8em;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:1.6em;align-items:center;background:var(--solido);color:#fff}
+.ahora b{color:inherit}.ahora p{color:inherit;margin:0;font-size:2.1em;font-weight:600}.ahora h2{font-size:3.7em}
+.ahora.en{background:var(--suave);color:var(--tinta)}.ahora.en b{color:var(--azul)}.ahora.en{grid-template-columns:minmax(0,1fr)}.ahora.en h2{font-size:3.5em}.cab.solo{grid-template-columns:minmax(0,1fr);min-height:7em}
+.queda{display:grid;align-content:center;text-align:right}.queda b{font-size:6em}.queda p{font-size:1.75em;margin:0}
+.casillas .no em{justify-self:end;font-style:normal;font-size:1.6em;font-weight:600;color:var(--nar)}
+.casillas .dentro{background:var(--suave);box-shadow:inset 0 0 0 .32em var(--solido)}.casillas .dentro i{justify-self:end;font-style:normal;font-weight:700;font-size:1.55em;color:var(--azul)}
+.muchos .casillas .dentro i{font-size:1.3em;letter-spacing:-.04em}.muchos .casillas .no em{font-size:1.4em}
+.muchos .casillas b{font-size:2.3em}.muchos .casillas span{font-size:2.1em}.muchos .casillas li{padding:0 .9em}
+.muchos .casillas .pasa i{font-size:1.75em}
+.nuevo{animation:entra .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes entra{from{opacity:0;transform:scale(.94)}}
+.der{display:grid;grid-template-rows:minmax(0,1fr) auto;box-shadow:0 0 3em #0002}
+.anuncio{position:relative;overflow:hidden;padding:3em 2.8em;--t:#34c759;background:linear-gradient(160deg,color-mix(in srgb,var(--t) 12%,var(--sup)),color-mix(in srgb,var(--t) 30%,var(--sup)))}
+.anuncio h3{font-size:3.5em;font-weight:700;letter-spacing:-.04em;line-height:1.06;text-wrap:balance;position:relative}
+.anuncio p{font-size:2em;font-weight:500;margin-top:.5em;max-width:88%;position:relative}
+.anuncio svg{position:absolute;right:-1em;bottom:-2em;width:19em;height:19em}
+.anuncio .f{fill:color-mix(in srgb,var(--t) 78%,var(--sup))}.anuncio .s{fill:color-mix(in srgb,var(--t) 42%,var(--sup))}.anuncio .b{fill:var(--sup)}
+.anuncio .l{fill:none;stroke:color-mix(in srgb,var(--t) 78%,var(--sup));stroke-width:9;stroke-linecap:round}
+.marcas{position:absolute;left:2.8em;bottom:1.8em;display:flex;gap:.6em}.marcas i{width:.8em;height:.8em;border-radius:1em;background:var(--tinta);opacity:.22}.marcas .va{width:2.6em;opacity:.7}
+.qr{display:flex;align-items:center;gap:1.6em;padding:1.8em 2.2em;background:var(--sup)}
+.qr svg{flex:none;width:13em;height:13em;border-radius:1.2em;background:#fff}
+.qr p{font-size:2.15em;font-weight:700;line-height:1.18;text-wrap:balance}
+.qr small{display:block;font-size:.8em;font-weight:500;color:var(--gris);margin-top:.35em}
+.preg .qr{background:var(--nars);flex-direction:column;align-items:flex-start;gap:1.2em;padding:2em 2.4em}
+.preg .qr svg{width:15em;height:15em}.preg .der .anuncio{padding-top:2.4em}.preg .der .anuncio svg{width:12em;height:12em}.preg .qr p{font-size:2.5em}.preg .qr small{color:var(--tinta);font-size:.76em}
+.preg .cab:not(.con) h2,.fin{color:var(--nar)}.fin{font-size:2.65em;font-weight:700;letter-spacing:-.035em;line-height:1.1;margin-top:.45em}
+.cierra{align-content:center;grid-template-rows:auto}.cierra .cab{display:block}.cierra .cab h2{font-size:7em;color:var(--tinta)}.cierra .cab p{font-size:3.2em}
+.sola{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)}
+.sola .izq{display:grid;grid-template-rows:minmax(0,1fr) auto}
+.gran{background:var(--solido);color:#fff;padding:3em;align-content:center;display:grid}
+.gran.en{background:var(--suave);color:var(--tinta)}.gran.en b{color:var(--azul)}.gran.en span{font-size:3.4em}
+.gran span{font-size:2.6em;font-weight:600}.gran b{font-size:15em;line-height:1;letter-spacing:-.05em}.gran em{font-style:normal;font-size:4.4em;font-weight:600}
+.sola .anuncio{padding:5em 4.4em}.sola .anuncio h3{font-size:5em}.sola .anuncio p{font-size:2.7em}.sola .anuncio svg{width:28em;height:28em}
+/* El jefe */
+.jefe{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.jefe{align-items:start}.tar{background:var(--sup);border-radius:18px;overflow:hidden}
+.mini{aspect-ratio:16/10;position:relative;overflow:hidden;container-type:inline-size;transition:opacity .2s}
+.mini>div{font-size:1.75cqw;position:absolute;inset:0}
+.mini .lista{padding:3em;gap:2em;line-height:1.15}.mini .casillas b{font-size:3.4em}.mini .casillas :is(svg,i){display:none!important}.mini .casillas span{display:none}
+.apagado .mini{opacity:.4;filter:grayscale(1)}
+.pie{display:flex;align-items:center;min-height:56px;padding:6px 14px;gap:10px;border-top:1px solid var(--raya)}
+.pie>div{flex:1;font-weight:600;line-height:1.25}.pie small{display:block;font-weight:400;font-size:14px;color:var(--gris)}
+.pie label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:15px}
+input[role=switch]{appearance:none;width:52px;height:32px;flex:none;margin:0;border-radius:16px;background:var(--raya);position:relative;transition:background .2s;cursor:pointer}
+input[role=switch]::after{content:"";position:absolute;inset:2px auto 2px 2px;width:28px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0004;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+input[role=switch]:checked{background:#248a3d}input[role=switch]:checked::after{transform:translateX(20px)}
+.nota{margin-top:14px;font-size:15px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>Lista de turnos en la tele</h1>
+<p>Toca los botones del jefe y mira cómo cambia la tele. Los nombres son inventados.</p>
+<div class="fila" id="estados" role="group" aria-label="Estado"></div>
+<div class="par"><div class="marco"><div id="tele"></div></div>
+<section class="mando" aria-label="Lo que toca el jefe"><h2>Lo que toca el jefe</h2><div class="quien" id="quien" aria-live="polite"></div><button class="p" id="uno"></button><button id="dos">Siguiente paciente</button><small id="dice"></small></section></div>
+<div class="fila hacer" id="hacer"><button id="anota">Se anota alguien</button><button id="lugar">El jefe agrega un lugar</button></div>
+<h2 class="sec">La parte Tele del jefe</h2>
+<div class="jefe" id="jefe"></div>
+<p class="nota">La lista viene encendida y no se borra: se prende o se apaga con un toque. Los demás anuncios se crean, se cambian, se prenden y se apagan aparte.</p>
+</main>
+<script>{
+const N='Rosa M.|Iván C.|Elsa P.|Jorge L.|Alma R.|Tomás V.|Nora S.|Raúl G.|Irma T.|Hugo B.|Lidia F.|Omar Z.|Celia D.|Pablo N.|Julia H.|Saúl E.|Berta O.|Luis A.|Dora Q.|René U.|Eva I.|Mario J.|Silvia K.|Abel W.|Rita Y.|Joel M.|Paty C.|Hilda P.|Efraín L.|Olga R.'.split('|');
+const E={pase:['Pase',{cupo:20,dados:17,va:6,fase:'pase'}],en:['En atención',{cupo:20,dados:17,va:6,fase:'en'}],fin:['Terminado',{cupo:20,dados:17,va:6}],abre:['Al abrir',{cupo:20,dados:0,va:0}],llena:['Llena',{cupo:20,dados:20,va:9,fase:'en'}],treinta:['Límite de 30',{cupo:30,dados:22,va:8,fase:'pase'}],no:['Hoy no hay',{no:true,cupo:20,dados:0,va:0}],apagada:['Lista apagada',{cupo:20,dados:17,va:6,fase:'pase',lista:false}]};
+const $=i=>document.getElementById(i);let cual='pase',s={lista:true,falto:[4],...E.pase[1]},nuevo=0,vuelta=0;
+const A=[{t:'#34c759',h:'Visita a piso de 4 a 6',p:'Una persona por paciente.',d:'<rect x="20" y="118" width="160" height="26" rx="9" class="f"/><path d="M24 70v96M176 132v34" class="l"/><path d="M78 118V98a14 14 0 0 1 14-14h58a26 26 0 0 1 26 26v8z" class="s"/><circle cx="52" cy="97" r="17" class="b"/>',on:true},
+{t:'#30b0c7',h:'Traiga su cartilla y una identificación',p:'También la del paciente.',d:'<rect x="68" y="24" width="100" height="130" rx="14" transform="rotate(8 118 90)" class="s"/><rect x="36" y="36" width="104" height="138" rx="14" class="b"/><path d="M58 70h60M58 94h60M58 118h34" class="l"/>',on:true}];
+let g=7;const az=()=>(g=(g*16807)%2147483647)/2147483647;let q='';
+for(let y=0;y<25;y++)for(let x=0;x<25;x++){const o=(a,b)=>{const u=x-a,v=y-b;if(u<-1||v<-1||u>7||v>7)return null;if(u<0||v<0||u>6||v>6)return 0;return u==0||v==0||u==6||v==6||(u>1&&u<5&&v>1&&v<5)?1:0};const e=o(0,0)??o(18,0)??o(0,18)??(az()<.48?1:0);if(e)q+=`M${x} ${y}h1v1h-1z`}
+const QR=`<svg viewBox="-2.5 -2.5 30 30" role="img" aria-label="QR de muestra"><path d="${q}" fill="#000"/></svg>`;
+const casillas=(max)=>{const col=max>20?5:4;let h='';for(let i=1;i<=max;i++){const c=i>s.dados?'libre':s.falto.includes(i)?'paso no':i<s.va||(i===s.va&&!s.fase)?'paso':i===s.va?(s.fase==='en'?'dentro':'pasa'):'';h+=`<li class="${c}${i===nuevo?' nuevo':''}"><b>${i}</b><span>${c==='libre'?'Libre':N[(i-1)%30]}</span>${c==='paso'?'<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="Ya pasó"><path d="M5 13l5 5 9-11"/></svg>':c==='paso no'?'<em>No llegó</em>':c==='pasa'?'<i>Pase</i>':c==='dentro'?'<i>En atención</i>':''}</li>`}
+return `<ol class="casillas" style="grid-template-columns:repeat(${col},minmax(0,1fr));grid-template-rows:repeat(${Math.ceil(max/col)},minmax(0,1fr))">${h}</ol>`};
+const quedan=()=>s.cupo-s.dados;
+const nom=i=>N[(i-1)%30].replace(' ','&nbsp;');
+const cab=()=>{const k=quedan();
+ if(s.va&&s.fase){const en=s.fase==='en';return `<div class="cab con ${k?'':'solo'}"><div class="ahora ${en?'en':'nuevo'}">${en?'':`<b>${s.va}</b>`}<div>${en?`<h2>Turno ${s.va} · ${nom(s.va)} está con el jefe</h2>`:`<p>Pase, turno</p><h2>${nom(s.va)}</h2>`}</div></div>${k?`<div class="queda"><b>${k}</b><p>${k===1?'lugar libre':'lugares libres'}</p></div>`:''}</div>${k?'':'<h2 class="fin">Por el momento ya no tenemos citas con el jefe</h2>'}`}
+ return k?`<div class="cab"><b>${k}</b><div><h2>${k===1?'lugar libre':'lugares libres'}</h2><p>de ${s.cupo}, para hablar hoy con el jefe</p></div></div>`:`<div class="cab"><div><h2>Por el momento ya no tenemos citas con el jefe</h2></div></div>`};
+const anuncio=()=>{const on=A.filter(a=>a.on);if(!on.length)return `<div class="anuncio" style="--t:#007aff"><h3>Jefatura del servicio</h3></div>`;const i=vuelta%on.length,a=on[i];return `<div class="anuncio" style="--t:${a.t}"><svg viewBox="0 0 200 200" aria-hidden="true">${a.d}</svg><h3>${a.h}</h3><p>${a.p}</p>${on.length>1?`<div class="marcas">${on.map((_,j)=>`<i class="${j===i?'va':''}"></i>`).join('')}</div>`:''}</div>`};
+const qr=()=>{const pregunta=s.no||!quedan();return `<div class="qr">${QR}<p>${pregunta?'Todavía puede preguntar aquí, sin turno<small>Entre con este código y vea si resuelve su duda.</small>':'Saque su turno aquí<small>Con la cámara de su teléfono.</small>'}</p></div>`};
+function mando(){const sigue=!s.no&&s.va<s.dados?s.va+1:0,f=s.fase,q=$('quien'),u=$('uno'),d=$('dos');
+ q.innerHTML=f?`<span>${f==='en'?'En atención':'Lo llamaste'}</span><b>${s.va}</b><strong>${nom(s.va)}</strong>`:sigue?`<span>Sigue</span><b>${sigue}</b><strong>${nom(sigue)}</strong>`:`<strong>${s.no?'Hoy no hay turnos':'Nadie en espera'}</strong>`;
+ u.textContent=f==='en'?'Terminó':f?'Ya entró':'Siguiente paciente';u.disabled=!f&&!sigue;d.hidden=f!=='pase';d.disabled=!sigue;
+ $('dice').textContent=f==='en'?'Al terminar, la tele queda libre hasta que llames al siguiente.':f?(sigue?'Si no llega, llama al siguiente: este turno queda como «No llegó».':'No hay nadie más en espera.'):''}
+function pintar(){
+ $('estados').innerHTML=Object.entries(E).map(([k,[n]])=>`<button data-k="${k}" aria-pressed="${k===cual}">${n}</button>`).join('');
+ const lleno=!s.no&&!quedan(),c=['tele'];if(lleno||s.no)c.push('preg');if(s.cupo>20)c.push('muchos');
+ let h;
+ if(!s.lista){c.push('sola');h=`<div class="izq"><div class="gran ${s.fase==='en'?'en':''}">${s.no?'<em>Hoy no hay turnos</em><span>Regrese mañana desde las 8:00.</span>':s.fase==='en'?`<b>${s.va}</b><em>${nom(s.va)}</em><span>está con el jefe</span>`:s.fase?`<span>Pase, turno</span><b>${s.va}</b><em>${nom(s.va)}</em>`:s.va<s.dados?'<em>En un momento pasa el siguiente</em>':'<em>Nadie en espera</em>'}</div>${lleno?qr().replace('Todavía puede','Por el momento ya no tenemos citas con el jefe. Todavía puede'):qr()}</div>${anuncio()}`}
+ else h=(s.no?`<div class="lista cierra"><div class="cab"><h2>Hoy no hay turnos con el jefe</h2><p>Regrese mañana desde las 8:00.</p></div></div>`:`<div class="lista"><div>${cab()}</div>${casillas(s.cupo)}</div>`)+`<div class="der">${anuncio()}${qr()}</div>`;
+ $('tele').className=c.join(' ');$('tele').innerHTML=h;
+ $('anota').disabled=s.no||!quedan();mando();$('lugar').disabled=!!s.no||s.cupo>=30;
+ const pie=(id,t,b,on,de=t)=>`<div class="pie"><div>${t}${b?`<small>${b}</small>`:''}</div><label for="${id}"><span>${on?'Sale en la tele':'Apagado'}</span><input id="${id}" type="checkbox" role="switch" aria-label="Sale en la tele: ${de}" ${on?'checked':''}></label></div>`;
+ const antes={...s};if(s.no)s={...s,dados:0};
+ const mini=`<div class="lista"><div>${cab()}</div>${casillas(s.cupo)}</div>`;s=antes;
+ $('jefe').innerHTML=`<article class="tar ${s.lista?'':'apagado'}"><div class="mini" aria-hidden="true">${mini}</div>${pie('sw-l','Lista de turnos','Se llena sola',s.lista)}</article>`+A.map((a,i)=>`<article class="tar ${a.on?'':'apagado'}"><div class="mini" aria-hidden="true"><div class="anuncio" style="--t:${a.t}"><svg viewBox="0 0 200 200">${a.d}</svg><h3>${a.h}</h3><p>${a.p}</p></div></div>${pie('sw-'+i,'Anuncio tuyo','',a.on,a.h)}</article>`).join('');
+ nuevo=0}
+$('estados').onclick=e=>{const k=e.target.dataset.k;if(!k)return;cual=k;s={lista:true,no:false,falto:E[k][1].va>4?[4]:[],...E[k][1]};pintar();$('estados').querySelector('[aria-pressed=true]').focus()};
+$('anota').onclick=()=>{s.dados++;nuevo=s.dados;cual='';pintar()};
+const sigue=()=>{s.va++;s.fase='pase';nuevo=s.va};
+$('uno').onclick=()=>{if(s.fase==='pase')s.fase='en';else if(s.fase)s.fase=null;else sigue();cual='';pintar()};
+$('dos').onclick=()=>{s.falto=[...s.falto,s.va];sigue();cual='';pintar();$('uno').focus()};
+$('lugar').onclick=()=>{s.cupo++;nuevo=s.cupo;cual='';pintar()};
+$('jefe').onchange=e=>{const i=e.target.id.slice(3);if(i==='l'){s.lista=e.target.checked;cual=''}else A[i].on=e.target.checked;pintar();$(e.target.id).focus()};
+setInterval(()=>{vuelta++;const v=document.querySelector('#tele .anuncio');if(v)v.outerHTML=anuncio()},7000);
+pintar()}
+</script></body></html>
