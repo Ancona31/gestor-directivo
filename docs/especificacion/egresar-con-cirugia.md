@@ -1,6 +1,6 @@
 # Egresar a un paciente con cirugía programada
 
-Pedido 2026-12-26-72. Maqueta (26-dic-2026) y pantallas reales aprobadas por Ángel. Piso: migración 1590; las piezas de Quirófano, en la 1424. El resumen para el censo está en `censo.md`.
+Pedido 2026-12-26-72. Maqueta (26-dic-2026) y pantallas reales aprobadas por Ángel. Piso: migración 1475; las piezas de Quirófano, en la 1424. El resumen para el censo está en `censo.md`.
 
 ## Palabras de Ángel (26-dic-2026)
 

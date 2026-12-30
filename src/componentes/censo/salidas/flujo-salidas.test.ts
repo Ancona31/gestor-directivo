@@ -908,7 +908,7 @@ describe("al pasar la medianoche con el embudo abierto", () => {
   });
 });
 
-describe("egreso con cirugía programada (1590)", () => {
+describe("egreso con cirugía programada (1475)", () => {
   const pre: Respuestas = { hora: AHORA_EGRESO };
   const pasos = (a: Respuestas, c: ContextoEgreso = egreso) =>
     pasosEgresoConCirugia({ ...pre, ...a }, c, pre);

@@ -410,7 +410,7 @@ export interface EgresoQueSeDeshace {
 
 /**
  * «Deshacer» un egreso (1376). Contesta la cama con la que volvió (null si la suya ya la ocupa otro o no tenía) y qué pasó con la
- * cirugía que había quitado (1590).
+ * cirugía que había quitado (1475).
  */
 export async function deshacerEgresoCaso(
   cliente: ClienteSupabase,
