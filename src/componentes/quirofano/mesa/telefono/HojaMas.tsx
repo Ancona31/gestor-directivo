@@ -9,7 +9,8 @@ import { BotonOficial } from "../impresos/BotonOficial";
 import { EnPantallaGrande, FilaMenu } from "./piezas";
 
 /**
- * «Más opciones» de la colegiada. Solo lo que quien mira puede abrir: el moderador, la oficial, las
+ * «Más opciones» de la colegiada. Solo lo que quien mira puede abrir: las colegiadas anteriores; el
+ * moderador, la oficial, las
  * actas, las personas y los ajustes; la persona de la colegiada (`propia`: entra con nombre y PIN y
  * no tiene más app que /colegiada), anotar cirugía y su acceso.
  */
@@ -19,6 +20,7 @@ export function HojaMas({
   enlaceSubir,
   propia,
   rutaConfiguracion = RUTA_CONFIGURACION_MESA_COLEGIADA,
+  rutaAnteriores,
   alCerrar,
 }: {
   abierta: boolean;
@@ -26,10 +28,13 @@ export function HojaMas({
   enlaceSubir: string | null;
   propia: boolean;
   rutaConfiguracion?: string;
+  /** Las copias guardadas de las colegiadas, según por dónde se entró. */
+  rutaAnteriores: string;
   alCerrar: () => void;
 }) {
   const [leyenda, setLeyenda] = useState(false);
   const moderador = lectura.rol === "moderador";
+  const anteriores = <FilaMenu icono="reloj" texto="Colegiadas anteriores" href={rutaAnteriores} />;
   return (
     <Hoja
       abierto={abierta}
@@ -56,6 +61,7 @@ export function HojaMas({
                     texto="Actas y enlace público"
                     href="/colegiada/actas"
                   />
+                  {anteriores}
                   <FilaMenu
                     icono="personas"
                     texto="Personas de la colegiada"
@@ -69,6 +75,7 @@ export function HojaMas({
                 </div>
               </>
             ) : null}
+            {moderador ? null : <div className="mt-rens">{anteriores}</div>}
             {enlaceSubir || propia ? (
               <div className="mt-rens">
                 {enlaceSubir ? (

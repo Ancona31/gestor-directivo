@@ -12,6 +12,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { RUTA_ANTERIORES } from "@/lib/dominio/quirofano/copias";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Boton, Icono, Modal, Notificacion, type ElementoMenu } from "@/componentes/ui";
 import type { CargaMiServicio, VistaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
@@ -1171,6 +1172,11 @@ function MiServicioEscritorio({
           },
         ] satisfies ElementoMenu[])
       : []),
+    {
+      etiqueta: "Programaciones anteriores",
+      icono: "reloj",
+      alElegir: () => router.push(RUTA_ANTERIORES),
+    },
     "separador",
     ...(solicitaExterna
       ? ([

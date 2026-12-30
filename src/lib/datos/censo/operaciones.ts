@@ -11,7 +11,7 @@ import type { MotivoSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import type { MotivoSinCirugia } from "@/lib/dominio/censo/salidas";
 import type { Database, Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { vistoDelEmbudoValido } from "@/lib/dominio/censo";
+import { graveVistoValido, vistoDelEmbudoValido } from "@/lib/dominio/censo";
 import type { Visto } from "@/lib/dominio/guardado";
 import type {
   AntecedenteVisto,
@@ -80,6 +80,11 @@ async function llamar<N extends keyof FuncionesApp>(
 export type VistoParaLaBase = Record<string, unknown>;
 /** Lo visto tal como llega de quien llama, con la forma que conoce la base. */
 export const loVisto = (x: unknown) => vistoDelEmbudoValido(x) as unknown as Json | undefined;
+/** Lo del embudo y si estaba grave. */
+const vistoDeLaSalida = (x: unknown) => {
+  const v = { ...vistoDelEmbudoValido(x), ...graveVistoValido(x) };
+  return Object.keys(v).length ? (v as unknown as Json) : undefined;
+};
 
 const sinVacios = <T extends Record<string, unknown>>(o: T) =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null)) as T;
@@ -1269,11 +1274,21 @@ export async function anularActualizacion(
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
+/**
+ * `visto`: lo que enseñaba el embudo, tal como llega (el estado y, con `grave`, si estaba grave); si otra persona lo cambió, no
+ * se guarda nada. `grave`: por qué lo está; queda junto con la salida o no queda. `clave`: la misma al reintentar (1473).
+ */
 export async function marcarSalidaOperado(
   cliente: ClienteSupabase,
   estanciaId: string,
   salida: SalidaOperado,
-  opciones: { motivo?: string; cirugiaId?: string } = {},
+  opciones: {
+    motivo?: string;
+    cirugiaId?: string;
+    grave?: string;
+    visto?: unknown;
+    clave?: string;
+  } = {},
 ): Promise<{
   estado: EstadoEstancia;
   prealtaHasta: string | null;
@@ -1288,6 +1303,9 @@ export async function marcarSalidaOperado(
       p_salida: salida,
       p_motivo: opciones.motivo,
       p_cirugia: opciones.cirugiaId,
+      p_visto: vistoDeLaSalida(opciones.visto),
+      p_grave: opciones.grave,
+      p_clave: opciones.clave,
     }),
   )) as unknown as {
     estado: EstadoEstancia;
@@ -2054,11 +2072,21 @@ export interface CargaPorMedico {
     en_evolucion: number;
     temporales: number;
   }[];
+  /** De baja, o suplentes de fuera sin fechas hoy (1464): llevan pacientes, pero no se ofrecen. */
+  ya_no_estan: {
+    id: string;
+    nombre: string;
+    pacientes: number;
+    graves: number;
+    en_evolucion: number;
+    temporales: number;
+  }[];
 }
 
 /** Solo el jefe: pacientes que lleva cada médico de base hoy (para decidir reasignaciones). */
 export async function leerCargaPorMedico(cliente: ClienteSupabase): Promise<CargaPorMedico> {
-  return (await llamar(cliente, "carga_por_medico", {})) as unknown as CargaPorMedico;
+  const r = (await llamar(cliente, "carga_por_medico", {})) as unknown as CargaPorMedico;
+  return { ...r, ya_no_estan: r.ya_no_estan ?? [] };
 }
 
 // ── Otro servicio (0151) ───────────────────────────────────────────────────────

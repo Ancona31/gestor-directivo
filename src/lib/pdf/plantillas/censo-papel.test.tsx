@@ -317,7 +317,7 @@ async function formatoPDF(formato: Formato, instituciones: string[], unidad: str
 }
 
 describe("cabecera de los siete formatos (j1)", { timeout: 180_000 }, () => {
-  it("institución y unidad completas con lo más largo permitido; una hoja con una identidad real", async () => {
+  it("institución y unidad completas con lo más largo permitido, sin pasarse de hojas", async () => {
     for (const formato of FORMATOS_DE_PISO) {
       const largo = await formatoPDF(formato, INSTITUCIONES, UNIDAD_LARGA);
       expect(largo.completo(UNIDAD_LARGA), `${formato}: unidad en «${largo.arriba}»`).toBe(true);
@@ -325,15 +325,15 @@ describe("cabecera de los siete formatos (j1)", { timeout: 180_000 }, () => {
         largo.completo(INSTITUCIONES.join(" · ").toUpperCase()),
         `${formato}: institución en «${largo.arriba}»`,
       ).toBe(true);
-      // Hemoderivados (tres tantos de media cabecera) ya pasaba a dos hojas con lo más largo
-      // antes de j1; las demás caben en una aun así.
-      if (formato !== "transfusion") expect(largo.hojas, formato).toBe(1);
+      // Hemoderivados son tres tantos en dos hojas; las demás caben en una.
+      const hojas = formato === "transfusion" ? 2 : 1;
+      expect(largo.hojas, formato).toBe(hojas);
       const real = await formatoPDF(
         formato,
         INSTITUCIONES_REALES,
         "Hospital General Regional No. 1 Cd. Obregón",
       );
-      expect(real.hojas, `${formato} con identidad real`).toBe(1);
+      expect(real.hojas, `${formato} con identidad real`).toBe(hojas);
       expect(real.completo("Hospital General Regional No. 1 Cd. Obregón"), formato).toBe(true);
     }
   });

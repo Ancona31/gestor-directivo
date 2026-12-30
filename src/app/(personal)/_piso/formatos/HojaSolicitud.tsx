@@ -1273,7 +1273,11 @@ function CapturaTransfusion({
       </SeccionHoja>
       <SeccionHoja
         titulo="Cirugía"
-        pie="Salen tres tantos: banco de sangre, laboratorio y enfermería. Hematocrito y embarazos previos, a pluma."
+        pie={`Salen tres tantos en dos hojas: ${
+          c.donacion
+            ? "familiar y trabajo social en la primera, banco de sangre en la segunda"
+            : "banco de sangre y laboratorio en la primera, enfermería en la segunda"
+        }. Hematocrito y embarazos previos, a pluma.`}
       >
         <RenglonFecha
           etiqueta="Operación el día"

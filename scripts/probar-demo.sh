@@ -54,6 +54,7 @@ declare
     -- su junta y su límite), lo apartado en ella y el día del que habla cada registro de la mesa
     -- (mesa_registro.en, cuándo pasó, sí se revisa). Acotado abajo: solo dentro de una carga abierta.
     'public.colegiada_ciclos.semana', 'public.colegiada_ciclos.junta_en', 'public.colegiada_ciclos.limite_en',
+    'public.colegiada_ciclos.dia_junta',
     'public.programaciones_quirofano.fecha', 'public.programaciones_quirofano.inicio',
     'public.programaciones_quirofano.fin', 'public.mesa_registro.fecha'];
   -- Fechas que sí pueden ser anteriores al ingreso: la toma de laboratorios traídos de su unidad.
@@ -77,7 +78,8 @@ begin
   -- La excepción de la mesa, acotada: lo futuro de la mesa vive solo en una carga ABIERTA (la semana
   -- que se programa), nunca en una cerrada ni fuera de toda carga.
   select count(*) into v_n from public.colegiada_ciclos k
-   where k.cerrada_en is not null and (k.semana > app.fecha_merida(now()) or k.junta_en > now() or k.limite_en > now());
+   where k.cerrada_en is not null and (k.semana > app.fecha_merida(now()) or k.dia_junta > app.fecha_merida(now())
+                                       or k.junta_en > now() or k.limite_en > now());
   assert v_n = 0, 'cargas de la colegiada cerradas con fechas en el futuro: ' || v_n;
   select count(*) into v_n from public.programaciones_quirofano p
    where (p.fecha > app.fecha_merida(now()) or p.inicio > now())
