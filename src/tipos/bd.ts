@@ -2525,7 +2525,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_estancia": string,"p_grave": boolean,"p_motivo"?: string,"p_pendiente"?: string }; Returns: Json
                            },
 "fn_direccion_para_el_paciente":
-{ Args: never; Returns: Json
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "fn_editar_adjunto":
 { Args: { "p_adjunto": string,"p_descripcion"?: string,"p_fecha"?: string,"p_modalidad"?: Database["public"]['Enums']["modalidad_estudio"],"p_titulo"?: string,"p_version_leida"?: number }; Returns: Database["public"]['Tables']["adjuntos"]['Row']
@@ -15292,7 +15292,7 @@ isOneToOne: false
                 }
           }
           Functions: {
-"show_limit":
+            "show_limit":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "show_trgm":
