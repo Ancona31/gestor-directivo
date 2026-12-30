@@ -1,6 +1,6 @@
 # Egresar a un paciente con cirugía programada
 
-Pedido 2026-12-26-72. Maqueta aprobada por Ángel el 26-dic-2026: `docs/maquetas/egresar-con-cirugia/`. Pantallas reales aprobadas por él. Piso: migración 1590; las piezas de Quirófano, en la 1424. El resumen para el censo está en `censo.md`.
+Pedido 2026-12-26-72. Maqueta (26-dic-2026) y pantallas reales aprobadas por Ángel. Piso: migración 1590; las piezas de Quirófano, en la 1424. El resumen para el censo está en `censo.md`.
 
 ## Palabras de Ángel (26-dic-2026)
 
@@ -18,7 +18,7 @@ Pedido 2026-12-26-72. Maqueta aprobada por Ángel el 26-dic-2026: `docs/maquetas
 4. **Al confirmar el egreso, y no antes,** se quita la cirugía, quedan libres su sala y su hora, y se cancela su pedido de material. Todo o nada, en el mismo guardado. También el mismo día de la cirugía y con la programación ya liberada.
 5. **En el historial** la que tenía sala y hora queda como suspendida, también el mismo día. La que esperaba fecha sale de la lista y queda cancelada, sin contar como suspensión. Por defunción, todas quedan canceladas. El motivo se lee en palabras.
 6. **«Deshacer» el egreso** la regresa solo si su lugar sigue libre, nunca encima de otra; si no, queda por programar y se dice. El pedido vuelve igual si recupera su misma fecha; si queda por programar, vuelve a «Solicitado». La que esperaba fecha regresa a la espera.
-7. **En ambulancia,** la cirugía se quita cuando el paciente se va, no al pedirla. El motivo queda guardado y al irse no se vuelve a preguntar; se puede corregir. Si su cirugía cambió, se vuelve a avisar. Se quita al deshacer la demora, cancelar el alta o cambiar de estado.
+7. **En ambulancia,** la cirugía se quita cuando el paciente se va, no al pedirla. El motivo queda guardado y al irse no se vuelve a preguntar; se puede corregir. Si su cirugía cambió, se vuelve a avisar y a pedir el motivo, pero sigue saliendo en ambulancia: con «Ya se fue», la hoja dice «Ya se fue en ella». Se quita al deshacer la demora, cancelar el alta o cambiar de estado.
 8. **De hoy, con la hora pasada y sin cierre:** pudo operarse. No se quita sola: la alerta manda a cerrar la cirugía primero.
 9. **Avisos** (Ángel): al jefe, lo hace Quirófano; al proveedor, solo un aviso discreto, lo hace Material. Piso no hace avisos.
 
@@ -27,7 +27,7 @@ Pedido 2026-12-26-72. Maqueta aprobada por Ángel el 26-dic-2026: `docs/maquetas
 Lo visto es lo que la persona tenía enfrente al contestar, no lo último que leyó la pantalla. Se guarda en el borrador.
 
 - **Qué se compara:** cirugía (cuál es, sala, día y hora), su material y el motivo ya anotado.
-- **Si algo cambió, desapareció o apareció otra cirugía:** se dice en el paso donde esté la persona, también en la hoja; lo contestado sigue y el primer toque no guarda. Con el aviso a la vista un segundo, el siguiente sí.
+- **Si algo cambió, desapareció o apareció otra cirugía:** se dice en el paso donde esté la persona, también en la hoja; lo contestado sigue y el primer toque no guarda. Ya con lo de ahora en pantalla y el aviso a la vista un segundo, el siguiente sí.
 - **Sin cambios,** ni un toque más. Un borrador sin lo visto avisa que no se sabe y no guarda al primer toque.
 - **Igual en los dos egresos:** el de su ficha y el de su página.
 - **Con la alerta o la hoja abierta la pantalla no se relee sola.** El cambio se dice al tocar «Egresar»: la base lo rechaza, no guarda nada y la pantalla se pone al día. Lo mismo si cambió solo el material; ese cambio (confirmarlo o corregir el pedido) tampoco avisa en vivo a Piso.

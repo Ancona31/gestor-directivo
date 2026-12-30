@@ -109,6 +109,9 @@ describe("egresar a quien tiene cirugía programada", () => {
   it("si ya no tiene cirugía: el egreso de siempre, y lo dice", () => {
     const h = pinta([], { ...dicho, igual: false });
     expect(h).toContain("Ya no tiene cirugía programada");
+    // «¿Cómo se va?»: lo sugerido es lo que ya se dijo.
+    expect(h.match(/>Sugerido</g)).toHaveLength(1);
+    expect(h).toMatch(/>En ambulancia<[^]*>Sugerido</);
     expect(h).not.toContain("alerta-cirugia-programada");
   });
 });

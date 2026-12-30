@@ -161,6 +161,7 @@ export async function leerEgreso(
           : undefined,
       camaActual: f.cama,
       yaSeFue,
+      ambulanciaPedida: previsto !== null,
     },
   };
 }

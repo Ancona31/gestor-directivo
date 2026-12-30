@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { causaConGrupo } from "../quirofano/causas";
-import { AHORA_EGRESO, sinCirugiaDelEgreso, type ContextoEgreso } from "./salidas";
+import {
+  AHORA_EGRESO,
+  egresaDeVerdad,
+  sinCirugiaDelEgreso,
+  type ContextoEgreso,
+  type Respuestas,
+} from "./salidas";
 import {
   avisoCirugiaCambio,
   avisoDelPrevisto,
@@ -278,6 +284,24 @@ describe("el motivo que ya se dijo, al irse en ambulancia", () => {
         "Cambió después de anotar el motivo del egreso: Ya no se quiere operar. Revísala y elige el motivo.",
     });
     expect(avisoDelPrevisto(dicho(), false).titulo).toBe("Ya no tiene cirugía programada");
+  });
+  it("si se pregunta otra vez, sigue saliendo en ambulancia", () => {
+    // La hoja de un borrador de antes tampoco trae cómo se va.
+    const plan = (c: ContextoEgreso, a: Respuestas = { qx: "no_necesita" }) =>
+      planConCirugia(a, c, [cirugia], dicho({ igual: false }));
+    expect(plan({ ...ctx, yaSeFue: true })).toMatchObject({
+      medio: "ambulancia",
+      ambulancia: "disponible",
+    });
+    // Sin «Ya se fue»: en ambulancia, y falta decir si ya está.
+    const espera = plan({ ...ctx, ambulanciaPedida: true });
+    expect(espera).toMatchObject({ medio: "ambulancia" });
+    expect(egresaDeVerdad(espera)).toBe(false);
+    // Lo que la persona cambia en la hoja manda; la defunción no lleva medio.
+    expect(
+      plan({ ...ctx, yaSeFue: true }, { qx: "no_quiere", medio: "propios_medios" }).medio,
+    ).toBe("propios_medios");
+    expect(plan({ ...ctx, yaSeFue: true }, { qx: "defuncion" }).medio).toBeUndefined();
   });
 });
 

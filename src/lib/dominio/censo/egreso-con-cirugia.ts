@@ -9,6 +9,7 @@ import {
   AHORA_EGRESO,
   DESPUES,
   egresaDeVerdad,
+  medioSugerido,
   OTRA,
   planEgreso,
   salePeseAlPrioritario,
@@ -134,11 +135,11 @@ export function textoMotivo(a: Respuestas): string {
 
 /**
  * Las mismas respuestas del egreso de siempre, con lo que el motivo ya contestó: qué egreso es, por qué se va sin operarse y,
- * mientras no se cambie, cómo se va (lo sugerido).
+ * mientras no se cambie, cómo se va (lo que ya se había dicho, o lo sugerido).
  */
 export function conElMotivo(
   a: Respuestas,
-  c: Pick<ContextoEgreso, "ambulanciaSugerida">,
+  c: Pick<ContextoEgreso, "ambulanciaSugerida" | "ambulanciaPedida" | "yaSeFue">,
 ): Respuestas {
   const m = motivoElegido(a);
   if (!m) return a;
@@ -149,9 +150,7 @@ export function conElMotivo(
     tipo,
     hora: a.hora ?? AHORA_EGRESO,
     sin_cirugia: SIN_CIRUGIA_DE[m],
-    medio: sinMedio
-      ? undefined
-      : (a.medio ?? (c.ambulanciaSugerida ? "ambulancia" : "propios_medios")),
+    medio: sinMedio ? undefined : (a.medio ?? medioSugerido(c)),
   };
 }
 

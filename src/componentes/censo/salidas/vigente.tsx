@@ -7,7 +7,11 @@
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
-import { empezarActualizacion, esperarLoDeAhora } from "@/app/(personal)/_piso/actualizando";
+import {
+  empezarActualizacion,
+  esperarLoDeAhora,
+  useActualizando,
+} from "@/app/(personal)/_piso/actualizando";
 import { Aviso } from "@/componentes/ui";
 import {
   ETIQUETA_PENDIENTE,
@@ -374,7 +378,9 @@ export function useVigente({
     }, PARA_VERLO_MS);
     return () => window.clearTimeout(t);
   }, [memoria, contestando, avisado.porVer, firma, atrasado, deAhora]);
-  // Tras un aviso, el siguiente toque cuenta cuando ese aviso ya se vio; si lo que dice cambia, el tiempo empieza de nuevo.
+  // Tras un aviso, el siguiente toque cuenta cuando ese aviso ya se vio con lo de ahora; si lo que dice cambia, o viene en camino,
+  // el tiempo empieza de nuevo.
+  const actualizando = useActualizando();
   useEffect(() => {
     if (!avisado.porVer) return;
     const seVio = () => {
@@ -383,14 +389,16 @@ export function useVigente({
       if (v) alVer.current?.(v);
       setAvisado((x) => ({ ...x, porVer: false }));
     };
-    if (avisos) {
-      traerALaVista(avisos);
-      return cuandoSeVea(avisos, seVio);
+    if (avisos) traerALaVista(avisos);
+    if (actualizando) {
+      const tope = window.setTimeout(seVio, TOPE_LECTURA_MS);
+      return () => window.clearTimeout(tope);
     }
+    if (avisos) return cuandoSeVea(avisos, seVio);
     // Lo dice quien lo pidió, fuera de estos avisos.
     const t = window.setTimeout(seVio, PARA_VERLO_MS);
     return () => window.clearTimeout(t);
-  }, [memoria, avisado, avisos, firma, deAhora]);
+  }, [memoria, avisado, avisos, firma, deAhora, actualizando]);
 
   // Poner la pantalla al día; el siguiente guardado espera a que llegue.
   const [releyendo, iniciar] = useTransition();

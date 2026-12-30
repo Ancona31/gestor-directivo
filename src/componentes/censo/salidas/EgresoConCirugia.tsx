@@ -48,7 +48,7 @@ import { fechaLarga } from "@/lib/dominio/quirofano/dia";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { noSabemos } from "@/lib/navegacion/acciones";
 import type { LoVistoDelEmbudo } from "@/lib/dominio/censo/lo-visto";
-import { YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
+import { medioSugerido, YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
 import {
   aGuardado,
   ConHecho,
@@ -571,7 +571,7 @@ function Hoja({
   const nota = ctx.pendientes.some((x) => x.prioritario)
     ? notaPrioritarioAlEgreso(plan.tipo)
     : null;
-  const sugerido = ctx.ambulanciaSugerida ? "ambulancia" : "propios_medios";
+  const sugerido = medioSugerido(ctx);
   const cambiar = (id: string, que: string) => (
     <Boton
       variante="plano"

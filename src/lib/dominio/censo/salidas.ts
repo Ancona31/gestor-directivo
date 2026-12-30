@@ -337,7 +337,15 @@ export interface ContextoEgreso {
    * vuelve a preguntar «¿Ya está la ambulancia?». El resto del embudo, incluida la hora, igual.
    */
   yaSeFue?: boolean;
+  /** Ya se dijo que se va en ambulancia y la espera (1590); vale aunque el motivo se pregunte otra vez. */
+  ambulanciaPedida?: boolean;
 }
+
+/** Cómo se va, mientras no se diga otra cosa: lo que ya se dijo manda sobre lo que sugiere su diagnóstico. */
+export const medioSugerido = (
+  c: Pick<ContextoEgreso, "ambulanciaSugerida" | "ambulanciaPedida" | "yaSeFue">,
+): MedioEgreso =>
+  c.yaSeFue || c.ambulanciaPedida || c.ambulanciaSugerida ? "ambulancia" : "propios_medios";
 
 /** ¿Se pregunta «¿Ya está la ambulancia?»? Solo si se va en ambulancia y no viene de «Ya se fue». */
 export const preguntaAmbulancia = (a: Respuestas, c: Pick<ContextoEgreso, "yaSeFue">) =>

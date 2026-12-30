@@ -58,6 +58,7 @@ import {
   MISMA,
   preguntaMaterial,
   preguntaAmbulancia,
+  medioSugerido,
 } from "@/lib/dominio/censo/salidas";
 import {
   conElMotivo,
@@ -1023,14 +1024,14 @@ export function pasosEgreso(
           descripcion: "Auto particular",
           icono: "persona",
           color: "gris",
-          sugerida: !c.ambulanciaSugerida,
+          sugerida: medioSugerido(c) === "propios_medios",
         },
         {
           valor: "ambulancia",
           titulo: "En ambulancia",
           icono: "ambulancia",
           color: "azul",
-          sugerida: c.ambulanciaSugerida,
+          sugerida: medioSugerido(c) === "ambulancia",
         },
       ],
       enlacePie:

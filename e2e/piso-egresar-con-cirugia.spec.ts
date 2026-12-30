@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import {
-  capturar,
   clienteJefe,
   entrarJefe,
   sembrarMiServicio,
@@ -71,6 +70,9 @@ const cirugia = (cx: string) =>
   psql(`select c.estado || '|' || exists (select from public.programaciones_quirofano p
           where p.cirugia_id = c.id and p.liberada_en is null) from public.cirugias c where c.id = '${cx}'`).trim();
 
+const medio = (id: string) =>
+  psql(`select egreso_medio from public.estancias where id = '${id}'`).trim();
+
 const alerta = (page: Page) => page.locator("[data-prueba=alerta-cirugia-programada]");
 const hoja = (page: Page) => page.locator("[data-prueba=hoja-egreso-con-cirugia]");
 const egresado = (page: Page) => page.locator("[data-prueba=egresado-sin-cirugia]");
@@ -81,7 +83,12 @@ async function abrir(page: Page, id: string) {
   await expect(alerta(page)).toBeVisible({ timeout: 20_000 });
 }
 async function sana(page: Page, nombre: string) {
-  await capturar(page, nombre);
+  // En el teléfono, el título del censo se anima con el desplazamiento y nunca «termina»: no se espera a que acabe.
+  if (process.env.MS_CAPTURAS)
+    await page.screenshot({
+      path: `${process.env.MS_CAPTURAS}/${nombre}.png`,
+      animations: "disabled",
+    });
   expect(await colisiones(page), nombre).toEqual([]);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -204,13 +211,43 @@ test("en ambulancia que todavía no está: se queda en alta demorada y su cirug�
     p_espacio: 1,
   } as never);
   expect(error).toBeNull();
+  // Vuelve a la hoja, con lo contestado y en la ambulancia en que se fue.
+  await page.goto(`/censo/${p.id}/egreso?se_fue=1`);
+  await expect(cambio(page, "cirugia")).toBeVisible({ timeout: 20_000 });
+  await expect(hoja(page)).toContainText("Ya se fue en ella");
+  await avisaYLuegoGuarda(page, p, "cirugia");
+  expect(cirugia(p.cx)).toBe("suspendida|false");
+  expect(medio(p.id)).toBe("ambulancia");
+});
+
+test("la movieron mientras esperaba la ambulancia: se pregunta el motivo y sale en ambulancia", async ({
+  page,
+}) => {
+  const e = await sembrarMiServicio();
+  const p = await programado(e, "Paciente Prueba Quince", "355");
+  await entrarJefe(page, e.j);
+  await abrir(page, p.id);
+  await alerta(page).getByRole("button", { name: "Ya no necesita cirugía" }).click();
+  await hoja(page)
+    .getByRole("button", { name: /^En ambulancia/ })
+    .click();
+  await hoja(page).getByRole("button", { name: "Hay que pedirla" }).click();
+  await hoja(page).getByRole("button", { name: "Dejar en alta demorada" }).click();
+  await expect(page.locator("[data-prueba=resultado-salida]:visible")).toBeVisible();
+  await mover(e, p.prog);
+
   await page.goto(`/censo/${p.id}/egreso?se_fue=1`);
   await expect(alerta(page)).toContainText("Su cirugía cambió", { timeout: 20_000 });
   await alerta(page).getByRole("button", { name: "Ya no necesita cirugía" }).click();
-  await resueltos.click();
-  await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
-  await expect(egresado(page)).toBeVisible();
-  expect(cirugia(p.cx)).toBe("suspendida|false");
+  await page.getByRole("button", { name: /^Ya se resolvieron/ }).click();
+  await expect(hoja(page)).toContainText("Ya se fue en ella");
+  await expect(hoja(page).getByRole("button", { name: /^En ambulancia/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await guardar(page).click();
+  await expect(egresado(page)).toBeVisible({ timeout: 20_000 });
+  expect(medio(p.id)).toBe("ambulancia");
 });
 
 test("desde su ficha: la alerta sale sobre ella, cancelar la deja abierta y egresar no la recarga", async ({
@@ -312,11 +349,12 @@ async function avisaYLuegoGuarda(
   p: { id: string },
   cual: string,
   dice = "No se guardó nada",
+  contestado = "Ya no se quiere operar",
 ) {
   await guardar(page).click();
   await expect(hoja(page)).toContainText(dice, { timeout: 20_000 });
   expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
-  await expect(hoja(page)).toContainText("Ya no se quiere operar");
+  await expect(hoja(page)).toContainText(contestado);
   await expect(cambio(page, cual)).toBeVisible({ timeout: 20_000 });
   await expect(hoja(page).locator('[data-avisos="vistos"]')).toBeVisible({ timeout: 20_000 });
   await guardar(page).click();
@@ -334,6 +372,38 @@ for (const [desde, entrar] of [
   ["su ficha", abrirEnSuFicha],
   ["su página", abrir],
 ] as const) {
+  test(`desde ${desde}, la mueven con la hoja abierta y nada relee: la base lo rechaza, avisa, lo escrito sigue y luego se guarda`, async ({
+    page,
+  }) => {
+    const e = await sembrarMiServicio();
+    const p = await programado(e, "Paciente Prueba Catorce", "354");
+    await entrarJefe(page, e.j);
+    await entrar(page, p.id);
+    await alerta(page).getByRole("button", { name: "Otra causa" }).click();
+    await alerta(page).getByRole("button", { name: "Escribir la causa" }).click();
+    await alerta(page).getByRole("textbox").fill("Causa de prueba escrita");
+    await alerta(page).getByRole("button", { name: "Continuar" }).click();
+    await expect(guardar(page)).toBeVisible();
+    await mover(e, p.prog);
+    await page.waitForTimeout(6_000);
+    await expect(hoja(page).locator("[data-cambio]")).toHaveCount(0);
+    // Aunque la relectura tarde más que el segundo de espera, un solo toque más basta.
+    await page.route(/./, async (r) => {
+      const { rsc } = r.request().headers();
+      if (rsc || r.request().url().includes("/api/censo/egreso"))
+        await new Promise((listo) => setTimeout(listo, 2_500));
+      await r.continue();
+    });
+    await avisaYLuegoGuarda(
+      page,
+      p,
+      "cirugia",
+      "Su cirugía programada cambió mientras lo egresabas",
+      "Causa de prueba escrita",
+    );
+    expect(cirugia(p.cx)).toBe("suspendida|false");
+  });
+
   test(`desde ${desde}, la mueven con la hoja abierta y la pantalla se relee por otra cosa: lo dice ahí y con eso se guarda`, async ({
     page,
   }) => {
