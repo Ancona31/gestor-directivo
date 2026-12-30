@@ -748,3 +748,4 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **30-dic, 01:25 UTC · 128 a de Quirófano (teléfonos del paciente, `fc59ad852`): «pasa»**, MCP sí.
 - **Vale (30-dic, Ángel por el Project Manager):** el papel lleva solo al médico tratante, ya no a quien pidió el material; eso se sigue viendo en la app. Usar la función de Piso (127 c) cuando exista; va en otro PR.
 - **128 a de Quirófano, sha nuevo `c5e3fcc5f` (los teléfonos también en el detalle): «pasa»**, MCP sí. Sustituye al anterior.
+- **30-dic, 01:30 UTC · 392 (1466) unido.** 128 a de Quirófano con su número final (1490, `1a251eb88`): sigue en «pasa»; solo cambió el lugar del renglón y el número.
