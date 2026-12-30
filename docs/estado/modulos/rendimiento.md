@@ -80,6 +80,10 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+RELEVO 30-dic-2026 (05:21 UTC; manda sobre todo lo de abajo)
+- **Orden nueva del PM, por bloques, antes de las 12:00 UTC:** (1) el bloque A que arma Base, primero que nada: solo los choques resueltos a mano; lo ya pasado no se repite. (2) El 339 de Piso, quizá con el doble toque en «Hecho»: medir solo lo que cambió y lo que marqué. Los dos terminan con «Compatible con MCP: sí / no». (3) Leer la completa de las 07:30 UTC al terminar y decir, de cada falla, si es la prueba o la app.
+- Las copias de la programación ceden el equipo a todo lo anterior.
+
 RELEVO 30-dic-2026 (03:25 UTC; manda sobre todo lo de abajo)
 - **339 en a93f1e94d: no pasa**, dictamen entregado a Piso y PM. Falta: «Deshacer» de la foto propia en «Por tipo» (toque inmediato cae en otro paciente; también en `develop`) y 5 e2e de `completar-con-circulo` (:242 y :518). Con el sha nuevo se repite solo eso y lo que toque el cambio (ayudante a668e3a1589c2f86e, guiones en `r339c`). Todo lo demás pasa; compatible con MCP.
 - **Decidido por el PM (30-dic, 03:27 UTC):** el doble toque propio en «Hecho» del modo pendientes, que completa también al siguiente paciente, va en otro PR de Piso, enseguida; lo reviso con la misma medición (guiones en `r339c`). La completa espera al 339, a ese PR y al 399.
