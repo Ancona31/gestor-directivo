@@ -7,6 +7,8 @@ import {
   faltasSolicitud,
   fechaEnLlano,
   formularioVacio,
+  telefonoDiez,
+  telefonoVisible,
   puntoConFecha,
   pacienteDeColaExterna,
   textoEnCola,
@@ -24,6 +26,7 @@ function completo(): FormularioExterna {
     agregado: "1m1985or",
     nombre: "  Paciente   Prueba Uno ",
     edad: "41",
+    telefono: "999 000 0001",
     diagnostico: {
       codigo: { codigo: "S52.3", descripcion: "Fractura de radio" },
       texto: "Fx radio",
@@ -163,7 +166,40 @@ describe("faltasSolicitud", () => {
   });
 });
 
+describe("teléfonos de contacto", () => {
+  const faltas = (telefono: string, telefono2 = "") =>
+    faltasSolicitud({ ...completo(), telefono, telefono2 }, HOY, VIGENCIAS_DE_FABRICA);
+
+  it("el primero es obligatorio y el segundo puede ir vacío", () => {
+    expect(faltas("")).toEqual(["Un teléfono de contacto"]);
+    expect(faltas("9990000001")).toEqual([]);
+    expect(faltas("999000000")).toEqual(["El teléfono 1 lleva 10 dígitos"]);
+    expect(faltas("9990000001", "123")).toEqual(["El teléfono 2 lleva 10 dígitos, o déjalo vacío"]);
+    expect(faltas("", "9990000002")).toEqual(["Un teléfono de contacto"]);
+  });
+
+  it("van en 10 dígitos, sin espacios ni clave del país", () => {
+    for (const t of ["999 000 0001", "(999) 000-0001", "+52 999 000 0001", "5219990000001"])
+      expect(telefonoDiez(t)).toBe("9990000001");
+    for (const t of ["", "999000000", "99900000011", "539990000001"])
+      expect(telefonoDiez(t)).toBeNull();
+    expect(telefonoVisible("+529990000001")).toBe("999 000 0001");
+    expect(telefonoVisible(" 999 ")).toBe("999");
+    const c = cargaSolicitud({ ...completo(), telefono2: "+52 999 000 0002" });
+    expect(c.p_paciente).toMatchObject({ telefono: "9990000001", telefono_2: "9990000002" });
+  });
+});
+
 describe("cargaSolicitud", () => {
+  it("las observaciones van con sus renglones; vacías no van ni faltan", () => {
+    const con = (observaciones: string) => ({ ...completo(), observaciones });
+    expect(cargaSolicitud(con(" Vive lejos.\nSolo lunes. ")).p_cirugia.observaciones).toBe(
+      "Vive lejos.\nSolo lunes.",
+    );
+    expect(cargaSolicitud(con(" \n ")).p_cirugia.observaciones).toBeNull();
+    expect(faltasSolicitud(con(""), HOY, VIGENCIAS_DE_FABRICA)).toEqual([]);
+  });
+
   it("lo que recibe la base", () => {
     const c = cargaSolicitud(completo());
     expect(c.p_paciente).toEqual({
@@ -171,6 +207,8 @@ describe("cargaSolicitud", () => {
       agregado: "1M1985OR",
       nombre: "Paciente Prueba Uno",
       edad: 41,
+      telefono: "9990000001",
+      telefono_2: null,
     });
     expect(c.p_cirugia).toMatchObject({
       diagnostico_cie10: "S52.3",
@@ -298,7 +336,7 @@ describe("faltas por paso (teléfono)", () => {
       faltasSolicitud(formularioVacio(), HOY, VIGENCIAS_DE_FABRICA),
     );
     const cortas = (paso: number) => vacias.filter((x) => x.paso === paso).map((x) => x.corto);
-    expect(cortas(0)).toEqual(["NSS", "agregado", "nombre", "edad"]);
+    expect(cortas(0)).toEqual(["NSS", "agregado", "nombre", "edad", "teléfono"]);
     expect(cortas(1)).toEqual([
       "diagnóstico",
       "operación",

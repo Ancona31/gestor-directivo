@@ -18,7 +18,7 @@ create function pg_temp.esta(p text) returns jsonb language sql as $$
 insert into auth.users (id, is_anonymous) values (pg_temp.k('c-dora'), false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
   values (pg_temp.k('dora'), pg_temp.k('ua'), pg_temp.k('sa'), 'medico_base', 'Dora Ficticia', pg_temp.k('c-dora'));
-insert into public.medicos_base (personal_id, unidad_id, servicio_id) values (pg_temp.k('dora'), pg_temp.k('ua'), pg_temp.k('sa'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values (pg_temp.k('dora'), pg_temp.k('ua'), pg_temp.k('sa'), '13360900');
 insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta)
   values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.k('dora'), current_date - 20, current_date - 10);
 grant execute on all functions in schema pg_temp to public;

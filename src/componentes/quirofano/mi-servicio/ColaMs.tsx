@@ -8,6 +8,7 @@ import { aMano, type ColaAcomodable } from "@/lib/dominio/quirofano/mi-servicio/
 import type { ItemColaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import type { ModoPanel } from "../mesa/contexto";
 import { useMiServicio } from "./contexto";
+import { BotonFichaCola } from "./FichaColaMs";
 import { RetirarMs } from "./RetirarMs";
 import { InsigniaMaterial, textoDeMarca } from "@/componentes/material";
 import { MaterialColaMs } from "./DatosFichaMs";
@@ -305,35 +306,38 @@ function RenglonCola({ item: i }: { item: ItemColaMs }) {
   );
   return (
     <div className="ms-qi-caja">
-      {toma ? (
-        <button
-          type="button"
-          className="ms-qi"
-          data-ms-cola-item={i.ref.id}
-          data-ms-arrastrable={`cola:${i.ref.id}`}
-          data-ms-soltar={acomoda}
-          aria-current={actual || undefined}
-          aria-label={`${nombre}${i.complemento ? `, ${i.complemento}` : ""}, ${duracionCorta(duracionDeItem(i))}${insignia ? `, ${textoDeMarca(insignia)}` : ""}: tócalo y luego toca un lugar, o arrástralo`}
-          onClick={() =>
-            m.tomar(
-              actual
-                ? null
-                : { tipo: "cola", item: i, duracionMin: duracionDeItem(i), completo: false },
-            )
-          }
-        >
-          {contenido}
-        </button>
-      ) : (
-        <div
-          className="ms-qi"
-          data-ms-cola-item={i.ref.id}
-          data-detenido={no ? "" : undefined}
-          data-ms-soltar={acomoda}
-        >
-          {contenido}
-        </div>
-      )}
+      <div className="ms-qi-f">
+        {toma ? (
+          <button
+            type="button"
+            className="ms-qi"
+            data-ms-cola-item={i.ref.id}
+            data-ms-arrastrable={`cola:${i.ref.id}`}
+            data-ms-soltar={acomoda}
+            aria-current={actual || undefined}
+            aria-label={`${nombre}${i.complemento ? `, ${i.complemento}` : ""}, ${duracionCorta(duracionDeItem(i))}${insignia ? `, ${textoDeMarca(insignia)}` : ""}: tócalo y luego toca un lugar, o arrástralo`}
+            onClick={() =>
+              m.tomar(
+                actual
+                  ? null
+                  : { tipo: "cola", item: i, duracionMin: duracionDeItem(i), completo: false },
+              )
+            }
+          >
+            {contenido}
+          </button>
+        ) : (
+          <div
+            className="ms-qi"
+            data-ms-cola-item={i.ref.id}
+            data-detenido={no ? "" : undefined}
+            data-ms-soltar={acomoda}
+          >
+            {contenido}
+          </div>
+        )}
+        <BotonFichaCola item={i} hoy={m.hoy} />
+      </div>
       <div className="ms-qi-pedir">
         <MaterialColaMs item={i} puede={m.puede} alCambiar={m.refrescar} />
         {!toma && m.puede && i.cola === "externa" ? (

@@ -12,11 +12,13 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { BurbujaIcono, Icono, Notificacion, Pantalla, clases } from "@/componentes/ui";
+import { BurbujaIcono, Icono, Interruptor, Notificacion, Pantalla, clases } from "@/componentes/ui";
+import { noSabemos } from "@/lib/navegacion/acciones";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
 import { PalabrasEnteras } from "@/componentes/quirofano/PalabrasEnteras";
+import { TelefonosContacto } from "@/componentes/quirofano/TelefonosContacto";
 import { PildoraMaterial, SangreCorta } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
 import {
@@ -48,6 +50,7 @@ import {
   coincideProtocolo,
   enOracion,
   esActiva,
+  esPrioritaria,
   filtrosActivos,
   lineaProtocolo,
   nombrePatologia,
@@ -68,7 +71,7 @@ import {
   type SolicitudServicio,
   type TramoConcentrado,
 } from "@/lib/dominio/quirofano/concentrado";
-import { fechaCorta, fechaDiaMes, mayuscula } from "@/lib/dominio/quirofano/dia";
+import { diasEntre, fechaCorta, fechaDiaMes, mayuscula } from "@/lib/dominio/quirofano/dia";
 import { notaDeFalta, porActualizar } from "@/lib/dominio/quirofano/mis-solicitudes";
 import { NOMBRE_INCAPACIDAD } from "@/lib/dominio/quirofano/incapacidad";
 import {
@@ -92,6 +95,7 @@ import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import {
   abrirArchivoExterna,
   archivosDeSolicitudAccion,
+  marcarSolicitudPrioritaria,
   retirarSolicitudExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
 
@@ -410,6 +414,17 @@ export function Concentrado({
           base={solicitudes.filter((s) => pasaFiltros(s, f, hoy, { protocolo: true }))}
           hoy={hoy}
         />
+        {mias ? null : (
+          <button
+            type="button"
+            className="cs-tog"
+            aria-pressed={f.prioritarias}
+            onClick={() => cambiar({ prioritarias: !f.prioritarias })}
+            data-filtro="prioritarias"
+          >
+            Prioritarias
+          </button>
+        )}
       </>
     ),
     orden: (
@@ -1147,6 +1162,16 @@ function PildoraEstado({ s }: { s: SolicitudServicio }) {
   );
 }
 
+/** La marcó la jefatura: aparte de la prioridad que puso el médico. */
+function PildoraPrioritaria({ s }: { s: SolicitudServicio }) {
+  if (!esPrioritaria(s)) return null;
+  return (
+    <span className="cs-pill cs-prio" data-tono="prioritaria" data-prioritaria="">
+      Prioritaria · Jefatura
+    </span>
+  );
+}
+
 function lineaEstado(s: SolicitudServicio, zona: string): string {
   if (s.estado === "programada" && s.fechaCirugia)
     return [diaCorto(s.fechaCirugia), turnoDe(s.turno), hora(s.inicio, zona)]
@@ -1440,7 +1465,8 @@ function Tabla({
               </td>
               <td className="cs-c-est">
                 <PildoraEstado s={s} />
-                {lineaEstado(s, zona) ? (
+                {mias ? null : <PildoraPrioritaria s={s} />}
+                {lineaEstado(s, zona) && !(!mias && esPrioritaria(s) && s.estado === "en_cola") ? (
                   <div className="cs-est2">{lineaEstado(s, zona)}</div>
                 ) : null}
                 {mias ? <PorHacer s={s} hoy={hoy} alAbrir={() => alAbrir(s.cirugiaId)} /> : null}
@@ -1514,6 +1540,11 @@ function Tarjeta({
         </span>
         <PildoraEstado s={s} />
       </span>
+      {esPrioritaria(s) ? (
+        <span>
+          <PildoraPrioritaria s={s} />
+        </span>
+      ) : null}
       <span className="cs-tj-cx">
         {s.procedimientoComplemento || SIN_COMPLEMENTO}{" "}
         <span className="cs-cod">{s.procedimientoCie9}</span>
@@ -1672,10 +1703,11 @@ export function Detalle({
                 "Sin incapacidad"
               )}
             </dd>
-            <dt>Prioridad</dt>
+            <dt>Prioridad del médico</dt>
             <dd>{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
             <dt>Ruta</dt>
             <dd>{NOMBRE_RUTA[s.ruta]}</dd>
+            <TelefonosContacto telefonos={s.telefonos} />
             {s.vecesSuspendida ? (
               <>
                 <dt>Suspendida</dt>
@@ -1686,6 +1718,15 @@ export function Detalle({
             ) : null}
           </dl>
         </div>
+        {propio || !activa ? null : <MarcaPrioritaria s={s} hoy={hoy} zona={zona} />}
+        {s.observaciones ? (
+          <div className="cs-sec">
+            <h3>Observaciones del médico</h3>
+            <div className="cs-comp whitespace-pre-line" data-observaciones="">
+              {s.observaciones}
+            </div>
+          </div>
+        ) : null}
         {telefono ? null : (
           <>
             <div className="cs-sec">
@@ -1949,6 +1990,48 @@ export function Archivos({ solicitudId, hay }: { solicitudId: string; hay: numbe
           })
         : null}
       {error ? <span className="cs-error">{error}</span> : null}
+    </div>
+  );
+}
+
+/** «hoy, 17:34» · «ayer, 09:10» · «el 26 de diciembre, 12:05». */
+function cuando(instante: string, hoy: string, zona: string): string {
+  const dia = diaEnZona(instante, zona);
+  const hace = diasEntre(dia, hoy);
+  const texto = hace === 0 ? "hoy" : hace === 1 ? "ayer" : `el ${fechaDiaMes(dia)}`;
+  return `${texto}, ${hora(instante, zona)}`;
+}
+
+/** La jefatura la marca como prioritaria de un toque, y se quita igual (Ángel, 29-dic). */
+function MarcaPrioritaria({ s, hoy, zona }: { s: SolicitudServicio; hoy: string; zona: string }) {
+  const [enviando, setEnviando] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const puesta = s.prioritariaEn !== null;
+  const cambiar = async (si: boolean) => {
+    if (enviando !== null) return;
+    setEnviando(si);
+    setError(null);
+    const r = await marcarSolicitudPrioritaria(s.cirugiaId, si).catch(noSabemos);
+    if (!r.ok) setError(r.error);
+    setEnviando(null);
+  };
+  return (
+    <div className="cs-sec" data-marca-prioritaria="">
+      <Interruptor
+        etiqueta={<span className="font-semibold">Marcar como prioritaria</span>}
+        descripcion={
+          s.prioritariaEn
+            ? `La marcó la jefatura ${cuando(s.prioritariaEn, hoy, zona)}`
+            : "Va al principio de consulta externa."
+        }
+        checked={enviando ?? puesta}
+        onChange={(e) => void cambiar(e.target.checked)}
+      />
+      {error ? (
+        <p className="cs-error" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

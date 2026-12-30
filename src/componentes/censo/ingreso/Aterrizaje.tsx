@@ -182,6 +182,7 @@ export function Aterrizaje({
           </p>
           <AnularIngreso
             estanciaId={estanciaId}
+            paciente={paciente.nombre}
             anulableHasta={paciente.anulableHasta}
             variante="deshacer"
             alAnular={() => {

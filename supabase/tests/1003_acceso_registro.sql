@@ -53,7 +53,7 @@ create or replace function pg_temp.pedir(codigo text, sid uuid, nombre text, cat
                                           grado text, rotante boolean, n integer) returns text
 language sql as $$
   select app.fn_registrar_solicitud(codigo, sid, nombre, categoria, grado, rotante, pg_temp.prehash(n),
-                                    pg_temp.equipo(n))
+                                    pg_temp.equipo(n), null, case categoria when 'medico_base' then (82910000 + n)::text end)
 $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
@@ -116,7 +116,7 @@ declare
   f text;
 begin
   foreach f in array array['app.invitacion_de_codigo(text)',
-                           'app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea, uuid)',
+                           'app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea, uuid, text)',
                            'app.estado_de_mi_solicitud(text, bytea)', 'app.fn_retirar_solicitud(text, bytea)'] loop
     assert has_function_privilege('service_role', f, 'EXECUTE'), f;
     assert not has_function_privilege('authenticated', f, 'EXECUTE'), f;
@@ -403,7 +403,7 @@ declare
   antes bigint := (select count(*) from privado.solicitudes_acceso);
 begin
   perform app.fn_registrar_solicitud(c, pg_temp.u('71'), 'Vieja Pendiente', 'medico_base', null, false,
-                                     pg_temp.prehash(400), pg_temp.equipo(400));
+                                     pg_temp.prehash(400), pg_temp.equipo(400), null, '82910400');
   update privado.solicitudes_acceso set creada_en = now() - interval '15 days' where id = pg_temp.u('71');
   update privado.solicitudes_acceso set resuelta_en = now() - interval '31 days' where id = pg_temp.u('52');
   -- La de B, igual de vieja: la tarea de A no la toca.

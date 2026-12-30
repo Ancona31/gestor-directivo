@@ -100,7 +100,7 @@ export function Fecha({
         <Pasos va={3} />
         <Cuando que="Fecha probable" fecha={fecha} hora={hora} />
         <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
-        {enPiso ? null : (
+        {enPiso || !cirugia.llamar ? null : (
           <section className="esquina-continua flex gap-3 rounded-grupo bg-acento-suave p-4">
             <Icono nombre="telefono" tamano={24} className="shrink-0 text-acento" />
             <div>

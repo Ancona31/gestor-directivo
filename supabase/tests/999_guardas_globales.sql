@@ -585,7 +585,13 @@ begin
     ('app.camas_libres(uuid)', '{authenticated,service_role}'),
     ('app.cama_censable(uuid, text)', '{authenticated,service_role}'),
     ('app.avisos_programacion(public.estancias)', '{authenticated,service_role}'),
-    ('app.fn_anular_ingreso(uuid, text)', '{authenticated}'),
+    ('app.fn_anular_ingreso(uuid, text, jsonb)', '{authenticated}'),
+    ('app.cirugias_para_retirar(uuid)', '{authenticated}'),
+    ('app.registro_error_cirugias(uuid)', '{}'),
+    ('app.registro_error_revisar(jsonb, jsonb)', '{}'),
+    ('app.puede_deshacer_anulado(public.estancias)', '{}'),
+    ('app.fn_retirar_del_censo(uuid, text, jsonb)', '{authenticated}'),
+    ('app.fn_deshacer_registro_error(uuid, timestamptz)', '{authenticated}'),
     ('app.fn_retirar_por_error(uuid, text)', '{authenticated}'),
     ('app.fn_restituir_estancia(uuid, text)', '{authenticated}'),
     ('app.fn_marcar_pendientes_vistos(uuid)', '{authenticated}'),
@@ -1667,7 +1673,7 @@ begin
     ('app.crear_invitacion_registro(uuid, uuid)', '{}'),
     ('app.invitacion_vigente_de_codigo(text)', '{}'),
     ('app.invitacion_de_codigo(text)', '{service_role}'),
-    ('app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea, uuid)', '{service_role}'),
+    ('app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea, uuid, text)', '{service_role}'),
     ('app.estado_de_mi_solicitud(text, bytea)', '{service_role}'),
     ('app.fn_retirar_solicitud(text, bytea)', '{service_role}'),
     ('app.jefatura_de_la_sesion()', '{}'),
@@ -1725,6 +1731,7 @@ begin
     ('app.fn_nombrar_suplente(uuid, date, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anular_suplencia(uuid)', '{authenticated}'),
     ('app.persona_de_la_jefatura(public.personal, uuid)', '{}'),
+    ('app.exigir_matricula_al_alta()', '{}'),  -- 1493: disparador
     ('app.matricula_de(uuid, uuid)', '{}'),  -- 1480: la leen las funciones de los formatos
     ('app.fn_editar_persona(uuid, text, text, jsonb, uuid)', '{authenticated}'),
     ('app.cambio_de_activo(uuid)', '{}'),
@@ -1848,6 +1855,11 @@ begin
     ('app.diagnostico_capturado(text, text)', '{}'),
     ('app.cirugias_sin_codigo()', '{authenticated}'),
     ('app.fn_completar_codigo(uuid, text, text, text, text, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_corregir_procedimiento(uuid, text, text, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_mesa_corregir_procedimiento(uuid, text, text, jsonb, uuid)', '{authenticated}'),
+    ('app.corregir_procedimiento(uuid, uuid, uuid, text, text, jsonb, uuid)', '{}'),
+    ('app.procedimiento_correccion_de(public.programaciones_quirofano)', '{}'),
+    ('app.procedimiento_por_revisar(public.programaciones_quirofano)', '{}'),
     ('app.quirofano_cirugia_vista(public.programaciones_quirofano, uuid)', '{}'),
     ('app.tablero_servicio(date, date)', '{authenticated}'),
     ('app.quirofano_mes(date)', '{authenticated}'),
@@ -1861,6 +1873,7 @@ begin
     ('app.dias_de_incapacidad(date, date)', '{}'),
     ('app.semaforo_espera(integer, integer)', '{}'),
     ('app.solicitud_externa_fija()', '{}'),  -- disparador
+    ('app.telefono_diez(text)', '{}'),
     ('app.externa_solicitante(uuid)', '{}'),
     ('app.solicitud_externa_estudio_fijo()', '{}'),  -- disparador (1416)
     ('app.suspension_quitar_aviso()', '{}'),  -- disparador (1416)
@@ -1873,8 +1886,10 @@ begin
     ('app.vigencias_externa()', '{authenticated}'),
     ('app.fn_configurar_vigencias_externa(integer, integer, integer, integer, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
+    ('app.fn_comprobante_externa(uuid)', '{authenticated}'),
     -- Retirar la solicitud (QX, 0891): quien la mandó (sin fecha) o la jefatura.
     ('app.fn_retirar_externa(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_prioritaria_externa(uuid, boolean)', '{authenticated}'),
     -- La fecha del estudio nuevo (1264): solo quien la mandó, mientras no se opere.
     ('app.fn_renovar_estudios_externa(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_reservar_archivo_externa(uuid, text, text, bigint)', '{authenticated}'),
@@ -2325,6 +2340,9 @@ begin
     ('app.ms_exigir_festivo(uuid,date,boolean)', '{}'),
     ('app.ms_duracion_sugerida(uuid,text,uuid)', '{}'),
     ('app.ms_subida(text,uuid)', '{}'),
+    ('app.ms_puntos_externa(uuid)', '{}'),
+    ('app.ms_puntos_piso(uuid)', '{}'),
+    ('app.ms_sangre_de(uuid,uuid)', '{}'),
     ('app.ms_respuesta(programaciones_quirofano,jsonb,boolean)', '{}'),
     ('app.ms_crear_programacion(jsonb,text,uuid,uuid,date,turno_quirurgico,integer,boolean,timestamp with time zone,timestamp with time zone,uuid,jsonb,text,boolean,jsonb,uuid)', '{}'),
     ('app.ms_tomar(jsonb,uuid,integer)', '{}'),
@@ -2352,6 +2370,7 @@ begin
     ('app.lugar_visto(jsonb)', '{}'),
     ('app.ms_turno_ordenado(uuid,uuid,uuid,date,turno_quirurgico)', '{}'),
     ('app.programacion_de_ref(uuid,text,uuid,boolean)', '{}'),
+    ('app.recien_puesta(programaciones_quirofano, uuid, jsonb)', '{}'),  -- 1489
     ('app.programacion_formar(uuid,uuid,uuid,uuid,date)', '{}'),
     ('app.programacion_vista(programaciones_quirofano)', '{}'),
     ('app.fn_ms_programar(text,uuid,uuid,date,turno_quirurgico,smallint,boolean,integer,uuid,jsonb,text,boolean,boolean,jsonb,uuid,jsonb,jsonb)', '{authenticated}'),
