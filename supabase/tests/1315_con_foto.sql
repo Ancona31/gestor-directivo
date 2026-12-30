@@ -141,7 +141,11 @@ do $$
 declare x record; n uuid;
 begin
   for x in select * from t loop
-    perform app.fn_decidir_pendiente(x.id, 'hecho', 'Listo');
+    if x.tipo = 'donadores' then
+      perform app.fn_registrar_donadores(x.id, 2, 'Listo');
+    else
+      perform app.fn_decidir_pendiente(x.id, 'hecho', 'Listo');
+    end if;
     assert (select estado from public.pendientes where id = x.id) = 'resuelto', x.tipo::text;
   end loop;
   -- Deshacer y volver a cerrar: su foto sigue contando.
