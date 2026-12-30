@@ -58,7 +58,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 RELEVO 30-dic-2026 (quincuagésima primera parte, 01:30 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 - **Pedido en curso (PM, 00:52):** subir el 393 (1467) y, justo detrás, la tele 398 (1468); avisarle en verde con cada sha y sin contestar ese mensaje. Antes entran el 391 (1465) y el 392 (1466).
-- **393 unido** (`bebb8efc0`). **398** (la tele, `2d65abb12`) en verde y avisado al PM con lo que debe hacer Ángel: falta que lo una.
+- **393 unido** (`bebb8efc0`). **398 unido** (la tele, `563a7f305`); al publicarse, Ángel recarga Atención y la tele.
 - **Aviso solo con teléfono en la solicitud (final del 129):** construido en `claude/aviso-con-telefono` (`6b88ab61b`, **1492**), sobre el 129 y los teléfonos de Quirófano (1490). Lo pasó Acceso. Entra después de los dos.
 - **En el aviso al PM del 398 va qué debe hacer Ángel al publicar:** la pantalla y la base salen juntas. Una pantalla de Atención abierta desde antes no tiene «Ya entró», y con ella «Siguiente paciente» deja al que estaba como «No llegó». Hay que recargar Atención y la tele, de preferencia sin un turno en atención.
 - **Después, en su turno:** 125 (1479, `wt-125`), 129 (1481 y 1482, `claude/calendario-duracion` `2652b3875`, lo pasaron Acceso y Quirófano) y la 1483 (`claude/direccion-del-paciente` `2fb3be4a3`), que toma Quirófano para su comprobante.
