@@ -57,7 +57,7 @@ export type DestinoMaterial = { cirugiaId: string } | { estanciaId: string };
 
 const NO_LEYO = "No se pudo leer el material. Vuelve a intentarlo.";
 const NO_SE_PUDO = "No se pudo guardar. Vuelve a intentarlo.";
-const VALE_CON_OTRA_PERSONA = "La hoja salió con el médico de antes. Imprímela otra vez.";
+const VALE_CON_OTRA_PERSONA = "La hoja salió con el médico de antes.";
 
 function mensaje(error: ErrorDeBase, otro: string): string {
   switch (codigoDeSqlstate(error.code)) {
