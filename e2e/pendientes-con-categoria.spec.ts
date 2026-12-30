@@ -441,6 +441,20 @@ test("390 → 1280 donadores: tipo de sangre y paquetes de un toque; «Solicitud
     "Confirmar que llegaron: Donadores para la cirugía del lunes",
     { timeout: 20_000 },
   );
+
+  // La reimpresión sale igual: dos tantos y uno.
+  await f.getByRole("button", { name: "Abrir todo" }).click();
+  await f.getByRole("button", { name: /^Formatos/ }).click();
+  const lista = esc.getByRole("dialog", { name: "Formatos" });
+  await lista.getByRole("button", { name: /folio 000001/ }).click();
+  const re = esc.getByRole("dialog", { name: /^Reimprimir/ });
+  await expect(re).toBeVisible({ timeout: 20_000 });
+  const hojasRe = await textoPorHoja(await imprimirFormato(esc, re));
+  expect(hojasRe.map((t) => t.match(/Tanto \d de 3/g))).toEqual([
+    ["Tanto 1 de 3", "Tanto 2 de 3"],
+    ["Tanto 3 de 3"],
+  ]);
+  expect(hojasRe[0]).toContain("Reimpresión");
   await ctx.close();
 });
 

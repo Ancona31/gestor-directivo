@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -346,11 +346,9 @@ test("el jefe sube el logo: sale en un formato y en el censo; el residente no ca
   expect(conImagen(pdfBlanco)).toBe(true);
   expect(textoPDF(pdfBlanco)).toContain("INSTITUCIÓN DE PRUEBA");
   // Hemoderivados en blanco: tres tantos en dos hojas, dos y uno.
-  const sangre = await page.request.post("/api/formatos", {
-    data: { modo: "blanco", formato: "transfusion" },
-  });
-  expect(sangre.status()).toBe(200);
-  const tantos = await textoPorHoja(Buffer.from(await sangre.body()));
+  const bajada = page.waitForEvent("download", { timeout: 45_000 });
+  await page.getByRole("button", { name: /^Hemoderivados/ }).click();
+  const tantos = await textoPorHoja(readFileSync(await (await bajada).path()));
   expect(tantos.map((t) => t.match(/Tanto \d de 3/g))).toEqual([
     ["Tanto 1 de 3", "Tanto 2 de 3"],
     ["Tanto 3 de 3"],
