@@ -393,6 +393,21 @@ const LISTAS: Lista[] = [
   { lista: "Asignados en Censo", llegar: censo, ...deLaFranja },
   { lista: "Asignados en Resumen", llegar: resumen, ...deLaFranja },
   {
+    ...deLaFranja,
+    lista: "Asignados en el modo pendientes",
+    en: TODOS.slice(0, 2),
+    llegar: async (page) => {
+      await page.goto("/pendientes?vista=modo");
+      await sinAvisoTardio(page);
+      // Plegada: solo el título.
+      const titulo = page.locator("[data-modo-telefono] [data-franja-asignados] > button");
+      await esperarHidratacion(titulo);
+      await titulo.click();
+      await expect(page.locator(`${deLaFranja.renglon}:visible`).first()).toBeVisible();
+    },
+    abierto: fichaDelCenso,
+  },
+  {
     lista: "Egresados hoy",
     llegar: egresados,
     renglon: "li:has([data-deshacer-egreso]), tr:has([data-deshacer-egreso])",
