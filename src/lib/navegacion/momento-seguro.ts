@@ -27,7 +27,9 @@
  * tarjeta flotante del censo, el pase y el resumen; antes, el inspector del escritorio) no cuenta
  * como diálogo (es la pantalla misma: se pone al día con ella), y el texto
  * cuenta mientras se escribe (el campo tiene el foco o se tecleó hace un momento): un dato fresco no
- * borra lo escrito (nada se desmonta), así que un borrador olvidado no congela la pantalla.
+ * borra lo escrito (nada se desmonta), así que un borrador olvidado no congela la pantalla. Tampoco
+ * la congela un botón que se quedó «cargando» dentro de una hoja ya cerrada; para recargar la app sí
+ * cuenta: varias pantallas guardan sin llamarAccion, y ese botón es lo único que dice que van en camino.
  */
 
 export type MotivoNoSeguro = "dialogo" | "texto" | "envio" | "captura" | "arrastre";
@@ -133,7 +135,8 @@ export const SELECTOR_ABIERTO = [
 ].join(",");
 
 const SELECTOR_CAMPO = 'input, textarea, [contenteditable=""], [contenteditable="true"]';
-const SELECTOR_IGNORADO = '[role="search"], [data-version-ignorar], dialog:not([open])';
+const SELECTOR_CERRADO = "dialog:not([open])";
+const SELECTOR_IGNORADO = `[role="search"], [data-version-ignorar], ${SELECTOR_CERRADO}`;
 
 /** Campos en los que la persona tecleó, y cuándo por última vez (se llena con vigilarPagina). */
 const escritos = new WeakMap<EventTarget, number>();
@@ -174,6 +177,8 @@ export interface OpcionesSenales {
   textoSoloMientrasSeEscribe?: number;
   /** Una subida en curso no cuenta: los datos frescos no la interrumpen. */
   subidasNoCuentan?: boolean;
+  /** Un botón «cargando» dentro de una hoja ya cerrada no cuenta: releer no interrumpe lo que mandó. */
+  botonesDeLoCerradoNoCuentan?: boolean;
 }
 
 /**
@@ -186,6 +191,7 @@ export const OPCIONES_EN_VIVO: OpcionesSenales = {
   noCuentaComoDialogo: SELECTOR_FICHA_PANTALLA,
   textoSoloMientrasSeEscribe: 3_000,
   subidasNoCuentan: true,
+  botonesDeLoCerradoNoCuentan: true,
 };
 
 /** ¿La persona está escribiendo en este campo (foco, o tecleó hace menos de `ms`)? */
@@ -222,13 +228,13 @@ export function leerSenales(
     (el) => !seVa || !el.closest(seVa),
   );
   const fuera = opciones.noCuentaComoDialogo;
+  const cargando = Array.from(doc.querySelectorAll('button[aria-busy="true"]')).filter(
+    (el) => !opciones.botonesDeLoCerradoNoCuentan || !el.closest(SELECTOR_CERRADO),
+  );
   return {
     dialogosAbiertos: fuera ? abiertos.filter((el) => !el.matches(fuera)).length : abiertos.length,
     camposAMedioEscribir: campos,
-    enviosEnCurso:
-      o.envio +
-      (opciones.subidasNoCuentan ? 0 : o.subida) +
-      doc.querySelectorAll('button[aria-busy="true"]').length,
+    enviosEnCurso: o.envio + (opciones.subidasNoCuentan ? 0 : o.subida) + cargando.length,
     capturasEnCurso:
       o.captura + archivosAbiertos.size + doc.querySelectorAll("[data-captura-en-curso]").length,
     arrastresEnCurso: doc.querySelectorAll("body[data-ms-arrastrando]").length,
