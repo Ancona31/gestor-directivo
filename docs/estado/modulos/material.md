@@ -749,3 +749,12 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **Vale (30-dic, Ángel por el Project Manager):** el papel lleva solo al médico tratante, ya no a quien pidió el material; eso se sigue viendo en la app. Usar la función de Piso (127 c) cuando exista; va en otro PR.
 - **128 a de Quirófano, sha nuevo `c5e3fcc5f` (los teléfonos también en el detalle): «pasa»**, MCP sí. Sustituye al anterior.
 - **30-dic, 01:30 UTC · 392 (1466) unido.** 128 a de Quirófano con su número final (1490, `1a251eb88`): sigue en «pasa»; solo cambió el lugar del renglón y el número.
+
+### 30-dic, 02:00 UTC · relevo (la conversación se va a resumir)
+- **En curso: tres revisiones de Quirófano** (pedidas 01:48 UTC; contestar a esa sesión y una línea al Project Manager; las tres con «Compatible con MCP: sí / no»):
+  1. 128 a, `835ba7327` sobre `1a251eb88` (ya pasado): el teléfono del detalle se toca en 44 px. Leído, bien; falta ver que dos teléfonos en dos renglones no se encimen al tocar.
+  2. 128 d y e, `qx-cola-material-y-protocolo` `19c0e53c2` sobre `835ba7327`: menú «Protocolo» y «Material / Sangre: no requiere». Sin SQL. Leído sin fallas; falta el navegador (copia `/home/user/wt/rde`, base `navde`).
+  3. 1473, `qx-salida-del-operado` `92af0c738`, solo su último commit. Leído sin fallas; corren las pruebas de base (copia `/home/user/wt/r1473`, base `r1473sql`). En el 1473 está pasado lo demás solo si ya se revisó antes: se dictamina el último commit.
+- Al terminar: apagar `navde`, borrar `r1473sql` y las dos copias.
+- **Esperando:** aviso del Project Manager para el 410 (número 1485); sha nuevo del 408 de Piso (72); función de Piso (127 c) y matrícula de Acceso (PR 409) para el vale (solo el médico tratante en el papel).
+- **Trampas:** Postgres local se apaga solo (`service postgresql start`); el montaje no tiene tiempo real ni archivos.
