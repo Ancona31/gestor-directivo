@@ -47,6 +47,21 @@ aplicado rápido si los demás no saben qué es».
    - «Se repite» muestra «Cada cuánto», «Hasta cuándo» y «Foto en cada vuelta».
 5. **Agregar** y **Cancelar**.
 
+### Desde el pase de visita (Ángel, 29-dic)
+
+- «Agregar» del renglón «Agregar pendiente…» abre esta hoja con lo escrito ya puesto y la lista de
+  tipos desplegada. Ya no crea un pendiente simple, y el enlace «Tipo, para quién y más opciones…»
+  se quitó porque hacía lo mismo.
+- En el pase el tipo **siempre se elige**, también con «＋ Pendiente»: «Tipo» dice «Elige el tipo»,
+  ninguno viene marcado y «Agregar» se enciende al elegir. En la ficha y el censo sigue viniendo
+  «Pendiente simple».
+- Lo escrito se queda en su renglón hasta que se manda. Cancelar, cerrar o Escape lo regresan, con lo
+  que se haya corregido en la hoja. Es de cada paciente: sigue ahí al cambiar de cama, de pestaña y
+  con «atrás» (`hoy/pase/escritos.ts`).
+- Con el texto ya puesto, el cursor no entra al campo, para que el teclado no tape los
+  tipos.
+- La hoja que se está cerrando o guardando no manda otra vez.
+
 ## El texto es el nombre (regla de presentación)
 
 Lo escrito es lo que todos leen, en todas partes: ficha, pase, censo, pendientera, impreso y

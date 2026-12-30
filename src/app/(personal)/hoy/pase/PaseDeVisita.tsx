@@ -83,6 +83,7 @@ import { ProveedorEvidencia } from "./Evidencia";
 import { ProveedorHistorialPase } from "./datos-historial";
 import { PanelHistorial } from "./HistorialDelPase";
 import { RielCamas, type MarcasCama } from "./RielCamas";
+import { crearEscritos } from "./escritos";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
 import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import { enSegundoPlano, guardarAccion } from "@/lib/navegacion/acciones";
@@ -282,7 +283,8 @@ function PaseDeEstaVisita({
   const deLaFicha = (p: PacienteDelCenso) => p.estancia_id === fichaDe;
   const ficha = lista.find(deLaFicha) ?? censo.pacientes.find(deLaFicha) ?? null;
   const [agregando, setAgregando] = useState(false);
-  // Lo ya escrito en el renglón de agregar del pase, al pedir «más opciones».
+  // Lo escrito en el renglón «Agregar pendiente…» de cada paciente, y con qué abrió la hoja.
+  const [escritos] = useState(crearEscritos);
   const [textoAgregar, setTextoAgregar] = useState<string | undefined>(undefined);
   const abrirAgregar = useCallback((texto?: string) => {
     setTextoAgregar(texto);
@@ -539,6 +541,7 @@ function PaseDeEstaVisita({
     alSeccion: setSeccion,
     alAbrirFicha: () => setFichaDe(p.estancia_id),
     alAgregar: abrirAgregar,
+    escritos,
     alDeshacerVisto: () => deshacerVisto(p),
     resaltados: cambios.renglones,
   });
@@ -887,6 +890,9 @@ function PaseDeEstaVisita({
           p={actual}
           egresado={egresado}
           textoInicial={textoAgregar}
+          eligeTipo
+          alCancelar={(texto) => escritos.devolver(actual.estancia_id, textoAgregar, texto)}
+          alMandar={() => escritos.salio(actual.estancia_id, textoAgregar)}
         />
       ) : null}
       {actual ? (
