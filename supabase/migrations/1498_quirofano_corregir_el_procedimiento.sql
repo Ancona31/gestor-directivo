@@ -206,3 +206,8 @@ revoke all on function app.fn_corregir_procedimiento(uuid, text, text, jsonb, uu
 revoke all on function app.fn_mesa_corregir_procedimiento(uuid, text, text, jsonb, uuid) from public, anon;
 grant execute on function app.fn_corregir_procedimiento(uuid, text, text, jsonb, uuid) to authenticated;
 grant execute on function app.fn_mesa_corregir_procedimiento(uuid, text, text, jsonb, uuid) to authenticated;
+
+comment on function app.fn_corregir_procedimiento(uuid, text, text, jsonb, uuid) is
+  'guardado: lo compara app.corregir_procedimiento con lo que se vio, con la cirugía apartada';
+comment on function app.fn_mesa_corregir_procedimiento(uuid, text, text, jsonb, uuid) is
+  'guardado: lo compara app.corregir_procedimiento con lo que se vio, con la cirugía apartada';
