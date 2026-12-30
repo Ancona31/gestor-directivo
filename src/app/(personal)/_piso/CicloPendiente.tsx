@@ -96,7 +96,13 @@ export interface QuitarDesdeHoja {
 }
 
 /** El renglón discreto para quitar el pendiente, bajo los botones de la hoja. */
-function BotonQuitar({ quitar, p }: { quitar?: QuitarDesdeHoja; p: PendienteDeHoja | null }) {
+export function BotonQuitar({
+  quitar,
+  p,
+}: {
+  quitar?: QuitarDesdeHoja;
+  p: PendienteDeHoja | null;
+}) {
   if (!quitar || !p) return null;
   return (
     <Boton variante="plano" onClick={() => quitar.alElegir(p)} data-quitar-desde-hoja="">

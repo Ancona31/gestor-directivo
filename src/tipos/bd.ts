@@ -1494,6 +1494,14 @@ export type Database = {
 "donadores_con_hoja":
 { Args: { "p_solo"?: string,"s": Omit<Database["public"]['Tables']["pendiente_solicitudes"]['Row'], Database["public"]['Tables']["pendiente_solicitudes"]['ComputedFields']> }; Returns: number
                            },
+"donadores_cuenta":
+{ Args: { "p_estancia": string,"p_servicio": string }; Returns: {
+              "abierto": boolean,"contestado": boolean,"cuentas": Json,"llegaron": number,"pedidos": number,"pendiente_id": string,"sin_numero": boolean
+            }[]
+                           },
+"donadores_de_pacientes":
+{ Args: { "p_estancias"?: (string)[] }; Returns: Json
+                           },
 "dueno_del_tramo":
 { Args: { "p_fecha": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"] }; Returns: {
               "asignacion": Database["public"]['Enums']["asignacion_tramo"],"ofrecido": boolean,"servicio_hospital_id": string
@@ -2451,6 +2459,9 @@ export type Database = {
 "fn_deshacer_diferir_alta":
 { Args: { "p_diferida": string }; Returns: Json
                            },
+"fn_deshacer_donadores":
+{ Args: { "p_registro": string }; Returns: undefined
+                           },
 "fn_deshacer_egreso":
 { Args: { "p_de_otra_persona"?: boolean,"p_egreso"?: string,"p_estancia": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["estancias"]['Row']
                           SetofOptions: {
@@ -3250,6 +3261,9 @@ export type Database = {
                            },
 "fn_registrar_compartido":
 { Args: { "p_archivo": string }; Returns: Json
+                           },
+"fn_registrar_donadores":
+{ Args: { "p_clave"?: string,"p_comentario"?: string,"p_llegaron": number,"p_pendiente": string,"p_visto"?: string }; Returns: Json
                            },
 "fn_registrar_envio":
 { Args: { "p_canal": string,"p_estado": string,"p_persona": string,"p_proveedor_id"?: string,"p_tipo": string }; Returns: string
@@ -12354,6 +12368,68 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "pendiente_asignaciones_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pendiente_donadores": {
+                  Row: {
+                    "anulado_en": string | null,"anulado_por": string | null,"comentario": string | null,"creado_en": string,"creado_por": string,"estancia_id": string,"id": string,"llegaron": number,"pendiente_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"comentario"?: string | null,"creado_en"?: string,"creado_por": string,"estancia_id": string,"id"?: string,"llegaron": number,"pendiente_id": string,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "anulado_en"?: string | null,"anulado_por"?: string | null,"comentario"?: string | null,"creado_en"?: string,"creado_por"?: string,"estancia_id"?: string,"id"?: string,"llegaron"?: number,"pendiente_id"?: string,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pendiente_donadores_anulado_por_servicio_id_fkey"
+      columns: ["anulado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_donadores_creado_por_servicio_id_fkey"
+      columns: ["creado_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_donadores_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_donadores_pendiente_id_estancia_id_fkey"
+      columns: ["pendiente_id","estancia_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","estancia_id"]
+    },{
+      foreignKeyName: "pendiente_donadores_pendiente_id_servicio_id_fkey"
+      columns: ["pendiente_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "pendientes"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "pendiente_donadores_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pendiente_donadores_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "pendiente_donadores_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

@@ -9,6 +9,7 @@ import {
   esDeSolicitud,
   cierraConSuFoto,
   fotoAlRecabar,
+  preguntaCuantosLlegaron,
   seRecabaConUnToque,
   solicitudAtorada,
   solicitudesPorPendiente,
@@ -66,7 +67,7 @@ describe("pendientes de solicitud (0401)", () => {
     expect(CICLO_DE_SOLICITUD.donadores).toMatchObject({
       formato: "transfusion",
       recabar: "Confirmar donadores",
-      confirmar: "Ya están los donadores",
+      cierre: "donadores",
     });
     expect(esDeSolicitud("curacion")).toBe(false);
     expect(ETIQUETA_PENDIENTE.rx_control).toBe("Estudio de imagen");
@@ -170,15 +171,27 @@ describe("pendientes de solicitud (0401)", () => {
 });
 
 describe("recabar con un toque (Ángel, 26 dic)", () => {
-  it("la firma, los donadores y lo que no lleva números; lo demás conserva su hoja", () => {
-    for (const tipo of ["consentimiento", "donadores", "interconsulta"] as const) {
+  it("la firma y lo que no lleva números; lo demás conserva su hoja", () => {
+    for (const tipo of ["consentimiento", "interconsulta"] as const) {
       expect(seRecabaConUnToque({ tipo, solicitud: impresa }), tipo).toBe(true);
       expect(seRecabaConUnToque({ tipo, solicitud: impresa, exigeFoto: true }), tipo).toBe(false);
       expect(seRecabaConUnToque({ tipo }), `${tipo} sin pedir`).toBe(false);
       expect(fotoAlRecabar({ tipo, solicitud: impresa }), tipo).toBeNull();
     }
-    for (const tipo of ["actualizar_labs", "vpo", "transfundir", "lab_especial"] as const)
+    for (const tipo of [
+      "actualizar_labs",
+      "vpo",
+      "transfundir",
+      "lab_especial",
+      "donadores",
+    ] as const)
       expect(seRecabaConUnToque({ tipo, solicitud: impresa }), tipo).toBe(false);
+  });
+
+  it("los donadores ya pedidos preguntan cuántos llegaron; nadie más", () => {
+    expect(preguntaCuantosLlegaron({ tipo: "donadores", solicitud: impresa })).toBe(true);
+    expect(preguntaCuantosLlegaron({ tipo: "donadores" })).toBe(false);
+    expect(preguntaCuantosLlegaron({ tipo: "transfundir", solicitud: impresa })).toBe(false);
   });
 
   it("toda imagen abre su hoja de fotos, nunca se da por hecha con el toque; sin pedir, se pide", () => {

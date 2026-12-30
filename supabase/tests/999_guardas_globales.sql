@@ -1071,6 +1071,12 @@ begin
     ('app.cuota_de_fabrica_al_dia()', '{}'),
     -- Resultado agregado después al laboratorio especial (0671, g1).
     ('app.fn_agregar_resultado_pendiente(uuid, text, uuid)', '{authenticated}'),
+    -- 1596: cuántos paquetes llegaron de los donadores.
+    ('app.pendiente_donadores_solo_se_anula()', '{}'),
+    ('app.donadores_cuenta(uuid, uuid)', '{authenticated}'),
+    ('app.donadores_de_pacientes(uuid[])', '{authenticated}'),
+    ('app.fn_registrar_donadores(uuid, integer, text, uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_donadores(uuid)', '{authenticated}'),
     -- Fuera de la unidad (0166).
     -- Se guarda o se libera su cama (0191–0192).
     ('app.fn_sale_de_unidad(uuid, text, public.motivo_salida_unidad, text, timestamptz, uuid, boolean, text, jsonb)', '{authenticated}'),

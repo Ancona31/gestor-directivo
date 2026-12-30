@@ -26,7 +26,8 @@ import {
 export type TiempoPendiente = "pedir" | "recabar";
 
 /** Cómo se cierra el segundo tiempo. */
-export type CierreSolicitud = "laboratorios" | "valoracion" | "transfusion" | "ya_esta";
+export type CierreSolicitud =
+  "laboratorios" | "valoracion" | "transfusion" | "donadores" | "ya_esta";
 
 /** Formato imprimible del ciclo (mismos nombres que `src/lib/dominio/formatos`). */
 export type FormatoCiclo =
@@ -43,7 +44,7 @@ export interface CicloDeSolicitud {
   /** Texto del segundo tiempo (el primero es la etiqueta de siempre). */
   recabar: string;
   cierre: CierreSolicitud;
-  /** Botón del segundo tiempo cuando no es «Ya está» (queda como nota del cierre). */
+  /** Lo que se confirma en el segundo tiempo cuando no es «Ya está» (su botón y su aviso). */
   confirmar?: string;
 }
 
@@ -125,12 +126,11 @@ export const CICLO_DE_SOLICITUD: Partial<Record<TipoPendiente, CicloDeSolicitud>
   },
   // Ángel (t5, u2): los donadores llevan su «Solicitud de donación» (la hoja de hemoderivados con
   // «Se requieren N paquetes globulares · gestionar donación de sangre»); ya no comparten la de
-  // «Transfundir» (0566). Se imprime y se confirma que llegaron.
+  // «Transfundir» (0566). Se imprime y se dice cuántos llegaron (1596).
   donadores: {
     formato: "transfusion",
     recabar: "Confirmar donadores",
-    cierre: "ya_esta",
-    confirmar: "Ya están los donadores",
+    cierre: "donadores",
   },
 };
 
@@ -225,8 +225,8 @@ export const cierraConSuFoto = (p: {
   (p.tipo !== "ecg" && p.tipo !== "estudio_gabinete" && esDeImagen(p.tipo));
 
 /**
- * Recabar algo sin números y que no es una imagen (la firma, los donadores): se da por recabado con un toque, sin hoja
- * (Ángel, 26 dic). Los laboratorios, la valoración, los paquetes, el laboratorio especial y las imágenes conservan la suya.
+ * Recabar algo sin números y que no es una imagen (la firma): se da por recabado con un toque, sin hoja (Ángel, 26 dic).
+ * Los laboratorios, la valoración, los paquetes, los donadores, el laboratorio especial y las imágenes conservan la suya.
  */
 export function seRecabaConUnToque(p: {
   tipo: TipoPendiente;
@@ -241,6 +241,12 @@ export function seRecabaConUnToque(p: {
     !p.exigeFoto
   );
 }
+
+/** Los donadores ya pedidos: se completan diciendo cuántos paquetes llegaron, nunca con un toque (pedido 127 e). */
+export const preguntaCuantosLlegaron = (p: {
+  tipo: TipoPendiente;
+  solicitud?: SolicitudPendiente | null;
+}): boolean => cierreDe(p.tipo) === "donadores" && tiempoDe(p) === "recabar";
 
 /** Texto del segundo tiempo; null si el pendiente no está en «recabar». */
 export function textoRecabar(p: {
