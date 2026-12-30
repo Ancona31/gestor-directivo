@@ -819,6 +819,9 @@ export type Database = {
 "cirugias_para_egreso":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"cirugias_para_retirar":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
 "cirugias_sin_codigo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -2046,7 +2049,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_festivo": string,"p_version": number,"p_visto"?: Json }; Returns: undefined
                            },
 "fn_anular_ingreso":
-{ Args: { "p_estancia": string,"p_motivo"?: string }; Returns: Json
+{ Args: { "p_cirugia"?: Json,"p_estancia": string,"p_motivo"?: string }; Returns: Json
                            },
 "fn_anular_laboratorio":
 { Args: { "p_laboratorio": string,"p_motivo"?: string }; Returns: Database["public"]['Tables']["laboratorios"]['Row']
@@ -2466,6 +2469,9 @@ export type Database = {
                            },
 "fn_deshacer_reactivacion":
 { Args: { "p_anterior": string,"p_clave"?: string,"p_visto"?: Json }; Returns: Json
+                           },
+"fn_deshacer_registro_error":
+{ Args: { "p_estancia": string,"p_registro"?: string }; Returns: Json
                            },
 "fn_deshacer_respuesta_de_imagen":
 { Args: { "p_pendiente": string }; Returns: Json
@@ -3361,6 +3367,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_retirar_del_censo":
+{ Args: { "p_cirugia"?: Json,"p_estancia": string,"p_motivo": string }; Returns: Json
+                           },
 "fn_retirar_externa":
 { Args: { "p_cirugia": string,"p_motivo": string,"p_version"?: number }; Returns: Json
                            },
@@ -5864,6 +5873,9 @@ export type Database = {
 "puede_configurar_quirofano":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"puede_deshacer_anulado":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: boolean
+                           },
 "puede_leer_foto":
 { Args: { "p_ruta": string }; Returns: boolean
                            },
@@ -6106,6 +6118,12 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"registro_error_cirugias":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
+"registro_error_revisar":
+{ Args: { "p_cirugia": Json,"p_cirugias": Json }; Returns: undefined
+                           },
 "reglas_residentes_de":
 { Args: { "p_servicio": string }; Returns: Json
                            },
@@ -15343,7 +15361,7 @@ isOneToOne: false
                 }
           }
           Functions: {
-"show_limit":
+            "show_limit":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
 "show_trgm":

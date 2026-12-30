@@ -17,8 +17,7 @@ begin
 end $$;
 create function pg_temp.restituye(est uuid) returns jsonb language plpgsql as $$
 begin
-  perform app.fn_restituir_estancia(est);
-  return app.egreso_regresar_cirugias(est);
+  return app.fn_deshacer_registro_error(est) -> 'quirofano';
 end $$;
 insert into t select 'c-otra' || x, pg_temp.externa('a', x, '47.09', 'De prueba') from generate_series(7, 8) x;
 create function pg_temp.pedido(n text) returns text language sql as $$
