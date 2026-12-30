@@ -1250,6 +1250,10 @@ begin
     ('app.firma_de_formato(uuid, uuid, uuid)', '{}'),
     ('app.firma_de_hoja(uuid, uuid)', '{}'),
     ('app.fn_firma_de_hoja(uuid)', '{authenticated}'),
+    ('app.autoriza_de_formato(uuid)', '{}'),
+    ('app.guardado_en_hoja(uuid, uuid, boolean)', '{}'),
+    ('app.autoriza_de_hoja(uuid, uuid)', '{}'),
+    ('app.fn_autoriza_de_hoja(uuid)', '{authenticated}'),
     ('app.fn_datos_formato(uuid)', '{authenticated}'),
     -- Pendientes que pide el médico de base y su asignación a un residente (0352).
     ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb, uuid)', '{}'),
