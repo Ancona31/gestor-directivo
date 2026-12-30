@@ -6,11 +6,16 @@ import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
 import type { Impresion } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { marcarValeImpreso, quitarValeImpreso } from "./acciones";
+import { useCambiosEnVivo } from "../_piso/EnVivo";
+import { marcarValeImpreso, quitarValeImpreso, valeConOtraPersona } from "./acciones";
 
 /** Lo que guarda la impresión de la solicitud de una cirugía o de un paciente. */
-export const fuentesDeVale = (destino: DestinoMaterial): FuentesDeVale => ({
-  marcar: (clave) => marcarValeImpreso(destino, clave).catch(siFallaLaAccion(SIN_CONEXION)),
+export const useFuentesDeVale = (destino: DestinoMaterial): FuentesDeVale => ({
+  cambios: useCambiosEnVivo(),
+  marcar: (clave, enElPapel) =>
+    marcarValeImpreso(destino, clave, enElPapel).catch(siFallaLaAccion(SIN_CONEXION)),
+  otraPersona: (enElPapel) =>
+    valeConOtraPersona(destino, enElPapel).catch(siFallaLaAccion(SIN_CONEXION)),
   quitar: (clave) => quitarValeImpreso(clave).catch(siFallaLaAccion(SIN_CONEXION)),
 });
 
@@ -28,5 +33,5 @@ export function ImprimirVale({
   /** Ya guardado: cómo quedó lo impreso. null: hay que volver a leer el pedido. */
   alCambiar?: (i: Impresion | null) => void;
 }) {
-  return <Pieza {...resto} ruta={rutaDelVale(destino)} fuentes={fuentesDeVale(destino)} />;
+  return <Pieza {...resto} ruta={rutaDelVale(destino)} fuentes={useFuentesDeVale(destino)} />;
 }

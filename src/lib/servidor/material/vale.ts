@@ -18,7 +18,9 @@ export async function generarVale(
   cliente: ClienteSupabase,
   destino: DestinoMaterial,
   ahora = new Date(),
-): Promise<{ ok: true; pdf: Buffer; archivo: string } | { ok: false; error: string }> {
+): Promise<
+  { ok: true; pdf: Buffer; archivo: string; persona: string | null } | { ok: false; error: string }
+> {
   const [{ resultado }, identidad] = await Promise.all([
     leerVale(cliente, destino),
     identidadImpresa(cliente),
@@ -40,7 +42,12 @@ export async function generarVale(
       marca: marcaDePie(),
     }),
   );
-  return { ok: true, pdf, archivo: `vale-material-${folioDeVale(vale.folio)}.pdf` };
+  return {
+    ok: true,
+    pdf,
+    archivo: `vale-material-${folioDeVale(vale.folio)}.pdf`,
+    persona: vale.solicita?.persona ?? null,
+  };
 }
 
 /** Sin matrícula queda la raya para escribirla a mano. */
