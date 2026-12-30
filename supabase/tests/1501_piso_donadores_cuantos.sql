@@ -1,5 +1,5 @@
 -- Pruebas de 1501: cuántos paquetes llegaron de los donadores. Con 0 sigue abierto; con 1 o más se cierra; lo que se pide
--- después cubre primero lo que faltaba; lo de antes queda «sin número». Dos hospitales («a» y «b»). Todo inventado.
+-- después de completar cubre lo que faltó y, con otro abierto, se suma; lo de antes queda «sin número». Dos hospitales («a» y «b»). Todo inventado.
 begin;
 \ir lib/dos_hospitales.sql
 
@@ -18,17 +18,26 @@ end $$;
 create function pg_temp.ingresar(nss text) returns uuid language sql as $$
   select (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente de Prueba 1501', 'urgencias', nss, '1M1985OR', 'S52.3',
     'Fractura en tres partes', p_lado => 'derecho', p_requiere_protocolo => false) ->> 'estancia_id')::uuid $$;
--- Todo corre en una transacción, con una sola hora: cada pedido lleva la suya, para que se sepa cuál fue primero.
+-- Todo corre en una transacción, con una sola hora: cada pedido y cada cierre llevan la suya, para que se sepa cuál fue primero.
+create function pg_temp.su_hora() returns timestamptz language sql volatile as $$
+  select now() - interval '5 minutes' + (clock_timestamp() - now()) $$;
 create function pg_temp.con_su_hora(p uuid) returns uuid language plpgsql security definer as $$
+declare h timestamptz := pg_temp.su_hora();
 begin
   set local session_replication_role = replica;
-  update public.pendientes x set creado_en = h.en, nacio_en = least(x.nacio_en, h.en), proceso_desde = least(x.proceso_desde, h.en)
-    from (select now() - interval '1 day' + (clock_timestamp() - now()) as en) h where x.id = p;
+  update public.pendientes x set creado_en = h, nacio_en = least(x.nacio_en, h), proceso_desde = least(x.proceso_desde, h) where x.id = p;
   set local session_replication_role = origin;
   return p;
 end $$;
-create function pg_temp.pedir(e uuid, n int) returns uuid language sql as $$
-  select pg_temp.con_su_hora((app.fn_crear_pendiente(e, 'donadores', 'Donadores', jsonb_build_object('escrito', true, 'paquetes', n))).id) $$;
+create function pg_temp.cierra_a_su_hora() returns trigger language plpgsql as $$
+begin
+  new.cerrado_en := pg_temp.su_hora();
+  return new;
+end $$;
+create trigger zz_a_su_hora before update on public.pendientes for each row
+  when (old.estado = 'abierto' and new.estado = 'resuelto') execute function pg_temp.cierra_a_su_hora();
+create function pg_temp.pedir(e uuid, n int, texto text default 'Donadores') returns uuid language sql as $$
+  select pg_temp.con_su_hora((app.fn_crear_pendiente(e, 'donadores', texto, jsonb_build_object('escrito', true, 'paquetes', n))).id) $$;
 -- «llegaron de pedidos», o lo que se sepa.
 create function pg_temp.van(e uuid) returns text language sql as $$
   select coalesce((select case when x ->> 'sin_numero' = 'true' then 'sin número' when x ->> 'contestado' = 'false' then 'sin contestar'
@@ -40,7 +49,7 @@ grant execute on all functions in schema pg_temp to authenticated;
 -- Lo que quedó cerrado antes de esto, y la foto que pide otro: se siembra.
 select pg_temp.entrar('a', 'residente');
 set local role authenticated;
-select pg_temp.guardar('e' || n, pg_temp.ingresar('159600000' || n)) from generate_series(1, 5) n;
+select pg_temp.guardar('e' || n, pg_temp.ingresar('159600000' || n)) from generate_series(1, 9) n;
 select pg_temp.guardar('viejo', pg_temp.pedir(pg_temp.m('e4'), 2));
 reset role;
 set local session_replication_role = replica;
@@ -150,6 +159,53 @@ begin
   assert pg_temp.van(pg_temp.m('e4')) = 'sin número', 'pedir más no le pone número a lo de antes';
   perform app.fn_registrar_donadores(p, 1);
   assert pg_temp.van(pg_temp.m('e4')) = '1 de 2', pg_temp.van(pg_temp.m('e4'));
+end $$;
+
+-- ── Dos abiertos a la vez: son aparte, y lo completado conserva lo que iba ──────
+create function pg_temp.dice(p uuid) returns text language sql as $$
+  select concat_ws(' de ', d ->> 'llegaron', d ->> 'pedidos')
+    from (select app.resultado_de_pendiente(x) -> 'donadores' as d from public.pendientes x where x.id = p) q $$;
+do $$
+declare
+  e uuid := pg_temp.m('e6');
+  a uuid := pg_temp.pedir(e, 2);
+  b uuid := pg_temp.pedir(e, 2, 'Donadores para la revisión');
+  c uuid;
+begin
+  perform app.fn_registrar_donadores(a, 0, 'Vienen mañana');
+  assert pg_temp.van(e) = '0 de 4', pg_temp.van(e);
+  perform app.fn_registrar_donadores(b, 2);
+  assert pg_temp.van(e) = '2 de 4', 'el primero sigue sin nadie: ' || pg_temp.van(e);
+  assert pg_temp.dice(b) = '2 de 4', pg_temp.dice(b);
+  perform app.fn_registrar_donadores(a, 2);
+  assert pg_temp.van(e) = '4 de 4', pg_temp.van(e);
+  assert pg_temp.dice(a) = '4 de 4' and pg_temp.dice(b) = '2 de 4', 'lo ya completado no cambia: ' || pg_temp.dice(b);
+
+  -- Al primero le falta uno con el otro abierto: siguen siendo 4. Lo que se pida ya completado sí cubre ese.
+  e := pg_temp.m('e7');
+  a := pg_temp.pedir(e, 2);
+  b := pg_temp.pedir(e, 2, 'Donadores para la revisión');
+  perform app.fn_registrar_donadores(a, 1);
+  assert pg_temp.van(e) = '1 de 4', pg_temp.van(e);
+  c := pg_temp.pedir(e, 1, 'El que faltó');
+  assert pg_temp.van(e) = '1 de 4', pg_temp.van(e);
+  perform app.fn_registrar_donadores(b, 2);
+  assert pg_temp.van(e) = '3 de 4', pg_temp.van(e);
+  perform app.fn_registrar_donadores(c, 1);
+  assert pg_temp.van(e) = '4 de 4' and pg_temp.dice(a) = '1 de 4', pg_temp.van(e) || ' · ' || pg_temp.dice(a);
+end $$;
+
+-- ── Al egresar no se pregunta cuántos: sin cuenta, «sin número»; con un 0, nunca completo ──
+do $$
+declare
+  a uuid := pg_temp.pedir(pg_temp.m('e8'), 2);
+  b uuid := pg_temp.pedir(pg_temp.m('e9'), 2);
+begin
+  perform app.fn_registrar_donadores(b, 0, 'No vinieron');
+  perform app.fn_egresar_censo(p_estancia => pg_temp.m('e' || n), p_tipo => 'alta', p_medio => 'propios_medios', p_pendientes => 'resueltos')
+     from generate_series(8, 9) n;
+  assert pg_temp.estado(a) = 'resuelto' and pg_temp.van(pg_temp.m('e8')) = 'sin número', pg_temp.van(pg_temp.m('e8'));
+  assert pg_temp.estado(b) = 'resuelto' and pg_temp.van(pg_temp.m('e9')) = '0 de 2' and pg_temp.dice(b) = '0 de 2', pg_temp.van(pg_temp.m('e9'));
 end $$;
 
 -- ── 4. Otra persona del mismo servicio ──────────────────────────────────────────

@@ -2,8 +2,11 @@
 --   1. Cada cuenta es un renglón nuevo de public.pendiente_donadores: cuántos, comentario, quién y cuándo. Nada se reescribe;
 --      «Deshacer» la marca como anulada, o reabre el pendiente si esa cuenta lo cerró.
 --   2. Con 0 el pendiente sigue abierto; con 1 o más se cierra, aunque falten.
---   3. Lo que se pide después cubre primero lo que faltaba: de 2 llegó 1, se pidió 1 y llegó → «2 de 2».
+--   3. Lo que se pide después de completar uno cubre primero lo que le faltó: de 2 llegó 1, se pidió 1 y llegó → «2 de 2».
+--      Si el otro seguía abierto al pedirlo, es aparte y se suma: dos abiertos de 2 son 4.
 --   4. «Hecho» sin decir cuántos ya no cierra este pendiente. Lo cerrado antes queda «confirmado, sin número».
+--   5. A propósito: egresar con «Ya se resolvieron» (app.fn_egresar_censo) sí los cierra sin preguntar cuántos, para no pedir más
+--      toques al egreso. Sin cuenta quedan «confirmado, sin número»; con un 0 anotado siguen «0 de 2», nunca completos.
 
 create table public.pendiente_donadores (
   id uuid primary key default gen_random_uuid(),
@@ -56,54 +59,70 @@ create policy pendiente_donadores_leer on public.pendiente_donadores for select 
 call auditoria.activar('public.pendiente_donadores');
 
 -- ── La cuenta de un paciente ────────────────────────────────────────────────────
--- Un renglón por pendiente de donadores que cuenta, en el orden en que se pidieron, con lo pedido y lo llegado HASTA ese
--- pendiente. El último es lo de hoy. No cuentan los anulados, los «No aplica», los de consulta externa ni los que se deshicieron.
---   pedidos: null, no se sabe cuántos. sin_numero: lo último confirmado no dice cuántos. contestado: ya se dijo algo.
+-- Un renglón por pendiente de donadores que cuenta: los completados, en el orden en que se completaron y con lo que iba en ese
+-- momento (no cambia con lo que pase después), y al final los abiertos, con lo de hoy. El último es siempre lo de hoy.
+-- No cuentan los anulados, los «No aplica», los de consulta externa ni los que se deshicieron.
+--   pedidos: 0, no se sabe cuántos. sin_numero: lo último confirmado no dice cuántos. contestado: ya se dijo algo.
 --   cuentas: las vigentes de ese pendiente, de la primera a la última.
 create function app.donadores_cuenta(p_servicio uuid, p_estancia uuid)
 returns table (pendiente_id uuid, abierto boolean, pedidos integer, llegaron integer, sin_numero boolean, contestado boolean,
                cuentas jsonb)
 language plpgsql stable set search_path = pg_catalog, public, pg_temp as $$
 declare
-  p public.pendientes;
-  v_n integer;
-  v_esta integer;
+  r record;
+  v_en_espera integer := 0;  -- Lo pedido en los que siguen abiertos en ese momento: no falta, se espera.
 begin
   pedidos := 0; llegaron := 0; sin_numero := false; contestado := false;
-  for p in
-    select x.* from public.pendientes x
-     where x.servicio_id = p_servicio and x.estancia_id = p_estancia and x.tipo = 'donadores' and x.estado <> 'cancelado'
-       and coalesce(x.cierre_decision, 'hecho') = 'hecho'
-       and not exists (select from public.pendientes s
-                        where s.anterior_id = x.id and s.servicio_id = p_servicio and s.tipo = 'donadores' and app.pendiente_deshecho(s))
-     -- El que se deshizo conserva su lugar.
-     order by (select min(y.creado_en) from public.pendientes y
-                where y.servicio_id = p_servicio and y.id = any (app.pendiente_con_lo_deshecho(x))), x.creado_en, x.id
+  for r in
+    with p as materialized (
+      select x.id, x.creado_en, x.estado = 'abierto' as abierto, coalesce((x.datos ->> 'paquetes')::integer, 0) as n,
+             h.pedido_en, h.cerrado_en, d.llego, d.cuentas
+        from public.pendientes x
+        cross join lateral (select app.pendiente_con_lo_deshecho(x) as ids) c
+        -- El que se deshizo conserva su lugar.
+        cross join lateral (select min(y.creado_en) as pedido_en, min(y.cerrado_en) as cerrado_en from public.pendientes y
+                             where y.servicio_id = p_servicio and y.id = any (c.ids)) h
+        -- Lo que llegó en un pendiente que se deshizo ya no cuenta; sus «0» con comentario sí se siguen leyendo.
+        cross join lateral (
+          select coalesce(sum(z.llegaron), 0)::integer as llego,
+                 jsonb_agg(jsonb_build_object('id', z.id, 'llegaron', z.llegaron, 'comentario', z.comentario, 'en', z.creado_en,
+                                              'por', (select jsonb_build_object('id', m.id, 'nombre', m.nombre_completo)
+                                                        from public.personal m where m.id = z.creado_por and m.servicio_id = p_servicio))
+                           order by z.creado_en, z.id) as cuentas
+            from public.pendiente_donadores z
+           where z.servicio_id = p_servicio and z.pendiente_id = any (c.ids) and z.anulado_en is null
+             and (z.llegaron = 0 or z.pendiente_id = x.id)) d
+       where x.servicio_id = p_servicio and x.estancia_id = p_estancia and x.tipo = 'donadores' and x.estado <> 'cancelado'
+         and coalesce(x.cierre_decision, 'hecho') = 'hecho'
+         and not exists (select from public.pendientes s
+                          where s.anterior_id = x.id and s.servicio_id = p_servicio and s.tipo = 'donadores' and app.pendiente_deshecho(s)))
+    select p.*, m.que
+      from p cross join lateral (values ('pide', p.pedido_en), (case when p.abierto then 'abierto' else 'cierra' end,
+                                                               case when not p.abierto then greatest(p.cerrado_en, p.pedido_en) end)) m (que, en)
+     order by m.en nulls last, m.que = 'pide' desc, p.creado_en, p.id
   loop
-    v_n := (p.datos ->> 'paquetes')::integer;
-    -- Lo que llegó en un pendiente que se deshizo ya no cuenta; sus «0» con comentario sí se siguen leyendo.
-    select coalesce(sum(d.llegaron), 0),
-           jsonb_agg(jsonb_build_object('id', d.id, 'llegaron', d.llegaron, 'comentario', d.comentario, 'en', d.creado_en,
-                                        'por', (select jsonb_build_object('id', m.id, 'nombre', m.nombre_completo)
-                                                  from public.personal m where m.id = d.creado_por and m.servicio_id = p_servicio))
-                     order by d.creado_en, d.id)
-      into v_esta, cuentas
-      from public.pendiente_donadores d
-     where d.servicio_id = p_servicio and d.pendiente_id = any (app.pendiente_con_lo_deshecho(p)) and d.anulado_en is null
-       and (d.llegaron = 0 or d.pendiente_id = p.id);
-    pendiente_id := p.id;
-    abierto := p.estado = 'abierto';
-    if cuentas is null and not abierto then
-      pedidos := 0; llegaron := 0; sin_numero := true; contestado := true;
-    else
-      -- Lo que se pide ahora cubre primero lo que faltaba.
-      pedidos := pedidos + greatest(v_n - greatest(pedidos - llegaron, 0), 0);
-      llegaron := llegaron + v_esta;
-      if cuentas is not null then
-        sin_numero := false;
-        contestado := true;
-      end if;
+    if r.que = 'pide' then
+      -- Cubre primero lo que les faltó a los ya completados; lo demás se suma.
+      pedidos := pedidos + r.n - least(r.n, greatest(pedidos - llegaron - v_en_espera, 0));
+      v_en_espera := v_en_espera + r.n;
+      continue;
     end if;
+    if r.que = 'cierra' then
+      v_en_espera := v_en_espera - r.n;
+      sin_numero := r.cuentas is null;
+      if sin_numero then
+        pedidos := v_en_espera; llegaron := 0;
+      else
+        llegaron := llegaron + r.llego;
+      end if;
+      contestado := true;
+    elsif r.cuentas is not null then
+      sin_numero := false;
+      contestado := true;
+    end if;
+    pendiente_id := r.id;
+    abierto := r.abierto;
+    cuentas := r.cuentas;
     return next;
   end loop;
 end $$;
