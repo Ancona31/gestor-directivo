@@ -56,7 +56,21 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
-RELEVO 30-dic-2026 (quincuagésima sexta parte, 07:20 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+RELEVO 30-dic-2026 (quincuagésima séptima parte, 09:52 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+
+- **PR 430** (`bloque-lista`, copia `wt-lista`) en `8fb1296d6`: toda la lista del 30-dic, migraciones 1505 a 1515. Quién pasó cada pieza está en «BLOQUE JUNTO», abajo; Rendimiento y el 339 ya no deben nada, el PM lo unió. El ensayo de Base vale: sin SQL nuevo desde `5806c186d`. CI: solo faltaba `base-de-datos (pruebas)`. En el CI del PR no corre navegador.
+- **Especialidades, 1516** (`adm-especialidades-de-valoracion`, `ced269bf4`, copia `wt-esp`, sin PR), encima del 430: la pasaron **Base** (con ensayo de la 1505 a la 1516) y **Acceso**; MCP sí. Suma Neumología al catálogo y no nombra Infectología a la familia. Material usa la 1517.
+- **Falta, en este orden:**
+  1. 430 en verde → avisar al PM **una sola vez** con las dos cosas (él pidió no contestar antes): 430 en verde en `8fb1296d6` y la 1516 pasada y ensayada en `ced269bf4`. Meta: antes de las 12:00 UTC.
+  2. Respuesta de Ángel, por el PM. **Sí a las especialidades:** unir `adm-especialidades-de-valoracion` a `bloque-lista`, subir una vez, agregar la 1516 a la descripción del PR (`pr.md` del scratchpad) y esperar el verde. **No:** el 430 se une tal cual. Unir lo hace el PM, con el sí de Ángel a las capturas.
+  3. Si cambia cualquier migración, Base repite el ensayo: mandarle sha y archivo.
+- **Corriendo al escribir esto:** en `wt-fin`, base completa y vaciar sobre `5da380977` (la 1516 antes del arreglo de `c.activo`; salida en `bdesp.log`); navegador de esa rama en `nav-esp.log` (atencion-paciente, antecedentes, estado-en-la-tarjeta, interconsulta-detiene, embudos-cortos y resumen-tablero).
+- **No probado, ya dicho al PM:** la suite completa de navegador sobre el sha final (fue por tandas; Piso corrió la completa en su rama) y la de iPhone (`recorte-fotos:909`), porque no hay WebKit.
+- **PR 431 de Piso:** las mismas dos pruebas que ya trae el 430. La espera de 0.3 a 0.8 s contra el doble toque es a propósito (339): en las pruebas hay que dejar pasar ese tiempo entre dos toques.
+- **Trampas nuevas:** no cambiar `wt-lista` ni `wt-fin` mientras corre `bd:todo` ahí, porque lee los archivos al vuelo y da fallas falsas; no dar por terminada una corrida hasta ver su línea de salida; para sumar otra especialidad, el mismo bloque de la 1516 con el nombre en `nuevas` (o en `callar` para no nombrarla), nunca al servicio sin ninguna activa.
+- Hay una revisión del PR 430 programada para las 10:11 UTC. «Su turno» sigue sin tocarse hasta el sí de Ángel.
+
+Relevo anterior (quincuagésima sexta parte, 07:20 UTC).
 
 - **137 (PR 424): unido.** `develop` ya trae A, B, 424 y el bloque de Piso (`33bf3bb6a`, 1500 a 1504).
 - **`bloque-lista`** `4a6acf32b` (copia `wt-lista`, sin PR): `develop` al día + 1505 (135, 138) + 1506 (139 de Quirófano, `6711bc657`, revisada) + 1511 (`qx-colegiada-guardada`, `23a8859ad`, la pasó Rendimiento). Unitarias 5420 antes de la 1511; SQL en verde. La 1486 tarda más de un minuto: no cortarla.
