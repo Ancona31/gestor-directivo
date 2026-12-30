@@ -180,7 +180,7 @@ export function apilar(pila: readonly PasoDeshacer[], paso: PasoDeshacer): PasoD
 }
 
 /**
- * Una recién programada para hoy se deshace solo mientras sale su aviso (1577): sin él, ese paso ya no
+ * Una recién programada para hoy se deshace solo mientras sale su aviso (1489): sin él, ese paso ya no
  * se ofrece.
  */
 export function pasosQueSePueden(

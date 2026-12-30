@@ -9,7 +9,7 @@ import {
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Una cirugía recién programada para hoy se deshace desde su aviso (1577), en «Mi servicio» (computadora y
+ * Una cirugía recién programada para hoy se deshace desde su aviso (1489), en «Mi servicio» (computadora y
  * teléfono) y en la mesa de la colegiada (teléfono). Al irse el aviso, «Deshacer» deja de ofrecerla y ella
  * se queda en su lugar. Datos ficticios.
  */

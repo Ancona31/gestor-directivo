@@ -2282,7 +2282,7 @@ begin
     ('app.lugar_visto(jsonb)', '{}'),
     ('app.ms_turno_ordenado(uuid,uuid,uuid,date,turno_quirurgico)', '{}'),
     ('app.programacion_de_ref(uuid,text,uuid,boolean)', '{}'),
-    ('app.recien_puesta(programaciones_quirofano, uuid, jsonb)', '{}'),  -- 1577
+    ('app.recien_puesta(programaciones_quirofano, uuid, jsonb)', '{}'),  -- 1489
     ('app.programacion_formar(uuid,uuid,uuid,date)', '{}'),
     ('app.programacion_vista(programaciones_quirofano)', '{}'),
     ('app.fn_ms_programar(text,uuid,uuid,date,turno_quirurgico,smallint,boolean,integer,uuid,jsonb,text,boolean,boolean,jsonb,uuid,jsonb,jsonb)', '{authenticated}'),

@@ -1,4 +1,4 @@
--- 1577 · Una cirugía recién programada para hoy se puede deshacer, con dos hospitales (lib/quirofano_dos_personas.sql). Ana es
+-- 1489 · Una cirugía recién programada para hoy se puede deshacer, con dos hospitales (lib/quirofano_dos_personas.sql). Ana es
 -- jefa de Ortopedia y modera; Beto, su suplente; Carla, la vecina. En «Mi servicio» y en la mesa: solo quien la acaba de
 -- programar, con «Deshacer», si nadie la movió y en menos de 30 segundos. Lo demás de hoy sigue igual. Todo ficticio.
 begin;
