@@ -239,25 +239,35 @@ for (const primero of ["la cerrada", "la abierta"] as const)
     await ctx.close();
   });
 
-test("teléfono: si ya se cerró y no se pudo marcar, un aviso dice de quién", async ({
-  browser,
-}) => {
-  const { j, otraAgrega } = await escenario();
-  const id = await otraAgrega("501");
-  const { ctx, page } = await enPendientes(browser, TELEFONO, [compartirEnEspera], j);
-  await expect(renglon(page, id)).toBeVisible({ timeout: 20_000 });
-  await esperarHidratacion(renglon(page, id).locator("[data-circulo]"));
-  await tocarImprimir(page, id);
-  await compartiendo(page, 1);
-  await hojaDe(page).getByLabel("Cerrar").click();
-  await expect(hojaDe(page)).toBeHidden();
-  await page.route("**/*", (ruta) =>
-    esAccion(ruta.request()) ? ruta.abort("connectionreset") : ruta.fallback(),
-  );
-  await soltar(page, 0);
-  await expect(page.getByText("No se anotó como impresa")).toBeVisible();
-  await expect(page.getByText(/Paciente Prueba Al Dia 501 · Revisa la conexión/)).toBeVisible();
-  expect(impresa(id)).toBe("0");
-  await expect(renglon(page, id)).toBeVisible();
-  await ctx.close();
-});
+for (const [caso, titulo, motivo] of [
+  ["la base lo rechaza", "No se anotó como impresa", /501 · .*ya se cerró/],
+  ["se pierde la respuesta", "No sabemos si se guardó", /501 · Revísalo antes de repetir/],
+] as const)
+  test(`teléfono: si ya se cerró la hoja y ${caso}, un aviso dice de quién`, async ({
+    browser,
+  }) => {
+    const { j, otraAgrega } = await escenario();
+    const id = await otraAgrega("501");
+    const { ctx, page } = await enPendientes(browser, TELEFONO, [compartirEnEspera], j);
+    await expect(renglon(page, id)).toBeVisible({ timeout: 20_000 });
+    await esperarHidratacion(renglon(page, id).locator("[data-circulo]"));
+    await tocarImprimir(page, id);
+    await compartiendo(page, 1);
+    await hojaDe(page).getByLabel("Cerrar").click();
+    await expect(hojaDe(page)).toBeHidden();
+    if (caso === "la base lo rechaza")
+      psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(),
+                   cierre_decision = 'no_aplica' where id = '${uuid(id)}'`);
+    else
+      await page.route("**/*", async (ruta) => {
+        if (!esAccion(ruta.request())) return ruta.fallback();
+        // Llega y se cumple, pero la respuesta se pierde.
+        await ruta.fetch();
+        await ruta.abort("connectionreset");
+      });
+    await soltar(page, 0);
+    await expect(page.getByText(titulo, { exact: true })).toBeVisible();
+    await expect(page.getByText(motivo)).toBeVisible();
+    expect(impresa(id)).toBe(caso === "la base lo rechaza" ? "0" : "1");
+    await ctx.close();
+  });

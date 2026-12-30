@@ -1653,8 +1653,8 @@ export function ProveedorPiso({
         alCerrar={() => setSolicitud(null)}
         alNoMarcar={({ paciente, error }) =>
           mostrar({
-            titulo: "No se anotó como impresa",
-            mensaje: [paciente, error].filter(Boolean).join(" · "),
+            titulo: error ? "No se anotó como impresa" : "No sabemos si se guardó",
+            mensaje: [paciente, error ?? "Revísalo antes de repetir."].filter(Boolean).join(" · "),
             icono: "atencion",
             tono: "rojo",
           })

@@ -182,8 +182,11 @@ export function HojaSolicitud({
     /** false si ya estaba pedida y no hay nada propio que deshacer. */
     cambio: boolean;
   }) => void;
-  /** Salió, pero no se pudo marcar y la hoja ya se había cerrado: aquí ya no hay dónde decirlo. */
-  alNoMarcar: (r: { paciente?: string; error: string }) => void;
+  /**
+   * Salió, pero no quedó marcada y la hoja ya se había cerrado: aquí ya no hay dónde decirlo. `error`
+   * null: no llegó la respuesta; pudo quedar marcada.
+   */
+  alNoMarcar: (r: { paciente?: string; error: string | null }) => void;
   /** «Ya la entregué sin imprimir» (solo con `ciclo`). Devuelve un error o null. */
   alSinImprimir?: (s: SolicitudAbierta) => Promise<string | null>;
 }) {
@@ -343,12 +346,16 @@ export function HojaSolicitud({
     let cambio = true;
     if (abierta.ciclo && abierta.pendienteId && !reimpresion && e.id) {
       if (vez.current === esta) setFase("marcando");
+      let sinRespuesta = false;
       const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca).catch(
-        siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
+        siFallaLaAccion(() => {
+          sinRespuesta = true;
+          return { ok: false as const, error: SIN_CONEXION };
+        }),
       );
       if (!r.ok) {
         if (vez.current !== esta) {
-          alNoMarcar({ paciente: abierta.paciente, error: r.error });
+          alNoMarcar({ paciente: abierta.paciente, error: sinRespuesta ? null : r.error });
           return;
         }
         setError(r.error);
