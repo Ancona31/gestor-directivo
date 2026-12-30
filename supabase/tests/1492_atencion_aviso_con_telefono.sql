@@ -1,4 +1,4 @@
--- 1591 · El aviso del teléfono, solo si la solicitud trae uno. Dos hospitales: el teléfono de uno no cuenta en el otro.
+-- 1492 · El aviso del teléfono, solo si la solicitud trae uno. Dos hospitales: el teléfono de uno no cuenta en el otro.
 begin;
 \ir lib/dos_hospitales.sql
 
@@ -28,5 +28,5 @@ begin
   assert pg_temp.va('a') -> 'llamar' = 'true' and pg_temp.va('b') -> 'llamar' = 'false', 'solo la suya';
   assert pg_temp.va('a')::text !~ '555000001', 'no dice cuál: ' || pg_temp.va('a')::text;
 end $$;
-do $$ begin raise notice '1591: aviso con teléfono ✓'; end $$;
+do $$ begin raise notice '1492: aviso con teléfono ✓'; end $$;
 rollback;
