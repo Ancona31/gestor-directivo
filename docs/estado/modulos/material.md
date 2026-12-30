@@ -815,3 +815,5 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **Copia en este equipo:** `vale` (base `valesql`): borrar al terminar.
 - **30-dic, 09:40 UTC · 1516:** Base también la pasa (`ede8e1058`) y la ensayó como en staging. El dictamen vale mientras no cambien `HojaImprimirPDF.tsx` ni la 1516. Falta que entre `bloque-lista` (hay recordatorio) para abrir el PR, y la aprobación de los dos textos por Ángel.
 - **30-dic, 09:50 UTC:** la menor del vale es ahora la **1517** (la 1516 es de Administrativo y va en `bloque-lista`); punta `abb748c6e`, solo cambió el número. Los vistos siguen valiendo; Base repite el ensayo. Donde arriba dice 1516 sobre el vale, léase 1517.
+- **30-dic · 1517:** Base repitió el ensayo como en staging, con la 1516 de Administrativo encima: pasa. Faltan solo la entrada de `bloque-lista` y que Ángel apruebe los dos textos.
+- **30-dic · PR 433** (`material-prueba-respuesta-perdida`): `material-al-dia` corta solo la respuesta de guardar; antes podía cortar un envío de fondo. 10 de 10 con el equipo cargado. Solo cambia la prueba.
