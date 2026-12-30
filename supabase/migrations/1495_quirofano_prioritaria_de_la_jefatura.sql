@@ -93,3 +93,6 @@ $d$),
     execute replace(def, x.antes, x.despues);
   end loop;
 end $$;
+
+comment on function app.fn_prioritaria_externa(uuid, boolean) is
+  'guardado: manda lo contrario de lo que se ve; si otra persona ya la dejó así, no cambia nada';
