@@ -1,6 +1,6 @@
 # Resumen de piso con los pendientes primero
 
-**Estado:** maqueta aprobada por Ángel (30-dic-2026). **No se construye hasta que él lo diga** (avisa el Project Manager).
+**Estado:** maqueta aprobada por Ángel (30-dic-2026). **Ángel dio la salida para construirla el 30-dic-2026** (por el Project Manager, 05:32 UTC).
 **Maqueta:** https://claude.ai/artifact/SY1cmoCVQ7vzwSfsausxDU
 
 ## Qué pidió Ángel
