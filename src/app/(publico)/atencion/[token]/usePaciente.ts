@@ -18,16 +18,24 @@ const PACIENCIA_MS = 15_000;
 const SIN_RED = "No se pudo. Revise su internet y vuelva a intentar.";
 /** La sesión vive en la pestaña: al cerrarla se acaba, y dos pestañas pueden ser de dos pacientes. */
 const CASILLA = casilla("argus:atencion");
+const EN_TURNO = "turno";
 const guardada = (token: string) => {
-  const [de, sesion] = (CASILLA.leer() ?? "").split(" ");
-  return de === token && sesion ? sesion : null;
+  const [de, sesion, donde] = (CASILLA.leer() ?? "").split(" ");
+  return de === token && sesion ? { sesion, enTurno: donde === EN_TURNO } : null;
 };
-const guardar = (token: string, sesion: string | null) =>
-  sesion ? CASILLA.poner(`${token} ${sesion}`) : CASILLA.quitar();
+const guardar = (token: string, sesion: string | null, enTurno: boolean) =>
+  sesion
+    ? CASILLA.poner([token, sesion, ...(enTurno ? [EN_TURNO] : [])].join(" "))
+    : CASILLA.quitar();
+
+const selloDeLaDireccion = () => new URLSearchParams(window.location.search).get("t");
+/** Recargó estando en «Su turno»: ahí se queda. Si volvió a leer el QR, empieza en el inicio. */
+export const seQuedoEnSuTurno = (token: string) =>
+  guardada(token)?.enTurno === true && !selloDeLaDireccion();
 
 /** El sello del QR se lee una vez y se quita de la barra: no se queda en el historial ni al compartir la página. */
 function tomarSello(): string | null {
-  const sello = new URLSearchParams(window.location.search).get("t");
+  const sello = selloDeLaDireccion();
   if (sello) window.history.replaceState(window.history.state, "", window.location.pathname);
   return sello;
 }
@@ -41,6 +49,7 @@ export function usePaciente(token: string) {
   const [contacto, setContacto] = useState<Extract<Pedido, { que: "contacto" }> | null>(null);
   const sesion = useRef<string | null>(null);
   const sello = useRef<string | null>(null);
+  const enTurno = useRef(false);
 
   const pedir = useCallback<Pedir>(
     async (p) => {
@@ -55,7 +64,7 @@ export function usePaciente(token: string) {
         if (!r.ok) return { lo: null, error: SIN_RED };
         const queda = (await r.json()) as RespuestaAlPaciente;
         sesion.current = queda.sesion;
-        guardar(token, queda.sesion);
+        guardar(token, queda.sesion, enTurno.current);
         setLo(queda.lo);
         if (!queda.error && p.que === "entrar") {
           setCurp(p.datos.curp);
@@ -89,10 +98,19 @@ export function usePaciente(token: string) {
   }, [pedir]);
 
   useEffect(() => {
-    sesion.current ??= guardada(token);
+    sesion.current ??= guardada(token)?.sesion ?? null;
     sello.current ??= tomarSello();
     void abrir();
   }, [abrir, token]);
 
-  return { lo, sinRed, pedir, abrir, curp, corregir };
+  /** Con la sesión, en la misma pestaña, y nada más que eso: el turno siempre se pregunta. */
+  const recordarTurno = useCallback(
+    (esta: boolean) => {
+      enTurno.current = esta;
+      if (sesion.current) guardar(token, sesion.current, esta);
+    },
+    [token],
+  );
+
+  return { lo, sinRed, pedir, abrir, curp, corregir, recordarTurno };
 }

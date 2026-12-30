@@ -215,27 +215,39 @@ export async function cerrarConFotos(
   }, deAntes);
 }
 
+/** El abierto que siguió a uno deshecho (esa función contesta el de antes). Ya se deshizo: si no se lee, no es un error. */
+async function elQueSigue(cliente: ClienteSupabase, pendienteId: string): Promise<string | null> {
+  const { data } = await cliente
+    .from("pendientes")
+    .select("id")
+    .eq("anterior_id", pendienteId)
+    .eq("estado", "abierto")
+    .limit(2);
+  return data?.length === 1 ? data[0].id : null;
+}
+
 /**
  * «Deshacer» de cualquier hecho: regresa el pendiente y, con él, las fotos de ese mismo toque, todo o nada (1406).
- * `fotoSeQueda`: no consta qué fotos eran las de ese cierre, y las que tiene ahí siguen.
+ * `fotoSeQueda`: no consta qué fotos eran las de ese cierre, y las que tiene ahí siguen. `pendienteId`: el que quedó
+ * abierto (es otra fila); null, no se pudo saber.
  */
 export async function deshacerHechoConFotos(
   cliente: ClienteSupabase,
   pendienteId: string,
   clave?: string,
-): Promise<{ fotoSeQueda: boolean }> {
+): Promise<{ fotoSeQueda: boolean; pendienteId: string | null }> {
   return oDeAntes(
     async () => {
       const r = (await llamar(cliente, "fn_deshacer_con_fotos", {
         p_pendiente: pendienteId,
         ...(clave ? { p_clave: clave } : {}),
       })) as { se_queda: boolean };
-      return { fotoSeQueda: r.se_queda };
+      return { fotoSeQueda: r.se_queda, pendienteId: await elQueSigue(cliente, pendienteId) };
     },
     async () => {
       const fotos = await fotosGuardadas(cliente, pendienteId);
-      await deshacerHecho(cliente, pendienteId, clave);
-      return { fotoSeQueda: fotos > 0 };
+      const sigue = await deshacerHecho(cliente, pendienteId, clave);
+      return { fotoSeQueda: fotos > 0, pendienteId: sigue };
     },
   );
 }
