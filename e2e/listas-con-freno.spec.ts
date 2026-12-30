@@ -49,9 +49,16 @@ type Sonda = {
 };
 /**
  * Apunta dónde está cada renglón y, en cuanto alguno se mueve, busca el punto que era de uno y ahora es de otro: ahí
- * cae el toque que ya venía. `dentro`: lo que se toca del renglón; `cae`: solo cuentan los que son así.
+ * cae el toque que ya venía. `dentro`: lo que se toca del renglón; `cae`: solo cuentan los que son así; `abierto`: el que
+ * ya está a la vista no cuenta, porque caer en él no se notaría.
  */
-async function vigilar(page: Page, renglon: string, dentro = "", cae = "") {
+async function vigilar(
+  page: Page,
+  renglon: string,
+  dentro = "",
+  cae = "",
+  abierto: string | null = null,
+) {
   await page.waitForTimeout(2_500); // el canal ya escucha
   await page
     .locator(renglon)
@@ -60,7 +67,7 @@ async function vigilar(page: Page, renglon: string, dentro = "", cae = "") {
     .evaluate((r) => r.scrollIntoView({ block: "center", inline: "nearest" }));
   await page.waitForTimeout(700);
   await page.evaluate(
-    ([sel, dentro, cae]) => {
+    ([sel, dentro, cae, abierto]) => {
       const cual = (r: HTMLElement) => {
         const t = `${r.getAttribute("aria-label") ?? ""} ${r.innerText}`;
         const cama = /\b30(\d)\b/.exec(t)?.[1];
@@ -80,6 +87,7 @@ async function vigilar(page: Page, renglon: string, dentro = "", cae = "") {
         for (const y of renglones()) {
           if (cae && !y.matches(cae)) continue;
           const suyo = cual(y)!;
+          if (suyo === abierto) continue;
           const b = dentro ? y.querySelector<HTMLElement>(dentro) : y;
           if (!b) continue;
           const c = b.getBoundingClientRect();
@@ -120,7 +128,7 @@ async function vigilar(page: Page, renglon: string, dentro = "", cae = "") {
         true,
       );
     },
-    [renglon, dentro, cae] as const,
+    [renglon, dentro, cae, abierto] as const,
   );
 }
 /** El toque que ya venía llega `ms` después de que se movieron. */
@@ -478,8 +486,8 @@ for (const l of LISTAS)
             : { e: await nuevo(), quitar: undefined };
           const page = await comoResidente(browser, e, viewport);
           await l.llegar(page, e);
-          await vigilar(page, l.renglon, l.dentro, l.cae);
           const antes = await l.abierto(page, e);
+          await vigilar(page, l.renglon, l.dentro, l.cae, antes);
           if (l.renglon === deLaFranja.renglon) {
             // La completa otra persona: el primero que se ve.
             const texto = await page.locator(l.renglon).locator("visible=true").first().innerText();
