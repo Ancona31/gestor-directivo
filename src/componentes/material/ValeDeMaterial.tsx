@@ -10,7 +10,7 @@ const personaDe = (c: Headers) => c.get(CABECERA_DEL_VALE) || null;
 
 /**
  * La solicitud de un pedido en papel (su vale): vista previa y un botón para imprimirla. Si con ella abierta cambia el
- * médico a cuyo nombre sale, se vuelve a generar sola y lo dice (1516). Se abre al montarse.
+ * médico a cuyo nombre sale, se vuelve a generar sola y lo dice (1517). Se abre al montarse.
  */
 export function ValeDeMaterial({
   ruta,

@@ -810,7 +810,7 @@ export interface ValeMaterial {
   zona: string | null;
   /** A nombre de quién sale: el médico tratante, su suplente o el jefe (1514). No es quien lo pidió. */
   solicita: {
-    /** Con quién se compara al imprimir (1516). null: el servicio no tiene quien firme. */
+    /** Con quién se compara al imprimir (1517). null: el servicio no tiene quien firme. */
     persona: string | null;
     nombre: string;
     tipo: string | null;

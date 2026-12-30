@@ -1,4 +1,4 @@
--- 1516 · Material: el papel del vale y su folio llevan siempre a la misma persona (menor del pedido 130).
+-- 1517 · Material: el papel del vale y su folio llevan siempre a la misma persona (menor del pedido 130).
 -- Necesita la 1514.
 --
 --  · app.fn_marcar_vale_impreso recibe `p_visto`: {"persona": a nombre de quién salía el papel, o null si salía sin nadie}.
@@ -50,4 +50,4 @@ end $$;
 revoke all on function app.fn_marcar_vale_impreso(uuid, uuid, uuid, jsonb) from public, anon, authenticated, service_role;
 grant execute on function app.fn_marcar_vale_impreso(uuid, uuid, uuid, jsonb) to authenticated;
 comment on function app.fn_marcar_vale_impreso(uuid, uuid, uuid, jsonb) is
-  'guardado: solo agrega una impresión, con su clave; no cambia nada de otra persona. El vale de material salió (1291, 1414): queda cuándo y quién en su pedido, y en la nota del pendiente de Piso. No se anota si el papel llevaba a otra persona (1516).';
+  'guardado: solo agrega una impresión, con su clave; no cambia nada de otra persona. El vale de material salió (1291, 1414): queda cuándo y quién en su pedido, y en la nota del pendiente de Piso. No se anota si el papel llevaba a otra persona (1517).';

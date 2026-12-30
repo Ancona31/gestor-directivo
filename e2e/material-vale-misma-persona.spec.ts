@@ -13,7 +13,7 @@ import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from 
 import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
 
 /**
- * El papel del vale y su folio llevan siempre a la misma persona (1516): si cambia el médico tratante con la hoja abierta,
+ * El papel del vale y su folio llevan siempre a la misma persona (1517): si cambia el médico tratante con la hoja abierta,
  * la hoja se pone al día sola y lo dice; y si alcanzó a salir la de antes, no se anota y se pide otra vez. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);

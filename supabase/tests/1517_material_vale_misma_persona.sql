@@ -1,4 +1,4 @@
--- Pruebas de 1516 (Material: el papel del vale y su folio llevan a la misma persona). Dos unidades: A (a1/b1): jefa e1, médicos
+-- Pruebas de 1517 (Material: el papel del vale y su folio llevan a la misma persona). Dos unidades: A (a1/b1): jefa e1, médicos
 -- c5 y c9, residentes c6 (pide e imprime) y c7; B (a2/b2), la vecina: jefe e2 y residente c8. Todo inventado.
 begin;
 set constraints all immediate;
@@ -18,7 +18,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001516' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001517' || n)::uuid $$;
 create or replace function pg_temp.como(n text) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.u(n)::text, true),

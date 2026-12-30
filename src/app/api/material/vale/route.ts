@@ -27,7 +27,7 @@ export async function GET(peticion: Request) {
     );
     if (!r.ok) return fallo(409, r.error);
     const respuesta = respuestaPDF(r.pdf, r.archivo);
-    // A nombre de quién salió esta hoja: al imprimirla se compara con quien toca (1516).
+    // A nombre de quién salió esta hoja: al imprimirla se compara con quien toca (1517).
     respuesta.headers.set(CABECERA_DEL_VALE, r.persona ?? "");
     return respuesta;
   } catch {

@@ -207,7 +207,7 @@ const impresionDe = (v: unknown): Impresion => {
 /**
  * El vale salió a imprimir: queda en su pedido y en el historial de Piso (1291). `clave`: el id de esta impresión, lo pone
  * la pantalla; con ella no se anota dos veces y se puede quitar (`quitarValeImpreso`). `enElPapel`: a nombre de quién
- * salió esa hoja (null, de nadie); si ya no es quien toca, no se anota (1516).
+ * salió esa hoja (null, de nadie); si ya no es quien toca, no se anota (1517).
  */
 export async function marcarValeImpreso(
   cliente: ClienteSupabase,
