@@ -234,7 +234,7 @@ La última en `develop` es la 1464 (397, unido); la 1462 no se usa. **Para que l
 | 1485 | 1485 | Material | PR 410 (3d2904a25), pedido 130, clave propia del catálogo; la pasa Quirófano, con MCP sí; maqueta aprobada; archivos por ver. El vale a nombre del tratante va en otro PR, tras el 127 y el 132 |
 | 1484 | 1484 | Quirófano | Pedido 131, alerta en una cirugía ya realizada; la pasa Material en e8a6a0aba, con MCP sí; sin PR todavía; detrás de la 1477 |
 | 1480 | 1480 | Acceso | PR 409 (f753702b3, en verde), pedido 132; captura aprobada por Ángel; lo pasa Base, con MCP sí; faltan ver archivos y su turno, después del 407. Las de Piso (127) y Material (130) que la usan van después |
-| 1464 | 1464 | Piso | Egreso de un programado (72), PR 408, pantallas aprobadas por Ángel. Material no lo pasa en 1af562666 (si otra persona mueve la cirugía con la hoja abierta, el día cambia sin aviso y se guarda el egreso); corrige Piso; MCP sí |
+| 1464 | 1464 | Piso | Egreso de un programado (72), PR 408, pantallas aprobadas por Ángel. Material no lo pasa en 0fb8a7294 por una sola cosa: si la cirugía cambia mientras se espera la ambulancia, se guarda «Por sus medios»; y dos pruebas por ajustar. Lo anterior ya quedó; corrige Piso; MCP sí |
 | 1473 | 1473 | Quirófano | «Salida del operado», y que la base no acepte como cirujano a un suplente de fuera que no cubría el día de la cirugía; revisa Piso |
 | 1475 | 1475 | Quirófano | Su parte del 124: quitar la cirugía al retirar o anular un ingreso; la pasa Material en 09eb29eb4, con MCP sí; después del 72, la parte 2 del 121 y la 1473 |
 | 1476 | 1476 | Piso | Su parte del 124, justo después de la 1475: sin ella, la 1475 no se nota; faltan capturas para Ángel; revisa Material |
