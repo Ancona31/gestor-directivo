@@ -12,6 +12,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { duracionDeAviso } from "@/lib/dominio/quirofano/duracion-aviso";
 import { RUTA_ANTERIORES } from "@/lib/dominio/quirofano/copias";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Boton, Icono, Modal, Notificacion, type ElementoMenu } from "@/componentes/ui";
@@ -1446,7 +1447,7 @@ function MiServicioEscritorio({
           titulo={aviso?.texto ?? ""}
           deQuien={aviso?.deQuien}
           icono="info"
-          duracion={aviso?.fijo ? 0 : aviso?.deshacer ? 5000 : 3200}
+          duracion={aviso?.fijo ? 0 : duracionDeAviso(aviso?.deshacer ? 5000 : 3200, aviso?.texto)}
           posicion="pantalla"
           accion={
             aviso?.deshacer
