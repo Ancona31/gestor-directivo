@@ -26,6 +26,8 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
             from jsonb_array_elements(p_motivos) m
             left join public.pendientes q on q.id = (m ->> 'pendiente_id')::uuid and q.servicio_id = e.servicio_id and q.estancia_id = e.id
             left join public.cat_servicios_interconsulta s on s.servicio_id = e.servicio_id
+                 -- Las especialidades que no se nombran (salen como «otro servicio»), como están en el catálogo. Hoy ninguna.
+                 and s.nombre <> all ('{}'::text[])
                  and app.normalizar_busqueda(s.nombre) = app.normalizar_busqueda(trim(coalesce(nullif(trim(q.datos ->> 'servicio'), ''), q.descripcion)))
            where m ->> 'clave' = 'falta_valoracion') x
 $$;
