@@ -114,6 +114,11 @@ test("sin Telegram: entregar los códigos que faltan, compartir el código a man
   await tel.getByRole("button", { name: "Tengo un código" }).click();
   await escribirCodigo(tel, ana, codigo!);
   await expect(tel.getByRole("heading", { name: `Hola, ${ana}` })).toBeVisible();
+  // Con red lenta: el PIN se escribe antes de que la página responda y no se pierde.
+  await telefono.route("**/_next/static/**/*.js*", async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 1_500));
+    await ruta.continue();
+  });
   await tel.getByRole("button", { name: "Continuar" }).click();
   await expect(tel).toHaveURL(/\/bienvenida$/);
   await escribirPin(tel, "482615");

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { clases } from "@/componentes/ui";
+import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { LARGO_PIN } from "@/lib/acceso/pin";
 
 /**
@@ -33,6 +34,15 @@ export function CasillasPin({
   const campo = useRef<HTMLInputElement>(null);
   const fila = useRef<HTMLDivElement>(null);
   const [foco, setFoco] = useState(false);
+
+  const recibir = (texto: string) => {
+    const v = texto.replace(/\D/g, "").slice(0, LARGO_PIN);
+    alCambiar(v);
+    if (alCompletar && v.length === LARGO_PIN && v !== valor) alCompletar(v);
+  };
+
+  // Con red lenta el PIN se escribe antes de que la página responda: no se pierde.
+  useAdoptarValor(campo, valor, recibir);
 
   // Cada error nuevo: una sacudida corta (sin ella con movimiento reducido) y el foco de vuelta.
   useEffect(() => {
@@ -96,11 +106,7 @@ export function CasillasPin({
           value={valor}
           onFocus={() => setFoco(true)}
           onBlur={() => setFoco(false)}
-          onChange={(e) => {
-            const v = e.currentTarget.value.replace(/\D/g, "").slice(0, LARGO_PIN);
-            alCambiar(v);
-            if (alCompletar && v.length === LARGO_PIN && v !== valor) alCompletar(v);
-          }}
+          onChange={(e) => recibir(e.currentTarget.value)}
           className="absolute inset-0 size-full cursor-text appearance-none bg-transparent text-transparent caret-transparent opacity-0 outline-none"
         />
       </div>

@@ -99,7 +99,7 @@ export async function guardarDatoDePersona(
   campo: CampoPersona,
   valor: string | null,
   lo: ConLoVisto<CampoVisto>,
-): Promise<ResultadoConChoque<{ igual: boolean; valor: string | null }>> {
+): Promise<ResultadoConChoque<{ igual: boolean; valor: string | null; aBase?: boolean }>> {
   const s = await jefe();
   if ("ok" in s) return s;
   return entregar(await casos.editarPersona(s, id, campo, valor, lo));
