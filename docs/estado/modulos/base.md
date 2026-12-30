@@ -86,13 +86,11 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 30-dic, 17:25 UTC (manda sobre lo de abajo)
-Instaladas en staging: hasta la **1523** (447, 4ea280832, corrida 52806454912; sin 1518, 1520 ni 1522, que no se usan). Orden (PM, 18:32 UTC): **1526** (Administrativo, PR 450), luego **1527** (el 97 de Piso, PR 439, que era 1522 y 1524) y **1528** (el 154). 1524 y 1525 no se usan por ahora. Una con número menor que la última instalada, staging la rechaza: comprobado.
-- **PR 446** (`base/en-vivo-boton-cerrado`, 38d165cbc, en verde y pasado por Rendimiento; reportado al PM, falta unirlo): botón ocupado en hoja cerrada, señal de impresión para la recarga por versión y las 3 pruebas de `pase-en-vivo` (era la prueba). Va **antes que el 445** de Piso.
-- **PR 444 cerrado sin unir:** el arreglo de «fin de mes» va en el PR 448 de Quirófano (9fe285e5c), igual al mío.
+## AHORA: 30-dic, 18:40 UTC (manda sobre lo de abajo)
+Instaladas en staging: hasta la **1526** (450, 76cbff893, corrida 52814429932; sin 1518, 1520, 1522, 1524 ni 1525, que no se usan). Orden (PM, 18:32 UTC): **1527** (el 97 de Piso, PR 439, que era 1522 y 1524) y **1528** (el 154). Una con número menor que la última instalada, staging la rechaza: comprobado.
+- **Unidos:** 446 (325a83649) y 448 de Quirófano, que trae lo de «fin de mes» (444, cerrado). Piso manda su sha del 439 cuando entre también el 445: ahí se revisa `entrega.ts`, donde se cruzan `MARCA_IMPRESION` y su `controlDePapel`.
 - La 1527 ya se ensayó encima de la 1526 (mismo SQL, otro número). Falta la 1528.
-- **1526** (153, 7daec38bf): pasa; dictamen enviado y «bien» al PM. `sb430` está en 1523 + 1526 + 1527.
-- **Al unirse 1526, 1527 o 1528:** leer la corrida de staging y decirle al PM.
+- **Al unirse 1527 o 1528:** leer la corrida de staging y decirle al PM.
 - **No empezar hasta que lo diga el PM:** «en vivo» caído con servidor lento, y el 126.
 - **Trampa:** tras reiniciarse la máquina, `supabase_db_alinst` puede quedar apagado aunque `levantar.sh` termine («auth 503»): `docker start supabase_db_alinst` y esperar «auth 200».
 
