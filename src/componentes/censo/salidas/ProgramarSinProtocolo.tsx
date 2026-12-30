@@ -16,6 +16,7 @@ import {
   ETIQUETA_MOTIVO_SIN_PROTOCOLO,
   MOTIVOS_SIN_PROTOCOLO,
   type MotivoSinProtocolo,
+  faltaEnRenglon,
 } from "@/lib/dominio/censo";
 import {
   deshacerLabsAlteradosAccion,
@@ -101,7 +102,7 @@ export function ProgramarSinProtocolo({
           key={`${f.texto}-${i}`}
           icono={f.rojo ? "error" : "atencion"}
           colorIcono={f.rojo ? "rojo" : "naranja"}
-          titulo={f.texto}
+          titulo={faltaEnRenglon(f.texto)}
         />
       ))}
     </Lista>

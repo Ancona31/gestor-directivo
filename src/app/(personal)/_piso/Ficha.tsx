@@ -58,6 +58,8 @@ import {
   esDeProtocolo,
   imagenesDelOperado,
   estadoProgramar,
+  faltaSegunElJuez,
+  sinPrefijoFalta,
   lineaProgramar,
   recomendacionesDeFila,
   noAptoVigente,
@@ -483,6 +485,13 @@ export function Ficha({
         ? [{ tipo: x.r.tipo, vencido: true }]
         : [],
   );
+  // Y lo que dice el juez sin renglón aquí (la interconsulta, 1507): nunca «Completo» si algo falta.
+  // Con algo recién palomeado, lo demás espera a que la base relea.
+  const segunElJuez = faltaSegunElJuez(p, piso.oculto);
+  const textoProtocolo = resumenProtocolo(faltanProtocolo, {
+    ...segunElJuez,
+    otras: protocolo.some((x) => x.tipo === "optimista") ? [] : segunElJuez.otras,
+  });
   // El material: con su bloque una vez que se vio en este paciente (si se quitara mientras se releen
   // los datos, se cerraría lo que tenga abierto adentro).
   const vivo = useVersionEnVivo(p.estancia_id);
@@ -1204,13 +1213,12 @@ export function Ficha({
                 etiqueta="Protocolo prequirúrgico"
                 // Abierta, la cuenta (los nombres están a la vista); plegada, qué le falta.
                 resumen={
-                  !secciones.abierta("protocolo")
-                    ? resumenProtocolo(faltanProtocolo)
-                    : abiertosProtocolo.length > 0 || vencidoProtocolo
-                      ? `${hechosProtocolo} de ${protocolo.length} hechos`
-                      : "Completo"
+                  secciones.abierta("protocolo") &&
+                  (abiertosProtocolo.length > 0 || vencidoProtocolo)
+                    ? `${hechosProtocolo} de ${protocolo.length} hechos`
+                    : textoProtocolo
                 }
-                textoResumen={resumenProtocolo(faltanProtocolo)}
+                textoResumen={textoProtocolo}
               >
                 {protocolo.map((x) =>
                   x.tipo === "abierto" ? (
@@ -1793,7 +1801,7 @@ export function Ficha({
                     <span className="block font-normal text-texto-secundario">
                       Le falta:{" "}
                       {(p.protocolo?.sin_protocolo_completo?.faltan ?? [])
-                        .map((m) => m.texto)
+                        .map((m) => sinPrefijoFalta(m.texto))
                         .join(", ")}
                     </span>
                   </span>
@@ -2313,7 +2321,7 @@ function MarcaProgramarDirecto({
         ) : null}
         {d.falta.length ? (
           <span className="block font-normal text-texto-secundario">
-            Le faltaba: {d.falta.join(", ")}
+            Le faltaba: {d.falta.map(sinPrefijoFalta).join(", ")}
           </span>
         ) : null}
         <span className="flex flex-wrap gap-x-5">

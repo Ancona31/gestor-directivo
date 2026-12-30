@@ -13,7 +13,14 @@
  * Espejo de la base: la condición viva es la de app.programar_condicion_con (0451).
  */
 import { paredEnZona } from "../fechas";
-import type { DetencionProgramar, FilaCenso, MotivoDetencion, ProgramarCirugia } from "./fila";
+import type {
+  DetencionProgramar,
+  FilaCenso,
+  JuicioProtocolo,
+  MotivoDetencion,
+  ProgramarCirugia,
+} from "./fila";
+import { sinPrefijoFalta } from "./motivos-protocolo";
 import type { ResultadoValoracion, ValoracionVigente } from "./tipos";
 import { DIAS_POR_VENCER, type VigenciaLabs } from "./vigencia";
 
@@ -109,6 +116,7 @@ const RESULTADO_CORTO: Record<ResultadoValoracion, string> = {
 export function evidenciaProgramar(f: {
   valoraciones: { vpo: ValoracionVigente | null; vpa: ValoracionVigente | null };
   vigencia_labs?: VigenciaLabs | null;
+  protocolo?: Pick<JuicioProtocolo, "sin_protocolo_completo"> | null;
 }): string {
   const partes: string[] = [];
   for (const tipo of ["vpo", "vpa"] as const) {
@@ -118,7 +126,14 @@ export function evidenciaProgramar(f: {
   }
   const vence = f.vigencia_labs?.aplica ? f.vigencia_labs.vence_el : null;
   if (vence) partes.push(`labs vigentes hasta el ${diaCorto(vence)}`);
-  return partes.length ? partes.join(" · ") : "Protocolo completo";
+  return partes.length ? partes.join(" · ") : protocoloDelListo(f);
+}
+
+/** De quien ya se puede programar: «Protocolo completo», o que se dejó pasar sin él (0641). */
+export function protocoloDelListo(f: {
+  protocolo?: Pick<JuicioProtocolo, "sin_protocolo_completo"> | null;
+}): string {
+  return f.protocolo?.sin_protocolo_completo ? "Sin protocolo completo" : "Protocolo completo";
 }
 
 /**
@@ -194,8 +209,13 @@ export function estadoProgramar(
   },
 ): { condicion: "listo" | "le_falta"; falta: string[] } {
   const bloquean = (p.detenciones ?? []).filter((d) => d.bloquea);
+  // Quien la enseña ya dice «Falta»: aquí van sin repetirlo.
   const falta = [
-    ...new Set([...(p.ahora?.motivos ?? p.motivos ?? []), ...bloquean.map(textoDetencion)]),
+    ...new Set(
+      [...(p.ahora?.motivos ?? p.motivos ?? []), ...bloquean.map(textoDetencion)].map(
+        sinPrefijoFalta,
+      ),
+    ),
   ];
   const leFalta =
     p.condicion === "le_falta" || (p.ahora ? !p.ahora.cumple : false) || bloquean.length > 0;

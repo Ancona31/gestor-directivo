@@ -669,9 +669,8 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   // La lista se asienta de una vez. Hasta ese momento nada se movió, tampoco al llegar lo que contestó la base.
   await expect(filas).toHaveCount(1);
   expect(await vistas()).toEqual([antes, antes.split(",")[0]]);
-  // La lista se acaba de asentar (0.6 s): en ese punto estaba otro de los hechos.
+  // En «4 hechos», cada uno el suyo. La lista se acaba de asentar (0.6 s): en ese punto estaba otro.
   await page.waitForTimeout(350);
-  // En «4 hechos», cada uno el suyo.
   await page.locator("[data-plegados]").click();
   await seAlcanzaALeer(page);
   const suyos = page.locator("[data-cerrados] [data-deshacer-hecho]");

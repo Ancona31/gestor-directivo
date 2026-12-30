@@ -33,6 +33,7 @@ import {
   textoManejoConjunto,
   cirugiaYMaterialVistos,
   type Vigente,
+  sinPrefijoFalta,
 } from "@/lib/dominio/censo";
 import {
   EmbudoActualizar,
@@ -557,7 +558,7 @@ async function pantallaDelEmbudo(
                 : `«Programar cirugía» aparece solo cuando el protocolo está completo. Falta: ${
                     // Lo que falta lo dice el juez (0640), no el semáforo (sus avisos no faltan).
                     (f.protocolo?.motivos ?? f.semaforo.motivos)
-                      .map((m) => m.texto.toLowerCase())
+                      .map((m) => sinPrefijoFalta(m.texto))
                       .join(", ") || "completar el protocolo"
                   }.`
             }

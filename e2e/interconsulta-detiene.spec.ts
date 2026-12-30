@@ -27,7 +27,7 @@ const abiertoDe = (estanciaId: string, tipo: string) =>
           and tipo = '${tipo}' and estado = 'abierto' order by nacio_en limit 1), '')`);
 
 /**
- * Con protocolo (joven: VPA, labs, ECG, tele y Rx de la lesión), todo capturado por el residente
+ * Con protocolo (joven: VPA, labs, ECG, tele y Rx de la lesión), todo capturado por un médico de base
  * con los valores dados y la VPA apta, salvo que `vpa` sea false.
  */
 async function conProtocolo(
@@ -41,7 +41,7 @@ async function conProtocolo(
 ): Promise<Paciente> {
   const s = Math.random().toString(16).slice(2, 6);
   const completo = `${nombre} ${s}`;
-  const d = await dispositivoDe(j.servicioId, j.residente);
+  const d = await dispositivoDe(j.servicioId, j.medicos[0]);
   const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
     p_clave_idempotencia: randomUUID(),
     p_nombre_completo: completo,
@@ -141,10 +141,12 @@ for (const [equipo, viewport] of [
     const ctx = await contexto(browser, viewport);
     const page = await entrarResidente(ctx, j);
     let f = await ficha(page, p);
-    await expect(f.getByText("Listo para programar").first()).toBeVisible();
+    await expect(
+      f.getByText("Listo para programar").filter({ visible: true }).first(),
+    ).toBeVisible();
     await foto(page, `${equipo}-1-antes`);
 
-    const d = await dispositivoDe(j.servicioId, j.residente);
+    const d = await dispositivoDe(j.servicioId, j.medicos[0]);
     const pedido = await d.schema("app").rpc("fn_crear_pendiente", {
       p_estancia: p.estanciaId,
       p_tipo: "interconsulta",
@@ -156,7 +158,17 @@ for (const [equipo, viewport] of [
     expect(estado(p)).toBe("recien_ingresado");
     f = await ficha(page, p);
     await expect(f.getByText("Listo para programar")).toHaveCount(0);
-    await expect(f.getByText(/Completar protocolo/).first()).toBeVisible();
+    await expect(
+      f
+        .getByText(/Completar protocolo/)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    // Un mismo juicio: el encabezado del protocolo no dice «Completo».
+    const protocolo = f.locator('[data-seccion-ficha="protocolo"]');
+    await expect(protocolo).toContainText("Falta 1: Valoración de Cardiología");
+    await expect(protocolo.getByText("Completo", { exact: true })).toHaveCount(0);
+    await expect(f.getByText(/Falta: Falta/)).toHaveCount(0);
     await foto(page, `${equipo}-2-con-interconsulta`);
 
     // «Completar protocolo» no dice «completo»: el motivo, con su acceso directo.
@@ -171,6 +183,7 @@ for (const [equipo, viewport] of [
       page
         .getByRole("dialog", { name: p.nombre, exact: true })
         .getByText("Interconsulta a Cardiología")
+        .filter({ visible: true })
         .first(),
     ).toBeVisible({ timeout: 20_000 });
 
@@ -181,7 +194,9 @@ for (const [equipo, viewport] of [
     if (cierre.error) throw new Error(`cierre: ${cierre.error.message}`);
     expect(estado(p)).toBe("listo_para_programar");
     f = await ficha(page, p);
-    await expect(f.getByText("Listo para programar").first()).toBeVisible();
+    await expect(
+      f.getByText("Listo para programar").filter({ visible: true }).first(),
+    ).toBeVisible();
     await foto(page, `${equipo}-4-contestada`);
     await ctx.close();
   });
