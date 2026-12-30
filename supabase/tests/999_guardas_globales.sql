@@ -1649,6 +1649,7 @@ begin
     -- 1101 · Acceso: registro con enlace, la colegiada.
     ('app.servicios_de_registro(text)', '{service_role}'),
     ('app.renglones_de_solicitudes(uuid, uuid, boolean)', '{}'),
+    ('app.solicitudes_aparte(uuid)', '{}'),
     ('app.dar_alta_solicitud(privado.solicitudes_acceso, uuid)', '{}'),
     -- Guardados de personas con la regla común (1320–1323).
     ('app.fn_cambiar_rotacion(uuid, boolean, date, jsonb, uuid)', '{authenticated}'),
