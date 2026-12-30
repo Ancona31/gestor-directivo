@@ -611,7 +611,7 @@ for (const [por, que, en, ms, cuenta] of [
   ["tipo", "cerrar «N hechos»", "panel", 450, true],
   ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 100, false],
   ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 400, false],
-  ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 540, false],
+  ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 500, false],
   ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 1_000, true],
 ] as const)
   test(`Pendientes por ${por} en iPad, al final: ${que}; a los ${ms} ms el toque en ${en === "camas" ? "otra cama" : "la lista"} ${cuenta ? "sí cuenta" : "no completa a otro"}`, async ({
@@ -630,10 +630,10 @@ for (const [por, que, en, ms, cuenta] of [
       ids.filter(
         (id) => psql(`select estado from public.pendientes where id = '${id}'`) === "abierto",
       );
-    for (const id of ids.slice(10)) await completar(id);
+    for (const id of ids.slice(13)) await completar(id);
     // Por tipo, en el mismo panel están también los de los demás.
     if (por === "tipo") ids.push(...e.pacientes.slice(1).map((p) => p.pendiente));
-    const page = await comoResidente(browser, e, { width: 820, height: 560 });
+    const page = await comoResidente(browser, e, { width: 820, height: 700 });
     await page.goto("/pendientes");
     await sinAvisoTardio(page);
     const todos = page.locator('[data-filtro="todos"]');
@@ -645,12 +645,12 @@ for (const [por, que, en, ms, cuenta] of [
     } else await page.locator('[data-elegir-grupo][aria-label*="Paciente Prueba A"]').click();
     await page.locator("[data-panel-detalle] [data-plegados]").click();
     await expect(page.locator("[data-panel-detalle] [data-cerrados] [data-vigente]")).toHaveCount(
-      6,
+      3,
     );
     await page.waitForTimeout(2_500); // el canal ya escucha
     await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
     await page.waitForTimeout(1_000);
-    const { cerrar, primero } = await page.evaluate((ajeno) => {
+    const { cerrar, aLaVista, primero } = await page.evaluate((ajeno) => {
       const s: Sonda = ((window as unknown as { sonda: Sonda }).sonda = { cambio: 0 });
       const b = document.querySelector<HTMLElement>("[data-panel-detalle] [data-plegados]")!;
       const suyo = document.querySelector<HTMLElement>(
@@ -686,14 +686,18 @@ for (const [por, que, en, ms, cuenta] of [
         true,
       );
       const r = b.getBoundingClientRect();
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
       return {
-        cerrar: [r.x + r.width / 2, r.y + r.height / 2] as const,
+        cerrar: [x, y] as const,
+        aLaVista: b.contains(document.elementFromPoint(x, y)),
         primero: suyo.dataset.vigente!,
       };
     }, ajeno);
+    expect(aLaVista).toBe(true);
+    // Antes del gesto: preguntarlo después se come el momento que se mide.
+    const habia = abiertos().filter((id) => !ajeno || id !== primero);
     if (ajeno) await completar(primero);
     else await page.touchscreen.tap(...cerrar);
-    const habia = abiertos();
     await page.waitForFunction(() => (window as unknown as { sonda: Sonda }).sonda.cambio, null, {
       polling: "raf",
       ...EN_VIVO,
@@ -716,7 +720,8 @@ for (const [por, que, en, ms, cuenta] of [
     expect(punto).not.toBeNull();
     const toco = await tocarTras(page, punto!, ms, true);
     expect(toco.en).not.toBeNull();
-    if (!cuenta) expect(toco.ms).toBeLessThan(ajeno ? 600 : 300);
+    // Que haya caído a tiempo: si no, no prueba nada.
+    if (ms < 600) expect(toco.ms).toBeLessThan(cuenta || ajeno ? 580 : 290);
     await page.waitForTimeout(2_000);
     if (en === "camas")
       await expect(page.locator("[data-elegir-grupo][aria-current=true]")).toHaveAttribute(
