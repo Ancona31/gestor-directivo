@@ -18,6 +18,10 @@
  *      (useOcupacion("captura", …)), o algo marcado con [data-captura-en-curso].
  *   5. «arrastre»: una cirugía de Quirófano levantada (body[data-ms-arrastrando], lo pone y lo quita
  *      useArrastreMs): moverle la pantalla debajo del dedo la soltaría en otro lugar.
+ *   6. «impresion»: hay hojas de papel en la página (MARCA_IMPRESION, las pone `imprimirHojas` y se
+ *      quitan cuando la persona vuelve a tocarla). En el iPad el diálogo de impresión sigue abierto
+ *      sobre ellas: recargar las quitaría y saldría otra cosa. No es algo a medias de la persona ni
+ *      detiene el en vivo: releer no las quita.
  *
  * Lo puro (motivosNoSeguro, campoAMedioEscribir) no toca el DOM; leerSenales() lo junta con la
  * página real. Sin datos de pacientes: solo cuenta cosas.
@@ -27,10 +31,12 @@
  * tarjeta flotante del censo, el pase y el resumen; antes, el inspector del escritorio) no cuenta
  * como diálogo (es la pantalla misma: se pone al día con ella), y el texto
  * cuenta mientras se escribe (el campo tiene el foco o se tecleó hace un momento): un dato fresco no
- * borra lo escrito (nada se desmonta), así que un borrador olvidado no congela la pantalla.
+ * borra lo escrito (nada se desmonta), así que un borrador olvidado no congela la pantalla. Tampoco
+ * la congela un botón que se quedó «cargando» dentro de una hoja ya cerrada; para recargar la app sí
+ * cuenta: varias pantallas guardan sin llamarAccion, y ese botón es lo único que dice que van en camino.
  */
 
-export type MotivoNoSeguro = "dialogo" | "texto" | "envio" | "captura" | "arrastre";
+export type MotivoNoSeguro = "dialogo" | "texto" | "envio" | "captura" | "arrastre" | "impresion";
 
 export interface SenalesPantalla {
   dialogosAbiertos: number;
@@ -38,6 +44,7 @@ export interface SenalesPantalla {
   enviosEnCurso: number;
   capturasEnCurso: number;
   arrastresEnCurso: number;
+  impresionesEnCurso: number;
 }
 
 /** Por qué NO es momento seguro (vacío = sí lo es). */
@@ -48,6 +55,7 @@ export function motivosNoSeguro(s: SenalesPantalla): MotivoNoSeguro[] {
   if (s.enviosEnCurso > 0) m.push("envio");
   if (s.capturasEnCurso > 0) m.push("captura");
   if (s.arrastresEnCurso > 0) m.push("arrastre");
+  if (s.impresionesEnCurso > 0) m.push("impresion");
   return m;
 }
 
@@ -133,7 +141,11 @@ export const SELECTOR_ABIERTO = [
 ].join(",");
 
 const SELECTOR_CAMPO = 'input, textarea, [contenteditable=""], [contenteditable="true"]';
-const SELECTOR_IGNORADO = '[role="search"], [data-version-ignorar], dialog:not([open])';
+const SELECTOR_CERRADO = "dialog:not([open])";
+const SELECTOR_IGNORADO = `[role="search"], [data-version-ignorar], ${SELECTOR_CERRADO}`;
+
+/** Lo que lleva puesto el papel mientras está en la página (src/componentes/impresion/entrega.ts). */
+export const MARCA_IMPRESION = "data-impresion-argus";
 
 /** Campos en los que la persona tecleó, y cuándo por última vez (se llena con vigilarPagina). */
 const escritos = new WeakMap<EventTarget, number>();
@@ -174,6 +186,10 @@ export interface OpcionesSenales {
   textoSoloMientrasSeEscribe?: number;
   /** Una subida en curso no cuenta: los datos frescos no la interrumpen. */
   subidasNoCuentan?: boolean;
+  /** Un botón «cargando» dentro de una hoja ya cerrada no cuenta para esperar; para releer en fila, sí (`releer`). */
+  botonesDeLoCerradoNoCuentan?: boolean;
+  /** El papel que sigue en la página no cuenta: los datos frescos no lo quitan. */
+  impresionNoCuenta?: boolean;
 }
 
 /**
@@ -186,6 +202,8 @@ export const OPCIONES_EN_VIVO: OpcionesSenales = {
   noCuentaComoDialogo: SELECTOR_FICHA_PANTALLA,
   textoSoloMientrasSeEscribe: 3_000,
   subidasNoCuentan: true,
+  botonesDeLoCerradoNoCuentan: true,
+  impresionNoCuenta: true,
 };
 
 /** ¿La persona está escribiendo en este campo (foco, o tecleó hace menos de `ms`)? */
@@ -222,16 +240,19 @@ export function leerSenales(
     (el) => !seVa || !el.closest(seVa),
   );
   const fuera = opciones.noCuentaComoDialogo;
+  const cargando = Array.from(doc.querySelectorAll('button[aria-busy="true"]')).filter(
+    (el) => !opciones.botonesDeLoCerradoNoCuentan || !el.closest(SELECTOR_CERRADO),
+  );
   return {
     dialogosAbiertos: fuera ? abiertos.filter((el) => !el.matches(fuera)).length : abiertos.length,
     camposAMedioEscribir: campos,
-    enviosEnCurso:
-      o.envio +
-      (opciones.subidasNoCuentan ? 0 : o.subida) +
-      doc.querySelectorAll('button[aria-busy="true"]').length,
+    enviosEnCurso: o.envio + (opciones.subidasNoCuentan ? 0 : o.subida) + cargando.length,
     capturasEnCurso:
       o.captura + archivosAbiertos.size + doc.querySelectorAll("[data-captura-en-curso]").length,
     arrastresEnCurso: doc.querySelectorAll("body[data-ms-arrastrando]").length,
+    impresionesEnCurso: opciones.impresionNoCuenta
+      ? 0
+      : doc.querySelectorAll(`div[${MARCA_IMPRESION}]`).length,
   };
 }
 
