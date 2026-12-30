@@ -1,0 +1,353 @@
+-- 1525 · Una suspendida no se repite ni se queda abierta cuando ya se operó. Dos hospitales: Ana (jefa) y Beto (suplente) en A;
+-- Carla (jefa) en B, la vecina. Todo ficticio.
+--  1. Forma y permisos. 2. Al ingresar se ofrece y se liga; no se crea otra. 3. De qué lado es.
+--  4. La urgencia operada la cierra; la suspensión no se edita. 5. Cuándo no. 6. «Deshacer» y repetir. 7. Material.
+--  8. «Anular cierre». 9. Ya no se deshace. 10. Donde se lee. 11. La vecina.
+begin;
+\ir lib/quirofano_dos_personas.sql
+\ir lib/programar_por_hora.sql
+\ir lib/egreso_con_cirugia.sql
+
+-- Una suspendida: internada (con su estancia) o de consulta externa (sin ella).
+create function pg_temp.suspendida(n text, p_texto text, h text default 'a', p_cie9 text default '79.35', p_cie10 text default 'S72.0',
+                                   p_origen text default 'piso', p_lado text default null) returns uuid language plpgsql as $$
+declare e public.estancias; c uuid;
+begin
+  if not exists (select from t where t.n = 'e-' || suspendida.n) then
+    perform pg_temp.interna(n, h);
+  end if;
+  perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
+  select * into e from public.estancias where id = pg_temp.t('e-' || n);
+  insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, procedimiento_planeado_cie9, procedimiento_planeado_texto,
+                               diagnostico_cie10, diagnostico_texto, lado, estado)
+    values (e.unidad_id, e.servicio_id, e.paciente_id, case when p_origen = 'piso' then e.id end, p_origen::public.origen_cirugia, p_cie9, p_texto, p_cie10,
+            'Fractura ficticia', p_lado::public.lado_diagnostico, 'programada') returning id into c;
+  perform app.fn_suspender(c, 'suspendida', 'falta_insumos', 'No llegó la caja');
+  return pg_temp.guardar('c-' || n, c);
+end $$;
+create function pg_temp.urgencia(n text, p_texto text, p_cie9 text default '79.35', p_cie10 text default 'S72.0', h text default 'a',
+                                 p_material jsonb default null) returns uuid language plpgsql as $$
+declare u uuid;
+begin
+  perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
+  u := app.fn_solicitar_urgencia(jsonb_build_object('estancia_id', pg_temp.t('e-' || n)), jsonb_strip_nulls(jsonb_build_object(
+         'diagnostico_cie10', p_cie10, 'diagnostico_texto', 'Fractura ficticia', 'procedimiento_cie9', p_cie9, 'procedimiento_texto', p_texto,
+         'motivo', 'fractura_expuesta', 'cirujano_id', pg_temp.k(case h when 'a' then 'p-beto' else 'p-carla' end),
+         'entrada_en', now() - interval '3 hours', 'material', p_material)), gen_random_uuid());
+  delete from t where t.n = 'u-' || urgencia.n;
+  -- Lo de esta prueba pasa todo en un instante: la suspensión fue ayer.
+  return pg_temp.guardar('u-' || n, u);
+end $$;
+create function pg_temp.cierra(n text, mas jsonb default '{}', p_clave uuid default null) returns jsonb language sql as $$
+  select app.fn_cerrar_cirugia(pg_temp.t('u-' || n), jsonb_build_object('fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50,
+    'entrada', now() - interval '3 hours', 'salida', now() - interval '1 minute', 'mayor', true, 'herida', 'limpia', 'material', '[]'::jsonb,
+    'sale', 'prealta') || mas, 'mano', p_clave) $$;
+create function pg_temp.hace(n text, dias integer default 1) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update public.cirugia_suspensiones set registrada_en = registrada_en - make_interval(days => dias) where cirugia_id = pg_temp.t('c-' || n);
+  set local session_replication_role = origin;
+end $$;
+create function pg_temp.como_esta(n text) returns text language sql as $$
+  select concat_ws('|', c.estado, c.veces_suspendida, case when s.resuelta_en is null then 'abierta' else 'cerrada' end,
+                   case when s.operada_en_id = pg_temp.t('u-' || n) then 'operada' when s.operada_en_id is not null then 'otra' end)
+    from public.cirugias c join public.cirugia_suspensiones s on s.cirugia_id = c.id where c.id = pg_temp.t('c-' || n) $$;
+create function pg_temp.en_suspendidas(n text) returns boolean language sql as $$
+  select app.cola_suspendidas() @> jsonb_build_array(jsonb_build_object('cirugia_id', pg_temp.t('c-' || n))) $$;
+create function pg_temp.cirugias(n text) returns integer language sql as $$
+  select count(*)::integer from public.cirugias c join public.estancias e on e.paciente_id = c.paciente_id where e.id = pg_temp.t('e-' || n) $$;
+create function pg_temp.pide(n text, p_nombre text, suelto boolean default false, h text default 'a') returns void language sql as $$
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, solicitada_por)
+  select e.unidad_id, e.servicio_id, 'piso', case when not suelto then pg_temp.t('c-' || n) end, e.id, p_nombre, 'solicitado', pg_temp.k(case h when 'a' then 'p-ana' else 'p-carla' end)
+    from public.estancias e where e.id = pg_temp.t('e-' || n) $$;
+-- «nombre|estado|vivo o cancelado» de cada pedido suyo.
+create function pg_temp.pedidos(n text) returns text language sql as $$
+  select coalesce(string_agg(concat_ws('|', m.nombre, m.estado, case when m.anulada_en is null then 'vivo' else 'cancelado' end), ' # ' order by m.nombre), '-')
+    from public.solicitudes_material m where m.cirugia_id = pg_temp.t('c-' || n) $$;
+create function pg_temp.pendientes(n text, p_tipo text) returns integer language sql as $$
+  select count(*)::integer from public.pendientes p where p.estancia_id = pg_temp.t('e-' || n) and p.tipo::text = p_tipo and p.estado = 'abierto' $$;
+
+-- ── 1. Forma ─────────────────────────────────────────────────────────────────────────────────────
+do $$
+declare f text; quien text;
+begin
+  foreach f in array array['app.lado_de_cirugia(public.cirugias)', 'app.suspendida_que_se_opero(public.cirugias)', 'app.suspendida_operada_json(public.cirugias)',
+      'app.suspendida_ya_operada(public.cirugias, uuid)', 'app.suspendida_operada_regresa(public.cirugias, boolean)',
+      'app.suspension_operada_el(public.cirugia_suspensiones)', 'app.exigir_sin_suspendida(public.estancias)'] loop
+    foreach quien in array array['anon', 'authenticated', 'service_role'] loop
+      assert not has_function_privilege(quien, f, 'execute'), quien || ' ' || f;
+    end loop;
+  end loop;
+  assert has_function_privilege('authenticated', 'app.fn_deshacer_suspendida_operada(uuid)', 'execute')
+     and not has_function_privilege('anon', 'app.fn_deshacer_suspendida_operada(uuid)', 'execute');
+end $$;
+
+-- ── 2. Al ingresar ───────────────────────────────────────────────────────────────────────────────
+do $$
+declare r jsonb; h text; v_nss text; e uuid; c uuid;
+begin
+  foreach h in array array['a', 'b'] loop
+    c := pg_temp.externa(h, case h when 'a' then 7 else 8 end, '79.35', 'Clavo de fémur derecho');
+    v_nss := '980146000' || case h when 'a' then 7 else 8 end;
+    perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
+    assert app.cirugias_ligables(v_nss, '1M1990OR') = '[]', 'en la cola no se liga, como antes';
+    update public.cirugias set estado = 'programada' where id = c;
+    perform app.fn_suspender(c, 'suspendida', 'falta_insumos');
+    r := app.cirugias_ligables(v_nss, '1M1990OR');
+    assert jsonb_array_length(r) = 1 and r #>> '{0,cirugia_id}' = c::text and r #>> '{0,para}' = 'operarse' and r #>> '{0,estado}' = 'suspendida'
+       and r #> '{0,programada}' = 'null' and r #>> '{0,suspendida,causa}' = 'Falta de insumos'
+       and r #>> '{0,suspendida,fecha}' = app.hoy_de_la_unidad(pg_temp.k('u' || h))::text, r::text;
+    -- La vecina no la ve.
+    perform pg_temp.soy(case h when 'a' then 'carla' else 'ana' end);
+    assert app.cirugias_ligables(v_nss, '1M1990OR') = '[]';
+    perform pg_temp.soy(case h when 'a' then 'ana' else 'carla' end);
+    e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Externa Ficticia', p_via_ingreso => 'consulta_externa',
+      p_nss => v_nss, p_agregado => '1M1990OR', p_diagnostico_cie10 => 'S72.0', p_diagnostico_texto => 'Fractura ficticia Garden IV', p_lado => 'derecho',
+      p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false, p_requiere_protocolo => true) ->> 'estancia_id')::uuid;
+    perform pg_temp.guardar('e-liga' || h, e);
+    perform pg_temp.guardar('c-liga' || h, c);
+    perform pg_temp.guardar('u-liga' || h, gen_random_uuid());
+    r := app.fn_ligar_cirugia(e, c, (r #>> '{0,version}')::integer);
+    assert not (r ->> 'repetido')::boolean and r ->> 'estado_paciente' <> 'programado' and r -> 'programada' = 'null', r::text;
+    assert pg_temp.como_esta('liga' || h) = 'suspendida|1|abierta' and pg_temp.en_suspendidas('liga' || h) and pg_temp.cirugias('liga' || h) = 1;
+    assert not app.cola_piso() @> jsonb_build_array(jsonb_build_object('estancia_id', e)), 'no sale también en Piso';
+    -- Programar por el paciente no crea otra, por ninguna vía.
+    assert pg_temp.falla(format('select app.exigir_sin_suspendida(e) from public.estancias e where id = %L', e)) ->> 'pista' = 'suspendida';
+    assert pg_temp.falla(format('select app.fn_mesa_completar_codigo(''estancia'', %L, ''79.35'', ''Clavo de fémur'')', e)) ->> 'pista' = 'suspendida',
+      pg_temp.falla(format('select app.fn_mesa_completar_codigo(''estancia'', %L, ''79.35'', ''Clavo de fémur'')', e))::text;
+    assert pg_temp.cirugias('liga' || h) = 1;
+    -- Se reprograma esa misma.
+    perform app.fn_programar_directo(e, gen_random_uuid());
+    assert pg_temp.falla(format('select app.fn_ms_programar(''estancia'', %L, %L, %L, ''matutino'', 1::smallint, false, 60, p_sin_protocolo => true, p_festivo_ok => true)',
+      e, pg_temp.t('propia-' || h), pg_temp.dia('u' || h))) ->> 'pista' = 'suspendida';
+    r := app.fn_ms_reprogramar(c, pg_temp.t('propia-' || h), pg_temp.dia('u' || h), 'matutino', 1::smallint, false, 60, p_sin_protocolo => true, p_festivo_ok => true);
+    assert pg_temp.como_esta('liga' || h) = 'programada|1|cerrada' and pg_temp.cirugias('liga' || h) = 1, r::text;
+    perform app.exigir_sin_suspendida(x) from public.estancias x where x.id = e;
+  end loop;
+end $$;
+-- Egresó con ella: ya no se ofrece.
+do $$
+declare e uuid; v_nss text;
+begin
+  perform pg_temp.suspendida('fuera', 'Clavo de fémur derecho');
+  e := pg_temp.t('e-fuera');
+  perform pg_temp.egresa(e, 'no_quiere');
+  select p.nss into v_nss from public.pacientes p join public.estancias x on x.paciente_id = p.id where x.id = e;
+  assert app.cirugias_ligables(v_nss, '1M1990OR') = '[]';
+end $$;
+
+-- ── 3. De qué lado es ────────────────────────────────────────────────────────────────────────────
+do $$
+declare x record; c public.cirugias; r text;
+begin
+  perform pg_temp.interna('lados');
+  update public.estancias set lado = 'izquierdo', diagnostico_cie10 = 'S72.0' where id = pg_temp.t('e-lados');
+  for x in select * from (values
+      (null::text, 'Clavo de fémur derecho', 'S72.1', 'derecho'), (null, 'Clavo de fémur izq.', 'S72.1', 'izquierdo'),
+      (null, 'Clavo de fémur', 'S72.1', null), ('derecho', 'Clavo de fémur', 'S72.1', 'derecho'),
+      ('derecho', 'Clavo de fémur izquierdo', 'S72.1', null),
+      (null, 'Clavo de fémur', 'S72.0', 'izquierdo'), (null, 'Clavo de fémur derecho', 'S72.0', null),
+      (null, 'Clavo bilateral', 'S72.1', 'bilateral'), (null, 'Apendicectomía', 'K35.8', 'no_aplica')) v (lado, texto, cie10, espera) loop
+    select * into c from public.cirugias limit 1;
+    c.lado := x.lado; c.procedimiento_planeado_texto := x.texto; c.diagnostico_cie10 := x.cie10; c.diagnostico_texto := 'Ficticia';
+    c.fue_la_planeada := null; c.estancia_id := pg_temp.t('e-lados'); c.servicio_id := pg_temp.k('sa');
+    r := app.lado_de_cirugia(c);
+    assert r is not distinct from x.espera, format('%s / %s / %s: %s', x.lado, x.texto, x.cie10, r);
+  end loop;
+end $$;
+
+-- ── 4, 6 y 11. Se cierra, se deshace; en los dos hospitales ──────────────────────────────────────
+do $$
+declare r jsonb; h text; antes jsonb; ahora jsonb; v_clave uuid; u uuid;
+begin
+  foreach h in array array['a', 'b'] loop
+    perform pg_temp.suspendida('op' || h, 'Clavo de fémur derecho', h);
+    perform pg_temp.hace('op' || h);
+    select to_jsonb(s) - '{resuelta_en,operada_en_id,version,actualizado_en}'::text[] into antes from public.cirugia_suspensiones s where s.cirugia_id = pg_temp.t('c-op' || h);
+    u := pg_temp.urgencia('op' || h, 'Enclavado femoral der.', h => h);
+    assert pg_temp.en_suspendidas('op' || h), 'mientras no se opere, sigue pendiente';
+    v_clave := gen_random_uuid();
+    r := pg_temp.cierra('op' || h, '{}', v_clave);
+    assert r #>> '{suspendida,cirugia_id}' = pg_temp.t('c-op' || h)::text and r #> '{suspendida,material}' = 'null'
+       and r #>> '{suspendida,fecha}' = (app.hoy_de_la_unidad(pg_temp.k('u' || h)) - 1)::text, r::text;
+    assert pg_temp.como_esta('op' || h) = 'cancelada|1|cerrada|operada' and not pg_temp.en_suspendidas('op' || h), pg_temp.como_esta('op' || h);
+    -- Motivo, fecha y quién, iguales; y sigue contando.
+    select to_jsonb(s) - '{resuelta_en,operada_en_id,version,actualizado_en}'::text[] into ahora from public.cirugia_suspensiones s where s.cirugia_id = pg_temp.t('c-op' || h);
+    assert ahora = antes, ahora::text;
+    -- El mismo envío repetido contesta lo mismo.
+    assert pg_temp.cierra('op' || h, '{}', v_clave) -> 'suspendida' = r -> 'suspendida';
+    assert app.cierre_de_cirugia(u) -> 'suspendida_operada' = r -> 'suspendida';
+    -- La vecina no la encuentra.
+    perform pg_temp.soy(case h when 'a' then 'carla' else 'ana' end);
+    assert pg_temp.no_la_ve(format('select app.fn_deshacer_suspendida_operada(%L)', u));
+    assert pg_temp.como_esta('op' || h) = 'cancelada|1|cerrada|operada';
+    perform pg_temp.soy(case h when 'a' then 'beto' else 'carla' end);
+    r := app.fn_deshacer_suspendida_operada(u);
+    assert r = jsonb_build_object('cirugia_id', pg_temp.t('c-op' || h), 'material', null, 'repetido', false), r::text;
+    assert pg_temp.como_esta('op' || h) = 'suspendida|1|abierta' and pg_temp.en_suspendidas('op' || h);
+    assert (select estado from public.cirugias where id = u) = 'realizada', 'la urgencia sigue cerrada';
+    assert app.fn_deshacer_suspendida_operada(u) = '{"cirugia_id": null, "material": null, "repetido": true}';
+    assert app.cierre_de_cirugia(u) -> 'suspendida_operada' = 'null';
+  end loop;
+end $$;
+
+-- ── 5. Cuándo no ─────────────────────────────────────────────────────────────────────────────────
+do $$
+declare x record; r jsonb; n text;
+begin
+  for x in select * from (values
+      ('otro código', 'Clavo de fémur derecho', '79.35', 'S72.0', 'Clavo de fémur derecho', '79.32', 'S72.0', '{}'::jsonb, false),
+      ('otro lado', 'Clavo de fémur derecho', '79.35', 'S72.0', 'Clavo de fémur izquierdo', '79.35', 'S72.0', '{}', false),
+      ('sin lado en la suspendida', 'Clavo de fémur', '79.35', 'S72.0', 'Clavo de fémur derecho', '79.35', 'S72.0', '{}', false),
+      ('sin lado en ninguna', 'Clavo de fémur', '79.35', 'S72.0', 'Clavo de fémur', '79.35', 'S72.0', '{}', false),
+      ('bilateral no es derecho', 'Clavo bilateral', '79.35', 'S72.0', 'Clavo de fémur derecho', '79.35', 'S72.0', '{}', false),
+      ('se hizo otra', 'Clavo de fémur derecho', '79.35', 'S72.0', 'Clavo de fémur derecho', '79.35', 'S72.0',
+        '{"fue_la_planeada": false, "procedimiento_cie9": "79.32", "procedimiento_texto": "Placa de radio derecho"}', false),
+      ('se hizo esa', 'Clavo de fémur derecho', '79.35', 'S72.0', 'Lavado del muslo', '86.22', 'S72.0',
+        '{"fue_la_planeada": false, "procedimiento_cie9": "79.35", "procedimiento_texto": "Clavo de fémur derecho"}', true),
+      ('no lleva lado', 'Quitar apéndice', '47.09', 'K35.8', 'Apendicectomía abierta', '47.09', 'K35.8', '{}', true),
+      ('no lleva lado y es otro diagnóstico', 'Quitar apéndice', '47.09', 'K35.8', 'Apendicectomía abierta', '47.09', 'K40.9', '{}', false)
+    ) v (caso, s_texto, s_cie9, s_cie10, u_texto, u_cie9, u_cie10, mas, cierra) loop
+    n := 'no-' || x.caso;
+    perform pg_temp.suspendida(n, x.s_texto, 'a', x.s_cie9, x.s_cie10);
+    perform pg_temp.hace(n);
+    perform pg_temp.urgencia(n, x.u_texto, x.u_cie9, x.u_cie10);
+    r := pg_temp.cierra(n, x.mas);
+    assert (r -> 'suspendida' <> 'null') = x.cierra, x.caso || r::text;
+    assert pg_temp.en_suspendidas(n) = not x.cierra, x.caso;
+  end loop;
+
+  -- La que se suspendió después de operarlo es otra.
+  perform pg_temp.suspendida('despues', 'Clavo de fémur derecho');
+  perform pg_temp.urgencia('despues', 'Clavo de fémur derecho');
+  r := pg_temp.cierra('despues');
+  assert r -> 'suspendida' = 'null' and pg_temp.en_suspendidas('despues');
+
+  -- Dos que coinciden: no se sabe cuál.
+  perform pg_temp.suspendida('dos', 'Clavo de fémur derecho');
+  perform pg_temp.hace('dos');
+  perform pg_temp.guardar('c-dos1', pg_temp.t('c-dos'));
+  delete from t where t.n = 'c-dos';
+  perform pg_temp.suspendida('dos', 'Clavo de fémur derecho', p_origen => 'externa');
+  perform pg_temp.hace('dos');
+  perform pg_temp.urgencia('dos', 'Clavo de fémur derecho');
+  r := pg_temp.cierra('dos');
+  assert r -> 'suspendida' = 'null' and pg_temp.en_suspendidas('dos') and pg_temp.en_suspendidas('dos1');
+
+  -- La de consulta externa que nadie ligó, sí; y la que se reprogramó, no.
+  perform pg_temp.suspendida('ext', 'Clavo de fémur', p_origen => 'externa', p_lado => 'derecho');
+  perform pg_temp.hace('ext');
+  perform pg_temp.urgencia('ext', 'Clavo de fémur derecho');
+  r := pg_temp.cierra('ext');
+  assert r #>> '{suspendida,cirugia_id}' = pg_temp.t('c-ext')::text and not pg_temp.en_suspendidas('ext'), r::text;
+end $$;
+
+-- ── 7. Material ──────────────────────────────────────────────────────────────────────────────────
+do $$
+declare r jsonb;
+begin
+  -- Solo el suyo: el de la urgencia no se toca.
+  perform pg_temp.suspendida('mat', 'Clavo de fémur derecho');
+  perform pg_temp.hace('mat');
+  perform pg_temp.pide('mat', 'Clavo ficticio');
+  perform pg_temp.urgencia('mat', 'Clavo de fémur derecho');
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, solicitada_por)
+    values (pg_temp.k('ua'), pg_temp.k('sa'), 'urgencia', pg_temp.t('u-mat'), pg_temp.t('e-mat'), 'El de la urgencia', 'solicitado', pg_temp.k('p-ana'));
+  r := pg_temp.cierra('mat');
+  assert r #>> '{suspendida,material}' = 'Clavo ficticio', r::text;
+  assert pg_temp.pedidos('mat') = 'Clavo ficticio|solicitado|cancelado', pg_temp.pedidos('mat');
+  assert (select anulada_en is null from public.solicitudes_material where cirugia_id = pg_temp.t('u-mat'));
+  r := app.fn_deshacer_suspendida_operada(pg_temp.t('u-mat'));
+  assert r ->> 'material' = 'igual' and pg_temp.pedidos('mat') = 'Clavo ficticio|solicitado|vivo', r::text || pg_temp.pedidos('mat');
+  assert (select anulada_en is null from public.solicitudes_material where cirugia_id = pg_temp.t('u-mat'));
+
+  -- El que se pidió en Piso y la esperaba, también es suyo.
+  perform pg_temp.suspendida('esp', 'Clavo de fémur derecho');
+  perform pg_temp.hace('esp');
+  perform pg_temp.pide('esp', 'Placa que espera', true);
+  perform pg_temp.urgencia('esp', 'Clavo de fémur derecho');
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, solicitada_por)
+    values (pg_temp.k('ua'), pg_temp.k('sa'), 'urgencia', pg_temp.t('u-esp'), pg_temp.t('e-esp'), 'El de la urgencia', 'solicitado', pg_temp.k('p-ana'));
+  r := pg_temp.cierra('esp');
+  assert r #>> '{suspendida,material}' = 'Placa que espera' and pg_temp.pedidos('esp') = 'Placa que espera|solicitado|cancelado', r::text || pg_temp.pedidos('esp');
+
+  -- Otra persona pidió otro mientras tanto: ese vale y el de antes no regresa.
+  perform pg_temp.pide('esp', 'Otro de otra persona');
+  perform pg_temp.soy('beto');
+  r := app.fn_deshacer_suspendida_operada(pg_temp.t('u-esp'));
+  assert r ->> 'material' = 'otro' and pg_temp.pedidos('esp') = 'Otro de otra persona|solicitado|vivo # Placa que espera|solicitado|cancelado', r::text || pg_temp.pedidos('esp');
+  assert pg_temp.como_esta('esp') = 'suspendida|1|abierta';
+
+  -- El pendiente de elegirlo deja de pedirse, y regresa.
+  perform pg_temp.suspendida('pen', 'Clavo de fémur derecho');
+  perform pg_temp.hace('pen');
+  insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, creado_en)
+    values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.t('e-pen'), 'material_osteosintesis', 'manual', now() - interval '1 day');
+  perform pg_temp.urgencia('pen', 'Clavo de fémur derecho');
+  r := pg_temp.cierra('pen');
+  assert r -> 'suspendida' <> 'null' and pg_temp.pendientes('pen', 'material_osteosintesis') = 0;
+  perform app.fn_deshacer_suspendida_operada(pg_temp.t('u-pen'));
+  assert pg_temp.pendientes('pen', 'material_osteosintesis') = 1;
+end $$;
+
+-- ── 8. «Anular cierre» ───────────────────────────────────────────────────────────────────────────
+do $$
+declare r jsonb; v_antes text;
+begin
+  perform pg_temp.suspendida('anu', 'Clavo de fémur derecho');
+  perform pg_temp.hace('anu');
+  perform pg_temp.pide('anu', 'Clavo ficticio');
+  -- Con «Programar sin protocolo»: termina con ella y regresa con ella.
+  perform app.fn_programar_directo(pg_temp.t('e-anu'), gen_random_uuid());
+  perform pg_temp.urgencia('anu', 'Clavo de fémur derecho');
+  perform pg_temp.cierra('anu');
+  assert not exists (select from public.programaciones_directas where estancia_id = pg_temp.t('e-anu') and terminada_en is null);
+  r := app.fn_anular_cierre(pg_temp.t('u-anu'), 'Se cerró la de otro paciente');
+  assert r ->> 'estado' = 'programada' and pg_temp.como_esta('anu') = 'suspendida|1|abierta' and pg_temp.pedidos('anu') = 'Clavo ficticio|solicitado|vivo',
+    pg_temp.como_esta('anu') || pg_temp.pedidos('anu');
+  assert exists (select from public.programaciones_directas where estancia_id = pg_temp.t('e-anu') and terminada_en is null and deshecha_en is null);
+  assert pg_temp.falla(format('update public.programaciones_directas set puesta_en = now() - interval ''1 hour'' where estancia_id = %L', pg_temp.t('e-anu'))) is not null;
+  -- Se cierra bien: se vuelve a cerrar.
+  r := pg_temp.cierra('anu');
+  assert r #>> '{suspendida,cirugia_id}' = pg_temp.t('c-anu')::text and pg_temp.como_esta('anu') = 'cancelada|1|cerrada|operada', r::text;
+  -- Deshecho a mano y luego anulado: nada se repite.
+  perform app.fn_deshacer_suspendida_operada(pg_temp.t('u-anu'));
+  perform app.fn_anular_cierre(pg_temp.t('u-anu'), 'Otra vez');
+  assert pg_temp.como_esta('anu') = 'suspendida|1|abierta' and pg_temp.pedidos('anu') = 'Clavo ficticio|solicitado|vivo';
+end $$;
+
+-- ── 9. Ya no se deshace ──────────────────────────────────────────────────────────────────────────
+do $$
+declare q text;
+begin
+  perform pg_temp.suspendida('egr', 'Clavo de fémur derecho');
+  perform pg_temp.hace('egr');
+  perform pg_temp.urgencia('egr', 'Clavo de fémur derecho');
+  perform pg_temp.cierra('egr');
+  perform pg_temp.egresa(pg_temp.t('e-egr'), null);
+  q := format('select app.fn_deshacer_suspendida_operada(%L)', pg_temp.t('u-egr'));
+  assert pg_temp.falla(q) ->> 'pista' = 'paciente_egresado', pg_temp.falla(q)::text;
+  assert pg_temp.como_esta('egr') = 'cancelada|1|cerrada|operada';
+  perform pg_temp.deshace(pg_temp.t('e-egr'));
+  assert pg_temp.como_esta('egr') = 'cancelada|1|cerrada|operada', 'deshacer el egreso no la abre';
+  perform app.fn_deshacer_suspendida_operada(pg_temp.t('u-egr'));
+  assert pg_temp.como_esta('egr') = 'suspendida|1|abierta';
+end $$;
+
+-- ── 10. Donde se lee ─────────────────────────────────────────────────────────────────────────────
+do $$
+declare r jsonb; c uuid; s record; v_hoy date := app.hoy_de_la_unidad(pg_temp.k('ua'));
+begin
+  perform pg_temp.soy('ana');
+  c := pg_temp.t('c-ext');
+  r := app.cierre_de_cirugia(c) -> 'suspension';
+  assert not (r ->> 'resuelta')::boolean and r ->> 'operada_el' is not null and r ->> 'causa' = 'falta_insumos', r::text;
+  assert pg_temp.falla(format('select app.cirugia_de_qr(%L)', (select codigo_qr from public.cirugias where id = c))) ->> 'pista' = 'cancelada';
+  insert into public.solicitudes_externa (unidad_id, servicio_id, cirugia_id, edad, labs_fecha, vpo_fecha, vpa_fecha, declarado_por, declarado_en, enviada_el, clave_idempotencia)
+    values (pg_temp.k('ua'), pg_temp.k('sa'), c, 40, current_date - 3, current_date - 3, current_date - 3, pg_temp.k('p-ana'), now(), current_date - 2, gen_random_uuid());
+  select to_jsonb(x) as j into s from app.solicitudes_servicio_detalle(null, null, null) x where x.cirugia_id = c;
+  assert s.j ->> 'estado' = 'cancelada' and s.j::text like '%"Se operó de urgencia"%' and s.j::text like '%Después se operó de urgencia%'
+     and s.j ->> 'cerrada_el' = (r ->> 'operada_el') and (s.j ->> 'veces_suspendida')::integer = 1, s.j::text;
+  assert exists (select from app.solicitudes_servicio_cierres() x where to_jsonb(x)::text like '%' || (r ->> 'operada_el') || '%');
+end $$;
+rollback;
