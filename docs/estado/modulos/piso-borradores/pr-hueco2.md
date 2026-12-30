@@ -1,6 +1,6 @@
 # «Completar protocolo»: la base tampoco guarda encima de lo que no se vio
 
-Va encima del #388, ya unido con `develop` 02cc4952b (con el #401). Entra después del #388.
+Va encima de `develop` 422cbf860, que ya trae el #388, el #401, el #385 y el #389.
 
 ## Qué cambia
 
@@ -18,7 +18,7 @@ Entre la lectura previa y el guardado quedaba un momento en que otra persona pod
 - **Laboratorios y otros pendientes fuera de «Completar protocolo» siguen igual:** solo se compara si la pantalla manda lo que vio.
 - **Repetir** con la misma clave contesta lo que ya quedó. «Se tomaron» repetido ya no cierra lo que ese mismo toque dejó pedido.
 
-Migración `1463_piso_protocolo_lo_visto.sql`: `p_visto` opcional en `fn_capturar_valoracion`, `fn_capturar_bateria` y `fn_decidir_pendiente` (se quita la firma anterior, mismos permisos), y `app.revisar_lo_visto` compara también VPO, VPA, laboratorios y estudios. No toca `fn_egresar_censo`.
+Migración `1591_piso_protocolo_lo_visto.sql`: `p_visto` opcional en `fn_capturar_valoracion`, `fn_capturar_bateria` y `fn_decidir_pendiente` (se quita la firma anterior, mismos permisos), y `app.revisar_lo_visto` compara también VPO, VPA, laboratorios y estudios. No toca `fn_egresar_censo`.
 
 **Orden de publicación:** la migración antes que la app. Una app vieja con la base nueva guarda como antes; la app nueva con la base vieja no guarda «Completar protocolo» y lo dice.
 
@@ -48,9 +48,11 @@ Conserva lo del #388: se relee en el servidor antes de escribir, el siguiente to
 
 ## Cómo se probó
 
-- `1463_protocolo_lo_visto.sql`: dos hospitales y otro servicio; cinco guardados contra seis cambios ajenos, lo propio, lo anulado, dos tomas del mismo día, claves repetidas, sin lo visto, permisos y firmas únicas.
-- `1463_protocolo_lo_visto.sh`: dos conexiones de verdad, una prueba por función, más el «Apto» desde el pendiente y el ingreso que se reintenta. Con la comparación anulada a propósito, las dos fallan.
-- Sobre el #388 unido con `develop` 02cc4952b: unitarias 5234 de 5234, tipos, formato, lint sin errores (2 avisos), `verificar`, `build` y, en la base, 143, 145, 591, 593, 999, 1459, 1463, 1486, 1487 y 1488. En la 1487 no cambió ningún número. `npm run bd:todo` completo, 396 de 396, es de antes de unir el #388 y las migraciones 1455 a 1458; falta repetirlo.
+- `1591_protocolo_lo_visto.sql`: dos hospitales y otro servicio; cinco guardados contra seis cambios ajenos, lo propio, lo anulado, dos tomas del mismo día, claves repetidas, sin lo visto, permisos y firmas únicas.
+- `1591_protocolo_lo_visto.sh`: dos conexiones de verdad, una prueba por función, más el «Apto» desde el pendiente y el ingreso que se reintenta. Con la comparación anulada a propósito, las dos fallan.
+- Con `develop` 422cbf860: `npm run bd:todo` completo, 402 de 402 (en la 1487 no cambió ningún número); unitarias 5234 de 5234, tipos, formato, lint sin errores (2 avisos), `verificar` y `build`.
+- Ensayada junto con «egresar con cirugía», aplicada antes: 18 de 18 pruebas de base de las dos.
+- La prueba de la base entra con la computadora del piso del #385 (`lib/computadora_del_piso.sql`).
 - Firmas al día en 143, 145, 591, 593 y 999: solo se agregó `jsonb` al final.
 - Falta el navegador: `e2e/protocolo-sin-pisar.spec.ts` trae siete pruebas nuevas (cinco con el cambio entre la lectura y el guardado, dos desde el pendiente), aún sin correr.
 
