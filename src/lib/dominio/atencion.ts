@@ -59,11 +59,23 @@ export const FALTAS = {
   lab: "Estudios de laboratorio",
   rx: "Radiografías",
   val: "Valoración antes de la cirugía",
+  /** Una interconsulta abierta (1508). */
+  int: "Valoración por otro servicio",
   mat: "Material para la cirugía",
 } as const;
 export type Falta = keyof typeof FALTAS;
 export const leerFaltas = (x: unknown): Falta[] =>
   (Object.keys(FALTAS) as Falta[]).filter((f) => Array.isArray(x) && x.includes(f));
+/** Lo que falta, renglón por renglón: «Valoración por Cardiología», una por servicio. Nulo: no está en el catálogo. */
+export const renglonesDeFaltas = (
+  cuales: readonly Falta[],
+  valoraciones: readonly (string | null)[] = [],
+): string[] =>
+  cuales.flatMap((f) =>
+    f === "int" && valoraciones.length
+      ? valoraciones.map((v) => (v ? `Valoración por ${v}` : FALTAS.int))
+      : FALTAS[f],
+  );
 /** `pasada`: su día ya pasó y Quirófano todavía no la cierra ni la mueve. */
 export type EstadoDeCirugia = "con_fecha" | "pasada" | "suspendida" | "espera";
 
