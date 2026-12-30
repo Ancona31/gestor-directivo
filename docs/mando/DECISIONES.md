@@ -4,6 +4,9 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 30-dic-2026 | Entrevista. «Quedan así»: los textos y pantallas de «No se imprimió» (97), «Por petición del médico de base» (149), «Marcar grave» (https://claude.ai/artifact/6YuRxfd3iJRnztSVczdCW4) y cirugías suspendidas (154, https://claude.ai/artifact/W3Ri253KHmqYkGPxt9ypFx) | Piso y Quirófano |
+| 30-dic-2026 | Entrevista. Imprimir desde «Formatos»: «No, que solo imprima». El pendiente sigue en «Falta pedir» hasta marcarlo a mano (cierra lo que el PM había supuesto el 26-dic) | Piso |
+| 30-dic-2026 | Entrevista. «Sí, por cualquiera»: la cirugía suspendida aparece al internar al paciente por cualquier camino, no solo de consulta externa (154) | Quirófano y Piso |
 | 30-dic-2026 | «autorizada la maqueta»: el botón de apagado de la página de pacientes (153), https://claude.ai/artifact/YZAJJ45B1c8TLoYYPtdsR5. Lo usan solo el jefe y su suplente; el jefe sigue bajando quejas; el comprobante impreso mientras está apagada sale sin dirección | Administrativo; revisa Acceso |
 | 30-dic-2026 | «concentremonos en terminar 2»: lo que está en curso (448, 446, 445, 449, 442, 97, 149, «Marcar grave», 154 y 153). Nada nuevo hasta entregarlo | Todas las sesiones |
 | 30-dic-2026 | Entrevista, cirugías suspendidas que se quedan abiertas (154). «Sí, usar la misma»: la externa suspendida aparece al ingresar al paciente y se reprograma esa. «Sí, sola y con aviso»: si lo operan de urgencia de la misma operación y lado, la suspendida se cierra sola, con «Deshacer». «Sí, cancelarlo solo»: el material pedido para ella. La suspensión sigue contando en la estadística | Quirófano, Piso y Material |
