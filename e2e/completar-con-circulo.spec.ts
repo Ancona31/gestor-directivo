@@ -619,7 +619,7 @@ test("desde la tarjeta abierta: un segundo toque en «Completar» tampoco comple
   await abrir(renglon(page, "Avisar al familiar").first());
   const boton = page.locator('[data-panel-pendiente] [data-paso="completar"]');
   await expect(boton).toBeVisible();
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(500);
   const c = (await boton.boundingBox())!;
   for (const ms of [0, 150, 250, 300, 300]) {
     await page.waitForTimeout(ms);
