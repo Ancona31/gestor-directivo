@@ -27,11 +27,11 @@ import { PUNTOS_PROTOCOLO, type PuntoProtocolo } from "@/lib/dominio/quirofano/v
  * llaman a la base y traducen su error. No conocen Next: las acciones de
  * `src/lib/servidor/quirofano/cierre.ts` solo les pasan el cliente de la sesión.
  *
- * Qué cubren: cerrar, registrar como suspendida o cancelada y
- * reprogramar una suspendida. Cierran y registran el jefe, su suplente, los médicos de base y los
- * residentes del servicio (queda a nombre de quien lo llenó); reprogramar, solo el jefe y su
- * suplente. Lo comprueba la base, que toma el servicio y la unidad de la sesión; los ids que llegan
- * se buscan dentro de ellos. Devuelven `{ ok: true, … }` o `{ ok: false, mensaje }`.
+ * Qué cubren: cerrar y registrar como suspendida o cancelada. Cierran y registran el jefe, su
+ * suplente, los médicos de base y los residentes del servicio (queda a nombre de quien lo llenó).
+ * Lo comprueba la base, que toma el servicio y la unidad de la sesión; los ids que llegan se buscan
+ * dentro de ellos. Reprogramar una suspendida va por turno, en `mi-servicio/operaciones.ts`.
+ * Devuelven `{ ok: true, … }` o `{ ok: false, mensaje }`.
  */
 
 export type ResultadoCierre<T = object> =
@@ -297,58 +297,6 @@ export async function noRealizada(
     });
     if (error) return fallo(error);
     return { ok: true, causaTexto: (data as { causa_texto?: string } | null)?.causa_texto ?? "" };
-  } catch {
-    return fallo(null);
-  }
-}
-
-export interface DatosReprogramar {
-  salaId: string;
-  /** Día quirúrgico «AAAA-MM-DD» y minuto dentro de él (como el tablero). */
-  fecha: string;
-  inicioMin: number;
-  duracionMin: number;
-  sinProtocolo?: boolean;
-  clave: string;
-}
-
-/** Reprograma una suspendida sin recapturar (`app.fn_reprogramar`): solo jefe y suplente. */
-export async function reprogramar(
-  cliente: ClienteSupabase,
-  cirugiaId: string,
-  d: DatosReprogramar,
-): Promise<
-  ResultadoCierre<{ programacionId: string; avisos: { clave: string; texto: string }[] }>
-> {
-  if (!esId(cirugiaId) || !d || !esId(d.salaId) || !esId(d.clave)) return DATOS;
-  if (typeof d.fecha !== "string" || !FECHA.test(d.fecha)) return DATOS;
-  if (!Number.isInteger(d.inicioMin) || d.inicioMin < 0 || d.inicioMin >= 2880) return DATOS;
-  if (!Number.isInteger(d.duracionMin) || d.duracionMin < 10 || d.duracionMin > 960)
-    return { ok: false, mensaje: "Pon la duración de la cirugía.", campo: "duracion" };
-  const sinPermiso = "Solo el jefe del servicio y su suplente programan.";
-  try {
-    const t = await cliente
-      .schema("app")
-      .rpc("instante_quirofano", { p_fecha: d.fecha, p_minuto: d.inicioMin });
-    if (t.error || typeof t.data !== "string") return fallo(t.error, sinPermiso);
-    const { data, error } = await cliente.schema("app").rpc("fn_reprogramar", {
-      p_cirugia: cirugiaId,
-      p_sala: d.salaId,
-      p_inicio: t.data,
-      p_duracion_min: d.duracionMin,
-      p_sin_protocolo: !!d.sinProtocolo,
-      p_clave: d.clave,
-    });
-    if (error) return fallo(error, sinPermiso);
-    const r = data as { programacion_id?: string; avisos?: unknown } | null;
-    if (!r?.programacion_id) return fallo(null);
-    const avisos = Array.isArray(r.avisos)
-      ? r.avisos.filter(
-          (x): x is { clave: string; texto: string } =>
-            !!x && typeof x.clave === "string" && typeof x.texto === "string",
-        )
-      : [];
-    return { ok: true, programacionId: r.programacion_id, avisos };
   } catch {
     return fallo(null);
   }

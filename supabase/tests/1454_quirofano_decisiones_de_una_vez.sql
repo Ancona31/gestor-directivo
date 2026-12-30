@@ -5,6 +5,7 @@
 -- General, y Fer, de Urología. La vecina, Carla.
 begin;
 \ir lib/quirofano_dos_personas.sql
+\ir lib/programar_por_hora.sql
 \ir lib/quirofano_mover.sql
 \ir lib/quirofano_dora.sql
 insert into auth.users (id, is_anonymous) values (pg_temp.k('edu'), false);
@@ -71,40 +72,41 @@ create function pg_temp.huella(u text) returns text language sql security define
 grant execute on all functions in schema pg_temp to public;
 insert into t values ('v-huella', md5(pg_temp.huella('ub'))::uuid);
 
--- ───────────── Las 20 sin pantalla: la app no las llama ─────────────
+-- ───────────── Las 18 sin pantalla: la app no las llama ─────────────
 do $$
 declare n integer; v text;
 begin
   select count(*), string_agg(p.proname, ', ') filter (where has_function_privilege('authenticated', p.oid, 'execute')
                                                          or has_function_privilege('anon', p.oid, 'execute')) into n, v
     from pg_proc p where p.pronamespace = 'app'::regnamespace
-     and p.proname = any (array['fn_programar', 'fn_mover_programacion', 'fn_recorrer', 'fn_intercambiar', 'fn_desprogramar',
+     and p.proname = any (array['fn_recorrer', 'fn_intercambiar', 'fn_desprogramar',
            'fn_deshacer_cambio', 'fn_guardar_excepcion', 'fn_anular_excepcion', 'fn_guardar_semana_tipo', 'fn_guardar_turnos',
            'fn_marcar_asistencia', 'fn_anotar_suspendida', 'fn_anular_suspendida', 'fn_cancelar_colegiada', 'fn_cargar_colegiada',
            'fn_mover_colegiada', 'fn_recorrer_colegiada', 'fn_intercambiar_colegiada', 'fn_solicitar_cambio', 'fn_resolver_cambio']);
-  assert n = 20 and v is null, format('%s: %s', n, v);
+  assert n = 18 and v is null, format('%s: %s', n, v);
 end $$;
 
 -- ───────────── Suspender, dar otra fecha y cerrar ─────────────
 do $$
 begin
-  perform pg_temp.soy('ana');  -- fn_programar ya no la llama la app: aquí solo prepara
-  perform app.fn_programar(pg_temp.t('o3'), null, pg_temp.t('propia-a'), (pg_temp.dia('ua') + time '08:00') at time zone app.zona_horaria_unidad(pg_temp.k('ua')), 60);
+  perform pg_temp.soy('ana');  -- solo prepara
+  perform pg_temp.programar_por_hora(pg_temp.t('o3'), null, pg_temp.t('propia-a'), (pg_temp.dia('ua') + time '08:00') at time zone app.zona_horaria_unidad(pg_temp.k('ua')), 60);
 end $$;
 set local role authenticated;
 do $$
-declare otra timestamptz;
+declare otra date;
 begin
-  otra := (select inicio + interval '2 hours' from public.programaciones_quirofano where cirugia_id = pg_temp.t('o3') and liberada_en is null);
+  otra := (select fecha from public.programaciones_quirofano where cirugia_id = pg_temp.t('o3') and liberada_en is null);
   perform pg_temp.soy('ana');
   perform app.fn_suspender(pg_temp.t('o3'), 'suspendida', 'falta_insumos');
   assert pg_temp.dice(format('select app.fn_suspender(%L, ''suspendida'', ''falta_insumos'')', pg_temp.t('o3'))) = 'P0001|Esta cirugía ya se registró como suspendida|estado';
   perform pg_temp.soy('beto');
   assert pg_temp.dice(format('select app.fn_suspender(%L, ''suspendida'', ''falta_insumos'')', pg_temp.t('o3'))) = 'P0001|Ana ya la registró como suspendida (hoy, HH:MM)|estado';
-  perform app.fn_reprogramar(pg_temp.t('o3'), pg_temp.t('propia-a'), otra, 60);
+  -- Quién le dio otra fecha primero, y dónde quedó: 1452.
+  perform app.fn_ms_reprogramar(pg_temp.t('o3'), pg_temp.t('propia-a'), otra, 'matutino', 1::smallint, p_festivo_ok => true);
   perform pg_temp.soy('ana');
-  assert pg_temp.dice(format('select app.fn_reprogramar(%L, %L, %L, 60)', pg_temp.t('o3'), pg_temp.t('propia-a'), otra + interval '2 hours'))
-    like 'P0001|Beto ya le dio fecha (hoy, HH:MM)%', 'reprogramar';
+  assert pg_temp.dice(format('select app.fn_ms_reprogramar(%L, %L, %L, ''matutino'', 2::smallint, p_festivo_ok => true)', pg_temp.t('o3'), pg_temp.t('propia-a'), otra))
+    like 'P0001|Esa cirugía no está suspendida|estado%', 'reprogramar';
 end $$;
 
 -- ───────────── La mesa y la colegiada ─────────────

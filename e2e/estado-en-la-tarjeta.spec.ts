@@ -71,7 +71,7 @@ async function rpc(fn: string, args: Record<string, unknown>) {
   if (error) throw new Error(`${fn}: ${error.message}`);
 }
 
-/** La deja programada, como app.fn_programar (igual que en quirofano-etapa3). */
+/** La deja programada, como la base al programarla (igual que en quirofano-etapa3). */
 function programar(estancia: string) {
   const [u, v] = [uuid(s.unidadId), uuid(s.servicioId)];
   psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values ('${u}', '${v}');

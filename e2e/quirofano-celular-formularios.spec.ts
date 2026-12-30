@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { devices, expect, test, type Browser, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { camposTapados, toquesChicos } from "./apoyo/telefono";
+import { APOYO_POR_HORA } from "./apoyo/por-dentro";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -132,10 +133,11 @@ async function sembrar(): Promise<Escenario> {
   const inicio =
     psql(`select ((app.hoy_de_la_unidad('${unidadId}') + 21)::timestamp + interval '8 hours')
                          at time zone app.zona_horaria_unidad('${unidadId}')`);
-  psql(`begin;
+  psql(`${APOYO_POR_HORA}
+        begin;
         select set_config('request.jwt.claim.sub', '${jefeAuth}', true),
                set_config('request.jwt.claims', '{"sub": "${jefeAuth}"}', true);
-        select app.fn_programar('${cirugias.get(programada)}', null, '${sala}', '${inicio}'::timestamptz, 120);
+        select pg_temp.programar_por_hora('${cirugias.get(programada)}', null, '${sala}', '${inicio}'::timestamptz, 120);
         commit;`);
   const { data, error } = await cliente.schema("app").rpc("fn_ingresar_paciente", {
     p_clave_idempotencia: randomUUID(),
