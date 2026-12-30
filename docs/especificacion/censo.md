@@ -203,7 +203,7 @@ Alergias, crónicas y anticoagulante se contestan en su renglón (§1).
 - **En Completados el nombre lleva la cuenta** («Donadores · 1 de 2») y debajo sus comentarios. Es la cuenta del paciente al completarlo y no cambia con lo que llegue después. Los que se completaron antes de esta regla dicen «confirmados, sin número».
 - **Al egresar no se pregunta, a propósito:** «Ya se resolvieron» cierra también los donadores, para no pedir más toques. Sin cuenta quedan «confirmados, sin número»; si se había anotado 0, siguen «0 de 2» en naranja, nunca completos.
 - **Dos personas a la vez:** cada quien guarda diciendo qué veía. Si otra persona contestó antes, no se pisa: se le dice quién, cuántos y cuándo.
-- **La hoja enseña siempre lo vigente:** si otra persona contesta con la hoja abierta, aparece ahí sin tocar lo ya elegido ni lo escrito; lo que se compara al guardar es lo que se veía al elegir el número. Lo que uno mismo deshace deja de verse desde el toque.
+- **Al abrir la hoja se ve lo vigente, y se actualiza sola mientras haya avisos en vivo:** si otra persona contesta con la hoja abierta, aparece ahí sin tocar lo ya elegido ni lo escrito. Sin avisos en vivo, la hoja ya abierta no se entera, pero al guardar la base avisa y no se pisa nada. Lo que se compara al guardar es lo que se veía al elegir el número. Lo que uno mismo deshace deja de verse desde el toque.
 - La cuenta vive en `public.pendiente_donadores` y se lee con `leerDonadores` (`src/lib/datos/censo/donadores.ts`), por paciente; Quirófano usa la misma con sus pacientes.
 - **Los demás se completan de un toque** y su aviso ofrece «Agregar comentario»: se abre vacío, guarda con quién y cuándo, y deja agregar una foto. El cierre no se reescribe.
 
