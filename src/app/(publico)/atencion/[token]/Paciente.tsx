@@ -21,6 +21,7 @@ import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
 import { Piso } from "./Piso";
 import { Cambio, Queja, Registrada, Solicitud, Venga } from "./Queja";
 import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
+import { Revisar } from "./Revisar";
 import { usePaciente, type Pedir } from "./usePaciente";
 
 const PREGUNTAR_MS = 10_000;
@@ -46,7 +47,7 @@ type Sigue = "escribe" | "queja" | "sacar" | "fecha" | "piso";
 
 /** Lo del paciente: una cosa por pantalla, con letra grande. El orden y los textos son los de la maqueta aprobada. */
 export function Paciente({ token }: { token: string }) {
-  const { lo, sinRed, pedir, abrir } = usePaciente(token);
+  const { lo, sinRed, pedir, abrir, curp, corregir } = usePaciente(token);
   const [paso, setPaso] = useState<Paso>("inicio");
   const [sigue, setSigue] = useState<Sigue | null>(null);
   const [opcion, setOpcion] = useState<OpcionDeIncapacidad>("pago");
@@ -101,6 +102,18 @@ export function Paciente({ token }: { token: string }) {
     : inicio.conQr
       ? conTelefono("queja")
       : undefined;
+  const revisar = (a: "fecha" | "piso", de: string) => (
+    <Revisar
+      de={de}
+      inicio={inicio}
+      curp={curp}
+      corregir={corregir}
+      alPedirTelefono={() => {
+        setSigue(a);
+        setPaso("contacto");
+      }}
+    />
+  );
   switch (paso) {
     case "contacto":
       return (
@@ -216,6 +229,7 @@ export function Paciente({ token }: { token: string }) {
       return (
         <Fecha
           cirugia={inicio.cirugia}
+          revisar={revisar("fecha", "Mi fecha de cirugía")}
           enPiso={!!inicio.piso}
           pedir={pedir}
           alVolver={ir("inicio")}
@@ -225,6 +239,7 @@ export function Paciente({ token }: { token: string }) {
       return (
         <Piso
           inicio={inicio}
+          revisar={revisar("piso", "Su paciente en piso")}
           pedir={pedir}
           alVolver={ir("inicio")}
           alVerTurno={ir("turno")}
