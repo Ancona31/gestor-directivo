@@ -513,6 +513,9 @@ begin
     ('app.atencion_turno_incapacidad(bytea, uuid, text)', '{service_role}'),
     ('app.atencion_identidad(uuid)', '{}'),
     ('app.atencion_documento(bytea, text)', '{service_role}'),
+    ('app.atencion_apagada(uuid)', '{}'), ('app.atencion_hoja(uuid, bytea)', '{}'),  -- 1526
+    ('app.fn_hoja_del_paciente(bytea)', '{authenticated}'),
+    ('app.fn_pagina_de_pacientes(boolean, integer, uuid)', '{authenticated}'),
     ('app.fn_textos_de_incapacidad(jsonb, jsonb, uuid)', '{authenticated}'),
     -- 1447: los anuncios de la tele.
     ('app.ruta_de_anuncio(uuid, uuid)', '{}'),

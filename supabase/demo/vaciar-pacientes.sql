@@ -226,6 +226,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.suplencias_jefatura', 'conservar', 'suplencias del jefe'),
   ('public.atencion_anuncios', 'conservar', 'anuncios de la tele de turnos: nunca llevan pacientes (1447)'),
   ('privado.atencion_enlaces', 'conservar', 'la dirección fija del paciente: solo su huella (1439)'),
+  ('privado.atencion_pagina', 'conservar', 'si la página de los pacientes está encendida, y quién la apagó (1526)'),
   ('privado.tele_enlaces', 'conservar', 'la dirección fija de la tele de turnos: solo su huella (1432)'),
   ('public.ausentismos', 'conservar', 'ausencias'),
   ('public.suplencias_guardia', 'conservar', 'suplentes de guardia'),

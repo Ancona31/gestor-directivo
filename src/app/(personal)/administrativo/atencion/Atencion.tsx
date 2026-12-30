@@ -49,6 +49,7 @@ import { Contestar } from "./Contestar";
 import type { AnuncioAbierto } from "./EditarAnuncio";
 import { ElDia, ListosSinFecha, YaPasaron } from "./ElDia";
 import { HorarioDeTurnos } from "./HorarioDeTurnos";
+import { PaginaDePacientes } from "./PaginaDePacientes";
 import { ParteQuejas, VerSolicitud } from "./ParteQuejas";
 import { ParteTele } from "./ParteTele";
 import { ParteTextos } from "./ParteTextos";
@@ -146,6 +147,7 @@ export function Atencion({
   return (
     <Pantalla titulo="Atención a pacientes" ancho="amplio" compactoEscritorio>
       <div className="flex flex-col gap-4 pb-8">
+        <PaginaDePacientes pagina={atencion.pagina} hoy={hoy} cambios={cambios} />
         <div className="flex flex-wrap items-center gap-2">
           {parte === "tele" ? (
             <Boton

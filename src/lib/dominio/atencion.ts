@@ -212,7 +212,30 @@ export interface Entrada {
   caso: Caso;
 }
 
+/** La página de los pacientes (1526): todo lo que abren sin cuenta, menos la tele. */
+export interface PaginaDePacientes {
+  encendida: boolean;
+  /** El último cambio; 0, nunca se ha movido. */
+  cambio: number;
+  /** Quién la dejó así, y cuándo. */
+  por: string;
+  en: string;
+}
+export interface CambioDePagina {
+  encendida: boolean;
+  /** El `cambio` que se veía. */
+  visto: number;
+  clave: string;
+}
+const leerPagina = (o: Objeto): PaginaDePacientes => ({
+  encendida: o.encendida !== false,
+  cambio: Number(o.cambio) || 0,
+  por: String(o.por ?? ""),
+  en: String(o.en ?? ""),
+});
+
 export interface Atencion extends TurnosDeHoy {
+  pagina: PaginaDePacientes;
   /** El límite de un solo día, de hoy en adelante. */
   dias: Record<string, number>;
   /** Minutos con el mismo paciente para preguntar «¿Sigues aquí?». */
@@ -519,6 +542,7 @@ export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => 
   });
   return {
     ...leerTurnosDeHoy(o),
+    pagina: leerPagina(objeto(o.pagina)),
     dias: objeto(o.dias) as Record<string, number>,
     avisoMin: Number(o.aviso_min) || 20,
     turnos: lista(o.turnos).map((t) => turno(t, false)),
