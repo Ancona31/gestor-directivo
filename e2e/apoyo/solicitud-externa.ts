@@ -40,6 +40,7 @@ export async function llenarSolicitud(page: Page, nss: string, nombre: string) {
   await page.locator('[data-campo="agregado"]').fill("1m1985or");
   await expect(page.locator('[data-campo="edad"]')).not.toHaveValue("");
   await page.locator('[data-campo="nombre"]').fill(nombre);
+  await page.locator('[data-campo="telefono"]').fill("9990000001");
   await cie(page, "CIE-10", "fractura radio", "S52");
   await cie(page, "CIE-9", "reduccion abierta radio", "79.");
   // Ya no se pregunta el lado (Ángel, 26-dic): se avisa bajo la operación y lo pone un toque.

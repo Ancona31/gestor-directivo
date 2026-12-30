@@ -217,7 +217,13 @@ async function sembrar(): Promise<Sembrado> {
   const clientes = await Promise.all(j.medicos.map((m) => dispositivoDe(servicioId, m)));
   for (const [i, p] of lista.entries()) {
     const cuerpo = {
-      p_paciente: { nss: nssFicticio(), agregado: "2F1963OR", nombre: p.paciente, edad: 30 + i },
+      p_paciente: {
+        nss: nssFicticio(),
+        agregado: "2F1963OR",
+        nombre: p.paciente,
+        edad: 30 + i,
+        telefono: "9990000001",
+      },
       p_cirugia: {
         diagnostico_cie10: p.dx[0],
         // 1136: el complemento es obligatorio y no puede ser solo el nombre oficial del código.

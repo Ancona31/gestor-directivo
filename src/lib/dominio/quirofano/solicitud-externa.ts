@@ -58,6 +58,9 @@ export interface FormularioExterna {
   agregado: string;
   nombre: string;
   edad: string;
+  /** Para llamarle al paciente: el primero es obligatorio; el segundo puede ir vacío (Ángel, 29-dic). */
+  telefono: string;
+  telefono2: string;
   diagnostico: { codigo: OpcionCie | null; texto: string };
   operacion: { codigo: OpcionCie | null; texto: string };
   sangre: { requiere: boolean; paquetes: number | null; tipo: TipoSangre | null };
@@ -74,6 +77,8 @@ export function formularioVacio(): FormularioExterna {
     agregado: "",
     nombre: "",
     edad: "",
+    telefono: "",
+    telefono2: "",
     diagnostico: { codigo: null, texto: "" },
     operacion: { codigo: null, texto: "" },
     sangre: { requiere: false, paquetes: null, tipo: null },
@@ -87,6 +92,18 @@ export function formularioVacio(): FormularioExterna {
       vpa: { ok: false, fecha: "" },
     },
   };
+}
+
+/** Los 10 dígitos de un teléfono, sin la clave del país, o null. Igual que `app.telefono_diez`. */
+export function telefonoDiez(texto: string): string | null {
+  const d = texto.replace(/\D/g, "").replace(/^521?(?=\d{10}$)/, "");
+  return d.length === 10 ? d : null;
+}
+
+/** «999 000 0001»; lo que no son 10 dígitos se queda como se escribió. */
+export function telefonoVisible(texto: string): string {
+  const d = telefonoDiez(texto);
+  return d ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : texto.trim();
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -176,6 +193,11 @@ export function faltasPorPaso(
   if (f.nombre.trim().length < 3) falta(0, "nombre", "El nombre del paciente");
   const edad = Number(f.edad);
   if (!/^\d{1,3}$/.test(f.edad.trim()) || edad > 120) falta(0, "edad", "La edad");
+  if (!f.telefono.trim()) falta(0, "teléfono", "Un teléfono de contacto");
+  else if (!telefonoDiez(f.telefono))
+    falta(0, "teléfono de 10 dígitos", "El teléfono 1 lleva 10 dígitos");
+  if (f.telefono2.trim() && !telefonoDiez(f.telefono2))
+    falta(0, "teléfono 2 de 10 dígitos", "El teléfono 2 lleva 10 dígitos, o déjalo vacío");
   if (!f.diagnostico.codigo)
     falta(1, "diagnóstico", "El diagnóstico: búscalo y elígelo del catálogo");
   const dx = errorComplementoDe("cie10", f.diagnostico);
@@ -227,7 +249,14 @@ const TIPO_INCAPACIDAD_BD: Record<TipoIncapacidad, "riesgo_trabajo" | "enfermeda
 
 /** Lo que recibe `app.fn_solicitar_externa` (la base vuelve a validar todo). */
 export interface CargaSolicitud {
-  p_paciente: { nss: string; agregado: string; nombre: string; edad: number };
+  p_paciente: {
+    nss: string;
+    agregado: string;
+    nombre: string;
+    edad: number;
+    telefono: string;
+    telefono_2: string | null;
+  };
   p_cirugia: {
     diagnostico_cie10: string | null;
     diagnostico_texto: string;
@@ -254,6 +283,8 @@ export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
       agregado: f.agregado.replace(/[\s-]/g, "").toUpperCase(),
       nombre: f.nombre.replace(/\s+/g, " ").trim(),
       edad: Number(f.edad),
+      telefono: telefonoDiez(f.telefono) ?? f.telefono.trim(),
+      telefono_2: telefonoDiez(f.telefono2) ?? (f.telefono2.trim() || null),
     },
     p_cirugia: {
       diagnostico_cie10: f.diagnostico.codigo?.codigo ?? null,

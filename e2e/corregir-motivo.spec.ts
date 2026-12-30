@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { devices, expect, test, type Browser, type Page, type Request } from "@playwright/test";
+import { avisoVisto } from "./apoyo/avisos";
 import { sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
@@ -106,18 +107,26 @@ async function abrir(page: Page, id: string) {
 }
 
 /**
- * La siguiente acción que lleve `con` se queda sin respuesta: con `llega`, el servidor sí la atiende.
+ * La siguiente acción que lleve `con` se queda sin respuesta: con `llega`, el servidor sí la atiende. `antes`: lo que pasa ya enviada, sin que la pantalla lo sepa.
  */
-async function sinRespuesta(page: Page, con: string, llega: boolean) {
+async function sinRespuesta(page: Page, con: string, llega: boolean, antes?: () => Promise<void>) {
   const esAccion = (q: Request) => q.method() === "POST" && !!q.headers()["next-action"];
   let hecha = false;
   await page.route("**/*", async (ruta) => {
     const q = ruta.request();
     if (hecha || !esAccion(q) || !q.postData()?.includes(con)) return ruta.fallback();
     hecha = true;
+    await antes?.();
     if (llega) await ruta.fetch();
     return ruta.abort("connectionreset");
   });
+}
+
+/** Se dijo que cambió, con el motivo que dejó la otra persona, y que no se guardó. */
+async function avisaDeLaOtra(page: Page) {
+  const avisos = page.locator("[data-avisos]").filter({ visible: true });
+  await expect(avisos).toContainText(/cambió mientras (elegías|lo veías)/, { timeout: 20_000 });
+  await expect(avisos).toContainText("lo de otra persona");
 }
 
 /** Otra persona corrige el motivo desde su «Actualizar hoy». */
@@ -196,12 +205,16 @@ for (const t of TAMANOS) {
     } as never);
     expect(error).toBeNull();
     await opcion(page, /^Sigue igual/).click();
-    await expect(page.getByText(/cambió mientras lo veías.*lo de otra persona/)).toBeVisible({
-      timeout: 20_000,
-    });
+    await avisaDeLaOtra(page);
     await foto(page, `aviso-${t.ancho}`);
     expect(guardado(id)).toBe(`en_evolucion|${QUIEN}: lo de otra persona`);
     await expect(renglon(page), "lo escrito no se pierde").toHaveValue("lo mío");
+    // Ya lo vio: si insiste, entra lo suyo con un toque.
+    await avisoVisto(page);
+    await opcion(page, /^Sigue igual/).click();
+    await expect
+      .poll(() => guardado(id), { timeout: 20_000 })
+      .toBe(`en_evolucion|${QUIEN}: lo mío`);
     await ctx.close();
   });
 
@@ -246,6 +259,9 @@ for (const t of TAMANOS) {
       timeout: 20_000,
     });
     await expect(renglon(page), "lo escrito no se pierde").toHaveValue("segundo");
+    await avisoVisto(page);
+    await expect(page.getByText("cambió mientras elegías"), "lo suyo no es ajeno").toHaveCount(0);
+    await expect(page.locator("[data-cambio]")).toHaveCount(0);
     await opcion(page, /^Sigue igual/).click();
     await expect
       .poll(() => guardado(id), { timeout: 20_000 })
@@ -261,18 +277,18 @@ for (const t of TAMANOS) {
     const id = pacientes[`SinRed${t.ancho}`];
     await abrir(page, id);
     await renglon(page).fill("lo mío");
-    await otraCorrige(id, "lo de otra persona", `${QUIEN}: ${MOTIVO}`);
-    await sinRespuesta(page, "lo mío", false);
+    await sinRespuesta(page, "lo mío", false, () =>
+      otraCorrige(id, "lo de otra persona", `${QUIEN}: ${MOTIVO}`),
+    );
     await opcion(page, /^Sigue igual/).click();
     await expect(page.getByText("No llegó la respuesta")).toBeVisible({ timeout: 20_000 });
     // Tiempo para que la pantalla se ponga al día sola, si lo hace.
     await page.waitForTimeout(1500);
     await opcion(page, /^Sigue igual/).click();
-    await expect(page.getByText(/cambió mientras lo veías.*lo de otra persona/)).toBeVisible({
-      timeout: 20_000,
-    });
+    await avisaDeLaOtra(page);
     expect(guardado(id)).toBe(`en_evolucion|${QUIEN}: lo de otra persona`);
     // Ya lo vio: si insiste, entra lo suyo.
+    await avisoVisto(page);
     await opcion(page, /^Sigue igual/).click();
     await expect
       .poll(() => guardado(id), { timeout: 20_000 })
