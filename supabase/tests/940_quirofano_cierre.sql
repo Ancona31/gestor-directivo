@@ -203,7 +203,7 @@ begin
   end loop;
   foreach f in array array['app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)',
                            'app.fn_suspender(uuid, text, text, text, text, text, uuid, text[])',
-                           'app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)',
+                           'app.fn_ms_reprogramar(uuid, uuid, date, public.turno_quirurgico, smallint, boolean, integer, uuid, boolean, boolean, jsonb)',
                            'app.cirugia_de_qr(text)', 'app.cierre_de_cirugia(uuid)', 'app.cola_suspendidas()',
                            'app.sin_cierre_registrado()'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
@@ -211,7 +211,7 @@ begin
   end loop;
   assert not exists (select from pg_proc p
                       where p.pronamespace = 'app'::regnamespace
-                        and p.proname in ('fn_cerrar_cirugia', 'fn_suspender', 'fn_reprogramar', 'cirugia_de_qr',
+                        and p.proname in ('fn_cerrar_cirugia', 'fn_suspender', 'fn_ms_reprogramar', 'cirugia_de_qr',
                                           'cierre_de_cirugia', 'cola_suspendidas', 'sin_cierre_registrado')
                         and exists (select from unnest(p.proargnames) a where a in ('p_unidad', 'p_servicio', 'p_servicio_id')));
 end $$;
@@ -286,42 +286,42 @@ declare
   r jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', h, 480), 120,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', h, 480), 120,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c1', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr1', (r ->> 'programacion_id')::uuid);
-  r := app.fn_programar(null, pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.t('a1', h, 630), 120,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.t('a1', h, 630), 120,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c2', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr2', (r ->> 'programacion_id')::uuid);
-  r := app.fn_programar(pg_temp.k('x1'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 780), 90);
+  r := pg_temp.programar_por_hora(pg_temp.k('x1'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 780), 90);
   perform pg_temp.guardar('prx1', (r ->> 'programacion_id')::uuid);
-  r := app.fn_programar(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', h, 900), 90,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', h, 900), 90,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c3', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr3', (r ->> 'programacion_id')::uuid);
-  r := app.fn_programar(pg_temp.k('x2'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 1020), 90);
+  r := pg_temp.programar_por_hora(pg_temp.k('x2'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 1020), 90);
   perform pg_temp.guardar('prx2', (r ->> 'programacion_id')::uuid);
-  r := app.fn_programar(null, pg_temp.k('p4'), pg_temp.k('s2'), pg_temp.t('a1', h, 480), 120,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p4'), pg_temp.k('s2'), pg_temp.t('a1', h, 480), 120,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c4', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr4', (r ->> 'programacion_id')::uuid);
   -- P5 y P6, mañana en la Sala 2 (no se operan por causas del paciente).
-  r := app.fn_programar(null, pg_temp.k('p5'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 480), 120,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p5'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 480), 120,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c5', (r ->> 'cirugia_id')::uuid);
-  r := app.fn_programar(null, pg_temp.k('p6'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 630), 120,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p6'), pg_temp.k('s2'), pg_temp.t('a1', h + 1, 630), 120,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('c6', (r ->> 'cirugia_id')::uuid);
   assert pg_temp.estado(pg_temp.k('p1')) = 'programado';
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  r := app.fn_programar(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 120,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 120,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   perform pg_temp.guardar('cb', (r ->> 'cirugia_id')::uuid);
@@ -497,8 +497,8 @@ begin
                    and not (x -> 'suspension' ->> 'reprogramable')::boolean and (x -> 'suspension' ->> 'inherente')::boolean
                    and x -> 'suspension' ->> 'motivo' like 'Todavía no está listo%'), q::text;
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de(format('select app.fn_reprogramar(%L, %L, %L, 90)', pg_temp.k('c5'), pg_temp.k('s1'),
-           pg_temp.t('a1', pg_temp.hoy('a1') + 2, 480))) like 'P0001: Todavía no está listo%';
+  assert pg_temp.error_de(format('select app.fn_ms_reprogramar(%L, %L, %L, ''matutino'', 1::smallint, p_duracion_min => 90, p_festivo_ok => true)', pg_temp.k('c5'), pg_temp.k('s1'),
+           pg_temp.hoy('a1') + 2)) like 'P0001: Todavía no está listo%';
   perform pg_temp.como(pg_temp.u('d6'));
   select * into m from jsonb_to_record((select x from jsonb_array_elements(q) x
                                          where (x ->> 'cirugia_id')::uuid = pg_temp.k('x1'))) as (origen text, suspension jsonb);
@@ -524,23 +524,24 @@ begin
             from app.mis_solicitudes() s where s.cirugia_id = pg_temp.k('x1')), 'mis solicitudes con la causa';
   -- Reprogramar: el residente no; el jefe sí, sin recapturar (la misma cirugía), mañana.
   perform pg_temp.como(pg_temp.u('d6'));
-  assert pg_temp.error_de(format('select app.fn_reprogramar(%L, %L, %L, 90)', pg_temp.k('x1'), pg_temp.k('s1'),
-           pg_temp.t('a1', pg_temp.hoy('a1') + 1, 480))) like '42501:%';
+  assert pg_temp.error_de(format('select app.fn_ms_reprogramar(%L, %L, %L, ''matutino'', 1::smallint, p_duracion_min => 90, p_festivo_ok => true)', pg_temp.k('x1'), pg_temp.k('s1'),
+           pg_temp.hoy('a1') + 1)) like '42501:%';
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_reprogramar(pg_temp.k('x1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 1, 480), 90, false,
-                          pg_temp.u('93'));
+  r := app.fn_ms_reprogramar(pg_temp.k('x1'), pg_temp.k('s1'), pg_temp.hoy('a1') + 1, 'matutino', 1::smallint, p_duracion_min => 90,
+                             p_clave => pg_temp.u('93'), p_festivo_ok => true);
   assert (r ->> 'cirugia_id')::uuid = pg_temp.k('x1') and r ->> 'estado' = 'programada'
          and (r ->> 'reprogramada')::boolean, r::text;
-  assert (app.fn_reprogramar(pg_temp.k('x1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 1, 480), 90, false,
-                             pg_temp.u('93')) ->> 'repetido')::boolean, 'doble toque al reprogramar';
+  assert (app.fn_ms_reprogramar(pg_temp.k('x1'), pg_temp.k('s1'), pg_temp.hoy('a1') + 1, 'matutino', 1::smallint, p_duracion_min => 90,
+                             p_clave => pg_temp.u('93'), p_festivo_ok => true) ->> 'repetido')::boolean, 'doble toque al reprogramar';
   -- 0966: reprogramada, el mismo QR vuelve a abrirla.
   assert app.cirugia_de_qr(pg_temp.qr(pg_temp.k('x1'))) = pg_temp.k('x1');
-  r := app.fn_reprogramar(pg_temp.k('c3'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 1, 600), 90);
+  r := app.fn_ms_reprogramar(pg_temp.k('c3'), pg_temp.k('s1'), pg_temp.hoy('a1') + 1, 'matutino', 2::smallint, p_duracion_min => 90,
+                             p_festivo_ok => true);
   assert (r ->> 'cirugia_id')::uuid = pg_temp.k('c3') and r ->> 'estado_paciente' = 'programado', r::text;
   assert jsonb_array_length(app.cola_suspendidas()) = 1, 'reprogramadas, salen de «Suspendidas» (queda la detenida)';
   -- Ya no está suspendida: no se reprograma otra vez.
-  assert pg_temp.error_de(format('select app.fn_reprogramar(%L, %L, %L, 90)', pg_temp.k('x1'), pg_temp.k('s1'),
-           pg_temp.t('a1', pg_temp.hoy('a1') + 2, 480))) like 'P0001: Esa cirugía no está suspendida%';
+  assert pg_temp.error_de(format('select app.fn_ms_reprogramar(%L, %L, %L, ''matutino'', 1::smallint, p_duracion_min => 90, p_festivo_ok => true)', pg_temp.k('x1'), pg_temp.k('s1'),
+           pg_temp.hoy('a1') + 2)) like 'P0001: Esa cirugía no está suspendida%';
   -- Mañana no se cierra todavía (sí se suspende o cancela).
   perform pg_temp.como(pg_temp.u('d6'));
   assert pg_temp.error_de(format('select app.fn_cerrar_cirugia(%L, %L, %L)', pg_temp.k('x1'), pg_temp.cierre(50), 'mano'))
@@ -589,8 +590,8 @@ begin
   assert not exists (select from jsonb_array_elements(app.cola_piso()) x
                       where (x ->> 'estancia_id')::uuid = pg_temp.k('p6')), app.cola_piso()::text;
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de(format('select app.fn_reprogramar(%L, %L, %L, 90)', pg_temp.k('x2'), pg_temp.k('s1'),
-           pg_temp.t('a1', pg_temp.hoy('a1') + 3, 480))) like 'P0001: Esa cirugía no está suspendida%';
+  assert pg_temp.error_de(format('select app.fn_ms_reprogramar(%L, %L, %L, ''matutino'', 1::smallint, p_duracion_min => 90, p_festivo_ok => true)', pg_temp.k('x2'), pg_temp.k('s1'),
+           pg_temp.hoy('a1') + 3)) like 'P0001: Esa cirugía no está suspendida%';
 end $$;
 reset role;
 do $$
@@ -689,8 +690,8 @@ begin
   assert jsonb_array_length(app.cola_suspendidas()) = 1;
   assert (select count(*) from public.cirugia_suspensiones) = 1;
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  assert pg_temp.error_de(format('select app.fn_reprogramar(%L, %L, %L, 90)', pg_temp.k('c3'), pg_temp.k('sb'),
-           pg_temp.t('a2', pg_temp.hoy('a2') + 1, 480))) like 'P0002:%';
+  assert pg_temp.error_de(format('select app.fn_ms_reprogramar(%L, %L, %L, ''matutino'', 1::smallint, p_duracion_min => 90, p_festivo_ok => true)', pg_temp.k('c3'), pg_temp.k('sb'),
+           pg_temp.hoy('a2') + 1)) like 'P0002:%';
   -- A tampoco ve la de B; el token de B no abre en A.
   perform pg_temp.como(pg_temp.u('d6'));
   assert not exists (select from public.cirugia_suspensiones x where x.cirugia_id = pg_temp.k('cb'));

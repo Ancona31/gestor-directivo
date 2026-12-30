@@ -234,15 +234,15 @@ declare
   d_b date := pg_temp.hoy('a2') + 7;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform pg_temp.guardar('p1', (app.fn_programar(pg_temp.k('c1'), null, pg_temp.k('s1'), pg_temp.t('a1', d_a, 480), 120)
+  perform pg_temp.guardar('p1', (pg_temp.programar_por_hora(pg_temp.k('c1'), null, pg_temp.k('s1'), pg_temp.t('a1', d_a, 480), 120)
                                  ->> 'programacion_id')::uuid);
-  perform pg_temp.guardar('p2', (app.fn_programar(pg_temp.k('c2'), null, pg_temp.k('s1'), pg_temp.t('a1', d_a, 660), 90)
+  perform pg_temp.guardar('p2', (pg_temp.programar_por_hora(pg_temp.k('c2'), null, pg_temp.k('s1'), pg_temp.t('a1', d_a, 660), 90)
                                  ->> 'programacion_id')::uuid);
   assert pg_temp.folio(pg_temp.k('c1')) = 1 and pg_temp.folio(pg_temp.k('c2')) = 2,
     'folio consecutivo del servicio';
   assert pg_temp.folio(pg_temp.k('c3')) is null, 'sin programar no lleva folio';
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  perform pg_temp.guardar('pb', (app.fn_programar(pg_temp.k('cb'), null, pg_temp.k('sb'), pg_temp.t('a2', d_b, 480), 120)
+  perform pg_temp.guardar('pb', (pg_temp.programar_por_hora(pg_temp.k('cb'), null, pg_temp.k('sb'), pg_temp.t('a2', d_b, 480), 120)
                                  ->> 'programacion_id')::uuid);
   assert pg_temp.folio(pg_temp.k('cb')) = 1, 'B lleva su propio consecutivo';
   assert not pg_temp.marcada(pg_temp.k('p1')), 'tentativa: nada marcado';
@@ -284,7 +284,7 @@ begin
              and e ->> 'hora_inicio' in ('08:00', '11:00') and not e ? 'dias_estancia') = 2;
 
   -- Se mueve una cirugía (11:00 → 14:00): queda marcada, su historial también, y la banda lo dice.
-  perform app.fn_mover_programacion(pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.t('a1', d, 840));
+  perform pg_temp.mover_por_hora(pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.t('a1', d, 840));
   assert pg_temp.marcada(pg_temp.k('p2')) and not pg_temp.marcada(pg_temp.k('p1'));
   assert pg_temp.historial_tras_publicar(pg_temp.k('p2')) = array[false, true],
     pg_temp.historial_tras_publicar(pg_temp.k('p2'))::text;
@@ -302,7 +302,7 @@ begin
   assert pg_temp.versiones(pg_temp.u('b1'), d) = 2;
   assert jsonb_array_length(app.publicaciones_rango(d - 3, d + 3) -> 'dias' -> d::text -> 'cambios') = 0;
   -- Una cirugía nueva ese día, ya publicado: «nueva».
-  perform pg_temp.guardar('p3', (app.fn_programar(pg_temp.k('c3'), null, pg_temp.k('s1'), pg_temp.t('a1', d, 1020), 60)
+  perform pg_temp.guardar('p3', (pg_temp.programar_por_hora(pg_temp.k('c3'), null, pg_temp.k('s1'), pg_temp.t('a1', d, 1020), 60)
                                  ->> 'programacion_id')::uuid);
   assert pg_temp.marcada(pg_temp.k('p3'));
   assert (select x ->> 'tipo' from jsonb_array_elements(app.publicaciones_rango(d, d) -> 'dias' -> d::text -> 'cambios') x
@@ -385,7 +385,7 @@ begin
 
   -- Se mueve después de publicar y se reimprime solo su hoja: queda reimpresa.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_mover_programacion(pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
+  perform pg_temp.mover_por_hora(pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
   assert not (select (x ->> 'reimpresa')::boolean from jsonb_array_elements(
                 app.publicaciones_rango(d, d) -> 'dias' -> d::text -> 'cambios') x
                where (x ->> 'programacion_id')::uuid = pg_temp.k('p1'));

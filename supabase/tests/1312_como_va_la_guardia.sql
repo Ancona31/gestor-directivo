@@ -358,7 +358,7 @@ begin
       'procedimiento_texto', 'Osteosíntesis de tibia', 'motivo', 'fractura_expuesta', 'cirujano_id', pg_temp.u('e1')), gen_random_uuid());
     perform app.fn_suspender(c, 'suspendida', 'falta_personal');
     perform app.fn_programar_sin_protocolo(e, 'urgencia');
-    perform app.fn_reprogramar(c, case v_camino when 'mi_servicio' then v_propia else v_mesa end,
+    perform app.fn_ms_reprogramar(c, v_propia,
                                pg_temp.t('b1', make_interval(days => pg_temp.dias_faltan(), hours => 3)), 60, true);
     assert (pg_temp.ese_dia() ->> 'por_operar')::int = 1, v_camino || ', con su lugar: ' || pg_temp.ese_dia()::text;
     p := pg_temp.lugar_vivo(c);

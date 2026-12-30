@@ -212,7 +212,7 @@ do $$
 begin
   perform pg_temp.cuenta(pg_temp.u('f2'));
   perform pg_temp.guardar('xb', pg_temp.cirugia_de(pg_temp.solicitar('a2', '9000012699', 'Externa Vecina')));
-  perform app.fn_programar(pg_temp.k('xb'), null, pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 60);
+  perform pg_temp.programar_por_hora(pg_temp.k('xb'), null, pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 60);
 end $$;
 do $$
 declare
@@ -222,7 +222,7 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   foreach n in array array['int', 'cas', 'lad', 'aqui', 'otro', 'def', 'sus', 'anu', 'cama', 'tarde', 'rein', 'err', 'dato', 'alc', 'aln', 'lar', 'ofi', 'rep',
                            'amb', 'tr1', 'tr2', 'tr3', 'sinlado'] loop
-    perform app.fn_programar(pg_temp.k(n), null, pg_temp.k('s' || (i % 3 + 1)),
+    perform pg_temp.programar_por_hora(pg_temp.k(n), null, pg_temp.k('s' || (i % 3 + 1)),
                              pg_temp.t('a1', pg_temp.hoy('a1'), 480 + (i / 3) * 60), 60);
     i := i + 1;
   end loop;

@@ -326,7 +326,7 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f3'));
   -- El camino viejo (por horas): 09:00–10:59 con hora fija en e1.
-  r := app.fn_programar(pg_temp.k('c10'), null, pg_temp.k('s1'), pg_temp.t(pg_temp.d('C'), 540), 120);
+  r := pg_temp.programar_por_hora(pg_temp.k('c10'), null, pg_temp.k('s1'), pg_temp.t(pg_temp.d('C'), 540), 120);
   perform pg_temp.guardar('qf', (r ->> 'programacion_id')::uuid);
   assert (pg_temp.prog(pg_temp.k('qf'))).hora_fija and (pg_temp.prog(pg_temp.k('qf'))).espacio = 1;
   -- M14: 120 en e2 → 11:00–12:59 (directo también con la colegiada cerrada).
@@ -342,7 +342,7 @@ begin
   assert pg_temp.horas(pg_temp.k('q11')) = '08:00–09:59' and pg_temp.horas(pg_temp.k('qf')) = '10:00–11:59',
          pg_temp.horas(pg_temp.k('q11')) || ' ' || pg_temp.horas(pg_temp.k('qf'));
   -- Reordenar no mueve la hora fija que no se toca: 30 a las 09:00 (e1), 30 en e2, 30 en el extra e3.
-  r := app.fn_programar(pg_temp.k('c12'), null, pg_temp.k('s5'), pg_temp.t(pg_temp.d('C'), 540), 30);
+  r := pg_temp.programar_por_hora(pg_temp.k('c12'), null, pg_temp.k('s5'), pg_temp.t(pg_temp.d('C'), 540), 30);
   perform pg_temp.guardar('qf2', (r ->> 'programacion_id')::uuid);
   perform pg_temp.ms('q13', pg_temp.k('c13'), 's5', pg_temp.d('C'), 2, 30);
   perform pg_temp.ms('q14', pg_temp.k('c14'), 's5', pg_temp.d('C'), 3, 30);

@@ -357,10 +357,9 @@ begin
   perform pg_temp.soy(quien);
   foreach q in array array[
     format('ms_reprogramar$select app.fn_ms_reprogramar(%L, %L, %L, ''matutino'', 1::smallint, p_sin_protocolo => true, p_festivo_ok => true)', c, s, d),
-    format('reprogramar$select app.fn_reprogramar(%L, %L, %L, 60, true)', c, s, d + time '14:00' at time zone 'UTC'),
     format('cola$select app.fn_ms_programar(''cirugia'', %L, %L, %L, ''matutino'', 1::smallint, p_sin_protocolo => true, p_festivo_ok => true)', c, s, d),
     format('cola_paciente$select app.fn_ms_programar(''estancia'', %L, %L, %L, ''matutino'', 1::smallint, p_sin_protocolo => true, p_festivo_ok => true)', e, s, d),
-    format('programar$select app.fn_programar(%L, null, %L, %L, 60, p_sin_protocolo => true)', c, s, d + time '14:00' at time zone 'UTC'),
+    format('programar$select pg_temp.programar_por_hora(%L, null, %L, %L, 60, p_sin_protocolo => true)', c, s, d + time '14:00' at time zone 'UTC'),
     format('mesa$select app.fn_mesa_apartar(''cirugia'', %L, %L, %L, ''matutino'', 1::smallint)', c, s, d),
     format('mesa_paciente$select app.fn_mesa_apartar(''estancia'', %L, %L, %L, ''matutino'', 1::smallint)', e, s, d),
     format('mesa_lote$select app.fn_mesa_apartar_lote(jsonb_build_array(jsonb_build_object(''ref_tipo'', ''cirugia'', ''ref_id'', %L, ''sala_id'', %L, ''fecha'', %L, ''turno'', ''matutino'', ''espacio'', 1)))', c, s, d),

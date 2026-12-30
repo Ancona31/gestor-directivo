@@ -360,7 +360,7 @@ do $$
 declare r jsonb; d jsonb; a uuid; b uuid; o jsonb;
 begin
   perform pg_temp.soy('ana');
-  a := (app.fn_programar(pg_temp.t('cx7'), null, pg_temp.t('propia-a'), pg_temp.a_las(0, '09:15'), 60) ->> 'programacion_id')::uuid;
+  a := (pg_temp.programar_por_hora(pg_temp.t('cx7'), null, pg_temp.t('propia-a'), pg_temp.a_las(0, '09:15'), 60) ->> 'programacion_id')::uuid;
   assert pg_temp.hora(a) = '09:15 fija' and pg_temp.esta(a) = '+0 matutino 1', pg_temp.hora(a) || pg_temp.esta(a);
   execute pg_temp.mueve(a, 0, 'vespertino', 1, pg_temp.v(a)) into r;
   assert pg_temp.hora(a) = '15:00' and r #>> '{antes,hora_fija}' is not null and not (r -> 'quedo' ? 'hora_fija'), r::text;

@@ -71,25 +71,25 @@ create function pg_temp.huella(u text) returns text language sql security define
 grant execute on all functions in schema pg_temp to public;
 insert into t values ('v-huella', md5(pg_temp.huella('ub'))::uuid);
 
--- ───────────── Las 20 sin pantalla: la app no las llama ─────────────
+-- ───────────── Las 18 sin pantalla: la app no las llama ─────────────
 do $$
 declare n integer; v text;
 begin
   select count(*), string_agg(p.proname, ', ') filter (where has_function_privilege('authenticated', p.oid, 'execute')
                                                          or has_function_privilege('anon', p.oid, 'execute')) into n, v
     from pg_proc p where p.pronamespace = 'app'::regnamespace
-     and p.proname = any (array['fn_programar', 'fn_mover_programacion', 'fn_recorrer', 'fn_intercambiar', 'fn_desprogramar',
+     and p.proname = any (array['fn_recorrer', 'fn_intercambiar', 'fn_desprogramar',
            'fn_deshacer_cambio', 'fn_guardar_excepcion', 'fn_anular_excepcion', 'fn_guardar_semana_tipo', 'fn_guardar_turnos',
            'fn_marcar_asistencia', 'fn_anotar_suspendida', 'fn_anular_suspendida', 'fn_cancelar_colegiada', 'fn_cargar_colegiada',
            'fn_mover_colegiada', 'fn_recorrer_colegiada', 'fn_intercambiar_colegiada', 'fn_solicitar_cambio', 'fn_resolver_cambio']);
-  assert n = 20 and v is null, format('%s: %s', n, v);
+  assert n = 18 and v is null, format('%s: %s', n, v);
 end $$;
 
 -- ───────────── Suspender, dar otra fecha y cerrar ─────────────
 do $$
 begin
-  perform pg_temp.soy('ana');  -- fn_programar ya no la llama la app: aquí solo prepara
-  perform app.fn_programar(pg_temp.t('o3'), null, pg_temp.t('propia-a'), (pg_temp.dia('ua') + time '08:00') at time zone app.zona_horaria_unidad(pg_temp.k('ua')), 60);
+  perform pg_temp.soy('ana');  -- solo prepara
+  perform pg_temp.programar_por_hora(pg_temp.t('o3'), null, pg_temp.t('propia-a'), (pg_temp.dia('ua') + time '08:00') at time zone app.zona_horaria_unidad(pg_temp.k('ua')), 60);
 end $$;
 set local role authenticated;
 do $$

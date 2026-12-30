@@ -300,8 +300,8 @@ declare
   r jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(pg_temp.k('cs'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 13, 480), 120);
-  perform app.fn_programar(pg_temp.k('cn'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 13, 660), 120);
+  perform pg_temp.programar_por_hora(pg_temp.k('cs'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 13, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.k('cn'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 13, 660), 120);
   assert pg_temp.error_de(format('select app.fn_suspender(%L, %L, %L, p_faltan => %L)', pg_temp.k('cs'), 'suspendida', 'falta_insumos',
                                  '{rx}')) like '22023:%';
   perform app.fn_suspender(pg_temp.k('cs'), 'suspendida', 'falta_insumos', p_que_falta => 'Que traiga su placa', p_faltan => '{vpa,laboratorios}');
@@ -329,7 +329,7 @@ begin
   assert not exists (select from public.notificaciones where tipo = 'externa_completa');
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert (select titulo from public.notificaciones where tipo = 'externa_completa') = 'Ya tiene sus estudios: Paciente Suspendido A';
-  perform app.fn_reprogramar(pg_temp.k('cs'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 14, 480), 120);
+  perform app.fn_ms_reprogramar(pg_temp.k('cs'), pg_temp.k('s1'), pg_temp.hoy('a1') + 14, 'matutino', 1::smallint, p_duracion_min => 120, p_festivo_ok => true);
   assert pg_temp.avisos('cs') = 0 and pg_temp.avisos('cs', false) = 1;
   -- Se vuelve a suspender y lo completa el jefe: no se avisa a sí mismo.
   perform app.fn_suspender(pg_temp.k('cs'), 'suspendida', 'falta_insumos', p_faltan => '{vpo}');
@@ -337,7 +337,7 @@ begin
   r := pg_temp.act('cs', '{"vpo": -1}');
   assert r = '{"faltan": [], "avisada": false}' and pg_temp.avisos('cs') = 0, r::text;
   -- Otra vez, lo completa quien la mandó, y se retira.
-  perform app.fn_reprogramar(pg_temp.k('cs'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 15, 480), 120);
+  perform app.fn_ms_reprogramar(pg_temp.k('cs'), pg_temp.k('s1'), pg_temp.hoy('a1') + 15, 'matutino', 1::smallint, p_duracion_min => 120, p_festivo_ok => true);
   perform app.fn_suspender(pg_temp.k('cs'), 'suspendida', 'falta_insumos', p_faltan => '{vpo}');
   perform pg_temp.a_su_hora();
   perform pg_temp.como(pg_temp.u('d5'));
@@ -400,7 +400,7 @@ end $$;
 do $$
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(pg_temp.k('co'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 14, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.k('co'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 14, 480), 120);
 end $$;
 reset role;
 set local session_replication_role = replica;
