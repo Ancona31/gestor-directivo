@@ -1,7 +1,7 @@
 "use client";
 
 import { usePiso } from "./contexto";
-import { DE_PASO_MS, useRecienMovidos } from "./recien-movido";
+import { DE_PASO_MS, sinPunto, useRecienMovidos } from "./recien-movido";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 import {
   useCallback,
@@ -213,7 +213,9 @@ export function useSeAsienta<L>(
   });
   const onClickCapture = useCallback(
     (e: MouseEvent) => {
+      // Por dónde cayó el toque lo mira ahí; lo de abajo es para el teclado, que no apunta a un lugar.
       alMoverseConDatos(e);
+      if (!sinPunto(e)) return;
       const { ids, hasta } = movidos.current;
       if (performance.now() > hasta) return;
       const r = (e.target as HTMLElement).closest<HTMLElement>("[data-vigente]");

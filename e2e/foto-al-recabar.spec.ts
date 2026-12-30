@@ -138,7 +138,6 @@ async function aPendientes(page: Page) {
   await esperarHidratacion(todos);
   await todos.click();
   await expect(todos).toHaveAttribute("aria-pressed", "true");
-  await page.waitForTimeout(700); // al cargar, las columnas se acomodan: 0.6 s sin toques para otro
 }
 const enLista = (page: Page, id: string) => page.locator(`[data-vigente="${id}"]:visible`).first();
 const circulo = (page: Page, id: string) => enLista(page, id).locator("[data-circulo]");
@@ -250,7 +249,6 @@ for (const t of ["tel", "pc"] as Tam[])
 
     await test.step("Pendientes, desde la tarjeta: «Completar»", async () => {
       await enLista(page, s.ids.ecg).locator("[data-abrir-pendiente]").first().click();
-      await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
       await page.locator('[data-panel-pendiente] [data-paso="completar"]:visible').click();
       await esSuHoja(page, "ecg");
     });
@@ -376,7 +374,6 @@ for (const cual of ["torax", "ecg", "eco"] as const)
     // La cámara de la tarjeta («Agregar evidencia»): la misma foto, el mismo cierre.
     await page.waitForTimeout(600);
     await page.locator("[data-abrir-pendiente]:visible").first().click();
-    await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
     const espera = page.waitForEvent("filechooser");
     await page.locator("[data-panel-pendiente] [data-foto]:visible").click();
     await (await espera).setFiles(await archivo(page));
@@ -462,7 +459,6 @@ test("el «Deshacer» de la lista también regresa las dos, y deja la foto que y
   await expect.poll(() => quedo(s.ids.tac, s.e)).toBe("resuelto · 1");
   await page.reload();
   await page.locator("[data-plegados]:visible").first().click();
-  await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
   await page.locator("[data-deshacer-hecho]:visible").first().click();
   await expect.poll(() => quedo(s.ids.tac, s.e)).toBe("resuelto,abierto · 0");
   await page.context().close();

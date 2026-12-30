@@ -232,7 +232,6 @@ test("un número deshecho no queda en el historial del pase, ni en el registro d
 
   await aPendientes(page);
   await page.locator("[data-plegados]").click();
-  await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
   const cerrado = page.locator(`[data-vigente="${corregir}"]`);
   await expect(cerrado).toHaveAttribute("data-situacion", "anulado");
   await expect(cerrado).toContainText("Se deshizo la captura: ese número ya no vale");

@@ -66,14 +66,14 @@ function puntoEn(e: MouseEvent, r: HTMLElement): readonly [number, number] {
 const dentro = ([x, y, ancho, alto]: Caja, [px, py]: readonly [number, number], mas = 0) =>
   px >= x - mas && px <= x + ancho + mas && py >= y - mas && py <= y + alto + mas;
 /** Con el teclado el clic no trae punto. */
-const sinPunto = (e: MouseEvent) => !e.detail && !e.clientX && !e.clientY;
+export const sinPunto = (e: MouseEvent) => !e.detail && !e.clientX && !e.clientY;
 
 /** Tras abrir o plegar uno mismo: antes de esto nadie alcanza a leer lo que quedó bajo el dedo. */
 const RECIEN_ABIERTO_MS = 300;
 
 /** Lo que hace la persona en la pantalla. */
 const GESTOS = ["click", "keydown", "input"] as const;
-/** Solo con `datos` tampoco recibe el que se recorrió lo que ya caía en él. */
+/** Con `gesto` y `confirma`, el que se recorrió recibe siempre lo que ya caía en él. */
 type Motivo = "datos" | "confirma" | "gesto" | "otro";
 
 /**
@@ -97,6 +97,9 @@ export function useRecienMovidos(
     [],
   );
   const gesto = useRef(false);
+  /** Ya se ve como va a quedar. Al cargar, el servidor no sabe si es teléfono o computadora: acomodarse a la
+   * pantalla es parte del primer pintado, y antes de eso ningún toque servía. */
+  const pintada = useRef(false);
   const crece = useRef<ResizeObserver | null>(null);
   const mirar = useCallback(
     (porque?: "datos" | "confirma") => {
@@ -105,6 +108,7 @@ export function useRecienMovidos(
       const [habia, donde] = [previo.donde, medir(raiz.current, renglon)];
       previo.donde = donde;
       for (const r of donde.keys()) if (!habia.has(r)) crece.current?.observe(r);
+      if (!pintada.current) return;
       const con: Motivo = porque ?? (gesto.current ? "gesto" : "otro");
       const igual = (a: Caja, b: Caja | undefined, desde: number) =>
         b && Math.hypot(a[desde] - b[desde], a[desde + 1] - b[desde + 1]) < CASI_NADA_PX;
@@ -143,6 +147,10 @@ export function useRecienMovidos(
   );
   useEffect(() => {
     let cuadro = 0;
+    const alPintar = setTimeout(() => {
+      mirar();
+      pintada.current = true;
+    });
     // Antes de que se pinte, y una vez por cuadro.
     const enEsteCuadro = () => {
       cuadro ||= requestAnimationFrame(() => {
@@ -176,6 +184,7 @@ export function useRecienMovidos(
     window.addEventListener("resize", enEsteCuadro);
     for (const g of GESTOS) window.addEventListener(g, alGesto, true);
     return () => {
+      clearTimeout(alPintar);
       cancelAnimationFrame(cuadro);
       crece.current = null;
       cambia.disconnect();
@@ -206,15 +215,24 @@ export function useRecienMovidos(
       const suyo = suRenglon(r);
       if (regreso(suyo.dataset.vigente)) return;
       const [punto, yo] = [puntoEn(e, r), suyo.dataset.vigente ?? suyo];
+      const b = (e.target as HTMLElement).closest<HTMLElement>(BOTON);
       const deOtro = vigentes.some(({ movidos, habia, con }) => {
         const movido = movidos.has(suyo);
+        const era = habia.get(suyo)?.caja;
+        // En su tarjeta abierta hay varios botones: del que se movió, solo cuenta el que ya estaba en ese punto.
+        const otroBoton = () => {
+          if (con === "gesto" || con === "confirma" || !b?.closest("[data-panel-pendiente]"))
+            return false;
+          const [[x, y, ancho, alto], es] = [cajaDe(b), cajaDe(suyo)];
+          return !era || !dentro([x + era[0] - es[0], y + era[1] - es[1], ancho, alto], punto);
+        };
         // El foco va con su renglón: solo con datos nuevos pudo pasar a otro.
         if (sinPunto(e)) return movido && con === "datos";
         return [...habia].some(
           ([n, { de, caja }]) =>
             dentro(caja, punto) &&
-            // Con datos nuevos, el suyo cuenta si se movió: ahí puede haber otro de sus botones. Los que lo contienen, no.
-            (de === yo ? movido && con === "datos" : !n.contains(r) && (movido || !r.contains(n))),
+            // El suyo cuenta aunque se haya movido. Los que lo contienen no estorban.
+            (de === yo ? movido && otroBoton() : !n.contains(r) && (movido || !r.contains(n))),
         );
       });
       if (!deOtro) return;

@@ -330,7 +330,6 @@ test("pendiente simple: un toque (p9); con evidencia, «¿Quedó hecho?» con no
   const tarjeta = page.locator(`[data-vigente="${id}"]`);
   await esperarHidratacion(tarjeta.locator("[data-abrir-pendiente]"));
   await tarjeta.locator("[data-abrir-pendiente]").click();
-  await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
   await tarjeta.locator('[data-evidencia="hoja"]').click();
   const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   await expect(hoja).toBeVisible();

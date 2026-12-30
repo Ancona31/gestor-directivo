@@ -189,7 +189,6 @@ test("«¿Quedó hecho?»: «No fue posible: …» sigue marcada al escribir el 
   const tarjeta = page.locator(`[data-vigente="${id}"]`);
   await esperarHidratacion(tarjeta.locator("[data-abrir-pendiente]"));
   await tarjeta.locator("[data-abrir-pendiente]").click();
-  await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
   await tarjeta.locator('[data-evidencia="hoja"]').click();
   const hoja = page.getByRole("dialog", { name: "¿Quedó hecho?" });
   const frase = hoja.getByRole("button", { name: "No fue posible: …" });
@@ -352,7 +351,6 @@ test.describe("capturas m3", () => {
         const tarjeta = pr.locator(`[data-vigente="${otro}"]`);
         await esperarHidratacion(tarjeta.locator("[data-abrir-pendiente]"));
         await tarjeta.locator("[data-abrir-pendiente]").click();
-        await tarjeta.page().waitForTimeout(350); // lo recién abierto espera 0.3 s
         await tarjeta.locator('[data-evidencia="hoja"]').click();
         const hecho = pr.getByRole("dialog", { name: "¿Quedó hecho?" });
         await hecho.getByRole("button", { name: "No fue posible: …" }).click();

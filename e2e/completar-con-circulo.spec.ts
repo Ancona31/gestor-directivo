@@ -147,11 +147,7 @@ const porTipo = async (page: Page) => {
   await expect(page.locator('[data-lista-por-tipo], [data-tablero="tipo"]')).toBeVisible();
 };
 const circulo = (r: Locator) => r.locator("[data-circulo]");
-/** Y espera lo que tarda en recibir toques lo recién abierto. */
-const abrir = async (r: Locator) => {
-  await r.locator("[data-abrir-pendiente]").click();
-  await r.page().waitForTimeout(350);
-};
+const abrir = (r: Locator) => r.locator("[data-abrir-pendiente]").click();
 const deshacer = (page: Page) => page.getByRole("button", { name: "Deshacer", exact: true });
 /** La cadena del pendiente, de la primera fila a la última: «resuelto,abierto». */
 const cadena = (id: string) =>
@@ -659,9 +655,7 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   expect(await alturas()).toBe(antes);
   // La lista se asienta; en «4 hechos», cada uno el suyo.
   await expect(filas).toHaveCount(1);
-  await page.waitForTimeout(350); // la lista se acaba de asentar: 0.6 s, junto con lo de abajo
   await page.locator("[data-plegados]").click();
-  await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
   const suyos = page.locator("[data-cerrados] [data-deshacer-hecho]");
   await expect(suyos).toHaveCount(4);
   await captura(page, "6-varios-hechos");
@@ -682,7 +676,6 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   const otra = await comoPersona(browser, p, p.j.medicos[0]);
   await porTipo(otra);
   await otra.locator("[data-plegados]").click();
-  await otra.waitForTimeout(350); // lo recién abierto espera 0.3 s
   await expect(otra.locator("[data-cerrados] [data-pedido-hoy]")).toHaveCount(2);
   await expect(otra.locator("[data-deshacer-hecho]")).toHaveCount(0);
   await otra.context().close();
@@ -716,7 +709,6 @@ test("«Deshacer» de la lista en una captura quita sus números; si otra person
     );
   const page = await comoPersona(browser, p, p.j.residente);
   await page.locator("[data-plegados]").click();
-  await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
   await page.locator("[data-deshacer-hecho]").click();
   await expect.poll(() => cadena(p.ids.labs)).toBe("resuelto,abierto");
   expect(vivos()).toBe("0");
