@@ -185,7 +185,6 @@ test("jefe y residente a la vez: lo que uno agrega o cierra le llega al otro sol
   const dialogo = jefe.getByRole("dialog", { name: "Agregar pendiente" });
   await expect(dialogo).toBeVisible();
   await dialogo.getByRole("textbox", { name: "Pendiente" }).fill("Revisar herida con el jefe");
-  await dialogo.locator('[data-categoria="simple"]').click(); // en el pase el tipo siempre se elige
   await dialogo.getByRole("button", { name: "Agregar", exact: true }).click();
   await expect(dialogo).toBeHidden({ timeout: 15_000 });
 
@@ -312,7 +311,6 @@ async function agregarEnElPase(page: Page, texto: string) {
   const dialogo = page.getByRole("dialog", { name: "Agregar pendiente" });
   await expect(dialogo).toBeVisible();
   await dialogo.getByRole("textbox", { name: "Pendiente" }).fill(texto);
-  await dialogo.locator('[data-categoria="simple"]').click(); // en el pase el tipo siempre se elige
   await dialogo.getByRole("button", { name: "Agregar", exact: true }).click();
   await expect(dialogo).toBeHidden({ timeout: 15_000 });
 }
