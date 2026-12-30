@@ -410,7 +410,7 @@ export async function generarFormato(
     let r = await emitir(
       aMano?.length ? ({ ...contenido, a_mano: aMano } as unknown as Json) : emision.p_contenido,
     );
-    // La base de antes de la 1522 no conoce `a_mano`: la misma hoja, sin eso y con la misma clave, una sola vez.
+    // La base de antes de la 1524 no conoce `a_mano`: la misma hoja, sin eso y con la misma clave, una sola vez.
     if (aMano?.length && r.error && contenidoRechazado(r.error))
       r = await emitir(emision.p_contenido);
     if (r.error || !r.data) throw errorDeBase(r.error);
@@ -663,7 +663,7 @@ interface EstadoDeHoja {
   reemplazadaPor: number | null;
 }
 
-/** En qué va cada hoja (1522): lo dice la base, solo de las del servicio de la sesión. */
+/** En qué va cada hoja (1524): lo dice la base, solo de las del servicio de la sesión. */
 async function leerEstadoDeHojas(
   cliente: ClienteSupabase,
   ids: readonly string[],
@@ -671,7 +671,7 @@ async function leerEstadoDeHojas(
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_estado_de_hojas", { p_hojas: [...ids] });
-  // Sin la 1522 en la base, ninguna hoja se ha reemplazado.
+  // Sin la 1524 en la base, ninguna hoja se ha reemplazado.
   if (faltaLaFuncion(error?.code)) return new Map();
   if (error || !Array.isArray(data)) throw new ErrorFormato(500, "No se pudieron leer las hojas.");
   return new Map(
@@ -729,7 +729,7 @@ async function contraLoDeHoy(
   }
 }
 
-/** Qué es distinto y qué de eso se puso a mano. Las hojas de antes de guardarlo (1522) no dicen lo segundo. */
+/** Qué es distinto y qué de eso se puso a mano. Las hojas de antes de guardarlo (1524) no dicen lo segundo. */
 async function queCambio(
   ...[cliente, formato, hoja, datos, catalogos]: Parameters<typeof contraLoDeHoy>
 ): Promise<Pick<HojaPorRevisar, "cambio" | "aMano">> {

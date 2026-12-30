@@ -1068,7 +1068,7 @@ export async function deshacerBateria(cliente: ClienteSupabase, bateriaId: strin
 /** Un primer tiempo cumplido: cuál impresión (o entrega) quedó y si la puso este toque. */
 export interface PrimerTiempo {
   pendienteId: string;
-  /** Lo que regresa «No se imprimió» y el «Deshacer» de «Ya la entregué»: esta, no la última (1522). */
+  /** Lo que regresa «No se imprimió» y el «Deshacer» de «Ya la entregué»: esta, no la última (1524). */
   solicitudId: string;
   /** La puso este toque, aunque la respuesta haya llegado al segundo intento. */
   cambio: boolean;
@@ -1112,7 +1112,7 @@ export async function solicitarSinImprimir(
  * La hoja emitida de una solicitud SALIÓ (la hoja de compartir del teléfono terminó, o en
  * escritorio se abrió el diálogo de impresión): el primer tiempo del pendiente se cumple con esa hoja y su folio
  * (0540). El pendiente sale de la hoja, en la base; idempotente con la clave. Con otra clave, la misma
- * hoja se vuelve a marcar después de «No se imprimió» (1522).
+ * hoja se vuelve a marcar después de «No se imprimió» (1524).
  */
 export async function marcarSolicitudImpresa(
   cliente: ClienteSupabase,
@@ -1130,7 +1130,7 @@ export async function marcarSolicitudImpresa(
 }
 
 /**
- * «No se imprimió» (1522): regresa ESA impresión (o esa entrega sin imprimir) y el pendiente vuelve a
+ * «No se imprimió» (1524): regresa ESA impresión (o esa entrega sin imprimir) y el pendiente vuelve a
  * «Falta pedir» con su hoja y su folio. Quién y hasta cuándo lo decide la base; si algo cambió después,
  * lo dice con quién y qué, y no toca nada.
  */

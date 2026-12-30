@@ -323,7 +323,7 @@ describe("la hoja con folio, si los datos cambiaron", () => {
   });
 });
 
-describe("la app publicada antes que la 1522", () => {
+describe("la app publicada antes que la 1524", () => {
   const MAL_FORMADO = {
     code: "22023",
     message: "Lo capturado para el formato está mal formado",

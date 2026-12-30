@@ -451,7 +451,7 @@ begin
     -- 1406 · Completar con foto y su «Deshacer», juntos.
     ('app.fn_cerrar_con_fotos(uuid, uuid[], text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_con_fotos(uuid, uuid)', '{authenticated}'),
-    -- 1522 · «No se imprimió»: regresa una solicitud, por su id.
+    -- 1524 · «No se imprimió»: regresa una solicitud, por su id.
     ('app.fn_no_se_imprimio(uuid, uuid)', '{authenticated}'),
     -- En qué van unas hojas con folio: solo las del servicio de la sesión.
     ('app.fn_estado_de_hojas(uuid[])', '{authenticated}'),

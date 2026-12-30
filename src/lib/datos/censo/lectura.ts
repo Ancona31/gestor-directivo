@@ -190,7 +190,7 @@ export async function leerSolicitudes(
   return (await leerSolicitudesYHojas(cliente)).solicitudes;
 }
 
-/** Con las hojas de lo que volvió a «Falta pedir» («No se imprimió», 1522), que vienen en la misma lectura. */
+/** Con las hojas de lo que volvió a «Falta pedir» («No se imprimió», 1524), que vienen en la misma lectura. */
 export async function leerSolicitudesYHojas(cliente: ClienteSupabase): Promise<{
   solicitudes: Map<string, SolicitudPendiente>;
   regresadas: Map<string, HojaRegresada>;
