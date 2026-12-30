@@ -80,7 +80,7 @@ Asignación automática al ingresar, en orden rotativo entre los médicos de bas
 
 - **Suplente de fuera** (27-dic; 1464): se ofrece y se acepta como médico tratante solo del primer al último día de la ausencia que suple, con el día de su servicio. No entra al rol.
 - **Al terminar, igual que una baja:** sus pacientes siguen a su nombre, a la vista de todos, hasta que el jefe los reasigne; sus pendientes siguen abiertos. En «¿Quién lo operó?» de una urgencia sin programar sale también al día siguiente de su último día, con la nota «Ya no está en el servicio» (30-dic; 1595): pudo operar esa noche. Después ya no. En Atención a pacientes tampoco se puede elegir; lo que el paciente ya había pedido con él conserva su nombre.
-- **El cirujano de una urgencia debe suplir el día de la entrada** (30-dic). Si la base no lo acepta al ingresar a un operado, el embudo regresa a «¿Quién lo operó?» con el aviso y lo demás como estaba.
+- **El cirujano de una urgencia debe suplir el día de la entrada** (30-dic; 1473) o, si llegó ya operado, el día anterior. Si la base no lo acepta al ingresar a un operado, el embudo regresa a «¿Quién lo operó?» con el aviso y lo demás como estaba.
 - **«Carga por médico»** (Jefatura) también cuenta a quien ya no está, solo si aún lleva pacientes, con la nota «Ya no está en el servicio». Al reasignar no se ofrece.
 
 ## 6. Laboratorios
