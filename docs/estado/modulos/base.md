@@ -89,7 +89,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## AHORA: 30-dic, 17:25 UTC (manda sobre lo de abajo)
 Instaladas en staging: hasta la **1521** (sin 1518 ni 1520, que no se usan). Orden (PM, 17:20 UTC): **1523** (Administrativo) y luego **1524** (el 97 de Piso, PR 439, que era 1522; espera la prueba de Ángel). La 1522 queda sin usar. Una con número menor que la última instalada, staging la rechaza: comprobado.
 - **PR 446** (`base/en-vivo-boton-cerrado`, fa755b949, en verde, reportado al PM, enviado a Piso; lo revisa Rendimiento): botón ocupado en hoja cerrada, señal de impresión para la recarga por versión y las 3 pruebas de `pase-en-vivo` (era la prueba). Va **antes que el 445** de Piso.
-- **PR 444** (`base/reloj-fin-de-mes`, a17a41cec, en verde): la prueba de «fin de mes» empieza a las 23:30. El PM quiere que entre en el PR de pruebas de Quirófano; ya se le pasó. **Falta:** su sha y entonces cerrar el 444.
+- **PR 444 cerrado sin unir:** el arreglo de «fin de mes» va en el PR 448 de Quirófano (9fe285e5c), igual al mío.
 - **1523 de Administrativo** (151, `adm-piso-ya-programada`, 1f3aadf79): pasa en lo de Base, dictamen enviado. Ensayada directo sobre la 1521, y la de Piso encima como 1524. Repetir solo si cambia la migración.
 - **Al unirse 1523 o 1524:** leer la corrida de staging y decirle al PM.
 - **No empezar hasta que lo diga el PM:** «en vivo» caído con servidor lento, y el 126.
