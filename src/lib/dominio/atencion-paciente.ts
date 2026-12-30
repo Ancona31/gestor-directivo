@@ -145,33 +145,52 @@ export interface InicioDelPaciente {
     /** No espera fecha: no la pide. */
     urgencia: boolean;
     faltan: Falta[];
-    /** De qué servicios, si falta `int`; nulo, no está en el catálogo. */
-    valoraciones: (string | null)[];
     /** Hoy ya dijo que la quiere. */
     pidio: boolean;
   } | null;
-  /** Piso lo tiene grave: es lo único que se le dice, en piso y en su fecha. */
-  delicado: boolean;
-  /** Su paciente en piso; null, no aparece. */
+  /**
+   * De quien está internado, o se acaba de ir; null, no aparece. Qué se dice lo decide la base: `aviso`, de su estancia;
+   * `va`, de su cirugía.
+   */
   piso: {
-    /** Lo de su cirugía; null, no espera ninguna. `actualizado`: «hoy, 7:40». */
+    aviso: AvisoDeSuEstancia | null;
+    /** Su médico tratante, o quien lo suple hoy. */
+    medico: string | null;
+    /** El día en que se fue. */
+    egreso: string | null;
+    /** Le falta algo, aunque no se diga qué. */
+    incompleto: boolean;
+    faltan: Falta[];
+    /** De qué servicios, si falta `int`; nulo, no está en el catálogo. */
+    valoraciones: (string | null)[];
+    /** Lo de su cirugía; null, no hay ninguna que decir. `actualizado`: «hoy, 7:40». */
     va: {
       estado: EstadoDeCirugia;
       actualizado: string;
       ya: Falta[];
-      faltan: Falta[];
-      valoraciones: (string | null)[];
       /** Piso lo da por listo, no le falta nada y espera fecha. */
       listo: boolean;
       fecha: string | null;
       hora: string | null;
-      /** El día que tenía, si ya pasó. */
-      pasoEl: string | null;
     } | null;
   } | null;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
   horario: string | null;
 }
+
+const AVISOS = [
+  "delicado",
+  "evolucion",
+  "prealta",
+  "alta",
+  "ambulancia",
+  "traslado",
+  "otro_servicio",
+  "egreso",
+] as const;
+/** `alta`: ya se puede ir. `ambulancia`: ya de alta, la espera. `otro_servicio`: ya no lo lleva este. */
+export type AvisoDeSuEstancia = (typeof AVISOS)[number];
+const esAviso = (x: unknown): x is AvisoDeSuEstancia => (AVISOS as readonly unknown[]).includes(x);
 
 export interface SuQueja {
   medico: string;
@@ -295,8 +314,8 @@ export function leerInicio(
   const r = objeto(o.respuesta);
   const [turno] = lista([o.turno].filter(Boolean));
   const [cirugia] = lista([o.cirugia].filter(Boolean));
-  const [piso] = lista([o.piso].filter(Boolean));
-  const valoraciones = (Array.isArray(piso?.valoraciones) ? piso.valoraciones : []).map(siHay);
+  // De quien se fue estando grave no se dice nada: lo mismo que si no apareciera.
+  const [piso] = lista([o.piso].filter(Boolean)).filter((p) => p.aviso !== "general");
   // Lo decide la base, y no se dice por qué.
   const general = o.general === true;
   const sinTurno = general && o.con_turno !== true;
@@ -325,24 +344,25 @@ export function leerInicio(
           llamar: cirugia.llamar === true,
           urgencia: cirugia.urgencia === true,
           faltan: leerFaltas(cirugia.faltan),
-          valoraciones,
           pidio: cirugia.pidio === true,
         }
       : null,
-    delicado: piso?.delicado === true,
     piso: piso
       ? {
+          aviso: esAviso(piso.aviso) ? piso.aviso : null,
+          medico: siHay(piso.medico),
+          egreso: siHay(piso.egreso),
+          incompleto: piso.incompleto === true,
+          faltan: leerFaltas(piso.faltan),
+          valoraciones: (Array.isArray(piso.valoraciones) ? piso.valoraciones : []).map(siHay),
           va: siHay(piso.estado)
             ? {
                 estado: piso.estado as EstadoDeCirugia,
                 actualizado: `${cuandoFue(String(piso.actualizado).slice(0, 10), t.hoy)}, ${horaCorta(String(piso.actualizado).slice(11))}`,
                 ya: leerFaltas(piso.ya),
-                faltan: leerFaltas(piso.faltan),
-                valoraciones,
                 listo: piso.listo === true,
                 fecha: siHay(piso.fecha),
                 hora: siHay(piso.hora),
-                pasoEl: siHay(piso.paso_el),
               }
             : null,
         }

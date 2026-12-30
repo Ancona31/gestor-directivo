@@ -61,6 +61,7 @@ export const FALTAS = {
   val: "Valoración antes de la cirugía",
   /** Una interconsulta abierta (1508). */
   int: "Valoración por otro servicio",
+  don: "Donadores de sangre",
   mat: "Material para la cirugía",
 } as const;
 export type Falta = keyof typeof FALTAS;
@@ -578,6 +579,10 @@ const aLas = (hora: string) => `${hora.startsWith("01") ? "la" : "las"} ${horaCo
 /** «Martes 12 de enero». */
 export const diaCompleto = (fecha: string) =>
   `${DIAS_SEMANA[diaDeLaSemana(fecha) - 1].nombre} ${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}`;
+
+/** «29 de diciembre de 2026». */
+export const diaConAnio = (fecha: string) =>
+  `${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()} de ${fecha.slice(0, 4)}`;
 
 /** «8:00 de la mañana», «12:30 de la tarde». */
 export function horaHablada(hora: string): string {

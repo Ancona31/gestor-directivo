@@ -38,9 +38,10 @@ export function Atras({ alVolver }: { alVolver: () => void }) {
   );
 }
 
-/** Va siempre, para todos: así su presencia no dice nada de cómo salió un estudio. */
 export const Informes = () => (
-  <p className="px-2 text-center text-cuerpo text-balance text-texto-secundario">{INFORMES}</p>
+  <p className="px-2 text-center text-cuerpo text-balance text-texto-secundario">
+    Pregunte cómo sigue en el módulo de informes.
+  </p>
 );
 /** El día y la hora probables. */
 export const Cuando = ({
@@ -74,15 +75,8 @@ export const EnRevision = () => (
     <p className="text-cuerpo text-texto-secundario">Aquí va a ver su fecha nueva.</p>
   </Tarjeta>
 );
-/** Mientras Piso lo tenga grave, solo esto (Ángel, 30-dic). */
-export const Delicado = () => (
-  <Solo
-    titulo="El paciente está delicado."
-    texto="Acuda con su médico tratante para recibir informes."
-  />
-);
 /** Su día ya pasó y Quirófano no la ha cerrado ni movido. */
-export const YaPasoSuDia = ({ fecha, children }: { fecha: string; children?: ReactNode }) => (
+export const YaPasoSuDia = ({ fecha }: { fecha: string }) => (
   <Tarjeta>
     <p className="text-titulo-3 font-semibold text-balance">
       {`Su cirugía estaba programada para el ${diaCompleto(fecha).toLowerCase()}.`}
@@ -90,11 +84,8 @@ export const YaPasoSuDia = ({ fecha, children }: { fecha: string; children?: Rea
     <p className="text-cuerpo text-texto-secundario">
       Estamos actualizando su información; vuelva a consultar más tarde.
     </p>
-    {children}
   </Tarjeta>
 );
-
-export const INFORMES = "Pregunte cómo sigue en el módulo de informes.";
 
 export function Solo({
   titulo,

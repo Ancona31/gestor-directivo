@@ -264,6 +264,9 @@ export type Database = {
 "atencion_dicho_al_suspendido":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"p_persona": string }; Returns: string
                            },
+"atencion_dice_su_cirugia":
+{ Args: { "p_piso": Json }; Returns: boolean
+                           },
 "atencion_documento":
 { Args: { "p_hash": string,"p_ip": string }; Returns: Json
                            },
@@ -350,6 +353,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"atencion_tratante":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: string
+                           },
 "atencion_turno_incapacidad":
 { Args: { "p_canal": string,"p_opcion": string,"p_persona": string }; Returns: Json
                            },

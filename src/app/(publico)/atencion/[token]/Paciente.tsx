@@ -114,6 +114,15 @@ export function Paciente({ token }: { token: string }) {
       }}
     />
   );
+  const suFecha = (
+    <Fecha
+      inicio={inicio}
+      servicio={lo.servicio}
+      revisar={revisar("fecha", "Mi fecha de cirugía")}
+      pedir={pedir}
+      alVolver={ir("inicio")}
+    />
+  );
   switch (paso) {
     case "contacto":
       return (
@@ -226,20 +235,14 @@ export function Paciente({ token }: { token: string }) {
       if (!inicio.queja?.solicitud) break;
       return <Solicitud token={inicio.queja.solicitud} alTerminar={ir("inicio")} />;
     case "fecha":
-      return (
-        <Fecha
-          cirugia={inicio.cirugia}
-          delicado={inicio.delicado}
-          revisar={revisar("fecha", "Mi fecha de cirugía")}
-          enPiso={!!inicio.piso}
-          pedir={pedir}
-          alVolver={ir("inicio")}
-        />
-      );
+      return suFecha;
     case "piso":
+      // Todavía no se interna, y se suspendió: lo mismo que en su fecha.
+      if (!inicio.piso && inicio.cirugia?.estado === "suspendida") return suFecha;
       return (
         <Piso
           inicio={inicio}
+          servicio={lo.servicio}
           revisar={revisar("piso", "Su paciente en piso")}
           pedir={pedir}
           alVolver={ir("inicio")}

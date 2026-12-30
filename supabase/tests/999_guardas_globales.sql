@@ -545,6 +545,7 @@ begin
     ('app.fechas_vistas(uuid[])', '{authenticated}'),
     -- 1458: «Mi paciente está en piso».
     ('app.atencion_en_piso(public.atencion_personas)', '{}'),
+    ('app.atencion_tratante(public.estancias)', '{}'), ('app.atencion_dice_su_cirugia(jsonb)', '{}'),
     ('app.atencion_decir_piso(public.atencion_personas)', '{}'),
     ('app.atencion_grupo_de(text)', '{}'),
     ('app.atencion_valoraciones(public.estancias, jsonb)', '{}'),  -- 1508

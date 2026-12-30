@@ -51,6 +51,7 @@ delete from public.solicitudes_material;
 delete from public.cirugia_suspensiones;
 update public.programaciones_quirofano set liberada_en = null;
 delete from public.valoraciones;
+delete from public.cambios_de_servicio;
 set local session_replication_role = origin;
 update public.configuracion_servicio set turnos_atencion = '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"24:00","cupo":1}';
 insert into privado.atencion_enlaces (id, unidad_id, servicio_id, token_hash, version_clave)
@@ -83,19 +84,19 @@ begin
   assert pg_temp.piso('a') = 'null', 'primero, el teléfono';
   assert pg_temp.error_de(format('select app.atencion_turno_piso(%L, %L)', k, m)) = '22023', 'tampoco turno';
   update public.atencion_personas set telefono = '5550000014';
-  -- Fuera de la unidad, en espera de cama o en cama de otro servicio: solo que pregunte cómo sigue.
-  assert pg_temp.piso('a') = '{"estado": null}', 'fuera de la unidad: ' || pg_temp.piso('a')::text;
+  -- Fuera de la unidad, en espera de cama o en cama de otro servicio: lo mismo que en su cama (1523).
+  assert pg_temp.piso('a') ->> 'estado' = 'espera', 'fuera de la unidad: ' || pg_temp.piso('a')::text;
   set local session_replication_role = replica;
   delete from public.salidas_de_unidad;
   delete from public.esperas_de_cama;
   insert into public.esperas_de_cama (unidad_id, servicio_id, estancia_id, desde, origen) select unidad_id, servicio_id, id, now(), 'ingreso' from public.estancias where id = a;
-  assert pg_temp.piso('a') = '{"estado": null}', 'en espera de cama';
+  assert pg_temp.piso('a') ->> 'estado' = 'espera', 'en espera de cama';
   delete from public.esperas_de_cama;
   update public.estancias set cama_ajena = true where id = a;
-  assert pg_temp.piso('a') = '{"estado": null}', 'en cama de otro servicio';
+  assert pg_temp.piso('a') ->> 'estado' = 'espera', 'en cama de otro servicio';
   update public.estancias set cama_ajena = false where id = a;
   r := pg_temp.piso('a');
-  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{actualizado,estado,faltan,fecha,hora,listo,paso_el,valoraciones,ya}', r::text;
+  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{actualizado,aviso,estado,faltan,fecha,hora,incompleto,listo,medico,valoraciones,ya}', r::text;
   assert r ->> 'estado' = 'espera' and r -> 'fecha' = 'null' and r -> 'faltan' = '[]' and r -> 'ya' = '[]', 'con excepción del jefe no le falta, pero tampoco está: ' || r::text;
   -- Con la excepción y algo a medias: lo que el jefe dejó pasar no es «ya está».
   perform pg_temp.hecho(a, 'rx_lesion');
@@ -109,8 +110,8 @@ begin
   assert r -> 'ya' = '[]', 'lo que nadie anotó no se da por hecho: ni la radiografía ni el material';
   assert pg_temp.piso('e') = 'null', 'en el otro servicio no está internada';
   assert pg_temp.piso('a otro') = 'null';
-  -- La del otro hospital no espera cirugía: solo que está en piso.
-  assert pg_temp.piso('b') = '{"estado": null}', pg_temp.piso('b')::text;
+  -- La del otro hospital no espera cirugía: solo su estado.
+  assert pg_temp.piso('b') ->> 'aviso' = 'evolucion' and pg_temp.piso('b') -> 'estado' = 'null' and app.atencion_inicio(pg_temp.canal('b'), (select id from visto where que = 'b')) -> 'cirugia' = 'null', pg_temp.piso('b')::text;
 
   -- Radiografías: las dos; lo que se deshizo, o se cerró con «No aplica», no está.
   update public.estancias set estudios_imagen = '{radiografia}' where id = a;
@@ -159,9 +160,9 @@ begin
   update public.laboratorios set hb = 14 where id = l;
   assert not pg_temp.piso('a') -> 'ya' ? 'lab' and pg_temp.piso('a') -> 'faltan' ? 'lab', 'con unos por tomar no está: ' || pg_temp.piso('a')::text;
 
-  -- Fuera de donde se le puede decir, «Mi fecha» tampoco dice qué falta.
+  -- En cama de otro servicio, «Mi fecha» también dice qué falta (1523).
   update public.estancias set cama_ajena = true where id = a;
-  assert app.atencion_inicio(k, m) -> 'cirugia' -> 'faltan' = '[]' and app.atencion_inicio(k, m) -> 'cirugia' ->> 'estado' = 'espera', (app.atencion_inicio(k, m) -> 'cirugia')::text;
+  assert app.atencion_inicio(k, m) -> 'cirugia' -> 'faltan' ? 'lab' and app.atencion_inicio(k, m) -> 'cirugia' ->> 'estado' = 'espera', (app.atencion_inicio(k, m) -> 'cirugia')::text;
   update public.estancias set cama_ajena = false where id = a;
 
   -- Material: el confirmado de la cirugía que ya se hizo no es el de la siguiente.
@@ -285,7 +286,7 @@ begin
   update public.cirugias set solicitada_en = '2026-12-01 13:00+00' where id = a;
   update public.cirugias set estado = 'realizada' where id = pg_temp.id_de('e');
   perform pg_temp.sin_ver();
-  assert pg_temp.piso('a') ->> 'estado' = 'con_fecha' and pg_temp.piso('a') ->> 'actualizado' = h, pg_temp.piso('a')::text;
+  assert pg_temp.piso('a') ->> 'estado' = 'con_fecha' and pg_temp.piso('a') ->> 'actualizado' = u, pg_temp.piso('a')::text;
   update public.cirugias set estado = 'suspendida', programacion_actual_id = null where id = a;
   insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, tipo, causa, grupo, registrada_por, via)
   select unidad_id, servicio_id, id, 'suspendida', (app.causas_de('suspendida'))[1], app.causa_grupo((app.causas_de('suspendida'))[1]), pg_temp.id_de('a'), 'qr' from public.cirugias where id = a;
@@ -309,11 +310,11 @@ begin
   assert app.atencion_turno_piso(k, m) ->> 'turno' = '1' and app.atencion_turno_piso(k, m) ->> 'turno' = '1';
   assert (select count(*) = 1 and bool_and(motivo = 'piso' and turno_id is not null and servicio_id = a) from public.atencion_casos), 'dos toques, un caso';
 
-  -- De alta ya no aparece.
+  -- De alta: que ya no está en piso y el día (1523).
   set local session_replication_role = replica;
   update public.estancias set egreso_en = now(), egreso_tipo = (enum_range(null::public.tipo_egreso))[1] where id = a;
   set local session_replication_role = origin;
-  assert pg_temp.piso('a') = 'null' and pg_temp.piso('b') <> 'null';
+  assert pg_temp.piso('a') = jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', app.hoy_del_servicio(a)) and pg_temp.piso('b') ->> 'aviso' = 'evolucion', pg_temp.piso('a')::text;
   assert not exists (select from privado.atencion_piso_dicho), 'ni se conserva lo que se le decía';
 end $$;
 

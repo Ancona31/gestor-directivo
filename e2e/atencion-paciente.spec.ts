@@ -722,7 +722,7 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
   await expect(casa.locator("body")).not.toContainText("Sala 1");
   await verla(/^Mi fecha de cirugía/);
-  await expect(casa.getByRole("heading", { name: "Su cirugía ya está programada" })).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toBeVisible();
   await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
   // En piso no se le llama: no se le habla del teléfono.
   await expect(casa.getByText(/Esté atento al teléfono/)).toHaveCount(0);
@@ -735,13 +735,24 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   for (const cual of [/^Mi fecha de cirugía/, /^Mi paciente está en piso/]) {
     await verla(cual);
     await expect(casa.getByRole("heading", { name: "El paciente está delicado." })).toBeVisible();
-    await expect(
-      casa.getByText("Acuda con su médico tratante para recibir informes."),
-    ).toBeVisible();
+    await expect(casa.getByText("Pase con su médico tratante a recibir informes.")).toBeVisible();
     await expect(casa.getByText(/programad|Neumología|Ya está|Reservado/)).toHaveCount(0);
   }
   grave(false);
   await verla(/^Mi paciente está en piso/);
   await expect(casa.getByText("Su cirugía ya está programada")).toBeVisible();
+
+  // Se fue de alta: que ya no está y el día, en las dos.
+  psql(`begin; set local session_replication_role = replica;
+        update public.estancias set egreso_en = now(), egreso_tipo = 'alta' where id = '${estancia}';
+        update public.cirugias set estado = 'realizada', programacion_actual_id = null where id = '${cirugia}'; commit;`);
+  for (const cual of [/^Mi fecha de cirugía/, /^Mi paciente está en piso/]) {
+    await verla(cual);
+    await expect(
+      casa.getByRole("heading", { name: "El paciente ya no está en piso." }),
+    ).toBeVisible();
+    await expect(casa.getByText(/^Fecha de egreso: /)).toBeVisible();
+    await expect(casa.getByText(/programad/)).toHaveCount(0);
+  }
   await calle.close();
 });
