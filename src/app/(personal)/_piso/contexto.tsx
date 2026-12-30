@@ -1858,6 +1858,7 @@ export function ProveedorPiso({
           texto,
           solicitudId,
           hojaId,
+          yaEntregada,
           papel,
         }) => {
           setSolicitud((s) => (s === de ? null : s));
@@ -1889,8 +1890,8 @@ export function ProveedorPiso({
             return;
           }
           mostrar({
-            titulo: "Solicitud impresa",
-            mensaje,
+            titulo: yaEntregada ? "Ya estaba pedida" : "Solicitud impresa",
+            mensaje: yaEntregada ? [texto, paciente].filter(Boolean).join(" · ") : mensaje,
             icono: "imprimir",
             tono: "verde",
             enPagina: true,

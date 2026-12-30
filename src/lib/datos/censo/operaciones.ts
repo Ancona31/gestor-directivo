@@ -1070,6 +1070,8 @@ export interface PrimerTiempo {
   pendienteId: string;
   /** Lo que regresa «No se imprimió» y el «Deshacer» de «Ya la entregué»: esta, no la última (1527). */
   solicitudId: string;
+  /** Cómo quedó en la base: puede no ser lo de este toque, si la misma persona ya la había pedido. */
+  modo: "impresa" | "sin_imprimir";
   /** La puso este toque, aunque la respuesta haya llegado al segundo intento. */
   cambio: boolean;
 }
@@ -1078,11 +1080,17 @@ function primerTiempo(crudo: unknown, clave: string | undefined): PrimerTiempo {
   const r = crudo as {
     pendiente_id: string;
     repetida: boolean;
-    solicitud: { id: string; clave_idempotencia: string | null; deshecha_en: string | null };
+    solicitud: {
+      id: string;
+      modo: PrimerTiempo["modo"];
+      clave_idempotencia: string | null;
+      deshecha_en: string | null;
+    };
   };
   return {
     pendienteId: r.pendiente_id,
     solicitudId: r.solicitud.id,
+    modo: r.solicitud.modo,
     cambio:
       !r.repetida ||
       (!!clave && r.solicitud.clave_idempotencia === clave && !r.solicitud.deshecha_en),

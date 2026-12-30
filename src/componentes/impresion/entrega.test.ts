@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { controlDePapel, imprimirHojas, limpiarImpresion, soltarImpresion } from "./entrega";
+import {
+  compartir,
+  controlDePapel,
+  imprimirHojas,
+  limpiarImpresion,
+  soltarImpresion,
+} from "./entrega";
+import { MARCA_IMPRESION } from "@/lib/navegacion/momento-seguro";
 import type { HojaDibujada } from "./pdf";
 
 /** Una página mínima: lo que se agrega, si sigue ahí y cuándo se decodifican sus imágenes. */
@@ -11,7 +18,10 @@ class Nodo {
   complete = true;
   naturalWidth = 10;
   constructor(readonly tipo: string) {}
-  setAttribute() {}
+  readonly marcas = new Set<string>();
+  setAttribute(cual: string) {
+    this.marcas.add(cual);
+  }
   append() {}
   remove() {
     this.isConnected = false;
@@ -38,7 +48,11 @@ beforeEach(() => {
     },
     head: agregar,
     body: agregar,
-    querySelectorAll: () => nodos.filter((n) => n.isConnected),
+    // `[a]` o `[a]:not([b])`.
+    querySelectorAll: (selector: string) => {
+      const [con, sin] = [...selector.matchAll(/\[([\w-]+)\]/g)].map((m) => m[1]);
+      return nodos.filter((n) => n.isConnected && n.marcas.has(con) && !n.marcas.has(sin));
+    },
   });
   imprimio = () => oyentes.get("beforeprint")?.forEach((f) => f());
   print.mockReset().mockImplementation(() => imprimio());
@@ -47,6 +61,7 @@ beforeEach(() => {
       oyentes.set(q, (oyentes.get(q) ?? new Set()).add(f)),
     removeEventListener: (q: string, f: () => void) => oyentes.get(q)?.delete(f),
     setTimeout: (f: () => void, ms: number) => setTimeout(f, ms),
+    clearTimeout: (t: number) => clearTimeout(t),
     print,
   });
 });
@@ -110,5 +125,58 @@ describe("cerrar la hoja mientras se imprime", () => {
     await vi.advanceTimersByTimeAsync(3_000);
     await expect(sale).resolves.toBe("sin_dialogo");
     expect(enPagina()).toEqual([]);
+  });
+});
+
+describe("mientras la hoja de compartir está abierta, la app no se recarga", () => {
+  const PDF = {} as File;
+  let terminar: { bien: () => void; mal: (e: unknown) => void };
+  const deteniendo = () =>
+    nodos.filter((n) => n.isConnected && n.tipo === "div" && n.marcas.has(MARCA_IMPRESION)).length;
+  beforeEach(() => {
+    vi.stubGlobal("navigator", {
+      share: () =>
+        new Promise<void>((bien, mal) => {
+          terminar = { bien, mal };
+        }),
+    });
+  });
+
+  it("desde que se abre hasta que se comparte, aunque se cierre la pantalla que la abrió", async () => {
+    const papel = controlDePapel();
+    const sale = compartir(PDF, "x");
+    expect(deteniendo()).toBe(1);
+    papel.cerrar();
+    limpiarImpresion();
+    expect(deteniendo()).toBe(1);
+    terminar.bien();
+    await expect(sale).resolves.toBe("compartido");
+    expect(deteniendo()).toBe(0);
+  });
+
+  it("cancelada, se suelta", async () => {
+    const sale = compartir(PDF, "x");
+    terminar.mal(Object.assign(new Error(), { name: "AbortError" }));
+    await expect(sale).resolves.toBe("cancelado");
+    expect(deteniendo()).toBe(0);
+  });
+
+  it("si el navegador nunca avisa que se cerró, se suelta sola a los 5 minutos", async () => {
+    vi.useFakeTimers();
+    void compartir(PDF, "x");
+    await vi.advanceTimersByTimeAsync(299_000);
+    expect(deteniendo()).toBe(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(deteniendo()).toBe(0);
+  });
+
+  it("si no se pudo abrir, no detiene nada", async () => {
+    vi.stubGlobal("navigator", {
+      share: () => {
+        throw Object.assign(new Error(), { name: "NotAllowedError" });
+      },
+    });
+    await expect(compartir(PDF, "x")).resolves.toBe("bloqueado");
+    expect(deteniendo()).toBe(0);
   });
 });

@@ -34,6 +34,7 @@ import {
   valoracionNoApta,
   type PedidoDelHilo,
   type PedidoDeVarias,
+  type PrimerTiempo,
   type RespuestaHilo,
 } from "@/lib/datos/censo";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
@@ -121,7 +122,7 @@ export async function solicitarSinImprimirAccion(
 export async function marcarSolicitudImpresaAccion(
   formatoEmitidoId: string,
   clave?: string,
-): Promise<Resultado<Cambio & { solicitudId: string }>> {
+): Promise<Resultado<Cambio & Pick<PrimerTiempo, "solicitudId" | "modo">>> {
   if (!UUID.test(formatoEmitidoId)) return { ok: false, error: "Hoja desconocida." };
   return conCaptura(async (c) => {
     const s = await marcarSolicitudImpresa(
@@ -129,7 +130,7 @@ export async function marcarSolicitudImpresaAccion(
       formatoEmitidoId,
       clave && UUID.test(clave) ? clave : undefined,
     );
-    return { cambio: s.cambio, solicitudId: s.solicitudId };
+    return { cambio: s.cambio, solicitudId: s.solicitudId, modo: s.modo };
   });
 }
 

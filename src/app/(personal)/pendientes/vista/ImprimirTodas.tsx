@@ -72,6 +72,8 @@ const ids = (l: readonly Hoja[]) => l.map((x) => x.id).join(",");
 
 interface Vuelta {
   salieron: number;
+  /** De esas, las que la misma persona ya había entregado sin imprimir: así quedaron. */
+  yaEntregadas: number;
   sinMarcar: Emitida[];
   motivo: string;
   /** Las que marcó este toque: se pueden regresar. */
@@ -83,6 +85,7 @@ interface Vuelta {
 }
 const nuevaVuelta = (): Vuelta => ({
   salieron: 0,
+  yaEntregadas: 0,
   sinMarcar: [],
   motivo: "",
   propias: [],
@@ -210,6 +213,7 @@ export function ImprimirTodas({
           pendienteId: h.pendienteId,
           nombre: h.nombre,
         });
+      else if (hecha.modo === "sin_imprimir") v.yaEntregadas += 1;
     }
     v.motivo ||= r.valor.fallas[0]?.error ?? "";
     router.refresh();
@@ -261,9 +265,16 @@ export function ImprimirTodas({
       setFase("faltaron");
       return;
     }
+    const conHoja = impresas - v.yaEntregadas;
     if (!propias.length && impresas)
       piso.avisar({
-        titulo: impresas === 1 ? "Solicitud impresa" : `${impresas} solicitudes impresas`,
+        titulo: !conHoja
+          ? impresas === 1
+            ? "Ya estaba pedida"
+            : "Ya estaban pedidas"
+          : conHoja === 1
+            ? "Solicitud impresa"
+            : `${conHoja} solicitudes impresas`,
         mensaje: ["Ahora a recabar", nota?.texto].filter(Boolean).join(" · "),
         icono: "imprimir",
         tono: "verde",

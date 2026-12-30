@@ -39,10 +39,36 @@ export function compartir(archivo: File, titulo: string): Promise<ResultadoCompa
   } catch (e) {
     return Promise.resolve(clasificar(e));
   }
-  return promesa.then(
-    () => "compartido" as const,
-    (e: unknown) => clasificar(e),
-  );
+  const soltar = papelAfuera();
+  return promesa
+    .then(
+      () => "compartido" as const,
+      (e: unknown) => clasificar(e),
+    )
+    .finally(soltar);
+}
+
+/** Hay navegadores que nunca dicen si la hoja de compartir se cerró: pasado esto, se da por cerrada. */
+const COMPARTIR_MAX_MS = 5 * 60_000;
+const AFUERA = "data-compartiendo";
+
+/**
+ * Mientras la hoja de compartir está abierta no hay papel en la página, y recargarla por una versión
+ * nueva perdería la respuesta: saldría en papel sin quedar anotada. Un lugar vacío con la marca de la
+ * impresión detiene la recarga, y solo eso: los datos frescos siguen llegando (momento-seguro.ts).
+ */
+function papelAfuera(): () => void {
+  const lugar = document.createElement("div");
+  lugar.setAttribute(MARCA, "");
+  lugar.setAttribute(AFUERA, "");
+  lugar.setAttribute("aria-hidden", "true");
+  lugar.hidden = true;
+  document.body.append(lugar);
+  const tope = window.setTimeout(() => lugar.remove(), COMPARTIR_MAX_MS);
+  return () => {
+    window.clearTimeout(tope);
+    lugar.remove();
+  };
 }
 
 function clasificar(e: unknown): ResultadoCompartir {
@@ -68,7 +94,7 @@ const MARCA = MARCA_IMPRESION;
 export function limpiarImpresion() {
   soltarLimpiezaDiferida?.();
   enElDialogo = false;
-  document.querySelectorAll(`[${MARCA}]`).forEach((n) => n.remove());
+  document.querySelectorAll(`[${MARCA}]:not([${AFUERA}])`).forEach((n) => n.remove());
 }
 
 /** Ya se llamó a `print()` con las hojas que están en la página: el diálogo puede seguir abierto. */

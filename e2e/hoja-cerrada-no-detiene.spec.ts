@@ -279,6 +279,17 @@ for (const [caso, titulo, motivo] of [
     await ctx.close();
   });
 
+/** Con la hoja abierta sale otra versión: la recarga queda esperando a que sea seguro. */
+async function saleOtraVersion(page: Page) {
+  await page.route("**/api/version", (r) => r.fulfill({ json: { version: "nueva-de-prueba" } }));
+  await page.waitForTimeout(16_000); // antes de 15 s la app no vuelve a preguntar
+  const pregunto = page.waitForResponse("**/api/version");
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await pregunto;
+}
+
 test("computadora: con versión nueva esperando, las hojas del papel no se van hasta volver a tocar", async ({
   browser,
 }) => {
@@ -289,14 +300,7 @@ test("computadora: con versión nueva esperando, las hojas del papel no se van h
   await renglon(page, id).locator("[data-circulo]").click();
   const boton = hojaDe(page).locator("[data-imprimir-formato]");
   await expect(boton).toBeEnabled({ timeout: 45_000 });
-  // Con la hoja abierta sale otra versión: la recarga queda esperando a que sea seguro.
-  await page.route("**/api/version", (r) => r.fulfill({ json: { version: "nueva-de-prueba" } }));
-  await page.waitForTimeout(16_000); // antes de 15 s la app no vuelve a preguntar
-  const pregunto = page.waitForResponse("**/api/version");
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event("focus"));
-  });
-  await pregunto;
+  await saleOtraVersion(page);
   await boton.click();
   // La hoja se cierra y lo de otra persona sigue llegando, con el papel en su sitio.
   await loDeOtraLlegaSolo(page, otraAgrega, id);
@@ -365,6 +369,103 @@ test("teléfono: con la marca en camino y la hoja cerrada, el siguiente guardado
   await expect(renglon(page, nuevo)).toBeVisible({ timeout: 20_000 });
   await ctx.close();
 });
+
+/** Una impresora que tarda en avisar: `print()` regresa y hasta 1.5 s después dice que se abrió. */
+function impresoraTardada() {
+  window.print = () => {
+    (window as unknown as { __mando: boolean }).__mando = true;
+    window.setTimeout(() => window.dispatchEvent(new Event("afterprint")), 1_500);
+  };
+}
+
+for (const [aparato, vista, guion] of [
+  ["teléfono: con la hoja de compartir abierta", TELEFONO, compartirEnEspera],
+  ["computadora: con el diálogo por avisar", COMPUTADORA, impresoraTardada],
+] as const)
+  test(`${aparato} y versión nueva esperando, cerrar la de Argus no recarga antes de marcar`, async ({
+    browser,
+  }) => {
+    const { j, otraAgrega } = await escenario();
+    const id = await otraAgrega("501");
+    const { ctx, page } = await enPendientes(browser, vista, [guion], j);
+    await conectado(page, otraAgrega, id);
+    await renglon(page, id).locator("[data-circulo]").click();
+    const boton = hojaDe(page).locator("[data-imprimir-formato]");
+    await expect(boton).toBeEnabled({ timeout: 45_000 });
+    await saleOtraVersion(page);
+    await boton.click();
+    if (vista === TELEFONO) await compartiendo(page, 1);
+    else await page.waitForFunction(() => "__mando" in window, null, { timeout: 45_000 });
+    await page.evaluate(() => {
+      (window as unknown as { __misma: boolean }).__misma = true;
+    });
+    await hojaDe(page).getByLabel("Cerrar").click();
+    await expect(hojaDe(page)).toBeHidden();
+    if (vista === TELEFONO) {
+      // Lo de otra persona sí sigue llegando.
+      const nuevo = await otraAgrega("503");
+      await expect(renglon(page, nuevo)).toBeVisible({ timeout: 20_000 });
+      await page.waitForTimeout(4_000);
+      expect(await page.evaluate(() => "__misma" in window)).toBe(true);
+      await soltar(page, 0);
+    }
+    await expect.poll(() => impresa(id), { timeout: 20_000 }).toBe("1");
+    // Ya marcada, la versión nueva entra (en la computadora, al volver a tocar la página).
+    if (vista === TELEFONO)
+      await expect
+        .poll(() => page.evaluate(() => "__misma" in window).catch(() => true), { timeout: 20_000 })
+        .toBe(false);
+    await ctx.close();
+  });
+
+const quedo = (id: string) =>
+  psql(`select string_agg(modo, ',') from public.pendiente_solicitudes
+         where pendiente_id = '${uuid(id)}' and deshecha_en is null`);
+
+for (const primero of ["impresa", "sin_imprimir"] as const)
+  test(`teléfono: el mismo pendiente impreso y entregado sin imprimir queda «${primero}» y el aviso no dice otra cosa`, async ({
+    browser,
+  }) => {
+    const { j, otraAgrega } = await escenario();
+    const id = await otraAgrega("501");
+    const { ctx, page } = await enPendientes(browser, TELEFONO, [compartirEnEspera], j);
+    await expect(renglon(page, id)).toBeVisible({ timeout: 20_000 });
+    await esperarHidratacion(renglon(page, id).locator("[data-circulo]"));
+    await tocarImprimir(page, id);
+    await compartiendo(page, 1);
+    await hojaDe(page).getByLabel("Cerrar").click();
+    await expect(hojaDe(page)).toBeHidden();
+
+    // La hoja se vuelve a abrir en el mismo renglón antes de que salga la primera.
+    await renglon(page, id).locator("[data-circulo]").click();
+    const sinImprimir = hojaDe(page).getByRole("button", { name: /sin imprimir/ });
+    await expect(sinImprimir).toBeEnabled({ timeout: 20_000 });
+    let dejarPasar = () => {};
+    const permiso = new Promise<void>((s) => (dejarPasar = s));
+    let enCamino = 0;
+    const hoja = uuid(
+      psql(`select id from public.formatos_emitidos where pendiente_id = '${uuid(id)}'`),
+    );
+    await page.route("**/*", async (ruta) => {
+      const r = ruta.request();
+      const suya = (x: string) => (r.postData() ?? "").startsWith(`["${x}"`);
+      if (!esAccion(r) || !(suya(hoja) || suya(id))) return ruta.fallback();
+      enCamino += 1;
+      if (enCamino === 1) await permiso;
+      await ruta.fallback().catch(() => {});
+    });
+    if (primero === "impresa") await soltar(page, 0);
+    else await sinImprimir.click();
+    await expect.poll(() => enCamino).toBe(1);
+    if (primero === "impresa") await sinImprimir.click();
+    else await soltar(page, 0);
+    dejarPasar();
+    await expect(page.getByText("Ya estaba pedida", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    expect(quedo(id)).toBe(primero);
+    await ctx.close();
+  });
 
 /** Una impresora con el diálogo abierto: avisa que se abrió, y que se cerró no lo avisa nunca. */
 function dialogoAbierto() {

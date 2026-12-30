@@ -187,6 +187,8 @@ export function HojaSolicitud({
     hojaId: string | null;
     /** La impresión que se puede regresar; null si ya estaba pedida y no hay nada propio que deshacer. */
     solicitudId: string | null;
+    /** La misma persona ya la había entregado sin imprimir, y así quedó. */
+    yaEntregada?: boolean;
     /** Lo que salió, por si hay que abrirlo otra vez. */
     papel: Papel;
   }) => void;
@@ -395,6 +397,7 @@ export function HojaSolicitud({
   const salio = async (e: Emitida, senal: AbortSignal) => {
     if (!abierta) return;
     let solicitudId: string | null = null;
+    let yaEntregada = false;
     if (suyo && e.id) {
       if (!senal.aborted) setFase("marcando");
       let sinRespuesta = false;
@@ -417,6 +420,7 @@ export function HojaSolicitud({
         return;
       }
       if (r.valor.cambio) solicitudId = r.valor.solicitudId;
+      else yaEntregada = r.valor.modo === "sin_imprimir";
     }
     // Las hojas del papel pasan a quien puede volver a abrirlas («No se imprimió»): aquí ya no se sueltan.
     const h = hojasPapel.current?.blob === e.blob ? hojasPapel.current : null;
@@ -433,6 +437,7 @@ export function HojaSolicitud({
       texto: suyo?.texto,
       hojaId: e.id,
       solicitudId,
+      yaEntregada,
       papel: { blob: e.blob, nombre: e.nombre, dibujadas },
     });
   };
