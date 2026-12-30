@@ -396,6 +396,12 @@ export type Database = {
 "autor_ultimo_cambio":
 { Args: { "p_autor": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_columnas": (string)[],"p_registro": string,"p_tabla": string }; Returns: Json
                            },
+"autoriza_de_formato":
+{ Args: { "p_servicio": string }; Returns: Json
+                           },
+"autoriza_de_hoja":
+{ Args: { "p_hoja": string,"p_servicio": string }; Returns: Json
+                           },
 "avanzar_prealtas":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -3625,6 +3631,9 @@ export type Database = {
                            },
 "guardado_choque":
 { Args: { "p_ahora": Json,"p_columnas": Json,"p_datos": (string)[],"p_pista": string,"p_registro": string,"p_tabla": string }; Returns: undefined
+                           },
+"guardado_en_hoja":
+{ Args: { "p_autoriza": boolean,"p_hoja": string,"p_servicio": string }; Returns: Json
                            },
 "guardado_listo":
 { Args: { "p_clave": string,"p_resultado": Json }; Returns: Json
