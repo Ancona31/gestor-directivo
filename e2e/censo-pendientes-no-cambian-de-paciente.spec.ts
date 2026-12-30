@@ -427,6 +427,76 @@ for (const [aparato, viewport] of [
     });
 }
 
+/** El Censo en computadora, ya quieto, y su encabezado «Cama». */
+async function tablaDelCenso(browser: Browser, e: Escenario) {
+  const page = await comoResidente(browser, e, COMPUTADORA);
+  await page.goto("/censo");
+  await sinAviso(page);
+  const cama = page.getByRole("columnheader", { name: /^Cama/ });
+  await esperarHidratacion(cama.getByRole("button").first());
+  await page.waitForTimeout(2_500);
+  return { page, cama };
+}
+
+test("Censo en computadora: al cambiar de vista, el primer toque en «Cama» ordena", async ({
+  browser,
+}) => {
+  const { page, cama } = await tablaDelCenso(browser, await escenario("otro", "Curación"));
+  for (const vista of ["Mi vista", "Oficial"]) {
+    // La tabla se monta de nuevo y el encabezado queda donde estaba: sin esperar.
+    await page.locator("label:visible").filter({ hasText: vista }).click();
+    await cama.click();
+    await expect(cama, vista).toHaveAttribute("aria-sort", "ascending");
+  }
+  await page.context().close();
+});
+
+// Un aviso arriba recorre la tabla: el encabezado queda donde estaba un paciente, o un paciente donde estaba él.
+for (const [que, baja] of [
+  ["baja: el toque que iba a la 301 no ordena", true],
+  ["sube: el toque que iba a «Cama» no abre a un paciente", false],
+] as const)
+  for (const ms of [0, 200, 400])
+    test(`Censo en computadora: la tabla ${que}, a los ${ms} ms`, async ({ browser }) => {
+      const e = await escenario("otro", "Curación");
+      const { page, cama } = await tablaDelCenso(browser, e);
+      const cayo = await cama.evaluate(
+        async (th, [baja, ms]) => {
+          const tabla = th.closest("table")!;
+          const primero = tabla.querySelector<HTMLElement>("tbody tr")!;
+          const aviso = document.createElement("div");
+          aviso.style.height = `${baja ? th.clientHeight : primero.offsetHeight}px`;
+          const arriba = tabla.parentElement!;
+          const espera = (n: number) => new Promise((r) => setTimeout(r, n));
+          if (!baja) {
+            arriba.before(aviso);
+            await espera(1_500);
+          }
+          const c = th.getBoundingClientRect();
+          const x = c.x + 20;
+          const y = baja ? primero.getBoundingClientRect().top + 8 : c.y + c.height / 2;
+          if (baja) arriba.before(aviso);
+          else aviso.remove();
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          await espera(ms);
+          const t = document.elementFromPoint(x, y)!;
+          t.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true, clientX: x, clientY: y }),
+          );
+          return t.closest("thead") ? "encabezado" : t.closest("tbody tr") ? "paciente" : "nada";
+        },
+        [baja, ms] as const,
+      );
+      expect(cayo).toBe(baja ? "encabezado" : "paciente");
+      await page.waitForTimeout(1_000);
+      await expect(cama).not.toHaveAttribute("aria-sort", /./);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      // Pasado el momento, sí ordena.
+      await cama.click();
+      await expect(cama).toHaveAttribute("aria-sort", "ascending");
+      await page.context().close();
+    });
+
 /**
  * Completa el primer renglón, espera a que la lista se asiente y toca «Deshacer». El toque cae `ms` después de
  * que el renglón regresa: en él, o en el punto donde estaba el segundo.

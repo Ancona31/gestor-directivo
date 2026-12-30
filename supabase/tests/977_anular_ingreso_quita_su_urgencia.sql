@@ -49,8 +49,12 @@ create or replace function pg_temp.fila(cirugia uuid) returns public.cirugia_urg
 language sql security definer as $$ select * from public.cirugia_urgencias where cirugia_id = cirugia $$;
 -- Como si la urgencia hubiera entrado hace dos días y siguiera sin cerrarse: Quirófano pide cerrarla.
 create or replace function pg_temp.hace_dos_dias(cirugia uuid) returns void
-language sql security definer set session_replication_role = replica as $$
-  update public.cirugia_urgencias set entrada_en = now() - interval '2 days' where cirugia_id = cirugia $$;
+language plpgsql security definer as $$
+begin
+  set local session_replication_role = replica;
+  update public.cirugia_urgencias set entrada_en = now() - interval '2 days' where cirugia_id = cirugia;
+  set local session_replication_role = origin;
+end $$;
 create or replace function pg_temp.sin_cierre(cirugia uuid) returns uuid
 language sql security definer as $$
   select app.quirofano_pendiente_sin_cierre(cirugia) $$;
