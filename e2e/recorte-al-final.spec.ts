@@ -611,7 +611,7 @@ for (const [por, que, en, ms, cuenta] of [
   ["tipo", "cerrar «N hechos»", "panel", 450, true],
   ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 100, false],
   ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 400, false],
-  ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 500, false],
+  ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 540, false],
   ["cama", "cerrarlo justo cuando otra persona quita uno", "panel", 1_000, true],
 ] as const)
   test(`Pendientes por ${por} en iPad, al final: ${que}; a los ${ms} ms el toque en ${en === "camas" ? "otra cama" : "la lista"} ${cuenta ? "sí cuenta" : "no completa a otro"}`, async ({

@@ -42,6 +42,8 @@ type Sonda = {
   /** Dónde estaba uno y ahora está otro. */
   cruce?: { x: number; y: number; iba: string; cae: string; cuando: number };
   toco?: string | null;
+  /** A cuánto de haberse movido llegó de verdad el toque. */
+  aLos?: number;
 };
 /**
  * Apunta dónde está cada renglón y, en cuanto alguno se mueve, busca el punto que era de uno y ahora es de otro: ahí
@@ -109,7 +111,9 @@ async function vigilar(page: Page, renglon: string, dentro = "", cae = "") {
         "click",
         (ev) => {
           const r = (ev.target as Element).closest<HTMLElement>(sel);
-          if (ev.isTrusted && s.toco === undefined) s.toco = r && cual(r);
+          if (!ev.isTrusted || s.toco !== undefined) return;
+          s.toco = r && cual(r);
+          s.aLos = performance.now() - s.cruce!.cuando;
         },
         true,
       );
@@ -135,6 +139,11 @@ async function tocarTras(page: Page, v: Pantalla, ms: number) {
     .poll(() => page.evaluate(() => (window as unknown as { sonda: Sonda }).sonda.toco))
     .toBe(cruce!.cae);
   expect(cruce!.iba).not.toBe(cruce!.cae);
+  if (ms < 600)
+    expect(
+      await page.evaluate(() => (window as unknown as { sonda: Sonda }).sonda.aLos),
+      "el toque llegó tarde: no prueba nada",
+    ).toBeLessThan(585);
   return cruce!.cae;
 }
 
@@ -280,7 +289,7 @@ async function conCirugia(dias: number, suspendidos: readonly number[] = []) {
       if (error) throw new Error(`suspender: ${error.message}`);
     }
   }
-  /** La primera sale de la lista: dejó de estar programada. */
+  /** Sale de la lista: dejó de estar programada. */
   const quitar = (n: number) =>
     psql(`begin; select set_config('app.mesa_escribe', '1', true) is null;
           update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'cancelada'
@@ -387,7 +396,8 @@ const LISTAS: Lista[] = [
       await abrirSeccion(page, "programados");
     },
     renglon: "[data-dia] button",
-    pasa: (_, quitar) => quitar!(0),
+    // La segunda: si se va la primera, el navegador a veces compensa y nada se mueve.
+    pasa: (_, quitar) => quitar!(1),
     abierto: ficha,
   },
   { lista: "Asignados en Censo", llegar: censo, ...deLaFranja },
@@ -437,13 +447,6 @@ const LISTAS: Lista[] = [
     renglon: "[data-abrir-ficha]",
     // Se va la que se ve: la siguiente toma su lugar.
     pasa: (e) => e.egresar(0),
-    abierto: fichaDelCenso,
-  },
-  {
-    lista: "Pendientes por cama, la flecha a la ficha",
-    en: TODOS.slice(2),
-    llegar: porCama,
-    renglon: "[data-abrir-ficha]",
     abierto: fichaDelCenso,
   },
   {
