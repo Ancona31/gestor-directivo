@@ -56,6 +56,13 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 30-dic-2026 (quincuagésima cuarta parte, 06:25 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+
+- **137, PR 424:** `a1404b539`, ya con el bloque A y los menores. Pasó con Acceso y Rendimiento; navegador 5 de 5. **Orden del PM:** 426, 425 (bloque B) y luego el 424. **No traer nada** hasta que el PM avise que entró el B; entonces traer `develop` (toca también `Fecha.tsx` y `atencion-paciente.ts`), subir y avisarle con el sha en verde. Los vistos siguen valiendo si solo cambia la unión.
+- **`bloque-lista`** `36636439f` (sin PR, con el bloque A): **135 y 138 terminadas**. 135 pasó con Quirófano. La tele, enviada a Acceso. Todo en verde en local.
+  - Falta: 139 (Quirófano da la punta), 136, 141 y entrada (Piso), y la **142 (1508)**, que espera la 1507 de Piso; ver la idea abajo.
+- Base local `dva` = develop hasta 1485, sin demo: sirve de plantilla.
+
 RELEVO 30-dic-2026 (quincuagésima tercera parte, 06:05 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 
 - **137, PR 424:** Ángel aprobó captura y textos; pasó con Acceso y Rendimiento; CI verde en `40517dba6`. **Entra después del bloque A (PR 423).** Al entrar el 423: traer `develop`, resolver los `import` de `Fecha.tsx`, incluir `db963b18b` y avisar al PM con el sha en verde y el visto de Rendimiento; Acceso ve solo lo de la queja.
