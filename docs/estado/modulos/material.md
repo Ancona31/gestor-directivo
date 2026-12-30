@@ -759,3 +759,4 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **Esperando:** aviso del Project Manager para el 410 (número 1485); sha nuevo del 408 de Piso (72); función de Piso (127 c) y matrícula de Acceso (PR 409) para el vale (solo el médico tratante en el papel).
 - **Trampas:** Postgres local se apaga solo (`service postgresql start`); el montaje no tiene tiempo real ni archivos.
 - **02:20 UTC · las tres revisiones de Quirófano pasan** (128 a `835ba7327`, 128 d y e `19c0e53c2`, 1473 `92af0c738`), MCP sí; una menor en 128 a a 320 px. Copias y bases ya borradas. Nada en curso; queda lo de «Esperando».
+- **En curso: 128 b de Quirófano**, comprobante del paciente, `qx-comprobante` `726718614` sobre `835ba7327` (1491; la 1483 es de Administrativo, ya revisada por Acceso; lo público del QR lo ve Acceso). Copia `/home/user/wt/rb`, bases `rbsql` y `navb`. Contestar a Quirófano y una línea al Project Manager, con MCP sí / no.
