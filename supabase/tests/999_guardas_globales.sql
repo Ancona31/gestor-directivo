@@ -1224,6 +1224,12 @@ begin
     ('app.fn_reimprimir_formato(uuid, uuid)', '{authenticated}'),
     ('app.fn_formatos_de_estancia(uuid)', '{authenticated}'),
     ('app.persona_de_formato(uuid, uuid)', '{}'),
+    -- A nombre de quién sale cada formato (1593).
+    ('app.jefatura_de_hoy(uuid)', '{}'),
+    ('app.firma_ese_dia(uuid, uuid, date)', '{}'),
+    ('app.firma_de_formato(uuid, uuid, uuid)', '{}'),
+    ('app.firma_de_hoja(uuid, uuid)', '{}'),
+    ('app.fn_firma_de_hoja(uuid)', '{authenticated}'),
     ('app.fn_datos_formato(uuid)', '{authenticated}'),
     -- Pendientes que pide el médico de base y su asignación a un residente (0352).
     ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb, uuid)', '{}'),

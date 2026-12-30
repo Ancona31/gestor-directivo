@@ -66,3 +66,17 @@ cambian; no se agregó ni se quitó ninguna opción, ayuda, valor precargado ni 
 Las etiquetas de renglón son las de la maqueta aprobada donde la maqueta las nombra («Producto»,
 «Paquetes», «Especialidad», «Motivo», «Región», «Disponible inmediata o en quirófano»); el resto
 conserva su texto. Para lectores de pantalla, «Se ve en» sigue llamándose «Color».
+
+## A nombre de quién sale cada hoja
+
+- **El médico tratante.** Si hoy tiene una ausencia en el calendario, de cualquier tipo, su suplente. Si no hay suplente
+  o tampoco está, el jefe (o quien suple la jefatura).
+- **Sin tratante:** en consulta externa, el médico que la manda; en urgencia, su cirujano. Con la misma regla.
+- **Tratante de baja, o suplente de fuera que ya terminó, con el paciente todavía a su nombre:** su suplente, si tiene
+  una ausencia vigente con uno; si no, el jefe, hasta que se reasigne.
+- **Quien imprime no firma:** sigue en el pie. En el 4-30-8, «Médico directivo que autoriza» sigue siendo el jefe.
+- **La reimpresión conserva el nombre de la primera vez.** Una hoja de antes de esta regla toma el del día en que se
+  reimprime por primera vez, y lo conserva.
+- **Sin matrícula**, el renglón deja una raya para escribirla. Nunca sale la de otra persona. Si se captura después, la
+  reimpresión ya la lleva.
+- «Hoy» es el día de cada hospital. La regla vive en la base: `app.firma_de_formato` (1593).
