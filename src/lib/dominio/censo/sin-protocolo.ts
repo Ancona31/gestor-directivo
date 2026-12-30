@@ -7,8 +7,11 @@
  * transfusión y la glucosa no operable: los mismos de 0641 (jefe y base, no el residente), motivo
  * obligatorio de un toque, y queda registrado con el valor. Si además falta protocolo, la misma
  * decisión pone las dos marcas.
+ *
+ * Desde 1509 (Ángel, 30 dic) lo que falta del protocolo ya no pide motivo: el paciente grave va
+ * directo a «Solicitar urgencia» y los demás, también el operado, a una advertencia y a «Mi servicio».
  */
-import type { JuicioProtocolo, MotivoProtocolo } from "./fila";
+import type { FilaCenso, JuicioProtocolo, MotivoProtocolo } from "./fila";
 import { esGraveDelProtocolo } from "./motivos-protocolo";
 
 export const MOTIVOS_SIN_PROTOCOLO = [
@@ -36,6 +39,41 @@ export function puedeProgramarSinProtocolo(rol: string | null | undefined): bool
 export function gravesSinCubrir(juicio: JuicioProtocolo | null | undefined): MotivoProtocolo[] {
   if (!juicio || juicio.requiere === false) return [];
   return juicio.motivos.filter((m) => esGraveDelProtocolo(m.clave));
+}
+
+/** Por dónde se programa sin protocolo (1509): `urgencia` abre «Solicitar urgencia»; `directo`, la advertencia. */
+export type CaminoSinProtocolo = "urgencia" | "directo";
+
+/**
+ * La acción de la ficha, o null si no hay nada que hacer por aquí: quien no puede, quien ya tiene
+ * cirugía programada, quien ya está listo (sigue el camino normal) o ya la tiene puesta. El grave
+ * siempre puede pedir su urgencia, esté como esté.
+ */
+export function caminoSinProtocolo(
+  f: Pick<FilaCenso, "grave" | "estado" | "programar_directo"> & {
+    cirugia: Pick<NonNullable<FilaCenso["cirugia"]>, "estado"> | null;
+  },
+  rol: string | null | undefined,
+): CaminoSinProtocolo | null {
+  if (!puedeProgramarSinProtocolo(rol)) return null;
+  if (f.grave) return "urgencia";
+  if (
+    f.programar_directo ||
+    f.cirugia?.estado === "programada" ||
+    f.estado === "programado" ||
+    f.estado === "listo_para_programar"
+  )
+    return null;
+  return "directo";
+}
+
+/** «Programar sin protocolo · Dra. X» (la marca de la ficha; 1509). */
+export function leyendaProgramarDirecto(f: Pick<FilaCenso, "programar_directo">): string | null {
+  const d = f.programar_directo;
+  if (!d) return null;
+  return [d.programada ? "Programado sin protocolo" : "Programar sin protocolo", d.quien]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**

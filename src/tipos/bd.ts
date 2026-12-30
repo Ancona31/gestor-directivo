@@ -2524,6 +2524,9 @@ export type Database = {
 "fn_deshacer_pendiente":
 { Args: { "p_clave"?: string,"p_pendiente": string }; Returns: Json
                            },
+"fn_deshacer_programar_directo":
+{ Args: { "p_directa": string }; Returns: Json
+                           },
 "fn_deshacer_reactivacion":
 { Args: { "p_anterior": string,"p_clave"?: string,"p_visto"?: Json }; Returns: Json
                            },
@@ -3187,6 +3190,9 @@ export type Database = {
                            },
 "fn_programar_pendiente":
 { Args: { "p_clave"?: string,"p_duracion_min"?: number,"p_inicio": string,"p_pendiente": string,"p_sala": string,"p_version"?: number }; Returns: Json
+                           },
+"fn_programar_directo":
+{ Args: { "p_clave"?: string,"p_estancia": string }; Returns: Json
                            },
 "fn_programar_sin_protocolo":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
@@ -5793,6 +5799,18 @@ export type Database = {
 "programar_condicion_con":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']>,"p_protocolo": Json }; Returns: Json
                            },
+"programar_directo_faltas":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
+"programar_directo_impide":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
+"programar_directo_ver":
+{ Args: { "p_estancia": string }; Returns: Json
+                           },
+"programar_directo_vigente":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
+                           },
 "programar_efectos":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_d": Json,"p_lote": string,"p_notas": string,"p_quien": string }; Returns: Database["public"]['Tables']["solicitudes_material"]['Row']
                           SetofOptions: {
@@ -5964,6 +5982,9 @@ export type Database = {
                            },
 "puede_no_aplica_de":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_completa": boolean,"p_es_jefe": boolean,"p_personal": string,"x": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: boolean
+                           },
+"puede_programar_directo":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "puede_subir_logo":
 { Args: { "p_ruta": string }; Returns: boolean
@@ -13426,6 +13447,62 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "programacion_cambios_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"programaciones_directas": {
+                  Row: {
+                    "actualizado_en": string,"cirugia_id": string | null,"clave_idempotencia": string | null,"deshecha_en": string | null,"deshecha_por": string | null,"estancia_id": string,"faltaba": NonNullable<Json>,"id": string,"puesta_en": string,"puesta_por": string,"servicio_id": string,"terminada_en": string | null,"unidad_id": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizado_en"?: string,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"estancia_id": string,"faltaba": NonNullable<Json>,"id"?: string,"puesta_en"?: string,"puesta_por": string,"servicio_id": string,"terminada_en"?: string | null,"unidad_id": string,"version"?: number
+                  }
+                  Update: {
+                    "actualizado_en"?: string,"cirugia_id"?: string | null,"clave_idempotencia"?: string | null,"deshecha_en"?: string | null,"deshecha_por"?: string | null,"estancia_id"?: string,"faltaba"?: NonNullable<Json>,"id"?: string,"puesta_en"?: string,"puesta_por"?: string,"servicio_id"?: string,"terminada_en"?: string | null,"unidad_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "programaciones_directas_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "programaciones_directas_deshecha_por_servicio_id_fkey"
+      columns: ["deshecha_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "programaciones_directas_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "programaciones_directas_puesta_por_servicio_id_fkey"
+      columns: ["puesta_por","servicio_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "programaciones_directas_servicio_id_fkey"
+      columns: ["servicio_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "programaciones_directas_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "programaciones_directas_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

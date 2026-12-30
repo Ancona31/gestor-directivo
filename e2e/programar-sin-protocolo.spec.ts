@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
+import { entrarJefe } from "./apoyo/mi-servicio-bloques";
+import { abrirBloque } from "./apoyo/tarjeta";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -12,8 +14,8 @@ import {
   type Jefatura,
 } from "./apoyo/supabase";
 
-// Camino 2 (0641): «Programar sin protocolo / de urgencia», la única salida de lo que detiene el
-// camino normal; y «Se sugiere reprogramar» (burbuja que se cierra) en un programado al que le
+// «Programar sin protocolo quirúrgico» (1509; Ángel, 30 dic): una advertencia, sin motivo, y directo a
+// Quirófano; el grave, a su urgencia. Y «Se sugiere reprogramar» (burbuja que se cierra) en un programado al que le
 // salió algo serio. Ángel, 6 dic. No depende de la hora del día. Datos ficticios.
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
@@ -144,50 +146,87 @@ test("residente: no ve «Programar sin protocolo»; la página le dice que es de
   await ctx.close();
 });
 
-test("médico de base: programa sin protocolo con motivo de un toque; queda marcado y se deshace", async ({
+test("médico de base: una advertencia y queda en «Por programar»; la ficha dice quién, y se deshace", async ({
   browser,
 }) => {
   const j = await sembrarJefatura();
-  const p = await conProtocolo(j, "Paciente Prueba Urgencia", { vpa: false });
-  expect(psql(`select estado from public.estancias where id = '${p.estanciaId}'`)).toBe(
-    "recien_ingresado",
-  );
+  const p = await conProtocolo(j, "Paciente Prueba Directo", { vpa: false });
+  const estado = () => psql(`select estado from public.estancias where id = '${p.estanciaId}'`);
+  expect(estado()).toBe("recien_ingresado");
   const ctx = await contexto(browser, { width: 390, height: 844 });
   const page = await entrarPersona(ctx, j, j.medicos[0]);
   const f = await ficha(page, p);
-  await f.getByText("Programar sin protocolo…").click();
+  await abrirBloque(f, "acciones");
+  await f.getByText("Programar sin protocolo quirúrgico").click();
   await expect(page).toHaveURL(new RegExp(`/censo/${p.estanciaId}/sin-protocolo$`), {
     timeout: 20_000,
   });
-  // El aviso con TODO lo que falta, y el motivo obligatorio.
-  await expect(page.getByText("Al paciente le hacen falta cosas")).toBeVisible();
+  // La advertencia dice lo que falta y no pide motivo.
+  await expect(page.getByText("No tiene protocolo quirúrgico completo")).toBeVisible();
   await expect(page.getByRole("region", { name: "Le falta" })).toContainText(/VPA/);
-  const programar = page.getByRole("button", { name: "Programar sin protocolo" });
-  await expect(programar).toBeDisabled();
-  await page.getByRole("button", { name: "Urgencia", exact: true }).click();
-  await programar.click();
-  await expect(page).toHaveURL(/\/censo\?paciente=/, { timeout: 20_000 });
-  expect(psql(`select estado from public.estancias where id = '${p.estanciaId}'`)).toBe(
-    "listo_para_programar",
-  );
+  await expect(page.getByText(/Motivo/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByText("Quedó en «Por programar»")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("La jefatura le da día y sala.")).toBeVisible();
+  // Tocar el botón no cambia el estado ni cierra lo que falta.
+  expect(estado()).toBe("recien_ingresado");
   expect(
-    psql(`select motivo || ' · ' || (faltaba @> '[{"clave": "falta_vpa"}]')::text
-            from public.protocolo_excepciones where estancia_id = '${p.estanciaId}'`),
-  ).toBe("urgencia · true");
-  // La VPA sigue abierta: el protocolo no se da por hecho.
-  expect(
-    psql(`select count(*) from public.pendientes where estancia_id = '${p.estanciaId}'
-            and tipo = 'vpa' and estado = 'abierto'`),
-  ).toBe("1");
+    psql(`select (faltaba @> '[{"clave": "falta_vpa"}]')::text
+            from public.programaciones_directas where estancia_id = '${p.estanciaId}'`),
+  ).toBe("true");
+  expect(abiertoDe(p.estanciaId, "vpa")).not.toBe("");
   const f2 = await ficha(page, p);
-  const marca = f2.locator("[data-marca-sin-protocolo]");
-  await expect(marca).toContainText("Sin protocolo completo · Urgencia");
-  await marca.click();
-  await page.getByRole("button", { name: "Deshacer «Sin protocolo completo»" }).click();
-  await expect(page).toHaveURL(/\/censo\?paciente=/, { timeout: 20_000 });
-  expect(psql(`select estado from public.estancias where id = '${p.estanciaId}'`)).toBe(
-    "recien_ingresado",
+  const marca = f2.locator("[data-marca-programar-directo]");
+  await expect(marca).toContainText(`Programar sin protocolo · ${j.medicos[0]}`);
+  await expect(marca).toContainText(/VPA/);
+  await marca.getByRole("button", { name: "Deshacer" }).click();
+  await expect(marca).toHaveCount(0, { timeout: 20_000 });
+  expect(
+    psql(`select (deshecha_en is not null)::text from public.programaciones_directas
+           where estancia_id = '${p.estanciaId}'`),
+  ).toBe("true");
+  await ctx.close();
+});
+
+test("operado en evolución: el jefe sigue a «Mi servicio» con el paciente puesto; grave, directo a su urgencia", async ({
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const p = await conProtocolo(j, "Paciente Prueba Operado", { vpa: false });
+  // Operado y en evolución: aquí como dueño, sin pasar por Quirófano.
+  psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
+                                     diagnostico_texto, procedimiento_planeado_texto)
+          select unidad_id, servicio_id, paciente_id, id, 'piso', 'realizada', 'Fractura', 'Osteosíntesis'
+            from public.estancias where id = '${p.estanciaId}';
+        update public.estancias set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Infección'
+         where id = '${p.estanciaId}'`);
+  const ctx = await contexto(browser);
+  const page = await ctx.newPage();
+  await entrarJefe(page, j);
+  let f = await ficha(page, p);
+  await abrirBloque(f, "acciones");
+  await f.getByText("Programar sin protocolo quirúrgico").click();
+  await expect(page.getByText("No tiene protocolo quirúrgico completo")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText("no tiene un protocolo que saltar")).toHaveCount(0);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page).toHaveURL(/\/quirofano/, { timeout: 20_000 });
+  expect(
+    psql(`select e.estado || ' · ' || (select count(*) from public.protocolo_inicios i where i.estancia_id = e.id)
+            from public.estancias e where e.id = '${p.estanciaId}'`),
+  ).toBe("en_evolucion · 0");
+
+  psql(
+    `update public.estancias set grave = true, grave_motivo = 'Choque' where id = '${p.estanciaId}'`,
   );
+  f = await ficha(page, p);
+  await expect(f.locator('[data-programar-sin-protocolo="urgencia"]')).toHaveAttribute(
+    "href",
+    `/quirofano/urgencia?paciente=${p.estanciaId}`,
+  );
+  await f.locator('[data-programar-sin-protocolo="urgencia"]').click();
+  await expect(page).toHaveURL(/\/quirofano\/urgencia/, { timeout: 20_000 });
   await ctx.close();
 });
 

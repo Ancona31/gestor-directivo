@@ -663,6 +663,16 @@ begin
     ('app.protocolo_excepcion_terminar(uuid)', '{}'),
     ('app.fn_programar_sin_protocolo(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_sin_protocolo(uuid)', '{authenticated}'),
+    -- «Programar sin protocolo quirúrgico», directo a Quirófano (1509).
+    ('app.programar_directo_vigente(public.estancias)', '{authenticated}'),
+    ('app.programar_directo_faltas(public.estancias)', '{}'),
+    ('app.programar_directo_impide(public.estancias)', '{}'),
+    ('app.puede_programar_directo()', '{}'),
+    ('app.programar_directo_ver(uuid)', '{authenticated}'),
+    ('app.fn_programar_directo(uuid, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_programar_directo(uuid)', '{authenticated}'),
+    ('app.programacion_directa_fija()', '{}'),
+    ('app.programacion_directa_terminar()', '{}'),
     -- Hb para transfundir y glucosa no operable detienen el «listo»; «Programar de todos modos» (0960).
     ('app.num_corto(numeric)', '{authenticated,service_role}'),
     ('app.labs_graves(jsonb, jsonb)', '{authenticated,service_role}'),
