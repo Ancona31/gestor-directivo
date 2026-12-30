@@ -78,6 +78,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-30-153 · Botón de apagado para todo lo de pacientes, en Atención a pacientes | Administrativo; revisa Acceso | 30-dic-2026 | **Unido y publicado** (450, 1526); falta que Ángel lo pruebe, sin insistir | Ángel |
 | 2026-12-30-154 · Cirugías suspendidas que se quedan abiertas | Quirófano; revisaron Piso, Material y Base | 30-dic-2026 | **Unido y publicado** (455, 1528) | — |
 | 2026-12-30-155 · Qué cuenta como suspendida, y la cirugía al dar de alta | Quirófano; revisan Piso, Base y Material | 30-dic-2026 | **Unido** (457, 1529). Queda una pregunta: si la que ya estaba suspendida se quita sola al egresar | Ángel |
+| 2026-12-30-157 · «No se pudo» que se pierde sin aviso | Piso; revisa Rendimiento | 30-dic-2026 | Mandado a construir, sin SQL | Piso |
 | 2026-12-30-156 · Tarjeta del paciente: ordenar solo el texto | Piso, con un agente aparte | 30-dic-2026 | Copiar solo la afiliación: **unido y publicado** (456). Tres maquetas rechazadas; prepara una sola, la de hoy con el texto ordenado. No se construye hasta el sí de Ángel | Piso, luego Ángel |
 | 2026-12-30-152 · Todo lo que lee la familia, caso por caso | Administrativo, Piso y Quirófano | 30-dic-2026 | Terminado: 104 situaciones; de ahí salió el 151 corregido | — |
 | 2026-12-30-151 · Lo que lee la familia (29 frases) | Administrativo; revisan Acceso, Piso, Quirófano y Base | 30-dic-2026 | **Unido y publicado** (447, 1523); frases aprobadas | — |
