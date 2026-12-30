@@ -64,6 +64,13 @@ begin
          = (select array_agg(x order by x) from jsonb_array_elements(app.ms_cola() -> 'piso') i,
                    jsonb_array_elements_text(i #> '{sinProtocolo,falta}') x where (i #>> '{ref,id}')::uuid = pg_temp.t('p2')),
          pg_temp.ficha('p2')::text;
+  -- Los donadores que pidió Piso: faltan mientras no digan que ya están.
+  assert pg_temp.ficha('p1') @> '{"sangre": null, "sangreLista": false}', pg_temp.ficha('p1')::text;
+  perform app.fn_crear_pendiente(pg_temp.t('p1'), 'donadores', 'Donadores ficticios', '{"escrito": true, "paquetes": 2}');
+  assert pg_temp.ficha('p1') @> '{"sangre": 2, "sangreLista": false}', pg_temp.ficha('p1')::text;
+  perform app.fn_resolver_pendiente(p.id, 'Ya están') from public.pendientes p
+   where p.estancia_id = pg_temp.t('p1') and p.tipo = 'donadores' and p.estado = 'abierto';
+  assert pg_temp.ficha('p1') @> '{"sangre": 2, "sangreLista": true}', pg_temp.ficha('p1')::text;
   -- La vecina no la ve; la suya, sí.
   assert pg_temp.ficha('v') is null;
   perform pg_temp.soy('carla');
@@ -75,7 +82,7 @@ reset role;
 do $$
 begin
   perform pg_temp.soy('carla');
-  assert app.ms_puntos_externa(pg_temp.t('x1')) is null and app.ms_sangre_de(null, pg_temp.t('x2')) is null
+  assert app.ms_puntos_externa(pg_temp.t('x1')) is null and app.ms_sangre_de(null, pg_temp.t('x2')) = '{"sangre": null, "sangreLista": false}'
          and app.ms_puntos_piso(pg_temp.t('p1')) is null;
 end $$;
 rollback;

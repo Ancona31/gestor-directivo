@@ -41,7 +41,7 @@
   detenidas y suspendidas. Abre edad, afiliación, diagnóstico, cirugía con su tiempo y el protocolo punto por punto: hasta cuándo
   vale, cuándo venció o por qué falta, con las mismas reglas que deciden si está completo. En computadora flota junto a la cola; en
   celular es una hoja. Tocar el renglón sigue tomándola para programar. «Donadores» cuenta como falta solo si se pidió sangre y no
-  hay ninguno.
+  hay ninguno; si en Piso ya dijeron que están, no falta.
 - El material: tarjeta en la ficha, estado en cada bloque y renglón, y «Falta material usado» en la barra
   (`material-de-osteosintesis.md` §7 ter). «Elegir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
   de consulta externa.

@@ -37,8 +37,8 @@ function textoDePunto(p: PuntoFichaCola, hoy: string): string {
 
 const paquetes = (n: number) => `${n} ${n === 1 ? "paquete" : "paquetes"}`;
 
-/** Los donadores solo faltan si se pidió sangre; basta uno (la misma regla de la mesa). */
-function donadores(i: ItemColaMs, sangre: number | null): RenglonFichaCola {
+/** Los donadores solo faltan si se pidió sangre; basta uno (la misma regla de la mesa) o que en Piso ya estén. */
+function donadores(i: ItemColaMs, sangre: number | null, listos: boolean): RenglonFichaCola {
   const n = i.protocolo.donadores;
   const base = { clave: "donadores", nombre: "Donadores" } as const;
   const hay = n === 1 ? "1 donador" : `${n} donadores`;
@@ -49,11 +49,10 @@ function donadores(i: ItemColaMs, sangre: number | null): RenglonFichaCola {
       texto: sangre ? `${hay} · se pidieron ${paquetes(sangre)}` : hay,
     };
   if (!sangre) return { ...base, estado: "no_pide", texto: "No se pidió sangre" };
-  return {
-    ...base,
-    estado: "falta",
-    texto: `${sangre === 1 ? "Se pidió" : "Se pidieron"} ${paquetes(sangre)} · ningún donador`,
-  };
+  const pedidos = `${sangre === 1 ? "Se pidió" : "Se pidieron"} ${paquetes(sangre)}`;
+  return listos
+    ? { ...base, estado: "si", texto: `${pedidos} · en Piso ya están los donadores` }
+    : { ...base, estado: "falta", texto: `${pedidos} · ningún donador` };
 }
 
 /** Punto por punto; null si la copia guardada todavía no lo trae. */
@@ -66,7 +65,7 @@ export function protocoloDeLaCola(i: ItemColaMs, hoy: string): RenglonFichaCola[
       estado: p.estado,
       texto: textoDePunto(p, hoy),
     })),
-    donadores(i, i.ficha.sangre),
+    donadores(i, i.ficha.sangre, i.ficha.sangreLista === true),
   ];
 }
 

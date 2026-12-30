@@ -79,6 +79,10 @@ describe("los detalles de la cola", () => {
       "donadores si: 1 donador · se pidieron 2 paquetes",
     );
     expect(textos(item({}, 2)).at(-1)).toBe("donadores si: 2 donadores");
+    // En Piso ya dijeron que están, aunque aquí nadie haya puesto cuántos.
+    expect(textos(item({ sangre: 2, sangreLista: true })).at(-1)).toBe(
+      "donadores si: Se pidieron 2 paquetes · en Piso ya están los donadores",
+    );
     expect(tituloProtocolo(protocoloDeLaCola(item({}), HOY)!)).toBe("Protocolo completo");
   });
 
