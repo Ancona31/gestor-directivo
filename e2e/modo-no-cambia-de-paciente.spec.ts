@@ -7,6 +7,7 @@ import {
   comoResidente,
   escenario,
   sinAviso,
+  sinAvisoTardio,
   type Escenario,
 } from "./apoyo/otro-paciente";
 import { modoCompartir, simularCompartir, simularImpresora } from "./apoyo/impresion";
@@ -693,7 +694,7 @@ for (const [aparato, viewport] of APARATOS)
           const boton = page.locator(`${zona} [data-voy-yo]:visible`).first();
           await esperarHidratacion(boton);
           await page.waitForTimeout(800);
-          await sinAviso(page);
+          await sinAvisoTardio(page);
           await expect(page.getByRole("dialog")).toHaveCount(0);
           return { page, boton, viewport: v, zona };
         };
@@ -836,7 +837,7 @@ for (const ms of [0, 100, 200, 400]) {
       const boton = page.locator(`${zona} [data-voy-yo]:visible`).first();
       await esperarHidratacion(boton);
       await page.waitForTimeout(800);
-      await sinAviso(page);
+      await sinAvisoTardio(page);
       return { page, boton, viewport: COMPUTADORA };
     };
     const m = await enModo();
