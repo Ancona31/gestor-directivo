@@ -117,6 +117,7 @@ describe("lo que lee el paciente", () => {
       hora: null,
       llamar: false,
       faltan: ["lab", "mat"],
+      valoraciones: [],
       pidio: false,
     });
     const puesta = { ...cirugia, estado: "con_fecha", fecha: "2027-01-06", hora: "08:00" };
@@ -132,8 +133,28 @@ describe("lo que lee el paciente", () => {
     };
     const de = (x: object) => leerInicio({ ...base, piso: { ...piso, ...x } }, true, ninguna)!.piso;
     expect(de({ faltan: ["mat", "lab"], cama: "12" })).toEqual({
-      va: { actualizado: "hoy, 7:40", ya: ["rx"], faltan: ["lab", "mat"], fecha: null, hora: null },
+      va: {
+        actualizado: "hoy, 7:40",
+        ya: ["rx"],
+        faltan: ["lab", "mat"],
+        valoraciones: [],
+        listo: false,
+        fecha: null,
+        hora: null,
+      },
     });
+    expect(de({ faltan: [], listo: true })?.va?.listo).toBe(true);
+    // La valoración de otro servicio, con su nombre también en «Mi fecha».
+    const conInt = { ...piso, faltan: ["int", "lab"], valoraciones: ["Cardiología", null] };
+    const cirugia = { estado: "espera", faltan: ["int", "lab"] };
+    const i = leerInicio({ ...base, cirugia, piso: conInt }, true, ninguna)!;
+    expect(i.cirugia?.valoraciones).toEqual(["Cardiología", null]);
+    expect(renglonesDeFaltas(i.piso!.va!.faltan, i.piso!.va!.valoraciones)).toEqual([
+      "Estudios de laboratorio",
+      "Valoración por Cardiología",
+      "Valoración por otro servicio",
+    ]);
+    expect(renglonesDeFaltas(["int"])).toEqual(["Valoración por otro servicio"]);
     expect(de({ actualizado: "2026-12-26 18:05" })?.va?.actualizado).toBe("el 26 dic, 18:05");
     expect(de({ fecha: "2027-01-06", hora: "13:30" })?.va?.hora).toBe("13:30");
     expect(de({ actualizado: undefined, estado: null })).toEqual({ va: null });
