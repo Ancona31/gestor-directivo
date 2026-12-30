@@ -2240,8 +2240,8 @@ interface Borrador {
   serie: SerieEscrita;
 }
 
-/** El pendiente de siempre, sin asignar ni repetir: también el del renglón de agregar del pase. */
-export function envioSimple(
+/** El pendiente de siempre, sin asignar ni repetir. */
+function envioSimple(
   piso: Pick<ReturnType<typeof usePiso>, "esJefe" | "avisar" | "revisar">,
   estanciaId: string,
   que: PedidoPendiente,
@@ -2282,6 +2282,9 @@ export function AgregarPendiente({
   p,
   egresado = false,
   textoInicial,
+  eligeTipo = false,
+  alCancelar,
+  alMandar,
 }: {
   abierto: boolean;
   alCerrar: () => void;
@@ -2290,6 +2293,12 @@ export function AgregarPendiente({
   egresado?: boolean;
   /** Lo ya escrito en otro lado (el renglón de agregar del pase): la hoja abre con ello. */
   textoInicial?: string;
+  /** El tipo siempre se elige: abre sin ninguno y «Agregar» se enciende al elegirlo (el pase). */
+  eligeTipo?: boolean;
+  /** Se cerró sin agregar: lo que quedó escrito, para regresarlo a donde se escribió. */
+  alCancelar?: (texto: string) => void;
+  /** Se mandó (o ya quedó): lo escrito allá ya no espera. */
+  alMandar?: () => void;
 }) {
   const piso = usePiso();
   // Se cierra al momento de guardar; si no se guardó, regresa con lo escrito.
@@ -2308,7 +2317,15 @@ export function AgregarPendiente({
   // «Se repite» (0599): curación diaria con foto, glucemia cada turno… La pide cualquiera.
   const serie = useSerieNueva(abierta, antes?.serie);
   // Lista de ajustes: solo un renglón abierto a la vez («Tipo», «Para», «Cada cuánto»…).
-  const renglones = useRenglonAbierto(abierta);
+  // Con el texto ya puesto, los tipos salen desplegados.
+  const conTexto = eligeTipo && !antes && Boolean(textoInicial?.trim());
+  const renglones = useRenglonAbierto(abierta, conTexto ? "tipo" : null);
+
+  // Ahí el foco va a la hoja: ni abre el teclado sobre los tipos ni un Enter sostenido la cierra.
+  const hoja = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (abierta && conTexto) hoja.current?.focus({ preventScroll: true });
+  }, [abierta, conTexto]);
 
   // Cada apertura empieza en blanco: sin texto, «Pendiente simple», sin servicio ni paquetes.
   const [abiertoAntes, setAbiertoAntes] = useState(abierta);
@@ -2333,6 +2350,10 @@ export function AgregarPendiente({
     soltar();
     if (abierto) alCerrar();
   }
+  function cancelar() {
+    alCancelar?.(texto);
+    cerrar();
+  }
   /** El camino de cada quien: la serie, el del jefe, el del médico de base o el de siempre. */
   function envioPara(que: PedidoPendiente): EnvioDePendiente {
     if (serie.activa) {
@@ -2355,6 +2376,7 @@ export function AgregarPendiente({
     if (deAlta(p))
       return envio.esperando(iniciar, (r) => {
         if (!r.ok) return setError(r.error);
+        alMandar?.();
         cerrar();
         const deOtroCamino = serie.activa || delJefe.hayOpciones || pedido.medicoBase;
         piso.preguntarSiDifiere(p, deOtroCamino ? undefined : (r.id ?? undefined));
@@ -2374,6 +2396,7 @@ export function AgregarPendiente({
       ...regresarCon(p.estancia_id, borrador),
     });
     if (noSalio) return setError(noSalio);
+    alMandar?.();
     cerrar();
   }
   const tipoSangreExpediente = p.paciente.tipo_sangre;
@@ -2387,13 +2410,15 @@ export function AgregarPendiente({
   // El tipo elegido no se puede pedir con «Se repite» (la serie no lo admite). Varios abiertos del
   // mismo tipo sí valen (q1).
   const noVa = porQueNoSePide(escrito.categoria, serieTipos, p);
+  const sinTipo = eligeTipo && !escrito.elegida;
   const porBoton =
-    noVa || egresado ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
+    noVa || egresado || sinTipo ? null : pedidoEscrito(texto, soloSinSerie, !tipoSangreExpediente);
   const enviarLoDeAhora = useUltimo(() => {
     if (porBoton) enviar(porBoton);
   });
   function guardar() {
-    if (serie.confirmando) return;
+    // La hoja que ya se va, o que ya está guardando, no manda otra vez.
+    if (!abierta || ocupado || serie.confirmando) return;
     setError(null);
     serie.cuidar(enviarLoDeAhora, setError);
   }
@@ -2406,7 +2431,7 @@ export function AgregarPendiente({
     <Modal
       abierto={abierta}
       alCerrar={() => {
-        if (!serie.confirmando) cerrar();
+        if (!serie.confirmando) cancelar();
       }}
       titulo="Agregar pendiente"
       descripcion={descripcion}
@@ -2423,14 +2448,16 @@ export function AgregarPendiente({
           >
             Agregar
           </Boton>
-          <Boton variante="gris" onClick={cerrar} disabled={serie.confirmando}>
+          <Boton variante="gris" onClick={cancelar} disabled={serie.confirmando}>
             Cancelar
           </Boton>
         </>
       }
     >
       <form
-        className="flex flex-col gap-3 pb-1"
+        ref={hoja}
+        tabIndex={-1}
+        className="flex flex-col gap-3 pb-1 outline-none"
         onSubmit={(e) => {
           e.preventDefault();
           guardar();
@@ -2447,7 +2474,7 @@ export function AgregarPendiente({
               : (error ?? undefined)
           }
           maxLength={300}
-          autoFocus
+          autoFocus={!conTexto}
           enterKeyHint="done"
           data-campo-pendiente=""
         />
@@ -2456,6 +2483,7 @@ export function AgregarPendiente({
             texto={texto}
             valor={escrito}
             alCambiar={setEscrito}
+            sinElegir={sinTipo}
             servicios={servicios}
             renglones={renglones}
             serie={serieTipos}
