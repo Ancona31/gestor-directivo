@@ -840,3 +840,4 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
   - **Trampa:** `montar.sh abajo` borra el detalle de las pruebas que fallan; copiar `salida/` antes. Copias por quitar al terminar: `/home/user/wt/r154`, `r454`, `r456`; base `r154sql`.
 - **30-dic · Dictámenes enviados:** 455 (el 154, `e3a75e2fe`) **pasa** y 456 (`8fdd643d9`) **pasa**, los dos con MCP sí; avisado el Project Manager. Copias y bases borradas.
 - **Queda solo el 454 de Piso:** esperar su sha nuevo y mirar «Continuar» pasados 30 minutos sin recargar, con su prueba. La prueba que fallaba a veces (3 de 60) es de la prueba, no de la app: el segundo toque cae mientras el primero sigue guardando.
+- **30-dic · 455 repetido en `554dfe165`** (mismo cambio, solo trae `develop`): **pasa**, con la prueba en pantalla sobre esa versión. Avisados Quirófano y el Project Manager. Sigue solo el 454 de Piso.
