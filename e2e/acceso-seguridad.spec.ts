@@ -316,7 +316,8 @@ test("computadora del piso: se busca el nombre (sin lista completa, sin acentos)
   const piso = (await sesionesDe(j.servicioId)).find((s) => !s.revocada_en)!;
   expect(piso.personal_declarado_id).toBe(residenteId);
 
-  await page.getByRole("button", { name: "Terminar" }).click();
+  // El de la barra: el que flota se quita en cuanto ella sale.
+  await page.locator("[data-terminar-en-barra]").click();
   await expect(page).toHaveURL(/\/desbloquear/);
   await expect(page.getByRole("heading", { name: "¿Quién eres?" })).toBeVisible();
   const cerrada = (await sesionesDe(j.servicioId)).find((s) => s.id === piso.id)!;
