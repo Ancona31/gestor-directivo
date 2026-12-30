@@ -172,18 +172,30 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await tel.getByLabel(/Correo/).fill("maria@ejemplo.mx");
   await tel.getByRole("button", { name: "Seguir" }).click();
   await tel.getByLabel("Escríbalo con sus palabras").fill("Quiero saber qué estudios me faltan.");
+  await tel.clock.install();
   await tel.getByRole("button", { name: "Sacar turno" }).click();
   await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  await expect(tel.getByText(/vuelva a cargar esta página\.$/)).toBeVisible();
 
-  // El jefe lo ve con lo que escribió, y al llamarlo el teléfono lo dice.
+  // El jefe lo ve con lo que escribió. «Su turno» no pregunta sola: lo nuevo sale al recargar.
   await page.goto("/administrativo/atencion");
   await page.getByRole("button", { name: "Siguiente paciente" }).click();
   await expect(page.getByText("Quiero saber qué estudios me faltan.")).toBeVisible();
   await expect(page.getByRole("link", { name: "55 0000 0014" })).toBeVisible();
-  await expect(tel.getByText("María G., pase con el jefe")).toBeVisible({ timeout: 20_000 });
+  let preguntas = 0;
+  tel.on("request", (q) => void (q.url().includes("/api/atencion/") && preguntas++));
+  await tel.clock.runFor(120_000);
+  expect(preguntas).toBe(0);
+  await expect(tel.getByText("Es el siguiente")).toBeVisible();
+  await tel.reload();
+  await tel.getByRole("button", { name: /^Ver mi turno/ }).click();
+  await expect(tel.getByText("María G., pase con el jefe")).toBeVisible();
   await page.getByRole("button", { name: "Ya entró" }).click();
   await page.getByRole("button", { name: "Terminó" }).click();
-  await expect(tel.getByText("Gracias por venir.")).toBeVisible({ timeout: 20_000 });
+  // También al volver a abrirla.
+  await tel.getByRole("button", { name: "Atrás" }).click();
+  await tel.getByRole("button", { name: /^Ver mi turno/ }).click();
+  await expect(tel.getByText("Gracias por venir.")).toBeVisible();
 
   // Desde su casa: escribe, sin turno.
   const casa = await browser.newContext({

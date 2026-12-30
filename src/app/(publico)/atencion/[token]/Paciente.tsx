@@ -21,10 +21,8 @@ import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
 import { Piso } from "./Piso";
 import { Cambio, Queja, Registrada, Solicitud, Venga } from "./Queja";
 import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
-import { Revisar } from "./Revisar";
+import { Revisar, SinRed, useAlDia } from "./Revisar";
 import { usePaciente, type Pedir } from "./usePaciente";
-
-const PREGUNTAR_MS = 10_000;
 
 type Paso =
   | "inicio"
@@ -624,7 +622,7 @@ function Escribe({
   );
 }
 
-/** Se actualiza solo mientras lo mira. */
+/** Lee al abrirla. No se actualiza sola: para ver cómo va se recarga la página. */
 function Turno({
   turno: t,
   pedir,
@@ -634,20 +632,16 @@ function Turno({
   pedir: Pedir;
   alVolver: () => void;
 }) {
-  const espera = t !== null;
-  useEffect(() => {
-    if (!espera) return;
-    const preguntar = () => {
-      if (document.visibilityState === "visible") void pedir({ que: "abrir", sello: null });
-    };
-    const reloj = window.setInterval(preguntar, PREGUNTAR_MS);
-    document.addEventListener("visibilitychange", preguntar);
-    return () => {
-      window.clearInterval(reloj);
-      document.removeEventListener("visibilitychange", preguntar);
-    };
-  }, [espera, pedir]);
+  const { queda, leer } = useAlDia(pedir, null);
+  const atras = <Atras alVolver={alVolver} />;
 
+  if (queda === "sinRed")
+    return (
+      <>
+        {atras}
+        <SinRed alReintentar={leer} />
+      </>
+    );
   if (!t)
     return (
       <>
@@ -667,17 +661,20 @@ function Turno({
   const numero = <p className="text-[6rem] leading-none font-bold tabular-nums">{t.numero}</p>;
   if (t.pasa)
     return (
-      <div role="status">
-        <Tarjeta fuerte>
-          <h1 className="text-cuerpo">Es su turno</h1>
-          {numero}
-          <p className="text-titulo-3 font-semibold">{`${t.quien}, pase con el jefe`}</p>
-        </Tarjeta>
-      </div>
+      <>
+        {atras}
+        <div role="status">
+          <Tarjeta fuerte>
+            <h1 className="text-cuerpo">Es su turno</h1>
+            {numero}
+            <p className="text-titulo-3 font-semibold">{`${t.quien}, pase con el jefe`}</p>
+          </Tarjeta>
+        </div>
+      </>
     );
   return (
     <>
-      <Atras alVolver={alVolver} />
+      {atras}
       <Tarjeta>
         <h1 className="text-cuerpo text-texto-secundario">Su turno</h1>
         {numero}
@@ -690,7 +687,8 @@ function Turno({
         </Tarjeta>
       </div>
       <p className="px-2 text-center text-cuerpo text-texto-secundario">
-        Vale solo por hoy. Esté pendiente de la pantalla.
+        Vale solo por hoy. Esté pendiente de la pantalla de la sala. Para ver aquí cómo va, vuelva a
+        cargar esta página.
       </p>
     </>
   );
