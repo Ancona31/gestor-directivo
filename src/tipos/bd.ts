@@ -12474,12 +12474,6 @@ isOneToOne: false
       referencedRelation: "estancias"
       referencedColumns: ["id","servicio_id"]
     },{
-      foreignKeyName: "pendiente_donadores_pendiente_id_estancia_id_fkey"
-      columns: ["pendiente_id","estancia_id"]
-isOneToOne: false
-      referencedRelation: "pendientes"
-      referencedColumns: ["id","estancia_id"]
-    },{
       foreignKeyName: "pendiente_donadores_pendiente_id_servicio_id_fkey"
       columns: ["pendiente_id","servicio_id"]
 isOneToOne: false
