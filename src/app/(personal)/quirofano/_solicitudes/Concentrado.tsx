@@ -13,6 +13,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BurbujaIcono, Icono, Interruptor, Notificacion, Pantalla, clases } from "@/componentes/ui";
+import { noSabemos } from "@/lib/navegacion/acciones";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
@@ -2010,14 +2011,14 @@ function MarcaPrioritaria({ s, hoy, zona }: { s: SolicitudServicio; hoy: string;
     if (enviando !== null) return;
     setEnviando(si);
     setError(null);
-    const r = await marcarSolicitudPrioritaria(s.cirugiaId, si);
+    const r = await marcarSolicitudPrioritaria(s.cirugiaId, si).catch(noSabemos);
     if (!r.ok) setError(r.error);
     setEnviando(null);
   };
   return (
     <div className="cs-sec" data-marca-prioritaria="">
       <Interruptor
-        etiqueta="Marcar como prioritaria"
+        etiqueta={<span className="font-semibold">Marcar como prioritaria</span>}
         descripcion={
           s.prioritariaEn
             ? `La marcó la jefatura ${cuando(s.prioritariaEn, hoy, zona)}`
