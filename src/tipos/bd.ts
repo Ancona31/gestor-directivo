@@ -359,6 +359,9 @@ export type Database = {
 "atencion_turno_queja":
 { Args: { "p_canal": string,"p_persona": string,"p_queja": string }; Returns: Json
                            },
+"atencion_valoraciones":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_motivos": Json }; Returns: Json
+                           },
 "atencion_vio_fecha":
 { Args: { "p_canal": string,"p_persona": string }; Returns: Json
                            },

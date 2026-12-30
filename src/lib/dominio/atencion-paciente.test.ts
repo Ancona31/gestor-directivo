@@ -10,6 +10,7 @@ import {
   SIN_INFORMACION,
   soloTelefono,
 } from "./atencion-paciente";
+import { renglonesDeFaltas } from "./atencion";
 import { TEXTOS_DE_FABRICA } from "./atencion-incapacidad";
 import { digitoVerificadorCurp } from "./curp";
 import { generarNssDePrueba } from "./nss";
