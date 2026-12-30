@@ -21,6 +21,8 @@ import { buscarCie9 } from "@/lib/datos/quirofano/cie";
 import type { CirugiaLigable } from "@/lib/datos/quirofano/paso-externa";
 import type { OpcionCie } from "@/lib/dominio/quirofano/cie";
 import { clienteServidor } from "@/lib/datos/servidor";
+import type { CirugiaVista } from "@/lib/dominio/censo/egreso-con-cirugia";
+import type { RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
 import type {
   DatosEmbudoIngreso,
   DatosProtocolo,
@@ -114,11 +116,13 @@ export async function guardarProtocolo(entrada: {
 }
 
 // ── Anular el ingreso (plazo de la base, 15 min; quien ingresó o el jefe) ─────
+/** `vistas`: las cirugías que enseñó la tarjeta; si hay otra, no guarda y la contesta (1497). */
 export async function anularIngresoAccion(
   estanciaId: string,
-): Promise<Respuesta<{ anulada: boolean }>> {
+  vistas?: readonly CirugiaVista[],
+): Promise<Respuesta<RegistroQuitado>> {
   const c = await captura();
   if (c === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!c) return { ok: false, codigo: "sesion", error: SIN_SESION };
-  return anularIngresoReciente(c.cliente, estanciaId);
+  return anularIngresoReciente(c.cliente, estanciaId, vistas);
 }

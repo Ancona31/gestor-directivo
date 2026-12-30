@@ -32,7 +32,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.id('e1'), pg_temp.id('a1'), pg_temp.id('b1'), 'jefe', 'Ana Ficticia', pg_temp.id('f1')),
   (pg_temp.id('e2'), pg_temp.id('a1'), pg_temp.id('b1'), 'medico_base', 'Beto Ficticio', pg_temp.id('f2')),
   (pg_temp.id('e3'), pg_temp.id('a2'), pg_temp.id('b2'), 'jefe', 'Vera Ficticia', pg_temp.id('f3'));
-insert into public.medicos_base (personal_id, unidad_id, servicio_id) values (pg_temp.id('e2'), pg_temp.id('a1'), pg_temp.id('b1'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values (pg_temp.id('e2'), pg_temp.id('a1'), pg_temp.id('b1'), '13240002');
 insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta) values
   (pg_temp.id('a1'), pg_temp.id('b1'), pg_temp.id('e2'), current_date - 2, current_date + 2);
 -- Médicos 1 a 5 de A y 6 a 8 de B.
@@ -40,9 +40,9 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
   select pg_temp.id(n::text), pg_temp.id(case when n < 6 then 'a1' else 'a2' end),
          pg_temp.id(case when n < 6 then 'b1' else 'b2' end), 'medico_base', 'Doctor Ficticio ' || chr(64 + n)
     from generate_series(1, 8) n;
-insert into public.medicos_base (personal_id, unidad_id, servicio_id, orden_rol)
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, orden_rol, matricula)
   select pg_temp.id(n::text), pg_temp.id(case when n < 6 then 'a1' else 'a2' end),
-         pg_temp.id(case when n < 6 then 'b1' else 'b2' end), case when n > 5 then n - 5 end
+         pg_temp.id(case when n < 6 then 'b1' else 'b2' end), case when n > 5 then n - 5 end, (13241000 + n)::text
     from generate_series(1, 8) n;
 -- Las listas de la prueba se escriben con los números: '1,2,3'.
 create function pg_temp.l(t text) returns uuid[] language sql immutable as $$

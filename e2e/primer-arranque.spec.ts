@@ -172,6 +172,7 @@ test.describe("con INSTALACION_CODIGO en una base vacía", () => {
     await expect(tel).toHaveURL(/\/registro$/);
     await tel.getByLabel("Nombre completo").fill(nombre);
     await tel.getByRole("radio", { name: /^Médico de base de/ }).click();
+    await tel.getByLabel("Tu matrícula").fill("99001122");
     await tel.getByRole("button", { name: "Continuar" }).click();
     await expect(tel.getByText("PIN nuevo", { exact: true })).toBeVisible();
     await escribirPin(tel, "482615");

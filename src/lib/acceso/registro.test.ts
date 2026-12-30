@@ -8,6 +8,7 @@ import {
   desdeQueVale,
   gradoYRotante,
   idsParaTodos,
+  noSePuedeAutorizar,
   mensajeAlAutorizar,
   mensajeRegistro,
   nombreBuscable,
@@ -36,6 +37,8 @@ const base: SolicitudBandeja = {
   creadaEn: "2026-12-17T14:00:00Z",
   resueltaEn: null,
   parecido: null,
+  matricula: null,
+  matriculaDe: null,
   aparte: false,
 };
 
@@ -60,7 +63,14 @@ describe("formulario", () => {
     expect(problemaSolicitud({ ...vacio, categoria: "residente" })).toMatch(/grado/);
     expect(problemaSolicitud({ ...vacio, categoria: "residente", rotante: true })).toMatch(/grado/);
     expect(problemaSolicitud({ ...vacio, categoria: "residente", grado: "R8" })).toBeNull();
-    expect(problemaSolicitud({ ...vacio, categoria: "medico_base" })).toBeNull();
+  });
+
+  it("al médico de base, su matrícula: de 5 a 12 números", () => {
+    const de = (matricula?: string) =>
+      problemaSolicitud({ ...vacio, categoria: "medico_base", matricula });
+    for (const m of [undefined, "", "1234", "12a456", "1234567890123"])
+      expect(de(m)).toMatch(/matrícula/);
+    expect(de(" 1481-1001 ")).toBeNull();
   });
 
   it("el grado y si es rotante van juntos, solo de un residente", () => {
@@ -138,6 +148,42 @@ describe("bandeja", () => {
     },
     aparte: true,
   };
+
+  it("un médico de base sin matrícula, o con la de alguien que ya está, no se puede autorizar y va aparte", () => {
+    const de = (
+      matricula: string | null,
+      matricula_de: string | null,
+      categoria = "medico_base",
+    ) => {
+      const s = solicitudDeFila({
+        id: "x",
+        nombre: "Ana",
+        categoria,
+        grado: null,
+        rotante: false,
+        estado: "pendiente",
+        creada_en: "2026-12-17T00:00:00Z",
+        resuelta_en: null,
+        parecido_nombre: null,
+        parecido_tipo: null,
+        parecido_desde: null,
+        parecido_es_solicitud: false,
+        matricula,
+        matricula_de,
+      });
+      return [noSePuedeAutorizar(s), s.aparte];
+    };
+    expect(de("14811001", null)).toEqual([false, false]);
+    expect(de("14811001", "solicitud")).toEqual([false, true]);
+    for (const x of ["persona", "baja", "otro_servicio"])
+      expect(de("14811001", x)).toEqual([true, true]);
+    expect(de(null, null)).toEqual([true, true]);
+    expect(de(null, null, "residente")).toEqual([false, false]);
+    expect(mensajeAlAutorizar({ code: "23505", message: "… (matricula)" }, "")).toMatch(
+      /otra persona/,
+    );
+    expect(mensajeAlAutorizar({ code: "23502", hint: "falta_matricula" }, "")).toMatch(/No trae/);
+  });
 
   it("«Autorizar a los de base» se salta los posibles duplicados, lo ya resuelto y a los residentes", () => {
     const rechazada = {

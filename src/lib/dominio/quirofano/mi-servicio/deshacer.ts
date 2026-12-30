@@ -180,6 +180,18 @@ export function apilar(pila: readonly PasoDeshacer[], paso: PasoDeshacer): PasoD
 }
 
 /**
+ * Una recién programada para hoy se deshace solo mientras sale su aviso (1489): sin él, ese paso ya no
+ * se ofrece.
+ */
+export function pasosQueSePueden(
+  pila: PasoDeshacer[],
+  hoy: string,
+  conAviso: boolean,
+): PasoDeshacer[] {
+  return conAviso ? pila : pila.filter((p) => p.tipo !== "programar" || p.lugar.fecha > hoy);
+}
+
+/**
  * Deshacer crea filas nuevas (volver a programar o volver a prestar): los pasos anteriores de la pila
  * que hablaban de la fila vieja pasan a la nueva, para poder seguir deshaciendo.
  */

@@ -63,7 +63,13 @@ async function sembrar(): Promise<Sembrado> {
   const cirugias: Record<string, string> = {};
   for (const nombre of Object.values(NOMBRES)) {
     const { error } = await medico.schema("app").rpc("fn_solicitar_externa", {
-      p_paciente: { nss: nssFicticio(), agregado: "2F1963OR", nombre, edad: 50 },
+      p_paciente: {
+        nss: nssFicticio(),
+        agregado: "2F1963OR",
+        nombre,
+        edad: 50,
+        telefono: "9990000001",
+      },
       p_cirugia: {
         diagnostico_cie10: "M17.1",
         diagnostico_texto: "Gonartrosis derecha con dolor",

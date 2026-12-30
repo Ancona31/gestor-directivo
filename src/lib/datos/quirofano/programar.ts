@@ -189,6 +189,49 @@ export async function puedeProgramar(cliente: ClienteSupabase): Promise<boolean 
   }
 }
 
+/**
+ * Corrige el procedimiento de una cirugía ya programada (1498), desde «Mi servicio». `visto`: lo que decía al abrir; si otra
+ * persona ya lo cambió, no se pisa y `choque` dice cuál quedó. Quien la programó, el jefe y su suplente (lo comprueba la base).
+ */
+export async function corregirProcedimiento(
+  cliente: ClienteSupabase,
+  d: {
+    programacionId: string;
+    operacion: CodigoCapturado;
+    visto: Visto<CodigosVistos>;
+    clave?: string;
+  },
+): Promise<ResultadoProgramar<{ cambio: boolean }>> {
+  if (
+    !esId(d?.programacionId) ||
+    !d.operacion ||
+    !codigosVistosValidos(d.visto) ||
+    (d.clave !== undefined && !esId(d.clave))
+  )
+    return DATOS;
+  const mal = errorCodigoCapturado("cie9", d.operacion);
+  if (mal) return { ok: false, mensaje: mal, codigo: "datos" };
+  try {
+    const { data, error } = await cliente.schema("app").rpc("fn_corregir_procedimiento", {
+      p_programacion: d.programacionId,
+      p_procedimiento_cie9: d.operacion.codigo.trim(),
+      p_procedimiento_texto: limpio(d.operacion.complemento),
+      p_visto: d.visto as Json,
+      p_clave: d.clave,
+    });
+    if (error) {
+      const f = fallo(error);
+      if (f.codigo === "sin_permiso")
+        f.mensaje = "Lo corrigen quien la programó, el jefe del servicio y su suplente.";
+      const choque = choqueDeError(error);
+      return choque ? { ...f, choque, nombres: await nombresDelChoque(cliente, choque, d) } : f;
+    }
+    return { ok: true, cambio: !!(data as { cambio?: boolean } | null)?.cambio, avisos: [] };
+  } catch {
+    return fallo(null);
+  }
+}
+
 /** Una cirugía de Piso ya programada sin código (las de antes de 1138: `app.cirugias_sin_codigo`). */
 export interface CirugiaSinCodigo {
   cirugiaId: string;

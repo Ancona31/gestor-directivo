@@ -66,6 +66,18 @@ export async function colisiones(page: Page, selector?: string): Promise<string[
       }
       return false;
     };
+    // De una palabra que asoma a medias en el borde de un contenedor que desplaza, solo la parte que se ve.
+    const loQueSeVe = (padre: HTMLElement, r: DOMRect) => {
+      let { top, bottom } = r;
+      for (let x = padre.parentElement; x; x = x.parentElement) {
+        const e = getComputedStyle(x);
+        if (e.overflowX === "visible" && e.overflowY === "visible") continue;
+        const c = x.getBoundingClientRect();
+        top = Math.max(top, c.top);
+        bottom = Math.min(bottom, c.bottom);
+      }
+      return new DOMRect(r.left, top, r.width, Math.max(0, bottom - top));
+    };
     // Lo pegado de una caja que se desplaza por dentro (encabezados de día y columna de turnos del
     // tablero): al desplazarla, lo de abajo pasa por debajo y puede quedar tapado solo en parte.
     const desplazada = (barra: Element) => {
@@ -125,7 +137,7 @@ export async function colisiones(page: Page, selector?: string): Promise<string[
         // Dos rectángulos en renglones distintos: la palabra se partió.
         if (rects.some((r) => Math.abs(r.top - r0.top) > r0.height / 2))
           fallas.push(`palabra partida: «${m[0]}»`);
-        cajas.push({ texto: m[0], r: r0 });
+        cajas.push({ texto: m[0], r: loQueSeVe(padre, r0) });
       }
     }
     for (let i = 0; i < cajas.length; i++)

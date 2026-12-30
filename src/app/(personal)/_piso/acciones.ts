@@ -22,7 +22,6 @@ import {
   leerRegistroEstancia,
   marcarPendientesVistos,
   reasignarTratante,
-  retirarPorError,
   type CargaPorMedico,
   type DatoCompletado,
   marcarGrave,
@@ -41,6 +40,11 @@ import {
   type DiaAlta,
 } from "@/lib/datos/censo";
 import { deshacerHechoConFotos } from "@/lib/datos/censo/estudios-de-imagen";
+import {
+  deshacerRegistro,
+  leerCirugiasDelRegistro,
+  retirarDelCenso,
+} from "@/lib/datos/censo/registro-por-error";
 import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import { leerDetallesDeResidentes } from "@/lib/datos/personal-lista";
@@ -59,6 +63,8 @@ import {
   type TareaPreparacion,
   type YaHecho,
 } from "@/lib/dominio/censo";
+import type { CirugiaDeRegreso, CirugiaVista } from "@/lib/dominio/censo/egreso-con-cirugia";
+import type { CirugiasDelRegistro, RegistroQuitado } from "@/lib/dominio/censo/registro-por-error";
 
 /**
  * Operaciones de un toque de las pantallas del piso. Corren con la sesión de quien toca
@@ -376,17 +382,31 @@ export async function reasignarAccion(estanciaId: string, medicoId: string): Pro
   });
 }
 
-/** Solo el jefe, con motivo: retira al paciente del censo por error (reversible desde Jefatura). */
+/**
+ * Solo el jefe, con motivo: retira al paciente del censo por error, con la cirugía que se pidió en ese ingreso. `vistas`: las que
+ * enseñó la tarjeta; si hay otra, no guarda y la contesta (1497).
+ */
 export async function retirarPorErrorAccion(
   estanciaId: string,
   motivo: string,
-): Promise<Resultado> {
-  const limpio = motivo.trim();
-  if (!limpio) return { ok: false, error: "Escribe el motivo." };
-  return conCaptura(async (c) => {
-    await retirarPorError(c, estanciaId, limpio);
-    return undefined;
-  });
+  vistas?: readonly CirugiaVista[],
+): Promise<Resultado<RegistroQuitado>> {
+  return conCaptura((c) => retirarDelCenso(c, estanciaId, motivo, vistas));
+}
+
+/** Las cirugías que se cancelan al retirarlo y las que conservan su lugar, para decirlo antes (1497). Solo lee. */
+export async function leerCirugiasDelRegistroAccion(
+  estanciaId: string,
+): Promise<Resultado<CirugiasDelRegistro>> {
+  return conCaptura((c) => leerCirugiasDelRegistro(c, estanciaId), false);
+}
+
+/** «Deshacer» de «Retirar por error» y de «Anular ingreso»: contesta su cama y qué pasó con su cirugía (1497). */
+export async function deshacerRegistroAccion(
+  estanciaId: string,
+  registro: string | null,
+): Promise<Resultado<{ cama: string | null; cirugias: CirugiaDeRegreso[] }>> {
+  return conCaptura((c) => deshacerRegistro(c, estanciaId, registro));
 }
 
 // ── «Dar de alta» al paciente al corriente (0530) ──────────────────────────────

@@ -112,7 +112,13 @@ async function sembrar(): Promise<Escenario> {
   const programaciones: string[] = [];
   for (const [i, nombre] of pacientes.entries()) {
     const { data: solicitud, error } = await medico.schema("app").rpc("fn_solicitar_externa", {
-      p_paciente: { nss: nssFicticio(), agregado: "1M1985OR", nombre, edad: 41 + i },
+      p_paciente: {
+        nss: nssFicticio(),
+        agregado: "1M1985OR",
+        nombre,
+        edad: 41 + i,
+        telefono: "9990000001",
+      },
       p_cirugia: {
         diagnostico_cie10: "S52.3",
         diagnostico_texto: "Fractura de radio derecho",

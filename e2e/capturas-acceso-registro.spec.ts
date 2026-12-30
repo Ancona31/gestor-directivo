@@ -79,6 +79,7 @@ for (const ancho of ANCHOS) {
         await tel.page.getByRole("button", { name: p.anio, exact: true }).click();
       } else {
         await tel.page.getByRole("radio", { name: /^Médico de base de/ }).click();
+        await tel.page.getByLabel("Tu matrícula").fill("99001122");
       }
       if (i === 0) await captura(tel.page, "02-formulario", ancho.ancho);
       await tel.page.getByRole("button", { name: "Continuar" }).click();

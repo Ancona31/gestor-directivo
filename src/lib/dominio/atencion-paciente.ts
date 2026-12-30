@@ -138,6 +138,8 @@ export interface InicioDelPaciente {
     fecha: string | null;
     /** La programada, «08:00», si ya tiene fecha. */
     hora: string | null;
+    /** Su solicitud trae un teléfono al cual llamarle; no se dice cuál. */
+    llamar: boolean;
     faltan: Falta[];
     /** Hoy ya dijo que la quiere. */
     pidio: boolean;
@@ -293,6 +295,7 @@ export function leerInicio(
           estado: cirugia.estado as EstadoDeCirugia,
           fecha: siHay(cirugia.fecha),
           hora: siHay(cirugia.hora),
+          llamar: cirugia.llamar === true,
           faltan: leerFaltas(cirugia.faltan),
           pidio: cirugia.pidio === true,
         }

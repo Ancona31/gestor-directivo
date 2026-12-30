@@ -57,7 +57,14 @@ describe("NSS de 11 → 10 antes de la base", () => {
   it("solicitud de consulta externa", async () => {
     const { cliente, rpc } = clienteFalso();
     const carga = {
-      p_paciente: { nss: ONCE, agregado: "1F1980OR", nombre: "Paciente Ficticio", edad: 46 },
+      p_paciente: {
+        nss: ONCE,
+        agregado: "1F1980OR",
+        nombre: "Paciente Ficticio",
+        edad: 46,
+        telefono: "9990000001",
+        telefono_2: null,
+      },
       p_cirugia: { diagnostico_texto: "Fractura ficticia", procedimiento_texto: "RAFI ficticia" },
       p_protocolo: {},
     } as unknown as CargaSolicitud;
