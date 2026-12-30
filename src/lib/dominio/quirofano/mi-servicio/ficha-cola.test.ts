@@ -86,6 +86,28 @@ describe("los detalles de la cola", () => {
     expect(tituloProtocolo(protocoloDeLaCola(item({}), HOY)!)).toBe("Protocolo completo");
   });
 
+  it("dice lo que cuenta Piso, sin cambiar lo de la mesa", () => {
+    const piso = (pedidos: number, llegaron: number, mas = {}) => ({
+      sangre: pedidos || null,
+      sangreLista: llegaron > 0,
+      donadoresPiso: { pedidos, llegaron, sinNumero: false, contestado: true, ...mas },
+    });
+    const dice = (f: Partial<FichaCola>, n: 0 | 1 | 2 = 0) => textos(item(f, n)).at(-1);
+    expect(dice(piso(2, 1))).toBe("donadores si: Se pidieron 2 paquetes · en Piso, 1 de 2");
+    expect(dice(piso(2, 0))).toBe("donadores falta: Se pidieron 2 paquetes · en Piso, 0 de 2");
+    expect(dice(piso(2, 2), 1)).toBe(
+      "donadores si: 1 donador · se pidieron 2 paquetes · en Piso, 2 de 2",
+    );
+    // Pedidos y todavía sin decir cuántos.
+    expect(dice(piso(2, 0, { contestado: false }))).toBe(
+      "donadores falta: Se pidieron 2 paquetes · ningún donador",
+    );
+    // Confirmados antes de que se preguntara cuántos.
+    expect(dice({ ...piso(0, 0, { sinNumero: true }), sangreLista: true })).toBe(
+      "donadores si: En Piso, confirmados, sin número",
+    );
+  });
+
   it("una copia guardada de antes no trae el protocolo y no lo inventa", () => {
     expect(protocoloDeLaCola(item(undefined), HOY)).toBeNull();
     expect(protocoloDeLaCola(item({ puntos: null }), HOY)).toBeNull();

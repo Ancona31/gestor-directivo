@@ -13,6 +13,7 @@ import type { PublicacionDia } from "../publicacion";
 import type {
   CirugiaMesa,
   CodigoMesa,
+  DonadoresDePiso,
   FaseMesa,
   PacienteMesa,
   ProtocoloMesa,
@@ -157,8 +158,10 @@ export interface FichaCola {
   puntos: PuntoFichaCola[] | null;
   /** Paquetes de sangre que se pidieron; null, no se pidió. */
   sangre: number | null;
-  /** En Piso ya dijeron que están los donadores. */
+  /** En Piso ya llegó uno, o los confirmaron sin decir cuántos. */
   sangreLista?: boolean;
+  /** Lo que cuenta Piso (1515); null, no los ha pedido. */
+  donadoresPiso?: DonadoresDePiso | null;
 }
 
 export interface ItemColaMs {
