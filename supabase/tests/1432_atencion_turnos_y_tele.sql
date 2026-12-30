@@ -133,12 +133,12 @@ declare
   r jsonb;
 begin
   r := pg_temp.tele('a');
-  assert r ->> 'estado' = 'abierta' and r -> 'ahora' = '{"numero": 6, "quien": "Seis C."}' and r -> 'siguen' = '[{"numero": 5, "quien": "Cinco I."}]', 'tele del a: ' || r;
+  assert r ->> 'estado' = 'abierta' and r -> 'ahora' = '{"numero": 6, "quien": "Seis C.", "dentro": false}' and r -> 'siguen' = '[{"numero": 5, "quien": "Cinco I."}]', format('tele del a: %s', r);
   -- Nada más que lo de la lista: ni a qué viene, ni la afiliación, ni el nombre completo.
-  assert (select array_agg(k order by k) from jsonb_object_keys(r) k) = '{abre,ahora,anuncio_del_dia,anuncios,cerrados,config,cupo,dados,estado,hoy,mensaje,quedan,siguen}';
+  assert (select array_agg(k order by k) from jsonb_object_keys(r) k) = '{abre,ahora,anuncio_del_dia,anuncios,cerrada,cerrados,config,cupo,dados,estado,hoy,lista,mensaje,quedan,siguen}';
   assert r::text !~* 'conflicto|costa|nss|curp|motivo';
   r := pg_temp.tele('b');
-  assert r -> 'ahora' = 'null' and r -> 'siguen' = '[{"numero": 1, "quien": "Siete D."}]', 'tele del b: ' || r;
+  assert r -> 'ahora' = 'null' and r -> 'siguen' = '[{"numero": 1, "quien": "Siete D."}]', format('tele del b: %s', r);
   assert app.tele_de_turnos(sha256('tele vieja'), '10.0.0.1') = '{"estado": "no_disponible"}', 'cambiada: la anterior ya no enseña';
   assert app.tele_de_turnos(sha256('inventada'), '10.0.0.1') = '{"estado": "no_disponible"}';
   assert (select count(*) from privado.tele_enlaces where cambiado_en is null) = 2;

@@ -38,11 +38,12 @@ import {
   type Caso,
   type EnlaceDeLaTele,
   type Filtro,
+  type PasoDelTurno,
   type EnlaceDelPaciente,
   type TurnoAfuera,
 } from "@/lib/dominio/atencion";
 import { useCambios } from "../../jefatura/_componentes/useCambios";
-import { llamarTurno } from "./acciones";
+import { darPasoDelTurno, llamarTurno } from "./acciones";
 import { AgregarTurno } from "./AgregarTurno";
 import { Contestar } from "./Contestar";
 import type { AnuncioAbierto } from "./EditarAnuncio";
@@ -125,6 +126,17 @@ export function Atencion({
     );
   }
 
+  function dar(turno: string, paso: PasoDelTurno) {
+    guardarCambio(
+      async () => {
+        const r = await darPasoDelTurno(turno, paso, clave([turno, paso]));
+        soltarClave();
+        return r;
+      },
+      () => (paso === "termino" && setElegido(null), null),
+    );
+  }
+
   return (
     <Pantalla titulo="Atención a pacientes" ancho="amplio" compactoEscritorio>
       <div className="flex flex-col gap-4 pb-8">
@@ -169,7 +181,11 @@ export function Atencion({
         </div>
         {avisos}
         {conUsted ? (
-          <SiguesAqui key={conUsted.id} turno={conUsted} minutos={atencion.avisoMin} />
+          <SiguesAqui
+            key={conUsted.entro ?? conUsted.id}
+            turno={conUsted}
+            minutos={atencion.avisoMin}
+          />
         ) : null}
         {parte === "tele" ? (
           <ParteTele
@@ -200,15 +216,13 @@ export function Atencion({
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
               <div className="flex min-w-0 flex-col gap-4">
                 {turnos.length ? (
-                  <Boton
-                    tamano="grande"
-                    ancho="completo"
-                    iconoFinal={esperan ? "chevron-derecha" : undefined}
-                    cargando={ocupado}
-                    onClick={() => pasar(null)}
-                  >
-                    {esperan ? "Siguiente paciente" : "Terminar"}
-                  </Boton>
+                  <Mando
+                    llamado={conUsted}
+                    hayQuienEspere={esperan > 0}
+                    ocupado={ocupado}
+                    alLlamar={() => pasar(null)}
+                    alDar={(paso) => dar(conUsted!.id, paso)}
+                  />
                 ) : null}
                 {afueraVisibles.length ? (
                   <Lista titulo="Afuera, por turno">
@@ -313,6 +327,56 @@ export function Atencion({
   );
 }
 
+/** Lo que sigue: llamar, «Ya entró» y «Terminó». Si quien se llamó no llega, se llama al siguiente. */
+function Mando({
+  llamado,
+  hayQuienEspere,
+  ocupado,
+  alLlamar,
+  alDar,
+}: {
+  llamado: TurnoAfuera | null;
+  hayQuienEspere: boolean;
+  ocupado: boolean;
+  alLlamar: () => void;
+  alDar: (paso: PasoDelTurno) => void;
+}) {
+  const siguiente = (variante: "primario" | "gris") => (
+    <Boton
+      variante={variante}
+      tamano="grande"
+      ancho="completo"
+      iconoFinal="chevron-derecha"
+      cargando={ocupado}
+      disabled={!hayQuienEspere}
+      onClick={alLlamar}
+    >
+      Siguiente paciente
+    </Boton>
+  );
+  if (!llamado) return siguiente("primario");
+  return (
+    <div className="flex flex-col gap-2">
+      <Boton
+        tamano="grande"
+        ancho="completo"
+        cargando={ocupado}
+        onClick={() => alDar(llamado.entro ? "termino" : "entro")}
+      >
+        {llamado.entro ? "Terminó" : "Ya entró"}
+      </Boton>
+      {llamado.entro ? null : siguiente("gris")}
+      <p className="px-1 text-pie text-texto-secundario">
+        {llamado.entro
+          ? "Al terminar, la tele queda libre hasta que llames al siguiente."
+          : hayQuienEspere
+            ? "Si no llega, llama al siguiente: este turno queda como «No llegó»."
+            : "No hay nadie más en espera."}
+      </p>
+    </div>
+  );
+}
+
 const ANCHA = "(min-width: 1024px)";
 const alCambiarAncho = (avisar: () => void) => {
   const mq = window.matchMedia(ANCHA);
@@ -380,7 +444,11 @@ function Fila({
       }
       titulo={t.nombre}
       detalle={`${aQueViene(t.motivo, t.caso)} · ${llego(t, zona)}${t.fueraDeCupo ? " · fuera de cupo" : ""}`}
-      accesorio={t.llamado ? <Insignia tono="acento">Con usted</Insignia> : undefined}
+      accesorio={
+        t.llamado ? (
+          <Insignia tono="acento">{t.entro ? "En atención" : "Lo llamaste"}</Insignia>
+        ) : undefined
+      }
       seleccionada={elegido}
       onClick={alTocar}
     />
@@ -569,7 +637,7 @@ function Detalle({ caso: c }: { caso: Caso }) {
 
 /** Con el mismo paciente desde hace rato: lo pregunta sin sonido, y otra vez después del mismo rato. */
 function SiguesAqui({ turno, minutos }: { turno: TurnoAfuera; minutos: number }) {
-  const [desde, setDesde] = useState(() => Date.parse(turno.llamado ?? ""));
+  const [desde, setDesde] = useState(() => Date.parse(turno.entro ?? turno.llamado ?? ""));
   const [toca, setToca] = useState(false);
   useEffect(() => {
     const reloj = window.setTimeout(
@@ -597,7 +665,9 @@ function SiguesAqui({ turno, minutos }: { turno: TurnoAfuera; minutos: number })
         </Boton>
       }
     >
-      {`${turno.nombre} pasó hace más de ${minutos} minutos.`}
+      {turno.entro
+        ? `${turno.nombre} pasó hace más de ${minutos} minutos.`
+        : `Llamaste a ${turno.nombre} hace más de ${minutos} minutos.`}
     </Aviso>
   );
 }
