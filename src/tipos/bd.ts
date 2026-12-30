@@ -836,6 +836,9 @@ export type Database = {
 "cirugias_para_retirar":
 { Args: { "p_estancia": string }; Returns: Json
                            },
+"cirugias_previas":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: number
+                           },
 "cirugias_sin_codigo":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -3188,11 +3191,11 @@ export type Database = {
 "fn_programar_con_labs_alterados":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
                            },
-"fn_programar_pendiente":
-{ Args: { "p_clave"?: string,"p_duracion_min"?: number,"p_inicio": string,"p_pendiente": string,"p_sala": string,"p_version"?: number }; Returns: Json
-                           },
 "fn_programar_directo":
 { Args: { "p_clave"?: string,"p_estancia": string }; Returns: Json
+                           },
+"fn_programar_pendiente":
+{ Args: { "p_clave"?: string,"p_duracion_min"?: number,"p_inicio": string,"p_pendiente": string,"p_sala": string,"p_version"?: number }; Returns: Json
                            },
 "fn_programar_sin_protocolo":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
@@ -3983,6 +3986,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "activo": boolean,"claves": Json,"id": string,"nombre": string,"sistemas": number,"version": number
             }[]
+                           },
+"juicio_para_programar":
+{ Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
 "lab_canonico":
 { Args: { "p": string }; Returns: string
