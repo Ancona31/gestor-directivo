@@ -26,6 +26,8 @@ export function textoOtraCirugia(i: Pick<ItemColaMs, "cirugiasPrevias">): string
 /** Lo que dicen sus detalles de por qué va sin protocolo completo. */
 export function textoSinProtocolo(s: NonNullable<ItemColaMs["sinProtocolo"]>): string {
   if (s.motivo !== null) return `Se programa sin protocolo completo: ${s.motivo}`;
-  const falta = s.falta.length ? ` Faltaba: ${s.falta.join(" · ")}.` : "";
+  const falta = s.falta.length
+    ? ` Faltaba: ${s.falta.map((x) => x.replace(/^Faltan? /, "")).join(" · ")}.`
+    : "";
   return `Se programa sin protocolo completo${s.quien ? `, por decisión de ${s.quien}` : ""}.${falta}`;
 }

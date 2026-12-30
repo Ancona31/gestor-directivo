@@ -14,7 +14,7 @@ describe("«Programar sin protocolo quirúrgico» en la cola", () => {
   });
   it("dice quién y qué faltaba, sin motivo", () => {
     expect(textoSinProtocolo(directa)).toBe(
-      "Se programa sin protocolo completo, por decisión de Dra. Ficticia. Faltaba: Falta VPO · Falta VPA.",
+      "Se programa sin protocolo completo, por decisión de Dra. Ficticia. Faltaba: VPO · VPA.",
     );
     expect(textoSinProtocolo(marcada)).toBe(
       "Se programa sin protocolo completo: Indicación médica",
