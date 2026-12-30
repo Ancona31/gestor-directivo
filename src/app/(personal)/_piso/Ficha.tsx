@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useReloj, useUltimo } from "@/componentes/RelojDelHospital";
 import { BurbujaReprogramar, LetreroLabsAlterados } from "@/componentes/censo/MarcaReprogramar";
 import { EstadoConMotivo } from "@/componentes/censo/EstadoConMotivo";
@@ -30,6 +31,9 @@ import {
   leyendaLabsAlterados,
   llevaMaterial,
   materialEscrito,
+  caminoSinProtocolo,
+  diaYHora,
+  leyendaProgramarDirecto,
   leyendaSinProtocolo,
   ofrecerSinProtocolo,
   ETIQUETA_ESTADO,
@@ -100,6 +104,7 @@ import {
   marcarVistosAccion,
   reasignarAccion,
 } from "./acciones";
+import { deshacerProgramarDirectoAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
 import { AnularIngreso } from "@/componentes/censo/ingreso/AnularIngreso";
 import { SeccionFotosDePendientes, useFotosDePendientes } from "./FotosDePendientes";
 import { SeccionAdjuntos } from "./Adjuntos";
@@ -132,6 +137,7 @@ import {
   useHistorialPendientes,
 } from "./HistorialPendientes";
 import { FilaDesdeElPase } from "./ResultadoDePendiente";
+import { PastillaDonadores } from "./PastillaDonadores";
 import { ProveedorImagenes } from "@/componentes/censo/fotos/imagenes";
 import { useEgresoEnLaFicha } from "@/componentes/censo/salidas/EgresoEnLaFicha";
 import { serieDePendiente } from "@/lib/dominio/evolucion-fotos";
@@ -211,7 +217,9 @@ import {
   TextoAntiguedad,
   textoSexo,
 } from "./piezas";
+import { AfiliacionQueSeCopia, NombreQueSeCopia } from "./CopiarIdentidad";
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
+import { rutaProgramar, rutaUrgenciaDe } from "@/lib/navegacion/programar";
 
 /** Estudios y documentos vivos del paciente (conteo del servidor en la fila del censo). */
 function totalAdjuntos(p: PacienteDelCenso): number {
@@ -780,6 +788,27 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     resolverRef.current = resolverDesdePaso;
   });
 
+  /** Quita «Programar sin protocolo quirúrgico» (1509): quien lo puso o el jefe, sin programarse aún. */
+  function deshacerDirecto(id: string) {
+    guardarAccion(
+      iniciar,
+      {
+        nombre: `Deshacer «Programar sin protocolo» · ${p.paciente.nombre}`,
+        accion: deshacerProgramarDirectoAccion,
+        args: () => [p.estancia_id, id],
+        repetible: true,
+      },
+      (r) => {
+        if (!piso.revisar(r)) return;
+        piso.avisar({
+          titulo: "Se quitó de «Por programar»",
+          mensaje: p.paciente.nombre,
+          icono: "cheque",
+          tono: "verde",
+        });
+      },
+    );
+  }
   function quitarGrave() {
     const motivo = p.grave_motivo ?? "Grave";
     guardarAccion(
@@ -824,6 +853,8 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   async function copiar(texto: string, mensaje: string) {
     if (await copiarTexto(texto)) piso.avisar({ titulo: mensaje, icono: "copiar", tono: "verde" });
   }
+  const avisarCopiado = (titulo: string, mensaje: string) =>
+    piso.avisar({ titulo, mensaje, icono: "copiar", tono: "verde" });
 
   // Lo mismo que dice su renglón: lo que contestó la base manda aunque el censo se haya leído antes.
   const anotadoYa = (q: PreguntaAntecedente) =>
@@ -1305,6 +1336,29 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   : "Lo que falta o venció · sin duplicar lo pedido"
               }
             />
+            {/* 1509 (Ángel, 30 dic): grave, directo a «Solicitar urgencia»; si no, una advertencia y
+                «Mi servicio». También el operado, sin iniciar otra vez el protocolo. */}
+            {caminoSinProtocolo(p, piso.rol) ? (
+              <FilaAccion
+                href={
+                  caminoSinProtocolo(p, piso.rol) === "urgencia"
+                    ? rutaUrgenciaDe(p.estancia_id)
+                    : `/censo/${p.estancia_id}/sin-protocolo`
+                }
+                icono="bisturi"
+                color="naranja"
+                titulo={
+                  caminoSinProtocolo(p, piso.rol) === "urgencia"
+                    ? "Programar sin protocolo"
+                    : "Programar sin protocolo quirúrgico"
+                }
+                detalle={
+                  caminoSinProtocolo(p, piso.rol) === "urgencia"
+                    ? "Cirugía de urgencia"
+                    : "Directo a darle día y sala"
+                }
+              />
+            ) : null}
             {/* Formatos imprimibles (0391): emitir sin pendiente o reimprimir. */}
             <FilaLista
               icono="imprimir"
@@ -1637,13 +1691,14 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                 espera={p.espera_cama}
               />
               <div className="flex min-w-0 flex-col">
-                <h2 className="text-titulo-2 leading-tight font-bold text-texto select-text">
-                  {p.paciente.nombre}
+                <h2 className="text-titulo-2 leading-tight font-bold text-texto">
+                  <NombreQueSeCopia nombre={p.paciente.nombre} alCopiar={avisarCopiado} />
                 </h2>
                 <p className="text-subencabezado text-texto-secundario">{lineaIdentidad(p)}</p>
                 <MarcaComparteCama p={p} />
               </div>
             </div>
+            <AfiliacionQueSeCopia paciente={p.paciente} alCopiar={avisarCopiado} />
             <button
               type="button"
               aria-label={`Corregir diagnóstico: ${textoDiagnostico(p)}`}
@@ -1679,6 +1734,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                     .join(" · ") || null
                 }
               />
+              <PastillaDonadores donadores={p.donadores} />
               {/* En el paciente grave el botón azul conserva su paso: la marca lleva a completarlo. */}
               <MarcaPorCompletar
                 faltan={faltan}
@@ -1727,7 +1783,25 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   </span>
                 </EnlaceTransicion>
               ) : null}
-              {ofrecerSinProtocolo(p.protocolo, piso.rol) ? (
+              {/* «Programar sin protocolo quirúrgico» puesto (1509): quién, cuándo y «Deshacer». */}
+              <MarcaProgramarDirecto
+                p={p}
+                daDia={piso.esJefe}
+                ocupado={ocupado}
+                alDeshacer={deshacerDirecto}
+              />
+              {/* El grave, directo a «Solicitar urgencia» (1509); los demás, lo que falta. */}
+              {caminoSinProtocolo(p, piso.rol) === "urgencia" ? (
+                <EnlaceTransicion
+                  href={rutaUrgenciaDe(p.estancia_id)}
+                  data-programar-sin-protocolo="urgencia"
+                  className="self-start text-pie font-semibold text-acento"
+                >
+                  Programar sin protocolo…
+                </EnlaceTransicion>
+              ) : caminoSinProtocolo(p, piso.rol) === "directo" &&
+                ofrecerSinProtocolo(p.protocolo, piso.rol) &&
+                p.estado === "recien_ingresado" ? (
                 <EnlaceTransicion
                   href={`/censo/${p.estancia_id}/sin-protocolo`}
                   transicion="presentar"
@@ -2171,6 +2245,63 @@ function AccionesFicha({
           Egresar
         </EnlaceTransicion>
       )}
+    </div>
+  );
+}
+
+/** «Programar sin protocolo · Dra. X · hoy 14:20», lo que faltaba y «Deshacer» (1509). */
+function MarcaProgramarDirecto({
+  p,
+  daDia,
+  ocupado,
+  alDeshacer,
+}: {
+  p: PacienteDelCenso;
+  /** Quien mira le da día y sala. */
+  daDia: boolean;
+  ocupado: boolean;
+  alDeshacer: (id: string) => void;
+}) {
+  const reloj = useReloj();
+  const d = p.programar_directo;
+  if (!d) return null;
+  return (
+    <div
+      data-marca-programar-directo=""
+      className="flex items-start gap-1.5 text-subencabezado font-semibold text-naranja-texto"
+    >
+      <Icono nombre="atencion" tamano={15} grosor={2.4} className="mt-0.5 shrink-0" />
+      <span className="min-w-0">
+        {leyendaProgramarDirecto(p)} · {diaYHora(d.cuando, reloj.ahora(), reloj.zona)}
+        {d.detenido ? (
+          <span className="block text-rojo-texto">Algo lo detiene: {d.detenido}</span>
+        ) : null}
+        {d.falta.length ? (
+          <span className="block font-normal text-texto-secundario">
+            Le faltaba: {d.falta.join(", ")}
+          </span>
+        ) : null}
+        <span className="flex flex-wrap gap-x-5">
+          {daDia && !d.programada && !d.detenido ? (
+            <Link
+              href={rutaProgramar(p.estancia_id)}
+              className="flex min-h-11 items-center text-acento"
+            >
+              Darle día y sala
+            </Link>
+          ) : null}
+          {d.puede_deshacer ? (
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={() => alDeshacer(d.id)}
+              className="min-h-11 text-acento disabled:opacity-50"
+            >
+              Deshacer
+            </button>
+          ) : null}
+        </span>
+      </span>
     </div>
   );
 }

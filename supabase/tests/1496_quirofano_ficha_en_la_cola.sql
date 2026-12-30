@@ -68,7 +68,7 @@ begin
   assert pg_temp.ficha('p1') @> '{"sangre": null, "sangreLista": false}', pg_temp.ficha('p1')::text;
   perform app.fn_crear_pendiente(pg_temp.t('p1'), 'donadores', 'Donadores ficticios', '{"escrito": true, "paquetes": 2}');
   assert pg_temp.ficha('p1') @> '{"sangre": 2, "sangreLista": false}', pg_temp.ficha('p1')::text;
-  perform app.fn_resolver_pendiente(p.id, 'Ya están') from public.pendientes p
+  perform app.fn_registrar_donadores(p.id, 2) from public.pendientes p
    where p.estancia_id = pg_temp.t('p1') and p.tipo = 'donadores' and p.estado = 'abierto';
   assert pg_temp.ficha('p1') @> '{"sangre": 2, "sangreLista": true}', pg_temp.ficha('p1')::text;
   -- La vecina no la ve; la suya, sí.

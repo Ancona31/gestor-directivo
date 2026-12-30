@@ -8,6 +8,7 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { GuardiaEn } from "@/lib/datos/guardias";
 import type { QuirofanoEnPiso } from "@/lib/dominio/censo/quirofano-en-piso";
+import { leerDonadores } from "./donadores";
 import { leerQuirofanoEnPiso } from "./quirofano-en-piso";
 import {
   motivoVigente,
@@ -44,6 +45,7 @@ import {
   demorasDesdeBase,
   type AltaIniciada,
   type DemoraDeAlta,
+  type DonadoresPaciente,
   type HilosDeValoracion,
   ETIQUETA_ESTADO,
   type SolicitudPendiente,
@@ -269,6 +271,7 @@ export async function leerCensoDelDia(
     demoras,
     porCompletar,
     sinContestar,
+    donadores,
   ] = await Promise.all([
     crudoP,
     leerAsignaciones(cliente),
@@ -280,6 +283,7 @@ export async function leerCensoDelDia(
     leerDemoras(cliente),
     opciones.porCompletar ?? leerIngresosPorCompletar(cliente),
     leerAntecedentesSinContestar(cliente),
+    leerDonadores(cliente),
   ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
@@ -299,6 +303,7 @@ export async function leerCensoDelDia(
     demoras,
     porCompletar,
     sinContestar,
+    donadores,
   );
 }
 
@@ -349,6 +354,7 @@ export function armarCenso(
   demoras: ReadonlyMap<string, DemoraDeAlta> = new Map(),
   porCompletar: ReadonlyMap<string, IngresoPorCompletar> = new Map(),
   sinContestar: SinContestar = null,
+  donadores: ReadonlyMap<string, DonadoresPaciente> = new Map(),
 ): CensoDelDia {
   const config = normalizarConfig(c.config);
   const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? {});
@@ -367,7 +373,10 @@ export function armarCenso(
     const alta = altas.get(crudo.estancia_id);
     // Y su alta demorada guardada con quién y cuándo (1126).
     const demora = crudo.estado === "alta_demorada" ? demoras.get(crudo.estancia_id) : undefined;
+    // Y cuántos donadores llegaron (1501).
+    const suyos = donadores.get(crudo.estancia_id);
     const f =
+      suyos ||
       asignaciones.size ||
       prioritarios.size ||
       solicitudes.size ||
@@ -381,6 +390,7 @@ export function armarCenso(
             ...crudo,
             ...(alta ? { alta_iniciada: alta } : {}),
             ...(demora ? { demora } : {}),
+            ...(suyos ? { donadores: suyos } : {}),
             ...(recomendacionesServicios
               ? { recomendaciones_servicios: recomendacionesServicios }
               : {}),

@@ -46,6 +46,8 @@ import type {
   CirugiaYMaterialVistos,
   MotivoDetencion,
   MotivoSemaforo,
+  MotivoProtocolo,
+  ProgramarDirecto,
 } from "@/lib/dominio/censo";
 import {
   propuestaDesdeBase,
@@ -86,7 +88,7 @@ async function llamar<N extends keyof FuncionesApp>(
 /** Lo que se veía al guardar (`vistoDelEmbudoValido`): la base no guarda si otra persona lo cambió. Sin él, no compara (1459). */
 export type VistoParaLaBase = Record<string, unknown>;
 /** Lo visto tal como llega de quien llama, con la forma que conoce la base. */
-const loVisto = (x: unknown) => vistoDelEmbudoValido(x) as unknown as Json | undefined;
+export const loVisto = (x: unknown) => vistoDelEmbudoValido(x) as unknown as Json | undefined;
 /** Lo del embudo y si estaba grave. */
 const vistoDeLaSalida = (x: unknown) => {
   const v = { ...vistoDelEmbudoValido(x), ...graveVistoValido(x) };
@@ -555,6 +557,7 @@ export async function capturarValoracion(
     clave?: string;
     /** El pendiente VPO/VPA que esta captura cierra: candado contra el doble trabajo (0591). */
     pendiente?: string;
+    visto?: unknown;
   },
 ): Promise<Valoracion> {
   return llamar(
@@ -569,6 +572,7 @@ export async function capturarValoracion(
       p_riesgo: v.riesgo,
       p_nota: v.nota,
       p_clave_idempotencia: v.clave,
+      p_visto: loVisto(v.visto),
     }),
   );
 }
@@ -1533,11 +1537,17 @@ export async function decidirPendiente(
   pendienteId: string,
   decision: DecisionPendiente,
   nota?: string,
+  visto?: unknown,
 ): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean }> {
   return (await llamar(
     cliente,
     "fn_decidir_pendiente",
-    sinVacios({ p_pendiente: pendienteId, p_decision: decision, p_nota: nota }),
+    sinVacios({
+      p_pendiente: pendienteId,
+      p_decision: decision,
+      p_nota: nota,
+      p_visto: loVisto(visto),
+    }),
   )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean };
 }
 
@@ -2233,24 +2243,6 @@ export async function quitarDetencion(
 }
 
 // ── Camino 2: «Programar sin protocolo / de urgencia» (0641) ────────────────────────
-/**
- * Programa sin protocolo completo (jefe y médicos de base; la base lo comprueba). Motivo
- * obligatorio; queda quién, cuándo y qué faltaba. Idempotente por clave (doble toque).
- */
-export async function programarSinProtocolo(
-  cliente: ClienteSupabase,
-  estanciaId: string,
-  d: { motivo: MotivoSinProtocolo; nota?: string; clave?: string },
-): Promise<{ excepcionId: string; estado: EstadoEstancia }> {
-  const r = (await llamar(cliente, "fn_programar_sin_protocolo", {
-    p_estancia: estanciaId,
-    p_motivo: d.motivo,
-    p_nota: d.nota,
-    p_clave_idempotencia: d.clave,
-  })) as { excepcion_id: string; estado: EstadoEstancia };
-  return { excepcionId: r.excepcion_id, estado: r.estado };
-}
-
 /** Deshace la excepción (quien la puso o el jefe): vuelve el camino normal. */
 export async function deshacerSinProtocolo(
   cliente: ClienteSupabase,
@@ -2260,6 +2252,48 @@ export async function deshacerSinProtocolo(
     estado: EstadoEstancia;
   };
   return { estado: r.estado };
+}
+
+/** Lo que la base sabe antes de «Programar sin protocolo quirúrgico» (app.programar_directo_ver, 1509). */
+export interface ProgramarDirectoVer {
+  puede: boolean;
+  faltan: MotivoProtocolo[];
+  /** Lo que no deja, o null. `clave`: programado, grave, detenido, listo o labs_alterados. */
+  impide: { clave: string; texto: string } | null;
+  vigente: ProgramarDirecto | null;
+}
+
+export async function verProgramarDirecto(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<ProgramarDirectoVer> {
+  return (await llamar(cliente, "programar_directo_ver", {
+    p_estancia: estanciaId,
+  })) as unknown as ProgramarDirectoVer;
+}
+
+/** «Programar sin protocolo quirúrgico» (1509): queda quién, cuándo y qué faltaba. Idempotente. */
+export async function programarDirecto(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  clave?: string,
+): Promise<{ id: string }> {
+  const r = (await llamar(cliente, "fn_programar_directo", {
+    p_estancia: estanciaId,
+    p_clave: clave,
+  })) as { id: string };
+  return { id: r.id };
+}
+
+/** Lo deshace quien lo puso o el jefe, mientras no esté programado. */
+export async function deshacerProgramarDirecto(
+  cliente: ClienteSupabase,
+  directaId: string,
+): Promise<{ id: string }> {
+  const r = (await llamar(cliente, "fn_deshacer_programar_directo", { p_directa: directaId })) as {
+    id: string;
+  };
+  return { id: r.id };
 }
 
 /**

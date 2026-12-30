@@ -29,9 +29,17 @@ export interface PropsNotificacion {
   accion?: { etiqueta: string; alElegir: () => void };
   /**
    * Segundo botón, redondo y con ícono, antes de `accion` (p. ej. "Tomar foto" junto a
-   * "Deshacer"). Se elige en el mismo toque del gesto (puede abrir la cámara). También cierra.
+   * "Deshacer"). Se elige en el mismo toque del gesto (puede abrir la cámara). También cierra. Pueden
+   * ser varios; si no caben en un renglón, bajan.
    */
-  accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
+  accionIcono?: AccionConIcono | readonly AccionConIcono[];
+}
+
+interface AccionConIcono {
+  etiqueta: string;
+  icono: NombreIcono;
+  texto?: string;
+  alElegir: () => void;
 }
 
 const tonos = {
@@ -136,6 +144,7 @@ export function Notificacion({
   useEffect(() => () => resorte.current?.detener(), []);
 
   if (!montada) return null;
+  const iconos = [accionIcono ?? []].flat();
   return (
     <div
       ref={ref}
@@ -226,28 +235,29 @@ export function Notificacion({
           </span>
         ) : null}
       </span>
-      {accion || accionIcono ? (
+      {accion || iconos.length ? (
         <span className="ml-auto flex max-w-full flex-wrap justify-end gap-2 self-center">
-          {accionIcono ? (
+          {iconos.map((x) => (
             <button
+              key={x.etiqueta}
               type="button"
-              aria-label={accionIcono.etiqueta}
-              title={accionIcono.etiqueta}
+              aria-label={x.etiqueta}
+              title={x.etiqueta}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
-                accionIcono.alElegir();
+                x.alElegir();
                 alCerrar();
               }}
               className={clases(
                 "boton-resorte relative inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-acento-suave text-subencabezado font-semibold text-acento after:absolute after:-inset-1 after:content-['']",
-                accionIcono.texto ? "px-3" : "w-9",
+                x.texto ? "px-3" : "w-9",
               )}
             >
-              <Icono nombre={accionIcono.icono} tamano={17} grosor={2.2} />
-              {accionIcono.texto ? <span aria-hidden="true">{accionIcono.texto}</span> : null}
+              <Icono nombre={x.icono} tamano={17} grosor={2.2} />
+              {x.texto ? <span aria-hidden="true">{x.texto}</span> : null}
             </button>
-          ) : null}
+          ))}
           {accion ? (
             <button
               type="button"

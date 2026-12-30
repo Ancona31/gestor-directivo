@@ -33,7 +33,8 @@ import {
   iniciarProtocoloCaso,
   deshacerInicioProtocoloCaso,
   detenerProgramarCaso,
-  programarSinProtocoloCaso,
+  programarDirectoCaso,
+  deshacerProgramarDirectoCaso,
   deshacerSinProtocoloCaso,
   programarConLabsAlteradosCaso,
   deshacerLabsAlteradosCaso,
@@ -399,16 +400,23 @@ export async function detenerProgramarAccion(
   );
 }
 
-/**
- * Camino 2 (0641): programar sin protocolo completo. Jefe y médicos de base (la base lo comprueba
- * desde la sesión); motivo obligatorio («Otro» con texto). Idempotente por clave.
- */
-export async function programarSinProtocoloAccion(
+/** «Programar sin protocolo quirúrgico» (1509): jefe y médicos de base. Idempotente por clave. */
+export async function programarDirectoAccion(
   estanciaId: string,
-  d: { motivo: string; nota?: string; clave?: string },
-): Promise<RespuestaSalida<{ excepcionId: string; estado: EstadoEstancia }>> {
+  clave?: string,
+): Promise<RespuestaSalida<{ id: string }>> {
   return entregar(
-    await programarSinProtocoloCaso(await clienteServidor(), estanciaId, d, AL_CAPTURAR),
+    await programarDirectoCaso(await clienteServidor(), estanciaId, clave, AL_CAPTURAR),
+  );
+}
+
+/** Lo deshace quien lo puso o el jefe. */
+export async function deshacerProgramarDirectoAccion(
+  estanciaId: string,
+  directaId: string,
+): Promise<RespuestaSalida<{ id: string }>> {
+  return entregar(
+    await deshacerProgramarDirectoCaso(await clienteServidor(), estanciaId, directaId, AL_CAPTURAR),
   );
 }
 

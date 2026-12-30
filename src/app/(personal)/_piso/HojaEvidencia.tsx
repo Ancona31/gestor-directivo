@@ -13,10 +13,10 @@
  * La entrada de la cámara o la galería se crea dentro de esta hoja (abierta en el toque) y la hoja
  * se cierra enseguida: el <dialog> sigue montado, así que la foto elegida llega igual.
  */
-import { useState, useTransition } from "react";
-import { Aviso, Boton, HojaAcciones, Modal, type AccionHoja } from "@/componentes/ui";
-import { GrupoAjustes, RenglonCampo } from "./AjustesDelPendiente";
+import { useState } from "react";
+import { HojaAcciones, type AccionHoja } from "@/componentes/ui";
 import type { ObjetivoFoto, OrigenFoto } from "./FotoDePendiente";
+import { HojaNota } from "./HojaNota";
 
 export interface ObjetivoEvidencia extends ObjetivoFoto {
   /** Ya está hecho y quien mira completa: además de la foto, «Agregar nota». */
@@ -37,12 +37,9 @@ export function HojaEvidencia({
   /** Abre la cámara o la galería (dentro del toque). */
   alTomar: (o: ObjetivoFoto, origen: OrigenFoto) => void;
   /** Guarda la nota; devuelve un error o null. */
-  alGuardarNota: (o: ObjetivoEvidencia, texto: string, clave: string) => Promise<string | null>;
+  alGuardarNota: (o: ObjetivoFoto, texto: string, clave: string) => Promise<string | null>;
 }) {
   const [nota, setNota] = useState<{ o: ObjetivoEvidencia; clave: string } | null>(null);
-  const [texto, setTexto] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
 
   const acciones: AccionHoja[] = objetivo
     ? [
@@ -68,8 +65,6 @@ export function HojaEvidencia({
                 etiqueta: "Agregar nota",
                 icono: "documento" as const,
                 alElegir: () => {
-                  setTexto("");
-                  setError(null);
                   setNota({ o: objetivo, clave: crypto.randomUUID() });
                   alCerrar();
                 },
@@ -78,17 +73,6 @@ export function HojaEvidencia({
           : []),
       ]
     : [];
-
-  const guardar = () => {
-    const n = nota;
-    const t = texto.trim();
-    if (!n || !t) return;
-    iniciar(async () => {
-      const e = await alGuardarNota(n.o, t, n.clave);
-      if (e) setError(e);
-      else setNota(null);
-    });
-  };
 
   return (
     <>
@@ -103,60 +87,13 @@ export function HojaEvidencia({
         }
         acciones={acciones}
       />
-      <Modal
-        abierto={nota !== null}
-        alCerrar={() => {
-          if (!guardando) setNota(null);
-        }}
+      <HojaNota
+        objetivo={nota}
         titulo="Agregar nota"
-        descripcion={nota ? [nota.o.texto, nota.o.paciente].filter(Boolean).join(" · ") : undefined}
-        tamano="chico"
-        cerrarConVelo={!texto}
-        acciones={
-          <>
-            <Boton
-              onClick={guardar}
-              cargando={guardando}
-              disabled={!texto.trim()}
-              data-guardar-nota=""
-            >
-              Guardar
-            </Boton>
-            <Boton variante="gris" onClick={() => setNota(null)} disabled={guardando}>
-              Cancelar
-            </Boton>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3 pb-1" data-hoja-nota-evidencia="">
-          <GrupoAjustes>
-            <RenglonCampo
-              etiqueta="Nota"
-              placeholder="Ej. Se habló con la familiar"
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  guardar();
-                }
-              }}
-              maxLength={300}
-              enterKeyHint="done"
-              autoComplete="off"
-              autoFocus
-            />
-          </GrupoAjustes>
-          <p className="px-1 text-pie text-texto-secundario">
-            Queda con tu nombre y la hora, después del cierre; el cierre no se cambia.
-          </p>
-          {error ? (
-            <Aviso tono="error" anunciar="urgente">
-              {error}
-            </Aviso>
-          ) : null}
-        </div>
-      </Modal>
+        etiqueta="Nota"
+        alCerrar={() => setNota(null)}
+        alGuardar={alGuardarNota}
+      />
     </>
   );
 }

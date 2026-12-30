@@ -20,6 +20,7 @@ update public.pendiente_serie_vueltas set periodo_desde = now() - interval '3 da
 update public.programaciones_quirofano set estado = 'propuesta', inicio = now() - interval '3 days', fin = now() - interval '70 hours', fecha = (now() - interval '3 days')::date;
 update public.colegiada_ciclos set semana = app.lunes_de(current_date - 2), rango = daterange(current_date - 8, current_date - 1),
        carga_desde = now() - interval '10 days', junta_en = now() - interval '9 days', limite_en = now() - interval '9 days' + interval '1 hour';
+update public.estancias set estado = 'prealta', estado_manual = true, prealta_hasta = now() - interval '1 hour', requiere_protocolo = true;
 set local session_replication_role = origin;
 
 create temp table cambios (tabla text, de text) on commit drop;

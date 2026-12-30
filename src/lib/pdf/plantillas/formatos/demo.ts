@@ -89,6 +89,7 @@ export function datosDemo(
       fecha: "2026-12-04",
       duracionMin: 90,
     },
+    firma: persona("Dra. Laura Pech Dzul", "99000087", "medico_base"),
     tratante: persona("Dra. Laura Pech Dzul", "99000087", "medico_base"),
     jefe: { ...persona("Dr. Ernesto May Cauich", "99000015", "jefe"), suplente: false },
     quien: persona("Dr. Raúl Canul Tun", "99000412", "residente", "R2"),

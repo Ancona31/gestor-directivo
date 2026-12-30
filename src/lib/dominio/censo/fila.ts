@@ -3,6 +3,7 @@
  * (timestamptz) o AAAA-MM-DD (date). Es el contrato entre la base y las vistas lista, tabla y
  * tablero; las reglas de este directorio derivan lo demás sobre estas filas.
  */
+import type { DonadoresPaciente } from "./donadores";
 import type { QuirofanoEnPiso } from "./quirofano-en-piso";
 import type { Prioritario } from "../prioritarios";
 import type { LabsUltimos } from "../historico-labs";
@@ -213,6 +214,21 @@ export interface LabsAlterados {
   desde: string | null;
 }
 
+/**
+ * «Programar sin protocolo quirúrgico» vigente (app.programar_directo_vigente, 1509): quién, cuándo y
+ * qué faltaba. No cambia el estado; sigue vigente ya programado, y ahí no se deshace.
+ */
+export interface ProgramarDirecto {
+  id: string;
+  quien: string | null;
+  cuando: string;
+  falta: string[];
+  /** Piel, infección u otro que lo detiene, aunque se haya puesto después. */
+  detenido: string | null;
+  programada: boolean;
+  puede_deshacer: boolean;
+}
+
 export interface JuicioProtocolo {
   listo: boolean;
   requiere: boolean;
@@ -384,6 +400,8 @@ export interface FilaCenso {
   programar?: ProgramarCirugia | null;
   /** El juicio del protocolo (0640): el único que dice si está completo. */
   protocolo?: JuicioProtocolo | null;
+  /** «Programar sin protocolo quirúrgico» vigente (1509), o null. */
+  programar_directo?: ProgramarDirecto | null;
   /** Operado (cirugía realizada o ingreso posquirúrgico; app.estancia_operada, 0640). */
   operado?: boolean;
   cirugia: {
@@ -405,6 +423,8 @@ export interface FilaCenso {
    * suspensión vigente. La lectura lo junta aparte (`leerQuirofanoEnPiso`).
    */
   quirofano?: QuirofanoEnPiso | null;
+  /** Cuántos donadores llegaron (1501). La lectura lo junta aparte (`leerDonadores`). */
+  donadores?: DonadoresPaciente;
   /**
    * «Por completar»: lo que falta del ingreso que nació al cerrar su cirugía (1263). La lectura lo
    * junta aparte (`leerIngresosPorCompletar`); ausente si no le falta nada.

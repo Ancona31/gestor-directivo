@@ -23,7 +23,7 @@ El reingreso lo detecta el sistema por afiliación; no es una vía que se elija.
 
 Obligatorios para guardar: **nombre, diagnóstico, NSS y agregado**. Todo lo demás es opcional y se completa después desde el censo.
 
-1. **El NSS primero** (decisión del 3 de diciembre de 2026). Si el paciente ya existe en el servicio, se elige de la lista de ese número (titular y beneficiarios: uno por agregado) y se cargan solos nombre, agregado, sexo y edad; se marca «Reingreso» si egresó antes. Su nombre guardado no lo pisa uno mal tecleado: solo cambia con «Corregir el nombre» desde el resumen. Si no existe, siguen el agregado y el nombre. **El NSS es por familia** (5 a 8 personas pueden compartirlo; decisión del 3 de diciembre): tras «Es otro paciente con este número», el paso del agregado muestra quiénes ya tienen ese número (agregado y nombre); si el agregado escrito se parece mucho al de alguien guardado (mismo sexo y año, un carácter distinto o dos vecinos invertidos), pregunta «¿Es la misma persona?» en lugar de «Continuar»: sí → su registro guardado; no → paciente nuevo. **Cambio de régimen** (muy raro): con un paciente que ya existe, el renglón Agregado del resumen abre «Actualizar el agregado»; solo «Guardar el agregado nuevo» lo cambia (nunca al de otro familiar) y queda quién y cuándo (`pacientes_agregados_cambiados`, 0445). En el mismo paso, la foto de la cartilla (OCR) llena NSS, agregado y nombre; el residente siempre revisa y corrige.
+1. **El NSS primero** (decisión del 3 de diciembre de 2026). Si el paciente ya existe en el servicio, se elige de la lista de ese número (titular y beneficiarios: uno por agregado) y se cargan solos nombre, agregado, sexo y edad; se marca «Reingreso» si egresó antes. Su nombre guardado no lo pisa uno mal tecleado: solo cambia con «Corregir el nombre» desde el resumen. Si no existe, siguen el agregado y el nombre. **El NSS es por familia** (5 a 8 personas pueden compartirlo; decisión del 3 de diciembre): tras «Es otro paciente con este número», el paso del agregado muestra quiénes ya tienen ese número (agregado y nombre); si el agregado escrito se parece mucho al de alguien guardado (mismo sexo y año, un carácter distinto o dos vecinos invertidos), pregunta «¿Es la misma persona?» en lugar de «Continuar»: sí → su registro guardado; no → paciente nuevo. **Cambio de régimen** (muy raro): con un paciente que ya existe, el renglón Agregado del resumen abre «Actualizar el agregado»; solo «Guardar el agregado nuevo» lo cambia (nunca al de otro familiar; si no se puede, pide revisar el NSS y el agregado en su credencial y lo escrito se queda) y queda quién y cuándo (`pacientes_agregados_cambiados`, 0445). En el mismo paso, la foto de la cartilla (OCR) llena NSS, agregado y nombre; el residente siempre revisa y corrige.
 2. **NSS:** 10 dígitos, con o sin el dígito verificador (11.º). **Agregado:** un dígito del 1 al 6, una letra M o F, el año de nacimiento en 4 dígitos y dos letras (OR, ES o PE); ejemplo `1M1990OR`. Son dos datos y dos columnas distintas. Sexo y año de nacimiento (y por tanto la edad aproximada) se proponen a partir del agregado.
 3. Vía de ingreso (un toque).
 4. Cama: opcional. Si no se sabe, el paciente aparece con un ícono de "en espera de asignación".
@@ -79,7 +79,8 @@ Semáforo de "listo para programar": verde (listo), amarillo (le falta algo), ro
 Asignación automática al ingresar, en orden rotativo entre los médicos de base activos (orden fijado en la plantilla). Un solo rol para el servicio. El ausente se salta. El reingreso se asigna igual que cualquier ingreso de su vía (por rol) y solo se marca «Reingreso» (decisión del 3 de diciembre de 2026, `docs/decisiones/2026-12-03-reingreso-y-cuelgue-del-ingreso.md`). El de consulta externa conserva al médico que lo ingresó. El jefe puede reasignar; el cambio manual no mueve el rol.
 
 - **Suplente de fuera** (27-dic; 1464): se ofrece y se acepta como médico tratante solo del primer al último día de la ausencia que suple, con el día de su servicio. No entra al rol.
-- **Al terminar, igual que una baja:** sus pacientes siguen a su nombre, a la vista de todos, hasta que el jefe los reasigne; sus pendientes siguen abiertos. Tampoco sale en «¿Quién lo operó?» de una urgencia sin programar. En Atención a pacientes tampoco se puede elegir; lo que el paciente ya había pedido con él conserva su nombre.
+- **Al terminar, igual que una baja:** sus pacientes siguen a su nombre, a la vista de todos, hasta que el jefe los reasigne; sus pendientes siguen abiertos. En «¿Quién lo operó?» de una urgencia sin programar sale también al día siguiente de su último día, con la nota «Ya no está en el servicio» (30-dic; 1500): pudo operar esa noche. Después ya no. En Atención a pacientes tampoco se puede elegir; lo que el paciente ya había pedido con él conserva su nombre.
+- **El cirujano de una urgencia debe suplir el día de la entrada** (30-dic; 1473) o, si llegó ya operado, el día anterior. Si la base no lo acepta al ingresar a un operado, el embudo regresa a «¿Quién lo operó?» con el aviso y lo demás como estaba.
 - **«Carga por médico»** (Jefatura) también cuenta a quien ya no está, solo si aún lleva pacientes, con la nota «Ya no está en el servicio». Al reasignar no se ofrece.
 
 ## 6. Laboratorios
@@ -188,10 +189,22 @@ Igual para el residente, el jefe y el médico de base.
 
 1. **Asignar es del jefe y del médico de base**, como antes. Al residente no se le enseña «Asignar».
 2. **En la ficha, en Resumen de piso y en el pase tampoco les sale primero «Asignar»:** tocar un pendiente hace lo que sigue (completar, imprimir, capturar) y asignar es su botón aparte.
-3. **Recabar algo sin números y que no es una imagen** (la firma, los donadores, una interconsulta): el círculo lo completa directo, con «Deshacer», sin abrir hoja; la nota queda al abrir la tarjeta. Si pide foto o números sigue como estaba: también los paquetes de «Transfundir», la valoración y el laboratorio especial, que pide su resultado. **Las imágenes abren su hoja de fotos** (Ángel, el mismo 26-dic: «aquí debe de darse una opción de tomar foto o selección de foto de galería para que la imagen quede guardada»; ver «Recabar una imagen»).
+3. **Recabar algo sin números y que no es una imagen** (la firma, una interconsulta): el círculo lo completa directo, con «Deshacer» y «Agregar comentario», sin abrir hoja; la nota queda también al abrir la tarjeta. Los donadores preguntan cuántos llegaron (ver «Donadores»). Si pide foto o números sigue como estaba: también los paquetes de «Transfundir», la valoración y el laboratorio especial, que pide su resultado. **Las imágenes abren su hoja de fotos** (Ángel, el mismo 26-dic: «aquí debe de darse una opción de tomar foto o selección de foto de galería para que la imagen quede guardada»; ver «Recabar una imagen»).
 4. **Quien tomó una foto la deshace en 10 minutos**, solo la suya y si el pendiente no quedó hecho con ella. Se anula, no se borra, y queda quién y cuándo. Lo limita la base (app.fn_deshacer_foto).
 
 Alergias, crónicas y anticoagulante se contestan en su renglón (§1).
+
+### Donadores: cuántos llegaron (Ángel, 29-dic; 1501)
+
+- **Completar «Donadores» siempre pregunta «¿Cuántos paquetes llegaron?»**, desde cualquier lugar: el círculo, la ficha, el pase, el modo pendientes. Tres toques: círculo, número y Guardar. El comentario es opcional y empieza vacío. Hasta 20 paquetes.
+- **Con 0 no se completa:** se guarda la cuenta con su comentario y el pendiente sigue abierto. «Deshacer» la quita en 10 minutos, solo la propia.
+- **Con 1 o más se completa, aunque falten.** «Deshacer» lo reabre como a cualquier otro; lo que llegó en él deja de contar.
+- **La ficha lo dice bajo el estado:** «Donadores: 0 de 2», «1 de 2», «2 de 2». Si, ya completado, se piden los que faltaron y llegan, los cubren: «2 de 2». Lo que se pide mientras otro sigue abierto es aparte y se suma: dos abiertos de 2 son «0 de 4», y sale verde hasta que lleguen los 4. Con 0 se ve también el comentario. Mientras nadie conteste, no sale nada. Si no se dijo cuántos se pidieron, dice solo cuántos llegaron.
+- **En Completados el nombre lleva la cuenta** («Donadores · 1 de 2») y debajo sus comentarios. Es la cuenta del paciente al completarlo y no cambia con lo que llegue después. Los que se completaron antes de esta regla dicen «confirmados, sin número».
+- **Al egresar no se pregunta, a propósito:** «Ya se resolvieron» cierra también los donadores, para no pedir más toques. Sin cuenta quedan «confirmados, sin número»; si se había anotado 0, siguen «0 de 2» en naranja, nunca completos.
+- **Dos personas a la vez:** cada quien guarda diciendo qué veía. Si otra persona contestó antes, no se pisa: se le dice quién, cuántos y cuándo.
+- La cuenta vive en `public.pendiente_donadores` y se lee con `leerDonadores` (`src/lib/datos/censo/donadores.ts`), por paciente; Quirófano usa la misma con sus pacientes.
+- **Los demás se completan de un toque** y su aviso ofrece «Agregar comentario»: se abre vacío, guarda con quién y cuándo, y deja agregar una foto. El cierre no se reescribe.
 
 ### Recabar una imagen (Ángel, 26-dic)
 
@@ -358,7 +371,8 @@ El número de camas censables del servicio lo captura el jefe en la configuraci�
 - **Un cambio en el instante de guardar** (1459): egreso, pasar a otro servicio, «Actualizar hoy», «Ya está en condiciones», la valoración no apta y «Agregar» mandan lo que enseñaba la pantalla, y la base no guarda si otra persona lo cambió. Se ve el mismo aviso, lo escrito sigue ahí y con otro toque se guarda. «Ya no aplican» y «Ya se resolvieron» nunca se llevan un pendiente que no se vio. Una versión anterior de la pantalla guarda como antes. También la salida del operado (1473): si otra persona ya le cambió el estado, no se guarda; lo grave que se marca ahí va en el mismo guardado (quedan los dos o ninguno), y repetir el envío no la dice dos veces.
 - **Quién operó, al ingresar a un operado** (1473): un médico de fuera se guarda como cirujano solo si suplía el día de la cirugía. Capturarla tarde, cuando ya terminó, se puede.
 - **Lo contestado para una pregunta nunca pasa a otra.** Si dos estudios de una valoración no se pudieron y otra persona ya decidió el primero, se dice, lo contestado no se guarda y se pregunta por el segundo sin contestar. Lo de una valoración o interconsulta tampoco aparece en otra del mismo paciente. La base tampoco lo guarda (1459): recibe cuál decisión se vio y, si ya se decidió o la que sigue es otra, contesta qué se decidió, quién y cuándo; también en «no es candidato».
-- **«Completar protocolo»** sigue la misma regla con la VPO, la VPA, los laboratorios y los estudios. Lo contestado sigue a la vista aunque otra persona ya lo haya capturado, también si con eso el protocolo quedó completo: se guarda con otro toque, o se deja como está con «Aún no». También se compara al guardar, no solo en la pantalla: quien guarda dice qué se veía, y si ya no es así no se guarda nada. Repetir un envío del que no llegó respuesta no cuenta como cambio de otra persona.
+- **«Completar protocolo»** sigue la misma regla con la VPO, la VPA, los laboratorios y los estudios. Lo contestado sigue a la vista aunque otra persona ya lo haya capturado, también si con eso el protocolo quedó completo: se guarda con otro toque, o se deja como está con «Aún no». Se compara tres veces: en la pantalla, al llegar al servidor (quien guarda dice qué se veía) y en la base, con el paciente ya apartado (1502). Un «No apto» que no se vio nunca queda tapado, ni si la valoración no tenía pendiente abierto; otra toma de laboratorio se dice antes de agregar la suya (dos tomas del mismo día son válidas), y «Se tomaron» o «Ya está» no cierran lo que otra persona apenas pidió. Lo propio no se pregunta, pero no esconde lo ajeno; repetir un envío del que no llegó respuesta no cuenta como cambio de otra persona. Si el cambio llega a la mitad del guardado, dice que una parte sí quedó; al volver a tocar no se duplica.
+- **La hoja que contesta una VPO o VPA desde su pendiente** (lista, pase, uno por uno, ficha y Resumen) enseña la última respuesta y tampoco tapa la que no se vio: avisa y pide otro toque; si no hay respuesta previa, «Apto» sigue guardando en un toque. Un ingreso que se reintenta tampoco: deja la que ya está y lo avisa. Los laboratorios y los demás pendientes que se cierran fuera de aquí guardan como antes.
 - **«Deshacer» una cama** (1419, siempre): regresa la que ese guardado reemplazó y, si era la primera, también su médico tratante del rol. Si algo cambió después, o esa cama ya es de otro, no toca nada y enseña qué y quién. Si no cambió nada, no se ofrece. 10 minutos; el propio, o el jefe.
 - **Repetir un guardado del que no llegó respuesta** (1367 y 1419): si lo suyo sigue, contesta como la primera vez; si otra persona ya lo cambió, enseña lo que hay, quién y cuándo. Vale para la cama y su «Deshacer», liberar, salir, regresar y dónde espera.
 - **«Liberar y usar»** (1419): cambian los dos pacientes o ninguno, también al deshacer.
@@ -383,6 +397,7 @@ El número de camas censables del servicio lo captura el jefe en la configuraci�
 - En escritorio y tableta horizontal la vista por defecto es la **tabla densa**: debe aprovechar la pantalla y mostrar muchos pacientes sin desplazar (objetivo: 18 a 22 a 1440×900), con densidad compacta de fábrica y opción cómoda. Una lista de pocas filas con solo la hemoglobina no le sirve al jefe.
 - **Nombre y NSS siempre visibles**, fijos a la izquierda y sin posibilidad de ocultarlos.
 - **Copiar es función de primera clase** (práctica diaria: pegar en hojas de cálculo, interconsultas y notas): el texto se selecciona con normalidad; botón de copiar en nombre y NSS; "Copiar datos" por fila (nombre, NSS, agregado, edad, género, cama, diagnóstico); y selección de varias filas que se copia separada por tabuladores, lista para pegar en una hoja de cálculo.
+- **Copiar desde el encabezado de la ficha (30-dic-2026).** El nombre y, debajo, el número de afiliación están siempre a la vista en el encabezado, en teléfono y en computadora. Cada uno se copia al tocarlo, por separado: el nombre solo; el NSS completo (con su dígito verificador) y el agregado juntos. El NSS se ve separado por partes para leerlo, pero se copia corrido. El aviso dice qué quedó copiado y enseña el dato. Sin NSS dice «Provisional» y no hay qué copiar. «Copiar datos» sigue igual.
 - La ficha del paciente en escritorio se abre como panel lateral, con la tabla visible.
 - Barra de herramientas del jefe: búsqueda, filtros, orden, columnas, densidad, vistas guardadas e impresión.
 
@@ -405,14 +420,27 @@ Origen y citas: `docs/especificacion/origen/fallas-de-fondo-6-dic.md`. Migracion
   reprogramar: <motivo>»**, que cada quien cierra; queda una marca discreta «Reprogramar» en la
   fila. Si el motivo cambia, la burbuja vuelve. No crea pendientes ni cambia el estado. (El cierre
   se recuerda por dispositivo.)
-- **Camino 2: «Programar sin protocolo / de urgencia»** (0641). Solo jefe y médicos de base (lo
-  comprueba la base). Motivo obligatorio de un toque: Urgencia · Indicación de la dirección o del
-  servicio · No hay especialista en la unidad · Otro (con texto). Muestra todo lo que falta o es
-  «no apto» antes de confirmar y guarda quién, cuándo, motivo y lo que faltaba
-  (`public.protocolo_excepciones`). El paciente queda «Sin protocolo completo» en la ficha, el
-  censo y el pase; los pendientes siguen abiertos; la marca termina sola cuando el protocolo se
-  completa. La deshace quien la puso o el jefe. La urgencia aceptada (0467) se lee como la misma
-  excepción. No salta las detenciones de «Programar» (piel o infección, otro).
+- **«Programar sin protocolo», directo a Quirófano** (1509, 30-dic-2026; cambia el camino 2 del
+  6-dic). Solo jefe y médicos de base (lo comprueba la base). Sin paso de motivo.
+  - **Grave**, en cualquier estado, también operado: «Programar sin protocolo» abre «Solicitar
+    urgencia» de Quirófano con el paciente ya puesto (`/quirofano/urgencia?paciente=<estancia>`). La
+    urgencia conserva su motivo y guarda lo suyo; Piso no guarda nada más.
+  - **Sin estar grave**: en «Acciones», «Programar sin protocolo quirúrgico». Una advertencia dice
+    que no tiene protocolo completo y lo que falta, también el material sin elegir; «Continuar» sigue
+    a «Mi servicio» con el paciente puesto (`/quirofano?programar=<estancia>`) para darle día y sala.
+    El médico de base no da día: se le dice que quedó en «Por programar» y que la jefatura le da día
+    y sala. Vale también para el operado en evolución, sin iniciar otra vez el protocolo.
+  - Se guarda quién, cuándo y qué faltaba (`public.programaciones_directas`). Tocar el botón no
+    cambia el estado, los pendientes ni la primera cirugía. La ficha lo dice, con «Deshacer» para
+    quien lo puso o el jefe mientras no esté programado. Sigue vigente si la cirugía regresa a la
+    cola o se suspende; termina cuando se realiza o se cancela, y no cuenta al egresar.
+  - No salta lo que lo detiene (piel o infección, otro). Con hemoglobina para transfundir o glucosa
+    no operable, quien está en protocolo sigue por «Programar de todos modos», con su motivo (0960);
+    en los demás, el valor se dice en la advertencia.
+  - Quirófano pregunta `app.programar_directo_vigente(estancia)`: quién, cuándo y qué faltaba, o nulo.
+  - Las marcas «Sin protocolo completo» (0641) ya puestas siguen como estaban: se ven en la ficha, el
+    censo y el pase, terminan solas al completarse el protocolo y las deshace quien la puso o el jefe.
+    La urgencia aceptada (0467) se lee como la misma excepción.
 - **Material de osteosíntesis** (0642): termina al imprimir la hoja o al entregarla sin imprimir
   (lo primero), como «Material solicitado» con quién y cuándo; sin recabar. El dato queda para
   Quirófano (`app.material_solicitado_de`); el flujo de Quirófano no se construye aquí.

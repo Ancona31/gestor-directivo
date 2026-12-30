@@ -38,6 +38,8 @@ export type CodigoErrorCenso =
   | "reintentar"
   | "desconocido";
 
+export type CampoRechazado = "cirujano";
+
 export class ErrorCenso extends Error {
   readonly codigo: CodigoErrorCenso;
   readonly sqlstate: string | null;
@@ -45,6 +47,8 @@ export class ErrorCenso extends Error {
   readonly yaHecho: YaHecho | null;
   /** Otra persona cambió antes el dato, o hay que confirmar lo que se quita (1309): qué hay, quién y cuándo. */
   readonly choque: Choque | null;
+  /** El dato rechazado, si la base lo dice y la pantalla tiene dónde corregirlo. */
+  readonly campo: CampoRechazado | null;
 
   constructor(
     codigo: CodigoErrorCenso,
@@ -52,6 +56,7 @@ export class ErrorCenso extends Error {
     sqlstate: string | null = null,
     yaHecho: YaHecho | null = null,
     choque: Choque | null = null,
+    campo: CampoRechazado | null = null,
   ) {
     super(mensaje);
     this.name = "ErrorCenso";
@@ -59,6 +64,7 @@ export class ErrorCenso extends Error {
     this.sqlstate = sqlstate;
     this.yaHecho = yaHecho;
     this.choque = choque;
+    this.campo = campo;
   }
 }
 
@@ -134,7 +140,14 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
           : codigo === "desconocido"
             ? `No se pudo completar la operación (${error.message}).`
             : error.message;
-  return new ErrorCenso(codigo, mensaje, code, null, choqueDeError(error));
+  return new ErrorCenso(
+    codigo,
+    mensaje,
+    code,
+    null,
+    choqueDeError(error),
+    codigo === "dato_invalido" && error.hint === "cirujano" ? "cirujano" : null,
+  );
 }
 
 /** ¿Es que la base no contestó? No se sabe si quedó guardado. */
