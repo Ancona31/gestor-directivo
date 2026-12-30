@@ -281,8 +281,9 @@ Configuración tiene cuatro pestañas: Colegiada · Salas y turnos · Personas �
   persona elegida: nombre, cargo, servicio, papel (médico de la colegiada o asistente), moderador,
   enlace público por correo, Telegram, ambos o ninguno (con el dato de contacto; si falta, lo dice),
   acceso y quitar. En teléfono, tocar una persona abre su pantalla con «Atrás».
-- Resumen arriba: cuántas personas, cuántas programan y asisten, cuántas reciben el enlace por cada
-  vía y cuántas tienen un dato faltante. Agregar una persona o varias pegando una lista.
+- Resumen arriba: cuántas personas, cuántas programan y asisten, a cuántas les llegará el enlace por
+  cada vía («Para cuando se mande el enlace: N por correo, N por Telegram»; hoy no sale ningún mensaje) y
+  cuántas tienen un dato faltante. Agregar una persona o varias pegando una lista.
 - Los moderadores entran con cuenta, contraseña y huella; los demás con nombre y PIN (lo da el
   módulo de Acceso, igual que el restablecimiento del PIN).
 - Un servicio que solo asiste no puede tener médicos que programen.

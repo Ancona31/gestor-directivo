@@ -167,18 +167,15 @@ SOL="$(q -c "update public.programaciones_quirofano set autorizacion = 'por_auto
   values ('$U', '$S', '$CICLO', 'liberar', '$P', '$TYO', '{}', '$ANA', true) returning id")"
 a_la_vez "$EGRESO" "$CB" "app.fn_mesa_autorizar('$SOL', true)"
 revisa "autorizar en la mesa" "suspendida|0" "La cirugía se suspendió: ya no hay nada que autorizar"
-for con in ms viejo; do
-  programado "$PROPIA" "$D" 1
-  como "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')" >/dev/null
-  if [[ $con == ms ]]; then otra="app.fn_ms_reprogramar('$C', '$PROPIA', '$D', 'matutino', 1::smallint)"
-  else otra="app.fn_reprogramar('$C', '$PROPIA', '${D}T14:00:00Z', 60)"; fi
-  a_la_vez "$EGRESO" "$CB" "$otra"
-  revisa "reprogramar la que ya estaba suspendida ($con)" "suspendida|0" "El paciente ya egresó"
-  [[ "$(q -c "select count(*) = 1 and bool_and(salida_estancia_id = '$E' and resuelta_en is null) from public.cirugia_suspensiones where cirugia_id = '$C'")" == t ]] \
-    && bien "sale de la lista, contada una vez" || falla "su registro cambió"
-  a_la_vez "$DESHACE" "$CB" "$otra"
-  if grep -q 40P01 "$TMP/piso" "$TMP/otra"; then falla "deshacer y reprogramarla ($con): se trabaron (40P01)"; else bien "deshacer y reprogramarla a la vez ($con)"; fi
-done
+programado "$PROPIA" "$D" 1
+como "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')" >/dev/null
+otra="app.fn_ms_reprogramar('$C', '$PROPIA', '$D', 'matutino', 1::smallint)"
+a_la_vez "$EGRESO" "$CB" "$otra"
+revisa "reprogramar la que ya estaba suspendida" "suspendida|0" "El paciente ya egresó"
+[[ "$(q -c "select count(*) = 1 and bool_and(salida_estancia_id = '$E' and resuelta_en is null) from public.cirugia_suspensiones where cirugia_id = '$C'")" == t ]] \
+  && bien "sale de la lista, contada una vez" || falla "su registro cambió"
+a_la_vez "$DESHACE" "$CB" "$otra"
+if grep -q 40P01 "$TMP/piso" "$TMP/otra"; then falla "deshacer y reprogramarla: se trabaron (40P01)"; else bien "deshacer y reprogramarla a la vez"; fi
 
 echo "b) gana la otra persona"
 programado "$PROPIA" "$D" 1

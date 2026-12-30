@@ -216,10 +216,7 @@ declare
   h2 jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  -- Una sola fn_programar, misma firma (9 valores por omisión), y las nuevas RPC concedidas.
-  assert (select pronargdefaults from pg_proc
-           where oid = 'app.fn_programar(uuid, uuid, uuid, timestamptz, integer, uuid, jsonb, text, boolean, uuid, text, text, text, text)'::regprocedure) = 9;
-  r1 := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t(pg_temp.d('A'), 480), 120,
+  r1 := pg_temp.programar_por_hora(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t(pg_temp.d('A'), 480), 120,
                          p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba');
   r2 := app.fn_ms_programar('estancia', pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.d('A'), 'matutino', 2::smallint, false, 120,
                             p_codigos => jsonb_build_object('procedimiento_cie9', '81.54',
