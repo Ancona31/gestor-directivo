@@ -74,7 +74,7 @@ async function enTanda(
   await expect(hacer).toBeEnabled(EN_VIVO);
   if (viewport !== COMPUTADORA)
     await expect(m.zona.locator("[data-tarea]")).toContainText("la 301");
-  await m.page.waitForTimeout(800);
+  await recibeToques(m.page);
   return m;
 }
 
@@ -241,7 +241,7 @@ for (const [aparato, viewport] of APARATOS)
       const tercera = e.huella(2);
       await f.yaNo();
       await expect(m.zona).toContainText("301");
-      await m.page.waitForTimeout(800);
+      await recibeToques(m.page);
       expect(e.estado(0)).toBe("abierto");
       await actuar(m);
       await expect.poll(() => e.estado(0)).toBe("resuelto");
