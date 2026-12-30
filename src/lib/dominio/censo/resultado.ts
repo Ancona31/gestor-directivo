@@ -10,6 +10,12 @@
  */
 import type { TipoPendiente } from "./tipos";
 import { textoMaterialGuardado, type MaterialGuardado } from "./material";
+import {
+  cuentasDesdeBase,
+  llegadaDesdeBase,
+  type CuentaDonadores,
+  type LlegadaDonadores,
+} from "./donadores";
 import { estadoRenglon, type HistorialPendientes, type RenglonHistorial } from "./historial";
 
 export type ClaveValorLab = "hb" | "tp" | "plaquetas" | "glucosa" | "tsh";
@@ -64,6 +70,8 @@ export interface ResultadoPendiente {
   material: MaterialGuardado | null;
   /** Era confirmar que llegó el material (1295). */
   llegada: boolean;
+  /** Cuántos paquetes de donadores iban al completarlo y lo que se fue diciendo (1501). */
+  donadores: (LlegadaDonadores & { cuentas: CuentaDonadores[] }) | null;
   /** Fotos vivas ligadas (para las listas que no traen las fotos: pase, pendientes de hoy). */
   fotos: number;
   /** La nota con que se cerró (para las listas que no la traen). */
@@ -164,6 +172,7 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
   const s = objeto(c.solicitud);
   const a = objeto(c.actualizacion);
   const m = objeto(c.material);
+  const donadores = llegadaDesdeBase(c.donadores);
   return {
     ligado:
       c.ligado === "id" || c.ligado === "misma_captura" || c.ligado === "aproximado"
@@ -203,6 +212,9 @@ export function leerResultado(crudo: unknown): ResultadoPendiente | null {
         : [];
     }),
     llegada: c.llegada === true,
+    donadores: donadores
+      ? { ...donadores, cuentas: cuentasDesdeBase(objeto(c.donadores)?.cuentas) }
+      : null,
     serie: c.serie === true,
     deValoracion: c.de_valoracion === true,
   };
@@ -328,10 +340,13 @@ const NOTAS_GENERICAS = [/^resultados capturados/i, /^valoración capturada/i];
 
 /**
  * La nota de cierre que se enseña: con el material elegido, la que pone la base («Material solicitado
- * · vale …») sobra; lo dice el resultado.
+ * · vale …») sobra; lo dice el resultado. Los donadores completados antes de contarlos ya dicen
+ * «confirmados, sin número»: queda solo lo que se escribió.
  */
 export function notaDelCierre(nota: string | null | undefined, resultado: unknown): string | null {
   const n = nota?.trim() || null;
+  if (n && leerResultado(resultado)?.donadores?.sinNumero)
+    return n.replace(/^ya están los donadores(\s*·\s*|$)/i, "") || null;
   return n && /^material (solicitado|guardado)/i.test(n) && leerResultado(resultado)?.material
     ? null
     : n;
@@ -404,6 +419,10 @@ export function resumenResultado(r: ConResultado): ResumenResultado {
       if (!v.anulada) piezas.push({ texto: textoValoracion(v), rojo: v.resultado === "no_apto" });
     if (res.actualizacion) piezas.push({ texto: res.actualizacion.texto });
     if (res.material) piezas.push({ texto: textoMaterialGuardado(res.material) });
+    // Cuántos llegaron ya va en su nombre («Donadores · 1 de 2»); aquí, lo que se comentó antes.
+    if (res.donadores?.sinNumero) piezas.push({ texto: "Confirmados, sin número" });
+    for (const d of res.donadores?.cuentas ?? [])
+      if (d.llegaron === 0 && d.comentario) piezas.push({ texto: `Antes: ${d.comentario}` });
   }
   const nota = notaDelCierre(r.cierre_nota !== undefined ? r.cierre_nota : res?.nota, r.resultado);
   // La nota sale si dice algo propio (la de «Resultados capturados» es de la base) y no repite lo

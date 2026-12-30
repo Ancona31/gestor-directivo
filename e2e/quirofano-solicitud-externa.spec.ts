@@ -139,6 +139,7 @@ async function llenarHastaMaterial(page: Page, nss: string, nombre: string) {
   // La edad se propone con el año del agregado.
   await expect(page.locator('[data-campo="edad"]')).not.toHaveValue("");
   await page.locator('[data-campo="nombre"]').fill(nombre);
+  await page.locator('[data-campo="telefono"]').fill("9990000001");
   await irAPaso(page, 1);
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");
@@ -358,6 +359,10 @@ for (const tamano of [
       if (tamano.telefono)
         await expect(page.locator("[data-enviar]")).toHaveText(/Falta: preanestésica vigente$/);
       await page.locator('[data-fecha="vpa"]').fill(haceDias(10));
+      // Lo que la jefatura debe saber: al final, opcional (vacío no falta).
+      await page
+        .getByLabel("Observaciones para la jefatura")
+        .fill("Vive fuera de la ciudad.\nSolo puede internarse de lunes a miércoles.");
       // Archivos: un PDF en laboratorios y una foto en la VPA (pasa por el recorte de Piso).
       await abrirAdjuntar(page, "laboratorios");
       await elegirCon(page.locator('[data-subir="laboratorios"]'), "pdf", {
@@ -393,6 +398,12 @@ for (const tamano of [
         psql(`select string_agg(o.orden || ':' || o.nombre, ',') from public.solicitud_material_opciones o
                where o.servicio_id = '${j.servicioId}' and o.anulada_en is null`),
       ).toBe(`1:${SISTEMA}`);
+
+      expect(
+        psql(
+          `select observaciones from public.solicitudes_externa where servicio_id = '${j.servicioId}'`,
+        ),
+      ).toBe("Vive fuera de la ciudad.\nSolo puede internarse de lunes a miércoles.");
 
       // La base: la cirugía en cola, su incapacidad, el material solicitado y dos archivos.
       const fila =

@@ -76,7 +76,7 @@ $$;
 create or replace function pg_temp.externa_con(nss text, dx_texto text, op_texto text, op_id uuid) returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente Respaldo ' || nss, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente Respaldo ' || nss, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', dx_texto,
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', op_texto, 'procedimiento_id', op_id,
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),
@@ -564,7 +564,7 @@ begin
   assert not exists (select from app.mis_solicitudes() m where m.solicitud_id in (select id from ids));
   -- Lo suyo, con el mismo código: el oficial; el id de la lista de A no le da el nombre de A.
   perform app.fn_solicitar_externa(
-    jsonb_build_object('nss', '4316211364', 'agregado', '1M1985OR', 'nombre', 'Paciente Vecino 1136', 'edad', 41),
+    jsonb_build_object('nss', '4316211364', 'agregado', '1M1985OR', 'nombre', 'Paciente Vecino 1136', 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'diagnostico_texto', 'Fractura vecina',
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI vecina',
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),

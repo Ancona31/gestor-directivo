@@ -10,6 +10,7 @@ import {
   diaDelCalendario,
   diasDeLaSemana,
   estadoCirugia,
+  horarioEvento,
   horasDeRejilla,
   itemsDelDia,
   motivoAusencia,
@@ -85,11 +86,17 @@ function Bloque({
       <Pastilla
         elegido={{ tipo: "evento", id: e.id, dia }}
         clase={clases("ca-blk evento", bajito)}
-        etiqueta={`${e.hora} ${nombreEvento(e)}`}
+        etiqueta={`${horarioEvento(e)}, ${nombreEvento(e)}`}
         style={style}
       >
-        <b>{nombreEvento(e, angosto)}</b>
-        <small>{e.hora}</small>
+        {bajito ? (
+          <b>{`${e.hora} ${nombreEvento(e, angosto)}`}</b>
+        ) : (
+          <>
+            <b>{nombreEvento(e, angosto)}</b>
+            <small>{angosto ? e.hora : horarioEvento(e)}</small>
+          </>
+        )}
       </Pastilla>
     );
   }

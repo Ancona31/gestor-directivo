@@ -42,10 +42,12 @@ export const TIPOS_EVENTO_AGENDA: Record<TipoEventoAgenda, string> = {
 
 export interface DatosEvento {
   tipo: TipoEventoAgenda;
-  /** Solo en «otro». */
+  /** El suyo; en «otro», siempre. Nulo: se llama como su tipo. */
   nombre: string | null;
   dia: string;
   hora: string;
+  /** Minutos; termina el mismo día. */
+  duracion: number;
   semanal: boolean;
 }
 

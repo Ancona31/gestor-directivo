@@ -46,6 +46,26 @@ export interface FichaClave {
   equivalentes: EquivalenteClave[];
   /** Claves de las que ya se dijo que NO son la misma pieza. */
   distintas: string[];
+  /** Solo en las propias del servicio: quién la agregó y cuándo. */
+  propia: { por: string; en: string } | null;
+}
+
+/** Una clave que ya existe y se parece a la que se quiere agregar (app.claves_parecidas_material). */
+export interface ClaveParecida {
+  clave: string;
+  nombre: string;
+  propia: boolean;
+  /** «clave»: esa clave ya existe. «misma»: es la misma pieza. Con cualquiera de esas dos no se agrega. */
+  motivo: "clave" | "misma" | "parecida";
+}
+
+export function parecidaDeFila(f: Record<string, unknown>): ClaveParecida {
+  return {
+    clave: texto(f.clave),
+    nombre: texto(f.nombre),
+    propia: f.propia === true,
+    motivo: f.motivo === "clave" || f.motivo === "misma" ? f.motivo : "parecida",
+  };
 }
 
 export interface CategoriaConConteo {
@@ -57,7 +77,7 @@ const texto = (v: unknown): string => (typeof v === "string" ? v : "");
 const textoONulo = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 const lista = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-const categoria = (v: unknown): CategoriaMaterial => (esCategoria(v) ? v : CATEGORIAS_MATERIAL[0]);
+const categoria = (v: unknown): CategoriaMaterial => (esCategoria(v) ? v : "Placas");
 
 export function resultadoDeFila(f: Record<string, unknown>): ResultadoClave {
   return {
@@ -80,7 +100,10 @@ export function equivalentesDe(v: unknown): EquivalenteClave[] {
     .filter((e) => e.clave !== "");
 }
 
-export function fichaDeFila(f: Record<string, unknown>): FichaClave {
+export function fichaDeFila(
+  f: Record<string, unknown>,
+  agregada?: Record<string, unknown> | null,
+): FichaClave {
   return {
     clave: texto(f.clave),
     nombreCorto: texto(f.nombre_corto),
@@ -102,6 +125,9 @@ export function fichaDeFila(f: Record<string, unknown>): FichaClave {
     version: typeof f.version === "number" ? f.version : 0,
     equivalentes: equivalentesDe(f.equivalentes),
     distintas: lista(f.distintas),
+    propia: agregada
+      ? { por: texto(agregada.agregada_por), en: texto(agregada.agregada_en) }
+      : null,
   };
 }
 

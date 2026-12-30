@@ -30,6 +30,7 @@ import {
   fotoAlRecabar,
   haceCuanto,
   sePalomea,
+  preguntaCuantosLlegaron,
   seRecabaConUnToque,
   textoPendiente,
   textoResultado,
@@ -202,13 +203,16 @@ function useRenglon(p: PacienteDelCenso, x: PendienteAbierto) {
   const contexto = contextoPendiente(p, x);
   const destino = destinoDePendiente(x, p.estancia_id);
   // El círculo: lo que se da por hecho con un toque (sin trámite de por medio); también recabar algo
-  // sin números ni foto (la firma), como en Pendientes. Una imagen abre su hoja de fotos (Ángel, 26 dic).
+  // sin números ni foto (la firma), como en Pendientes. Una imagen abre su hoja de fotos (Ángel, 26 dic) y
+  // los donadores, «¿Cuántos paquetes llegaron?».
   const imagen = fotoAlRecabar(x) !== null;
   const recaba =
     accion.como === "resolver" &&
     sePalomea(x) &&
     !contexto.hilo &&
-    (imagen || seRecabaConUnToque({ ...x, exigeFoto: contexto.exigeFoto }));
+    (imagen ||
+      preguntaCuantosLlegaron(x) ||
+      seRecabaConUnToque({ ...x, exigeFoto: contexto.exigeFoto }));
   const circulo =
     recaba || (accion.como === "resolver" && accion.etiqueta === "Hecho" && sePalomea(x));
   const directo = circulo && !contexto.exigeFoto && !contexto.hilo;

@@ -40,6 +40,7 @@ import {
   BotonesPrioritario,
   FranjaPrioritarios,
   useAccionesPrioritario,
+  useCambioDePrioritarios,
 } from "../_piso/Prioritarios";
 import { FranjaAsignados } from "../_piso/Asignados";
 import { BajoElDedo, useCambios, useRecorrida, type Cambios } from "../_piso/recien-movido";
@@ -166,7 +167,9 @@ function accionDe(t: Tarea): AccionTarea {
             ? { texto: "Hecho: transfundido", icono: "gota" }
             : esDeImagen(p.tipo) // abre su hoja de fotos (Ángel, 26 dic)
               ? { texto: "Tomar foto", icono: "camara" }
-              : { texto: "Ya está", icono: "cheque" };
+              : cierreDe(p.tipo) === "donadores" // pregunta cuántos (pedido 127 e)
+                ? { texto: "Decir cuántos llegaron", icono: "gota" }
+                : { texto: "Ya está", icono: "cheque" };
   if (EMBUDO_DE_PENDIENTE[p.tipo]) return { texto: "Abrir", icono: "chevron-derecha" };
   if (PREGUNTA_DE_PENDIENTE[p.tipo]) return { texto: "Contestar", icono: "pregunta" };
   return { texto: "Hecho", icono: "cheque", palomita: true };
@@ -331,6 +334,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
       ts.map((t) => ({ id: t.id, estanciaId: t.paciente.estanciaId })),
     );
   const deTanda = (t: Tanda) => deTareas(claveDe(t), t.tareas);
+  const dePaso = (t: Tarea) => ({ ...deTareas(t.id, [t]), boton: accionDe(t).texto });
   // Teléfono e iPad: una cosa a la vez. La computadora escoge en su lista (`Mesa`).
   const unaVez = useElegido(
     interrumpe
@@ -341,10 +345,11 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
             ]),
             // «Voy yo» cambia su botón por «Hecho».
             tomadoEn: interrumpe.p.loTengo ? (interrumpe.p.loTiene?.desde ?? null) : null,
+            boton: interrumpe.boton ?? undefined,
           },
         ]
       : enCurso?.actual
-        ? [deTareas(enCurso.actual.id, [enCurso.actual])]
+        ? [dePaso(enCurso.actual)]
         : propuesta
           ? [deTanda(propuesta)]
           : [],
@@ -363,7 +368,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   );
   const enLaMesa = useElegido(
     [
-      ...abiertos.map((p) => deTareas(p.pendienteId, [p.tarea!])),
+      ...abiertos.map((p) => dePaso(p.tarea!)),
       ...(!enCurso && propuesta ? [deTanda(propuesta)] : []),
     ],
     quien,
@@ -384,6 +389,8 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     cola.map((t) => [t.clave, ...t.tareas.map((x) => x.id)].join()).join(";"),
     cambios,
   );
+  // Al irse de la franja lo que hizo, la mesa sube: su segundo toque tampoco cae en ella.
+  const franja = useCambioDePrioritarios(visibles.activos, cambios);
 
   if (!pantalla) {
     return (
@@ -484,7 +491,10 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   };
   // En una lista, solo si no se acaba de recorrer; lo elegido, solo si sigue siendo eso.
   const enLista = (visto: string) =>
-    !recorrida() && cola.some((t) => visto === `renglon:${t.clave}`);
+    !recorrida.ajeno() &&
+    !recorrida.propio() &&
+    !franja.propio() &&
+    cola.some((t) => visto === `renglon:${t.clave}`);
   const actosDeLista = actosCon(enLista);
 
   const deUnaVez = {
@@ -563,7 +573,9 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
           key={dispositivo}
           {...comun}
           {...actosCon((visto) =>
-            visto === enLaMesa.elegido.clave ? enLaMesa.listo() : enLista(visto),
+            visto === enLaMesa.elegido.clave
+              ? !franja.propio() && enLaMesa.listo()
+              : enLista(visto),
           )}
           // La tecla no apunta a un lugar: solo cuenta que siga elegido.
           conTecla={actosCon((visto) => visto === enLaMesa.elegido.clave && enLaMesa.listo())}

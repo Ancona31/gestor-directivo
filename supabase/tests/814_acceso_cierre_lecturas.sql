@@ -44,7 +44,7 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
   (pg_temp.u('c2'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Bruno Dos');
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
-  values (pg_temp.u('c2'), pg_temp.u('a1'), pg_temp.u('b1'), null);
+  values (pg_temp.u('c2'), pg_temp.u('a1'), pg_temp.u('b1'), '81400002');
 insert into privado.pines (personal_id, hash, version, pimienta_version)
   values (pg_temp.u('c4'), crypt(repeat('a', 64), gen_salt('bf', 4)), 2, 1);
 insert into privado.codigos_acceso (unidad_id, servicio_id, personal_id, tipo, huella, creado_por, creado_en, vence_en)

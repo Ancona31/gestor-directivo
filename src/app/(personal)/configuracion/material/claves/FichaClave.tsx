@@ -15,7 +15,12 @@ import {
   useZona,
 } from "@/componentes/ui";
 import { congelar, vistoTrasChoque, type Choque, type Visto } from "@/lib/dominio/guardado";
-import { agregarOtroNombre, quitarOtroNombre, validarNombreCorto } from "@/lib/material/claves";
+import {
+  agregarOtroNombre,
+  CATEGORIA_PROPIA,
+  quitarOtroNombre,
+  validarNombreCorto,
+} from "@/lib/material/claves";
 import type { FichaClave as Ficha } from "@/lib/material/lectura";
 import { loQueSeManda } from "@/lib/material/repetir";
 import { nombreAlReleer, type NombreSinGuardar } from "@/lib/material/tras-rechazo";
@@ -50,7 +55,7 @@ const FECHA = new Intl.DateTimeFormat("es-MX", {
 const fechaLarga = (iso: string) => (iso ? FECHA.format(new Date(`${iso}T12:00:00Z`)) : "");
 
 /** Lo que el servicio tiene hoy guardado (null = lo de fábrica). */
-function estadoGuardado(f: Ficha): CambioClave {
+export function estadoGuardado(f: Ficha): CambioClave {
   return {
     nombreCorto: f.nombrePropio ? f.nombreCorto : null,
     otrosNombres: f.otrosPropios ? f.otrosNombres : null,
@@ -59,7 +64,7 @@ function estadoGuardado(f: Ficha): CambioClave {
 }
 
 /** Lo mismo, como lo que se vio al guardar o lo que se dejó (al deshacer). */
-const vistoDe = (c: CambioClave): Visto<VistoClave> =>
+export const vistoDe = (c: CambioClave): Visto<VistoClave> =>
   congelar({ nombre_corto: c.nombreCorto, otros_nombres: c.otrosNombres, oculta: c.oculta });
 
 const nombreDe = (f: Ficha): NombreSinGuardar & { texto: string } => ({
@@ -417,7 +422,7 @@ export function FichaClave({
   const idOtros = `${id}-otros`;
   const idOficial = `${id}-oficial`;
   const resultadosEquivalente = (candidatos.resultados ?? [])
-    .filter((r) => !yaEquivalentes.has(r.clave))
+    .filter((r) => !yaEquivalentes.has(r.clave) && r.categoria !== CATEGORIA_PROPIA)
     .slice(0, 6);
 
   return (

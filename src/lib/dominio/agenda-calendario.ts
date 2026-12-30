@@ -203,8 +203,9 @@ const NOMBRE_EVENTO: Partial<Record<EventoAgenda["tipo"], string>> = {
 
 /** El nombre completo de un evento; `corto`, el que cabe en una pastilla. */
 export function nombreEvento(e: Pick<EventoAgenda, "tipo" | "nombre">, corto = false): string {
-  if (e.tipo === "otro") return e.nombre?.trim() || TIPOS_EVENTO_AGENDA.otro;
-  return (corto ? undefined : NOMBRE_EVENTO[e.tipo]) ?? TIPOS_EVENTO_AGENDA[e.tipo];
+  return (
+    e.nombre?.trim() || ((corto ? undefined : NOMBRE_EVENTO[e.tipo]) ?? TIPOS_EVENTO_AGENDA[e.tipo])
+  );
 }
 
 /** El motivo solo llega al jefe y a la propia persona: los demás leen «Ausente». */
@@ -448,8 +449,22 @@ export function renglonesDeCelda(
 
 // ── Por hora ────────────────────────────────────────────────────────────────────────────────────
 
-/** Lo que dura un evento en la rejilla: se guarda solo su hora de inicio. */
-export const MINUTOS_EVENTO = 60;
+/** De cuánto a cuánto va un evento: «08:00 a 09:30». */
+export const horarioEvento = (e: Pick<EventoAgenda, "hora" | "duracion">): string =>
+  `${e.hora} a ${textoMinuto(minutoDe(e.hora) + e.duracion)}`;
+
+const FIN_DEL_DIA = 1440;
+/** Lo que puede durar uno que empieza a esa hora: cada media hora hasta 12 h, sin pasar de medianoche, más lo que ya duraba. */
+export const duracionesDesde = (hora: string, suya: number): number[] =>
+  [...new Set([...Array.from({ length: 24 }, (_, i) => (i + 1) * 30), suya])]
+    .filter((d) => minutoDe(hora) + d <= FIN_DEL_DIA)
+    .sort((a, b) => a - b);
+
+/** «30 min», «1 h», «1 h 30 min». */
+export const textoDuracion = (minutos: number): string =>
+  [minutos >= 60 ? `${Math.floor(minutos / 60)} h` : "", minutos % 60 ? `${minutos % 60} min` : ""]
+    .filter(Boolean)
+    .join(" ");
 
 export type EnRejilla =
   | { tipo: "cirugia"; cirugia: CirugiaCalendario; alerta: boolean }
@@ -477,7 +492,8 @@ export function acomodarPorHora(items: readonly EnRejilla[]): BloqueRejilla[] {
   const bloques = items
     .map((item) => {
       const inicio = item.tipo === "cirugia" ? item.cirugia.inicio : minutoDe(item.evento.hora);
-      const dura = item.tipo === "cirugia" ? Math.max(15, item.cirugia.duracion) : MINUTOS_EVENTO;
+      const dura =
+        item.tipo === "cirugia" ? Math.max(15, item.cirugia.duracion) : item.evento.duracion;
       return { item, inicio, fin: inicio + dura, columna: 0, columnas: 1 };
     })
     .sort((a, b) => a.inicio - b.inicio || b.fin - a.fin);

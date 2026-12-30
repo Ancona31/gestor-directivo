@@ -86,7 +86,7 @@ async function llamar<N extends keyof FuncionesApp>(
 /** Lo que se veía al guardar (`vistoDelEmbudoValido`): la base no guarda si otra persona lo cambió. Sin él, no compara (1459). */
 export type VistoParaLaBase = Record<string, unknown>;
 /** Lo visto tal como llega de quien llama, con la forma que conoce la base. */
-const loVisto = (x: unknown) => vistoDelEmbudoValido(x) as unknown as Json | undefined;
+export const loVisto = (x: unknown) => vistoDelEmbudoValido(x) as unknown as Json | undefined;
 /** Lo del embudo y si estaba grave. */
 const vistoDeLaSalida = (x: unknown) => {
   const v = { ...vistoDelEmbudoValido(x), ...graveVistoValido(x) };
@@ -555,6 +555,7 @@ export async function capturarValoracion(
     clave?: string;
     /** El pendiente VPO/VPA que esta captura cierra: candado contra el doble trabajo (0591). */
     pendiente?: string;
+    visto?: unknown;
   },
 ): Promise<Valoracion> {
   return llamar(
@@ -569,6 +570,7 @@ export async function capturarValoracion(
       p_riesgo: v.riesgo,
       p_nota: v.nota,
       p_clave_idempotencia: v.clave,
+      p_visto: loVisto(v.visto),
     }),
   );
 }
@@ -1539,11 +1541,17 @@ export async function decidirPendiente(
   pendienteId: string,
   decision: DecisionPendiente,
   nota?: string,
+  visto?: unknown,
 ): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean }> {
   return (await llamar(
     cliente,
     "fn_decidir_pendiente",
-    sinVacios({ p_pendiente: pendienteId, p_decision: decision, p_nota: nota }),
+    sinVacios({
+      p_pendiente: pendienteId,
+      p_decision: decision,
+      p_nota: nota,
+      p_visto: loVisto(visto),
+    }),
   )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean };
 }
 
@@ -1786,37 +1794,6 @@ export async function enteradoPrioritarios(
   claves: { prioridad_id: string; ronda: number; desde: string }[],
 ): Promise<number> {
   return llamar(cliente, "fn_prioridad_enterado", { p_avisos: claves as unknown as Json });
-}
-
-/**
- * Anula el ingreso en sus primeros minutos (anular_ingreso_min, 15 de fábrica): quien lo hizo o
- * el jefe. Sale del censo sin egreso, libera la cama, cancela sus pendientes, devuelve el turno
- * del rol si nadie lo usó después y no cuenta en ninguna estadística. Repetir no hace nada.
- */
-export async function anularIngreso(
-  cliente: ClienteSupabase,
-  estanciaId: string,
-  motivo?: string,
-): Promise<{ anulada: boolean; repetida: boolean; rolDevuelto: boolean }> {
-  const r = (await llamar(
-    cliente,
-    "fn_anular_ingreso",
-    sinVacios({ p_estancia: estanciaId, p_motivo: motivo }),
-  )) as unknown as {
-    anulada: boolean;
-    repetida: boolean;
-    rol_devuelto: boolean;
-  };
-  return { anulada: r.anulada, repetida: r.repetida, rolDevuelto: r.rol_devuelto };
-}
-
-/** Solo el jefe, con motivo: saca al paciente del censo "por error" (sin egreso, fuera de toda estadística). */
-export async function retirarPorError(
-  cliente: ClienteSupabase,
-  estanciaId: string,
-  motivo: string,
-): Promise<Estancia> {
-  return llamar(cliente, "fn_retirar_por_error", { p_estancia: estanciaId, p_motivo: motivo });
 }
 
 /** Solo el jefe: devuelve al censo un ingreso anulado o retirado por error. */

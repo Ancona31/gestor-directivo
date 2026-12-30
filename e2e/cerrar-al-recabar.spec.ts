@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { recibeToques } from "./apoyo/reposo";
 import { randomUUID } from "node:crypto";
 import { nssFicticio } from "./apoyo/censo";
 import {
@@ -148,6 +149,7 @@ async function abrirDesdeElModo(page: Page, accion: string | RegExp): Promise<Lo
   const mio = mesa.locator('[data-caja="mio"]');
   await expect(mio).toContainText(/Lo mío, en curso/i, { timeout: 20_000 });
   await expect(mio.locator("[data-hacer]")).toContainText(accion);
+  await recibeToques(page);
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Enter");
   return mio;
@@ -288,14 +290,13 @@ const IMAGENES: { tipo: string; descripcion?: string }[] = [
   { tipo: "estudio_gabinete", descripcion: "Ecocardiograma" },
 ];
 
-const YA_ESTA: { tipo: string; descripcion?: string; boton?: string }[] = [
+const YA_ESTA: { tipo: string; descripcion?: string }[] = [
   { tipo: "interconsulta", descripcion: "Cardiología" },
   { tipo: "otra_unidad", descripcion: "UMAE de prueba" },
   { tipo: "hoja_quirurgica" },
   { tipo: "consentimiento" },
   // El material ya no tiene segundo tiempo: termina al imprimir o entregar (0642; ver
   // iniciar-protocolo.spec.ts).
-  { tipo: "donadores", boton: "Ya están los donadores" },
 ];
 
 test.describe("se cierran con «Ya está»", () => {
@@ -305,13 +306,26 @@ test.describe("se cierran con «Ya está»", () => {
       const page = await entrar(browser, c);
       const mio = await abrirDesdeElModo(page, "Ya está");
       const hoja = page.getByRole("dialog");
-      await expect(hoja.locator("[data-cerrar-ciclo]")).toHaveText(t.boton ?? "Ya está");
+      await expect(hoja.locator("[data-cerrar-ciclo]")).toHaveText("Ya está");
       await hoja.locator("[data-cerrar-ciclo]").click();
       await expect(hoja).toBeHidden({ timeout: 20_000 });
       await expect.poll(() => estado(c.pendienteId), { timeout: 15_000 }).toMatch(/^resuelto/);
       await page.waitForTimeout(9_000);
       await expect(mio.locator("[data-hacer]")).toHaveCount(0);
     });
+
+  test("donadores: «Decir cuántos llegaron»", async ({ browser }) => {
+    const c = await caso("donadores");
+    const page = await entrar(browser, c);
+    const mio = await abrirDesdeElModo(page, "Decir cuántos llegaron");
+    const hoja = page.getByRole("dialog", { name: "¿Cuántos paquetes llegaron?" });
+    await hoja.getByRole("radio", { name: "1", exact: true }).click();
+    await hoja.locator("[data-guardar-donadores]").click();
+    await expect(hoja).toBeHidden({ timeout: 20_000 });
+    await expect.poll(() => estado(c.pendienteId), { timeout: 15_000 }).toBe("resuelto");
+    await page.waitForTimeout(9_000);
+    await expect(mio.locator("[data-hacer]")).toHaveCount(0);
+  });
 
   for (const t of IMAGENES)
     test(`${t.tipo}: «Ya está, sin foto»`, async ({ browser }) => {

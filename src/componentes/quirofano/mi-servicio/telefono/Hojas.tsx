@@ -33,7 +33,11 @@ import type {
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { InsigniaMaterial, MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { materialYaPedido, puedeCorregir } from "@/lib/dominio/quirofano/corregir-procedimiento";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { corregirProcedimientoAccion } from "@/lib/servidor/quirofano/programar";
 import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
+import { useCorregirProcedimiento } from "../../CorregirProcedimiento";
 import { RanuraRequisitos } from "../../mesa/RanuraRequisitos";
 import { PasoDuracion } from "../../mesa/TiempoDeSala";
 import {
@@ -45,6 +49,7 @@ import {
   MaterialFichaMs,
 } from "../DatosFichaMs";
 import { ImprimirSinPendientes } from "../DiaPublicacion";
+import { BotonFichaCola } from "../FichaColaMs";
 import { RetirarMs } from "../RetirarMs";
 import { HojaPrestar } from "../prestamos/HojaPrestar";
 import {
@@ -93,6 +98,7 @@ const horasJuntas = (c: CirugiaMs) =>
 function RenglonCola({
   i,
   zona,
+  hoy,
   estado,
   alElegir,
   deshabilitado,
@@ -114,6 +120,7 @@ function RenglonCola({
   /** Tras pedir el material que la detenía. */
   alGuardar?: () => void;
   zona: string;
+  hoy: string;
   /** Si no cabe, el motivo (hoja «¿A quién pones?»). */
   estado?: { ok: boolean; texto: string } | null;
   alElegir: () => void;
@@ -202,6 +209,7 @@ function RenglonCola({
             </span>
           ) : null}
         </button>
+        <BotonFichaCola item={i} hoy={hoy} celular />
         {asa ? (
           <span
             className="mst-it-asa"
@@ -334,6 +342,7 @@ export function HojaPorProgramar({
   filtro,
   alFiltro,
   zona,
+  hoy,
   puedeProgramar,
   alTomar,
   alGuardar,
@@ -351,6 +360,7 @@ export function HojaPorProgramar({
   filtro: FiltroCola;
   alFiltro: (f: FiltroCola) => void;
   zona: string;
+  hoy: string;
   puedeProgramar: boolean;
   alTomar: (i: ItemColaMs) => void;
   alGuardar: () => void;
@@ -394,6 +404,7 @@ export function HojaPorProgramar({
             key={`${i.ref.tipo}:${i.ref.id}`}
             i={i}
             zona={zona}
+            hoy={hoy}
             deshabilitado={!puedeProgramar}
             alElegir={() => alTomar(i)}
             arrastrable
@@ -497,6 +508,7 @@ export function HojaElegir({
                 key={`${i.ref.tipo}:${i.ref.id}`}
                 i={i}
                 zona={lectura.zona}
+                hoy={lectura.hoy}
                 estado={estado}
                 deshabilitado={!estado.ok}
                 alElegir={() => alElegir(i, usarCompleto)}
@@ -622,6 +634,18 @@ function CuerpoFicha({
   const subida = textoMarca(c.subidaEn, zona);
   const colocada = textoColocada(c.colocadaEn, c.colocadaPor, zona);
   const [masDatos, setMasDatos] = useState(false);
+  const procedimiento = useCorregirProcedimiento({
+    cirugia: c,
+    puede:
+      suya &&
+      puedeCorregir(c, { suya: lectura.puedeProgramar, cerrada: c.estadoChip !== "programada" }),
+    zona,
+    material: materialYaPedido(c.materialPedido?.estado),
+    hoja: c.hojaImpresa,
+    diagnostico: c.diagnostico,
+    corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
+    alGuardar: acciones.alGuardar,
+  });
   const material = suya ? (
     <MaterialFichaMs
       cirugia={c}
@@ -643,10 +667,14 @@ function CuerpoFicha({
       ) : null}
       <div className="mst-tarj mst-cir">
         {c.diagnostico?.texto ? <span>{c.diagnostico.texto}</span> : null}
-        <p>
-          <b>{c.complemento || "Sin cirugía escrita"}</b>
-          {c.codigo ? <small> {c.codigo}</small> : null}
-        </p>
+        <div className="qx-procedimiento">
+          <p>
+            <b>{c.complemento || "Sin cirugía escrita"}</b>
+            {c.codigo ? <small> {c.codigo}</small> : null}
+          </p>
+          {procedimiento.boton}
+        </div>
+        {procedimiento.antes}
         {c.estadoChip !== "programada" || c.horaFija || c.turnoCompleto ? (
           <span className="mst-it-p">
             {c.estadoChip !== "programada" ? (
@@ -670,6 +698,7 @@ function CuerpoFicha({
           </span>
         ) : null}
       </div>
+      {procedimiento.panel}
       <FaltaComoSaleMs cirugia={c} sinComoSale={sinComoSale} />
       <FaltaIngresarMs cirugia={c} sinIngresar={sinIngresar} />
       {c.estadoChip === "programada" ? null : material}
@@ -796,14 +825,16 @@ function CuerpoFicha({
           {material}
         </section>
       ) : null}
-      <RanuraRequisitos
-        cirugia={c.ref}
-        servicioHospitalId={c.servicioHospitalId}
-        protocolo={c.protocolo}
-        version={c.version}
-        compacto
-        soloLectura
-      />
+      {c.estadoChip === "operada" ? null : (
+        <RanuraRequisitos
+          cirugia={c.ref}
+          servicioHospitalId={c.servicioHospitalId}
+          protocolo={c.protocolo}
+          version={c.version}
+          compacto
+          soloLectura
+        />
+      )}
       <div className="mst-tarj">
         <button
           type="button"

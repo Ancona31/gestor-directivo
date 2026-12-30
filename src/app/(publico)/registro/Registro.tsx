@@ -368,7 +368,8 @@ function Formulario({
   const [grado, setGrado] = useState<Grado | null>(null);
   const [rotante, setRotante] = useState(false);
   const [servicioHospital, setServicioHospital] = useState<string | null>(null);
-  const datos = { nombre, categoria, grado, rotante, servicioHospital };
+  const [matricula, setMatricula] = useState("");
+  const datos = { nombre, categoria, grado, rotante, servicioHospital, matricula };
   const listo = !problemaSolicitud(datos);
   const elegido = servicios.find((x) => x.id === servicioHospital) ?? null;
   const resumenCategoria = textoCategoria({
@@ -517,6 +518,20 @@ function Formulario({
             alElegir={() => elegir("medico_base")}
             separada
           />
+          {categoria === "medico_base" ? (
+            <div className="pr-3.5 pb-3.5 pl-12" data-dato-extra="matricula">
+              <Campo
+                etiqueta="Tu matrícula"
+                placeholder="00000000"
+                inputMode="numeric"
+                autoComplete="off"
+                enterKeyHint="next"
+                maxLength={20}
+                value={matricula}
+                onChange={(e) => setMatricula(e.target.value)}
+              />
+            </div>
+          ) : null}
           {servicios.length ? (
             <>
               <OpcionCategoria

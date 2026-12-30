@@ -44,6 +44,9 @@ describe("lo de «Completar protocolo»", () => {
       ["Cambiaron sus laboratorios", "Ahora: Hb 9.4"],
       ["Cambiaron sus estudios", "Ahora: ninguno pendiente"],
     ]);
+    expect(dice({ estudios: [{ id: "e", tipo: "ecg", pedido: true }] })).toEqual([
+      ["Cambiaron sus estudios", "Ahora: faltan Electrocardiograma (ya se pidió)"],
+    ]);
     expect(dice({ labs: { valores: {}, pedido: "pedidos" } })).toEqual([
       ["Cambiaron sus laboratorios", "Ahora: ya se pidieron"],
     ]);

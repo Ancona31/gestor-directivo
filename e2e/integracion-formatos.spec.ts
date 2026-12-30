@@ -15,7 +15,7 @@ import {
 } from "@playwright/test";
 import { imprimirFormato } from "./apoyo/impresion";
 import { nssFicticio } from "./apoyo/censo";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { esperarHidratacion, recibeToques } from "./apoyo/reposo";
 import {
   clienteAnonimo,
   crearEnlacePersona,
@@ -162,6 +162,7 @@ async function hechoDesdeLaFranja(page: Page) {
   await expect(page.getByText("Es tuyo")).toBeVisible();
   const hecho = franja.getByRole("button", { name: "Hecho" });
   await expect(hecho).toBeVisible();
+  await recibeToques(page);
   await hecho.click();
 }
 
@@ -235,6 +236,9 @@ test("prioritario de pedir estudios desde la ficha: «Hecho» → «Ya la entreg
   const antes = await rellenos(page).count();
   await voy.click();
   await expect(page.getByText("Es tuyo")).toBeVisible();
+  // «Hecho» sale después del aviso; desde que se ve cuenta la espera.
+  await expect(bloque.getByRole("button", { name: "Hecho" })).toBeEnabled({ timeout: 20_000 });
+  await recibeToques(page);
   await bloque.getByRole("button", { name: "Hecho" }).click();
 
   const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
@@ -318,6 +322,8 @@ test("capturas: costura «Hecho → Imprimir» y censo impreso con logo y un pri
     await voy.click();
     await expect(page.getByText("Es tuyo")).toBeVisible();
     await foto(page, `${n}-ficha-prioritario-de-estudios`);
+    await expect(bloque.getByRole("button", { name: "Hecho" })).toBeEnabled();
+    await recibeToques(page);
     await bloque.getByRole("button", { name: "Hecho" }).click();
     const hoja = page.getByRole("dialog", { name: /Imprimir solicitud · Laboratorio y rayos X/ });
     await expect(hoja.locator("[data-vista-previa-formato]")).not.toHaveAttribute(

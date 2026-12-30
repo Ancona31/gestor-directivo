@@ -127,7 +127,7 @@ describe("leerVigente", () => {
           { id: "b", tipo: "labs_prequirurgicos" },
         ],
       },
-      pendiente_solicitudes: { data: [{ id: "s" }] },
+      pendiente_solicitudes: { data: [{ pendiente_id: "b" }] },
     };
     it("lo último de cada cosa y lo que sigue pendiente", async () => {
       expect(await leerVigente(cliente(TODO).c, ID, null, true)).toMatchObject({
@@ -137,7 +137,7 @@ describe("leerVigente", () => {
           valores: { hb: { id: "l2", valor: 12 }, plaquetas: { id: "l1", valor: 200000 } },
           pedido: "pedidos",
         },
-        estudios: [{ id: "a", tipo: "ecg" }],
+        estudios: [{ id: "a", tipo: "ecg", pedido: false }],
       });
     });
     it("los demás embudos no lo leen", async () => {

@@ -7,10 +7,12 @@ import {
   cuentaDeGuardia,
   diaDelCalendario,
   diaVacio,
+  duracionesDesde,
   entroALaGuardia,
   estadoCirugia,
   fechaValida,
   habilesDe,
+  horarioEvento,
   horasDeRejilla,
   itemsDelDia,
   motivoAusencia,
@@ -22,6 +24,7 @@ import {
   renglonesDeCelda,
   sinSuplente,
   textoDelAl,
+  textoDuracion,
   textoFaltan,
   textoMinuto,
   tituloPeriodo,
@@ -135,6 +138,7 @@ describe("lo de cada día", () => {
           nombre: null,
           dia: "2026-12-28",
           hora: "07:00",
+          duracion: 60,
           semanal: true,
         },
       ],
@@ -325,6 +329,7 @@ describe("por hora", () => {
           nombre: null,
           dia: "2026-12-28",
           hora: "09:00",
+          duracion: 60,
           semanal: false,
         },
       ],
@@ -371,5 +376,48 @@ describe("por hora", () => {
 describe("el detalle de una guardia que ya pasó", () => {
   it("dice quién llegó después y desde cuándo", () => {
     expect(entroALaGuardia("2026-12-26")).toBe("Entró a la guardia el 26 dic");
+  });
+});
+
+describe("cuánto dura un evento", () => {
+  it("se dice con palabras y con su horario", () => {
+    expect([30, 60, 90, 150].map(textoDuracion)).toEqual([
+      "30 min",
+      "1 h",
+      "1 h 30 min",
+      "2 h 30 min",
+    ]);
+    expect(horarioEvento({ hora: "23:00", duracion: 60 })).toBe("23:00 a 00:00");
+  });
+
+  it("no pasa de medianoche, y conserva la que ya tenía", () => {
+    expect(duracionesDesde("22:30", 60)).toEqual([30, 60, 90]);
+    expect(duracionesDesde("08:00", 45).slice(0, 3)).toEqual([30, 45, 60]);
+    expect(duracionesDesde("08:00", 60).at(-1)).toBe(720);
+  });
+
+  it("su nombre; sin él, el de su tipo", () => {
+    expect(nombreEvento({ tipo: "junta", nombre: "Presupuesto" })).toBe("Presupuesto");
+    expect(nombreEvento({ tipo: "junta", nombre: null })).toBe("Junta");
+    expect(nombreEvento({ tipo: "otro", nombre: null })).toBe("Otro");
+  });
+
+  it("en la rejilla ocupa lo que dura", () => {
+    const evento = (id: string, hora: string, duracion: number) => ({
+      tipo: "evento" as const,
+      evento: {
+        id,
+        serie: "2026-12-28",
+        tipo: "junta" as const,
+        nombre: null,
+        dia: "2026-12-28",
+        hora,
+        duracion,
+        semanal: false,
+      },
+    });
+    const [larga, corta] = acomodarPorHora([evento("1", "08:00", 180), evento("2", "11:00", 30)]);
+    expect([larga.fin, corta.inicio, corta.fin]).toEqual([660, 660, 690]);
+    expect([larga.columnas, corta.columnas]).toEqual([1, 1]);
   });
 });

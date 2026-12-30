@@ -267,3 +267,73 @@ test("familiar nuevo de verdad: sin toques de más; casi igual pero «No, es otr
     await cerrar();
   }
 });
+
+test("el agregado no se pudo cambiar: lo dice en el resumen y lo escrito sigue ahí", async ({
+  browser,
+}) => {
+  const { page, cerrar } = await telefonoO(browser, 390);
+  try {
+    const s = await sembrarCensoIngreso();
+    const f = await familiaEgresada(s);
+    // Otro servicio del mismo hospital ya tiene ese agregado con ese NSS.
+    const otroServicio = randomUUID();
+    sinError(
+      await clienteDePruebas()
+        .from("servicios")
+        .insert({
+          id: otroServicio,
+          unidad_id: s.unidadId,
+          nombre: `Otro servicio E2E ${s.sufijo}`,
+          clave: "otro",
+        }),
+      "otro servicio",
+    );
+    sinError(
+      await clienteDePruebas()
+        .from("pacientes")
+        .insert({
+          unidad_id: s.unidadId,
+          servicio_id: otroServicio,
+          nombre_completo: `Paciente Prueba Ajeno ${s.sufijo}`,
+          nss: f.nss,
+          agregado: "1M1970PE",
+        }),
+      "paciente del otro servicio",
+    );
+    await entrarComoResidente(page, s);
+    await page.goto("/censo/ingresar?via=urgencias");
+    await otroPaciente(page, f);
+    await embudo(page).getByLabel("Agregado").fill("1M1970PE");
+    await opcion(page, new RegExp(`Sí, es ${f.titular}`)).click();
+    await expect(pregunta(page)).toHaveText("¿Cuál es el diagnóstico?");
+    await diagnosticoYResumen(page);
+    await actual(page).locator("#s-agregado").click();
+    await actual(page).getByRole("button", { name: "Guardar el agregado nuevo" }).click();
+    await expect(pregunta(page)).toHaveText("Revisa y confirma");
+    await opcion(page, "Ingresar al censo").click();
+    await expect(
+      actual(page).getByText(
+        "No se pudo cambiar el agregado. Revisa el NSS y el agregado en su credencial.",
+      ),
+    ).toBeVisible();
+    // Sigue en el resumen, con todo lo capturado, y no ingresó a nadie.
+    await expect(pregunta(page)).toHaveText("Revisa y confirma");
+    await expect(actual(page).locator("#s-nombre")).toContainText(f.titular);
+    await expect(actual(page).locator("#s-agregado")).toContainText("1M1970PE");
+    await expect(
+      actual(page).getByText("Fractura de radio distal izquierdo").first(),
+    ).toBeVisible();
+    const antes = await familiaEnLaBase(s, f.nss);
+    expect(antes.get("1M1970OR")?.estancias).toHaveLength(1);
+    // Corregido, el mismo ingreso entra.
+    await actual(page).locator("#s-agregado").click();
+    await embudo(page).getByLabel("Agregado nuevo").fill("1M1970ES");
+    await actual(page).getByRole("button", { name: "Guardar el agregado nuevo" }).click();
+    await opcion(page, "Ingresar al censo").click();
+    await irAlCensoTrasIngresar(page);
+    const b = await familiaEnLaBase(s, f.nss);
+    expect(b.get("1M1970ES")?.estancias).toHaveLength(2);
+  } finally {
+    await cerrar();
+  }
+});

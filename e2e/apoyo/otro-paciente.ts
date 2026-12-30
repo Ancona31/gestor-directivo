@@ -193,3 +193,11 @@ export async function sinAviso(page: Page) {
   const enterado = page.getByRole("button", { name: "Enterado" });
   if (await enterado.isVisible().catch(() => false)) await enterado.click();
 }
+/** Con la máquina cargada, el aviso del jefe llega después de ver la pantalla y tapa el primer toque. */
+export async function sinAvisoTardio(page: Page) {
+  const enterado = page.getByRole("button", { name: "Enterado" });
+  await enterado.waitFor({ timeout: 4_000 }).catch(() => {});
+  await sinAviso(page);
+  await expect(enterado).toBeHidden();
+  await page.addLocatorHandler(enterado, (b) => b.click());
+}

@@ -97,6 +97,11 @@ export async function leerMiFotoDeJefe(): Promise<string | null> {
   return (await miFoto(cliente).catch(() => null))?.url ?? null;
 }
 
+/** La matrícula del jefe o del suplente que está en su cuenta (undefined: aquí no se puede leer). */
+export async function leerMiMatricula() {
+  return lecturas.leerMiMatricula(await jefeDeLaPeticion());
+}
+
 /** Nombre del servicio del jefe. */
 export async function leerServicio() {
   return lecturas.leerServicio(await jefeDeLaPeticion());

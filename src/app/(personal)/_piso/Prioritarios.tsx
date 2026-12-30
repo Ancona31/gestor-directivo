@@ -183,7 +183,7 @@ export function useAccionesPrioritario(
     alTocar?.(p);
     setNoSePudo(p);
   };
-  return { tomar, hecho, pedirNoSePudo, ocupado, hoja, oculto: piso.oculto };
+  return { tomar, hecho, pedirNoSePudo, ocupado, hoja };
 }
 
 export function BotonesPrioritario({
@@ -454,10 +454,11 @@ function FranjaEntregaPedida({
 }
 
 /**
- * Lo que cambió sin tocarlo aquí: la lista, o «Voy yo» que pasa a «Hecho» en el mismo punto porque se tocó en
- * otro aparato. Lo que se tomó en esta pantalla no espera; lo que se quiso tomar y no se guardó, sí.
+ * Lo que cambió en su lugar. Sin tocarlo aquí: la lista, o «Voy yo» que pasa a «Hecho» en el mismo punto porque se tocó en
+ * otro aparato. Y lo que trajo el toque propio: el siguiente prioritario, o «Hecho» donde estaba «Voy yo».
+ * `prioritarios`: los que se ven.
  */
-const useCambioAjeno = (prioritarios: readonly Prioritario[], cambios: Cambios) =>
+export const useCambioDePrioritarios = (prioritarios: readonly Prioritario[], cambios: Cambios) =>
   useRecorrida(
     prioritarios.map((p) => `${p.pendienteId}${p.loTengo ? ":mío" : ""}`).join(),
     cambios,
@@ -472,7 +473,10 @@ function FranjaCola({
   cambios,
   alOcuparse,
 }: PropsFranja & CambiosPrioritarios) {
-  const recorrida = useCambioAjeno(lectura.activos, cambios);
+  const { oculto } = usePiso();
+  const activos = lectura.activos.filter((p) => !oculto(p.pendienteId));
+  const { ajeno, propio } = useCambioDePrioritarios(activos, cambios);
+  const recorrida = () => ajeno() || propio();
   const alAbrirFicha: PropsFranja["alAbrirFicha"] = (...a) => {
     if (!recorrida()) abrir(...a);
   };
@@ -483,7 +487,7 @@ function FranjaCola({
   const idCola = useId();
   const visibles = {
     ...lectura,
-    activos: lectura.activos.filter((p) => !acciones.oculto(p.pendienteId)),
+    activos,
     soyResidente: lectura.soyResidente && !soloLectura,
   };
   const sel = elQueSeMuestra(visibles);
@@ -652,11 +656,12 @@ export function BloquePrioritarioFicha({
   extremo?: (p: Prioritario) => ReactNode;
 }) {
   const { cambios, alOcuparse } = useCambiosPrioritarios(prioritarios);
-  const recorrida = useCambioAjeno(prioritarios, cambios);
-  const acciones = useAccionesPrioritario(undefined, true, () => !recorrida());
+  const { oculto } = usePiso();
+  const visibles = prioritarios.filter((p) => !oculto(p.pendienteId));
+  const { ajeno, propio } = useCambioDePrioritarios(visibles, cambios);
+  const acciones = useAccionesPrioritario(undefined, true, () => !ajeno() && !propio());
   const { ocupado } = acciones;
   useLayoutEffect(() => alOcuparse(ocupado), [alOcuparse, ocupado]);
-  const visibles = prioritarios.filter((p) => !acciones.oculto(p.pendienteId));
   if (visibles.length === 0) return null;
   return (
     <div className="flex flex-col gap-2" data-prioritarios-ficha="">

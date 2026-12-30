@@ -71,6 +71,7 @@ describe("lo que lee el paciente", () => {
   it("solo lo de la lista, aunque la base mande de más", () => {
     expect(leerInicio(base, true, ninguna)).toEqual({
       nombre: base.nombre,
+      afiliacion: null,
       telefono: "0014",
       respuesta: { texto: "Venga el lunes.", en: "2026-12-24T10:00:00Z" },
       turno: { numero: 12, quien: "María S.", pasa: false, antes: 1 },
@@ -107,15 +108,19 @@ describe("lo que lee el paciente", () => {
     expect(leerInicio({ ...base, queja: suya }, true, direccion)!.queja).toBeNull();
   });
 
-  it("en qué paso va su cirugía: el día y lo que le falta, nada más", () => {
+  it("en qué paso va su cirugía: el día, la hora y lo que le falta, nada más", () => {
     const cirugia = { id: "c", medico: "x", inicio: "x", fecha: null, faltan: ["mat", "lab", "z"] };
     const i = leerInicio({ ...base, cirugia: { ...cirugia, estado: "espera" } }, true, ninguna)!;
     expect(i.cirugia).toEqual({
       estado: "espera",
       fecha: null,
+      hora: null,
+      llamar: false,
       faltan: ["lab", "mat"],
       pidio: false,
     });
+    const puesta = { ...cirugia, estado: "con_fecha", fecha: "2027-01-06", hora: "08:00" };
+    expect(leerInicio({ ...base, cirugia: puesta }, true, ninguna)!.cirugia?.hora).toBe("08:00");
   });
 
   it("su paciente en piso: lo que ya está, lo que falta y la hora del último cambio", () => {
@@ -127,9 +132,10 @@ describe("lo que lee el paciente", () => {
     };
     const de = (x: object) => leerInicio({ ...base, piso: { ...piso, ...x } }, true, ninguna)!.piso;
     expect(de({ faltan: ["mat", "lab"], cama: "12" })).toEqual({
-      va: { actualizado: "hoy, 7:40", ya: ["rx"], faltan: ["lab", "mat"], fecha: null },
+      va: { actualizado: "hoy, 7:40", ya: ["rx"], faltan: ["lab", "mat"], fecha: null, hora: null },
     });
     expect(de({ actualizado: "2026-12-26 18:05" })?.va?.actualizado).toBe("el 26 dic, 18:05");
+    expect(de({ fecha: "2027-01-06", hora: "13:30" })?.va?.hora).toBe("13:30");
     expect(de({ actualizado: undefined, estado: null })).toEqual({ va: null });
   });
 

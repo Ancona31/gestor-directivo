@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test, type Browser, type Page } from "@playwright/test";
+import { recibeToques } from "./apoyo/reposo";
 import { crearEnlacePersona, haySupabase, ipDePrueba, psql } from "./apoyo/supabase";
 
 /**
@@ -120,6 +121,7 @@ test("capturas del modo pendientes con la demo", async ({ browser }) => {
   await t.locator("[data-empezar]").click();
   await t.locator("[data-tarea]").waitFor();
   await foto(v, "390-5-tarea");
+  await recibeToques(v);
   await t.locator("[data-no-ahora]").click();
   await v.locator("[data-hoja-no-ahora]").waitFor();
   await foto(v, "390-6-no-ahora");

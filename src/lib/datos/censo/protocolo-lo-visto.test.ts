@@ -21,9 +21,10 @@ const VISTO: ProtocoloVisto = {
 };
 const AJENA = { id: "v9", resultado: "no_apto", nota: "Tos de prueba" } as const;
 
-/** Cliente falso: anota los guardados; `filas`: lo que contesta cada tabla. */
-function clienteFalso(filas: Record<string, unknown[]> = {}) {
+/** Cliente falso: anota los guardados; `filas`: lo que contesta cada tabla; `rechaza`: el guardado al que la base dice que no. */
+function clienteFalso(filas: Record<string, unknown[]> = {}, rechaza?: string) {
   const guardados: string[] = [];
+  const vistos: unknown[] = [];
   const cliente = {
     from: (tabla: string) => {
       const data = filas[tabla] ?? [];
@@ -36,13 +37,24 @@ function clienteFalso(filas: Record<string, unknown[]> = {}) {
       return q;
     },
     schema: () => ({
-      rpc: async (nombre: string) => {
+      rpc: async (nombre: string, a: { p_visto?: unknown }) => {
+        vistos.push(a.p_visto);
+        if (nombre === rechaza)
+          return {
+            data: null,
+            error: {
+              code: "PT409",
+              message: "Otra persona cambió algo",
+              hint: "dato_cambio",
+              details: JSON.stringify({ datos: [{ dato: "vpo", ahora: null }] }),
+            },
+          };
         guardados.push(nombre);
         return { data: {}, error: null };
       },
     }),
   } as unknown as ClienteSupabase;
-  return { cliente, guardados };
+  return { cliente, guardados, vistos };
 }
 const guardar = (
   cliente: ClienteSupabase,
@@ -91,6 +103,32 @@ describe("completar protocolo sin pantalla", () => {
     expect(r).toMatchObject({ ok: false, codigo: "regla", cambio: true });
     expect(!r.ok && r.error).toContain(que);
     expect(guardados).toEqual([]);
+  });
+
+  it("cada guardado lleva lo que se vio: la base compara otra vez (1502)", async () => {
+    hay();
+    const { cliente, guardados, vistos } = clienteFalso({ pendientes: [{ id: "ecg1" }] });
+    expect(await guardar(cliente, { vpo: "apto", ecg: true })).toMatchObject({ ok: true });
+    expect(guardados).toEqual(["fn_decidir_pendiente", "fn_capturar_valoracion"]);
+    const visto = {
+      vpo: null,
+      vpa: null,
+      labs: { valores: { hb: { id: "hb1" } }, pedido: "por_pedir" },
+      estudios: [{ id: "ecg1" }],
+    };
+    expect(vistos).toEqual([visto, visto]);
+  });
+
+  it("si cambió después de releerlo, lo dice la base; con una parte ya guardada, también se dice", async () => {
+    hay();
+    const nada = clienteFalso({}, "fn_capturar_valoracion");
+    const r = await guardar(nada.cliente);
+    expect(r).toMatchObject({ ok: false, codigo: "regla", cambio: true });
+    expect(r).not.toHaveProperty("enParte");
+    const parte = clienteFalso({ pendientes: [{ id: "ecg1" }] }, "fn_capturar_valoracion");
+    const p = await guardar(parte.cliente, { vpo: "apto", ecg: true });
+    expect(p).toMatchObject({ ok: false, codigo: "regla", cambio: true, enParte: true });
+    expect(!p.ok && p.error).toContain("Una parte sí se guardó");
   });
 
   it("repetir lo que ya había quedado no es un cambio ajeno, ni cierra lo que apenas se anotó", async () => {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Boton, Icono, Modal } from "@/componentes/ui";
 import { useReleerPantalla } from "@/app/(personal)/_material/useReleerPantalla";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
+import { materialYaPedido, puedeCorregir } from "@/lib/dominio/quirofano/corregir-procedimiento";
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
 import { textoColocada, textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
@@ -11,7 +12,10 @@ import type { CirugiaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { corregirProcedimientoAccion } from "@/lib/servidor/quirofano/programar";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
+import { useCorregirProcedimiento } from "../CorregirProcedimiento";
 import { RanuraRequisitos } from "../mesa/RanuraRequisitos";
 import { BotonTurnoCompleto, PasoDuracion } from "../mesa/TiempoDeSala";
 import { diaCortoTitulo, jornadaDeFecha } from "../mesa/util";
@@ -113,6 +117,16 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
         setDuracion(queda);
       });
   };
+  const procedimiento = useCorregirProcedimiento({
+    cirugia: c,
+    puede: suya && puedeCorregir(c, { suya: m.puede, cerrada: !viva }),
+    zona: m.zona,
+    material: materialYaPedido(c.materialPedido?.estado),
+    hoja: c.hojaImpresa,
+    diagnostico: c.diagnostico,
+    corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
+    alGuardar,
+  });
   const avisos: string[] = [];
   if (c.protocoloIncompleto.length)
     avisos.push(
@@ -227,11 +241,18 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
         {suya ? (
           <CodigoFichaMs cirugia={c} puede={m.puede && viva} zona={m.zona} alGuardar={alGuardar} />
         ) : null}
+        {procedimiento.panel}
         <dl className="ms-dl">
           <dt>Procedimiento</dt>
           <dd>
-            {c.codigo ? <b className="ms-cod">{c.codigo}</b> : null}
-            {c.complemento || "—"}
+            <span className="qx-procedimiento">
+              <span>
+                {c.codigo ? <b className="ms-cod">{c.codigo}</b> : null}
+                {c.complemento || "—"}
+              </span>
+              {procedimiento.boton}
+            </span>
+            {procedimiento.antes}
           </dd>
           <dt>Origen</dt>
           <dd>
@@ -302,17 +323,21 @@ export function FichaMs({ cirugia: c, alCerrar }: { cirugia: CirugiaMs; alCerrar
             {material}
           </>
         ) : null}
-        <p className="ms-hoja-sub">Requisitos</p>
-        <RanuraRequisitos
-          cirugia={c.ref}
-          servicioHospitalId={c.servicioHospitalId}
-          protocolo={c.protocolo}
-          version={c.version}
-          soloLectura
-          propia={suya}
-          paciente={nombre}
-          marca={l.generadoEn}
-        />
+        {c.estadoChip === "operada" ? null : (
+          <>
+            <p className="ms-hoja-sub">Requisitos</p>
+            <RanuraRequisitos
+              cirugia={c.ref}
+              servicioHospitalId={c.servicioHospitalId}
+              protocolo={c.protocolo}
+              version={c.version}
+              soloLectura
+              propia={suya}
+              paciente={nombre}
+              marca={l.generadoEn}
+            />
+          </>
+        )}
       </div>
     </Modal>
   );

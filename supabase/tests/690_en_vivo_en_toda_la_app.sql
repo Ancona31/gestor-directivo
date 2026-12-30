@@ -104,6 +104,8 @@ declare
     'ausentismos', 'suplencias_guardia', 'eventos_servicio', 'fechas_sin_vacaciones', 'reglas_residentes', 'decisiones_r1',
     -- 1432: los turnos de la jefatura.
     'turnos', 'turnos_jornadas',
+    -- 1501: cuántos paquetes llegaron de los donadores.
+    'pendiente_donadores',
     -- 1439, 1440, 1447, 1451 y 1456: lo que piden los pacientes, sus quejas y los anuncios.
     'atencion_casos', 'atencion_personas', 'atencion_comprobantes', 'atencion_quejas', 'atencion_fechas_vistas', 'atencion_anuncios',
     -- 0700: la confirmación de una subida (archivos) avisa a los pacientes que la adjuntan.

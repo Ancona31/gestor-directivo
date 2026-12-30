@@ -21,8 +21,6 @@ import {
   registrarEnvioTercerNivel,
   resolverPendiente,
   sinContestar,
-  anularIngreso,
-  retirarPorError,
   restituirEstancia,
   marcarPendientesVistos,
   configurarTratanteModo,
@@ -402,6 +400,8 @@ describe("censo del día armado", () => {
       { esquema: "app", nombre: "ingresos_por_completar", args: {} },
       // Preguntas cerradas con «No aplica» (1345): no se leen como «Ninguna» ni «No toma».
       { esquema: "app", nombre: "antecedentes_sin_contestar", args: {} },
+      // Cuántos donadores llegaron (1501).
+      { esquema: "app", nombre: "donadores_de_pacientes", args: {} },
     ]);
     expect(c.config.glucosa_no_operable).toBe(180);
     expect(c.contadores).toMatchObject({
@@ -643,23 +643,15 @@ describe("decisiones del 29-nov en la lectura", () => {
 });
 
 describe("ronda 2: envoltorios", () => {
-  it("anular, retirar, restituir, vistos, modo, carga y camas", async () => {
+  it("restituir, vistos, modo, carga y camas", async () => {
     const { cliente, llamadas } = clienteFalso((n) => ({
       data:
-        n === "fn_anular_ingreso"
-          ? { anulada: true, repetida: false, rol_devuelto: true }
-          : n === "fn_marcar_pendientes_vistos"
-            ? 2
-            : n === "carga_por_medico"
-              ? { modo: "quien_ingresa", sin_tratante: 0, temporales_sin_base: 0, medicos: [] }
-              : {},
+        n === "fn_marcar_pendientes_vistos"
+          ? 2
+          : n === "carga_por_medico"
+            ? { modo: "quien_ingresa", sin_tratante: 0, temporales_sin_base: 0, medicos: [] }
+            : {},
     }));
-    expect(await anularIngreso(cliente, "e")).toEqual({
-      anulada: true,
-      repetida: false,
-      rolDevuelto: true,
-    });
-    await retirarPorError(cliente, "e", "Duplicado");
     await restituirEstancia(cliente, "e");
     expect(await marcarPendientesVistos(cliente, "e")).toBe(2);
     await configurarTratanteModo(cliente, "rol_al_asignar_cama");
@@ -671,8 +663,6 @@ describe("ronda 2: envoltorios", () => {
     await altaCamas(cliente, ["301-A", "301-B"]);
     await activarCama(cliente, "c", false);
     expect(llamadas.map((l) => [l.nombre, l.args])).toEqual([
-      ["fn_anular_ingreso", { p_estancia: "e" }],
-      ["fn_retirar_por_error", { p_estancia: "e", p_motivo: "Duplicado" }],
       ["fn_restituir_estancia", { p_estancia: "e" }],
       ["fn_marcar_pendientes_vistos", { p_estancia: "e" }],
       ["fn_configurar_tratante_modo", { p_modo: "rol_al_asignar_cama" }],

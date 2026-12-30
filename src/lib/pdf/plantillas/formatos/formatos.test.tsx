@@ -52,6 +52,18 @@ const HOJAS = (f: Formato) => (f === "transfusion" ? 2 : 1);
 
 const DIR = process.env.FORMATOS_PDF_DIR;
 
+async function textoDe(pdf: Buffer): Promise<string> {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const tarea = getDocument({ data: new Uint8Array(pdf), useSystemFonts: true });
+  const doc = await tarea.promise;
+  const partes: string[] = [];
+  for (let n = 1; n <= doc.numPages; n++)
+    for (const i of (await (await doc.getPage(n)).getTextContent()).items)
+      if ("str" in i) partes.push(i.str);
+  await tarea.destroy();
+  return partes.join(" ").replace(/\s+/g, " ");
+}
+
 async function pdfDe(hojas: HojaFormato[], nombre: string): Promise<Buffer> {
   const pdf = await renderizarPDF(
     createElement(DocumentoFormatos, {
@@ -157,6 +169,34 @@ describe("formatos imprimibles: hoja carta vertical", { timeout: 60_000 }, () =>
     expect(CATALOGOS_FABRICA.riesgos).toMatch(/infarto/);
     expect(CATALOGOS_FABRICA.riesgos).not.toMatch(/inferto/);
     expect(CATALOGOS_FABRICA.riesgos.match(/(^|, )sangrado,/g)?.length).toBe(1);
+  });
+
+  // 1503: la hoja sale a nombre de quien dice la base; quien la imprime solo va en el pie.
+  it("firma quien dice la regla, nunca quien imprime", async () => {
+    const persona = { matricula: null, tipo: "medico_base", grado: null } as const;
+    const datos = {
+      ...datosDemo(),
+      firma: { ...persona, nombre: "Dra. Suplente De Prueba" },
+      tratante: { ...persona, nombre: "Dr. Tratante De Prueba" },
+      quien: { ...persona, nombre: "Residente De Prueba" },
+    };
+    for (const formato of FORMATOS_DE_PISO) {
+      const texto = await textoDe(
+        await pdfDe([hojaDemo(formato, { datos }) as HojaFormato], `${formato}-firma`),
+      );
+      expect(texto, formato).toMatch(/Dra. Suplente De Prueba/);
+      expect(texto, formato).not.toMatch(/Tratante De Prueba|Residente De Prueba/);
+      // Sin matrícula: el espacio para escribirla, no la de otra persona. No es de la jefatura.
+      expect(texto, formato).toMatch(/Médico de base · Mat\. ________/);
+      expect(texto, formato).not.toMatch(/Encargado de la jefatura/);
+      const nadie = await textoDe(
+        await pdfDe(
+          [hojaDemo(formato, { datos: { ...datos, firma: null } }) as HojaFormato],
+          `${formato}-sin-firma`,
+        ),
+      );
+      expect(nadie, formato).not.toMatch(/De Prueba · |Mat\. ____/);
+    }
   });
 
   it("NSS como en el papel", () => {

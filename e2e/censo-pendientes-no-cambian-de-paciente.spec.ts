@@ -545,13 +545,17 @@ for (const [aparato, viewport] of [
         await esperarHidratacion(renglon(1));
         await page.waitForTimeout(2_500);
         await renglon(0).evaluate(
-          (uno: HTMLElement, [dos, ms]) => {
+          (uno: HTMLElement, [dos, ms, y]) => {
             const alto = uno.offsetHeight;
             const r = [...uno.parentElement!.children].find((x) => x.textContent?.includes(dos))!;
-            const c = r.getBoundingClientRect();
-            const [clientX, clientY] = [c.x + 160, c.y + 14];
+            let [clientX, clientY] = [0, 0];
             const mirar = () => {
-              if (uno.offsetHeight <= alto) return void requestAnimationFrame(mirar);
+              if (uno.offsetHeight <= alto) {
+                // Donde está la 302 justo antes de que la 301 crezca: en el Resumen, quitar la 303 ya la movió.
+                const c = r.getBoundingClientRect();
+                [clientX, clientY] = [c.x + 160, c.y + y];
+                return void requestAnimationFrame(mirar);
+              }
               setTimeout(() => {
                 const t = document.elementFromPoint(clientX, clientY)!;
                 (window as unknown as { __cayo?: string }).__cayo = uno.contains(t)
@@ -564,7 +568,8 @@ for (const [aparato, viewport] of [
             };
             requestAnimationFrame(mirar);
           },
-          [e.pacientes[1].nombre, ms] as const,
+          // El Resumen va centrado: al crecer la 301, la 302 solo baja la mitad.
+          [e.pacientes[1].nombre, ms, pantalla === "Censo" ? 14 : 4] as const,
         );
         if (pantalla === "Censo") await e.conjunto(0);
         else {
@@ -1052,7 +1057,8 @@ for (const [aparato, viewport] of [
         ].find((r) => r.offsetParent && r.querySelector("[data-circulo]"));
         const circulo = b?.querySelector("[data-circulo]");
         if (!circulo) break;
-        circulo.scrollIntoView({ block: "nearest" });
+        // Al centro: abajo lo tapa la barra del teléfono.
+        circulo.scrollIntoView({ block: "center" });
         const c = circulo.getBoundingClientRect();
         const [clientX, clientY] = [c.x + c.width / 2, c.y + c.height / 2];
         cuales.push(

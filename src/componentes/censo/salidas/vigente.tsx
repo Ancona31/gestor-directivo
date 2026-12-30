@@ -78,6 +78,8 @@ const QUIZA_LO_TUYO: Partial<Record<DatoVigente, string>> = {
   hoy: "Ya está actualizado",
   valoracion: "Esta valoración ya tiene respuesta",
   decisiones: "Ya está decidido",
+  vpo: "La VPO ya tiene respuesta",
+  vpa: "La VPA ya tiene respuesta",
 };
 const RESPUESTA: Record<string, string> = {
   no_apto: "No apta",
@@ -123,7 +125,9 @@ function decirAhora(d: DatoVigente, v: Vigente): string {
   }
   if (d === "labs") return `Ahora: ${decirLabs(v.labs)}`;
   if (d === "estudios") {
-    const faltan = (v.estudios ?? []).map((x) => ETIQUETA_PENDIENTE[x.tipo]);
+    const faltan = (v.estudios ?? []).map(
+      (x) => `${ETIQUETA_PENDIENTE[x.tipo]}${x.pedido ? " (ya se pidió)" : ""}`,
+    );
     return `Ahora: ${faltan.length ? `faltan ${faltan.join(", ")}` : "ninguno pendiente"}`;
   }
   if (d === "decisiones") {
@@ -293,8 +297,8 @@ export function AvisosDeLoVigente({
 }
 
 /** Lo que la base dice en este momento; `v` null si ya no está en el censo. Lanza si no se pudo leer. `clave`: de un envío sin respuesta. */
-async function leerAhora(
-  { estanciaId, valoracion, protocolo }: DelPaciente,
+export async function leerAhora(
+  { estanciaId, valoracion, protocolo }: Omit<DelPaciente, "ahora">,
   clave?: string,
 ): Promise<{ v: Vigente | null; envio: EnvioAnterior }> {
   const consulta = new URLSearchParams({ estancia: estanciaId });

@@ -13,6 +13,7 @@ import {
   type LadoDiagnostico,
   type MotivoSalidaUnidad,
 } from "@/lib/dominio/censo";
+import type { CirujanoDeFuera } from "@/lib/dominio/censo/ingreso";
 import { consultaBuscable } from "@/lib/dominio/busqueda-cie";
 import { errorCenso } from "./errores";
 
@@ -69,6 +70,8 @@ export interface DatosParaIngreso {
   medicos: MedicoIngreso[];
   /** El jefe activo del servicio: puede haber operado, pero no es tratante (no va en `medicos`). */
   jefes: { id: string; nombre: string }[];
+  /** Suplentes de fuera para «¿Quién lo operó?»: los decide la base (1500). No son tratantes por estar aquí. */
+  cirujanosDeFuera: CirujanoDeFuera[];
   camasLibres: string[];
   camasOcupadas: string[];
   /** Apartadas por una salida de la unidad (0191–0192): se ofrecen con "Liberar y usar". */
@@ -96,6 +99,8 @@ interface Crudo {
   yo: { id: string; nombre: string; tipo: string } | null;
   siguiente_rol: { id: string; nombre: string } | null;
   medicos: { id: string; nombre: string; en_rol: boolean; ausente: boolean }[];
+  /** Falta si la base aún no tiene la 1500. */
+  cirujanos_de_fuera?: CirujanoDeFuera[];
   camas_libres: string[];
   camas_ocupadas: string[];
   camas_apartadas?: CamaApartadaIngreso[];
@@ -152,6 +157,7 @@ export function armarDatosParaIngreso(
       ausente: m.ausente,
     })),
     jefes: (jefes ?? []).map((j) => ({ id: j.id, nombre: j.nombre_completo })),
+    cirujanosDeFuera: c.cirujanos_de_fuera ?? [],
     camasLibres: c.camas_libres,
     camasOcupadas: c.camas_ocupadas,
     camasApartadas: c.camas_apartadas ?? [],
