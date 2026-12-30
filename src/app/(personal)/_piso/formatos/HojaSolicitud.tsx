@@ -355,12 +355,16 @@ export function HojaSolicitud({
   // folios; el folio sale al tocar «Imprimir»).
   useEffect(() => {
     papel.cerrar();
-    if (!abierta) return;
+    if (!abierta) {
+      // Cerrada sigue en la página: un botón «cargando» detendría la puesta al día de la pantalla.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- al cerrarse, por cualquier camino
+      setFase("captura");
+      return;
+    }
     clave.current = crypto.randomUUID();
     soltarEmitida();
     original.current = null;
     // Se reinicia la hoja al abrirse (otro paciente u otro formato).
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- por dónde sale en este aparato
     setCamino(caminoDeEntrega(leerEntorno(window.matchMedia("(max-width: 639px)").matches)));
     setPreparado(null);
     setContenido(null);
