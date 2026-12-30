@@ -745,3 +745,4 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 - **30-dic, 00:55 UTC. 128 j de Quirófano (`f8c016d10`): «pasa»**, MCP sí; contestado. Copias y bases borradas (también `sep2`). No queda ninguna revisión en curso; se espera lo de la lista de arriba.
 - **30-dic. 400 (1469) en `53ade5cb4` y 1470 en `946ec8d79`: «pasa»** lo nuevo tras traer `develop`, MCP sí; contestado. Copias y bases borradas.
 - **30-dic, 01:00 UTC · 72 · PR 408 de Piso (`0fb8a7294`, 1590 provisional): «no pasa»**, MCP sí. Lo marcado antes quedó bien. Falta: si la cirugía cambió mientras se esperaba la ambulancia, «Ya se fue» guarda «Por sus medios». Más dos pruebas de navegador por ajustar. Al llegar el sha nuevo, revisar solo eso (sonda en scratchpad `zz-408.spec.ts`).
+- **30-dic, 01:25 UTC · 128 a de Quirófano (teléfonos del paciente, `fc59ad852`): «pasa»**, MCP sí.
