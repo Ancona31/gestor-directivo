@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Hoja, Icono, Popover } from "@/componentes/ui";
+import { textoSinProtocolo } from "@/lib/dominio/quirofano/mi-servicio/directo";
 import {
   afiliacionDeLaCola,
   protocoloDeLaCola,
@@ -93,9 +94,7 @@ function Detalles({ item: i, hoy }: { item: ItemColaMs; hoy: string }) {
         <>
           <h4 className="ms-fc-sub">{tituloProtocolo(protocolo)}</h4>
           {i.sinProtocolo ? (
-            <p className="ms-fc-nota">
-              Se programa sin protocolo completo: {i.sinProtocolo.motivo}
-            </p>
+            <p className="ms-fc-nota">{textoSinProtocolo(i.sinProtocolo)}</p>
           ) : null}
           <ul className="ms-fc-lista">
             {protocolo.map((r) => (

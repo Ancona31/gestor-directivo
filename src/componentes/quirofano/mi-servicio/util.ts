@@ -5,6 +5,7 @@
 import { textoDeSuspendida } from "@/lib/dominio/quirofano/mesa/cola";
 import { hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
+import { esDirecta, textoOtraCirugia } from "@/lib/dominio/quirofano/mi-servicio/directo";
 import {
   cirugiasDelDia,
   cirugiasDelTurno,
@@ -163,7 +164,7 @@ export function cambioTrasPublicar(l: LecturaMiServicio | null, c: CirugiaMs): s
 export function porQueNoSeToma(i: ItemColaMs): string | null {
   if (i.detenido)
     return `${i.detenido.titulo}${i.detenido.detalle ? ` · ${i.detenido.detalle}` : ""}`;
-  if (i.material === "falta_pedir") return "Falta elegir el material";
+  if (i.material === "falta_pedir" && !esDirecta(i)) return "Falta elegir el material";
   return null;
 }
 
@@ -178,6 +179,8 @@ export const faltaSinMaterial = (i: ItemColaMs): string[] =>
 /** Marcas cortas de una de la cola (para el renglón y su burbuja). */
 export function marcasItem(i: ItemColaMs): string[] {
   const out: string[] = [];
+  const otra = textoOtraCirugia(i);
+  if (otra) out.push(otra);
   if (i.relojHoras) out.push(`Reloj de cadera ${Math.round(i.relojHoras)} h`);
   if (i.sinCodigo) out.push("Sin código");
   const falta = faltaSinMaterial(i).filter(
@@ -185,6 +188,7 @@ export function marcasItem(i: ItemColaMs): string[] {
   );
   if (!i.protocolo.completo && falta.length) out.push(textoDeFalta(falta));
   if (i.sinProtocolo) out.push("Sin protocolo completo");
+  if (i.material === "falta_pedir" && esDirecta(i)) out.push("Falta elegir el material");
   if (i.labsAlterados) out.push("Laboratorios alterados");
   return out;
 }

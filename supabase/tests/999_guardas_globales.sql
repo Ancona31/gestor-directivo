@@ -1815,6 +1815,8 @@ begin
     ('app.quirofano_lugar(uuid, uuid, timestamptz, uuid, boolean)', '{}'),
     ('app.quirofano_avisos(uuid, uuid, jsonb, timestamptz, timestamptz, uuid[])', '{}'),
     ('app.quirofano_aviso_cirujano(uuid, uuid, date)', '{}'),
+    ('app.cirugias_previas(public.estancias)', '{}'),
+    ('app.juicio_para_programar(public.estancias)', '{}'),  -- 1510
     ('app.programacion_aviso_ausente(public.programaciones_quirofano)', '{}'),
     ('app.quirofano_aviso_vigencia(uuid, date)', '{}'),
     ('app.material_de_estancia(public.estancias)', '{}'),

@@ -14,6 +14,7 @@ import {
 import { TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import { hayLugar } from "@/lib/dominio/quirofano/mesa/lleno";
 import { textoQuedan } from "@/lib/dominio/quirofano/mesa/suma";
+import { textoOtraCirugia } from "@/lib/dominio/quirofano/mi-servicio/directo";
 import { propiasDelTurno } from "@/lib/dominio/quirofano/mi-servicio/reordenar";
 import type {
   CirugiaMs,
@@ -149,6 +150,8 @@ export function porQueNoSeToma(i: ItemColaMs): string | null {
 /** Marcas cortas de un renglón de la cola (para su burbuja y su lectura en voz). */
 export function marcasDeItem(i: ItemColaMs): { clave: string; texto: string; corto: string }[] {
   const out: { clave: string; texto: string; corto: string }[] = [];
+  const otra = textoOtraCirugia(i);
+  if (otra) out.push({ clave: "otra", texto: otra, corto: otra });
   if (i.relojHoras)
     out.push({
       clave: "reloj",
