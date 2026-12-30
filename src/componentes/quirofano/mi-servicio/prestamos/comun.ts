@@ -6,7 +6,7 @@ import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { abrevTurno, jornadaDe } from "@/lib/dominio/quirofano/mesa/horario";
 import { diaCorto } from "@/lib/dominio/quirofano/mesa/textos";
 import type { LecturaMiServicio, PrestamoMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 
 /** «Sala 1 · mié 23 · TV». */
 export function lugarPrestamo(
@@ -25,9 +25,9 @@ export function cirugiaAjena(t: NonNullable<PrestamoMs["tomado"]>): string {
 }
 
 /** «10:30–11:59» de la cirugía que lo tomó (minuto 59), en la zona de la unidad. */
-export function horasAjenas(t: NonNullable<PrestamoMs["tomado"]>, zona?: string | null): string {
+export function horasAjenas(t: NonNullable<PrestamoMs["tomado"]>, zona: string): string {
   const min = (iso: string) => {
-    const p = paredEnZona(new Date(iso), zona);
+    const p = paredEn(new Date(iso), zona);
     return Number(p.slice(11, 13)) * 60 + Number(p.slice(14, 16));
   };
   if (!t.cirugia.inicio || !t.cirugia.fin) return "";

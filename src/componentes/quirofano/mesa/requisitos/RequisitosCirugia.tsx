@@ -47,7 +47,7 @@ export interface PropsRequisitosCirugia {
    */
   propia?: { paciente: string; marca: string; pedir?: PedirEnRequisitos };
   /** Para la hora de «quién y cuándo», si otra persona ya lo cambió. */
-  zona?: string | null;
+  zona: string;
   /** El protocolo ya guardado (para que la cola o la ficha se pongan al día sin recargar). */
   alCambiar?(protocolo: ProtocoloMesa): void;
 }

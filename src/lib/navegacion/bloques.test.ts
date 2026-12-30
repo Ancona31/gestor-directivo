@@ -106,6 +106,21 @@ describe("navegación por bloques", () => {
     });
   });
 
+  it("las copias guardadas de la programación vuelven a su lista y a su pantalla", () => {
+    const de = (r: string) => {
+      const p = padreDeRuta(r);
+      return p && [p.href, p.etiqueta, p.soloTelefono];
+    };
+    const lista = "/quirofano/anteriores";
+    expect(de(lista)).toEqual([RUTA_QUIROFANO, "Mi servicio", false]);
+    expect(de(`${lista}/2027/01`)).toEqual([lista, "Programaciones anteriores", false]);
+    expect(de(`${lista}/2027/01/12`)).toEqual([`${lista}/2027/01`, "Enero", false]);
+    expect(de(`${lista}/2027/13/12`)).toEqual([lista, "Programaciones anteriores", false]);
+    const colegiadas = `${RUTA_QUIROFANO_COLEGIADA}/anteriores`;
+    expect(de(colegiadas)).toEqual([RUTA_QUIROFANO_COLEGIADA, "Colegiada", false]);
+    expect(de(`${colegiadas}/x`)).toEqual([colegiadas, "Colegiadas anteriores", false]);
+  });
+
   it("la urgencia es del bloque Quirófano y vuelve a «Mi servicio» en todos los tamaños", () => {
     const v = vistaDeRuta(RUTA_URGENCIA);
     expect(v.tipo === "bloque" && v.bloque.clave).toBe("quirofano");

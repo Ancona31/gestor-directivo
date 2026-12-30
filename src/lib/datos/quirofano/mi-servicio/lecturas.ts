@@ -6,8 +6,10 @@
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { leerEstadosPorId } from "@/lib/datos/material/pedido";
+import type { EstadoEnLista } from "@/lib/material/pedido";
 import { alergiasDe, type AlergiasQx } from "@/lib/dominio/quirofano/alergias";
 import { leerAlergias, PACIENTE_CON_ALERGIAS, type AlergiasPorProgramacion } from "../alergias";
+import { leerFechasVistas, type VistaPorProgramacion } from "../fechas-vistas";
 import { leerColaPiso } from "../programacion";
 import { leerPublicaciones } from "../publicacion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -35,14 +37,19 @@ export async function leerMiServicioSemana(
     return null;
   const semana = data as unknown as LecturaMiServicio;
   // Lo que cambió tras publicar solo se pide si hay algún día publicado.
-  const [lectura, alergias, publicaciones] = await Promise.all([
+  const suyas = programacionesDelServicio(semana);
+  const [lectura, alergias, vistas, publicaciones] = await Promise.all([
     conMaterial(cliente, semana),
-    leerAlergias(cliente, programacionesDelServicio(semana)),
+    leerAlergias(cliente, suyas),
+    leerFechasVistas(cliente, suyas),
     Object.keys(semana.publicados ?? {}).length
       ? leerPublicaciones(cliente, d.lunes, sumarDias(d.lunes, 6)).catch(() => null)
       : null,
   ]);
-  return { ...conAlergias(lectura, alergias), publicaciones: publicaciones?.dias ?? {} };
+  return {
+    ...conLoDeSuPaciente(lectura, alergias, vistas),
+    publicaciones: publicaciones?.dias ?? {},
+  };
 }
 
 type ConDueno = { programacionId: string; servicioHospitalId: string };
@@ -61,10 +68,15 @@ function programacionesDelServicio(l: LecturaMiServicio): string[] {
   ].map((c) => c.programacionId);
 }
 
-function conAlergias(l: LecturaMiServicio, alergias: AlergiasPorProgramacion): LecturaMiServicio {
+/** Las alergias y cuándo vio su fecha, solo en las del servicio. Una copia no trae cuándo la vio. */
+export function conLoDeSuPaciente(
+  l: LecturaMiServicio,
+  alergias: AlergiasPorProgramacion,
+  vistas: VistaPorProgramacion = () => undefined,
+): LecturaMiServicio {
   const suya = esDelServicio(l);
   const con = <T extends ConDueno>(c: T): T =>
-    suya(c) ? { ...c, alergias: alergias(c.programacionId) } : c;
+    suya(c) ? { ...c, alergias: alergias(c.programacionId), vistaEn: vistas(c.programacionId) } : c;
   return {
     ...l,
     turnos: l.turnos.map((t) => ({
@@ -78,6 +90,7 @@ function conAlergias(l: LecturaMiServicio, alergias: AlergiasPorProgramacion): L
     franjaColegiada: (l.franjaColegiada ?? []).map((c) => ({
       ...c,
       alergias: alergias(c.programacionId),
+      vistaEn: vistas(c.programacionId),
     })),
   };
 }
@@ -108,6 +121,15 @@ async function conMaterial(
       ...cirugiaDe.values(),
     ].filter((id): id is string => !!id),
   });
+  return ponerMaterial(l, material, cirugiaDe);
+}
+
+/** `cirugiaDe`: la cirugía de cada programación de la franja, que no la trae. */
+export function ponerMaterial(
+  l: LecturaMiServicio,
+  material: ReadonlyMap<string, EstadoEnLista>,
+  cirugiaDe: ReadonlyMap<string, string | null>,
+): LecturaMiServicio {
   if (!material.size) return l;
   const con = <T extends { cirugiaId: string }>(c: T): T => {
     const m = material.get(c.cirugiaId);
@@ -121,7 +143,7 @@ async function conMaterial(
       noRealizadas: (t.noRealizadas ?? []).map(con),
     })),
     fueraDeTurno: (l.fueraDeTurno ?? []).map(con),
-    franjaColegiada: deColegiada.map((c) => {
+    franjaColegiada: (l.franjaColegiada ?? []).map((c) => {
       const m = material.get(cirugiaDe.get(c.programacionId) ?? "");
       return m ? { ...c, materialPedido: m } : c;
     }),

@@ -330,17 +330,18 @@ begin
     end if;
     execute format(quita, a, d -> 'quedo', pg_temp.k('d' || c), r -> 'antes') into d;
     assert (d ->> 'suspendida')::boolean and pg_temp.como_esta(c) = h, c || ' no quedó como estaba: ' || pg_temp.cambio(h, pg_temp.como_esta(c));
-    -- Ya deshecha no se vuelve a deshacer; y volver a la cola sin deshacer la deja en la cola, como siempre.
+    -- Ya deshecha no se vuelve a deshacer; quitarla sin deshacer también la regresa a suspendida (1455).
     assert pg_temp.choca(format(quita, a, r -> 'quedo', null, r -> 'antes')) = 'P0001|liberada';
     execute format(q, pg_temp.t(c), pg_temp.t('propia-a'), pg_temp.dia('ua') + 3, 2, null) into r;
     execute format(quita, r ->> 'programacion_id', r -> 'quedo', null, null) into d;
-    assert not (d ->> 'suspendida')::boolean and pg_temp.como_esta(c) #>> '{cirugia,estado}' = 'en_cola', d::text;
+    -- Sin deshacer, el material confirmado vuelve a «Solicitado», como al quitar cualquier otra.
+    assert (d ->> 'suspendida')::boolean and pg_temp.como_esta(c) - 'material' = h - 'material', c || pg_temp.cambio(h, pg_temp.como_esta(c));
   end loop;
-  -- Programada otra vez desde la cola: aquella suspensión no regresa por error con el «antes» de otro guardado.
-  execute pg_temp.pon('cx8', 3, 'vespertino', 2, '{"lugar": null}', 'otra') into r;
+  -- Programada desde la cola: no hay suspensión que regresar, ni con el «antes» de otro guardado.
+  execute pg_temp.pon('cx7', 3, 'vespertino', 2, '{"lugar": null}', 'otra') into r;
   assert r -> 'antes' = '{"lugar": null}' and pg_temp.falla(format(quita, r ->> 'programacion_id', r -> 'quedo', null, '{"suspension_id": 7}')) ->> 'pista' = 'deshacer';
   execute format(quita, r ->> 'programacion_id', r -> 'quedo', null, r -> 'antes');
-  assert pg_temp.como_esta('cx8') #>> '{cirugia,estado}' = 'en_cola';
+  assert pg_temp.como_esta('cx7') #>> '{cirugia,estado}' = 'en_cola';
 end $$;
 reset role;
 -- La que tenía hora fija (programada por horas) la recupera al deshacer: moverla, quitarle la fecha u ordenar su turno. No se
@@ -378,7 +379,7 @@ begin
   a := (r ->> 'programacion_id')::uuid;
   assert pg_temp.hora(a) = '09:15 fija' and (r ->> 'hora_fija')::boolean, r::text;
   -- Ordenar su turno y deshacer; la otra, después de ella.
-  execute pg_temp.pon('cx8', 0, 'matutino', 2, '{"lugar": null}', 'hf2') into r;
+  r := app.fn_ms_reprogramar(pg_temp.t('cx8'), pg_temp.t('propia-a'), pg_temp.dia('ua'), 'matutino', 2::smallint, p_visto => '{"lugar": null}');
   b := (r ->> 'programacion_id')::uuid;
   assert pg_temp.hora(b) = '10:15', pg_temp.hora(b);
   o := jsonb_build_array(b, jsonb_build_object('id', a, 'arrastrada', true));
@@ -393,7 +394,7 @@ reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', false);
 set local role authenticated;
 do $$
-declare r jsonb; a uuid;
+declare r jsonb; o jsonb; a uuid;
 begin
   perform pg_temp.soy('ana');
   a := pg_temp.viva('cx7');
@@ -401,9 +402,10 @@ begin
   execute pg_temp.con(pg_temp.mueve(a, 0, 'matutino', 1, r -> 'quedo'), r -> 'antes');
   assert pg_temp.hora(a) = '08:00', pg_temp.hora(a);
   perform app.fn_suspender(pg_temp.t('cx8'), 'suspendida', (app.causas_de('suspendida'))[2]);
+  o := pg_temp.como_esta('cx8');
   r := app.fn_ms_reprogramar(pg_temp.t('cx8'), pg_temp.t('propia-a'), pg_temp.dia('ua'), 'matutino', 2::smallint, p_visto => '{"lugar": null}');
   r := app.fn_ms_desprogramar((r ->> 'programacion_id')::uuid, null, r -> 'quedo', null, r -> 'antes');
-  assert not (r ->> 'suspendida')::boolean and pg_temp.como_esta('cx8') #>> '{cirugia,estado}' = 'en_cola', r::text;
+  assert (r ->> 'suspendida')::boolean and pg_temp.como_esta('cx8') = o, r::text;  -- 1455: también sin la protección.
 end $$;
 reset role;
 select app.proteger_guardados(pg_temp.k('sa'), 'quirofano', true);

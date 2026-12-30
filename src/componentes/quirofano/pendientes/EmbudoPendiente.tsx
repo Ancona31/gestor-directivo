@@ -3,7 +3,7 @@
 import { AYUDA_TIEMPO_SALA, ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { useRouter } from "next/navigation";
 import { forwardRef, useEffect, useRef, useState, type FormEvent } from "react";
-import { Boton, Icono, Interruptor, Notificacion } from "@/componentes/ui";
+import { Boton, Icono, Interruptor, Notificacion, useZona } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import {
   errorComplementoDe,
@@ -255,7 +255,6 @@ function vistaPrevia(f: Formulario, id: string): PendienteColegiada {
 export function EmbudoPendiente({
   servicio,
   hoy,
-  zona,
   cirujanoInicial,
   cirujanos,
   anotadasHoy: anotadasInicial,
@@ -264,8 +263,6 @@ export function EmbudoPendiente({
 }: {
   servicio: ServicioDelHospital | null;
   hoy: string;
-  /** Para la hora de «quién y cuándo». */
-  zona: string | null;
   /** El nombre del médico: el cirujano de entrada. */
   cirujanoInicial: string;
   /** Cirujanos de un toque (él y los de las pendientes de su servicio). */
@@ -281,7 +278,7 @@ export function EmbudoPendiente({
   );
   // Cómo se veía al abrir: al guardar solo va lo que se tocó.
   const [visto, setVisto] = useState(() => (editar ? vistaDePendiente(editar) : null));
-  const choque = useChoque(zona);
+  const choque = useChoque(useZona());
   const [paso, setPaso] = useState(1);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);

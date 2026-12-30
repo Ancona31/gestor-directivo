@@ -16,6 +16,7 @@
 --   9. La unidad vecina no ve ni toca nada.
 -- Sin depender de la hora (todo relativo a now()).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -93,8 +94,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9986700' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000670c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000670b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000670b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000670b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000670b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000670d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000670d9', null, null)).id;
@@ -121,16 +122,16 @@ begin
   assert not has_function_privilege('anon', 'app.fn_agregar_resultado_pendiente(uuid, text, uuid)', 'EXECUTE');
   -- El egreso marca su cierre (parche de 0670).
   assert position('argus.cierre_al_egreso' in pg_get_functiondef(
-    'app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid)'::regprocedure)) > 0;
+    'app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid, jsonb, jsonb)'::regprocedure)) > 0;
 end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000670d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000670c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000670c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000670d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000670c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000670c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000670d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000670c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000670c1');
 
 -- ── 1. Sin resultado no se cierra ──────────────────────────────────────────────
 do $$

@@ -12,6 +12,7 @@
 --    sin cambios no escribe; mismos permisos de captura (otro servicio no la ve; sin sesión no);
 --  · el texto libre que ya había es el complemento (la fila del censo lo trae en diagnostico.texto).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -82,8 +83,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000100e1', '00000000-0000-0000-0000-0000000100a1', '00000000-0000-0000-0000-0000000100b1', 'medico_base', 'Dr. Prueba 100');
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
   ('00000000-0000-0000-0000-0000000100e1', '00000000-0000-0000-0000-0000000100a1', '00000000-0000-0000-0000-0000000100b1', '99010001', null, 1);
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000100b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000100b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000100b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000100b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000100d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000100d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -91,9 +92,9 @@ grant select, insert, update on k to authenticated;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000100d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000100c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000100c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000100d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000100c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000100c1');
 
 -- ── 1. Tipos y grupo ───────────────────────────────────────────────────────────
 do $$

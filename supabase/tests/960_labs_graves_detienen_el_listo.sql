@@ -5,6 +5,7 @@
 -- 10 y glucosa 59 / 60 / 190 / 191. Cortes distintos por servicio dan resultados distintos. Dos
 -- unidades: la vecina no ve ni toca nada (ni por app.labs_alterados_de). Sin hora fija.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -90,8 +91,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9989600' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000960c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000960b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000960b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000960b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000960b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000960d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-0000000960d' || n)::uuid, null, null)).id
@@ -118,11 +119,11 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000960d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000960c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000960c9');
 select pg_temp.guardar('b', pg_temp.ingresar('Vecino', '9600000009', '00000000-0000-0000-0000-0000000960c8'));
 select pg_temp.completar(pg_temp.k('b'));
 select pg_temp.como('00000000-0000-0000-0000-0000000960d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000960c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000960c1');
 select pg_temp.guardar('a', pg_temp.ingresar('Listo', '9600000001', '00000000-0000-0000-0000-0000000960c3'));
 select pg_temp.completar(pg_temp.k('a'));
 
@@ -186,7 +187,7 @@ begin
          like '42501:%', 'el residente no';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000960d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000960c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000960c3');
 do $$
 declare r jsonb; r2 jsonb; j jsonb; x public.labs_alterados_excepciones;
 begin
@@ -268,7 +269,7 @@ end $$;
 
 -- ── 7. Cortes distintos por servicio dan resultados distintos ─────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000960d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000960c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000960c9');
 do $$
 declare j jsonb;
 begin
@@ -293,7 +294,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_programar_con_labs_alterados(%L, 'urgencia')$q$, pg_temp.k('a'))) like '42501:%';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000960d8');
-select app.declarar_personal('00000000-0000-0000-0000-0000000960c8');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000960c8');
 do $$
 declare x uuid;
 begin
@@ -320,7 +321,7 @@ end $$;
 update public.estancias set estado = 'programado', estado_manual = false where id = pg_temp.k('b');
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000960d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000960c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000960c9');
 do $$
 begin
   perform pg_temp.lab(pg_temp.k('b'), hb => 5);

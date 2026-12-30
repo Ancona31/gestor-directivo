@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Boton, Hoja, Icono, Interruptor, type NombreIcono } from "@/componentes/ui";
 import { edicionRequisitos } from "@/lib/dominio/quirofano/mesa/configuracion";
 import { puedeLevantar } from "@/lib/dominio/quirofano/mesa/junta";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
@@ -71,7 +71,7 @@ function Accion({
  */
 export function FichaTelefono({
   cirugia,
-  lectura,
+  lectura: completa,
   zona,
   hoy,
   ocupado,
@@ -81,13 +81,14 @@ export function FichaTelefono({
 }: {
   cirugia: CirugiaMesa | null;
   lectura: LecturaMesa;
-  zona: string | null;
+  zona: string;
   hoy: string;
   ocupado: boolean;
   error: string | null;
   alAccion: (c: CirugiaMesa, a: AccionFicha) => void;
   alCerrar: () => void;
 }) {
+  const lectura = cirugia ? enFecha(completa, cirugia.fecha) : completa;
   const router = useRouter();
   const [dur, setDur] = useState<{ id: string; min: number } | null>(null);
   const [mas, setMas] = useState(false);
@@ -121,8 +122,8 @@ export function FichaTelefono({
     !pasada &&
     !cerrada &&
     (!c.protocolo.completo || c.aceptacion === "desacuerdo");
-  const subida = c ? textoMarca(c.subidaEn) : "";
-  const colocada = c ? textoMarca(c.colocadaEn) : "";
+  const subida = c ? textoMarca(c.subidaEn, zona) : "";
+  const colocada = c ? textoMarca(c.colocadaEn, zona) : "";
   const minutos = c && dur?.id === c.programacionId ? dur.min : (c?.duracionMin ?? 0);
   const avisos = c ? avisosNaranjas(c) : [];
   const proponer = !!c && suya && c.aceptacion === "pendiente";

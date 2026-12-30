@@ -9,6 +9,7 @@
 --     servicio y vuelve se reconoce como reingreso con el servicio y la cama a donde se fue.
 -- Dos unidades: la vecina no ve ni toca nada. Sin depender de la hora.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -88,8 +89,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000556c1', '00000000-0000-0000-0000-0000000556a1', '00000000-0000-0000-0000-0000000556b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000556c3', '00000000-0000-0000-0000-0000000556a1', '00000000-0000-0000-0000-0000000556b1', null, 'R1'),
   ('00000000-0000-0000-0000-0000000556c2', '00000000-0000-0000-0000-0000000556a2', '00000000-0000-0000-0000-0000000556b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000556b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000556b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000556b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000556b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000556d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000556d2', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000556d3', null, null)).id;
@@ -108,9 +109,9 @@ begin
            where c.table_schema = 'public' and c.table_name = 'manejos_conjuntos'
              and c.column_name in ('unidad_id', 'servicio_id') and c.is_nullable = 'NO') = 2;
   assert not exists (select from pg_policies where tablename = 'manejos_conjuntos' and qual = 'true');
-  foreach f in array array['app.fn_manejo_conjunto(uuid, text, text, text, uuid)',
+  foreach f in array array['app.fn_manejo_conjunto(uuid, text, text, text, uuid, jsonb)',
                            'app.fn_concluir_manejo_conjunto(uuid, uuid)', 'app.fn_reabrir_manejo_conjunto(uuid)',
-                           'app.fn_egresar_cambio_servicio(uuid, text, text, text, jsonb, timestamptz, uuid)'] loop
+                           'app.fn_egresar_cambio_servicio(uuid, text, text, text, jsonb, timestamptz, uuid, jsonb, jsonb)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
   end loop;
   foreach f in array array['app.manejo_conjunto_iniciar(public.estancias, text, text, text, uuid)',
@@ -122,7 +123,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000556d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000556c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000556c1');
 
 -- ── 1. Manejo conjunto: la marca ───────────────────────────────────────────────
 do $$
@@ -177,10 +178,10 @@ begin
   assert (app.fn_concluir_manejo_conjunto(e) ->> 'repetido')::boolean, 'el segundo toque no falla';
   -- Otro residente no lo deshace; quien lo hizo sí.
   perform pg_temp.como('00000000-0000-0000-0000-0000000556d3');
-  perform app.declarar_personal('00000000-0000-0000-0000-0000000556c3');
+  perform pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000556c3');
   assert pg_temp.error_de(format($q$select app.fn_reabrir_manejo_conjunto(%L)$q$, id)) like '42501:%';
   perform pg_temp.como('00000000-0000-0000-0000-0000000556d1');
-  perform app.declarar_personal('00000000-0000-0000-0000-0000000556c1');
+  perform pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000556c1');
   r := app.fn_reabrir_manejo_conjunto(id);
   assert (pg_temp.marca(e)).id = id and (pg_temp.e(e)).estado_motivo = 'Manejo conjunto con Cardiología: Arritmia';
 end $$;
@@ -310,7 +311,7 @@ set local role authenticated;
 -- ── 7. La unidad vecina no ve ni toca nada ─────────────────────────────────────
 select pg_temp.guardar('marca_vuelve', (pg_temp.marca(pg_temp.k('vuelve'))).id);
 select pg_temp.como('00000000-0000-0000-0000-0000000556d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000556c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000556c2');
 do $$
 begin
   assert not exists (select from public.manejos_conjuntos), 'no ve las marcas de A';

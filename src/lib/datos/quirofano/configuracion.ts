@@ -37,7 +37,7 @@ export interface ConfiguracionQuirofano {
   /** Hoy en la zona de la unidad. */
   hoy: string;
   /** La zona del hospital (1426). */
-  zona?: string;
+  zona: string;
   /** Versión de turnos y preparación (para fn_guardar_turnos). */
   version: number;
   preparacionMin: number;
@@ -54,7 +54,7 @@ interface ConfiguracionBd {
   puede_configurar: boolean;
   puede_estrenar: boolean;
   hoy: string;
-  zona?: string;
+  zona: string;
   version: number;
   preparacion_min: number;
   turnos: TurnoBd[];

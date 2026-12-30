@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { Document, Page, Text, View, type Styles } from "@react-pdf/renderer";
 import { fechaNumerica, momentoLargo, textoSemana } from "@/lib/dominio/quirofano/acta-colegiada";
 import { mayuscula } from "@/lib/dominio/quirofano/dia";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import {
   ANEXO_SEMANAL,
   anexoSemanal,
@@ -379,8 +379,8 @@ export function PlantillaActaConAnexo({
   const p = paletaQuirofano(membrete.color);
   const e = acta.encabezado;
   const zona = e.zona || membrete.zona;
-  const junta = e.juntaEn ? paredEnZona(new Date(e.juntaEn), zona) : "";
-  const cerrada = paredEnZona(new Date(e.cerradaEn || generadaEn), zona);
+  const junta = e.juntaEn ? paredEn(new Date(e.juntaEn), zona) : "";
+  const cerrada = paredEn(new Date(e.cerradaEn || generadaEn), zona);
   const campos: [string, string][] = [
     ["Acta núm.", numero],
     ["Semana", `${fechaNumerica(e.desde).slice(0, 5)}–${fechaNumerica(e.hasta)}`],
@@ -543,7 +543,7 @@ export function PlantillaActaConAnexo({
                 f.nombre ?? f.servicio,
                 x.iniciales || "—",
                 procedimientoActa(x),
-                x.subidaEn ? diaYMes(paredEnZona(new Date(x.subidaEn), zona)) : "—",
+                x.subidaEn ? diaYMes(paredEn(new Date(x.subidaEn), zona)) : "—",
               ]),
             )}
           />

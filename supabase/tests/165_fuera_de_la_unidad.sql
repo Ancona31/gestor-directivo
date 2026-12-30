@@ -5,6 +5,7 @@
 -- Sin depender de la hora: las horas se dan relativas a now() y los plazos se prueban moviendo
 -- hacia atrás fechas propias de la prueba (como dueño).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;  -- persona y datos propios en dos sentencias (0171)
 
@@ -70,8 +71,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000165c3', '00000000-0000-0000-0000-0000000165a1', '00000000-0000-0000-0000-0000000165b1', null, 'R1');
 -- d1: residente A · d2: residente B · d3: otro residente A (A2)
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000165b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000165b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000165b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000165b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000165d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000165d2', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000165d3', null, null)).id;
@@ -116,7 +117,7 @@ end $$;
 -- ── 1. Sale de la unidad: la cama queda apartada ───────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000165d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000165c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000165c1');
 do $$
 declare o_antes record; o record; r jsonb; f jsonb;
 begin
@@ -239,14 +240,14 @@ end $$;
 -- ── 4. Deshacer: solo quien lo hizo o el jefe, en 10 minutos ────────────────────
 -- Otro residente del servicio no deshace lo de A.
 select pg_temp.como('00000000-0000-0000-0000-0000000165d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000165c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000165c3');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_salida_unidad('%s', 'regreso')$q$, pg_temp.k('s1'))) like '42501:%';
   assert pg_temp.error_de(format($q$select app.fn_deshacer_salida_unidad('%s', 'otra')$q$, pg_temp.k('s1'))) like '22023:%';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000165d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000165c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000165c1');
 do $$
 declare r jsonb;
 begin
@@ -289,7 +290,7 @@ begin
 end $$;
 -- El jefe sí deshace lo de otro dentro del plazo.
 select pg_temp.como('00000000-0000-0000-0000-0000000165d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000165c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000165c3');
 do $$
 begin
   perform app.fn_regreso_a_unidad(pg_temp.k('o1'));
@@ -307,7 +308,7 @@ begin
   assert (app.config_censo('00000000-0000-0000-0000-0000000165b2') ->> 'fuera_alerta_horas')::integer = 8;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000165d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000165c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000165c1');
 do $$
 begin
   assert pg_temp.error_de('select app.fn_configurar_alerta_fuera(10)') like '42501:%';
@@ -335,7 +336,7 @@ end $$;
 
 -- ── 6. Otro servicio (B) no ve ni toca nada de A ───────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000165d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000165c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000165c2');
 do $$
 begin
   assert not exists (select from public.salidas_de_unidad);
@@ -349,7 +350,7 @@ end $$;
 
 -- ── 7. Sin escritura directa; no se edita ni se borra ──────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000165d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000165c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000165c1');
 -- Entrega de guardia: sección "Fuera de la unidad" entre detenidos y laboratorios, con quien está
 -- fuera (o1: s3 abierta) y lo que salió y regresó en la guardia (o1: s2), y el umbral del jefe.
 do $$

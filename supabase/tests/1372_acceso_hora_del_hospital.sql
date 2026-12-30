@@ -58,8 +58,8 @@ insert into auth.users (id, is_anonymous)
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
   select pg_temp.u('c' || n), pg_temp.u('a' || n), pg_temp.u('b' || n), 'jefe', 'Jefe Prueba ' || n, pg_temp.u('f' || n)
     from unnest(array['1', '2']) n;
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  select pg_temp.u('e' || n), pg_temp.u('b' || n), pg_temp.u('a' || n), 'kiosko', sha256(('kiosko-1372' || n)::bytea)
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  select pg_temp.u('e' || n), pg_temp.u('b' || n), pg_temp.u('a' || n), 'kiosko', sha256(('kiosko-1372' || n)::bytea), now()
     from unnest(array['1', '2']) n;
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id)
   select pg_temp.u('d' || n), pg_temp.u('b' || n), pg_temp.u('a' || n), 'kiosko', pg_temp.u('e' || n)
@@ -108,14 +108,15 @@ end $$;
 update public.configuracion_servicio
    set turnos_atencion = '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"24:00","cupo":20}'
  where servicio_id in (pg_temp.u('b1'), pg_temp.u('b2'));
-set local role authenticated;
+select pg_temp.como(null);
 do $$
 declare
   v record;
   t record;
+  t_fecha date;
   n text;
 begin
-  -- Desde el kiosko, a un lado y otro de cada medianoche: la fecha y la numeración son las de su hospital.
+  -- El turno del paciente, a un lado y otro de cada medianoche: la fecha y la numeración son las de su hospital.
   for v in select * from (values
       (1, '2026-12-02 05:59Z', date '2026-12-01', date '2026-12-01'),  -- A 23:59 · B 21:59
       (2, '2026-12-02 06:00Z', date '2026-12-02', date '2026-12-01'),  -- A 00:00 · B 22:00
@@ -126,9 +127,10 @@ begin
     ) x (k, instante, a, b) loop
     perform pg_temp.son_las(v.instante);
     foreach n in array array['1', '2'] loop
-      perform pg_temp.como(pg_temp.u('d' || n));
-      select * into t from app.fn_tomar_turno('150000000' || v.k, 'HEGG560427MVZRRL04', 'Persona Prueba', 'duda', 'qr');
-      assert t.fecha = case n when '1' then v.a else v.b end, v.instante || ' en ' || n || ': ' || t.fecha;
+      select * into t from app.tomar_turno(pg_temp.u('b' || n), '150000000' || v.k, 'HEGG560427MVZRRL04', 'Persona Prueba',
+                                           'duda', 'qr', false);
+      t_fecha := (select j.fecha from public.turnos_jornadas j where j.id = t.jornada_id);
+      assert t_fecha = case n when '1' then v.a else v.b end, v.instante || ' en ' || n || ': ' || t_fecha;
     end loop;
   end loop;
 end $$;

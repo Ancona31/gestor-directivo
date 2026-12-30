@@ -25,6 +25,7 @@ const base = () =>
     cirujanoId: "c1",
     mayor: true,
     ahora: Date.parse("2026-12-11T20:00:00Z"),
+    zona: "America/Mexico_City",
   });
 
 /** El caso normal: (Sí ya puesto) · Sí · No · 200 ml · herida · Guardar. */
@@ -117,6 +118,7 @@ describe("formulario de cierre", () => {
       cirujanoId: null,
       mayor: false,
       ahora: Date.parse("2026-12-11T20:00:00Z"),
+      zona: "America/Mexico_City",
       cerrable: true,
     });
     expect(hoy.realizada).toBe(true);
@@ -137,6 +139,7 @@ describe("formulario de cierre", () => {
       cirujanoId: null,
       mayor: false,
       ahora: Date.parse("2026-12-11T20:02:00Z"),
+      zona: "America/Mexico_City",
     });
     expect(new Date(e.salida).toISOString()).toBe("2026-12-11T20:00:00.000Z");
     expect(e.salida - e.entrada).toBe(2 * 3600_000);

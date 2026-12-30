@@ -7,6 +7,7 @@
 --  · entrega de guardia registrada (de guardia a guardia desde 0185), solo por función, sin delete;
 --  · el censo no muestra incapacidades.
 begin;
+\ir lib/computadora_del_piso.sql
 -- El cierre se acepta desde las 05:00 del día del relevo (0330). Para cerrar a cualquier hora en
 -- esta prueba, la ventana abre «desde siempre» solo dentro de esta transacción (se deshace con el
 -- rollback); el horario se prueba en 330_entrega_clinica.sql.
@@ -83,13 +84,12 @@ insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula,
 insert into privado.pines (personal_id, hash, actualizado_en) values
   ('00000000-0000-0000-0000-0000000093c5', crypt('1234', gen_salt('bf', 4)), now()),
   ('00000000-0000-0000-0000-0000000093c6', crypt('5678', gen_salt('bf', 4)), now());
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000093b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000093b2', 'personal') as b,
-                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000093b1') as piso;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000093b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000093b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000093d' || n)::uuid, null, null)).id
   from generate_series(1, 2) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000093d3', null, null)).id;
-select (app.canjear_enlace((select piso from tok), '00000000-0000-0000-0000-0000000093d4', 'Piso', null)).id;
+select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000093d4', 'Piso', null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
@@ -102,11 +102,11 @@ update public.configuracion_servicio
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000093d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000093c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000093c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000093d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000093c4');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000093c4');
 select pg_temp.como('00000000-0000-0000-0000-0000000093d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000093c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000093c2');
 
 -- ── 1. Lateralidad: No aplica ─────────────────────────────────────────────────
 do $$
@@ -173,7 +173,7 @@ select '00000000-0000-0000-0000-0000000093aa', e.unidad_id, e.servicio_id, e.pac
   from public.estancias e where e.id = pg_temp.k('e');
 insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, estado,
                              procedimiento_planeado_texto)
-select '00000000-0000-0000-0000-0000000093ab', e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'programada',
+select '00000000-0000-0000-0000-0000000093ab', e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'en_cola',
        'RAFI'
   from public.estancias e where e.id = pg_temp.k('lado');
 set local role authenticated;

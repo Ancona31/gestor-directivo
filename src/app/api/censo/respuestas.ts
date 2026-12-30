@@ -37,7 +37,11 @@ export async function quienLee() {
     const captura = await sesionDeCaptura(cliente);
     if (!captura) return sinSesion();
     const cuenta = captura.tipo === "jefe" ? captura.jefe.id : captura.sesion.id;
-    return { cliente, cabeceras: { [CABECERA_QUIEN]: `${cuenta}.${captura.personalId ?? ""}` } };
+    return {
+      cliente,
+      personalId: captura.personalId ?? null,
+      cabeceras: { [CABECERA_QUIEN]: `${cuenta}.${captura.personalId ?? ""}` },
+    };
   } catch (e) {
     console.error(`[censo] no se pudo leer la sesión: ${e instanceof Error ? e.message : e}`);
     return responder({ ok: false, error: TEXTO_SIN_COMPROBAR }, 503);

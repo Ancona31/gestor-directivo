@@ -2,6 +2,7 @@
 -- persona, estudio por estudio; pasarlo detiene igual que uno nuevo. Dos hospitales. Dos personas a la vez, en el .sh.
 -- Sin hora fija. Todo inventado.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -57,8 +58,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9913950' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000009800c%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000009800b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000009800b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000009800b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000009800b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000009800d' || n)::uuid, null, null)).id
   from unnest(array[1, 3]) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-0000009800d' || n)::uuid, null, null)).id
@@ -79,7 +80,7 @@ create or replace function pg_temp.entra(n int, persona int) returns void
 language plpgsql as $$
 begin
   perform pg_temp.como(('00000000-0000-0000-0000-0000009800d' || n)::uuid);
-  perform app.declarar_personal(('00000000-0000-0000-0000-0000009800c' || persona)::uuid);
+  perform pg_temp.entrar_al_piso(('00000000-0000-0000-0000-0000009800c' || persona)::uuid);
 end $$;
 grant execute on all functions in schema pg_temp to public;
 -- Un «Laboratorio» como se cerraba antes del pedido 98: solo su texto. `hace` días.

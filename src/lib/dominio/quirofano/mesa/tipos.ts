@@ -192,7 +192,10 @@ export interface LecturaMesa {
   lunes: string;
   dias: string[];
   fase: FaseMesa;
+  /** La de cabecera: la que está en junta, luego la que está en carga y al final la última cerrada. */
   ciclo: CicloMesa | null;
+  /** Todas las que tocan la semana: con los días de viernes a jueves son dos (1469). */
+  ciclos?: (CicloMesa & { fase: FaseMesa })[];
   rol: RolMesa;
   miServicioHospitalId: string | null;
   reglas: ReglasMesa;
@@ -229,6 +232,13 @@ export interface ItemCola {
   /** 1204: la última vez que recibió lugar y quién (si ya lo tuvo). */
   colocadaEn?: string | null;
   colocadaPor?: string | null;
+  /** 1455: está suspendida; apartarla la reprograma. La causa y lo que falta, solo si es del servicio de quien mira. */
+  suspendida?: Suspendida | null;
+}
+export interface Suspendida {
+  fecha: string | null;
+  causa: string | null;
+  falta: string | null;
 }
 export interface FilaEquilibrio {
   servicioHospitalId: string;
@@ -399,7 +409,7 @@ export interface ConfiguracionMesa {
   hospital: HorarioConfigurado[];
   salas: { salaId: string; nombre: string; propio: boolean; horarios: HorarioConfigurado[] }[];
   /** La zona del hospital (1425). */
-  zona?: string;
+  zona: string;
 }
 
 export type CodigoMesa =

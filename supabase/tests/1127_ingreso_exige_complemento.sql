@@ -10,6 +10,7 @@
 --    se mande sin texto (también el de una estancia «de antes», sin complemento);
 --  · dos unidades: la vecina tiene la misma regla y no ve ni toca las estancias de la otra.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -78,8 +79,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-000001127cc%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000001127bb1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-000001127bb2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-000001127bb1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-000001127bb2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-000001127dd1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-000001127dd2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -87,9 +88,9 @@ grant select, insert, update on k to authenticated;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000001127dd2');
-select app.declarar_personal('00000000-0000-0000-0000-000001127cc2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000001127cc2');
 select pg_temp.como('00000000-0000-0000-0000-000001127dd1');
-select app.declarar_personal('00000000-0000-0000-0000-000001127cc1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000001127cc1');
 
 -- ── 1. Sin complemento no hay ingreso (unidad A) ───────────────────────────────────────
 do $$

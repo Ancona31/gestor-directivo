@@ -121,7 +121,7 @@ async function sembrar(): Promise<Escenario> {
         select '${e.unidadId}', '${e.servicioId}', j.id, '${e.lunes}'::date, daterange('${e.lunes}'::date, '${e.lunes}'::date + 7),
                now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
           from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
-        on conflict (unidad_id, junta_id, semana) do update
+        on conflict (unidad_id, junta_id, dia_junta) do update
           set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en`);
   await apartarOtro(e, "URO", "Silvia Ek Moo", URO, {
     dia: 0,
@@ -379,7 +379,7 @@ test("el acta termina en firmas y lleva el anexo semanal; una de antes abre igua
                now() - interval '9 days', now() - interval '8 days', now() - interval '7 days', now() - interval '8 days',
                '${e.jefePersonal}'
           from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
-        on conflict (unidad_id, junta_id, semana) do update
+        on conflict (unidad_id, junta_id, dia_junta) do update
           set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en,
               cerrada_en = excluded.cerrada_en, cerrada_por = excluded.cerrada_por;
         insert into public.colegiada_actas (unidad_id, servicio_id, ciclo_id, tipo, numero, contenido, corte_en, generada_por, generada_en)

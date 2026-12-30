@@ -86,12 +86,12 @@ insert into auth.users (id, is_anonymous) values ('$JEFE', false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
   values ('$PJEFE', '$UNIDAD', '$SERVICIO', 'jefe', 'Jefe Concurrencia', '$JEFE');
 SQL
-# Seis dispositivos del ámbito personal canjean el mismo enlace de SERVICIO; uno, el de SERVICIO2.
-TOKEN="$(q -c "select app.crear_enlace('$SERVICIO', 'personal')")"
+# Seis computadoras del piso canjean el mismo enlace de SERVICIO; una, el de SERVICIO2.
+TOKEN="$(q -c "select app.crear_enlace_piso('$SERVICIO')")"
 for i in 0 1 2 3 4 5; do
   q -c "select (app.canjear_enlace('$TOKEN', '${D[$i]}', 'concurrencia', null)).id" >/dev/null
 done
-TOKEN2="$(q -c "select app.crear_enlace('$SERVICIO2', 'personal')")"
+TOKEN2="$(q -c "select app.crear_enlace_piso('$SERVICIO2')")"
 q -c "select (app.canjear_enlace('$TOKEN2', '${D[6]}', 'concurrencia', null)).id" >/dev/null
 # 0252: capturar exige persona declarada: una residente por servicio.
 q <<SQL >/dev/null
@@ -103,6 +103,9 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado) value
   ('$RES1', '$UNIDAD', '$SERVICIO', 'R2'), ('$RES2', '$UNIDAD', '$SERVICIO2', 'R2');
 update public.sesiones_dispositivo set personal_declarado_id = case servicio_id when '$SERVICIO' then '$RES1'::uuid else '$RES2'::uuid end
  where unidad_id = '$UNIDAD';
+insert into privado.actividad_sesiones as a (sesion_id, actividad_en, desbloqueada_en)
+  select id, now(), now() from public.sesiones_dispositivo where unidad_id in ('$UNIDAD')
+  on conflict (sesion_id) do update set actividad_en = now(), desbloqueada_en = now(), bloqueada_en = null;
 commit;
 SQL
 
@@ -211,6 +214,9 @@ rafaga() { # $1 dispositivo, $2 NSS (vacío = persona nueva en cada ciclo)
     echo "select app.fn_egresar_censo(:'e', 'defuncion', p_pendientes => 'no_aplican') is null;"
   done
 }
+# El día de guardia según la base (cambia a las 07:00 de la unidad), antes y después de la ráfaga.
+guardia() { q -c "select app.dia_de_guardia_de('$SERVICIO', clock_timestamp())"; }
+GUARDIA_ANTES="$(guardia)"
 rafaga "${D[0]}" "$NSS_E" | psql -X -q -At > "$TMP/e0.out" 2>&1 &
 rafaga "${D[1]}" "$NSS_E" | psql -X -q -At > "$TMP/e1.out" 2>&1 &
 for i in 2 3 4 5; do rafaga "${D[$i]}" "" | psql -X -q -At > "$TMP/e$i.out" 2>&1 & done
@@ -218,9 +224,13 @@ wait
 n=$(bloqueos "$TMP"/e*.out)
 [[ "$n" == 0 ]] && bien "sin bloqueos mutuos" || falla "$n bloqueo(s) mutuo(s)"
 # Solo se esperan los rechazos de negocio de la carrera sobre la misma persona.
-raros=$(cat "$TMP"/e*.out | grep ERROR | grep -v -e 'ya tiene otra estancia activa' -e 'no está egresada' \
-  -e 'ya está egresada' -e 'ya egresó del censo' -e 'Ya estaba egresado' -e 'volvió al censo' | grep -vc deadlock || true)
-[[ "$raros" == 0 ]] && bien "solo rechazos de negocio esperados" || { falla "$raros error(es) inesperado(s)"; cat "$TMP"/e*.out | grep ERROR | grep -v -e 'otra estancia' -e 'egresada' | sort | uniq -c | head -5; }
+ESPERADOS=(-e 'ya tiene otra estancia activa' -e 'no está egresada' -e 'ya está egresada' -e 'ya egresó del censo'
+  -e 'Ya estaba egresado' -e 'volvió al censo')
+# «Deshacer» un egreso de antes del corte es de la jefatura (0215): solo cuenta si la ráfaga cruzó el corte de verdad.
+[[ "$(guardia)" == "$GUARDIA_ANTES" ]] || ESPERADOS+=(-e 'Ya pasó el corte de las 07:00')
+inesperados() { cat "$TMP"/e*.out | grep ERROR | grep -v "${ESPERADOS[@]}" | grep -v deadlock || true; }
+raros=$(inesperados | grep -c . || true)
+[[ "$raros" == 0 ]] && bien "solo rechazos de negocio esperados" || { falla "$raros error(es) inesperado(s)"; inesperados | sort | uniq -c | head -5; }
 activas=$(q -c "select coalesce(max(n), 0) from (select count(*) n from public.estancias
   where unidad_id = '$UNIDAD' and egreso_en is null group by paciente_id) x")
 [[ "$activas" -le 1 ]] && bien "a lo más una estancia activa por persona" || falla "persona con $activas estancias activas"

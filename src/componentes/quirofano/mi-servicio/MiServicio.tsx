@@ -12,6 +12,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { RUTA_ANTERIORES } from "@/lib/dominio/quirofano/copias";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Boton, Icono, Modal, Notificacion, type ElementoMenu } from "@/componentes/ui";
 import type { CargaMiServicio, VistaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
@@ -513,7 +514,7 @@ function MiServicioEscritorio({
     ): Promise<ResultadoMs<object>> => {
       switch (o.op) {
         case "programar":
-          return o.item?.cola === "suspendidas"
+          return o.suspendida || o.item?.cola === "suspendidas"
             ? reprogramarMsAccion({
                 cirugiaId: o.ref.id,
                 lugar: o.lugar,
@@ -736,7 +737,10 @@ function MiServicioEscritorio({
     if (paso && !deshaciendo) setPila((p) => apilar(p, paso));
     const nuevo = deshaciendo && idCreado(deshaciendo, r);
     if (nuevo) setPila((p) => cambiarIdEnPila(p, nuevo.viejo, nuevo.nuevo));
-    const textos = [opciones.exito, ...r.avisos].filter(Boolean) as string[];
+    const volvio =
+      !deshaciendo && op.op === "desprogramar" && (r as { suspendida?: boolean }).suspendida;
+    const exito = volvio ? opciones.exito?.replace("la cola", "«Suspendidas»") : opciones.exito;
+    const textos = [exito, ...r.avisos].filter(Boolean) as string[];
     if (textos.length || (paso && !deshaciendo))
       avisar(textos.join(" · ") || "Listo", !!paso && !deshaciendo, deQuien);
     else setAviso((a) => (a?.texto === REVISANDO ? null : a));
@@ -1168,6 +1172,11 @@ function MiServicioEscritorio({
           },
         ] satisfies ElementoMenu[])
       : []),
+    {
+      etiqueta: "Programaciones anteriores",
+      icono: "reloj",
+      alElegir: () => router.push(RUTA_ANTERIORES),
+    },
     "separador",
     ...(solicitaExterna
       ? ([

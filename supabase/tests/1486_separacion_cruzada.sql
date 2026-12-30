@@ -44,6 +44,7 @@ insert into valores values
   ('fn_cerrar_mi_dispositivo', '{"sesion": "$9"}'),
   ('fn_cerrar_mi_equipo', '{"p_sesion": "$9"}'),
   ('fn_contestar_antecedente', '{"p_pregunta": "alergias"}'),
+  ('fn_contestar_suspendida', '{"p_cirugia": "$3"}'),
   ('fn_dar_codigo_pin', '{"p_persona": "$5"}'),
   ('fn_desbloquear_piso', '{"persona": "$5"}'),
   ('fn_deshacer_salida_unidad', '{"p_que": "salida"}'),
@@ -71,6 +72,8 @@ insert into valores values
   ('fn_marcar_material', '{"p_estancia": null}'),
   ('fn_marcar_opcion_material', '{"p_estado": "confirmada"}'),
   ('fn_marcar_vale_impreso', '{"p_estancia": null}'),
+  ('fn_pasar_turno', '{"p_visto": "$2"}'),
+  ('fn_paso_del_turno', '{"p_turno": "$2", "p_paso": "entro"}'),
   ('fn_mesa_apartar_lote', '{"p_items": [{"ref_tipo": "cirugia", "ref_id": "$2", "sala_id": "$1", "fecha": "2030-01-07", "turno": "matutino", "espacio": 1}]}'),
   ('fn_mesa_autorizar', '{"p_solicitud": "$2"}'),
   ('fn_mesa_avisos_vistos', '{"p_avisos": "{$4}"}'),
@@ -176,8 +179,8 @@ create temp table del_hospital on commit drop as
     fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_programacion_enlace fn_quitar_junta fn_quitar_sala
     fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada
     fn_revisar_compromiso fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
-    mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes panel_colegiada mesa_semana quirofano_version
-    fn_sala_renombrar solicitudes_de_mi_colegiada tablero_colegiado tramos_quirofano uso_servicio_hospital', '\s+') funcion;
+    mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes mesa_semana quirofano_version
+    fn_sala_renombrar solicitudes_de_mi_colegiada tramos_quirofano uso_servicio_hospital', '\s+') funcion;
 
 -- Renglones aparte del 1, uno por servicio: un id se da con su número.
 create temp table renglones (tabla text, datos jsonb, solo_ajenos boolean default false) on commit drop;
@@ -201,6 +204,8 @@ insert into renglones values
   ('laboratorios', '{"id": 2, "clave_idempotencia": 2, "hb": 6, "contexto": "prequirurgico"}'),
   ('cat_procedimientos', '{"id": 2, "nombre": "Osteosíntesis de prueba", "cie9mc": "79.35"}'),
   ('cirugias', '{"id": 2, "origen": "externa", "estado": "en_cola", "estancia_id": null, "programacion_actual_id": null}'),
+  -- Suspendida, de un paciente que ya entró a la página de atención.
+  ('cirugias', '{"id": 3, "origen": "externa", "estado": "suspendida", "estancia_id": null, "programacion_actual_id": null}'),
   ('solicitudes_externa', '{"id": 2, "cirugia_id": 2, "clave_idempotencia": 2}'),
   ('programaciones_quirofano', '{"id": 2, "clave_idempotencia": 2, "cirugia_id": null, "turno": "matutino", "espacio": 2, "estado": "propuesta", "fecha": "tomorrow"}'::jsonb
      -- Empieza al terminar la primera, a cualquier hora que corra la prueba: comparten sala y no se enciman.
@@ -209,6 +214,7 @@ insert into renglones values
   ('sala_excepciones', '{"id": 2, "asignacion": "cerrada", "servicio_hospital_id": null, "fecha": "tomorrow"}'),
   -- Pasado mañana la sala es del servicio: ahí sí se programa.
   ('sala_excepciones', jsonb_build_object('id', 3, 'asignacion', 'servicio', 'servicio_hospital_id', 1, 'turno', 'matutino', 'fecha', to_char(now() + interval '2 days', 'YYYY-MM-DD'))),
+  ('turnos', '{"id": 2, "numero": 2, "canal": "jefe", "llamado_en": "now"}'),
   ('salas', '{"id": 2, "nombre": "Sala quitada", "quitada_en": "now", "fija_servicio_hospital_id": null}'),
   ('colegiada_personas', '{"id": 2, "personal_id": 6}'),
   ('notificaciones', '{"id": 2, "tipo": "prueba", "clave_dedupe": "2", "destinatario_id": 6, "recurso_id": null}'),
