@@ -87,12 +87,12 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
 ## AHORA: 30-dic, 17:25 UTC (manda sobre lo de abajo)
-Instaladas en staging: hasta la **1523** (447, 4ea280832, corrida 52806454912; sin 1518, 1520 ni 1522, que no se usan). Sigue la **1524** (el 97 de Piso, PR 439, que era 1522; espera la prueba de Ángel). Una con número menor que la última instalada, staging la rechaza: comprobado.
+Instaladas en staging: hasta la **1523** (447, 4ea280832, corrida 52806454912; sin 1518, 1520 ni 1522, que no se usan). Orden (PM, 18:32 UTC): **1526** (Administrativo, PR 450), luego **1527** (el 97 de Piso, PR 439, que era 1522 y 1524) y **1528** (el 154). 1524 y 1525 no se usan por ahora. Una con número menor que la última instalada, staging la rechaza: comprobado.
 - **PR 446** (`base/en-vivo-boton-cerrado`, 38d165cbc, en verde y pasado por Rendimiento; reportado al PM, falta unirlo): botón ocupado en hoja cerrada, señal de impresión para la recarga por versión y las 3 pruebas de `pase-en-vivo` (era la prueba). Va **antes que el 445** de Piso.
 - **PR 444 cerrado sin unir:** el arreglo de «fin de mes» va en el PR 448 de Quirófano (9fe285e5c), igual al mío.
-- La 1524 ya se ensayó sobre la 1523. Repetir solo si cambia la migración.
-- **1526 de Administrativo** (153, PR 450, 7daec38bf): pasa, dictamen enviado. Ensayada sobre la 1523 y con la 1524 delante. Si entra antes que la 1524, la de Piso se renumera. `sb430` está en 1523 + 1524 + 1526.
-- **Al unirse la 1524 o la 1526:** leer la corrida de staging y decirle al PM.
+- La 1527 ya se ensayó encima de la 1526 (mismo SQL, otro número). Falta la 1528.
+- **1526** (153, 7daec38bf): pasa; dictamen enviado y «bien» al PM. `sb430` está en 1523 + 1526 + 1527.
+- **Al unirse 1526, 1527 o 1528:** leer la corrida de staging y decirle al PM.
 - **No empezar hasta que lo diga el PM:** «en vivo» caído con servidor lento, y el 126.
 - **Trampa:** tras reiniciarse la máquina, `supabase_db_alinst` puede quedar apagado aunque `levantar.sh` termine («auth 503»): `docker start supabase_db_alinst` y esperar «auth 200».
 
