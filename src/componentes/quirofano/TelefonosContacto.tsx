@@ -2,7 +2,7 @@ import { telefonoVisible } from "@/lib/dominio/quirofano/solicitud-externa";
 
 /**
  * Los teléfonos de contacto del paciente en el detalle de su solicitud (Ángel, 30-dic): se tocan para llamar. Es un renglón de una
- * `dl`; las solicitudes de antes de 1590 no traen ninguno y el renglón no sale.
+ * `dl`; las solicitudes de antes de 1490 no traen ninguno y el renglón no sale.
  */
 export function TelefonosContacto({
   telefonos,

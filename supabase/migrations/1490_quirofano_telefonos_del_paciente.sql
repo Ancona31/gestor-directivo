@@ -1,4 +1,4 @@
--- 1590 · La solicitud de consulta externa lleva dos teléfonos de contacto del paciente (pedido 2026-12-29-128; número provisional;
+-- 1490 · La solicitud de consulta externa lleva dos teléfonos de contacto del paciente (pedido 2026-12-29-128;
 -- docs/especificacion/quirofano-servicio.md). Ángel, 29-dic: el primero es obligatorio y el segundo puede ir vacío.
 --
 --  · public.solicitudes_externa.telefono_contacto y telefono_contacto_2: 10 dígitos. Vacíos en las de antes.
@@ -14,7 +14,7 @@ alter table public.solicitudes_externa
   add column telefono_contacto_2 text check (telefono_contacto_2 ~ '^[0-9]{10}$'),
   add constraint solicitudes_externa_telefonos check (
     telefono_contacto_2 is null or (telefono_contacto is not null and telefono_contacto_2 <> telefono_contacto));
-comment on column public.solicitudes_externa.telefono_contacto is 'Teléfono de contacto del paciente, 10 dígitos. Vacío solo en las solicitudes de antes de 1590.';
+comment on column public.solicitudes_externa.telefono_contacto is 'Teléfono de contacto del paciente, 10 dígitos. Vacío solo en las solicitudes de antes de 1490.';
 comment on column public.solicitudes_externa.telefono_contacto_2 is 'Segundo teléfono de contacto; puede ir vacío.';
 
 create function app.telefono_diez(p text) returns text
@@ -58,7 +58,7 @@ $d$),
     ($a$v_yo, v_hoy, p_clave)$a$, $d$v_yo, v_hoy, p_clave, v_telefono, v_telefono_2)$d$)
   ) v (antes, despues) loop
     if strpos(def, x.antes) = 0 then
-      raise exception '1590: app.fn_solicitar_externa cambió: %', x.antes;
+      raise exception '1490: app.fn_solicitar_externa cambió: %', x.antes;
     end if;
     def := replace(def, x.antes, x.despues);
   end loop;
@@ -74,7 +74,7 @@ begin
   foreach f in array array['app.concentrado_solicitudes(integer, boolean)', 'app.concentrado_buscar(text, integer, boolean)'] loop
     def := pg_get_functiondef(f::regprocedure);
     if strpos(def, antes) = 0 then
-      raise exception '1590: % cambió', f;
+      raise exception '1490: % cambió', f;
     end if;
     execute replace(def, antes, $d$jsonb_agg(to_jsonb(d) || jsonb_build_object('telefonos', array(
                 select x.tel from public.solicitudes_externa se, unnest(array[se.telefono_contacto, se.telefono_contacto_2]) with ordinality x (tel, n)
