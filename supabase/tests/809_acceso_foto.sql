@@ -84,7 +84,7 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado)
   select p.id, p.unidad_id, p.servicio_id, 'R1' from public.personal p
    where p.id in (pg_temp.u('c1'), pg_temp.u('c3'), pg_temp.u('c8'));
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
-  values (pg_temp.u('c2'), pg_temp.u('a1'), pg_temp.u('b1'), null);
+  values (pg_temp.u('c2'), pg_temp.u('a1'), pg_temp.u('b1'), '80900002');
 insert into privado.pines (personal_id, hash, version, pimienta_version)
   select x, crypt(pg_temp.ph(x, '135792'), gen_salt('bf', 4)), 2, 1
     from unnest(array[pg_temp.u('c1'), pg_temp.u('c2'), pg_temp.u('c8')]) x;

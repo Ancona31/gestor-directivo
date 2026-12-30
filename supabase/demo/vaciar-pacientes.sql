@@ -142,6 +142,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.archivos', 'vaciar', 'filas de archivos (todas clínicas; objetos: por la API)'),
   -- Quirófano
   ('public.cirugias', 'vaciar', 'cirugías'),
+  ('public.procedimiento_correcciones', 'vaciar', 'procedimientos corregidos: qué decían (Quirófano, 1498)'),
   ('public.cirugia_preparacion', 'vaciar', 'preparación de cirugía'),
   ('public.incapacidades', 'vaciar', 'incapacidades'),
   ('privado.tokens_recurso', 'vaciar', 'tokens de cierre de cirugía y de proveedor'),

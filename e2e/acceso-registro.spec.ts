@@ -49,12 +49,15 @@ async function enlaceDeAccesos(page: Page): Promise<string> {
   return codigo;
 }
 
+const matriculaNueva = () => String(Math.floor(Math.random() * 9e9) + 1e9);
+
 /** La persona abre el enlace, llena el formulario y crea su PIN (3 toques + nombre + PIN ×2). */
 async function pedirAcceso(
   page: Page,
   codigo: string,
   nombre: string,
   categoria: { residente: string; rotante?: boolean } | "base",
+  matricula = matriculaNueva(),
 ) {
   await page.goto(`/r/${codigo}`);
   await expect(page).toHaveURL(/\/registro$/);
@@ -64,6 +67,15 @@ async function pedirAcceso(
   await page.getByLabel("Nombre completo").fill(nombre);
   if (categoria === "base") {
     await page.getByRole("radio", { name: /^Médico de base de/ }).click();
+    // Sin su matrícula no se sigue.
+    await page.getByLabel("Tu matrícula").fill("1234");
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    await page.getByLabel("Tu matrícula").fill(matricula);
+    if (process.env.CAPTURAS)
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.screenshot({ path: `${process.env.CAPTURAS}/registro-${width}.png` });
+      }
   } else {
     await page.getByRole("radio", { name: /^Residente/ }).click();
     if (categoria.rotante)
@@ -243,6 +255,55 @@ test("«No autorizar»: la persona lo ve al volver y su PIN se borra", async ({ 
     telefono.page.getByRole("heading", { name: "Jefatura no autorizó esta solicitud" }),
   ).toBeVisible();
   await telefono.contexto.close();
+});
+
+test("médico de base: su matrícula es obligatoria, entra con ella y la de alguien que ya está no se autoriza", async ({
+  page,
+  browser,
+}) => {
+  const j = await sembrarJefatura();
+  const sufijo = j.jefe.split(" ").at(-1)!;
+  const [nueva, repetida] = [`Úrsula Quintal Baas ${sufijo}`, `Hilario Zetina Mex ${sufijo}`];
+  await entrarJefe(page, j);
+  const codigo = await enlaceDeAccesos(page);
+  const matricula = matriculaNueva();
+  const [suya, dueno] =
+    psql(`select m.matricula || '|' || p.nombre_completo from public.medicos_base m
+    join public.personal p on p.id = m.personal_id where m.servicio_id = '${j.servicioId}' and p.activo limit 1`).split(
+      "|",
+    ) as [string, string];
+  for (const [n, m] of [
+    [nueva, matricula],
+    [repetida, suya],
+  ] as const) {
+    const t = await equipoNuevo(browser);
+    // A quien se registra no se le dice que ya es de alguien.
+    await pedirAcceso(t.page, codigo, n, "base", m);
+    await t.contexto.close();
+  }
+
+  await page.goto("/configuracion/personas");
+  const bandeja = page.locator("[data-bandeja-solicitudes]");
+  const de = (n: string) => bandeja.locator("[data-solicitud]").filter({ hasText: n });
+  await expect(de(nueva)).toContainText(`matrícula ${matricula}`);
+  await expect(de(repetida)).toContainText(`Tiene la matrícula de ${dueno}`);
+  await expect(
+    de(repetida).getByRole("button", { name: `Autorizar a ${repetida}` }),
+  ).toBeDisabled();
+  if (process.env.CAPTURAS)
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.screenshot({ path: `${process.env.CAPTURAS}/bandeja-${width}.png` });
+    }
+  await de(nueva)
+    .getByRole("button", { name: `Autorizar a ${nueva}` })
+    .click();
+  await expect.poll(() => estadoDe(nueva), { timeout: 15_000 }).toBe("autorizada");
+  expect(
+    psql(`select m.matricula from public.medicos_base m join public.personal p on p.id = m.personal_id
+           where p.nombre_completo = '${nueva}'`),
+  ).toBe(matricula);
+  expect(estadoDe(repetida)).toBe("pendiente");
 });
 
 test("colegiada: médico de otro servicio elige su servicio de la lista, el jefe lo autoriza y entra a la colegiada", async ({

@@ -7,5 +7,5 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.k('sara'), pg_temp.k('ua'), pg_temp.k('so'), 'jefe', 'Sara Ficticia', pg_temp.k('c-sara')),
   (pg_temp.k('med-o'), pg_temp.k('ua'), pg_temp.k('so'), 'medico_base', 'Médico de Otro', null),
   (pg_temp.k('res-o1'), pg_temp.k('ua'), pg_temp.k('so'), 'residente', 'Residente de Otro', null);
-insert into public.medicos_base (personal_id, unidad_id, servicio_id) values (pg_temp.k('med-o'), pg_temp.k('ua'), pg_temp.k('so'));
+insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula) values (pg_temp.k('med-o'), pg_temp.k('ua'), pg_temp.k('so'), '77200001');
 insert into public.residentes (personal_id, unidad_id, servicio_id, grado) values (pg_temp.k('res-o1'), pg_temp.k('ua'), pg_temp.k('so'), 'R1');

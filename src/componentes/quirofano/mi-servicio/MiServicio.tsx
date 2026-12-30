@@ -37,6 +37,7 @@ import {
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import {
   apilar,
+  pasosQueSePueden,
   cambiarIdEnPila,
   completarPaso,
   idCreado,
@@ -320,7 +321,8 @@ function MiServicioEscritorio({
   };
   const [tomada, setTomada] = useState(tomadaAlLlegar);
   const [hoja, setHoja] = useState<HojaMs | null>(null);
-  const [pila, setPila] = useState<PasoDeshacer[]>([]);
+  const [pasos, setPila] = useState<PasoDeshacer[]>([]);
+  const pila = pasosQueSePueden(pasos, hoy, !!aviso?.deshacer);
   const [ocupado, setOcupado] = useState(false);
   /** Lo que se mandó y no se supo si quedó. */
   const dudas = useRef(new Set<string>());
@@ -755,7 +757,7 @@ function MiServicioEscritorio({
     if (!paso || deshaciendoYa.current) return;
     deshaciendoYa.current = true;
     const inicio = Date.now();
-    setPila((p) => p.slice(0, -1));
+    setPila((p) => p.filter((x) => x !== paso));
     const inv = inverso(paso);
     // Lo que se deshace ya se había confirmado (festivo).
     await ejecutar(

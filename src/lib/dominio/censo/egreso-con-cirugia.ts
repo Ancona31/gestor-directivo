@@ -31,6 +31,8 @@ export interface CirugiaDelEgreso {
   esHoy: boolean;
   /** Ya pasó su hora y nadie la ha cerrado: pudo operarse. */
   porCerrar: boolean;
+  /** De urgencia y sin lugar en la programación. */
+  urgencia?: boolean;
   material: { que: string; confirmado: boolean } | null;
 }
 
@@ -401,7 +403,11 @@ const renglones = <
 /** «Al egresar se cancela». */
 export const loQueSeCancela = (cs: readonly CirugiaDelEgreso[]): RenglonCirugia[] =>
   renglones(cs, (c) => ({
-    cirugia: c.fecha ? c.que : "Por programar: ya no espera fecha",
+    cirugia: c.fecha
+      ? c.que
+      : c.urgencia
+        ? "De urgencia: sale de la guardia"
+        : "Por programar: ya no espera fecha",
     lugar: "La sala queda libre",
     material: c.material && {
       que: c.material.que,

@@ -13,10 +13,10 @@ insert into public.moderadores_colegiada (unidad_id, servicio_id, personal_id, p
 insert into public.servicios_hospital (id, unidad_id, servicio_id, nombre, abreviatura, color, opera)
   values (pg_temp.k('sh'), pg_temp.k('ua'), pg_temp.k('sa'), 'Anestesiología Ficticia', 'ANEF', 1, false);
 insert into privado.solicitudes_acceso
-  (id, unidad_id, servicio_id, invitacion_id, nombre, nombre_buscable, categoria, equipo, servicio_hospital_id)
+  (id, unidad_id, servicio_id, invitacion_id, nombre, nombre_buscable, categoria, equipo, servicio_hospital_id, matricula)
 select pg_temp.k(h || n), i.unidad_id, i.servicio_id, i.id, 'Solicita Ficticia ' || n, md5(n::text), -- ninguna se parece a otra (1478)
        case when n > 20 then 'colegiada_asistente' else 'medico_base' end, sha256(convert_to(h || n, 'UTF8')),
-       case when n > 20 then pg_temp.k('sh') end
+       case when n > 20 then pg_temp.k('sh') end, case when n <= 20 then (13210000 + n)::text end
   from privado.invitaciones_registro i
   join (values ('a', 'sa'), ('b', 'sb')) x(h, s) on i.servicio_id = pg_temp.k(x.s), generate_series(1, 26) n
  where i.revocado_en is null and (h = 'a' or n < 3);

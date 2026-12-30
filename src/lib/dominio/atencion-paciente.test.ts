@@ -114,6 +114,7 @@ describe("lo que lee el paciente", () => {
       estado: "espera",
       fecha: null,
       hora: null,
+      llamar: false,
       faltan: ["lab", "mat"],
       pidio: false,
     });
