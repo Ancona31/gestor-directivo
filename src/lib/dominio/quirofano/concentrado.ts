@@ -102,7 +102,10 @@ export interface SolicitudServicio {
   procedimiento: string;
   procedimientoComplemento: string;
   procedimientoCatalogo: string;
+  /** La prioridad que puso el médico al solicitar. */
   prioritaria: boolean;
+  /** Cuándo la marcó la jefatura como prioritaria; null, sin marcar. */
+  prioritariaEn: string | null;
   ruta: "ambulatoria" | "con_ingreso";
   protocolo: Record<PuntoProtocolo, { fecha: string; vence: string }>;
   /** null en las cerradas. */
@@ -130,6 +133,10 @@ export interface TramoConcentrado {
 export const ACTIVAS: readonly EstadoConcentrado[] = ["en_cola", "programada", "suspendida"];
 
 export const esActiva = (s: Pick<SolicitudServicio, "estado">) => ACTIVAS.includes(s.estado);
+
+/** La marcó la jefatura y sigue viva: va primero en consulta externa (1593). */
+export const esPrioritaria = (s: Pick<SolicitudServicio, "estado" | "prioritariaEn">) =>
+  esActiva(s) && s.prioritariaEn !== null;
 
 export const ETIQUETA_ESTADO: Record<EstadoConcentrado, string> = {
   en_cola: "En cola",
@@ -186,6 +193,8 @@ export interface Filtros {
   eg: boolean;
   /** Cómo está el protocolo; "" = todos. */
   protocolo: FiltroProtocolo;
+  /** Solo las que marcó la jefatura. */
+  prioritarias: boolean;
   q: string;
 }
 
@@ -196,6 +205,7 @@ export const FILTROS_VACIOS: Filtros = {
   rt: false,
   eg: false,
   protocolo: "",
+  prioritarias: false,
   q: "",
 };
 
@@ -207,7 +217,8 @@ export function filtrosActivos(f: Filtros): number {
     Number(!!f.patologia) +
     Number(f.rt) +
     Number(f.eg) +
-    Number(!!f.protocolo)
+    Number(!!f.protocolo) +
+    Number(f.prioritarias)
   );
 }
 
@@ -292,6 +303,7 @@ export function pasaFiltros(
     if (!t || !((f.rt && t === "RT") || (f.eg && t === "EG"))) return false;
   }
   if (!omitir.protocolo && !coincideProtocolo(s, f.protocolo, hoy)) return false;
+  if (f.prioritarias && !esPrioritaria(s)) return false;
   return coincideBusqueda(s, f.q);
 }
 
@@ -327,7 +339,7 @@ export function alternarOrden(actual: Orden, clave: "espera" | "incapacidad"): O
   return actual.clave === clave ? { clave, dir: actual.dir === 1 ? -1 : 1 } : { clave, dir: -1 };
 }
 
-/** RT y prolongadas primero; luego EG; luego sin incapacidad (como la cola del tablero). */
+/** Después de las que marcó la jefatura: RT y prolongadas primero; luego EG; luego sin incapacidad (como la cola del tablero). */
 function grupoSugerido(s: SolicitudServicio): number {
   if (!s.incapacidad) return 2;
   return s.incapacidad.tipo === "RT" || s.incapacidad.prolongada ? 0 : 1;
@@ -357,6 +369,7 @@ export function ordenar(
         );
       case "sugerido":
         return (
+          Number(esPrioritaria(b)) - Number(esPrioritaria(a)) ||
           grupoSugerido(a) - grupoSugerido(b) ||
           Number(b.prioritaria) - Number(a.prioritaria) ||
           b.espera - a.espera

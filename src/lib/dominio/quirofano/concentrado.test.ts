@@ -72,6 +72,7 @@ function s(c: Partial<SolicitudServicio> = {}): SolicitudServicio {
     procedimientoComplemento: "",
     procedimientoCatalogo: "Reemplazo total de cadera",
     prioritaria: false,
+    prioritariaEn: null,
     ruta: "con_ingreso",
     estudios: null,
     protocolo: {
@@ -261,6 +262,25 @@ describe("orden", () => {
       clave: "incapacidad",
       dir: -1,
     });
+  });
+
+  it("la que marcó la jefatura va primero en el sugerido y tiene su filtro; cerrada, ya no", () => {
+    const rt = s({
+      incapacidad: { tipo: "RT", inicio: "2026-12-01", dias: 15, prolongada: false },
+    });
+    const marcada = s({ prioritariaEn: "2026-12-16T15:00:00Z" });
+    const cerrada = s({ prioritariaEn: "2026-12-10T15:00:00Z", estado: "operada" });
+    const delMedico = s({ prioritaria: true });
+    const todas = [rt, delMedico, cerrada, marcada];
+    expect(ordenar(todas, { clave: "sugerido", dir: -1 }, "todas")).toEqual([
+      marcada,
+      rt,
+      delMedico,
+      cerrada,
+    ]);
+    const f = { ...FILTROS_VACIOS, prioritarias: true };
+    expect(todas.filter((x) => pasaFiltros(x, f, HOY))).toEqual([marcada]);
+    expect(filtrosActivos(f)).toBe(1);
   });
 
   it("sugerido: RT y prolongadas, luego EG, luego sin incapacidad; prioritarias y más espera", () => {

@@ -98,6 +98,7 @@ insert into valores values
   ('fn_programar_sin_protocolo', '{"p_motivo": "urgencia"}'),
   ('fn_puede_instalar_cuenta', '{"persona": "$4"}'),
   ('fn_pasar_a_laboratorios', '{"p_fijos": {"hb": 12, "de": {"hb": "Hb 12"}}, "p_otros": []}'),
+  ('fn_prioritaria_externa', '{"p_cirugia": "$2", "p_prioritaria": true}'),
   ('fn_puede_instalar_suplente', '{"persona": "$4"}'),
   ('fn_quitar_espera_colegiada', '{"persona": "$6"}'),
   ('fn_reactivar_rotacion', '{"p_residente": "$9", "p_inicio": "$ayer", "p_fin": "$pasado"}'),

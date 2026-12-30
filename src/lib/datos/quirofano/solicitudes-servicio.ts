@@ -92,6 +92,7 @@ function estudiosDe(v: Json | undefined): EstudiosSolicitud | null {
 type Fila = Database["app"]["Functions"]["solicitudes_del_servicio"]["Returns"][number] & {
   telefonos?: string[];
   observaciones?: string | null;
+  prioritaria_en?: string | null;
 };
 
 const objeto = (v: Json): Record<string, Json | undefined> =>
@@ -220,6 +221,7 @@ function solicitudesDe(filas: Fila[]): SolicitudServicio[] {
         procedimientoComplemento: (r.procedimiento ?? "").trim(),
         procedimientoCatalogo: r.procedimiento_catalogo ?? "",
         prioritaria: r.prioritaria === true,
+        prioritariaEn: r.prioritaria_en ?? null,
         ruta: r.ruta === "con_ingreso" ? "con_ingreso" : "ambulatoria",
         protocolo: {
           laboratorios: { fecha: r.laboratorios_fecha, vence: r.laboratorios_vence },

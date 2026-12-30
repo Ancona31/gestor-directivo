@@ -1819,6 +1819,7 @@ begin
     ('app.fn_solicitar_externa(jsonb, jsonb, jsonb, jsonb, jsonb, uuid)', '{authenticated}'),
     -- Retirar la solicitud (QX, 0891): quien la mandó (sin fecha) o la jefatura.
     ('app.fn_retirar_externa(uuid, text, integer)', '{authenticated}'),
+    ('app.fn_prioritaria_externa(uuid, boolean)', '{authenticated}'),
     -- La fecha del estudio nuevo (1264): solo quien la mandó, mientras no se opere.
     ('app.fn_renovar_estudios_externa(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_reservar_archivo_externa(uuid, text, text, bigint)', '{authenticated}'),

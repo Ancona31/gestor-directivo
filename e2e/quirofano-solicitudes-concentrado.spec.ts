@@ -13,6 +13,7 @@ import {
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
 import { cajaVisible } from "./apoyo/caja-visible";
+import { abrirPorProgramar } from "./apoyo/mi-servicio";
 import { detenerScripts, ponerAlHidratar } from "./apoyo/antes-de-hidratar";
 
 /**
@@ -860,6 +861,61 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
       "data-estado",
       "programada",
     );
+  });
+
+  test("prioritaria: la jefatura la marca, sube al principio de externa, se filtra y se quita", async ({
+    page,
+  }) => {
+    const d = await sembrado();
+    const nombre = d.nombre(17);
+    const cirugia = d.cirugias.get(nombre)!;
+    const marcada = () =>
+      psql(
+        `select prioritaria_en is not null from public.solicitudes_externa where cirugia_id = '${cirugia}'`,
+      );
+    const primeraEnCola = async () => {
+      await page.goto("/quirofano?vista=semana");
+      await abrirPorProgramar(page, "externa");
+      return page.locator("[data-ms-cola='externa'] [data-ms-cola-item]").first();
+    };
+    await entrarJefe(page, d.j);
+    await expect(await primeraEnCola()).not.toContainText(nombre);
+
+    await page.goto("/quirofano/solicitudes");
+    const fila = filas(page).filter({ hasText: nombre });
+    await expect(fila).toBeVisible();
+    await expect(page.locator("[data-tabla] [data-prioritaria]")).toHaveCount(0);
+    await fila.click();
+    const detalle = page.locator("[data-detalle]");
+    await expect(detalle).toContainText("Prioridad del médico");
+    const marca = detalle.getByRole("switch", { name: "Marcar como prioritaria" });
+    await expect(marca).not.toBeChecked();
+    await marca.click();
+    await expect(detalle.getByText(/^La marcó la jefatura hoy, \d{2}:\d{2}$/)).toBeVisible();
+    await expect(marca).toBeChecked();
+    expect(marcada()).toBe("t");
+    await captura(page, "prioritaria-detalle");
+    await detalle.getByRole("button", { name: "Cerrar" }).click();
+    await expect(fila.locator("[data-prioritaria]")).toHaveText("Prioritaria · Jefatura");
+    await captura(page, "prioritaria-lista");
+
+    const filtro = page.locator("[data-filtros] [data-filtro='prioritarias']");
+    await filtro.click();
+    await expect(filtro).toHaveAttribute("aria-pressed", "true");
+    await expect(filas(page)).toHaveCount(1);
+    await expect(fila).toBeVisible();
+    await filtro.click();
+
+    await expect(await primeraEnCola()).toContainText(nombre);
+
+    await page.goto("/quirofano/solicitudes");
+    await fila.click();
+    await marca.click();
+    await expect(detalle.getByText("Va al principio de consulta externa.")).toBeVisible();
+    await expect(marca).not.toBeChecked();
+    expect(marcada()).toBe("f");
+    await detalle.getByRole("button", { name: "Cerrar" }).click();
+    await expect(page.locator("[data-tabla] [data-prioritaria]")).toHaveCount(0);
   });
 
   test("médico de base: no ve el destino y la dirección lo regresa", async ({ page }) => {

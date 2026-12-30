@@ -3265,6 +3265,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_prioritaria_externa":
+{ Args: { "p_cirugia": string,"p_prioritaria": boolean }; Returns: Json
+                           },
 "fn_retirar_externa":
 { Args: { "p_cirugia": string,"p_motivo": string,"p_version"?: number }; Returns: Json
                            },

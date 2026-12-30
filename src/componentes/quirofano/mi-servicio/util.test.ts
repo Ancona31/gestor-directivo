@@ -163,6 +163,19 @@ describe("orden de la cola", () => {
   it("el acomodo a mano manda y los recién llegados van después", () => {
     const l = [p("nuevo", {}), p("b", { posicion: 2 }), p("a", { posicion: 1 })];
     expect(ids(conAcomodo(l))).toEqual(["a", "b", "nuevo"]);
+    // La que marcó la jefatura sube; acomodada después a mano, vale ese lugar.
+    expect(ids(conAcomodo([...l, p("marcada", { prioritaria: true })]))).toEqual([
+      "marcada",
+      "a",
+      "b",
+      "nuevo",
+    ]);
+    expect(ids(conAcomodo([...l, p("marcada", { prioritaria: true, posicion: 3 })]))).toEqual([
+      "a",
+      "b",
+      "marcada",
+      "nuevo",
+    ]);
     expect(reacomodar(["a", "b", "c"], "c", "a", false)).toEqual(["c", "a", "b"]);
     expect(reacomodar(["a", "b", "c"], "a", "b", true)).toEqual(["b", "a", "c"]);
   });
