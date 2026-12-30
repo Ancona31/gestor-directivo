@@ -178,6 +178,35 @@ test("una: «Dejar pendiente» solo la regresa, y después sale con su mismo fol
   await ctx.close();
 });
 
+test("el aviso: un doble toque cuenta una vez, y ya de vuelta se va solo aunque la pantalla cambie", async ({
+  browser,
+}) => {
+  const e = await escenario(["416"]);
+  const id = await e.crear("416", "actualizar_labs");
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  await imprimirUno(page, id);
+  await page.evaluate(() => {
+    const w = window as unknown as { llegaron: number };
+    w.llegaron = 0;
+    document.addEventListener("click", () => (w.llegaron += 1), true);
+  });
+  await aviso(page).getByRole("button", { name: "Dejar pendiente" }).dblclick();
+  await expect.poll(() => solicitudes(id)).toBe("regresada 1");
+  // El segundo no le llegó a nada de lo que está atrás.
+  expect(await page.evaluate(() => (window as unknown as { llegaron: number }).llegaron)).toBe(1);
+
+  await imprimirUno(page, id);
+  await page.mouse.move(5, 5);
+  await page.mouse.move(9, 9);
+  // Llega algo nuevo y la lista se vuelve a dibujar; nadie toca nada más.
+  const otro = await e.crear("416", "ecg");
+  await expect(aviso(page)).toBeHidden({ timeout: 15_000 });
+  await expect(renglon(page, otro)).toBeVisible({ timeout: 30_000 });
+  await ctx.close();
+});
+
 test("el círculo pregunta los primeros 10 minutos; a los 11 recaba, y la pregunta queda en la tarjeta", async ({
   browser,
 }) => {

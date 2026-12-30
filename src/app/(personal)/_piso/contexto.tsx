@@ -1657,6 +1657,7 @@ export function ProveedorPiso({
             accionIcono={aviso?.accionIcono}
             acciones={aviso?.acciones}
             desdeQueVuelve={aviso?.desdeQueVuelve}
+            cual={aviso}
             duracion={
               [aviso?.accionIcono].flat().some(Boolean) || aviso?.acciones
                 ? 9000
