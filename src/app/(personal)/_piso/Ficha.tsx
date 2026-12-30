@@ -2320,7 +2320,7 @@ function MarcaProgramarDirecto({
         ) : null}
         {d.falta.length ? (
           <span className="block font-normal text-texto-secundario">
-            Le faltaba: {d.falta.join(", ")}
+            Le faltaba: {d.falta.map(sinPrefijoFalta).join(", ")}
           </span>
         ) : null}
         <span className="flex flex-wrap gap-x-5">

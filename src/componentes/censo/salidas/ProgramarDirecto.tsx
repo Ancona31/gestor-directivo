@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Aviso, Boton, EstadoVacio, FilaLista, Lista, Pantalla } from "@/componentes/ui";
 import { programarDirectoAccion } from "@/app/(personal)/censo/[estancia]/acciones-salidas";
+import { faltaEnRenglon } from "@/lib/dominio/censo";
 import { decirDeQuien, guardarAccion } from "@/lib/navegacion/acciones";
 import type { FaltaSinProtocolo } from "./ProgramarSinProtocolo";
 
@@ -89,7 +90,7 @@ export function ProgramarDirecto({
                   key={`${f.texto}-${i}`}
                   icono={f.rojo ? "error" : "atencion"}
                   colorIcono={f.rojo ? "rojo" : "naranja"}
-                  titulo={f.texto}
+                  titulo={faltaEnRenglon(f.texto)}
                 />
               ))}
             </Lista>
