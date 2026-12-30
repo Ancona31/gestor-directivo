@@ -21,7 +21,11 @@ export function TelefonosContacto({
         {telefonos.map((t, i) => (
           <span key={t}>
             {i ? " · " : null}
-            <a href={`tel:${t}`} className="whitespace-nowrap text-acento">
+            {/* En el celular se toca en 44 px de alto sin que el renglón crezca. */}
+            <a
+              href={`tel:${t}`}
+              className="relative inline-block whitespace-nowrap text-acento before:absolute before:-inset-x-1 before:-inset-y-3 before:content-['']"
+            >
               {telefonoVisible(t)}
             </a>
           </span>
