@@ -45,7 +45,12 @@ for (const ancho of [390, 1280]) {
   };
 
   test.describe(`${ancho} px`, () => {
-    test.use({ viewport: { width: ancho, height: ancho < 1024 ? 844 : 900 } });
+    test.use({
+      viewport: { width: ancho, height: ancho < 1024 ? 844 : 900 },
+      // El teléfono, táctil: el campo sube sobre el teclado.
+      hasTouch: ancho < 1024,
+      isMobile: ancho < 1024,
+    });
 
     test("salida del operado: no sigue sin la razón, y se guarda con ella", async ({ page }) => {
       const s = await sembrarCensoIngreso();
@@ -107,8 +112,37 @@ for (const ancho of [390, 1280]) {
           return pie!.y - (campo!.y + campo!.height);
         })
         .toBeGreaterThanOrEqual(23);
-      await razon(page).fill("Vigilar el colgajo");
+      // El cursor ya está en el campo; en el teléfono, donde el teclado no lo tapa.
+      await expect(razon(page)).toBeFocused();
+      if (ancho < 1024) {
+        const campo = await razon(page).boundingBox();
+        expect(campo!.y).toBeGreaterThan(130);
+        expect(campo!.y + campo!.height).toBeLessThanOrEqual(844 * 0.4 + 1);
+      }
+      await page.keyboard.type("Vigilar el colgajo");
+      await expect(razon(page)).toHaveValue("Vigilar el colgajo");
       await foto(page, "ingreso-razon", razon(page));
+      // Con «Atrás» y al recuperar el borrador sigue escrito, sin meter el cursor (ni abrir el teclado).
+      const sinCursor = async () => {
+        await expect(pregunta(page)).toHaveText("¿Por qué queda en evolución?", {
+          timeout: 20_000,
+        });
+        await expect(razon(page)).toHaveValue("Vigilar el colgajo");
+        await page.waitForTimeout(500);
+        await expect(razon(page)).not.toBeFocused();
+      };
+      await opcion(page, "Continuar").click();
+      await expect(pregunta(page)).toHaveText("Revisa y confirma");
+      await embudo(page).getByRole("button", { name: "Atrás", exact: true }).click();
+      await sinCursor();
+      await page.goto("/hoy");
+      await page
+        .getByRole("button", { name: "Continuar" })
+        .or(page.getByRole("link", { name: "Continuar" }))
+        .locator("visible=true")
+        .first()
+        .click();
+      await sinCursor();
       await opcion(page, "Continuar").click();
       await expect(pregunta(page)).toHaveText("Revisa y confirma");
       await expect(embudo(page).locator("#s-salida")).toContainText(FRASE);

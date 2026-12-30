@@ -8,7 +8,16 @@
  */
 import { useRouter } from "next/navigation";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
-import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { flushSync } from "react-dom";
 import { fechaEnZona, paredEnZona } from "@/lib/dominio/fechas";
 import { useCuidarDia, useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import {
@@ -715,6 +724,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     });
   };
   const lectura = useLecturaDeCartilla(leer, alLeer);
+  const campoRazon = useRef<HTMLDivElement>(null);
 
   // ── Acciones de los pasos ──
   const ocupado = e.ocupado || enviando || confirmando;
@@ -2987,18 +2997,23 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     tamano="chica"
                     titulo={m}
                     seleccionada={d.motivoEvol === m}
-                    onClick={() =>
-                      (m === PETICION_DEL_BASE ? cambiar : elegir)((x) => ({ ...x, motivoEvol: m }))
-                    }
+                    onClick={() => {
+                      const elegido = (x: DatosEmbudoIngreso) => ({ ...x, motivoEvol: m });
+                      if (m !== PETICION_DEL_BASE) return elegir(elegido);
+                      // En el mismo toque: después, el teléfono no abre el teclado.
+                      flushSync(() => cambiar(elegido));
+                      campoRazon.current
+                        ?.querySelector<HTMLElement>("input")
+                        ?.focus({ preventScroll: true });
+                    }}
                   />
                 ))}
               </GrupoOpcionesEmbudo>
               {d.motivoEvol === PETICION_DEL_BASE ? (
-                <CampoQueAparece>
+                <CampoQueAparece ref={campoRazon}>
                   <CampoEmbudo
                     etiqueta="Razón del médico de base"
                     nombreCampo="razonBase"
-                    enfocar
                     valor={d.razonBase ?? ""}
                     maxLength={TOPE_RAZON_DEL_BASE}
                     placeholder="La razón, en pocas palabras"
@@ -4329,11 +4344,17 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
 
 // ── Auxiliares ─────────────────────────────────────────────────────────────────
 /**
- * Un campo que sale debajo de las opciones: la pantalla baja hasta que se ve completo, por encima del degradado del pie. Mueve solo
- * la pantalla del paso y no toca el foco.
+ * Un campo que sale debajo de las opciones: la pantalla baja hasta que se ve completo, por encima del degradado del pie. Al
+ * escribir en un equipo táctil sube a donde el teclado no llega, sin preguntar cuánto mide: `visualViewport` no es de fiar en iOS.
+ * Mueve solo la pantalla del paso y no toca el foco.
  */
-function CampoQueAparece({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
+function CampoQueAparece({
+  ref,
+  children,
+}: {
+  ref: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
   useEffect(() => {
     const pantalla = ref.current?.closest("[data-paso]");
     if (!ref.current || !pantalla) return;
@@ -4341,10 +4362,27 @@ function CampoQueAparece({ children }: { children: ReactNode }) {
       ref.current.getBoundingClientRect().bottom - pantalla.getBoundingClientRect().bottom;
     if (falta > 0)
       pantalla.scrollBy({ top: falta, behavior: prefiereMenosMovimiento() ? "auto" : "smooth" });
-  }, []);
+  }, [ref]);
+  const sobreElTeclado = () => {
+    const caja = ref.current;
+    const pantalla = caja?.closest("[data-paso]");
+    if (!caja?.firstElementChild || !pantalla) return;
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
+    const campo = caja.firstElementChild.getBoundingClientRect();
+    const tope = pantalla.getBoundingClientRect().top + campo.height + 8;
+    const sube = campo.bottom - Math.max(window.innerHeight * 0.4, tope);
+    if (sube <= 0) return;
+    const cabe = pantalla.scrollHeight - pantalla.clientHeight - pantalla.scrollTop;
+    // Ese espacio se queda: si se quitara al salir del campo, las opciones se moverían bajo el dedo.
+    if (sube > cabe) {
+      const hay = parseFloat(getComputedStyle(caja).paddingBottom);
+      caja.style.paddingBottom = `${hay + sube - cabe}px`;
+    }
+    pantalla.scrollBy({ top: sube, behavior: "instant" });
+  };
   // El espacio de abajo: lo que ocupan el degradado y el borde del foco.
   return (
-    <div ref={ref} className="pb-6">
+    <div ref={ref} onFocus={sobreElTeclado} className="pb-6">
       {children}
     </div>
   );
