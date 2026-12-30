@@ -160,6 +160,18 @@ begin
       perform app.exigir_sin_suspendida(x, '81.51', 'Prótesis de cadera derecha');
       perform app.exigir_sin_suspendida(x, '79.35', 'Clavo de fémur izquierdo');
       assert (select count(*) from public.cirugias y where y.paciente_id = x.paciente_id) = 1, v;
+      -- Reprogramada sin ligarla, o de vuelta en la cola, tampoco nace otra igual.
+      begin
+        r := app.fn_ms_reprogramar(c, pg_temp.t('propia-' || h), pg_temp.dia('u' || h), 'vespertino', 1::smallint, false, 60, p_sin_protocolo => true, p_festivo_ok => true);
+        assert (select estancia_id is null and estado = 'programada' from public.cirugias where id = c), v;
+        assert pg_temp.falla(format('select app.fn_mesa_completar_codigo(''estancia'', %L, ''79.35'', ''Clavo de fémur'')', e)) ->> 'pista' = 'estado', v;
+        perform app.exigir_sin_suspendida(x, '81.51', 'Prótesis de cadera derecha');
+        update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'suspendida' where cirugia_id = c;
+        update public.cirugias set estado = 'en_cola', programacion_actual_id = null where id = c;
+        assert pg_temp.falla(format('select app.fn_mesa_completar_codigo(''estancia'', %L, ''79.35'', ''Clavo de fémur'')', e)) ->> 'pista' = 'estado', v;
+        raise exception 'como estaba' using errcode = 'YY001';
+      exception when sqlstate 'YY001' then null;
+      end;
       -- La vecina no la liga.
       perform pg_temp.soy(case h when 'a' then 'carla' else 'ana' end);
       assert pg_temp.falla(format('select app.fn_ligar_cirugia(%L, %L)', e, c)) ->> 'codigo' = 'P0002', v;
@@ -169,6 +181,14 @@ begin
       assert (select y.estado || '|' || (y.estancia_id = e) from public.cirugias y where id = c) = 'suspendida|true'
          and app.cola_suspendidas() @> jsonb_build_array(jsonb_build_object('cirugia_id', c)), v;
       assert pg_temp.falla(format('select app.fn_mesa_completar_codigo(''estancia'', %L, ''81.51'', ''Prótesis'')', e)) ->> 'pista' = 'suspendida', v;
+      -- Lo llevaba y no está pedido: el «No» del ingreso, después de ligarla, también es de ella y no se vuelve a pedir.
+      begin
+        update public.cirugias set requiere_material = true where id = c;
+        perform app.fn_material_no_requiere(e, '{"requiere_material": true}', gen_random_uuid());
+        assert not (select requiere_material from public.cirugias where id = c) and not (select requiere_material from public.estancias where id = e), v;
+        raise exception 'como estaba' using errcode = 'YY001';
+      exception when sqlstate 'YY001' then null;
+      end;
       assert (select count(*) from public.cirugias y where y.paciente_id = x.paciente_id) = 1, v;
     end loop;
   end loop;

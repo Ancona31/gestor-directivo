@@ -659,17 +659,27 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
 
   // ── Su cirugía en Quirófano (0951, 0967) y su suspendida (1528), por cualquier vía ──
   // Con NSS y agregado válidos, las cirugías ligables de ese paciente (en el servicio de la sesión).
+  const deQuienSon = useRef("");
   useEffect(() => {
     if (!abierto || !nssClave || !agrClave) return;
     let vigente = true;
+    // Otra persona: lo contestado de la anterior no se hereda.
+    const quien = `${nssClave}|${agrClave}`;
+    if (deQuienSon.current && deQuienSon.current !== quien)
+      enviar({
+        tipo: "cambiar",
+        cambio: (x) => ({ ...x, ligables: null, ligar: undefined, ligarSuspendida: undefined }),
+        previos: { limpiar: ["ligar", "suspendida"], marcar: [] },
+      });
+    deQuienSon.current = quien;
     void buscarCirugiasLigables(nssClave, agrClave)
       .then((r) => {
         if (vigente)
-          enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: r.ok ? r.valor : [] }) });
+          enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: r.ok ? r.valor : null }) });
       })
       .catch((e: unknown) => {
         fallaDeAccionCallada(e);
-        if (vigente) enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: [] }) });
+        if (vigente) enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: null }) });
       });
     return () => {
       vigente = false;
@@ -952,6 +962,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         return;
       }
       if (r.parcial) setHechos(r.parcial.hechos);
+      // Trae una suspendida que no se alcanzó a preguntar: a esa pregunta.
+      const falta = r.ligables && pasoPorLigar({ ...d, ligables: r.ligables });
+      if (falta) {
+        enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: r.ligables }) });
+        enviar({ tipo: "editar", paso: falta });
+        return;
+      }
       if (r.campo === "cirujano" && !r.parcial && d.cirujano && def.pasos(d).includes("cirujano")) {
         setErrorCirujano({ id: d.cirujano.id, texto: r.error });
         enviar({ tipo: "editar", paso: "cirujano" });

@@ -18,6 +18,7 @@ import {
   cambiarEstado,
   codigoFalla,
   contestarMaterial,
+  suCirugiaNoRequiereMaterial,
   crearPendiente,
   ErrorCenso,
   fijarEsperaCama,
@@ -64,6 +65,7 @@ import {
 import {
   complementoOk,
   operacionOk,
+  pasoPorLigar,
   planDeIngreso,
   renglonesProtocolo,
   urgenciaRegistrada,
@@ -89,8 +91,25 @@ export type Respuesta<T> = Resultado<
     parcial?: { estanciaId: string; hechos: string[] };
     /** El dato que hay que cambiar: el embudo regresa a su paso. */
     campo?: CampoRechazado;
+    /** Falta decir si se liga la suspendida: sus cirugías, para preguntarlo (1528). */
+    ligables?: CirugiaLigable[];
   }
 >;
+
+/**
+ * Lo del embudo con las suspendidas del paciente si no se alcanzaron a leer. Sin respuesta, sigue como venía: el ingreso no se
+ * detiene y la base no deja crear otra igual.
+ */
+async function conSusSuspendidas(
+  cliente: ClienteSupabase,
+  d: DatosEmbudoIngreso,
+): Promise<DatosEmbudoIngreso> {
+  if (Array.isArray(d.ligables)) return d;
+  const r = await buscarCirugiasLigablesDelIngreso(cliente, d.nss, d.agregado);
+  if (!r.ok) return d;
+  // Una programada no se liga sin haberse visto, salvo que ya se hubiera elegido.
+  return { ...d, ligables: r.valor.filter((c) => c.suspendida || c.cirugiaId === d.ligar) };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Lo que se responde cuando quien llama ya no tiene sesión de captura. */
@@ -197,6 +216,8 @@ function claveAccion(a: AccionDespues): string {
       return `valoracion:${a.valoracion}`;
     case "estudio_imagen":
       return `estudio:${a.momento}`;
+    case "ligar":
+      return `ligar:${a.cirugiaId}`;
     default:
       return a.tipo;
   }
@@ -234,7 +255,8 @@ export async function confirmarIngresoCompleto(
     hechos?: string[];
   },
 ): Promise<Respuesta<IngresoHecho>> {
-  const { claves, datos } = entrada ?? ({} as typeof entrada);
+  const { claves, datos: enviados } = entrada ?? ({} as typeof entrada);
+  let datos = enviados;
   if (
     !claves ||
     ![claves.ingreso, claves.bateria, claves.vpo, claves.vpa].every((x) => UUID.test(String(x)))
@@ -283,7 +305,17 @@ export async function confirmarIngresoCompleto(
   const nssCapturado = validarNssCaptura(String(datos.nss ?? ""));
   if (!nssCapturado.valido) return { ok: false, codigo: "dato", error: nssCapturado.mensaje };
 
+  datos = await conSusSuspendidas(cliente, datos);
+  if (!entrada.hechos?.length && pasoPorLigar(datos))
+    return {
+      ok: false,
+      codigo: "dato",
+      error: "¿Cuál es su cirugía?",
+      ligables: datos.ligables ?? [],
+    };
+
   let estanciaId: string | null = null;
+  let ligada = false;
   const hechos = new Set((entrada.hechos ?? []).filter((h) => typeof h === "string"));
   const avisos: string[] = [];
   const estudios: NonNullable<IngresoHecho["estudios"]> = {};
@@ -305,7 +337,8 @@ export async function confirmarIngresoCompleto(
     }
     for (const a of plan.despues) {
       const k = claveAccion(a);
-      if (hechos.has(k)) continue;
+      // Ligar se repite sin daño, y dice si el material es también de esa cirugía.
+      if (hechos.has(k) && a.tipo !== "ligar") continue;
       switch (a.tipo) {
         case "manejo_conjunto":
           // Interconsulta (0556): la marca, origen «ingreso» (el estado lo decidió el ingreso).
@@ -392,10 +425,15 @@ export async function confirmarIngresoCompleto(
         case "material":
           // Recién ingresado nadie lo ha contestado. Si al reintentar otra persona ya dijo otra cosa, se queda lo suyo (1474).
           try {
-            await contestarMaterial(cliente, estanciaId, a.requiere, {
-              visto: { material: null },
-              clave: UUID.test(String(claves.material)) ? claves.material : undefined,
-            });
+            const clave = UUID.test(String(claves.material)) ? claves.material : undefined;
+            // La suspendida ya decía que sí: el «No» es también de ella (1528).
+            if (a.deSuCirugia && ligada && !a.requiere)
+              await suCirugiaNoRequiereMaterial(cliente, estanciaId, clave);
+            else
+              await contestarMaterial(cliente, estanciaId, a.requiere, {
+                visto: { material: null },
+                clave,
+              });
           } catch (e) {
             const hay = e instanceof ErrorCenso && e.choque?.tipo === "cambio" ? e.choque : null;
             if (!hay) throw e;
@@ -434,6 +472,7 @@ export async function confirmarIngresoCompleto(
         case "ligar":
           try {
             await ligarCirugia(cliente, estanciaId, a.cirugiaId, a.version);
+            ligada = true;
           } catch (e) {
             avisos.push(
               `No se ligó su cirugía de Quirófano: ${e instanceof Error ? e.message : "intenta de nuevo"}.`,

@@ -181,6 +181,37 @@ for (const [via, entra, liga] of [
     expect(comoEsta(cirugia)).toBe("suspendida|abierta|");
   });
 
+test("si no se alcanzó a saber que trae una, no ingresa sin preguntarlo", async ({ page }) => {
+  // La primera consulta con NSS y agregado es la de sus cirugías: se queda sin respuesta.
+  let caidas = 0;
+  let consultas = 0;
+  await page.route("**/censo/ingresar**", async (ruta) => {
+    const cuerpo = ruta.request().postData() ?? "";
+    if (/^\["\d{10}","1M1990OR"\]$/.test(cuerpo) && ++consultas === 1) {
+      caidas++;
+      return ruta.abort();
+    }
+    return ruta.continue();
+  });
+  const { cirugia } = await ingresando(page, "urgencias");
+  await expect(pregunta(page)).not.toHaveText("¿Cuál es su cirugía?");
+  expect(caidas).toBe(1);
+  await alResumen(page);
+  const material = opcion(page, /^No requiere material|^No$/);
+  const ingresar = opcion(page, "Ingresar al censo");
+  await expect(material.or(ingresar).first()).toBeVisible();
+  if (!(await ingresar.isVisible())) await material.click();
+  await ingresar.click();
+  await expect(pregunta(page)).toHaveText("¿Cuál es su cirugía?");
+  await paso(page).locator(`[data-ligable="${cirugia}"]`).click();
+  await expect(embudo(page).locator("#s-suspendida")).toContainText("Se liga: suspendida el");
+  await opcion(page, "Ingresar al censo").click();
+  await irAlCensoTrasIngresar(page);
+  expect(psql(`select estancia_id is not null from public.cirugias where id = '${cirugia}'`)).toBe(
+    "t",
+  );
+});
+
 test("operado de urgencia de lo mismo: sale de Suspendidas, y «Deshacer» la regresa con su material", async ({
   page,
 }) => {

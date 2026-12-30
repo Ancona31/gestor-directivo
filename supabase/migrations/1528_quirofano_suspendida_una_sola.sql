@@ -353,20 +353,28 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 
 -- La suya; o la de consulta externa que se dejó sin ligar al ingresar, si lo que se programa es lo mismo: mismo código (sin
--- código, mismo diagnóstico) y sin decir el otro lado.
+-- código, mismo diagnóstico) y sin decir el otro lado. Vale también ya reprogramada, o de vuelta en la cola.
 create function app.exigir_sin_suspendida(e public.estancias, p_cie9 text default null, p_texto text default null) returns void
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   v_lado public.lado_diagnostico := coalesce(app.lado_de_texto(p_texto), nullif(e.lado, 'no_aplica'));
+  v_estado public.estado_cirugia;
 begin
-  if exists (select from public.cirugias c
-              where c.paciente_id = e.paciente_id and c.servicio_id = e.servicio_id and c.unidad_id = e.unidad_id and c.estado = 'suspendida'
+  select c.estado into v_estado from public.cirugias c
+              where c.paciente_id = e.paciente_id and c.servicio_id = e.servicio_id and c.unidad_id = e.unidad_id
                 and (c.estancia_id = e.id
                      or c.estancia_id is null
                         and case when p_cie9 is not null and c.procedimiento_planeado_cie9 is not null then c.procedimiento_planeado_cie9 = p_cie9
                                  else c.diagnostico_cie10 = e.diagnostico_cie10 end
                         and coalesce(nullif(app.lado_de_cirugia(c), 'no_aplica') = v_lado, true))
-                and (app.suspension_abierta(e.unidad_id, 'cirugia', c.id)).id is not null) then
+                and ((app.suspension_abierta(e.unidad_id, 'cirugia', c.id)).id is not null
+                     or c.estancia_id is null and c.origen = 'externa' and c.veces_suspendida > 0 and c.estado in ('en_cola', 'programada'))
+              order by c.estado = 'suspendida' desc, c.estado = 'programada' desc limit 1;
+  if v_estado = 'programada' then
+    raise exception 'Ya está programado' using errcode = 'P0001', hint = 'estado';
+  elsif v_estado = 'en_cola' then
+    raise exception 'Este paciente ya está en la cola de consulta externa del servicio' using errcode = 'P0001', hint = 'estado';
+  elsif v_estado = 'suspendida' then
     raise exception 'Ya tiene una cirugía suspendida: reprográmala en Suspendidas' using errcode = 'P0001', hint = 'suspendida';
   end if;
 end $$;

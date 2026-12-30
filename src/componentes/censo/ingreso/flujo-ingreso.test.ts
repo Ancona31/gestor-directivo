@@ -1295,6 +1295,11 @@ describe("de la consulta externa: para qué ingresa y su cirugía (E3)", () => {
         expect(ligar(no)).toEqual([]);
         expect(planDeIngreso(no).despues).toContainEqual({ tipo: "material", requiere: true });
       });
+      it("consulta externa sin decir para qué ingresa: también se pregunta", () => {
+        const d = para([suspendida("s1")], { proposito: null });
+        expect(pasoPorLigar(d)).toBe("suspendida");
+        expect(obligatoriosOk({ ...d, material: "no" })).toBe(false);
+      });
       it("ya operado: solo la que no es lo que le hicieron", () => {
         const conLado = (lado: string | null) => ({
           ...suspendida("s1"),
