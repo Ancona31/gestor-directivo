@@ -50,6 +50,7 @@ import {
   type VueltaDeOtroServicio,
 } from "@/lib/dominio/censo";
 import { complementoDeCodigoValido, complementoValido } from "@/lib/dominio/censo/diagnostico";
+import { motivoDelBase, PETICION_DEL_BASE } from "@/lib/dominio/censo/peticion-del-base";
 import { edadAproximada, validarAgregado } from "@/lib/dominio/agregado";
 import { fechaMerida } from "@/lib/dominio/fechas";
 import { ahoraDelServidor } from "@/lib/dominio/reloj";
@@ -182,8 +183,13 @@ export const MOTIVOS_EVOLUCION_POSQX = [
   "Se agravó",
   "A cargo de otro servicio",
   "Espera de traslado a otra unidad",
+  PETICION_DEL_BASE,
   "Otro motivo",
 ] as const;
+
+/** El motivo que se guarda. Null si falta, también si es del médico de base y no dice la razón. */
+export const motivoDeEvolucion = (d: Pick<DatosEmbudoIngreso, "motivoEvol" | "razonBase">) =>
+  d.motivoEvol === PETICION_DEL_BASE ? motivoDelBase(d.razonBase) : d.motivoEvol;
 
 /**
  * «Pedir Hb posquirúrgica» (ronda del 2-dic, punto 25): lo que se pide, en lista corta. La
@@ -503,6 +509,8 @@ export interface DatosEmbudoIngreso {
   labEsp: string[] | null;
   salida: SalidaOperado | null;
   motivoEvol: string | null;
+  /** Con «Por petición del médico de base»: la razón, obligatoria. */
+  razonBase?: string;
   cronicas: string[] | null;
   alergias: string[] | null;
   /** "no" o el nombre del anticoagulante. */
@@ -1335,7 +1343,8 @@ export function pendientesPrevistos(
     if (d.labEsp === null) P("¿Pidieron laboratorio especial?", "matraz");
     else for (const l of d.labEsp) P(`Laboratorio especial: ${l.toLowerCase()}`, "matraz");
     if (!d.salida) P("Definir salida: alta, prealta o evolución", "puerta");
-    if (d.salida === "en_evolucion" && !d.motivoEvol) P("Anotar motivo de evolución", "actividad");
+    if (d.salida === "en_evolucion" && !motivoDeEvolucion(d))
+      P("Anotar motivo de evolución", "actividad");
     if (d.cirugia === "urgencia" && !d.cirujano) P("Anotar quién lo operó", "persona");
   } else if (conProtocolo(d)) {
     const labs = labsDe(d);
@@ -1388,12 +1397,14 @@ export function estadoPrevisto(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA
         titulo: "Entrará como: Prealta",
         detalle: "Más de 24 h; pasa sola a listo para alta.",
       };
-    if (d.salida === "en_evolucion")
+    if (d.salida === "en_evolucion") {
+      const m = motivoDeEvolucion(d);
       return {
         color: "gris",
-        titulo: `Entrará como: En evolución${d.motivoEvol ? ` · ${d.motivoEvol.toLowerCase()}` : ""}`,
+        titulo: `Entrará como: En evolución${m ? ` · ${m[0].toLowerCase()}${m.slice(1)}` : ""}`,
         detalle: "Sin fecha: complicación, grave u otro servicio.",
       };
+    }
     return {
       color: "gris",
       titulo: "Entrará como: En evolución · vigilancia posquirúrgica",
@@ -1708,12 +1719,13 @@ export function planDeIngreso(
         pendiente: "otro",
         descripcion: "¿Pidieron laboratorio especial?",
       });
-    if (d.salida && (d.salida !== "en_evolucion" || d.motivoEvol)) {
+    const motivo = d.salida === "en_evolucion" ? motivoDeEvolucion(d) : d.motivoEvol;
+    if (d.salida && (d.salida !== "en_evolucion" || motivo)) {
       if (d.cirugia && d.cirugia !== "urgencia")
         despues.push({
           tipo: "salida",
           salida: d.salida,
-          motivo: d.motivoEvol,
+          motivo,
           cirugiaId: d.cirugia,
         });
       else
@@ -1722,7 +1734,7 @@ export function planDeIngreso(
           estado: d.salida === "alta" ? "listo_para_alta" : d.salida,
           motivo:
             d.salida === "en_evolucion"
-              ? (d.motivoEvol as string)
+              ? (motivo as string)
               : d.salida === "alta"
                 ? "Alta tras cirugía"
                 : "Prealta (24 h)",
@@ -1734,7 +1746,7 @@ export function planDeIngreso(
         pendiente: "otro",
         descripcion: "Definir salida: alta, prealta o evolución",
       });
-    if (d.salida === "en_evolucion" && !d.motivoEvol)
+    if (d.salida === "en_evolucion" && !motivo)
       despues.push({
         tipo: "pendiente",
         pendiente: "otro",

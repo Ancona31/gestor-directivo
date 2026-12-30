@@ -361,6 +361,37 @@ describe("previsión y plan", () => {
       cirugiaId: "c1",
     });
   });
+  it("queda en evolución por petición del médico de base: con su razón; sin ella, falta el motivo", () => {
+    const d = base("posquirurgico", {
+      cirugia: "c1",
+      salida: "en_evolucion",
+      motivoEvol: "Por petición del médico de base",
+      labEsp: [],
+    });
+    const falta = {
+      tipo: "pendiente",
+      pendiente: "otro",
+      descripcion: "Anotar motivo de evolución",
+    };
+    expect(planDeIngreso(d).despues).toContainEqual(falta);
+    expect(planDeIngreso(d).despues.some((x) => x.tipo === "salida")).toBe(false);
+    const con = planDeIngreso({ ...d, razonBase: " Vigilar el colgajo " });
+    expect(con.despues).not.toContainEqual(falta);
+    expect(con.despues).toContainEqual({
+      tipo: "salida",
+      salida: "en_evolucion",
+      motivo: "Por petición del médico de base: Vigilar el colgajo",
+      cirugiaId: "c1",
+    });
+    // Urgencia escrita a mano (sin cirugía registrada): va en el estado.
+    expect(
+      planDeIngreso({ ...d, cirugia: "urgencia", razonBase: "Vigilar el colgajo" }).despues,
+    ).toContainEqual({
+      tipo: "estado",
+      estado: "en_evolucion",
+      motivo: "Por petición del médico de base: Vigilar el colgajo",
+    });
+  });
   it("de otro servicio, interconsulta: entra con la marca de manejo conjunto (0556)", () => {
     expect(
       planDeIngreso(

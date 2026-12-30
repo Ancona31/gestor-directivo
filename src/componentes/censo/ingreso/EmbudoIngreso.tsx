@@ -100,6 +100,7 @@ import {
 } from "@/app/(personal)/censo/ingresar/acciones";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
 import { nombreDelCatalogo } from "@/lib/dominio/quirofano/cie";
+import { PETICION_DEL_BASE, TOPE_RAZON_DEL_BASE } from "@/lib/dominio/censo/peticion-del-base";
 import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
 import { useBuscadorDiagnosticos } from "@/componentes/censo/useBuscadorDiagnosticos";
 import { buscarOperacionExterna } from "@/lib/servidor/quirofano/solicitud-externa";
@@ -109,6 +110,7 @@ import {
   ESTUDIOS_PROTOCOLO,
   LABS_ESPECIALES_OPCIONES,
   MOTIVOS_EVOLUCION_POSQX,
+  motivoDeEvolucion,
   MOTIVOS_OTRO_SERVICIO,
   PEDIDO_HB_POSQX,
   PEDIDO_HB_POSQX_FABRICA,
@@ -2976,18 +2978,42 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           pregunta: "¿Por qué queda en evolución?",
           ayuda: "El motivo es obligatorio en «En evolución».",
           contenido: (
-            <GrupoOpcionesEmbudo etiqueta="Motivos">
-              {MOTIVOS_EVOLUCION_POSQX.map((m) => (
-                <OpcionEmbudo
-                  key={m}
-                  tamano="chica"
-                  titulo={m}
-                  seleccionada={d.motivoEvol === m}
-                  onClick={() => elegir((x) => ({ ...x, motivoEvol: m }))}
+            <>
+              <GrupoOpcionesEmbudo etiqueta="Motivos">
+                {MOTIVOS_EVOLUCION_POSQX.map((m) => (
+                  <OpcionEmbudo
+                    key={m}
+                    tamano="chica"
+                    titulo={m}
+                    seleccionada={d.motivoEvol === m}
+                    onClick={() =>
+                      (m === PETICION_DEL_BASE ? cambiar : elegir)((x) => ({ ...x, motivoEvol: m }))
+                    }
+                  />
+                ))}
+              </GrupoOpcionesEmbudo>
+              {d.motivoEvol === PETICION_DEL_BASE ? (
+                <CampoEmbudo
+                  etiqueta="Razón del médico de base"
+                  nombreCampo="razonBase"
+                  enfocar
+                  valor={d.razonBase ?? ""}
+                  maxLength={TOPE_RAZON_DEL_BASE}
+                  placeholder="La razón, en pocas palabras"
+                  autoCapitalize="sentences"
+                  enterKeyHint="next"
+                  alEnter={() => !!motivoDeEvolucion(d) && listo()}
+                  alCambiar={(v) => cambiar((x) => ({ ...x, razonBase: v }))}
                 />
-              ))}
-            </GrupoOpcionesEmbudo>
+              ) : null}
+            </>
           ),
+          pie:
+            d.motivoEvol === PETICION_DEL_BASE ? (
+              <BotonPie id="f-razon-base" disabled={!motivoDeEvolucion(d)} onClick={() => listo()}>
+                Continuar
+              </BotonPie>
+            ) : undefined,
         };
       case "hora": {
         const ahora = reloj.ahora().getTime();
@@ -3655,7 +3681,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     : "—"
                 }
                 detalle={
-                  d.salida === "en_evolucion" ? (d.motivoEvol ?? "Falta el motivo") : undefined
+                  d.salida === "en_evolucion"
+                    ? (motivoDeEvolucion(d) ?? "Falta el motivo")
+                    : undefined
                 }
                 etiqueta={pendiente(!d.salida)}
                 onClick={editar("salida")}

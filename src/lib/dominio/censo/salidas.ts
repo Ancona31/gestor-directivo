@@ -14,6 +14,7 @@ import type {
 } from "./tipos";
 import type { EstadoVisto, GraveVisto } from "./lo-visto";
 import type { MotivoPorCorregir } from "./motivo-del-estado";
+import { motivoDelBase, PETICION_DEL_BASE } from "./peticion-del-base";
 import { instanteDePared } from "../corte-guardia";
 import { fechaEnZona, paredEnZona } from "../fechas";
 import { ahoraDelServidor } from "../reloj";
@@ -220,7 +221,8 @@ export function planSalida(a: Respuestas, c: ContextoSalida): OperacionSalida[] 
   if (salida === "en_evolucion") {
     const m = a.motivo ?? "";
     const comp = a.comp && a.comp !== DESPUES ? valor(a, "comp") : undefined;
-    ops.push({ tipo: "salida", salida, motivo: comp ? `${m}: ${comp}` : m });
+    const motivo = m === PETICION_DEL_BASE ? (motivoDelBase(a.razon) ?? m) : m;
+    ops.push({ tipo: "salida", salida, motivo: comp ? `${m}: ${comp}` : motivo });
     if (m === "Complicación posquirúrgica" && (!a.comp || a.comp === DESPUES))
       ops.push({ tipo: "pendiente_libre", texto: "Registrar la complicación" });
     if (m === "Se agravó" && a.gq === "si")

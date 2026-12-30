@@ -62,7 +62,7 @@ Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para 
 | Programado | Tiene fecha de cirugía (calendario del jefe). Es un hecho: ningún laboratorio, valoración ni bandera de grave lo regresa; si después sale algo serio, «Se sugiere reprogramar» (abajo) |
 | **Alta** (salida 1) | Salida del operado: cirugía pequeña o ambulatoria; pasa a listo para alta |
 | **Prealta** (salida 2) | Salida del operado: a las 24 h de la salida de quirófano es listo para alta (al leer, y la tarea de cada 15 min lo guarda) |
-| **En evolución** (salida 3) | Ya se operó y sigue (salida del operado, con motivo) o es de manejo conservador: ingresó sin protocolo, «Sin protocolo» o «se va sin operarse» |
+| **En evolución** (salida 3) | Ya se operó y sigue (salida del operado, con motivo) o es de manejo conservador: ingresó sin protocolo, «Sin protocolo» o «se va sin operarse». Entre las razones, «Por petición del médico de base» (Ángel, 14-dic) obliga a escribir por qué, en «Salida del operado» y al ingresar a quien llega ya operado, con la misma frase que el cierre |
 | Listo para alta | Alguien contestó «Ya puede irse» en «Actualizar hoy» (o la salida del operado «alta»). Con el protocolo abierto y sin operarse, primero «¿Por qué se va sin operarse?» (candado, abajo) |
 | Alta demorada | Listo para alta por más de `alerta_listo_alta_dias` (de fábrica 1 día = **24 h**) sin egresar: se deduce al leer. La causa se anota aparte («¿Por qué no se ha ido?», «¿No puede irse aún?», o «Sin ambulancia» del egreso) y da los días-cama perdidos |
 
