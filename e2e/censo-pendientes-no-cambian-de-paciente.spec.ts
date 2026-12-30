@@ -767,7 +767,9 @@ for (const [aparato, viewport] of [
     });
 
 const fotosVivas = (id: string) =>
-  psql(`select count(*) from public.adjuntos where pendiente_id = '${id}' and anulado_en is null`);
+  psql(
+    `select count(*) from public.adjuntos j join public.archivos a on a.id = j.archivo_id where j.pendiente_id = '${id}' and a.subido_en is not null and a.anulado_en is null`,
+  );
 type Donde =
   | "el círculo de la 302"
   | "el texto de la 302"
@@ -912,8 +914,14 @@ for (const [aparato, viewport] of [
   ["iPad", IPAD],
   ["teléfono", TELEFONO],
 ] as const)
-  for (const que of ["no se leen sus fotos", "un aviso arriba", "la letra llega tarde"] as const)
-    for (const ms of [0, 160, 350])
+  for (const que of [
+    "no se leen sus fotos",
+    "un aviso arriba",
+    "una imagen llega tarde",
+    "la letra llega tarde",
+  ] as const)
+    // Sin sus fotos la 301 baja solo 20 px antes de los datos: en ese lapso no queda otro bajo el dedo.
+    for (const ms of que === "no se leen sus fotos" ? [350] : [0, 160, 350])
       test(`Pendientes por tipo en ${aparato}: ${que} y recorre la lista; el toque a los ${ms} ms no cae en otro`, async ({
         browser,
       }) => {
@@ -932,20 +940,93 @@ for (const [aparato, viewport] of [
         const cayo = await tocarAlMoverse(page, "lo primero que ahora es de otro", ms);
         if (que === "no se leen sus fotos")
           await page.getByRole("button", { name: "Deshacer", exact: true }).last().click();
-        else
+        else {
+          await page.route("**/imagen-tardia.svg", async (r) => {
+            await page.waitForTimeout(500);
+            await r.fulfill({
+              contentType: "image/svg+xml",
+              body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>',
+            });
+          });
           await page.evaluate((que) => {
             // Fuera de un gesto: como llega un aviso o la letra.
             setTimeout(() => {
               if (que === "la letra llega tarde") {
-                document.documentElement.style.fontSize = "125%";
+                document.documentElement.style.fontSize = "112%";
                 return;
               }
-              const aviso = document.createElement("div");
-              aviso.style.height = "64px";
+              const imagen = que === "una imagen llega tarde";
+              const aviso = document.createElement(imagen ? "img" : "div");
+              if (aviso instanceof HTMLImageElement) {
+                Object.assign(aviso.style, { display: "block", alignSelf: "start" });
+                aviso.src = "/imagen-tardia.svg";
+              } else aviso.style.height = "64px";
               document.querySelector("[data-pendientes-de-hoy]")!.before(aviso);
             }, 100);
           }, que);
+        }
         await expect.poll(cayo, EN_VIVO).toMatch(/^30[123]$/);
         await nadaDeOtro(page, e, primera);
         await page.context().close();
       });
+
+// Abrir una tarjeta uno mismo deja sus botones donde estaba el siguiente: antes de leerlos, no cuentan.
+for (const [aparato, viewport] of [
+  ["computadora", COMPUTADORA],
+  ["iPad", IPAD],
+  ["teléfono", TELEFONO],
+] as const)
+  for (const [donde, ms, cuenta] of [
+    [1, 0, false],
+    [1, 100, false],
+    [1, 200, false],
+    [1, 450, true],
+    [0, 0, true],
+    [0, 100, true],
+  ] as const)
+    test(`Pendientes por tipo en ${aparato}: abro la 301 y a los ${ms} ms toco donde estaba el texto de la ${301 + donde}; ${cuenta ? "sí" : "no"} cuenta`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar");
+      const page = await aPendientes(browser, e, viewport);
+      await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+      await page.waitForTimeout(1_000);
+      const cayo = await page.evaluate(
+        ([donde, ms]) =>
+          new Promise<number>((listo) => {
+            const filas = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
+              (r) => r.offsetParent && r.querySelector("[data-circulo]"),
+            );
+            const punto = (n: number) => {
+              const c = filas[n].querySelector("[data-abrir-pendiente]")!.getBoundingClientRect();
+              return { clientX: c.x + Math.min(60, c.width / 2), clientY: c.y + c.height / 2 };
+            };
+            const tocar = (p: { clientX: number; clientY: number }) => {
+              const t = document.elementFromPoint(p.clientX, p.clientY)!;
+              const n = filas.findIndex((r) => r.contains(t));
+              t.dispatchEvent(
+                new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, ...p }),
+              );
+              return n;
+            };
+            const luego = punto(donde);
+            tocar(punto(0));
+            requestAnimationFrame(() => setTimeout(() => listo(tocar(luego)), ms));
+          }),
+        [donde, ms] as const,
+      );
+      expect(cayo).toBe(0);
+      await page.waitForTimeout(1_500);
+      const abiertas = page.locator("[data-panel-pendiente]:visible");
+      const estados = e.pacientes.map((_, n) => e.estado(n));
+      if (!cuenta) {
+        expect(estados).toEqual(Array(3).fill("abierto"));
+        await expect(abiertas).toHaveCount(1);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      } else if (donde) expect(estados.filter((x) => x === "resuelto")).toHaveLength(1);
+      else {
+        expect(estados).toEqual(Array(3).fill("abierto"));
+        await expect(abiertas).toHaveCount(0);
+      }
+      await page.context().close();
+    });

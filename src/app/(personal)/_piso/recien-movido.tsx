@@ -68,16 +68,21 @@ const dentro = ([x, y, ancho, alto]: Caja, [px, py]: readonly [number, number], 
 /** Con el teclado el clic no trae punto. */
 const sinPunto = (e: MouseEvent) => !e.detail && !e.clientX && !e.clientY;
 
+/** Tras abrir o plegar uno mismo: antes de esto nadie alcanza a leer lo que quedó bajo el dedo. */
+const RECIEN_ABIERTO_MS = 300;
+
 /** Lo que hace la persona en la pantalla. */
 const GESTOS = ["click", "keydown", "input"] as const;
+/** Con `gesto` y `confirma`, el que se recorrió sí recibe lo que ya caía en él. */
+type Motivo = "datos" | "confirma" | "gesto" | "otro";
 
 /**
  * Cuando un renglón cambia de lugar o de alto, por un momento un toque cuenta solo si ese punto era del mismo
  * pendiente antes y después. Da igual qué lo movió: datos nuevos, una foto que se agrega o se quita, algo que se
- * vuelve a leer aparte, un error, un aviso arriba, girar, una imagen o la letra que llegan tarde. Solo no espera lo
- * que se mueve en el mismo instante de un gesto (abrir una tarjeta, plegar, filtrar): eso lo ve quien lo tocó.
- * Tampoco el pendiente que regresa con su «Deshacer», ni lo que quedó donde no había ningún renglón. `datos`: lo
- * que se leyó; si con eso algo cambia de lugar cuenta siempre, aunque coincida con un gesto.
+ * vuelve a leer aparte, un error, un aviso arriba, girar, una imagen o la letra que llegan tarde. Lo que se mueve en
+ * el mismo instante de un gesto (abrir una tarjeta, plegar, filtrar) espera menos, y solo donde quedó otro. No
+ * espera el pendiente que regresa con su «Deshacer», ni lo que quedó donde no había ningún renglón. `datos`: lo
+ * que se leyó; si con eso algo cambia de lugar es lo mismo aunque coincida con un gesto.
  */
 export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
@@ -88,19 +93,19 @@ export function useRecienMovidos(
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
-  const cambios = useRef<
-    { movidos: Set<Element>; habia: Lugares; con?: "datos" | "confirma"; hasta: number }[]
-  >([]);
+  const cambios = useRef<{ movidos: Set<Element>; habia: Lugares; con: Motivo; hasta: number }[]>(
+    [],
+  );
   const gesto = useRef(false);
   const crece = useRef<ResizeObserver | null>(null);
   const mirar = useCallback(
-    (con?: "datos" | "confirma") => {
+    (porque?: "datos" | "confirma") => {
       const previo = antes.current;
       if (!previo) return;
       const [habia, donde] = [previo.donde, medir(raiz.current, renglon)];
       previo.donde = donde;
       for (const r of donde.keys()) if (!habia.has(r)) crece.current?.observe(r);
-      if (gesto.current && !con) return;
+      const con: Motivo = porque ?? (gesto.current ? "gesto" : "otro");
       const igual = (a: Caja, b: Caja | undefined, desde: number) =>
         b && Math.hypot(a[desde] - b[desde], a[desde + 1] - b[desde + 1]) < CASI_NADA_PX;
       const cambio = [...donde].filter(([n, { caja }]) => {
@@ -130,7 +135,7 @@ export function useRecienMovidos(
           ),
           habia,
           con,
-          hasta: ahora + DE_PASO_MS,
+          hasta: ahora + (con === "gesto" ? RECIEN_ABIERTO_MS : DE_PASO_MS),
         },
       ];
     },
@@ -210,7 +215,7 @@ export function useRecienMovidos(
             dentro(caja, punto) &&
             // El suyo cuenta si se movió: ahí puede haber otro de sus botones. Los que lo contienen, no.
             (de === yo
-              ? movido && con !== "confirma"
+              ? movido && (con === "datos" || con === "otro")
               : !n.contains(r) && (movido || !r.contains(n))),
         );
       });
