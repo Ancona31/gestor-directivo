@@ -71,6 +71,14 @@ create function pg_temp.ingreso(n integer, medico text, dia timestamptz) returns
     p_agregado => '1M1960OR', p_diagnostico_cie10 => 'S72.0', p_lado => 'derecho', p_diagnostico_texto => 'Fractura de prueba',
     p_medico_tratante_id => %L, p_cirujano_id => %L, p_ingreso_en => %L)$q$, n, n,
     pg_temp.k('p-base' || right(medico, 1)), pg_temp.k('p-' || medico), dia) $$;
+create function pg_temp.internado(n integer, h text) returns uuid language sql security definer as $$
+  select e.id from public.estancias e join public.pacientes p on p.id = e.paciente_id
+   where e.servicio_id = pg_temp.k('s' || h) and p.nombre_completo = 'Operado ' || n $$;
+create function pg_temp.urgencia(llamada text, medico text, entrada timestamptz) returns text language sql as $$
+  select format('select %s%L::jsonb, gen_random_uuid())', llamada, jsonb_strip_nulls(jsonb_build_object(
+    'diagnostico_cie10', 'S72.0', 'diagnostico_texto', 'Fractura de prueba', 'procedimiento_cie9', '79.35',
+    'procedimiento_texto', 'Osteosíntesis de prueba', 'motivo', 'fractura_expuesta', 'cirujano_id', pg_temp.k('p-' || medico),
+    'entrada_en', entrada))) $$;
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 
@@ -150,6 +158,12 @@ begin
     assert f is null, 'el día que suplía, aunque se capture tarde: ' || f;
     f := pg_temp.falla(pg_temp.ingreso(5, 'fuera' || h, now() - interval '3 days'));
     assert f is null, 'operado su última noche e ingresado al día siguiente: ' || f;
+    -- La urgencia de ese mismo ingreso decide igual; la de un internado que no entró operado, solo por el día de la entrada.
+    f := pg_temp.falla(pg_temp.urgencia(format('app.fn_urgencia_del_ingreso(%L, ', pg_temp.internado(5, h)), 'fuera' || h, null));
+    assert f is null, 'su urgencia, igual que el ingreso: ' || f;
+    f := pg_temp.falla(pg_temp.urgencia(format('app.fn_solicitar_urgencia(%L, ', jsonb_build_object('estancia_id', pg_temp.k('e-dos' || h))),
+                                        'fuera' || h, now() - interval '3 days'));
+    assert f like '22023|cirujano|Ese médico no suple ese día%', 'la de otro internado, no: ' || coalesce(f, 'pasó');
     f := pg_temp.falla(pg_temp.ingreso(6, 'fuera' || h, now() - interval '2 days'));
     assert f like '22023|cirujano|%', 'dos días después, ya no: ' || f;
     f := pg_temp.falla(pg_temp.ingreso(2, 'base' || h, now()));
