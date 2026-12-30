@@ -162,6 +162,7 @@ Orden suya: «anótalo en la lista, todavía no mandes a construir nada». La si
 | N.º | Qué encontró | Cómo está |
 |---|---|---|
 | 1 | Calendario: puede agregar un evento, pero no cuánto dura: «¿de qué me sirve un evento si no puedo agregar cuánto tiempo dura, cuánto tiempo consume?» | Es el 17 de la lista del 29-dic: ya construido y revisado (129, 1481), sin publicar. Al publicarse, que lo pruebe |
+| 2 | Calendario: que al abrirlo la vista de fábrica sea semana en lugar de mes | Nuevo; Administrativo |
 
 ## Lista de Ángel del 29-dic: repartida
 
