@@ -91,7 +91,8 @@ Instaladas en staging: hasta la **1523** (447, 4ea280832, corrida 52806454912; s
 - **PR 446** (`base/en-vivo-boton-cerrado`, 38d165cbc, corrige el orden de guardados que halló Rendimiento en fa755b949; falta que lo repita): botón ocupado en hoja cerrada, señal de impresión para la recarga por versión y las 3 pruebas de `pase-en-vivo` (era la prueba). Va **antes que el 445** de Piso.
 - **PR 444 cerrado sin unir:** el arreglo de «fin de mes» va en el PR 448 de Quirófano (9fe285e5c), igual al mío.
 - La 1524 ya se ensayó sobre la 1523. Repetir solo si cambia la migración.
-- **Al unirse la 1524:** leer la corrida de staging y decirle al PM.
+- **1526 de Administrativo** (153, PR 450, 7daec38bf): pasa, dictamen enviado. Ensayada sobre la 1523 y con la 1524 delante. Si entra antes que la 1524, la de Piso se renumera. `sb430` está en 1523 + 1524 + 1526.
+- **Al unirse la 1524 o la 1526:** leer la corrida de staging y decirle al PM.
 - **No empezar hasta que lo diga el PM:** «en vivo» caído con servidor lento, y el 126.
 - **Trampa:** tras reiniciarse la máquina, `supabase_db_alinst` puede quedar apagado aunque `levantar.sh` termine («auth 503»): `docker start supabase_db_alinst` y esperar «auth 200».
 
