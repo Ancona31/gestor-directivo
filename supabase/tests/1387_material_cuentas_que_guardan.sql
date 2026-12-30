@@ -175,7 +175,7 @@ begin
   insert into k values ('sala', app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala 1', 'turnos', '["matutino", "vespertino", "nocturno"]'::jsonb,
     'opera_fin_de_semana', true, 'fija', (select h.id from public.servicios_hospital h
       where h.unidad_id = pg_temp.u('ua') and h.servicio_argus_id = pg_temp.u('sa') and h.quitado_en is null)), null));
-  perform app.fn_programar(null, v, pg_temp.k('sala'), ((pg_temp.hoy() + 3)::timestamp + interval '8 hours') at time zone 'America/Mexico_City', 60,
+  perform pg_temp.programar_por_hora(null, v, pg_temp.k('sala'), ((pg_temp.hoy() + 3)::timestamp + interval '8 hours') at time zone 'America/Mexico_City', 60,
     p_procedimiento_cie9 => '79.36', p_procedimiento_texto => 'RAFI de prueba', p_diagnostico_cie10 => 'S82.2', p_diagnostico_texto => 'Fractura de prueba');
 end $$;
 reset role;

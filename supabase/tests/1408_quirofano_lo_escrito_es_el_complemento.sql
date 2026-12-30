@@ -226,7 +226,7 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   foreach n in array array['9000014802', '9000014807', '9000014805', 'igual'] loop
-    perform app.fn_programar(pg_temp.k(n), null, pg_temp.k('s' || (i % 3 + 1)),
+    perform pg_temp.programar_por_hora(pg_temp.k(n), null, pg_temp.k('s' || (i % 3 + 1)),
                              pg_temp.t('a1', pg_temp.hoy('a1'), 480 + (i / 3) * 60), 60);
     i := i + 1;
   end loop;

@@ -248,9 +248,9 @@ declare
   c jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(pg_temp.k('cx_cat'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 480), 90);
-  perform app.fn_programar(pg_temp.k('cx_ofi'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 600), 90);
-  perform app.fn_programar(pg_temp.k('cx_com'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 720), 90);
+  perform pg_temp.programar_por_hora(pg_temp.k('cx_cat'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 480), 90);
+  perform pg_temp.programar_por_hora(pg_temp.k('cx_ofi'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 600), 90);
+  perform pg_temp.programar_por_hora(pg_temp.k('cx_com'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 720), 90);
   t := app.tablero_servicio(h, h);
   for c in select x from jsonb_array_elements(t -> 'cirugias') x
             where (x ->> 'cirugia_id')::uuid in (pg_temp.k('cx_cat'), pg_temp.k('cx_ofi'), pg_temp.k('cx_com')) loop

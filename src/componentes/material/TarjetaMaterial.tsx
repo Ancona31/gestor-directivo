@@ -67,6 +67,7 @@ const ESTADO_OPCION: Record<OpcionPedida["estado"], { estado: EstadoPedido; text
 const SIN_VALE: FuentesDeVale = {
   marcar: async () => SIN_CONEXION(),
   quitar: async () => SIN_CONEXION(),
+  otraPersona: async () => SIN_CONEXION(),
 };
 
 /**

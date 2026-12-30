@@ -205,12 +205,17 @@ export function useSeAsienta<L>(
   const cuenta = useRef(CUENTA_NUEVA);
   // Que la base confirme lo que se completó aquí (el renglón crece con quién y a qué hora) no es ajeno, una vez. Lo
   // que un «Deshacer» regresa a la lista sí recorre a los demás.
-  const alMoverseConDatos = useRecienMovidos(raiz, [datos], "[data-vigente], li", ([previos]) => {
-    const hechos = esperados.ver().lista.filter((e) => e.acto === "hecho");
-    const r = juzgar(partes(previos as L), partes(datos), hechos, cuenta.current);
-    cuenta.current = r.cuenta;
-    return r.propio && !r.ajeno;
-  });
+  const alMoverseConDatos = useRecienMovidos(
+    raiz,
+    [datos],
+    "[data-vigente], li, [data-elegir-grupo]",
+    ([previos]) => {
+      const hechos = esperados.ver().lista.filter((e) => e.acto === "hecho");
+      const r = juzgar(partes(previos as L), partes(datos), hechos, cuenta.current);
+      cuenta.current = r.cuenta;
+      return r.propio && !r.ajeno;
+    },
+  );
   const onClickCapture = useCallback(
     (e: MouseEvent) => {
       // Por dónde cayó el toque lo mira ahí; lo de abajo es para el teclado, que no apunta a un lugar.

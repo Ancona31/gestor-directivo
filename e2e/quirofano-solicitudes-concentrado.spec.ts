@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
+import { APOYO_POR_HORA } from "./apoyo/por-dentro";
 import {
   dispositivoDe,
   haySupabase,
@@ -280,12 +281,12 @@ async function sembrar(): Promise<Sembrado> {
   const inicio = (d: number) =>
     `'${psql(`select ((app.hoy_de_la_unidad('${unidadId}') + ${d})::timestamp + interval '8 hours')
                      at time zone app.zona_horaria_unidad('${unidadId}')`)}'::timestamptz`;
-  comoJefe(`reset role; -- 1454: ya sin permiso para la app
-            select app.fn_programar('${c(9)}', null, '${sala}', ${inicio(21)}, 120);
-            select app.fn_programar('${c(10)}', null, '${sala}', ${inicio(22)}, 120);
-            select app.fn_programar('${c(11)}', null, '${sala}', ${inicio(23)}, 120);
-            select app.fn_programar('${c(12)}', null, '${sala}', ${inicio(24)}, 120);
-            select app.fn_programar('${c(13)}', null, '${sala}', ${inicio(25)}, 120);
+  comoJefe(`reset role; ${APOYO_POR_HORA}
+            select pg_temp.programar_por_hora('${c(9)}', null, '${sala}', ${inicio(21)}, 120);
+            select pg_temp.programar_por_hora('${c(10)}', null, '${sala}', ${inicio(22)}, 120);
+            select pg_temp.programar_por_hora('${c(11)}', null, '${sala}', ${inicio(23)}, 120);
+            select pg_temp.programar_por_hora('${c(12)}', null, '${sala}', ${inicio(24)}, 120);
+            select pg_temp.programar_por_hora('${c(13)}', null, '${sala}', ${inicio(25)}, 120);
             select app.fn_suspender('${c(11)}', 'suspendida', 'falta_insumos', null, 'Gasas y suturas');
             select app.fn_suspender('${c(12)}', 'cancelada', 'negativa_paciente');
             select app.fn_retirar_externa('${c(14)}', 'Solicitud duplicada')`);

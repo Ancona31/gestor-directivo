@@ -315,7 +315,6 @@ export interface ResumenPersonas {
   programan: number;
   asisten: number;
   moderadores: number;
-  reciben: number;
   porCorreo: number;
   porTelegram: number;
   conFaltante: number;
@@ -327,7 +326,6 @@ export function resumenPersonas(personas: readonly PersonaColegiada[]): ResumenP
     programan: 0,
     asisten: 0,
     moderadores: 0,
-    reciben: 0,
     porCorreo: 0,
     porTelegram: 0,
     conFaltante: 0,
@@ -340,7 +338,6 @@ export function resumenPersonas(personas: readonly PersonaColegiada[]): ResumenP
     const t = estadoCanal(p, "telegram") === "si";
     if (c) r.porCorreo++;
     if (t) r.porTelegram++;
-    if (c || t) r.reciben++;
     if (faltantes(p).length || !p.servicioHospitalId) r.conFaltante++;
   }
   return r;

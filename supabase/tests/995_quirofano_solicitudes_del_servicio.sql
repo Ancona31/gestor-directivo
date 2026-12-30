@@ -205,10 +205,10 @@ set local role authenticated;
 do $$
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(pg_temp.k('cp'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 28, 480), 120);
-  perform app.fn_programar(pg_temp.k('cu'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 29, 480), 120);
-  perform app.fn_programar(pg_temp.k('cx'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 30, 480), 120);
-  perform app.fn_programar(pg_temp.k('co'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 31, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.k('cp'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 28, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.k('cu'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 29, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.k('cx'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 30, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.k('co'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 31, 480), 120);
   perform app.fn_suspender(pg_temp.k('cu'), 'suspendida', 'falta_insumos', null, 'Gasas');
   perform app.fn_suspender(pg_temp.k('cx'), 'cancelada', 'negativa_paciente');
   perform pg_temp.como(pg_temp.u('d5'));

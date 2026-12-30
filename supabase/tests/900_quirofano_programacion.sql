@@ -205,7 +205,7 @@ begin
   -- Ninguna función de la app recibe unidad ni servicio.
   assert not exists (select from pg_proc p
                       where p.pronamespace = 'app'::regnamespace
-                        and p.proname in ('fn_programar', 'fn_mover_programacion', 'fn_intercambiar', 'fn_recorrer',
+                        and p.proname in ('fn_intercambiar', 'fn_recorrer',
                                           'fn_desprogramar', 'fn_deshacer_cambio', 'fn_ordenar_cola', 'fn_marcar_material',
                                           'cola_piso', 'tablero_servicio', 'quirofano_mes', 'cirugia_programada_de',
                                           'instante_quirofano')
@@ -310,26 +310,26 @@ begin
   -- El residente y el médico de base ven la cola pero no programan.
   perform pg_temp.como(pg_temp.u('d6'));
   assert jsonb_array_length(app.cola_piso()) = 2;
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) like '42501:%jefe%';
   perform pg_temp.como(pg_temp.u('d5'));
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) like '42501:%jefe%';
   -- El jefe: sin protocolo completo no; material sin pedir no; sin duración no.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) like 'P0001: Todavía no está listo para programar:%';
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p2'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) = 'P0001: Falta elegir el material';
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, null)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, null)$q$,
            pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) like '22023: Pon la duración%';
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') - 1, 480))) like '22023: Esa fecha ya pasó%';
   -- Sala 2 en la noche: no opera ese turno.
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p1'), pg_temp.k('s2'), pg_temp.t('a1', d, 1320))) = 'P0001: La sala no opera en ese turno';
   -- Programa P1: Sala 1, día d, 08:00, 2 h, con sangre (tipo del expediente: sin tipificar).
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 120, null,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 120, null,
                         '{"paquetes": 2}', 'Llevar arco en C', false, pg_temp.u('91'),
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
@@ -339,9 +339,9 @@ begin
   perform pg_temp.guardar('pr1', (r ->> 'programacion_id')::uuid);
   perform pg_temp.guardar('cx1', (r ->> 'cirugia_id')::uuid);
   -- Idempotente por clave; una sola viva por paciente.
-  assert (app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 120, null, null, null,
+  assert (pg_temp.programar_por_hora(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 120, null, null, null,
                            false, pg_temp.u('91')) ->> 'repetido')::boolean;
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d + 1, 480))) = 'P0001: Ya está programado';
   -- Lo que Piso lee (encargo E1).
   assert app.cirugia_programada_de(pg_temp.k('p1')) ->> 'texto' = app.fecha_dia_mes(d) || ', turno matutino, primera hora';
@@ -387,24 +387,24 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   -- Se encima con P1 (08:00–10:00): mensaje llano, sin DETAIL.
-  assert pg_temp.error_de(format($q$select app.fn_programar(%L, null, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(%L, null, %L, %L, 60)$q$,
            pg_temp.u('81'), pg_temp.k('s1'), pg_temp.t('a1', d, 540))) = 'P0001: No alcanza el tiempo quirúrgico para esta cirugía';
-  assert pg_temp.detalle_de(format($q$select app.fn_programar(%L, null, %L, %L, 60)$q$,
+  assert pg_temp.detalle_de(format($q$select pg_temp.programar_por_hora(%L, null, %L, %L, 60)$q$,
            pg_temp.u('81'), pg_temp.k('s1'), pg_temp.t('a1', d, 540))) = '';
   -- Justo al terminar ([) ) sí cabe; con avisos de preparación (0 min de 45).
-  r := app.fn_programar(pg_temp.u('81'), null, pg_temp.k('s1'), pg_temp.t('a1', d, 600), 60);
+  r := pg_temp.programar_por_hora(pg_temp.u('81'), null, pg_temp.k('s1'), pg_temp.t('a1', d, 600), 60);
   assert r ->> 'estado' = 'programada', r::text;
   assert r -> 'avisos' @> '[{"clave": "preparacion_antes"}]', r::text;
   perform pg_temp.guardar('prk1', (r ->> 'programacion_id')::uuid);
   -- Externa en sala colegiada: propuesta. k2 (material solicitado) a las 08:00 en Sala 2.
-  r := app.fn_programar(pg_temp.u('82'), null, pg_temp.k('s2'), pg_temp.t('a1', d, 480), 120);
+  r := pg_temp.programar_por_hora(pg_temp.u('82'), null, pg_temp.k('s2'), pg_temp.t('a1', d, 480), 120);
   assert r ->> 'estado' = 'propuesta', r::text;
   assert r -> 'avisos' @> '[{"clave": "material_sin_confirmar"}]', r::text;
   perform pg_temp.guardar('prk2', (r ->> 'programacion_id')::uuid);
   -- Pasarse del turno solo avisa: k1 a otro día, Sala 1 a las 13:30 (dura 1 h; se regresa abajo).
-  r := app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d + 5, 810));
+  r := pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d + 5, 810));
   assert r -> 'avisos' @> '[{"clave": "fin_de_turno"}]', r::text;
-  r := app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
+  r := pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
   assert r -> 'avisos' @> '[{"clave": "preparacion_antes"}]', r::text;
 end $$;
 do $$
@@ -416,18 +416,18 @@ begin
   assert (select count(*) from public.programaciones_quirofano) = 0;
   assert (select count(*) from public.programacion_cambios) = 0;
   -- ...pero choca con ello en la sala colegiada, sin que el mensaje diga de quién ni a qué hora.
-  assert pg_temp.error_de(format($q$select app.fn_programar(%L, null, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(%L, null, %L, %L, 60)$q$,
            pg_temp.u('83'), pg_temp.k('s2'), pg_temp.t('a1', d, 540))) = 'P0001: No alcanza el tiempo quirúrgico para esta cirugía';
-  assert pg_temp.detalle_de(format($q$select app.fn_programar(%L, null, %L, %L, 60)$q$,
+  assert pg_temp.detalle_de(format($q$select pg_temp.programar_por_hora(%L, null, %L, %L, 60)$q$,
            pg_temp.u('83'), pg_temp.k('s2'), pg_temp.t('a1', d, 540))) = '';
   -- Al terminar la de Ortopedia sí entra (propuesta: es colegiada).
-  assert app.fn_programar(pg_temp.u('83'), null, pg_temp.k('s2'), pg_temp.t('a1', d, 600), 60) ->> 'estado' = 'propuesta';
+  assert pg_temp.programar_por_hora(pg_temp.u('83'), null, pg_temp.k('s2'), pg_temp.t('a1', d, 600), 60) ->> 'estado' = 'propuesta';
   -- La Sala 1 es fija de Ortopedia: Cirugía no programa ahí.
-  assert pg_temp.error_de(format($q$select app.fn_programar(%L, null, %L, %L, 30)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(%L, null, %L, %L, 30)$q$,
            pg_temp.u('83'), pg_temp.k('s1'), pg_temp.t('a1', d + 1, 480))) like 'P0001: %';
   -- Otra unidad: las mismas horas en su sala no chocan.
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  assert app.fn_programar(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2') + 3, 480), 120,
+  assert pg_temp.programar_por_hora(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2') + 3, 480), 120,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba')
            ->> 'estado' = 'programada';
@@ -446,13 +446,13 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   v := (pg_temp.prog(pg_temp.k('pr1'))).version;
   -- Versión vieja: PT409.
-  assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L, %s)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.mover_por_hora(%L, %L, %L, %s)$q$,
            pg_temp.k('pr1'), pg_temp.k('s1'), pg_temp.t('a1', d + 1, 600), v + 7)) like 'PT409:%';
   -- Encima de k1 (10:00–11:00): no.
-  assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.mover_por_hora(%L, %L, %L)$q$,
            pg_temp.k('pr1'), pg_temp.k('s1'), pg_temp.t('a1', d, 570))) = 'P0001: No alcanza el tiempo quirúrgico para esta cirugía';
   -- Al día siguiente a las 10:00: al instante, misma duración; Piso mueve su fecha.
-  r := app.fn_mover_programacion(pg_temp.k('pr1'), pg_temp.k('s1'), pg_temp.t('a1', d + 1, 600), v);
+  r := pg_temp.mover_por_hora(pg_temp.k('pr1'), pg_temp.k('s1'), pg_temp.t('a1', d + 1, 600), v);
   assert r ->> 'fecha' = (d + 1)::text and r ->> 'lote' is not null, r::text;
   assert (pg_temp.prog(pg_temp.k('pr1'))).duracion_min = 120;
   assert (pg_temp.prog(pg_temp.k('pr1'))).inicio = pg_temp.t('a1', d + 1, 600);
@@ -460,16 +460,16 @@ begin
          = app.fecha_dia_mes(d + 1) || ', turno matutino, primera cirugía, 10:00';
   -- Material: k2 confirmado por el jefe; al cambiar de día vuelve a «Solicitado».
   assert app.fn_marcar_material(pg_temp.u('82'), null, 'confirmado') ->> 'estado' = 'confirmado';
-  r := app.fn_mover_programacion(pg_temp.k('prk2'), pg_temp.k('s2'), pg_temp.t('a1', d + 2, 480));
+  r := pg_temp.mover_por_hora(pg_temp.k('prk2'), pg_temp.k('s2'), pg_temp.t('a1', d + 2, 480));
   assert r -> 'avisos' @> '[{"clave": "material_regresa"}]', r::text;
   assert (select estado from public.solicitudes_material where cirugia_id = pg_temp.u('82')) = 'solicitado';
   -- Mismo día, otra hora: el material confirmado no cambia.
   perform app.fn_marcar_material(pg_temp.u('82'), null, 'confirmado');
-  r := app.fn_mover_programacion(pg_temp.k('prk2'), pg_temp.k('s2'), pg_temp.t('a1', d + 2, 600));
+  r := pg_temp.mover_por_hora(pg_temp.k('prk2'), pg_temp.k('s2'), pg_temp.t('a1', d + 2, 600));
   assert not (r -> 'avisos' @> '[{"clave": "material_regresa"}]'), r::text;
   assert (select estado from public.solicitudes_material where cirugia_id = pg_temp.u('82')) = 'confirmado';
   -- Sangre de un cambio de sala a la noche: fuera de los turnos de Sala 2.
-  assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.mover_por_hora(%L, %L, %L)$q$,
            pg_temp.k('prk2'), pg_temp.k('s2'), pg_temp.t('a1', d + 2, 1290))) = 'P0001: La sala no opera en ese turno';
 end $$;
 reset role;
@@ -497,24 +497,24 @@ declare
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   -- Hoy: no cambia de día; sí de hora.
-  assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.mover_por_hora(%L, %L, %L)$q$,
            pg_temp.u('61'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 1, 480)))
          = 'P0001: Hoy solo se cambia la sala, la hora o el orden';
-  r := app.fn_mover_programacion(pg_temp.u('61'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1'), 1320));
+  r := pg_temp.mover_por_hora(pg_temp.u('61'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1'), 1320));
   assert r ->> 'fecha' = pg_temp.hoy('a1')::text, r::text;
   -- Hoy no se desprograma (se suspende, etapa 3).
   assert pg_temp.error_de(format($q$select app.fn_desprogramar(%L)$q$, pg_temp.u('61')))
          = 'P0001: Solo se desprograma de mañana en adelante';
   -- Lo pasado no se toca.
-  assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.mover_por_hora(%L, %L, %L)$q$,
            pg_temp.u('62'), pg_temp.k('s1'), pg_temp.t('a1', d + 6, 480))) = 'P0001: Esa cirugía ya pasó: no se mueve';
   assert pg_temp.error_de(format($q$select app.fn_desprogramar(%L)$q$, pg_temp.u('62')))
          = 'P0001: Solo se desprograma de mañana en adelante';
   -- Un festivo no bloquea: solo avisa (y se regresa).
   assert f is not null;
-  r := app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', f, 480));
+  r := pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', f, 480));
   assert r -> 'avisos' @> '[{"clave": "festivo"}]', r::text;
-  perform app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
+  perform pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
 end $$;
 
 -- ── 4. Intercambiar y recorrer (atómicos) ───────────────────────────────────────────────────────
@@ -524,8 +524,8 @@ declare
   r jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform pg_temp.guardar('p6', (app.fn_programar(pg_temp.u('86'), null, pg_temp.k('s1'), pg_temp.t('a1', e, 480), 120) ->> 'programacion_id')::uuid);
-  perform pg_temp.guardar('p7', (app.fn_programar(pg_temp.u('87'), null, pg_temp.k('s1'), pg_temp.t('a1', e, 600), 120) ->> 'programacion_id')::uuid);
+  perform pg_temp.guardar('p6', (pg_temp.programar_por_hora(pg_temp.u('86'), null, pg_temp.k('s1'), pg_temp.t('a1', e, 480), 120) ->> 'programacion_id')::uuid);
+  perform pg_temp.guardar('p7', (pg_temp.programar_por_hora(pg_temp.u('87'), null, pg_temp.k('s1'), pg_temp.t('a1', e, 600), 120) ->> 'programacion_id')::uuid);
   -- Intercambio que solo cabe porque la regla se revisa al final de la operación (diferible).
   r := app.fn_intercambiar(pg_temp.k('p6'), pg_temp.k('p7'));
   perform pg_temp.guardar('lote_int', (r ->> 'lote')::uuid);
@@ -537,9 +537,9 @@ begin
   assert (pg_temp.prog(pg_temp.k('p6'))).inicio = pg_temp.t('a1', e, 480);
   assert (pg_temp.prog(pg_temp.k('p7'))).inicio = pg_temp.t('a1', e, 600);
   -- Día e + 1: 08 (1 h), 8b 09–11, 8c 11–12.
-  perform pg_temp.guardar('p8', (app.fn_programar(pg_temp.u('88'), null, pg_temp.k('s1'), pg_temp.t('a1', e + 1, 480), 60) ->> 'programacion_id')::uuid);
-  perform pg_temp.guardar('p8b', (app.fn_programar(pg_temp.u('8b'), null, pg_temp.k('s1'), pg_temp.t('a1', e + 1, 540), 120) ->> 'programacion_id')::uuid);
-  perform pg_temp.guardar('p8c', (app.fn_programar(pg_temp.u('8c'), null, pg_temp.k('s1'), pg_temp.t('a1', e + 1, 660), 60) ->> 'programacion_id')::uuid);
+  perform pg_temp.guardar('p8', (pg_temp.programar_por_hora(pg_temp.u('88'), null, pg_temp.k('s1'), pg_temp.t('a1', e + 1, 480), 60) ->> 'programacion_id')::uuid);
+  perform pg_temp.guardar('p8b', (pg_temp.programar_por_hora(pg_temp.u('8b'), null, pg_temp.k('s1'), pg_temp.t('a1', e + 1, 540), 120) ->> 'programacion_id')::uuid);
+  perform pg_temp.guardar('p8c', (pg_temp.programar_por_hora(pg_temp.u('8c'), null, pg_temp.k('s1'), pg_temp.t('a1', e + 1, 660), 60) ->> 'programacion_id')::uuid);
   -- Intercambiar la de 1 h con la de 2 h: la de 2 h quedaría encima. Nada cambia.
   assert pg_temp.error_de(format($q$select app.fn_intercambiar(%L, %L)$q$, pg_temp.k('p8'), pg_temp.k('p8b')))
          = 'P0001: No alcanza el tiempo quirúrgico para esta cirugía';
@@ -575,7 +575,7 @@ begin
   assert exists (select from jsonb_array_elements(c) x where (x ->> 'estancia_id')::uuid = pg_temp.k('p1')
                    and (x ->> 'cirugia_id')::uuid = pg_temp.k('cx1')), c::text;
   -- Una liberada ya no se mueve.
-  assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.mover_por_hora(%L, %L, %L)$q$,
            pg_temp.k('pr1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 20, 480))) = 'P0001: Esa cirugía ya no está programada';
 end $$;
 reset role;
@@ -597,18 +597,18 @@ declare
 begin
   -- Se vuelve a programar con la misma cirugía.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 20, 480), 90,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 20, 480), 90,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert (r ->> 'cirugia_id')::uuid = pg_temp.k('cx1') and r ->> 'estado_paciente' = 'programado', r::text;
   assert not (r -> 'avisos' @> '[{"clave": "vence_antes"}]'), r::text;
   perform pg_temp.guardar('pr1b', (r ->> 'programacion_id')::uuid);
   -- Los laboratorios de Piso valen 30 días: a 45 días, avisa (no impide); y se regresa.
-  r := app.fn_mover_programacion(pg_temp.k('pr1b'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 45, 480));
+  r := pg_temp.mover_por_hora(pg_temp.k('pr1b'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 45, 480));
   assert r -> 'avisos' @> '[{"clave": "vence_antes"}]', r::text;
   assert (select x ->> 'texto' from jsonb_array_elements(r -> 'avisos') x where x ->> 'clave' = 'vence_antes')
          like 'Los laboratorios vencen el %, antes de la cirugía.', r::text;
-  perform app.fn_mover_programacion(pg_temp.k('pr1b'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 20, 480));
+  perform pg_temp.mover_por_hora(pg_temp.k('pr1b'), pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 20, 480));
 end $$;
 
 -- ── 6. Deshacer ─────────────────────────────────────────────────────────────────────────────────
@@ -619,12 +619,12 @@ declare
 begin
   -- El suplente mueve y deshace dentro de sus 10 minutos.
   perform pg_temp.cuenta(pg_temp.u('f4'));
-  r := app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 900));
+  r := pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 900));
   assert app.fn_deshacer_cambio((r ->> 'lote')::uuid) ->> 'deshechas' = '1';
   assert (pg_temp.prog(pg_temp.k('prk1'))).inicio = pg_temp.t('a1', d, 600);
   assert pg_temp.error_de(format($q$select app.fn_deshacer_cambio(%L)$q$, r ->> 'lote')) = 'P0001: Ya se deshizo';
   -- Otro movimiento del suplente: se «envejece» abajo.
-  r := app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 900));
+  r := pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 900));
   perform pg_temp.guardar('lote_viejo', (r ->> 'lote')::uuid);
   -- Médico de base y residente no deshacen.
   perform pg_temp.como(pg_temp.u('d5'));
@@ -649,8 +649,8 @@ begin
   perform app.fn_deshacer_cambio(pg_temp.k('lote_viejo'));
   assert (pg_temp.prog(pg_temp.k('prk1'))).inicio = pg_temp.t('a1', d, 600);
   -- Con un cambio posterior, el anterior ya no se deshace.
-  r1 := app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 900));
-  r2 := app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 960));
+  r1 := pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 900));
+  r2 := pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 960));
   assert pg_temp.error_de(format($q$select app.fn_deshacer_cambio(%L)$q$, r1 ->> 'lote'))
          = 'P0001: Esa cirugía cambió después; muévela de nuevo';
   perform app.fn_deshacer_cambio((r2 ->> 'lote')::uuid);
@@ -658,7 +658,7 @@ begin
   -- Deshacer también cuenta como cambio posterior: el primero ya no se deshace; se mueve.
   assert pg_temp.error_de(format($q$select app.fn_deshacer_cambio(%L)$q$, r1 ->> 'lote'))
          = 'P0001: Esa cirugía cambió después; muévela de nuevo';
-  perform app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
+  perform pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
   -- La primera programación no se «deshace» (se desprograma).
   assert pg_temp.error_de(format($q$select app.fn_deshacer_cambio(%L)$q$, pg_temp.lote_de(pg_temp.k('p6'))))
          = 'P0001: Eso no se deshace aquí';
@@ -696,20 +696,20 @@ begin
   assert (select count(*) from public.programacion_cambios where unidad_id = pg_temp.u('a1')) = 0;
   assert (select count(*) from public.cola_orden where unidad_id = pg_temp.u('a1')) = 0;
   assert (select count(*) from public.cirugias_otros_servicios) = 0;
-  assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.mover_por_hora(%L, %L, %L)$q$,
            pg_temp.k('prk1'), pg_temp.k('sb'), pg_temp.t('a2', d, 480))) like 'P0002:%';
-  assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.mover_por_hora(%L, %L, %L)$q$,
            pg_temp.k('prb'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) like 'P0002: Sala no encontrada';
   assert pg_temp.error_de(format($q$select app.fn_desprogramar(%L)$q$, pg_temp.k('prk1'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_intercambiar(%L, %L)$q$, pg_temp.k('prk1'), pg_temp.k('prb'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_recorrer(%L, %L, %L)$q$,
            pg_temp.k('prk1'), pg_temp.k('sb'), pg_temp.t('a2', d, 480))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_deshacer_cambio(%L)$q$, pg_temp.k('lote_int'))) like 'P0002:%';
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p2'), pg_temp.k('sb'), pg_temp.t('a2', d, 600))) like 'P0002:%';
-  assert pg_temp.error_de(format($q$select app.fn_programar(%L, null, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(%L, null, %L, %L, 60)$q$,
            pg_temp.u('81'), pg_temp.k('sb'), pg_temp.t('a2', d, 600))) like 'P0002:%';
-  assert pg_temp.error_de(format($q$select app.fn_programar(%L, null, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(%L, null, %L, %L, 60)$q$,
            pg_temp.u('89'), pg_temp.k('s1'), pg_temp.t('a1', d + 30, 480))) like 'P0002: Sala no encontrada';
   assert pg_temp.error_de(format($q$select app.fn_marcar_material(%L, null, 'confirmado')$q$, pg_temp.u('82'))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_marcar_material(null, %L, 'confirmado')$q$, pg_temp.k('p2'))) like 'P0002:%';
@@ -721,7 +721,7 @@ begin
   assert app.cola_piso() = '[]'::jsonb;
   -- El otro servicio de la misma unidad tampoco mueve lo de Ortopedia.
   perform pg_temp.cuenta(pg_temp.u('f3'));
-  assert pg_temp.error_de(format($q$select app.fn_mover_programacion(%L, %L, %L)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.mover_por_hora(%L, %L, %L)$q$,
            pg_temp.k('prk1'), pg_temp.k('s2'), pg_temp.t('a1', d + 9, 480))) like 'P0002:%';
   assert pg_temp.error_de(format($q$select app.fn_desprogramar(%L)$q$, pg_temp.k('pr1b'))) like 'P0002:%';
   assert app.cirugia_programada_de(pg_temp.k('p1')) is null;
@@ -776,7 +776,7 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   h := app.quirofano_version(pg_temp.hoy('a1'), pg_temp.hoy('a1') + 30);
   insert into k values ('huella', md5(h)::uuid), ('huella_b', md5(hb)::uuid);
-  perform app.fn_mover_programacion(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 660));
+  perform pg_temp.mover_por_hora(pg_temp.k('prk1'), pg_temp.k('s1'), pg_temp.t('a1', d, 660));
 end $$;
 do $$
 begin
