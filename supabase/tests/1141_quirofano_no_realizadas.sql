@@ -12,6 +12,9 @@
 -- 5. La vecina no ve nada de A (ni A de B) y no suspende con un id de A.
 -- Ninguna prueba depende de la hora del día: las fechas salen de app.hoy_de_la_unidad.
 begin;
+-- Desde la 1463 no se llaman con sesión: aquí se comprueban por dentro, con la sesión de quien mira.
+create function pg_temp.tablero(p_desde date, p_hasta date) returns jsonb language sql security definer as
+  $$ select app.tablero_colegiado(p_desde, p_hasta) $$;
 \ir lib/sin_pantalla.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
@@ -145,7 +148,7 @@ declare
   f text;
 begin
   foreach f in array array['app.tablero_servicio(date, date)', 'app.tablero_colegiado(date, date)'] loop
-    assert has_function_privilege('authenticated', f, 'EXECUTE'), f;
+    assert has_function_privilege('authenticated', f, 'EXECUTE') = (f like '%servicio%'), f;
     assert not has_function_privilege('anon', f, 'EXECUTE'), f;
     assert pg_get_functiondef(f::regprocedure) !~* '\mdelete\M', f;
     assert pg_get_functiondef(f::regprocedure) ~ '''no_realizadas''', f;
@@ -288,7 +291,7 @@ declare
   normal jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  t := app.tablero_colegiado(h - 3, h + 3);
+  t := pg_temp.tablero(h - 3, h + 3);
   assert jsonb_array_length(t -> 'no_realizadas') = 3, (t -> 'no_realizadas')::text;
   x := pg_temp.de(t, 'no_realizadas', pg_temp.k('p1'));
   assert x ->> 'estado' = 'suspendida' and x ->> 'fecha' = h::text and (x ->> 'inicio_min')::integer = 480
@@ -307,7 +310,7 @@ begin
   -- Otro servicio (la jefa de Cirugía A): las ve como ve cualquier cirugía ajena del tablero (las
   -- mismas llaves, más el estado y su causa), sin ser del servicio.
   perform pg_temp.cuenta(pg_temp.u('f3'));
-  t := app.tablero_colegiado(h - 3, h + 3);
+  t := pg_temp.tablero(h - 3, h + 3);
   assert jsonb_array_length(t -> 'no_realizadas') = 3, (t -> 'no_realizadas')::text;
   x := pg_temp.de(t, 'no_realizadas', pg_temp.k('p1'));
   normal := pg_temp.de(t, 'cirugias', pg_temp.k('p5'));
@@ -327,7 +330,7 @@ begin
   t := app.tablero_servicio(h - 3, h + 3);
   assert (select array_agg((x ->> 'id')::uuid) from jsonb_array_elements(t -> 'no_realizadas') x) = array[pg_temp.k('p9')],
          (t -> 'no_realizadas')::text;
-  t := app.tablero_colegiado(h - 3, h + 3);
+  t := pg_temp.tablero(h - 3, h + 3);
   assert (select array_agg((x ->> 'id')::uuid) from jsonb_array_elements(t -> 'no_realizadas') x) = array[pg_temp.k('p9')],
          (t -> 'no_realizadas')::text;
   -- Con ids de A no suspende ni reprograma.
@@ -337,7 +340,7 @@ begin
   -- A no ve la de B.
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.de(app.tablero_servicio(pg_temp.hoy('a1') - 3, pg_temp.hoy('a1') + 3), 'no_realizadas', pg_temp.k('p9')) is null;
-  assert pg_temp.de(app.tablero_colegiado(pg_temp.hoy('a1') - 3, pg_temp.hoy('a1') + 3), 'no_realizadas', pg_temp.k('p9')) is null;
+  assert pg_temp.de(pg_temp.tablero(pg_temp.hoy('a1') - 3, pg_temp.hoy('a1') + 3), 'no_realizadas', pg_temp.k('p9')) is null;
   -- Y nada de A cambió por los intentos de la vecina.
   assert pg_temp.de(app.tablero_servicio(pg_temp.hoy('a1') - 3, pg_temp.hoy('a1') + 3), 'cirugias', pg_temp.k('p5')) ->> 'estado' = 'programada';
 end $$;
