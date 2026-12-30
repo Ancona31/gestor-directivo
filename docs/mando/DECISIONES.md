@@ -4,6 +4,9 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 30-dic-2026 | Entrevista. Lo grande: **«Primero revisar»**. Al entregarse lo que está en curso, nadie construye nada nuevo hasta terminar las revisiones (conector MCP, Seguridad y velocidad) | Todas las sesiones |
+| 30-dic-2026 | Entrevista. Después de las revisiones: en Administrativo, primero los reportes del jefe (estancia prolongada, en espera de cirugía y qué les falta, procedimientos del mes, suspendidas con su causa); en Piso, primero el registro de infecciones | Administrativo y Piso |
+| 30-dic-2026 | Entrevista. «Corregir así», en «Mi paciente está en piso»: «Su cirugía ya está programada», con fecha y hora; «Su cirugía está en programación. Falta confirmar la fecha.», sin el día; igual en urgencia ya programada; y con fecha sigue diciendo la interconsulta que falte | Administrativo |
 | 30-dic-2026 | Entrevista. Página de la familia: «que salga que tiene pendiente valoración por infectologia neumologia o la especialidad que sea». Toda especialidad sale con su nombre; no se esconde Infectología | Administrativo |
 | 30-dic-2026 | Entrevista. «Su turno»: «Solo al recargar»; nunca se actualiza sola | Administrativo y Rendimiento |
 | 30-dic-2026 | Entrevista. «Sí, publicarla»: tras recorrerse la lista al final, no se aceptan toques durante poco más de medio segundo | Piso |
