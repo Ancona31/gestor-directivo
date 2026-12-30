@@ -35,14 +35,20 @@ Lista de pendientes por cama en el resumen y completar ahí mismo, para resident
 - Compatible con el conector MCP: las cuentas salen de `src/lib`, no de la pantalla.
 
 ## Medición de la apertura
-Con el banco de `scripts/rendimiento/LEEME.md`, las dos versiones en la misma máquina, el mismo día y sin nada más corriendo; primero `develop` y luego esta rama, cada una con `montar.sh compilar` y `montar.sh arrancar`:
+`e2e/medicion-entrada.spec.ts` mide, con 20 pacientes ficticios, para residente y jefe, en computadora y en teléfono con el procesador 4 veces más lento: recargar Resumen, llegar a él con un toque desde el censo y cuántas consultas hace la app a la base.
+
+Va contra un Supabase propio, no el compartido de 54322. No basta una base suelta (`BD_LOCAL`): la app necesita también el acceso y la API. Para tener uno: copiar `supabase/` a otra carpeta, cambiar en su `config.toml` el `project_id` y los puertos (aquí, API 64331, base 64332 y sombra 64330), `supabase start` ahí y aplicar `supabase/local/rol_pruebas_e2e.sql`. `develop` y esta rama se compilan cada una en su árbol con esa dirección y esa clave, y se corren alternadas, sin nada más en la máquina:
 
 ```bash
-for quien in residente jefe; do
-  for equipo in computadora android_medio; do
-    node scripts/rendimiento/pantallas.mjs $quien 15,80 9 $equipo
+# En el árbol de develop se copia antes este mismo archivo de medición.
+export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:64331 SUPABASE_BD_PUERTO=64332
+export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=… SUPABASE_SECRET_KEY=… SUPABASE_JWT_SECRET=…   # de `supabase status -o env`
+export ACCESO_PIMIENTA="$(head -c 32 /dev/urandom | base64)" E2E_PUERTO=3940
+for vuelta in 1 2; do
+  for arbol in develop rama; do
+    (cd "$arbol" && MEDIR_ENTRADA="$arbol" MEDIR_SALIDA=/tmp/entrada.jsonl npx playwright test medicion-entrada)
   done
 done
 ```
 
-Se comparan los renglones de `/hoy` y `/pendientes`. Pasa si los viajes a la base y la cadena no suben (esta entrega no agrega lecturas) y si la mediana de `util` queda dentro del rango de `develop`. La revisa Rendimiento.
+Pasa si las consultas no suben (esta entrega no agrega lecturas) y si las medianas quedan dentro del rango de `develop`. La revisa Rendimiento.
