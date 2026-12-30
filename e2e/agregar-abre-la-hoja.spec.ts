@@ -238,6 +238,8 @@ for (const aparato of ["telefono", "computadora"] as const)
         await p.hoja.getByRole("button", { name: "Cancelar" }).click();
         await expect(p.hoja).toBeHidden();
         await expect(p.renglon).toHaveValue(SEGUNDO);
+        // Una hoja no regresa sobre quien acaba de escribir (3 s, `momento-seguro.ts`).
+        await p.page.waitForTimeout(6_000);
         soltar();
         await expect(p.hoja).toBeVisible({ timeout: 20_000 });
         await expect(p.campo).toHaveValue(TEXTO);
