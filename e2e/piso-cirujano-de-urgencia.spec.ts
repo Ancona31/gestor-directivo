@@ -76,6 +76,8 @@ test("terminó ayer: sale en «¿Quién lo operó?» con su nota, y no como trat
 
   // Dos días después ya no se ofrece.
   psql(`update public.ausentismos set hasta = hasta - 1 where servicio_id = '${s.servicioId}'`);
+  // Al salir, el embudo guarda su borrador y al volver lo retoma: se borra ya fuera de él.
+  await page.goto("/hoy");
   await page.evaluate(() => sessionStorage.clear());
   await hastaQuienLoOpero(page);
   await expect(opcion(page, s.medicos[0].nombre)).toBeVisible();
