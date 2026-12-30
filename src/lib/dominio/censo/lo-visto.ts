@@ -39,6 +39,34 @@ export interface GraveVisto {
 }
 export type LoVistoDeGrave = Visto<{ grave: GraveVisto }>;
 
+/**
+ * Lo que comparan «¿Va a requerir cirugía?» e «Iniciar protocolo» (1474). null: sin contestar. `estado`: el que guarda la base,
+ * porque al entrar al protocolo se quita.
+ */
+export interface CirugiaYMaterialVistos {
+  cirugia: boolean | null;
+  material: boolean | null;
+  estado: EstadoVisto;
+}
+export type LoVistoDeCirugiaYMaterial = Visto<CirugiaYMaterialVistos>;
+
+/** Como lo compara la base: la pregunta abierta es «sin contestar» y un pendiente de material abierto ya es un «Sí». */
+export function cirugiaYMaterialVistos(f: {
+  requiere_protocolo?: boolean | null;
+  estado: EstadoEstancia;
+  estado_motivo?: string | null;
+  pendientes: readonly { tipo: string }[];
+  /** «¿Requiere material?» de la estancia. */
+  material: boolean | null;
+}): CirugiaYMaterialVistos {
+  const abierto = (t: string) => f.pendientes.some((x) => x.tipo === t);
+  return {
+    cirugia: abierto("preguntar_cirugia") ? null : f.requiere_protocolo === true,
+    material: abierto("material_osteosintesis") ? true : f.material,
+    estado: { estado: f.estado, motivo: f.estado_motivo ?? null },
+  };
+}
+
 type Objeto = Record<string, unknown>;
 const objeto = (x: unknown): Objeto => (x && typeof x === "object" ? (x as Objeto) : {});
 const texto = (x: unknown): string | null => (typeof x === "string" && x.trim() ? x : null);
@@ -74,6 +102,18 @@ export function escribirDatoDeCama(dato: string, valor: unknown): string {
       ? ["Grave", texto(v.motivo)].filter(Boolean).join(": ")
       : "No está grave";
   }
+  if (dato === "cirugia")
+    return typeof valor !== "boolean"
+      ? "Cirugía sin contestar"
+      : valor
+        ? "Sí requiere cirugía"
+        : "No requiere cirugía";
+  if (dato === "material")
+    return typeof valor !== "boolean"
+      ? "Material sin contestar"
+      : valor
+        ? "Sí requiere material"
+        : "No requiere material";
   if (dato === "tratante") return `Médico tratante: ${texto(valor) ?? "sin asignar"}`;
   return texto(valor) ?? "";
 }
@@ -105,6 +145,15 @@ export function estadoVistoValido(x: unknown): { estado: EstadoVisto } | null {
   return { estado: { estado: v.estado as EstadoEstancia, motivo: v.motivo } };
 }
 
+const siNoONada = (x: unknown): x is boolean | null => x === null || typeof x === "boolean";
+
+export function cirugiaYMaterialVistosValidos(x: unknown): CirugiaYMaterialVistos | null {
+  const o = objeto(x);
+  const e = estadoVistoValido(o);
+  if (!e || !siNoONada(o.cirugia) || !siNoONada(o.material)) return null;
+  return { cirugia: o.cirugia, material: o.material, estado: e.estado };
+}
+
 export function graveVistoValido(x: unknown): { grave: GraveVisto } | null {
   const v = objeto(objeto(x).grave);
   if (typeof v.grave !== "boolean" || !motivoValido(v.motivo)) return null;
@@ -126,6 +175,9 @@ export interface Vigente {
   cama: CamaVista;
   estado: EstadoVisto;
   grave: GraveVisto;
+  /** Si requiere cirugía y material, como en `CirugiaYMaterialVistos`. Un borrador de la versión anterior no los trae. */
+  cirugia?: boolean | null;
+  material?: boolean | null;
   /** Sus ids, los abiertos. */
   pendientes: readonly string[];
   /** La última actualización diaria. */
@@ -202,6 +254,8 @@ export function vigenteValido(x: unknown): Vigente | null {
     cama,
     estado,
     grave,
+    ...(siNoONada(o.cirugia) ? { cirugia: o.cirugia } : {}),
+    ...(siNoONada(o.material) ? { material: o.material } : {}),
     pendientes: o.pendientes.filter((p) => typeof p === "string"),
     hoy: o.hoy as Vigente["hoy"],
     valoracion: o.valoracion as Vigente["valoracion"],

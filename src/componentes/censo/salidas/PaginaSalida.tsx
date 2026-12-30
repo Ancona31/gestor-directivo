@@ -40,6 +40,7 @@ import {
   textoEsperaHilo,
   textoManejoConjunto,
   type FilaCenso,
+  cirugiaYMaterialVistos,
   type Vigente,
 } from "@/lib/dominio/censo";
 import {
@@ -619,7 +620,13 @@ async function pantallaDelEmbudo(
           <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
         );
       }
-      return <EmbudoRequiereCirugia p={p} materialContestado={materialContestado} />;
+      return (
+        <EmbudoRequiereCirugia
+          p={p}
+          materialContestado={materialContestado}
+          visto={cirugiaYMaterialVistos({ ...f, material: materialContestado })}
+        />
+      );
     }
     case "iniciar-protocolo": {
       // Lo que ya tiene sale de la base (laboratorios vigentes, valoración apta, ya pedido).
@@ -640,6 +647,7 @@ async function pantallaDelEmbudo(
           p={p}
           propuesta={propuesta}
           materialContestado={materialContestado}
+          visto={cirugiaYMaterialVistos({ ...f, material: materialContestado })}
           accion={accionProtocolo({ requiere_protocolo: f.requiere_protocolo, estado: f.estado })}
         />
       );
