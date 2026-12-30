@@ -590,7 +590,9 @@ const comoVa = (x: NonNullable<Caso["cirugia"]>, zona: string) =>
     ? `${diaCompleto(fechaEn(new Date(x.inicio), zona))}, ${horaDe(x.inicio, zona)}`
     : x.estado === "suspendida"
       ? "Suspendida"
-      : "En espera de fecha";
+      : x.estado === "en_programacion"
+        ? "En programación"
+        : "En espera de fecha";
 
 /** Lo que escribió, su contacto y lo que ya se había acordado. */
 function Detalle({ caso: c }: { caso: Caso }) {
@@ -612,7 +614,7 @@ function Detalle({ caso: c }: { caso: Caso }) {
           ) : null}
         </div>
       ) : null}
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))] gap-2">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
         {x ? <Dato nombre="Su cirugía">{comoVa(x, zona)}</Dato> : null}
         {medico ? <Dato nombre="Su médico">{medico}</Dato> : null}
         {x && !x.inicio ? (

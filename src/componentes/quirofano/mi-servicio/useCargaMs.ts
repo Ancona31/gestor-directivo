@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CargaMiServicio, PeriodoMs, SemanaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
 import { inicioDeMes, lunesDe } from "@/lib/dominio/quirofano/dia";
 import {
@@ -102,7 +102,7 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
   // Lo último, para lo que corre fuera del pintado (leer, el botón atrás).
   const programa = !!lectura?.puedeProgramar;
   const ahora = useRef({ lugar, vigilado, hoy, programa, loTiene, direccion, alFallar });
-  useEffect(() => {
+  useLayoutEffect(() => {
     ahora.current = { lugar, vigilado, hoy, programa, loTiene, direccion, alFallar };
   });
 
@@ -142,7 +142,13 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
         setPropio((p) => ({ semana: r.semana ?? p.semana, mes: r.mes ?? p.mes }));
         setVigilado(vigila);
         setLugar(nuevo);
-        ahora.current = { ...ahora.current, lugar: nuevo, vigilado: vigila };
+        // Hasta que se pinte no se sabe qué se tiene: un «atrás» en ese instante vuelve a leer.
+        ahora.current = {
+          ...ahora.current,
+          lugar: nuevo,
+          vigilado: vigila,
+          loTiene: () => false,
+        };
         if (c.parada === "nueva") window.history.pushState(null, "", a(c));
       }
       leyendo.current = false;

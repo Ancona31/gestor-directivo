@@ -92,6 +92,46 @@ test("semana y mes: no recarga la página; dirección, atrás, adelante y recarg
   await expect(page.locator(`[data-ms-turno^='${e.sala1}|${e.dia(8)}|']`).first()).toBeVisible();
 });
 
+test("«atrás» en el instante en que llega la semana abre la que dice la dirección", async ({
+  page,
+}) => {
+  // El tablero oye el «atrás» antes que el router, como cuando la página termina de cargar en ese
+  // orden; y se vuelve justo al cambiar la dirección, antes de pintar.
+  await page.addInitScript((f) => {
+    const w = window as unknown as { __primero: number; __volvio: boolean };
+    w.__primero = 0;
+    const agregar = window.addEventListener.bind(window) as (...a: unknown[]) => void;
+    const esperan: unknown[][] = [];
+    window.addEventListener = ((...a: unknown[]) => {
+      if (a[0] !== "popstate" || w.__primero) return agregar(...a);
+      if (!/vista/.test(String(a[1]))) return void esperan.push(a);
+      w.__primero = 1;
+      for (const otra of [a, ...esperan]) agregar(...otra);
+    }) as typeof window.addEventListener;
+    const poner = History.prototype.pushState;
+    History.prototype.pushState = function (...a) {
+      poner.apply(this, a);
+      if (w.__volvio || !String(a[2]).includes(f)) return;
+      w.__volvio = true;
+      this.back();
+    };
+  }, e.dia(21));
+  await entrarJefe(page, e.j);
+  await abrirSemana(page, e);
+  await sinPagina(page);
+  await page.locator("[data-ms-siguiente]").click();
+  await expect(dia(page, e.dia(7))).toBeVisible(T);
+  await expect.poll(() => direccion(page).get("fecha")).toBe(e.dia(7));
+  await page.locator("[data-ms-siguiente]").dblclick();
+  await page.waitForFunction(() => (window as unknown as { __volvio: boolean }).__volvio);
+  expect(await page.evaluate(() => (window as unknown as { __primero: number }).__primero)).toBe(1);
+  // Que alcance a pintarse la semana que llegó: antes de eso aún se ve la correcta.
+  await page.waitForTimeout(1_000);
+  expect(direccion(page).get("fecha")).toBe(e.dia(7));
+  await expect(dia(page, e.dia(7))).toBeVisible(T);
+  await expect(dia(page, e.dia(21))).toHaveCount(0);
+});
+
 test("lo que cambia otro en la semana a la que se pasó llega solo", async ({ page }) => {
   await entrarJefe(page, e.j);
   await abrirSemana(page, e);

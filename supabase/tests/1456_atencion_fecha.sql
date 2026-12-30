@@ -70,7 +70,7 @@ begin
     assert pg_temp.va(q) = 'null', q;
     assert pg_temp.error_de(format('select pg_temp.quiere(%L)', q)) = '22023', q;
   end loop;
-  assert pg_temp.va('a') = '{"estado": "espera", "fecha": null, "hora": null, "llamar": false, "faltan": [], "pidio": false}', pg_temp.va('a')::text;
+  assert pg_temp.va('a') = '{"estado": "espera", "fecha": null, "hora": null, "llamar": false, "faltan": [], "pidio": false, "pide": true, "vencidos": []}', pg_temp.va('a')::text;
   update public.pacientes set fecha_nacimiento = null, curp = null where id = pg_temp.id_de('a');
   for q in select que from visto where que = 'a' or que like 'ab %' loop
     assert pg_temp.va(q) ->> 'estado' = 'espera', q;
@@ -92,8 +92,11 @@ begin
   update public.solicitudes_externa set labs_fecha = current_date - 400 where servicio_id = pg_temp.id_de('a');
   update public.solicitudes_material set anulada_en = now() where servicio_id = pg_temp.id_de('a');
   update public.cirugias set requiere_material = true where id = pg_temp.id_de('a');
-  assert pg_temp.va('a') -> 'faltan' = '["lab", "mat"]', pg_temp.va('a')::text;
-  assert pg_temp.va('b') -> 'faltan' = '[]' and pg_temp.va('e') -> 'faltan' = '[]';
+  assert pg_temp.va('a') -> 'faltan' = '["mat"]' and pg_temp.va('a') -> 'vencidos' = '["laboratorios"]', pg_temp.va('a')::text;
+  assert pg_temp.va('b') -> 'faltan' = '[]' and pg_temp.va('b') -> 'vencidos' = '[]' and pg_temp.va('e') -> 'faltan' = '[]';
+  update public.solicitudes_externa set vpa_fecha = current_date - 400 where servicio_id = pg_temp.id_de('a');
+  assert pg_temp.va('a') -> 'faltan' = '["mat"]' and pg_temp.va('a') -> 'vencidos' = '["laboratorios", "vpa"]', pg_temp.va('a')::text;
+  update public.solicitudes_externa set vpa_fecha = current_date - 5 where servicio_id = pg_temp.id_de('a');
   update public.solicitudes_externa set labs_fecha = current_date - 5 where servicio_id = pg_temp.id_de('a');
   update public.cirugias set requiere_material = false where id = pg_temp.id_de('a');
 
@@ -146,7 +149,7 @@ declare
   cuando timestamptz;
 begin
   assert r ->> 'estado' = 'con_fecha' and r ->> 'fecha' = (select (inicio at time zone 'America/Mexico_City')::date::text from public.programaciones_quirofano where id = pg_temp.id_de('a'))
-     and (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{estado,faltan,fecha,hora,llamar,pidio}', 'ni sala, ni operación: ' || r;
+     and (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{estado,faltan,fecha,hora,llamar,pide,pidio,vencidos}', 'ni sala, ni operación: ' || r;
   assert pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023', 'con fecha ya no la pide';
   perform pg_temp.entrar('a', 'jefe');
   assert jsonb_array_length(app.atencion_del_dia() -> 'casa') = 0, 'con fecha sale de la lista';
@@ -164,7 +167,7 @@ begin
   assert pg_temp.vistas('a', 'residente') = 1;
   -- Con fecha también se dice lo que falta.
   update public.solicitudes_externa set labs_fecha = current_date - 400 where servicio_id = pg_temp.id_de('a');
-  assert pg_temp.va('a') ->> 'estado' = 'con_fecha' and pg_temp.va('a') -> 'faltan' = '["lab"]', pg_temp.va('a')::text;
+  assert pg_temp.va('a') ->> 'estado' = 'con_fecha' and pg_temp.va('a') -> 'vencidos' = '["laboratorios"]', pg_temp.va('a')::text;
   update public.solicitudes_externa set labs_fecha = current_date - 5 where servicio_id = pg_temp.id_de('a');
   -- Con dos puestas, la más próxima. La de hoy cuenta; la que ya pasó, no.
   set local session_replication_role = replica;
@@ -209,13 +212,17 @@ begin
   update public.cirugias set destino_tras_cirugia = null, defuncion_en = null, estado = 'en_cola', cerrada_en = null, origen = 'externa', estancia_id = null, servicio_id = pg_temp.id_de('a') where id = pg_temp.id_de('e');
   update public.cirugias set estancia_id = pg_temp.id_de('a') where id = pg_temp.id_de('a');
   update public.estancias set egreso_tipo = 'traslado', egreso_en = now(), invalidada_en = null where id = pg_temp.id_de('a');
+  update public.cirugias set solicitada_en = now() - interval '1 day' where id = pg_temp.id_de('e');
+  assert pg_temp.va('a') = 'null', 'la que le pidieron antes de irse, no: ' || pg_temp.va('a')::text;
+  update public.cirugias set solicitada_en = now() + interval '1 minute' where id = pg_temp.id_de('e');
   assert pg_temp.va('a') ->> 'estado' = 'espera', pg_temp.va('a')::text;
   update public.cirugias set estado = 'realizada', cerrada_en = now(), servicio_id = pg_temp.id_de('e') where id = pg_temp.id_de('e');
-  assert pg_temp.va('a') = 'null', 'la del traslado no: ' || pg_temp.va('a');
+  assert pg_temp.va('a') = 'null', 'la del traslado no: ' || pg_temp.va('a')::text;
   update public.cirugias set estancia_id = null where id = pg_temp.id_de('a');
+  update public.estancias set egreso_tipo = 'alta' where id = pg_temp.id_de('a');
   set local session_replication_role = origin;
   update public.programaciones_quirofano set autorizacion = 'por_autorizar' where id = pg_temp.id_de('a');
-  assert pg_temp.va('a') ->> 'estado' = 'espera', 'sin autorizar todavía no es su fecha';
+  assert pg_temp.va('a') ->> 'estado' = 'en_programacion' and pg_temp.va('a') -> 'fecha' = 'null', 'sin autorizar todavía no es su fecha';
 end $$;
 select pg_temp.entrar('a', 'proveedor');
 set local role authenticated;
@@ -234,8 +241,12 @@ select pg_temp.agregar('a', 'cirugia_suspensiones', '{"egreso_estancia_id": null
 set local session_replication_role = origin;
 do $$
 begin
-  assert pg_temp.va('a') = '{"estado": "suspendida", "fecha": null, "hora": null, "llamar": false, "faltan": ["lab", "val"], "pidio": true}', pg_temp.va('a')::text;
+  assert pg_temp.va('a') = '{"estado": "suspendida", "fecha": null, "hora": null, "llamar": false, "faltan": ["lab", "val"], "pidio": true, "pide": true, "vencidos": []}', pg_temp.va('a')::text;
   assert pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023', 'la suspendida ya la está viendo jefatura';
+  -- Se venció la preoperatoria y no ha traído la preanestésica: cada una en su lugar.
+  update public.solicitudes_externa set labs_fecha = current_date - 400, vpo_fecha = current_date - 400 where servicio_id = pg_temp.id_de('a');
+  assert pg_temp.va('a') -> 'faltan' = '["val"]' and pg_temp.va('a') -> 'vencidos' = '["laboratorios", "vpo"]', pg_temp.va('a')::text;
+  update public.solicitudes_externa set labs_fecha = current_date - 5, vpo_fecha = current_date - 5 where servicio_id = pg_temp.id_de('a');
 end $$;
 -- La que quitó un egreso, o la que ya estaba suspendida al egresar, no espera fecha: no se le anuncia otra.
 do $$
