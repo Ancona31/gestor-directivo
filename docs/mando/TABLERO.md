@@ -237,7 +237,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1474 (361, unido); la 1462 no se usa. **El «No apto» de Piso no tiene número fijo: se le da al quedar listo.** Sigue el 408 (1475) de Piso, ya avisado; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1475 (408, unido); la 1462 no se usa. **El «No apto» de Piso no tiene número fijo: se le da al quedar listo.** Sigue la 1476 de Quirófano, ya avisada; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
