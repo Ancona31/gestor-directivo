@@ -62,6 +62,12 @@ export function cuentasDesdeBase(crudo: unknown): CuentaDonadores[] {
   });
 }
 
+/** Las cuentas sin las que esta pantalla ya deshizo: la lectura que las trae puede ser anterior. */
+export const cuentasVigentes = (
+  cuentas: readonly CuentaDonadores[],
+  deshechas: ReadonlySet<string>,
+): readonly CuentaDonadores[] => cuentas.filter((c) => !deshechas.has(c.id));
+
 /** Pedidos y llegados de un renglón de la base; null si no tiene la forma esperada. */
 export function llegadaDesdeBase(crudo: unknown): LlegadaDonadores | null {
   const c = objeto(crudo);
