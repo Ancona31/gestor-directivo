@@ -1,4 +1,4 @@
--- 1592 · Observaciones del médico para la jefatura: opcionales, hasta 500 letras, en el detalle de la solicitud y nunca en lo que ve
+-- 1494 · Observaciones del médico para la jefatura: opcionales, hasta 500 letras, en el detalle de la solicitud y nunca en lo que ve
 -- el proveedor. Con dos hospitales (lib/quirofano_dos_personas.sql): Ana en A y Carla, la vecina, en B. Todo ficticio.
 begin;
 \ir lib/sin_pantalla.sql

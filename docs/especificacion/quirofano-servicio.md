@@ -61,7 +61,7 @@ Formulario corto, lista de ajustes:
   la clave del país. Administrativo los usa para llamarle. También se ven,
   y se tocan para llamar, al abrir el detalle de la solicitud, en «Solicitudes» y en «Mis solicitudes»
   (Ángel, 30-dic); en la lista, no.
-- **Observaciones para la jefatura** (Ángel, 29-dic; 1592), al final: opcional, hasta 500 letras. Las lee la jefatura al abrir el
+- **Observaciones para la jefatura** (Ángel, 29-dic; 1494), al final: opcional, hasta 500 letras. Las lee la jefatura al abrir el
   detalle de la solicitud, y quien la mandó en «Mis solicitudes». El proveedor no las ve: lo del material se escribe en Material.
 - Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9): código del catálogo y
   complemento opcional del médico (ver quirofano.md, «Código y complemento», 18-dic).
