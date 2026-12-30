@@ -14418,17 +14418,11 @@ isOneToOne: false
       referencedRelation: "cirugias_otros_servicios"
       referencedColumns: ["id","servicio_id"]
     },{
-      foreignKeyName: "solicitudes_material_confirmada_por_fkey"
-      columns: ["confirmada_por"]
+      foreignKeyName: "solicitudes_material_confirmada_por_servicio_id_fkey"
+      columns: ["confirmada_por","servicio_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "solicitudes_material_confirmada_por_fkey"
-      columns: ["confirmada_por"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "solicitudes_material_elegida_en_cirugia_fkey"
       columns: ["elegida_en_cirugia","servicio_id"]
@@ -14460,17 +14454,11 @@ isOneToOne: false
       referencedRelation: "servicios"
       referencedColumns: ["id","unidad_id"]
     },{
-      foreignKeyName: "solicitudes_material_solicitada_por_fkey"
-      columns: ["solicitada_por"]
+      foreignKeyName: "solicitudes_material_solicitada_por_unidad_id_fkey"
+      columns: ["solicitada_por","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "solicitudes_material_solicitada_por_fkey"
-      columns: ["solicitada_por"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "solicitudes_material_unidad_id_fkey"
       columns: ["unidad_id"]
