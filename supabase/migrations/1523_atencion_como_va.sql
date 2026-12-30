@@ -7,7 +7,7 @@
 --  · Primero quien falleció; luego, grave. Después: otro servicio, traslado, alta y su cirugía.
 --  · Siempre lleva a su médico tratante o a su suplente, si hoy está ausente.
 --  · Estado nuevo, `en_programacion`: ya se programó y su lugar no está confirmado. No trae el día.
---  · Donadores, y que algo que no se nombra detiene su cirugía (`incompleto`).
+--  · Donadores, y que algo que no se nombra detiene su cirugía (`incompleto`). `completo`, solo si lo está de verdad.
 --  · Cama ajena, espera de cama y fuera por un estudio: ya no callan nada.
 --  · El jefe sigue viendo todo.
 --  · app.especialidad_de: lo que se cuenta como antecedente («cirugía cardiaca hace 2 años») no es a quién se le pide.
@@ -70,13 +70,13 @@ $a$, $b$  if v is not null and v ->> 'estado' is null then
       end;
     end if;
 $b$,
-    $a$array['movido', 'estancia', 'callado']$a$, $b$array['movido', 'estancia', 'callado', 'aviso', 'medico', 'incompleto']$b$,
+    $a$array['movido', 'estancia', 'callado']$a$, $b$array['movido', 'estancia', 'callado', 'aviso', 'medico', 'completo', 'incompleto']$b$,
     'case when v_igual then a.actualizado else',
     -- Confirmar el lugar, o quitarle lo firme, no deja su hora en la programación: cuenta desde que se nota.
     $b$case when v_igual then a.actualizado
                    when a.dicho ->> 'estado' <> v ->> 'estado' and a.dicho ->> 'estado' in ('con_fecha', 'en_programacion')
                         and v ->> 'estado' in ('con_fecha', 'en_programacion') then now() else$b$,
-    'return v_dicho || jsonb_build_object(', $b$return v_dicho || jsonb_build_object('aviso', v -> 'aviso', 'medico', v -> 'medico', 'incompleto', v -> 'incompleto', $b$);
+    'return v_dicho || jsonb_build_object(', $b$return v_dicho || jsonb_build_object('aviso', v -> 'aviso', 'medico', v -> 'medico', 'completo', v -> 'completo', 'incompleto', v -> 'incompleto', $b$);
 end $$;
 
 -- Piso deja de contar la valoración de otra especialidad al programar, porque ya no estorba. A la familia se le sigue diciendo.
@@ -138,6 +138,7 @@ declare
   v_juicio jsonb;
   v_motivos jsonb;
   v_listo boolean;
+  v_completo boolean;
   v_detenido boolean;
   v_material text;
   v_faltan text[];
@@ -254,6 +255,10 @@ begin
     end if;
   end if;
 
+  -- Completo de verdad: no que el jefe lo haya dejado pasar, ni con algo que no se le dice.
+  v_completo := v_estado in ('espera', 'en_programacion') and e.requiere_protocolo and v_faltan = '{}' and not v_detenido and v_callado = '{}'
+                and v_ya && array['lab', 'rx', 'val'] and not v_juicio ? 'sin_protocolo_completo'
+                and not exists (select from jsonb_array_elements(v_motivos) m where m ->> 'clave' <> 'estado');
   -- De alta, lo de su protocolo ya no va. Sin cirugía que decir, solo la valoración y los donadores.
   if v_aviso in ('prealta', 'alta', 'ambulancia') or v_estado = 'pasada' then
     v_faltan := '{}';
@@ -273,7 +278,12 @@ begin
     v_ya := '{}';
     v_detenido := false;
   end if;
-  v_base := v_base || jsonb_build_object('aviso', v_aviso, 'incompleto', v_detenido or v_estado in ('espera', 'en_programacion') and v_faltan <> '{}',
+  -- En evolución no va lo que ya está.
+  if v_aviso = 'evolucion' then
+    v_ya := '{}';
+    v_completo := false;
+  end if;
+  v_base := v_base || jsonb_build_object('aviso', v_aviso, 'completo', coalesce(v_completo, false), 'incompleto', v_detenido or v_estado in ('espera', 'en_programacion') and v_faltan <> '{}',
     'faltan', to_jsonb(array(select k from unnest(array['lab', 'rx', 'val', 'int', 'don', 'mat']) k where k = any (v_faltan))),
     'valoraciones', case when 'int' = any (v_faltan) then app.atencion_valoraciones(e, v_motivos) else '[]' end);
   if v_estado is null then

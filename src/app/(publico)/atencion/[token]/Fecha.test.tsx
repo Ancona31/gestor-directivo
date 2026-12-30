@@ -80,7 +80,11 @@ describe("internado: las dos pantallas dicen lo mismo", () => {
 
   it("protocolo completo o incompleto, con lo que falta o sin decir qué", () => {
     const espera = { ...va, estado: "espera" };
-    expect(enLasDos({ ...espera, listo: true })).toContain("Protocolo completo");
+    expect(enLasDos({ ...espera, listo: true, completo: true })).toContain(
+      "Protocolo completo Listo, en espera",
+    );
+    // El jefe lo dejó pasar: está listo, no completo.
+    expect(enLasDos({ ...espera, listo: true })).not.toContain("Protocolo");
     const falta = { incompleto: true, faltan: ["int", "don"], valoraciones: ["Cardiología"] };
     expect(enLasDos({ ...espera, ...falta })).toMatch(
       /Protocolo incompleto Falta Valoración por Cardiología Donadores de sangre/,

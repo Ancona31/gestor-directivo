@@ -54,7 +54,7 @@ begin
   assert c = 'null' or (x ->> 'estado' is not null and c -> 'faltan' = x -> 'faltan'), 'las dos pantallas: ' || i::text;
   assert i::text !~* 'reservad|sin protocolo', 'nunca lo escrito: ' || i::text;
   return concat_ws(' | ', coalesce(x ->> 'aviso', '-'), coalesce(x ->> 'estado', '-'), coalesce(x ->> 'fecha', '-'), x ->> 'faltan', x ->> 'valoraciones',
-                   case when (x ->> 'listo')::boolean then 'listo' when (x ->> 'incompleto')::boolean then 'incompleto' else '-' end);
+                   case when (x ->> 'listo')::boolean and (x ->> 'completo')::boolean then 'listo' when (x ->> 'listo')::boolean then 'listo sin completar' when (x ->> 'completo')::boolean then 'completo' when (x ->> 'incompleto')::boolean then 'incompleto' else '-' end);
 end $$;
 create function pg_temp.quiere(p_h text) returns text language plpgsql as $$
 begin return (select app.atencion_quiere_fecha(pg_temp.canal(v.h), v.persona) ->> 'estado' from visto v where v.h = p_h);
@@ -78,7 +78,7 @@ declare
   ahora text := to_char(now() at time zone app.zona_horaria_unidad(pg_temp.k('u' || h)), 'YYYY-MM-DD HH24:MI');
   viejo text := to_char(timestamptz '2026-12-01 13:00+00' at time zone app.zona_horaria_unidad(pg_temp.k('u' || h)), 'YYYY-MM-DD HH24:MI');
   zona text := app.zona_horaria_unidad(pg_temp.k('u' || h));
-  sin_dia constant text := '- | en_programacion | - | [] | [] | -';
+  sin_dia constant text := '- | en_programacion | - | [] | [] | completo';
 begin
   perform pg_temp.soy('jefe' || h);
   select y.* into x from public.estancias y join visto v on v.estancia = y.id where v.h = probar.h;
@@ -210,7 +210,7 @@ begin
 
   -- En evolución: solo eso, con su fecha si la tiene, la interconsulta y los donadores.
   perform pg_temp.pone(format(est, 'en_evolucion', 'Antibiótico reservado', e));
-  assert pg_temp.dice(h) = 'evolucion | con_fecha | ' || d || ' | ["don"] | [] | -', pg_temp.dice(h);
+  assert pg_temp.dice(h) = 'evolucion | con_fecha | ' || d || ' | ["don"] | [] | -' and pg_temp.inicio(h) -> 'piso' -> 'ya' = '[]', (pg_temp.inicio(h) -> 'piso')::text;
   delete from public.atencion_fechas_vistas where servicio_id = s;
   perform app.atencion_vio_fecha(pg_temp.canal(h), (select persona from visto v where v.h = su_estado.h));
   assert (select count(*) from public.atencion_fechas_vistas where servicio_id = s) = 1, 'sí la vio';

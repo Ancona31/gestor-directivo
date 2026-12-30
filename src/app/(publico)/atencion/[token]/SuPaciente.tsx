@@ -18,6 +18,8 @@ import {
   YA_PROGRAMADA,
 } from "./piezas";
 
+const LISTO = "Listo, en espera de que le asignen fecha";
+
 type EnPiso = NonNullable<InicioDelPaciente["piso"]>;
 
 /** Lo que se dice de su estancia, además de su cirugía. */
@@ -37,7 +39,7 @@ const SU_ESTADO = {
  * (Ángel, 30-dic); qué se dice lo decide la base (1523).
  */
 export function SuPaciente({
-  piso: { aviso, medico, egreso, incompleto, faltan, valoraciones, va },
+  piso: { aviso, medico, egreso, completo, incompleto, faltan, valoraciones, va },
   nombre,
   servicio,
 }: {
@@ -100,14 +102,14 @@ export function SuPaciente({
           <Icono nombre="reloj" tamano={24} className="mt-0.5 shrink-0" />
           Protocolo incompleto
         </p>
-      ) : va?.listo ? (
+      ) : completo || va?.listo ? (
         <p className="esquina-continua flex gap-2.5 rounded-grupo bg-verde-suave px-4 py-3.5 text-titulo-3 font-semibold text-verde-texto">
           <Icono nombre="cheque" tamano={24} className="mt-0.5 shrink-0" />
           <span>
-            Protocolo completo
-            <small className="block text-cuerpo font-medium">
-              Listo, en espera de que le asignen fecha
-            </small>
+            {completo ? "Protocolo completo" : LISTO}
+            {completo && va?.listo ? (
+              <small className="block text-cuerpo font-medium">{LISTO}</small>
+            ) : null}
           </span>
         </p>
       ) : null}

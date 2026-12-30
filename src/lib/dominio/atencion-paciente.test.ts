@@ -137,6 +137,7 @@ describe("lo que lee el paciente", () => {
       aviso: null,
       medico: "Dr. Prueba",
       egreso: null,
+      completo: false,
       incompleto: false,
       faltan: ["lab", "don", "mat"],
       valoraciones: [],

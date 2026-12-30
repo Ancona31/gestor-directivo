@@ -47,12 +47,12 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
   3. Pasó a otro servicio: «El paciente actualmente no está con [servicio]. Acuda al servicio en donde se encuentra internado para más información.» El nombre sale de la configuración. En manejo conjunto siguen sus pendientes de aquí. (Á, 30-dic)
   4. Se va a otro hospital: que está en espera de traslado, sin fecha de cirugía. (Á, 30-dic)
 - **Su estado:**
-  - En evolución: solo eso y que se acerque a su médico tratante. Sin el motivo. Si tiene fecha, también. (Á, 30-dic)
+  - En evolución: solo eso y que se acerque a su médico tratante. Sin el motivo ni lo que ya está. Si tiene fecha, también, y la interconsulta o los donadores que falten. (Á, 30-dic)
   - Prealta, ya se puede ir, y de alta en espera de la ambulancia. Si se queda, vuelve a su estado. De alta, solo la cirugía que ya tenga fecha. (Á, 30-dic)
   - Ya egresó: «El paciente ya no está en piso. Fecha de egreso: 29 de diciembre de 2026.», hasta 30 días después. Si se fue estando grave o trasladado, el mensaje general y ninguna fecha. En «Mi fecha de cirugía», si tiene otra de consulta externa, sale esa.
   - Ya se operó o se decidió que no: solo que está en piso, sin decir ni una cosa ni la otra. Si le falta otra cirugía, cómo va esa. (Á, 30-dic)
 - **Su cirugía:**
-  - Sin fecha: «Protocolo completo. Listo, en espera de que le asignen fecha» solo si Piso lo da por listo y nada lo detiene; si no, «Protocolo incompleto» y lo que falta. Lo que lo detiene y no se nombra (un resultado, una valoración «no apto», la piel, la transfusión, una tomografía o la radiografía de control) deja «Protocolo incompleto», sin decir qué. (Á, 30-dic)
+  - Sin fecha: «Protocolo completo» solo si lo está de verdad, y «Listo, en espera de que le asignen fecha» si además Piso lo da por listo; si no, «Protocolo incompleto» y lo que falta. Si el jefe lo dejó pasar sin completarlo, solo «Listo, en espera de que le asignen fecha». Lo que lo detiene y no se nombra (un resultado, una valoración «no apto», la piel, la transfusión, una tomografía o la radiografía de control) deja «Protocolo incompleto», sin decir qué. (Á, 30-dic)
   - Con su lugar confirmado en Quirófano: «Su cirugía ya está programada», con el día, la hora y «Puede cambiar sin previo aviso, incluso un día antes». Nunca que es urgencia ni que se programó sin su protocolo. Siguen en «Falta» la interconsulta, los donadores y el material. (Á, 30-dic)
   - Apartada, por autorizar o todavía sin lugar: «Su cirugía está en programación. Falta confirmar la fecha.» Sin el día. (PM, 30-dic)
   - Su día ya pasó y nadie la ha cerrado ni movido: «Estamos actualizando su información; vuelva a consultar más tarde.» La urgencia, desde las 07:00 del día siguiente. (Á, 30-dic)

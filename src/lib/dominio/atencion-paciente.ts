@@ -158,6 +158,8 @@ export interface InicioDelPaciente {
     medico: string | null;
     /** El día en que se fue. */
     egreso: string | null;
+    /** Su protocolo, de verdad: no si el jefe lo dejó pasar. */
+    completo: boolean;
     /** Le falta algo, aunque no se diga qué. */
     incompleto: boolean;
     faltan: Falta[];
@@ -352,6 +354,7 @@ export function leerInicio(
           aviso: esAviso(piso.aviso) ? piso.aviso : null,
           medico: siHay(piso.medico),
           egreso: siHay(piso.egreso),
+          completo: piso.completo === true,
           incompleto: piso.incompleto === true,
           faltan: leerFaltas(piso.faltan),
           valoraciones: (Array.isArray(piso.valoraciones) ? piso.valoraciones : []).map(siHay),
