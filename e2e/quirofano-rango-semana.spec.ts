@@ -54,7 +54,7 @@ test("a 360, 390 y 430 px, y en computadora", async ({ browser }) => {
           select '${e.unidadId}', '${e.servicioId}', j.id, '${lunes}'::date, daterange('${lunes}'::date, '${lunes}'::date + 7),
                  now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
             from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
-          on conflict (unidad_id, junta_id, semana) do nothing`);
+          on conflict (unidad_id, junta_id, dia_junta) do nothing`);
   const page = await (await browser.newContext()).newPage();
   await entrarJefe(page, e.j);
   for (const [cual, lunes] of Object.entries(semanas))

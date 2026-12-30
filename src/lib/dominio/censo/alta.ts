@@ -38,11 +38,14 @@ export function bloqueosDelAlta(f: PacienteParaAlta): BloqueoAlta[] {
   // La vuelta de un pendiente que se repite (0599) no cuenta: termina sola al egreso.
   const vivos = f.pendientes.filter((x) => !esVueltaDeSerie(x)).length;
   if (vivos > 0) b.push({ clave: "pendientes", n: vivos });
-  if (f.cirugia?.estado === "en_cola" || f.cirugia?.estado === "programada")
-    b.push({ clave: "cirugia" });
+  if (tieneCirugiaPorDelante(f)) b.push({ clave: "cirugia" });
   if (f.fuera) b.push({ clave: "fuera" });
   return b;
 }
+
+/** ¿Tiene una cirugía en cola o programada? */
+export const tieneCirugiaPorDelante = (f: Pick<PacienteParaAlta, "cirugia">) =>
+  f.cirugia?.estado === "en_cola" || f.cirugia?.estado === "programada";
 
 /** ¿Es la vuelta de una serie (lleva `datos.serie`, 0599)? */
 function esVueltaDeSerie(x: unknown): boolean {

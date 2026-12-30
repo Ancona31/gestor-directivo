@@ -9,7 +9,16 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   CampoEmbudo,
@@ -35,17 +44,19 @@ import {
   type LoVistoDeCama,
   type LoVistoDeEstado,
   type LoVistoDeGrave,
+  type LoVistoDeCirugiaYMaterial,
+  type CirugiaYMaterialVistos,
   cambioLoVisto,
   escribirDatoDeCama,
   estadoVistoValido,
   graveVistoValido,
+  cirugiaYMaterialVistosValidos,
   type EstadoVisible,
   escribirMotivo,
   motivoQueSeManda,
   motivoTrasAviso,
   motivoYaVisto,
   type MotivoEscrito,
-  type MotivoPorCorregir,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
 import {
@@ -64,7 +75,7 @@ import {
   deshacerCambioServicioAccion,
   otroServicioAccion,
   regresaAccion,
-  responderCirugiaAccion,
+  contestarCirugiaAccion,
   registrarTrasladoAccion,
   regresarEstadoAccion,
   type RespuestaSalida,
@@ -74,7 +85,13 @@ import {
   deshacerEnCondicionesAccion,
   yaEnCondicionesAccion,
 } from "@/app/(personal)/_piso/acciones-ciclo";
-import { ESPERA_TRASLADO, YA_ESTABA_EGRESADO } from "@/lib/dominio/censo/salidas";
+import {
+  ESPERA_TRASLADO,
+  YA_ESTABA_EGRESADO,
+  type IdentidadSalida,
+  type PacienteSalida,
+} from "@/lib/dominio/censo/salidas";
+import type { SalidaOperado } from "@/lib/dominio/censo/tipos";
 import type { CamaApartada } from "./camas-apartadas";
 import {
   codigoDe,
@@ -121,6 +138,7 @@ import {
   textoRespuesta,
   valor,
   type MotivoSinCirugia,
+  type PlanEgreso,
   type ContextoEgreso,
   type ContextoOtroServicio,
   type ContextoSalida,
@@ -128,52 +146,7 @@ import {
 } from "./flujo-salidas";
 import { noSabemos } from "@/lib/navegacion/acciones";
 
-/** Lo mínimo del paciente que ven todos los embudos (línea de lo ya resuelto). */
-export interface PacienteSalida {
-  estanciaId: string;
-  nombre: string;
-  cama: string | null;
-  /** La cama es de otro servicio (0151). */
-  camaAjena: boolean;
-  /** Con quién tiene anotada la misma cama (1376): se corrige cambiando de cama a uno. */
-  comparteCama?: string | null;
-  /** Fuera de la unidad sin cama (0191): la cama que se liberó, o "" si no tenía. */
-  fueraSinCama?: string | null;
-  /** Espera cama (0193, 0410): «en urgencias (Pasillo 1)», «en recuperación» y desde cuándo. */
-  espera?: { lugar: string; desde: string; aproximada?: boolean | null } | null;
-  diagnostico: string;
-  /** El que se ve (puede ser «Completar protocolo»). */
-  estado: EstadoVisible;
-  estadoMotivo: string | null;
-  /** El motivo escrito, para corregirlo en «Actualizar hoy» (1431); null si no hay. */
-  motivo?: MotivoPorCorregir | null;
-  /** Los que guarda la base, no los que se ven: con ellos se compara al guardar (1419). */
-  estadoVisto: EstadoVisto;
-  graveVisto: GraveVisto;
-  /** Espacio de borradores de quien captura (`salidas:<persona>`). */
-  espacio: string;
-  /**
-   * Protocolo prequirúrgico abierto y sin operarse (0421): para irse pide antes por qué se va sin
-   * operarse (la base lo exige igual).
-   */
-  protocoloPendiente?: boolean;
-  /**
-   * Una revaloración espera a que mejore (pendiente «en condiciones» abierto): «Actualizar hoy»
-   * ofrece «Ya está en condiciones de revalorar». El texto dice qué pasa al elegirla.
-   */
-  esperaCondiciones?: string | null;
-  /**
-   * Pendientes vivos que no son del protocolo, en texto (Ángel, 4 dic): con alguno, «Ya puede
-   * irse» avisa «Este paciente todavía tiene pendientes» y los muestra en lugar de guardarse.
-   */
-  pendientesVivos?: readonly string[];
-}
-
-/** Quién es y dónde está: lo que dice la línea de arriba del embudo. */
-export type IdentidadSalida = Pick<
-  PacienteSalida,
-  "estanciaId" | "nombre" | "cama" | "camaAjena" | "fueraSinCama" | "espera" | "diagnostico"
->;
+export type { IdentidadSalida, PacienteSalida };
 
 /** Borrador del embudo: uno por persona, paciente y embudo (reabre tras un bloqueo). */
 export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: string) {
@@ -190,16 +163,21 @@ export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: stri
 
 const nuevaClave = () => crypto.randomUUID();
 
+/** Un embudo abierto sobre otra pantalla, sin ruta propia: salir es quitarlo (el egreso sobre la ficha, 1475). */
+export const SalirDelEmbudo = createContext<(() => void) | null>(null);
+
 /**
  * Regresa a donde estaba (la ficha en el censo o Hoy en el piso). Si el embudo se abrió por su
  * dirección (sin pantalla previa de la app), a la ficha en el censo: «atrás» saldría de la app.
  */
 function useVolver(estanciaId: string) {
   const router = useRouter();
+  const quitar = useContext(SalirDelEmbudo);
   return useCallback(() => {
-    if (hayRutaPrevia() && window.history.length > 1) router.back();
+    if (quitar) quitar();
+    else if (hayRutaPrevia() && window.history.length > 1) router.back();
     else router.replace(`/censo?paciente=${estanciaId}`);
-  }, [router, estanciaId]);
+  }, [quitar, router, estanciaId]);
 }
 
 /**
@@ -285,7 +263,7 @@ export const alDeshacer = (
  * Un dato como se veía al abrir el embudo (1419); va también en el borrador. `alDia()`: tras un rechazo que no se elige en la
  * tarjeta, la hoja sigue a la pantalla, para volver a elegir con lo que hay.
  */
-function useVistoDelEmbudo<T extends object>(
+export function useVistoDelEmbudo<T extends object>(
   estanciaId: string,
   ahora: T,
   valido: (x: unknown) => T | null,
@@ -351,6 +329,36 @@ function preguntarEstado(
       alAbrir: `Al abrir decía ${escribirDatoDeCama("estado", visto.estado)}`,
       textoDejar: dejar?.texto ?? "Dejarlo como está",
       dejar: dejar?.hacer,
+      textoPoner,
+      poner: () => poner(vistoTrasChoque(visto, choque)),
+    },
+  };
+}
+
+/** Otra persona ya contestó si requiere cirugía o material, o le cambió el estado (1474). */
+export function preguntarProtocolo(
+  paciente: string,
+  choque: Choque,
+  visto: LoVistoDeCirugiaYMaterial,
+  tuyo: string,
+  textoPoner: string,
+  poner: (nuevo: LoVistoDeCirugiaYMaterial) => Promise<ResultadoGuardado>,
+): ChoqueDelEmbudo {
+  const comun = { choque, paciente, tuyo };
+  if (choque.tipo === "egresado") return { ...comun, elegir: null };
+  const datos = choque.datos.map((x) => x.dato);
+  return {
+    ...comun,
+    elegir: {
+      titulo: datos.includes("cirugia")
+        ? "Ya contestaron si requiere cirugía"
+        : datos.includes("material")
+          ? "Ya contestaron si requiere material"
+          : "Ya cambió su estado",
+      alAbrir: `Al abrir decía ${datos
+        .map((x) => escribirDatoDeCama(x, visto[x as keyof CirugiaYMaterialVistos]))
+        .join(" · ")}`,
+      textoDejar: "Dejarlo como está",
       textoPoner,
       poner: () => poner(vistoTrasChoque(visto, choque)),
     },
@@ -439,6 +447,12 @@ export function ConHecho({
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
+const TEXTO_SALIDA: Record<SalidaOperado, string> = {
+  alta: "Alta",
+  prealta: "Prealta",
+  en_evolucion: "En evolución",
+};
+
 export function EmbudoSalida({
   p,
   cirugiaId,
@@ -497,22 +511,31 @@ export function EmbudoSalida({
               }
             />
           )}
-          alGuardar={async (a) => {
+          alGuardar={async (a, _, loVisto) => {
             const guardar = async (
               ops: ReturnType<typeof planSalida>,
               visto: LoVistoDeGrave,
             ): Promise<ResultadoGuardado> => {
               const r = await registrarSalidaDelOperadoAccion(p.estanciaId, cirugiaId, ops, {
                 visto,
+                loVisto,
                 clave: v.clave(ops),
               }).catch(noSabemos);
+              // Otra persona le cambió el estado: no se guardó nada; se ve lo de ahora y se vuelve a tocar (1473).
+              const sinVer = aGuardado(r);
+              if (!sinVer.ok && sinVer.cambio) return sinVer;
               if (!r.ok)
                 return conChoque(r, (choque) => {
                   const grave = ops.find((o) => o.tipo === "grave");
+                  const salida = ops.find((o) => o.tipo === "salida");
                   const comun = {
                     choque,
                     paciente: p.nombre,
-                    tuyo: `Grave: ${grave?.motivo ?? ""}`,
+                    tuyo: grave
+                      ? `Grave: ${grave.motivo}`
+                      : [TEXTO_SALIDA[a.salida as SalidaOperado], salida?.motivo]
+                          .filter(Boolean)
+                          .join(": "),
                   };
                   if (choque.tipo === "egresado") return { ...comun, elegir: null };
                   return {
@@ -558,7 +581,43 @@ export function EmbudoSalida({
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
-export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: ContextoEgreso }) {
+/** Se quiso egresar y la ambulancia todavía no está: se quedó en alta demorada. `conCirugia`: sigue también su cirugía. */
+export function hechoSinAmbulancia(
+  p: PacienteSalida,
+  plan: PlanEgreso,
+  estado: EstadoVisible,
+  conCirugia = false,
+): DatosHecho {
+  return {
+    titulo: "Alta demorada · sin ambulancia",
+    excluir: ["egresar"],
+    // Con cirugía, corto: la barra enseña dos renglones.
+    detalle: `${p.nombre} sigue en piso${conCirugia ? ", con su cirugía" : ""}${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}.${conCirugia ? "" : " Cuenta días-cama perdidos."}`,
+    icono: "pausa",
+    color: "naranja",
+    deshacer:
+      estado !== "alta_demorada"
+        ? {
+            hacer: () =>
+              deshacerConSinCirugia(p, plan.sinCirugia ?? null, () =>
+                regresarEstado(p, { estado: "alta_demorada", motivo: "Sin ambulancia" }),
+              ),
+          }
+        : null,
+    textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[estado].toLowerCase()}`,
+  };
+}
+
+export function EmbudoEgreso({
+  p,
+  contexto,
+  aviso,
+}: {
+  p: PacienteSalida;
+  contexto: ContextoEgreso;
+  /** Lo que cambió con su cirugía mientras se egresaba (1475). */
+  aviso?: ReactNode;
+}) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
   const router = useRouter();
   // La misma al reintentar: si otra persona ya lo regresó, no lo vuelve a sacar (1376).
@@ -599,6 +658,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
           loMiraLaBase={(a) => (a.pend === "uno_por_uno" ? ["pendientes"] : [])}
           textoConfirmar={textoConfirmarEgreso}
           sobrio={(a) => a.tipo === "defuncion"}
+          arribaDeOpciones={aviso}
           debajoDelPrimero={
             contexto.estado !== "alta_demorada" && contexto.tipoInicial !== "cambio_servicio" ? (
               <Link
@@ -636,26 +696,7 @@ export function EmbudoEgreso({ p, contexto }: { p: PacienteSalida; contexto: Con
               const defuncion = plan.tipo === "defuncion";
               const cambio = plan.tipo === "cambio_servicio";
               if (!r.valor.egresado || !egresaDeVerdad(plan))
-                listo({
-                  titulo: "Alta demorada · sin ambulancia",
-                  excluir: ["egresar"],
-                  detalle: `${p.nombre} sigue en piso${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}. Cuenta días-cama perdidos.`,
-                  icono: "pausa",
-                  color: "naranja",
-                  deshacer:
-                    contexto.estado !== "alta_demorada"
-                      ? {
-                          hacer: () =>
-                            deshacerConSinCirugia(p, plan.sinCirugia ?? null, () =>
-                              regresarEstado(p, {
-                                estado: "alta_demorada",
-                                motivo: "Sin ambulancia",
-                              }),
-                            ),
-                        }
-                      : null,
-                  textoDeshecho: `Sigue en ${ETIQUETA_ESTADO[contexto.estado].toLowerCase()}`,
-                });
+                listo(hechoSinAmbulancia(p, plan, contexto.estado));
               else
                 listo({
                   titulo: defuncion
@@ -1557,11 +1598,14 @@ export function EmbudoRegresa({
 export function EmbudoRequiereCirugia({
   p,
   materialContestado,
+  visto,
 }: {
   p: PacienteSalida;
   /** «¿Requiere material?» ya contestado en la estancia (0968): no se vuelve a preguntar. */
   materialContestado: boolean | null;
+  visto: CirugiaYMaterialVistos;
 }) {
+  const v = useVistoDelEmbudo(p.estanciaId, visto, cirugiaYMaterialVistosValidos);
   const borrador = useBorradorSalida(p, "requiere-cirugia", "¿Va a requerir cirugía?");
   const pasos = useCallback(
     (a: Respuestas) => pasosRequiereCirugia(a, materialContestado),
@@ -1570,32 +1614,65 @@ export function EmbudoRequiereCirugia({
   return (
     <ConHecho
       estanciaId={p.estanciaId}
-      render={(listo, salir) => (
-        <EmbudoPasos
-          borrador={borrador}
-          titulo={() => "¿Va a requerir cirugía?"}
-          resuelto={<Resuelto p={p} />}
-          iconoResuelto="tijeras"
-          pasos={pasos}
-          unaPregunta
-          alGuardar={async (a, o) => {
-            const si = (o?.valor ?? a.r) === "si";
-            const material = si && a.material ? a.material === "si" : undefined;
-            const r = await responderCirugiaAccion(p.estanciaId, si, material).catch(noSabemos);
-            if (r.ok)
-              listo({
-                titulo: si ? "Entra al protocolo prequirúrgico" : "Seguimiento diario",
-                detalle: si
-                  ? `${p.nombre} · laboratorios, ECG, radiografías y valoraciones quedan pendientes`
-                  : `${p.nombre} · sin protocolo; pedirá la actualización diaria`,
-                icono: si ? "tijeras" : "actividad",
-                color: si ? "azul" : "gris",
-              });
-            return aGuardado(r);
-          }}
-          alSalir={salir}
-        />
-      )}
+      render={(listo, salir) => {
+        async function contestar(
+          si: boolean,
+          material: boolean | undefined,
+          visto: LoVistoDeCirugiaYMaterial,
+        ): Promise<ResultadoGuardado> {
+          const r = await contestarCirugiaAccion(p.estanciaId, {
+            requiere: si,
+            requiereMaterial: material,
+            visto,
+            clave: v.clave({ si, material, visto }),
+          }).catch(noSabemos);
+          if (!r.ok) {
+            if (!choqueDe(r) && r.codigo === "regla") v.alDia();
+            const tuyo = [
+              escribirDatoDeCama("cirugia", si),
+              material === undefined ? "" : escribirDatoDeCama("material", material),
+            ];
+            return conChoque(r, (c) =>
+              preguntarProtocolo(
+                p.nombre,
+                c,
+                visto,
+                tuyo.filter(Boolean).join(" · "),
+                si ? "Poner que sí" : "Poner que no",
+                (nuevo) => {
+                  v.soltarClave(c);
+                  return contestar(si, material, nuevo);
+                },
+              ),
+            );
+          }
+          listo({
+            titulo: si ? "Entra al protocolo prequirúrgico" : "Seguimiento diario",
+            detalle: si
+              ? `${p.nombre} · laboratorios, ECG, radiografías y valoraciones quedan pendientes`
+              : `${p.nombre} · sin protocolo; pedirá la actualización diaria`,
+            icono: si ? "tijeras" : "actividad",
+            color: si ? "azul" : "gris",
+          });
+          return { ok: true };
+        }
+        return (
+          <EmbudoPasos
+            borrador={borrador}
+            visto={v.enBorrador}
+            titulo={() => "¿Va a requerir cirugía?"}
+            resuelto={<Resuelto p={p} />}
+            iconoResuelto="tijeras"
+            pasos={pasos}
+            unaPregunta
+            alGuardar={(a, o) => {
+              const si = (o?.valor ?? a.r) === "si";
+              return contestar(si, si && a.material ? a.material === "si" : undefined, v.visto);
+            }}
+            alSalir={salir}
+          />
+        );
+      }}
     />
   );
 }

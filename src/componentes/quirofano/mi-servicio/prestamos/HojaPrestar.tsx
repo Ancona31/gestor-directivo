@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useContext, useState } from "react";
 import { Icono } from "@/componentes/ui";
 import {
+  faseDelDia,
   loPrestado,
   pasoPrestar,
   puedePrestar,
@@ -49,7 +50,7 @@ export function HojaPrestar({
   const lectura = lecturaProp ?? ms?.lectura ?? null;
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fase = lectura?.faseJunta ?? "sin_ciclo";
+  const fase = faseDelDia(lectura, turno.fecha);
   const reglas = lectura
     ? {
         espaciosPorTurno: lectura.reglas.espaciosPorTurno,

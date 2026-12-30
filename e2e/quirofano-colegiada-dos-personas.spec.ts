@@ -53,7 +53,7 @@ async function entrarALaJunta(browser: Browser, viewport: { width: number; heigh
               from public.colegiada_juntas j, (select '${e.lunes}'::date + (${dias}) as s) x,
                    (select now() - interval '${cerrada ? "8 days" : "5 minutes"}' as t) y
              where j.unidad_id = '${e.unidadId}' and j.quitada_en is null limit 1
-            on conflict (unidad_id, junta_id, semana) do update
+            on conflict (unidad_id, junta_id, dia_junta) do update
               set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en,
                   cerrada_en = excluded.cerrada_en, cerrada_por = excluded.cerrada_por
             returning id`),

@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { crearAlmacenPg, crearPool } from "../src/almacen-pg.js";
 import { crearListaBlanca } from "../src/lista-blanca.js";
 import { registroMudo } from "../src/registro.js";
@@ -102,9 +102,13 @@ describe("vinculación de personal por /start <código>", () => {
     }) as ClienteTelegram["llamar"];
     const control = new AbortController();
     const escucha = escucharTelegram({ cliente, almacen, registro: registroMudo }, control.signal);
-    await new Promise((r) => setTimeout(r, 300));
-    control.abort();
-    await escucha;
+    // Se apaga cuando ya volvió a preguntar, tarde lo que tarde la base; con un plazo fijo, a veces se apagaba antes.
+    try {
+      await vi.waitFor(() => expect(offsets.length).toBeGreaterThan(1), { timeout: 15_000 });
+    } finally {
+      control.abort();
+      await escucha;
+    }
     expect(respuestas.map((r) => r.text)).toEqual([RESPUESTAS.bienvenida, RESPUESTAS.vinculado]);
     expect(offsets[0]).toBe(0);
     expect(offsets[1]).toBe(12);
