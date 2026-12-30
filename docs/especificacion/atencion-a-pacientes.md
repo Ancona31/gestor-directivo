@@ -45,17 +45,17 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
   1. Quien falleció: el mensaje general, como siempre.
   2. Grave, también si está programado, es de urgencia o ya se operó: «El paciente está delicado. Pase con su médico tratante a recibir informes.» y nada más. Al quitárselo en Piso regresa lo normal. El turno, la incapacidad y la queja no cambian. (Á, 30-dic)
   3. Pasó a otro servicio: «El paciente actualmente no está con [servicio]. Acuda al servicio en donde se encuentra internado para más información.» El nombre sale de la configuración. En manejo conjunto siguen sus pendientes de aquí. (Á, 30-dic)
-  4. Se va a otro hospital: que está en espera de traslado, sin fecha de cirugía. (Á, 30-dic)
+  4. Se va a otro hospital, lo diga su envío o la razón de su estado: que está en espera de traslado, sin fecha de cirugía. (Á, 30-dic)
 - **Su estado:**
   - En evolución: solo eso y que se acerque a su médico tratante. Sin el motivo ni lo que ya está. Si tiene fecha, también, y la interconsulta o los donadores que falten. (Á, 30-dic)
-  - Prealta, ya se puede ir, su salida está en trámite (papeles, material u otra causa que no sea que falta el familiar), y de alta en espera de la ambulancia. Si se queda, vuelve a su estado. De alta, solo la cirugía que ya tenga fecha. (Á, 30-dic)
-  - Ya egresó: «El paciente ya no está en piso. Fecha de egreso: 29 de diciembre de 2026.», hasta 30 días después. Trasladado, o si se fue estando grave, lo mismo: sin decirlo ni enseñar la cirugía que tenía. En los demás, si tiene otra de consulta externa, debajo va cómo va esa, en las dos pantallas. (PM, 30-dic)
-  - Ya se operó o se decidió que no: solo que está en piso, sin decir ni una cosa ni la otra. Si le falta otra cirugía, cómo va esa. (Á, 30-dic)
+  - Prealta, ya se puede ir, su salida está en trámite (papeles, material u otra causa que no sea que falta el familiar), y de alta en espera de la ambulancia. La prealta que ya venció se lee como que ya se puede ir. Si se queda, vuelve a su estado. De alta, solo la cirugía que ya tenga fecha. (Á, 30-dic)
+  - Ya egresó: «El paciente ya no está en piso. Fecha de egreso: 29 de diciembre de 2026.», hasta 30 días después. Trasladado, o si se fue estando grave, lo mismo: sin decirlo ni enseñar la cirugía que tenía, tampoco pasados los 30 días. En los demás, si tiene otra de consulta externa, debajo va cómo va esa, en las dos pantallas. (PM, 30-dic)
+  - Ya se operó o se decidió que no: solo que está en piso, sin decir ni una cosa ni la otra. No llevar protocolo quirúrgico no es que no se opere: si tiene fecha, se dice. Si le falta otra cirugía, cómo va esa. (Á, 30-dic)
 - **Su cirugía:**
   - Sin fecha: «Protocolo completo» solo si lo está de verdad, y «Listo, en espera de que le asignen fecha» si además Piso lo da por listo; si no, «Protocolo incompleto» y lo que falta. Si el jefe lo dejó pasar sin completarlo, solo «Listo, en espera de que le asignen fecha». Lo que lo detiene y no se nombra (un resultado, una valoración «no apto», la piel, la transfusión, una tomografía o la radiografía de control) deja «Protocolo incompleto», sin decir qué. (Á, 30-dic)
   - Con su lugar confirmado en Quirófano: «Su cirugía ya está programada», con el día, la hora y «Puede cambiar sin previo aviso, incluso un día antes». Nunca que es urgencia ni que se programó sin su protocolo. Siguen en «Falta» la interconsulta, los donadores y el material. (Á, 30-dic)
   - Apartada, por autorizar o todavía sin lugar: «Su cirugía está en programación. Falta confirmar la fecha.» Sin el día. (PM, 30-dic)
-  - Su día ya pasó y nadie la ha cerrado ni movido: «Estamos actualizando su información; vuelva a consultar más tarde.» La urgencia, desde las 07:00 del día siguiente. (Á, 30-dic)
+  - Su día ya pasó y nadie la ha cerrado ni movido: «Estamos actualizando su información; vuelva a consultar más tarde.» La urgencia, desde las 07:00 del día siguiente; si espera otra cirugía, se dice esa. (Á, 30-dic)
   - Suspendida y sin otro día: «Su cirugía se suspendió. Jefatura está revisando su caso», sin el motivo; también si todavía no se interna. (Á, 30-dic)
   - «Quiero mi fecha» no sale en una urgencia ni con el paciente grave. El jefe lee «En programación». (PM, 30-dic)
   - La valoración de otra especialidad que siga abierta se sigue diciendo en «Falta», aunque para Piso ya no detenga.

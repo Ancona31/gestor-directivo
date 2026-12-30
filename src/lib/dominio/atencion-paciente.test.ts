@@ -118,7 +118,7 @@ describe("lo que lee el paciente", () => {
       fecha: null,
       hora: null,
       llamar: false,
-      urgencia: false,
+      pide: true,
       faltan: ["lab", "mat"],
       vencidos: [],
       pidio: false,

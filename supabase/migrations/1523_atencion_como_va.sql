@@ -39,13 +39,18 @@ begin
     -- La urgencia que nadie ha cerrado, desde las 7 del día siguiente, ya pasó; con o sin lugar.
     $a$    v_puesta := (g.inicio at time zone v_zona)::date >= v_hoy;
 $a$, $b$    v_puesta := (g.inicio at time zone v_zona)::date >= v_hoy;
-    if c.origen = 'urgencia' then
+    -- Reprogramada y sin confirmar, todavía no pasa.
+    if c.origen = 'urgencia' and (g.id is not null or c.programacion_actual_id is null) then
       v_puesta := (now() at time zone v_zona) < (coalesce(g.inicio, c.solicitada_en) at time zone v_zona)::date + 1 + time '07:00';
       if g.id is null and v_puesta then
         v_puesta := null;
       end if;
     end if;
 $b$,
+    -- Esa, sin lugar, no tapa a la que sí espera.
+    $a$y.id is not null, array_position$a$,
+    $b$y.id is not null or (x.origen = 'urgencia' and x.estado = 'programada' and x.programacion_actual_id is null
+              and (now() at time zone v_zona) >= (x.solicitada_en at time zone v_zona)::date + 1 + time '07:00'), array_position$b$,
     $a$from jsonb_array_elements(app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos') m loop$a$,
     $b$from jsonb_array_elements(app.atencion_motivos(e, app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos', c.estado = 'programada')) m loop$b$,
     -- De consulta externa: lo que se venció se le dice aparte, con su nombre. `suyo`, lo demás que le falta.
@@ -71,12 +76,12 @@ $b$,
 
   execute pg_temp.cambiar_1523('app.atencion_quiere_fecha(bytea, uuid)', $a$not in ('espera', 'pasada') then$a$,
     $b$not in ('espera', 'en_programacion', 'pasada')
-     or (app.atencion_cirugia_de(p) ->> 'urgencia')::boolean or not app.atencion_dice_su_cirugia(app.atencion_en_piso(p)) then$b$);
+     or (app.atencion_cirugia_de(p) ->> 'urgencia')::boolean or not app.atencion_dice_su_cirugia(p, app.atencion_en_piso(p)) then$b$);
 
   execute pg_temp.cambiar_1523('app.atencion_inicio(bytea, uuid)',
-    'where x is not null and p.telefono is not null)', 'where x is not null and p.telefono is not null and app.atencion_dice_su_cirugia(v_piso))',
+    'where x is not null and p.telefono is not null)', 'where x is not null and p.telefono is not null and app.atencion_dice_su_cirugia(p, v_piso))',
     $a$when v_piso is null then x -> 'faltan'$a$, $b$when v_piso ->> 'estado' is null then x -> 'suyo'$b$,
-    $a$'llamar', x -> 'llamar',$a$, $b$'llamar', x -> 'llamar', 'urgencia', x -> 'urgencia', 'vencidos', case when v_piso ->> 'estado' is null then x -> 'vencidos' else '[]' end,$b$);
+    $a$'llamar', x -> 'llamar',$a$, $b$'llamar', x -> 'llamar', 'pide', not (x ->> 'urgencia')::boolean, 'vencidos', case when v_piso ->> 'estado' is null then x -> 'vencidos' else '[]' end,$b$);
 
   -- Se encontró, y no tiene nada pendiente. A quien solo conoce otro servicio, y de quien falleció, no se le dice.
   execute pg_temp.cambiar_1523('app.atencion_inicio(bytea, uuid)', $a$    'piso', v_piso,$a$, $b$    'piso', v_piso,
@@ -85,7 +90,7 @@ $b$,
           or exists (select from public.estancias y where y.paciente_id = x and y.servicio_id = p.servicio_id)),$b$);
 
   -- Solo cuenta como vista la fecha que sí se enseña.
-  execute pg_temp.cambiar_1523('app.atencion_vio_fecha(bytea, uuid)', 'case when p.telefono is not null then', 'case when p.telefono is not null and app.atencion_dice_su_cirugia(app.atencion_en_piso(p)) then');
+  execute pg_temp.cambiar_1523('app.atencion_vio_fecha(bytea, uuid)', 'case when p.telefono is not null then', 'case when p.telefono is not null and app.atencion_dice_su_cirugia(p, app.atencion_en_piso(p)) then');
 
   -- El aviso, el médico y que algo lo detiene no llevan hora: no se dice desde cuándo.
   -- El turno para preguntar por su paciente en piso: solo mientras lo lleva este servicio.
@@ -147,11 +152,27 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 comment on function app.atencion_tratante(public.estancias) is 'El médico tratante de un internado, o su suplente si hoy está ausente (1523).';
 
--- Con eso de su estancia, ¿se dice también su cirugía? De quien ya no está internado, la de consulta externa.
-create function app.atencion_dice_su_cirugia(p_piso jsonb) returns boolean
-language sql immutable set search_path = pg_catalog, pg_temp as $$
-  select p_piso is null or p_piso ->> 'estado' is not null or p_piso -> 'solo' = 'false'
+-- Su última estancia terminó en traslado, o se fue estando grave. La cirugía que le pidieron después sí se dice.
+create function app.atencion_calla_su_cirugia(p public.atencion_personas) returns boolean
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce((select t.egreso_en is not null and (t.grave or t.egreso_tipo = 'traslado')
+                          and not exists (select from public.cirugias y where y.id = (app.atencion_cirugia_de(p) ->> 'cirugia_id')::uuid
+                                             and y.servicio_id = p.servicio_id and y.solicitada_en > t.egreso_en)
+                     from (select y.* from public.estancias y
+                            where y.servicio_id = p.servicio_id and y.paciente_id in (select app.atencion_pacientes_de(p)) and y.invalidada_en is null
+                            order by y.egreso_en is null desc, coalesce(y.egreso_en, y.ingreso_en) desc limit 1) t), false)
 $$;
+comment on function app.atencion_calla_su_cirugia(public.atencion_personas) is 'Se fue trasladado o estando grave: la cirugía que tenía ya no se dice (1523).';
+revoke all on function app.atencion_calla_su_cirugia(public.atencion_personas) from public, anon, authenticated, service_role;
+
+-- Con eso de su estancia, ¿se dice también su cirugía? De quien ya no está internado, la de consulta externa.
+-- La que tenía quien se fue trasladado o estando grave no se dice nunca, aunque ya no se diga que egresó.
+create function app.atencion_dice_su_cirugia(p public.atencion_personas, p_piso jsonb) returns boolean
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(case when p_piso is null then not app.atencion_calla_su_cirugia(p) else p_piso ->> 'estado' is not null or p_piso -> 'solo' = 'false' end, false)
+$$;
+comment on function app.atencion_dice_su_cirugia(public.atencion_personas, jsonb) is 'Con lo que se dice de su estancia, ¿se dice también su cirugía? (1523).';
+revoke all on function app.atencion_dice_su_cirugia(public.atencion_personas, jsonb) from public, anon, authenticated, service_role;
 
 create or replace function app.atencion_en_piso(p public.atencion_personas) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -195,13 +216,10 @@ begin
       return null;
     end if;
     -- `solo`: trasladado, o se fue estando grave. Ni a dónde ni por qué, y ninguna cirugía, salvo la que le pidieron después.
-    x := app.atencion_cirugia_de(p);
     return case when e.egreso_tipo = 'cambio_servicio' then '{"estado": null, "aviso": "otro_servicio"}'::jsonb
                 when e.egreso_tipo in ('alta', 'alta_voluntaria', 'traslado')
                   then jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', (e.egreso_en at time zone v_zona)::date,
-                                          'solo', (e.grave or e.egreso_tipo = 'traslado')
-                                            and not exists (select from public.cirugias y where y.id = (x ->> 'cirugia_id')::uuid and y.servicio_id = e.servicio_id
-                                                               and y.solicitada_en > e.egreso_en)) end;
+                                          'solo', app.atencion_calla_su_cirugia(p)) end;
   end if;
 
   v_base := jsonb_build_object('estado', null, 'medico', app.atencion_tratante(e));
@@ -213,14 +231,16 @@ begin
     -- Ya no lo lleva este servicio: tampoco su médico.
     return '{"estado": null, "aviso": "otro_servicio"}';
   end if;
-  if e.envio_tercer_nivel then
+  -- También el que solo lo dice en la razón de su estado.
+  if e.envio_tercer_nivel or (e.estado = 'en_evolucion' and lower(btrim(coalesce(e.estado_motivo, '')))
+      in ('espera de traslado a otra unidad', 'traslado a otra unidad', 'espera de envío a tercer nivel')) then
     return v_base || '{"aviso": "traslado"}';
   end if;
-  v_aviso := case when e.estado = 'prealta' then 'prealta'
+  v_aviso := case when e.estado = 'prealta' and e.prealta_hasta > now() then 'prealta'
                   when e.estado = 'alta_demorada' and app.es_sin_ambulancia(e.estado_motivo) then 'ambulancia'
                   -- Falta algo del hospital para que se vaya; si lo que falta es el familiar, ya se puede ir.
                   when e.estado = 'alta_demorada' and lower(btrim(coalesce(e.estado_motivo, ''))) <> 'familiar no llega' then 'tramite'
-                  when e.estado in ('listo_para_alta', 'alta_demorada') then 'alta'
+                  when e.estado in ('prealta', 'listo_para_alta', 'alta_demorada') then 'alta'
                   when e.estado = 'en_evolucion' then 'evolucion' end;
 
   x := app.atencion_cirugia_de(p);
@@ -228,7 +248,11 @@ begin
   v_estado := x ->> 'estado';
   select y.* into c from public.cirugias y where y.id = v_cirugia and y.servicio_id = e.servicio_id;
   -- Ya se decidió que no se opera: la que tenía no se dice.
-  if e.requiere_protocolo is false and c.estancia_id = e.id and c.origen <> 'urgencia' then
+  -- No llevar protocolo no basta: hay a quien se programa sin él.
+  if e.requiere_protocolo is false and c.estancia_id = e.id and c.origen <> 'urgencia'
+     and exists (select from public.pendientes q where q.estancia_id = e.id and q.servicio_id = e.servicio_id and q.estado = 'cancelado' and q.datos ? 'sin_cirugia'
+                    -- La que se pidió después de decidirlo sí se dice.
+                    and q.cerrado_en >= c.creado_en) then
     v_estado := null;
   end if;
   -- De alta solo se dice la que ya tiene día; en evolución, no que espera.
@@ -361,6 +385,6 @@ begin
     'hora', case when v_estado = 'con_fecha' then to_char((x ->> 'inicio')::timestamptz at time zone v_zona, 'HH24:MI') end);
 end $$;
 
-revoke all on function app.atencion_tratante(public.estancias), app.atencion_dice_su_cirugia(jsonb) from public, anon, authenticated, service_role;
+revoke all on function app.atencion_tratante(public.estancias), app.atencion_dice_su_cirugia(public.atencion_personas, jsonb) from public, anon, authenticated, service_role;
 
 drop function pg_temp.cambiar_1523(regprocedure, text[]);

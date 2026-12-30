@@ -144,8 +144,8 @@ export interface InicioDelPaciente {
     hora: string | null;
     /** Su solicitud trae un teléfono al cual llamarle; no se dice cuál. */
     llamar: boolean;
-    /** No espera fecha: no la pide. */
-    urgencia: boolean;
+    /** Puede pedir su fecha. */
+    pide: boolean;
     faltan: Falta[];
     /** De consulta externa: lo que ya se venció. No se repite en `faltan`. */
     vencidos: Vencido[];
@@ -349,7 +349,7 @@ export function leerInicio(
           fecha: siHay(cirugia.fecha),
           hora: siHay(cirugia.hora),
           llamar: cirugia.llamar === true,
-          urgencia: cirugia.urgencia === true,
+          pide: cirugia.pide !== false,
           faltan: leerFaltas(cirugia.faltan),
           vencidos: leerVencidos(cirugia.vencidos),
           pidio: cirugia.pidio === true,

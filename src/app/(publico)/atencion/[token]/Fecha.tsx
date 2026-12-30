@@ -73,7 +73,7 @@ export function Fecha({
               </p>
             ) : null}
           </div>
-          {cirugia.pidio || cirugia.urgencia ? null : (
+          {cirugia.pidio || !cirugia.pide ? null : (
             <Boton
               tamano="grande"
               ancho="completo"
@@ -105,13 +105,13 @@ export function Fecha({
   const { estado, faltan, vencidos } = cirugia;
   const vencido = loVencido(vencidos);
   const renovar = vencido ? <Cuidado>{vencido}</Cuidado> : null;
-  // De la urgencia de quien no se ha internado, solo cómo va.
+  // De quien no puede pedirla y no se ha internado, solo cómo va.
   const loQueFalta = (sinFaltas: string) => (
     <>
       {renovar}
       {faltan.length ? (
         <LoSuyo titulo="Falta" cuales={faltan} />
-      ) : vencido || cirugia.urgencia ? null : (
+      ) : vencido || !cirugia.pide ? null : (
         <Nota>{sinFaltas}</Nota>
       )}
     </>

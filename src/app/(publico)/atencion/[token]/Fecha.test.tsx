@@ -93,7 +93,7 @@ describe("de consulta externa", () => {
   });
 
   it("una urgencia sin internarse: que está en programación, y nada más", () => {
-    const de = (estado: string) => suFecha({ cirugia: { estado, urgencia: true, faltan: [] } });
+    const de = (estado: string) => suFecha({ cirugia: { estado, pide: false, faltan: [] } });
     expect(de("en_programacion")).toContain("Falta confirmar la fecha.");
     expect(de("en_programacion")).not.toMatch(/No le falta nada|Quiero|urgencia/);
     expect(leido(de("pasada"))).toMatch(/Su cirugía Estamos actualizando su información/);
@@ -184,7 +184,7 @@ describe("internado: las dos pantallas dicen lo mismo", () => {
       expect(de(estado)).toContain("Quiero mi fecha");
     expect(de("con_fecha", dia)).not.toContain("Quiero");
     expect(de("suspendida")).not.toContain("Quiero");
-    expect(de("en_programacion", { urgencia: true })).not.toContain("Quiero");
+    expect(de("en_programacion", { pide: false })).not.toContain("Quiero");
     expect(suPiso({ piso: { ...va, estado: "espera" } })).not.toContain("Quiero");
     expect(suFecha({ piso: { aviso: "delicado" } })).not.toContain("Quiero");
   });

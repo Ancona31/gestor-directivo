@@ -70,7 +70,7 @@ begin
     assert pg_temp.va(q) = 'null', q;
     assert pg_temp.error_de(format('select pg_temp.quiere(%L)', q)) = '22023', q;
   end loop;
-  assert pg_temp.va('a') = '{"estado": "espera", "fecha": null, "hora": null, "llamar": false, "faltan": [], "pidio": false, "urgencia": false, "vencidos": []}', pg_temp.va('a')::text;
+  assert pg_temp.va('a') = '{"estado": "espera", "fecha": null, "hora": null, "llamar": false, "faltan": [], "pidio": false, "pide": true, "vencidos": []}', pg_temp.va('a')::text;
   update public.pacientes set fecha_nacimiento = null, curp = null where id = pg_temp.id_de('a');
   for q in select que from visto where que = 'a' or que like 'ab %' loop
     assert pg_temp.va(q) ->> 'estado' = 'espera', q;
@@ -149,7 +149,7 @@ declare
   cuando timestamptz;
 begin
   assert r ->> 'estado' = 'con_fecha' and r ->> 'fecha' = (select (inicio at time zone 'America/Mexico_City')::date::text from public.programaciones_quirofano where id = pg_temp.id_de('a'))
-     and (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{estado,faltan,fecha,hora,llamar,pidio,urgencia,vencidos}', 'ni sala, ni operación: ' || r;
+     and (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{estado,faltan,fecha,hora,llamar,pide,pidio,vencidos}', 'ni sala, ni operación: ' || r;
   assert pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023', 'con fecha ya no la pide';
   perform pg_temp.entrar('a', 'jefe');
   assert jsonb_array_length(app.atencion_del_dia() -> 'casa') = 0, 'con fecha sale de la lista';
@@ -241,7 +241,7 @@ select pg_temp.agregar('a', 'cirugia_suspensiones', '{"egreso_estancia_id": null
 set local session_replication_role = origin;
 do $$
 begin
-  assert pg_temp.va('a') = '{"estado": "suspendida", "fecha": null, "hora": null, "llamar": false, "faltan": ["lab", "val"], "pidio": true, "urgencia": false, "vencidos": []}', pg_temp.va('a')::text;
+  assert pg_temp.va('a') = '{"estado": "suspendida", "fecha": null, "hora": null, "llamar": false, "faltan": ["lab", "val"], "pidio": true, "pide": true, "vencidos": []}', pg_temp.va('a')::text;
   assert pg_temp.error_de('select pg_temp.quiere(''a'')') = '22023', 'la suspendida ya la está viendo jefatura';
   -- Se venció la preoperatoria y no ha traído la preanestésica: cada una en su lugar.
   update public.solicitudes_externa set labs_fecha = current_date - 400, vpo_fecha = current_date - 400 where servicio_id = pg_temp.id_de('a');

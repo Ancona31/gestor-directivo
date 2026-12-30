@@ -99,7 +99,7 @@ begin
   perform pg_temp.antes(x.id);
   assert pg_temp.inicio(h) -> 'piso' ->> 'actualizado' = viejo, 'desde que se programó: ' || (pg_temp.inicio(h) -> 'piso')::text;
 
-  assert not (pg_temp.inicio(h) -> 'cirugia' ->> 'urgencia')::boolean and pg_temp.quiere(h) = 'listo', 'mientras se confirma, puede pedirla';
+  assert (pg_temp.inicio(h) -> 'cirugia' ->> 'pide')::boolean and pg_temp.quiere(h) = 'listo', 'mientras se confirma, puede pedirla';
 
   -- 2. Apartada en la mesa, y por autorizar: tampoco dice el día.
   perform set_config('app.mesa_escribe', '1', true);
@@ -136,6 +136,13 @@ begin
      and r::text not like '%reservado%' and r::text not like '%' || d || '%', r::text;
   assert (select app.atencion_cirugia_de(p) ->> 'estado' from public.atencion_personas p join visto v on v.persona = p.id where v.h = probar.h) = 'con_fecha', 'el jefe ve todo';
   assert pg_temp.quiere(h) = '22023', 'grave: no pide fecha';
+  -- Ni con su cirugía en espera, que es la que sí se pide.
+  set local session_replication_role = replica;
+  update public.cirugias set estado = 'en_cola', programacion_actual_id = null where id = c;
+  assert (select app.atencion_cirugia_de(p) ->> 'estado' from public.atencion_personas p join visto v on v.persona = p.id where v.h = probar.h) = 'espera'
+     and pg_temp.quiere(h) = '22023', 'grave y en espera';
+  update public.cirugias set estado = 'programada', programacion_actual_id = g where id = c;
+  set local session_replication_role = origin;
   -- Sin dejar su teléfono, o con otro número, lo mismo que hoy.
   update public.atencion_personas set telefono = null where servicio_id = s;
   assert pg_temp.inicio(h) -> 'piso' = 'null', 'sin su teléfono no se le dice';
@@ -160,12 +167,29 @@ begin
   -- 6. La urgencia: sin lugar, y con lugar. También si Piso todavía lo tenía listo para programar.
   update public.cirugias set origen = 'urgencia', programacion_actual_id = null where id = c;
   assert pg_temp.dice(h) = sin_dia, pg_temp.dice(h);
-  assert (pg_temp.inicio(h) -> 'cirugia' ->> 'urgencia')::boolean and pg_temp.quiere(h) = '22023', 'una urgencia no pide fecha';
+  assert not (pg_temp.inicio(h) -> 'cirugia' ->> 'pide')::boolean and pg_temp.inicio(h)::text not like '%urgencia%' and pg_temp.quiere(h) = '22023', 'una urgencia no pide fecha';
   update public.estancias set estado = 'listo_para_programar' where id = x.id;
   assert pg_temp.dice(h) = sin_dia, pg_temp.dice(h);
   update public.programaciones_quirofano set fecha = d, inicio = ini, fin = ini + interval '90 minutes' where id = g;
   update public.cirugias set programacion_actual_id = g where id = c;
   assert pg_temp.dice(h) = '- | con_fecha | ' || d || ' | [] | [] | -', pg_temp.dice(h);
+  -- Suspendida y vuelta a programar, pedida hace días: apartada o por autorizar no ha pasado.
+  update public.cirugias set solicitada_en = now() - interval '5 days' where id = c;
+  update public.programaciones_quirofano set autorizacion = 'por_autorizar' where id = g;
+  assert pg_temp.dice(h) = sin_dia, pg_temp.dice(h);
+  update public.programaciones_quirofano set autorizacion = 'autorizada' where id = g;
+  assert pg_temp.dice(h) = '- | con_fecha | ' || d || ' | [] | [] | -', pg_temp.dice(h);
+  -- La que nadie cerró no tapa a la que sí espera.
+  update public.cirugias set programacion_actual_id = null where id = c;
+  insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, procedimiento_planeado_cie9, procedimiento_planeado_texto, diagnostico_cie10, diagnostico_texto, estado, solicitada_en, folio)
+    values (u, s, x.paciente_id, x.id, 'piso', '79.35', 'Clavo', 'S72.0', 'Fractura ficticia', 'programada', now() - interval '6 days', 900) returning id into i;
+  assert pg_temp.dice(h) = sin_dia, pg_temp.dice(h);
+  update public.cirugias set estado = 'suspendida' where id = i;
+  assert pg_temp.dice(h) like '- | suspendida | %', pg_temp.dice(h);
+  update public.cirugias set estado = 'en_cola' where id = i;
+  assert pg_temp.dice(h) like '- | espera | %', pg_temp.dice(h);
+  delete from public.cirugias where id = i;
+  update public.cirugias set solicitada_en = now(), programacion_actual_id = g where id = c;
   -- Ya operado, o de otra estancia, no.
   update public.cirugias set estado = 'realizada' where id = c;
   assert pg_temp.dice(h) not like '%con_fecha%' and pg_temp.dice(h) not like '%en_programacion%', pg_temp.dice(h);
@@ -216,10 +240,19 @@ begin
   assert (select count(*) from public.atencion_fechas_vistas where servicio_id = s) = 1, 'sí la vio';
   -- Se decidió que no se opera: tampoco su fecha, ni cuenta que la vio.
   delete from public.atencion_fechas_vistas where servicio_id = s;
+  -- Sin protocolo quirúrgico pero con su fecha: se dice y puede pedirla (así llega el de consulta externa que se interna).
   perform pg_temp.pone(format('update public.estancias set requiere_protocolo = false where id = %L', e));
-  assert pg_temp.dice(h) = 'evolucion | - | - | ["don"] | [] | -', pg_temp.dice(h);
+  assert pg_temp.dice(h) = 'evolucion | con_fecha | ' || d || ' | ["don"] | [] | -', 'no llevar protocolo no es que no se opere: ' || pg_temp.dice(h);
+  perform pg_temp.pone(format('update public.estancias set requiere_protocolo = true where id = %L', e));
+  perform app.fn_crear_pendiente(e, 'rx_torax', null, '{}', gen_random_uuid());
+  perform app.fn_se_va_sin_operarse(e, 'manejo_conservador');
+  assert not (select requiere_protocolo from public.estancias where id = e) and pg_temp.dice(h) = 'evolucion | - | - | ["don"] | [] | -', pg_temp.dice(h);
   perform app.atencion_vio_fecha(pg_temp.canal(h), (select persona from visto v where v.h = su_estado.h));
   assert not exists (select from public.atencion_fechas_vistas where servicio_id = s) and pg_temp.quiere(h) = '22023', 'no vio lo que no se le enseñó';
+  -- La que se pidió después de decidirlo sí.
+  perform pg_temp.pone(format('update public.cirugias set creado_en = now() + interval ''1 minute'' where id = %L', c));
+  assert pg_temp.dice(h) = 'evolucion | con_fecha | ' || d || ' | ["don"] | [] | -', pg_temp.dice(h);
+  perform pg_temp.pone(format('update public.cirugias set creado_en = now() where id = %L', c));
   perform pg_temp.pone(format(est, 'programado', null, e));
   assert pg_temp.dice(h) = '- | - | - | ["don"] | [] | -', pg_temp.dice(h);
   perform pg_temp.pone(format('update public.estancias set requiere_protocolo = true where id = %L', e));
@@ -242,6 +275,10 @@ begin
     assert pg_temp.dice(h) = (r ->> 'a') || ' | - | - | [] | [] | -', pg_temp.dice(h);
     perform pg_temp.pone(format('update public.cirugias set estado = ''realizada'' where id = %L', c));
   end loop;
+  -- La prealta que ya venció: ya se puede ir.
+  perform pg_temp.pone(format(est, 'prealta', null, e));
+  perform pg_temp.pone(format('update public.estancias set prealta_hasta = now() - interval ''3 days'' where id = %L', e));
+  assert pg_temp.dice(h) = 'alta | - | - | [] | [] | -', pg_temp.dice(h);
   perform pg_temp.pone(format(est, 'en_evolucion', 'Reservado', e));
   -- Ya operado, su radiografía de control no deja incompleto ningún protocolo.
   perform app.fn_crear_pendiente(e, 'rx_control', null, '{}', gen_random_uuid());
@@ -253,6 +290,14 @@ begin
   perform app.fn_envio_tercer_nivel(e, true);
   assert pg_temp.dice(h) = 'traslado | - | - | -' and pg_temp.inicio(h)::text not like '%' || d || '%', pg_temp.dice(h);
   perform app.fn_envio_tercer_nivel(e, false);
+  -- Lo mismo si solo lo dice la razón de su estado; y en espera de fecha, tampoco la pide.
+  foreach r in array array['"Espera de traslado a otra unidad"', '"Traslado a otra unidad"', '"Espera de envío a tercer nivel"']::jsonb[] loop
+    perform pg_temp.pone(format(est, 'en_evolucion', r #>> '{}', e));
+    assert pg_temp.dice(h) = 'traslado | - | - | -' and pg_temp.inicio(h)::text not like '%' || d || '%', r || pg_temp.dice(h);
+  end loop;
+  perform pg_temp.pone(format('update public.cirugias set estado = ''en_cola'', programacion_actual_id = null where id = %L', c));
+  assert pg_temp.dice(h) = 'traslado | - | - | -' and pg_temp.quiere(h) = '22023', 'no se le enseña ninguna: ' || pg_temp.quiere(h);
+  perform pg_temp.pone(format(est, 'en_evolucion', 'Reservado', e));
 
   -- En manejo conjunto siguen sus pendientes de aquí.
   perform pg_temp.pone(format('update public.cirugias set estado = ''cancelada'', programacion_actual_id = null where id = %L', c));
@@ -263,6 +308,9 @@ begin
   perform app.fn_pasa_a_otro_servicio(e, 'Medicina interna', 'Reservado', true);
   assert pg_temp.inicio(h) -> 'piso' = '{"estado": null, "aviso": "otro_servicio"}' and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
   assert not exists (select from privado.atencion_piso_dicho where servicio_id = s), 'ni se conserva lo que se le decía';
+  perform pg_temp.pone(format('update public.cirugias set estado = ''en_cola'' where id = %L', c));
+  assert pg_temp.quiere(h) = '22023', 'con otro servicio no pide fecha aquí';
+  perform pg_temp.pone(format('update public.cirugias set estado = ''cancelada'' where id = %L', c));
   perform app.fn_concluir_manejo_conjunto(e);
 
   -- 10. Su médico; ausente, quien lo suple si hoy sí está. De baja, nadie.
@@ -285,7 +333,16 @@ begin
   perform pg_temp.pone(format('update public.estancias set egreso_en = now(), egreso_tipo = ''traslado'' where id = %L', e));
   assert pg_temp.inicio(h) -> 'piso' = jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', hoy, 'solo', true)
      and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
-  perform pg_temp.pone(format('update public.estancias set egreso_tipo = ''cambio_servicio'' where id = %L', e));
+  -- Pasados los 30 días tampoco regresa la que tenía; la que le pidieron después, sí.
+  perform pg_temp.pone(format('update public.cirugias set estancia_id = null, origen = ''externa'', solicitada_en = now() - interval ''50 days'' where id = %L', c));
+  foreach r in array array['{"t": "traslado", "g": false}', '{"t": "alta", "g": true}']::jsonb[] loop
+    perform pg_temp.pone(format('update public.estancias set egreso_en = now() - interval ''31 days'', egreso_tipo = %L, grave = %L, grave_motivo = %L where id = %L', r ->> 't', r ->> 'g', case when r ->> 'g' = 'true' then 'Reservado' end, e));
+    assert pg_temp.inicio(h) -> 'piso' = 'null' and pg_temp.inicio(h) -> 'cirugia' = 'null' and (pg_temp.inicio(h) -> 'conocido')::boolean, (pg_temp.inicio(h) -> 'cirugia')::text;
+  end loop;
+  perform pg_temp.pone(format('update public.cirugias set solicitada_en = now() where id = %L', c));
+  assert pg_temp.inicio(h) -> 'cirugia' ->> 'estado' = 'con_fecha', (pg_temp.inicio(h) -> 'cirugia')::text;
+  perform pg_temp.pone(format('update public.cirugias set estancia_id = %L, origen = ''piso'' where id = %L', e, c));
+  perform pg_temp.pone(format('update public.estancias set egreso_en = now(), egreso_tipo = ''cambio_servicio'', grave = false, grave_motivo = null where id = %L', e));
   assert pg_temp.inicio(h) -> 'piso' ->> 'aviso' = 'otro_servicio' and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
   perform pg_temp.pone(format('update public.estancias set grave = true, grave_motivo = ''Reservado'', egreso_tipo = ''alta'' where id = %L', e));
   assert pg_temp.inicio(h) -> 'piso' = jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', hoy, 'solo', true) and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
@@ -311,7 +368,7 @@ begin
   assert pg_temp.inicio('a') -> 'piso' = 'null' and pg_temp.inicio('a') -> 'cirugia' = 'null' and (pg_temp.inicio('a') -> 'conocido')::boolean;
   update public.cirugias set estado = 'programada', origen = 'urgencia', estancia_id = null, solicitada_en = now() where id = (select id from public.cirugias where paciente_id = k limit 1);
   x := pg_temp.inicio('a') -> 'cirugia';
-  assert x ->> 'estado' = 'en_programacion' and (x ->> 'urgencia')::boolean, x::text;
+  assert x ->> 'estado' = 'en_programacion' and not (x ->> 'pide')::boolean, x::text;
   update public.cirugias set solicitada_en = now() - interval '3 days' where paciente_id = k;
   assert pg_temp.inicio('a') -> 'cirugia' ->> 'estado' = 'pasada' and pg_temp.inicio('a') -> 'cirugia' -> 'fecha' = 'null';
   update public.estancias set egreso_tipo = 'defuncion' where paciente_id = k;
