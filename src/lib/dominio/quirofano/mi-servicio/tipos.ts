@@ -165,7 +165,7 @@ export interface ItemColaMs {
   posicion: number | null;
   subidaEn: string | null;
   urgente: boolean;
-  /** Externa: la marcó la jefatura (1593). */
+  /** Externa: la marcó la jefatura (1495). */
   prioritaria?: boolean;
   /** Piso: horas del reloj de cadera, si aplica. */
   relojHoras?: number | null;

@@ -134,7 +134,7 @@ export const ACTIVAS: readonly EstadoConcentrado[] = ["en_cola", "programada", "
 
 export const esActiva = (s: Pick<SolicitudServicio, "estado">) => ACTIVAS.includes(s.estado);
 
-/** La marcó la jefatura y sigue viva: va primero en consulta externa (1593). */
+/** La marcó la jefatura y sigue viva: va primero en consulta externa (1495). */
 export const esPrioritaria = (s: Pick<SolicitudServicio, "estado" | "prioritariaEn">) =>
   esActiva(s) && s.prioritariaEn !== null;
 

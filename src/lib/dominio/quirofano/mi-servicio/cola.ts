@@ -3,7 +3,7 @@
  *  - Piso, sugerido: cadera con reloj (más horas primero) → mayor estancia → niños (< 15) y adultos
  *    mayores (≥ 65); los detenidos, al final. Externa: el sugerido ya viene de la base.
  *  - Acomodo a mano (`cola_orden`): primero los acomodados, en su orden; los recién llegados después.
- *    La externa que marcó la jefatura va antes que todos, hasta que la acomoden a mano (1593).
+ *    La externa que marcó la jefatura va antes que todos, hasta que la acomoden a mano (1495).
  */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 import type { ColaMs, ItemColaMs } from "./tipos";
