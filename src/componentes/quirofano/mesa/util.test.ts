@@ -318,6 +318,8 @@ describe("arrastrar en la mesa: las reglas de siempre", () => {
     expect(puedeMover(lectura("jefe"), c, turno(), "2027-01-12")).toBe(false);
     expect(puedeMover(lectura("jefe"), { ...c, porAutorizar: "mover" }, turno(), hoy)).toBe(false);
     expect(puedeMover(lectura("moderador"), c, { propiaDe: "uro" }, hoy)).toBe(false);
+    // Ya operada, tampoco: la base no la mueve.
+    expect(puedeMover(lectura("moderador"), { ...c, operada: true }, turno(), hoy)).toBe(false);
   });
 
   it("dice si cabe o por qué no", () => {
