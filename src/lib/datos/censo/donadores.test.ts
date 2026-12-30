@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { deshacerDonadores, leerDonadores, registrarDonadores } from "./donadores";
+import {
+  deshacerDonadores,
+  leerCuentasDelPendiente,
+  leerDonadores,
+  registrarDonadores,
+} from "./donadores";
 
 type Respuesta = { data?: unknown; error?: unknown };
 function cliente(responder: (nombre: string) => Respuesta) {
@@ -27,6 +32,31 @@ describe("leer los donadores", () => {
   it("si falla, el censo se ve igual", async () => {
     const { c } = cliente(() => ({ error: { code: "42501", message: "no" } }));
     expect((await leerDonadores(c)).size).toBe(0);
+  });
+});
+
+describe("las cuentas de un pendiente, con su hoja abierta", () => {
+  const cuenta = { id: "c", llegaron: 0, comentario: "Vienen mañana", en: "2027-01-04", por: null };
+  it("trae solo las suyas; sin ninguna, vacío", async () => {
+    const { c, llamadas } = cliente(() => ({
+      data: [
+        {
+          estancia_id: "e",
+          pedidos: 2,
+          llegaron: 0,
+          contestado: true,
+          abiertos: { p: [cuenta], otro: [] },
+        },
+      ],
+    }));
+    expect(await leerCuentasDelPendiente(c, "e", "p")).toEqual([cuenta]);
+    expect(await leerCuentasDelPendiente(c, "e", "ya-cerrado")).toEqual([]);
+    expect(llamadas[0].args).toEqual({ p_estancias: ["e"] });
+  });
+
+  it("si no se pudo leer, lo dice: no es lo mismo que no haber ninguna", async () => {
+    const { c } = cliente(() => ({ error: { code: "42501", message: "no" } }));
+    await expect(leerCuentasDelPendiente(c, "e", "p")).rejects.toThrow();
   });
 });
 
