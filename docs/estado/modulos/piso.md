@@ -83,6 +83,14 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+    - **RELEVO 30-dic, 20:23 UTC (vale sobre todo lo de abajo):**
+      - **Unidos:** 445 y 452 (149). develop = d9e8ad4f6.
+      - **97** (PR 439 en 45ab49f28; local 5b5e4ab25 en `/home/user/piso-impresion`): ya sin lo de «Formatos», con la 1527, el 445 y la menor de Rendimiento (la app no se recarga con la hoja de compartir abierta). ab2359c456d51fa6d corre la tanda de navegador. Luego subir, descripción, verde, que Base y Quirófano vean solo la diferencia desde 45ab49f28, y sha al PM. Después, los pasos de Safari (`scratchpad/pasos-safari-97.md`).
+      - **442** (78a076199, verde): falta el dictamen de Rendimiento (`listas-con-freno` 192 de 192).
+      - **454** («atrás» y «Marcar grave», 1233f95fa): lo revisa Material; luego REPORTE al PM. `requiere-sin-pisar:221` no volvió a fallar en 250 vueltas; el hueco de `anotarLlegada()` se avisó a Base.
+      - **156** (Ángel): **A**, «Copiar» la afiliación copia solo el número, PR 456 (8fdd643d9), lo revisa Material. **B**, tres maquetas de la tarjeta del paciente, ya con Ángel por el PM; no se construye nada hasta que elija. Archivos en `scratchpad/maquetas-156/`; las hizo a2f8e18386f12c757.
+      - **154** (Quirófano, PR 455, 1528): faltaban dos casos del «No» del material al reintentar y limitar `:463`; lo revisa a9273f185b7d84cc5 cuando avisen. **El egreso no se toca** hasta que Ángel conteste (el PM retiró lo de regresar a «Suspendidas»).
+      - **Navegador:** ab2359. Libres: a17e5, a9273, a2eddd, a2f8e.
     - **RELEVO 30-dic, 19:00 UTC (vale sobre todo lo de abajo):**
       - **Decidió Ángel (por el PM):** 1) textos y pantallas del 97, 149 y «Marcar grave»: «Quedan así». 2) «Formatos»: «No, que solo imprima»: imprimir ahí no mueve ningún pendiente; se quita del 97 ese avance, su pregunta y sus textos, y de develop si ya lo hace (decirlo al PM). Lo impreso desde el pendiente sigue igual. 3) 154: la suspendida aparece al ingresar por cualquier camino; ya se acordó con Quirófano, que construye y manda el sha.
       - **develop** = 325a83649 (446 dentro) + la 1526 de Administrativo.
