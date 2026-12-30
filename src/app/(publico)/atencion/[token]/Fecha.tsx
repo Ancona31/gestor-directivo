@@ -4,7 +4,18 @@ import { useEffect, type ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
 import { diaCompleto } from "@/lib/dominio/atencion";
 import { SIN_INFORMACION, type InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
-import { Atras, Cuidado, Final, Informes, LoSuyo, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
+import {
+  Atras,
+  Cuando,
+  Cuidado,
+  Final,
+  Informes,
+  LoSuyo,
+  Solo,
+  Tarjeta,
+  Titulo,
+  useEnvio,
+} from "./piezas";
 import type { Pedir } from "./usePaciente";
 
 const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
@@ -13,25 +24,22 @@ const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
 export function Fecha({
   cirugia,
   enPiso,
-  telefono,
   pedir,
   alVolver,
-  alCambiarTelefono,
 }: {
   cirugia: InicioDelPaciente["cirugia"];
   /** Internado: cómo va se lo dicen en informes, siempre; si no le falta nada, no se dice. */
   enPiso: boolean;
-  telefono: string | null;
   pedir: Pedir;
   alVolver: () => void;
-  alCambiarTelefono: () => void;
 }) {
   const { enviando, enviar, aviso } = useEnvio(pedir);
   const fecha = cirugia?.fecha ?? null;
+  const hora = cirugia?.hora ?? null;
   const puesta = cirugia?.estado === "con_fecha";
   useEffect(() => {
     if (puesta) void pedir({ que: "fecha" });
-  }, [fecha, puesta, pedir]);
+  }, [fecha, hora, puesta, pedir]);
 
   const atras = <Atras alVolver={alVolver} />;
   if (!cirugia)
@@ -90,27 +98,19 @@ export function Fecha({
         {atras}
         <Titulo>Su cirugía</Titulo>
         <Pasos va={3} />
-        <Tarjeta>
-          <p className="text-cuerpo text-texto-secundario">Fecha probable</p>
-          <p className="text-titulo-grande font-bold text-balance">{diaCompleto(fecha)}</p>
-        </Tarjeta>
+        <Cuando que="Fecha probable" fecha={fecha} hora={hora} />
         <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
-        <section className="esquina-continua flex gap-3 rounded-grupo bg-acento-suave p-4">
-          <Icono nombre="telefono" tamano={24} className="shrink-0 text-acento" />
-          <div>
-            <p className="text-cuerpo font-semibold tabular-nums">
-              {`Esté atento al teléfono que termina en ${telefono}`}
-            </p>
-            <p className="mt-1 text-cuerpo">Trabajo social le llamará para confirmar su cirugía.</p>
-            <button
-              type="button"
-              onClick={alCambiarTelefono}
-              className="mt-1 -mb-2 min-h-toque text-cuerpo font-medium text-acento active:opacity-50"
-            >
-              Cambiar teléfono
-            </button>
-          </div>
-        </section>
+        {enPiso || !cirugia.llamar ? null : (
+          <section className="esquina-continua flex gap-3 rounded-grupo bg-acento-suave p-4">
+            <Icono nombre="telefono" tamano={24} className="shrink-0 text-acento" />
+            <div>
+              <p className="text-cuerpo font-semibold">
+                Esté atento al teléfono que le dio a su médico cuando programó su cirugía
+              </p>
+              <p className="mt-1 text-cuerpo">Trabajo social le llamará ahí para confirmarla.</p>
+            </div>
+          </section>
+        )}
         {loQueFalta("No le falta nada.")}
       </>
     );

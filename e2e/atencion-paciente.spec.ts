@@ -120,7 +120,7 @@ async function solicitar(browser: Browser, servicioId: string, medico: string, n
   await campo("agregado").fill("1m1990or");
   await expect(campo("edad")).not.toHaveValue("");
   await campo("nombre").fill(nombre);
-  await campo("telefono").fill("9990000001");
+  await campo("telefono").fill("5500000015");
   for (const [catalogo, texto, codigo] of [
     ["CIE-10", "fractura radio", "S52"],
     ["CIE-9", "reduccion abierta radio", "79."],
@@ -456,7 +456,7 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
     `/quirofano?programar=${cirugia}&regreso=${cirugia}`,
   );
 
-  // Ya tiene fecha: la lee, sin hora ni sala, y deja de buscarla.
+  // Ya tiene fecha: la lee con su hora, sin sala, y deja de buscarla.
   const dia = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}') + 8`));
   const aLas = (h: number) =>
     `('${dia}'::timestamp + interval '${h} hours') at time zone app.zona_horaria_unidad('${unidadId}')`;
@@ -480,6 +480,9 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
   await casa.getByRole("button", { name: /^Mi fecha de cirugía/ }).click();
   await expect(casa.getByText("Fecha probable")).toBeVisible();
   await expect(casa.getByText(diaCompleto(dia))).toBeVisible();
+  await expect(casa.getByText("8:00 de la mañana")).toBeVisible();
+  await expect(casa.getByText(/Esté atento al teléfono que le dio a su médico/)).toBeVisible();
+  await expect(casa.getByRole("button", { name: "Cambiar teléfono" })).toHaveCount(0);
   await expect(casa.locator("body")).not.toContainText("Sala 1");
   await expect(casa.locator("body")).not.toContainText("Rodilla");
   await expect

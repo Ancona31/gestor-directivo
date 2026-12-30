@@ -552,6 +552,13 @@ const aLas = (hora: string) => `${hora.startsWith("01") ? "la" : "las"} ${horaCo
 export const diaCompleto = (fecha: string) =>
   `${DIAS_SEMANA[diaDeLaSemana(fecha) - 1].nombre} ${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}`;
 
+/** «8:00 de la mañana», «12:30 de la tarde». */
+export function horaHablada(hora: string): string {
+  const h = Number(hora.slice(0, 2));
+  const parte = h < 6 ? "madrugada" : h < 12 ? "mañana" : h < 19 ? "tarde" : "noche";
+  return `${h % 12 || 12}${hora.slice(2, 5)} de la ${parte}`;
+}
+
 /** «hoy» o «el 26 dic». */
 export const cuandoFue = (fecha: string, hoy: string) =>
   fecha === hoy ? "hoy" : `el ${diaYMes(fecha)}`;
