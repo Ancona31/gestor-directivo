@@ -89,7 +89,9 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## AHORA: 30-dic, 01:00 UTC (manda sobre lo de abajo)
 - **411, unido** (quedó como 1463). 411, 407 y 409 juntos: 368 de 368 SQL.
 - **Segundo PR de Quirófano del 125** (rama `qx-candado-de-su-servicio`, 038f4f7de, 1477): pasa, enviado. El detalle va solo por mensaje.
-- **1487:** ese PR, el 407 y el 409 mueven la misma tabla de grupos; quien entre después la vuelve a sacar.
+- **Acceso:** 409 (a260128ff), 415 (d80aacf99) y 418 (ffba11be4, 1493): pasan, enviados. Orden: 407, 409, 418.
+- **Base de navegador (56322):** al día hasta la 1493, menos la 1469 (los datos de prueba viejos chocan con su índice) y con la 1457 sin comprobar; sigue la 1611 vieja.
+- **1487:** ese PR, el 407, el 409 y el 418 mueven la misma tabla de grupos; quien entre después la vuelve a sacar.
 - **385, unido** (1460). **392:** pasa, enviado.
 - **389, unido** (1461).
 - **399** (f48a106e7, CI en verde; `programar-la-ultima` 90 de 90): lo revisa Rendimiento. Al recibir «pasa» y la línea del conector, avisar al PM con «pasa», MCP y verde. Qué hace «Deshacer» con algo de hoy lo decide Ángel: no cambiar la app.
