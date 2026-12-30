@@ -167,7 +167,9 @@ export function useGuardadosDePersona({
           const puesto = loPusisteALas();
           const antes = visto[campo] ?? null;
           return {
-            mensaje: `${titulo} de ${p.nombre} guardado.`,
+            mensaje: r.aBase
+              ? `${p.nombre} quedó como médico de base.`
+              : `${titulo} de ${p.nombre} guardado.`,
             // Si ya decía eso, no hay nada suyo que deshacer; y a vacío solo regresa lo que puede quedar vacío.
             deshacer:
               r.igual || (antes === null && !aceptaVacio(campo, p.tipo))

@@ -1750,6 +1750,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"exigir_matricula_sin_suplente":
+{ Args: { "p_matricula": string,"p_persona": string,"p_servicio": string }; Returns: undefined
+                           },
 "exigir_moderador":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -4412,6 +4415,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"mesa_de_su_servicio":
+{ Args: { "p_servicio_argus": string,"p_sh": string,"s": Json }; Returns: boolean
+                           },
 "mesa_diferir":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -4474,6 +4480,9 @@ export type Database = {
                            },
 "mesa_junta_pasada":
 { Args: { "p_ciclo"?: string }; Returns: Json
+                           },
+"mesa_la_toca":
+{ Args: { "c": Json,"p_ref_id": string,"p_ref_tipo": string,"p_servicio_argus": string,"p_sh": string }; Returns: boolean
                            },
 "mesa_liberar_interno":
 { Args: { "antes": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_deshacer"?: boolean,"p_motivo": string,"p_quien": string,"p_unidad": string }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
@@ -4581,6 +4590,9 @@ export type Database = {
 "mesa_solicitar":
 { Args: { "c": Json,"p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_ciclo": string,"p_propuesta": Json,"p_tipo": string }; Returns: string
                            },
+"mesa_subida":
+{ Args: { "p_ref_id": string,"p_ref_tipo": string,"p_unidad": string }; Returns: boolean
+                           },
 "mesa_terminar":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -4614,6 +4626,9 @@ export type Database = {
 { Args: { "p_desde": string,"p_hasta": string,"p_salas"?: (string)[],"p_solo_reparto"?: boolean,"p_unidad": string }; Returns: {
               "abierto": Json,"fecha": string,"horas": Json,"sala_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"]
             }[]
+                           },
+"mesa_ve":
+{ Args: { "p_ref_id": string,"p_ref_tipo": string,"p_sh": string,"s": Json }; Returns: boolean
                            },
 "mesa_ve_nombre":
 { Args: { "p_sh": string,"s": Json }; Returns: boolean
@@ -5070,6 +5085,9 @@ export type Database = {
                            },
 "pase_vistos_de":
 { Args: { "p_estancia": string }; Returns: Json
+                           },
+"paso_a_base_con_su_turno":
+{ Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']> }; Returns: boolean
                            },
 "passkey_para_olvido":
 { Args: { "contador": number,"credencial": string,"sesion": string }; Returns: boolean
@@ -8995,6 +9013,12 @@ isOneToOne: false
       referencedRelation: "servicios"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "configuracion_historial_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
       foreignKeyName: "configuracion_historial_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
@@ -11159,11 +11183,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "mensajes_salientes_notificacion_id_fkey"
-      columns: ["notificacion_id"]
+      foreignKeyName: "mensajes_salientes_notificacion_id_servicio_id_fkey"
+      columns: ["notificacion_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "notificaciones"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "mensajes_salientes_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -11797,17 +11821,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "notificaciones_destinatario_id_fkey"
-      columns: ["destinatario_id"]
+      foreignKeyName: "notificaciones_destinatario_id_unidad_id_fkey"
+      columns: ["destinatario_id","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "notificaciones_destinatario_id_fkey"
-      columns: ["destinatario_id"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "notificaciones_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -14397,17 +14415,11 @@ isOneToOne: false
       referencedRelation: "cirugias_otros_servicios"
       referencedColumns: ["id","servicio_id"]
     },{
-      foreignKeyName: "solicitudes_material_confirmada_por_fkey"
-      columns: ["confirmada_por"]
+      foreignKeyName: "solicitudes_material_confirmada_por_servicio_id_fkey"
+      columns: ["confirmada_por","servicio_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "solicitudes_material_confirmada_por_fkey"
-      columns: ["confirmada_por"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "solicitudes_material_elegida_en_cirugia_fkey"
       columns: ["elegida_en_cirugia","servicio_id"]
@@ -14439,17 +14451,11 @@ isOneToOne: false
       referencedRelation: "servicios"
       referencedColumns: ["id","unidad_id"]
     },{
-      foreignKeyName: "solicitudes_material_solicitada_por_fkey"
-      columns: ["solicitada_por"]
+      foreignKeyName: "solicitudes_material_solicitada_por_unidad_id_fkey"
+      columns: ["solicitada_por","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "solicitudes_material_solicitada_por_fkey"
-      columns: ["solicitada_por"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "solicitudes_material_unidad_id_fkey"
       columns: ["unidad_id"]
@@ -14541,6 +14547,12 @@ isOneToOne: false
       referencedRelation: "servicios"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "telegram_entrantes_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
       foreignKeyName: "telegram_entrantes_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
@@ -14561,17 +14573,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "telegram_vinculos_personal_id_fkey"
-      columns: ["personal_id"]
+      foreignKeyName: "telegram_vinculos_personal_id_unidad_id_fkey"
+      columns: ["personal_id","unidad_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "telegram_vinculos_personal_id_fkey"
-      columns: ["personal_id"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "telegram_vinculos_servicio_id_fkey"
       columns: ["servicio_id"]
