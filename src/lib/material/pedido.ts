@@ -455,6 +455,8 @@ export function completarConSistema(o: OpcionBorrador, s: DetalleSistema): Opcio
 export interface PiezaDelBuscador {
   clave: string;
   nombreCorto: string;
+  /** La agregó la jefatura de este servicio. */
+  propia?: boolean;
   tipo?: string | null;
   descripcion?: string;
 }

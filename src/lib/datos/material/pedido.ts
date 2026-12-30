@@ -1,6 +1,6 @@
 import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
 import { congelar, type Visto } from "@/lib/dominio/guardado";
-import { consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
+import { CATEGORIA_PROPIA, consultaSuficiente, normalizarConsulta } from "@/lib/material/claves";
 import { repartosDe } from "@/lib/material/contratos";
 import {
   diferenciaConLoMandado,
@@ -426,6 +426,7 @@ export async function buscarPiezas(
         nombreCorto: f.nombre_corto || f.clave,
         tipo: f.tipo || null,
         descripcion: f.descripcion,
+        propia: f.categoria === CATEGORIA_PROPIA,
       })),
   });
 }

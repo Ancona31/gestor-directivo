@@ -192,3 +192,7 @@ export function marcasItem(i: ItemColaMs): string[] {
 /** Espera a que pase el tiempo de un doble toque desde `inicio` (`Date.now()`): lo que sigue ya es otro toque. */
 export const trasElDobleToque = (inicio: number) =>
   new Promise<void>((r) => setTimeout(r, Math.max(0, 400 - (Date.now() - inicio))));
+
+/** Por qué no quedó, cuando ya no se pregunta nada: el aviso no pide confirmar lo que ya no se puede. */
+export const porQueNoQuedo = (r: { codigo: string | null; mensaje: string }) =>
+  r.codigo === "festivo" ? "Es día festivo y faltó confirmarlo." : r.mensaje;

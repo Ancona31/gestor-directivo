@@ -103,8 +103,8 @@ export const CAUSAS_OFICIALES: readonly {
 ];
 
 /**
- * Motivos de la cirugía que quitó un egreso (1424): espejo de `app.causas_de_egreso()`. No son causas
- * oficiales: no se eligen al suspender ni cuentan en su lista.
+ * Motivos de la cirugía que quitó un egreso (1424) o un ingreso que se retiró por error (1476): espejo de
+ * `app.causas_de_egreso()`. No son causas oficiales: no se eligen al suspender ni cuentan en su lista.
  */
 export const CAUSAS_DE_EGRESO: readonly Causa[] = [
   { clave: "egreso_no_quiere", texto: "Egresó: ya no se quiere operar" },
@@ -113,6 +113,7 @@ export const CAUSAS_DE_EGRESO: readonly Causa[] = [
   { clave: "egreso_traslado", texto: "Egresó: traslado a otra unidad" },
   { clave: "egreso_cambio_servicio", texto: "Egresó: pasa a otro servicio" },
   { clave: "egreso_otra", texto: "Egresó: otra causa" },
+  { clave: "egreso_registro_error", texto: "Registro por error" },
 ];
 
 export function causasDe(tipo: TipoNoRealizada): readonly string[] {

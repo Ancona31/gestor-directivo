@@ -10,8 +10,14 @@ vi.mock("./cliente", () => ({
     storage: { from: () => ({ download: bajar }) },
   }),
 }));
-const { enlaceDeLaTele, enlaceDelPaciente, imagenDeLaTele, leerLaTele, tokenDeLaTele } =
-  await import("./enlace-de-la-tele");
+const {
+  direccionParaElPaciente,
+  enlaceDeLaTele,
+  enlaceDelPaciente,
+  imagenDeLaTele,
+  leerLaTele,
+  tokenDeLaTele,
+} = await import("./enlace-de-la-tele");
 const { tokenDelDia } = await import("./enlace-del-dia");
 const { versionDePimienta } = await import("./pimienta");
 
@@ -78,6 +84,22 @@ describe("la dirección de la tele (1432)", () => {
     expect(resultado.valor.url).toMatch(/^https:\/\/ejemplo\.mx\/atencion\/[\w-]{43}$/);
     expect(resultado.valor.url).not.toContain(tokenDeLaTele(ID, BYTES));
     expect(rpc.mock.calls[0][0]).toBe("fn_enlace_del_paciente");
+  });
+
+  it("la del papel es la misma que copia el jefe; sin dirección o sin su clave, null", async () => {
+    const enlace = { id: ID, version_clave: versionDePimienta(BYTES) };
+    const { resultado } = await enlaceDelPaciente(sesion({ enlace }).s, "leer", null, ORIGEN);
+    const { s, rpc } = sesion(enlace);
+    expect(await direccionParaElPaciente(s.cliente, ORIGEN)).toBe(
+      resultado.ok && resultado.valor.url,
+    );
+    expect(rpc.mock.calls[0][0]).toBe("fn_direccion_para_el_paciente");
+    const otra = sesion({ id: ID, version_clave: 1 }).s.cliente;
+    expect(await direccionParaElPaciente(otra, ORIGEN)).toBeNull();
+    const nada = sesion(null as unknown as object).s.cliente;
+    expect(await direccionParaElPaciente(nada, ORIGEN)).toBeNull();
+    vi.stubEnv("ACCESO_PIMIENTA", "");
+    expect(await direccionParaElPaciente(s.cliente, ORIGEN)).toBeNull();
   });
 
   it("mirarla no crea nada; con una clave que ya no está, no hay qué copiar", async () => {

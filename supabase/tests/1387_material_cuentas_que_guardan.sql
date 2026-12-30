@@ -285,7 +285,12 @@ insert into casos values
 ('fn_marcar_equivalencia', 'jefatura', $q$app.fn_marcar_equivalencia('060.725.1642', '060.899.0305', 'misma')$q$,
   $q$app.fn_marcar_equivalencia('060.725.1642', '060.899.0305', 'misma', '{"veredicto": null}', {clave})$q$,
   $q$app.fn_marcar_equivalencia('060.725.1642', '060.899.0305', 'distinta')$q$,
-  $q$select veredicto from public.claves_equivalentes where servicio_id = pg_temp.u('sa') and clave_a = '060.725.1642' and clave_b = '060.899.0305'$q$, 'misma', 'ok', 'PT409:dato_cambio', null);
+  $q$select veredicto from public.claves_equivalentes where servicio_id = pg_temp.u('sa') and clave_a = '060.725.1642' and clave_b = '060.899.0305'$q$, 'misma', 'ok', 'PT409:dato_cambio', null),
+-- Solo agrega: si otra persona agregó la misma, se rechaza siempre (1485).
+('fn_agregar_clave_propia', 'jefatura', $q$app.fn_agregar_clave_propia('ORT-1387', 'Arpón de rodilla con doble hilo')$q$,
+  $q$app.fn_agregar_clave_propia('ORT-1387', 'Arpón de rodilla con doble hilo', '{}', {clave})$q$,
+  null,
+  $q$select string_agg(clave, ',') from public.claves_material_propias where servicio_id = pg_temp.u('sa')$q$, 'ORT-1387', null, null, null);
 -- Activar o no: no lleva lo visto; si otro cambió algo más, encendido ya no estorba.
 insert into casos
 select x.fn, 'jefatura', format($q$app.%s(pg_temp.k('%s'), false, {version:%s:%s})$q$, x.fn, x.que, x.tabla, x.que), null, coalesce(x.rival, c.rival),
@@ -493,8 +498,8 @@ begin
           antes := pg_temp.leer(c.lee);
           select * into r from pg_temp.guarda(q, llamada);
           if pg_temp.leer(c.lee) <> antes or r.dice ~ 'Ficticio|Jefa Ficticia'
-             -- Las dos que no nombran nada de este hospital se guardan en el suyo.
-             or (r.como = 'ok') <> (q = 'jefa_b' and c.fn in ('fn_editar_clave_material', 'fn_marcar_equivalencia'))
+             -- Las tres que no nombran nada de este hospital se guardan en el suyo.
+             or (r.como = 'ok') <> (q = 'jefa_b' and c.fn in ('fn_editar_clave_material', 'fn_marcar_equivalencia', 'fn_agregar_clave_propia'))
              or r.como !~ '^(ok|42501:|P0002:|22023:)' then
             fallas := fallas || format('%s × %s (%s): %s (%s)', q, c.fn, v, r.como, r.dice);
           end if;

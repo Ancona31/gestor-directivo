@@ -103,7 +103,7 @@ begin
     perform pg_temp.soy('ana');
     perform pg_temp.pon('ana', 'nombre_completo', 'Ana Ficticia Uno', 'Ana Ficticia');
     perform pg_temp.pon('ana', 'nombre_completo', 'Ana Ficticia', 'Ana Ficticia Uno');
-    assert pg_temp.no('ana', 'matricula', '99133499') ->> 'codigo' = '22023', 'no tiene ese dato';
+    assert pg_temp.no('ana', 'turno', 'matutino') ->> 'codigo' = '22023', 'no tiene ese dato';
   end loop;
 end $$;
 
