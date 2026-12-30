@@ -1039,7 +1039,7 @@ for (const ms of [0, 100, 300]) {
     const m = await modoEn(browser, e, COMPUTADORA);
     await m.boton.click();
     await expect(m.zona.locator("[data-hacer]")).toBeEnabled(EN_VIVO);
-    await m.page.waitForTimeout(800);
+    await recibeToques(m.page);
     await tocarDos(m.page, "[data-caja=mio] [data-hacer]", MESA.replace(":nth-child(2)", ""), ms);
     await expect
       .poll(() => [0, 1, 2].filter((n) => /\|1$/.test(e.huella(n))).length, EN_VIVO)
