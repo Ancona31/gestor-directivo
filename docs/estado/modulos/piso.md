@@ -83,6 +83,11 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+    - **RELEVO 30-dic, 23:08 UTC (vale sobre todo lo de abajo):**
+      - **155** (Quirófano, PR 457, 1529): PASA en b82c150a0, dicho a Quirófano y al PM. Nada pendiente de Piso.
+      - **156-B, tercera vuelta:** Ángel rechazó A, B y C porque cambiaban el diseño de la app. Va **una sola** maqueta: la tarjeta real de hoy, con sus mismos colores, etiquetas, iconos, secciones y toques; solo se ordena el texto. Página nueva con «Hoy» y «Ordenada» lado a lado, teléfono y computadora. La hace a22db4a27eae0b7d1 en `/home/user/piso-156` (desechable), salida en `scratchpad/ordenada-156/`. Falta: compararla en captura (si parece otra app, está mal) y mandar el enlace al PM. No se construye hasta el sí de Ángel.
+      - **«No se pudo» que se pierde:** causa confirmada y propuesta entregada al PM, **sin construir**. Se recomienda, solo en la app: «Hecho» espera a que termine el «No se pudo» de ese pendiente, y si no se guardó se avisa aunque la hoja esté cerrada. Espera el sí de Ángel y el texto del aviso.
+      - **97 en Safari:** sin cambios; espera a Ángel.
     - **RELEVO 30-dic, 22:52 UTC (vale sobre todo lo de abajo):**
       - **Unido todo lo que estaba en curso:** 445, 452 (149), 439 (97, 1527), 456 (156-A), 455 (154, 1528), 454 («atrás» y «Marcar grave») y 442 (listas).
       - **156-B:** segunda vuelta de maquetas entregada al PM (https://claude.ai/artifact/YWi6TJHmhVjAtXS4qsdgR8); se recomendó la B. Espera la elección de Ángel; no se construye nada antes.
