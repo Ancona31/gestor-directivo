@@ -838,3 +838,8 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   4. **127 f, donadores:** la migración pasa a **1515** (1512 es de Piso; 1513, el acta; 1514, el vale de Material); `qx-donadores-de-piso`, 434b79ebc, ya con `develop`. `bd:todo` terminó en verde antes de renumerar. Falta el dictamen de Material y su PR **después** de `bloque-lista`, para que entre en orden de número; antes, tipos, conteos y lo de siempre.
   5. **Revisiones entregadas a Piso:** la 1507 (141) y la 1512 (127 c, reimpresión) pasan; MCP sí.
   6. Se borraron las carpetas de trabajo ya subidas y las bases de prueba viejas: el disco se había llenado y tiraba pruebas sin tener culpa.
+- **30-dic, 08:05 UTC (se suma a lo de las 07:45):**
+  1. **143:** Piso ya unió 65010c97c en `piso/para-bloque-lista`. En `tdir.log` cayó la 230, por la prueba y no por la app: la 1509 de Piso agrega un dato al renglón del censo y la copia que lleva la prueba no lo tiene. Avisado Piso, que es dueño de las dos.
+  2. **141, segunda vuelta (`piso/interconsulta-detiene`, 1a1c20f23):** solo textos de la app; leída, pasa, MCP sí. No hay que contestar nada más.
+  3. **Donadores (127 f):** 434b79ebc, migración 1515. Falta el dictamen de Material; PR después de `bloque-lista` y del vale de Material (1514).
+  4. **145 (1513):** ya unida en `bloque-lista`.
