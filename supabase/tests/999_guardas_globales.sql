@@ -1870,8 +1870,6 @@ begin
     ('app.quirofano_puede_mover(uuid, date, date)', '{}'),
     ('app.quirofano_tomar_propia(uuid, integer, uuid)', '{}'),
     ('app.quirofano_es_piso(public.programaciones_quirofano)', '{}'),
-    ('app.fn_programar(uuid, uuid, uuid, timestamptz, integer, uuid, jsonb, text, boolean, uuid, text, text, text, text)', '{}'),
-    ('app.fn_mover_programacion(uuid, uuid, timestamptz, integer)', '{}'),
     ('app.fn_intercambiar(uuid, uuid, integer, integer)', '{}'),
     ('app.fn_recorrer(uuid, uuid, timestamptz, integer)', '{}'),
     ('app.fn_desprogramar(uuid, text, integer)', '{}'),
@@ -2005,7 +2003,6 @@ begin
     ('app.cierre_de_cirugia(uuid)', '{authenticated}'),
     ('app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)', '{authenticated}'),
     ('app.fn_suspender(uuid, text, text, text, text, text, uuid, text[])', '{authenticated}'),
-    ('app.fn_reprogramar(uuid, uuid, timestamptz, integer, boolean, uuid)', '{authenticated}'),
     ('app.cola_suspendidas()', '{authenticated}'),
     ('app.sin_cierre_registrado()', '{authenticated}'),
     -- 0950–0951 · Quirófano, urgencias y paso de la consulta externa al censo (Q3C): internas sin

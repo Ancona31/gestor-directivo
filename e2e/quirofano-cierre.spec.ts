@@ -131,7 +131,7 @@ async function pacienteListo(e: Escenario, nombre: string, cama: string): Promis
 }
 
 /**
- * Lo programa (como lo deja app.fn_programar) en la sala, con inicio = `inicio` (expresión SQL de
+ * Lo programa (como queda al programarlo) en la sala, con inicio = `inicio` (expresión SQL de
  * un instante) y 2 h de duración; el día quirúrgico y el turno los da la base. Devuelve la cirugía.
  */
 function programar(

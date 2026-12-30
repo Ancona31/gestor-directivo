@@ -295,7 +295,7 @@ declare
   v_dia date := pg_temp.hoy('a1') + 28;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(pg_temp.k('ca'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 28, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.k('ca'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 28, 480), 120);
   assert pg_temp.falta_ficha(pg_temp.k('ca'), v_dia) = '["Valoración preoperatoria"]',
     pg_temp.falta_ficha(pg_temp.k('ca'), v_dia)::text;
   perform pg_temp.como(pg_temp.u('d5'));

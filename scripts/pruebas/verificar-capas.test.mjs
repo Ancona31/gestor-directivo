@@ -37,7 +37,7 @@ const sinLista = { permitidos: { base: {}, pantallas: {}, next: {} } };
 
 describe("contarBase", () => {
   it.each([
-    ['await cliente.schema("app").rpc("fn_programar", {});', 1],
+    ['await cliente.schema("app").rpc("fn_ms_programar", {});', 1],
     ['const { data } = await cliente.from("personal").select("id");', 1],
     ["await cliente\n  .from(TABLA)\n  .select()", 1],
     ['cliente.storage.from("adjuntos")', 2],

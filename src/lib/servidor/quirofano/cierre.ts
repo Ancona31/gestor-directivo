@@ -11,9 +11,9 @@ import type {
 } from "@/lib/dominio/quirofano/cierre";
 
 /**
- * Acciones del cierre de Quirófano (Q3B, 0941): cerrar, registrar como suspendida o cancelada y
- * reprogramar una suspendida. Solo ponen el cliente de la sesión (cookies): la validación, la
- * llamada a la base y la traducción de sus errores viven en
+ * Acciones del cierre de Quirófano (Q3B, 0941): cerrar y registrar como suspendida o cancelada.
+ * Solo ponen el cliente de la sesión (cookies): la validación, la llamada a la base y la traducción
+ * de sus errores viven en
  * `src/lib/datos/quirofano/cierre-operaciones.ts`. Devuelven `{ ok: true, … }` o
  * `{ ok: false, mensaje }`.
  */
@@ -21,7 +21,6 @@ import type {
 export type {
   DatosNoRealizada,
   DecisionResultado,
-  DatosReprogramar,
   ResultadoCerrar,
   ResultadoCierre,
 } from "@/lib/datos/quirofano/cierre-operaciones";

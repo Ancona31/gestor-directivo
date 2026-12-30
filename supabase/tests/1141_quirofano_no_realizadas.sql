@@ -188,10 +188,10 @@ begin
   -- A: hoy 08:00 (2 h) se suspende; hoy 11:00 (1 h) se cancela; pasado mañana 08:00 se suspende (y
   -- se lleva a ayer); mañana 08:00 se suspende.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(pg_temp.u('81'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1'), 480), 120);
-  perform app.fn_programar(pg_temp.u('82'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1'), 660), 60);
-  perform app.fn_programar(pg_temp.u('83'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 2, 480), 90);
-  perform app.fn_programar(pg_temp.u('84'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 1, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.u('81'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1'), 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.u('82'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1'), 660), 60);
+  perform pg_temp.programar_por_hora(pg_temp.u('83'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 2, 480), 90);
+  perform pg_temp.programar_por_hora(pg_temp.u('84'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 1, 480), 120);
   perform pg_temp.guardar('p1', pg_temp.prog_de(pg_temp.u('81')));
   perform pg_temp.guardar('p2', pg_temp.prog_de(pg_temp.u('82')));
   perform pg_temp.guardar('p3', pg_temp.prog_de(pg_temp.u('83')));
@@ -202,7 +202,7 @@ begin
   perform app.fn_suspender(pg_temp.u('84'), 'suspendida', 'falta_insumos');
   -- B: hoy 08:00 se suspende.
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  perform app.fn_programar(pg_temp.u('89'), null, pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 60);
+  perform pg_temp.programar_por_hora(pg_temp.u('89'), null, pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 60);
   perform pg_temp.guardar('p9', pg_temp.prog_de(pg_temp.u('89')));
   perform app.fn_suspender(pg_temp.u('89'), 'suspendida', 'falta_insumos');
 end $$;
@@ -225,8 +225,8 @@ declare
 begin
   -- 3. Se programa otra cirugía en el mismo lugar de la suspendida de hoy y de la de mañana.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(pg_temp.u('85'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 480), 120);
-  perform app.fn_programar(pg_temp.u('86'), null, pg_temp.k('s1'), pg_temp.t('a1', h + 1, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.u('85'), null, pg_temp.k('s1'), pg_temp.t('a1', h, 480), 120);
+  perform pg_temp.programar_por_hora(pg_temp.u('86'), null, pg_temp.k('s1'), pg_temp.t('a1', h + 1, 480), 120);
   perform pg_temp.guardar('p5', pg_temp.prog_de(pg_temp.u('85')));
   perform pg_temp.guardar('p6', pg_temp.prog_de(pg_temp.u('86')));
   -- El jefe y el médico de base ven lo mismo.
@@ -273,7 +273,7 @@ begin
   assert (select (d ->> 'externa')::integer + (d ->> 'piso')::integer
             from jsonb_array_elements(app.quirofano_mes(h)) d where d ->> 'fecha' = h::text) = 1;
   -- Cuando se reprograma la suspendida, su lugar viejo sigue a la vista, ya sin «Reprogramar».
-  perform app.fn_reprogramar(pg_temp.u('81'), pg_temp.k('s1'), pg_temp.t('a1', h + 2, 600), 120);
+  perform app.fn_ms_reprogramar(pg_temp.u('81'), pg_temp.k('s1'), h + 2, 'matutino', 1::smallint, p_duracion_min => 120, p_festivo_ok => true);
   x := pg_temp.de(app.tablero_servicio(h - 3, h + 3), 'no_realizadas', pg_temp.k('p1'));
   assert x ->> 'estado' = 'suspendida' and not (x -> 'no_realizada' ->> 'reprogramable')::boolean, x::text;
   -- Otro servicio de la unidad (Cirugía A) no las ve en su «Mi servicio».
@@ -335,8 +335,8 @@ begin
          (t -> 'no_realizadas')::text;
   -- Con ids de A no suspende ni reprograma.
   assert pg_temp.error_de(format($q$select app.fn_suspender(%L, 'suspendida', 'falta_insumos')$q$, pg_temp.u('85'))) = 'P0002';
-  assert pg_temp.error_de(format($q$select app.fn_reprogramar(%L, %L, %L, 60)$q$, pg_temp.u('83'), pg_temp.k('sb'),
-                                 pg_temp.t('a2', h + 2, 480))) <> '';
+  assert pg_temp.error_de(format($q$select app.fn_ms_reprogramar(%L, %L, %L, 'matutino', 1::smallint, p_festivo_ok => true)$q$, pg_temp.u('83'),
+                                 pg_temp.k('sb'), h + 2)) = 'P0002';
   -- A no ve la de B.
   perform pg_temp.cuenta(pg_temp.u('f1'));
   assert pg_temp.de(app.tablero_servicio(pg_temp.hoy('a1') - 3, pg_temp.hoy('a1') + 3), 'no_realizadas', pg_temp.k('p9')) is null;
