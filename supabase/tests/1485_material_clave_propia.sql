@@ -1,4 +1,4 @@
--- Pruebas de 1479 (Material: claves propias del servicio). Cuatro servicios de dos hospitales (lib/dos_hospitales.sql): «a» es quien
+-- Pruebas de 1485 (Material: claves propias del servicio). Cuatro servicios de dos hospitales (lib/dos_hospitales.sql): «a» es quien
 -- agrega; «e» es otro servicio de su hospital; «b» y «f», del otro. Los cuatro traen sembrada su propia ORT-001.
 begin;
 \ir lib/dos_hospitales.sql

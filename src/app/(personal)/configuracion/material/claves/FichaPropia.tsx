@@ -22,7 +22,7 @@ const SIN_CONEXION = () => ({
 const YA_CAMBIO = "Otra persona ya la cambió. Así está ahora.";
 
 /**
- * Ficha de una clave que agregó la jefatura (1479): quién y cuándo, y si se sigue ofreciendo al pedir. Lo ya pedido con ella se
+ * Ficha de una clave que agregó la jefatura (1485): quién y cuándo, y si se sigue ofreciendo al pedir. Lo ya pedido con ella se
  * conserva aunque deje de ofrecerse.
  */
 export function FichaPropia({ ficha, alCambiar }: { ficha: Ficha; alCambiar: (f: Ficha) => void }) {

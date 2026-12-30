@@ -1404,7 +1404,7 @@ begin
     ('app.clave_material(text)', '{authenticated}'),
     ('app.fn_editar_clave_material(text, text, text[], boolean, integer, jsonb, uuid)', '{authenticated}'),
     ('app.fn_marcar_equivalencia(text, text, text, jsonb, uuid)', '{authenticated}'),
-    -- 1479 · Material: claves propias del servicio (el catálogo de cada servicio, interno; avisar de parecidas, agregar, deshacer y
+    -- 1485 · Material: claves propias del servicio (el catálogo de cada servicio, interno; avisar de parecidas, agregar, deshacer y
     -- su ficha, solo de la jefatura).
     ('app.clave_de_material(text)', '{}'),
     ('app.clave_material_comparable(text)', '{authenticated,service_role}'),

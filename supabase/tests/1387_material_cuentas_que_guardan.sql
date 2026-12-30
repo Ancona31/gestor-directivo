@@ -286,7 +286,7 @@ insert into casos values
   $q$app.fn_marcar_equivalencia('060.725.1642', '060.899.0305', 'misma', '{"veredicto": null}', {clave})$q$,
   $q$app.fn_marcar_equivalencia('060.725.1642', '060.899.0305', 'distinta')$q$,
   $q$select veredicto from public.claves_equivalentes where servicio_id = pg_temp.u('sa') and clave_a = '060.725.1642' and clave_b = '060.899.0305'$q$, 'misma', 'ok', 'PT409:dato_cambio', null),
--- Solo agrega: si otra persona agregó la misma, se rechaza siempre (1479).
+-- Solo agrega: si otra persona agregó la misma, se rechaza siempre (1485).
 ('fn_agregar_clave_propia', 'jefatura', $q$app.fn_agregar_clave_propia('ORT-1387', 'Arpón de rodilla con doble hilo')$q$,
   $q$app.fn_agregar_clave_propia('ORT-1387', 'Arpón de rodilla con doble hilo', '{}', {clave})$q$,
   null,

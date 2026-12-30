@@ -14,7 +14,7 @@ export const OTRO_NOMBRE_MIN = 2;
 export const OTRO_NOMBRE_MAX = 60;
 export const OTROS_NOMBRES_MAX = 20;
 
-/** Lo que agregó la jefatura de este servicio (1479); las demás son del catálogo nacional. */
+/** Lo que agregó la jefatura de este servicio (1485); las demás son del catálogo nacional. */
 export const CATEGORIA_PROPIA = "Propias del servicio";
 /** Las categorías de la pantalla, en el orden de la maqueta (las mismas de la base). */
 export const CATEGORIAS_MATERIAL = [

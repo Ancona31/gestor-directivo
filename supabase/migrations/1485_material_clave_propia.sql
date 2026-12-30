@@ -1,4 +1,4 @@
--- 1479 · Material: claves propias del servicio.
+-- 1485 · Material: claves propias del servicio.
 -- Pedido 130 (Ángel, 29-dic): «en catalogo de claves se puede añadir, clave personalizada, donde se agrege la clave especial y la
 -- descripcion del componente». La agrega solo la jefatura (jefe o suplente), queda marcada como propia del servicio y los demás
 -- ya la pueden pedir. No puede haber dos claves para la misma pieza.
@@ -51,7 +51,7 @@ create table public.claves_material_propias (
   foreign key (retirada_por, servicio_id) references public.personal (id, servicio_id)
 );
 comment on table public.claves_material_propias is
-  'Material (1479): claves que agregó la jefatura de un servicio porque no están en el catálogo nacional. Solo las ve y las pide ese servicio.';
+  'Material (1485): claves que agregó la jefatura de un servicio porque no están en el catálogo nacional. Solo las ve y las pide ese servicio.';
 create unique index claves_material_propias_una on public.claves_material_propias (servicio_id, comparable)
   where retirada_en is null;
 create trigger tocar before update on public.claves_material_propias

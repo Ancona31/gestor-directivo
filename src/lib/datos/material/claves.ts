@@ -203,7 +203,7 @@ export async function clavesParecidas(
 }
 
 /**
- * Agrega una clave propia del servicio (1479): desde ese momento la pide cualquiera del servicio. `vistas`: las parecidas que se
+ * Agrega una clave propia del servicio (1485): desde ese momento la pide cualquiera del servicio. `vistas`: las parecidas que se
  * enseñaron y son otra pieza. `guardado`: la clave contra repetidos. Devuelve la clave como quedó escrita.
  */
 export async function agregarClavePropia(
