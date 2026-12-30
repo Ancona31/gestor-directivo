@@ -23,7 +23,7 @@ export function ProgramarDirecto({
 }: {
   estanciaId: string;
   nombre: string;
-  /** Lo que falta, de la base; vacío si no se sabe de nada. */
+  /** Lo que falta, de la base (nunca vacío). */
   faltan: readonly FaltaSinProtocolo[];
   /** Quien mira le da día y sala (el jefe o su suplente). */
   daDia: boolean;

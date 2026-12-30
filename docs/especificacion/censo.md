@@ -461,6 +461,12 @@ Origen y citas: `docs/especificacion/origen/fallas-de-fondo-6-dic.md`. Migracion
     «Continuar» sigue a «Mi servicio» con el paciente puesto (`/quirofano?programar=<estancia>`) para
     darle día y sala. El médico de base no da día: se le dice que quedó en «Por programar» y que la jefatura le da día
     y sala. Vale también para el operado en evolución, sin iniciar otra vez el protocolo.
+  - En quien ya se operó, la lista es la de la cirugía que sigue: la valoración, los laboratorios y el
+    «Se opera aceptando el riesgo» de la anterior no cuentan («No hay valoración para esta cirugía»,
+    «Laboratorios de antes de la última cirugía»). Nunca sale ni se guarda vacía: si todo está, dice
+    que no está «Listo para programar».
+  - Si se pone grave con esto puesto, la ficha enseña solo su urgencia, sin «Darle día y sala»; al
+    dejar de estar grave, vuelve.
   - Se guarda quién, cuándo y qué faltaba (`public.programaciones_directas`). Tocar el botón no
     cambia el estado, los pendientes ni la primera cirugía. La ficha lo dice, con «Deshacer» para
     quien lo puso o el jefe mientras no esté programado. Sigue vigente si la cirugía regresa a la

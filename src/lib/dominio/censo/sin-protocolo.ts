@@ -67,6 +67,15 @@ export function caminoSinProtocolo(
   return "directo";
 }
 
+/** «Darle día y sala» de la marca: al grave no, su camino es la urgencia; al dejar de estarlo, vuelve. */
+export function puedeDarDia(
+  f: Pick<FilaCenso, "grave" | "programar_directo">,
+  esJefe: boolean,
+): boolean {
+  const d = f.programar_directo;
+  return esJefe && !!d && !f.grave && !d.programada && !d.detenido;
+}
+
 /** «Programar sin protocolo · Dra. X» (la marca de la ficha; 1509). */
 export function leyendaProgramarDirecto(f: Pick<FilaCenso, "programar_directo">): string | null {
   const d = f.programar_directo;

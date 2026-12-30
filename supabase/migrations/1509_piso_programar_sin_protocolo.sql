@@ -18,8 +18,8 @@ create table public.programaciones_directas (
   unidad_id uuid not null references public.unidades (id),
   servicio_id uuid not null references public.servicios (id),
   estancia_id uuid not null,
-  -- Lo que faltaba al ponerla ({clave, nivel, texto}); vacío si no se sabe de nada.
-  faltaba jsonb not null check (jsonb_typeof(faltaba) = 'array'),
+  -- Lo que faltaba al ponerla ({clave, nivel, texto}); nunca vacío.
+  faltaba jsonb not null check (jsonb_typeof(faltaba) = 'array' and faltaba <> '[]'),
   puesta_por uuid not null,
   puesta_en timestamptz not null default now(),
   deshecha_en timestamptz,
@@ -102,30 +102,58 @@ end $$;
 comment on function app.programar_directo_vigente(public.estancias) is
   '1509: «Programar sin protocolo quirúrgico» vigente, o nulo: quien, cuando y falta (textos), que usa Quirófano; detenido, id, programada y puede_deshacer, que usa la ficha.';
 
--- Lo que falta, para la advertencia: laboratorios que detienen, lo del protocolo, las valoraciones abiertas (1507) y el material sin elegir o sin contestar. No dice «está en evolución» ni «no requiere protocolo».
+-- Lo que falta, para la advertencia y para guardarlo: laboratorios que detienen, lo del protocolo, las valoraciones abiertas (1507) y el
+-- material sin elegir o sin contestar. En quien ya se operó, lo de la cirugía anterior no cuenta para esta: su valoración, sus laboratorios
+-- ni «Se opera aceptando el riesgo». No dice «está en evolución». Nunca sale vacía.
 create function app.programar_directo_faltas(e public.estancias) returns jsonb
 language plpgsql stable set search_path = pg_catalog, public, pg_temp as $$
 declare
-  s jsonb := app.semaforo_prequirurgico(e);
+  v_corte timestamptz := (select max(app.material_salida(c)) from public.cirugias c
+                           where c.estancia_id = e.id and c.servicio_id = e.servicio_id and c.estado = 'realizada');
+  p public.estancias := e;
+  s jsonb;
   m jsonb := app.material_de_estancia(e);
-  d jsonb := app.protocolo_detalle(e, s, app.protocolo_labs_abiertos(e));
+  d jsonb;
+  v_previos text;
 begin
+  -- También a quien ingresó sin protocolo se le dice lo que falta para operarse.
+  p.requiere_protocolo := true;
+  s := app.semaforo_prequirurgico(p);
+  if (s #>> '{urgencia,en}')::timestamptz <= v_corte then
+    s := (s - 'urgencia') || jsonb_build_object('motivos', s #> '{urgencia,omitidos}');
+  end if;
+  d := app.protocolo_detalle(p, s, app.protocolo_labs_abiertos(e));
+  if not exists (select from jsonb_array_elements(d) x where x ->> 'clave' in ('falta_vpo', 'falta_vpa', 'vpo_no_apto', 'vpa_no_apto'))
+     and not exists (select from public.valoraciones v
+                      where v.estancia_id = e.id and v.servicio_id = e.servicio_id and v.anulado_en is null
+                        and (v_corte is null or v.creado_en > v_corte and v.fecha >= (v_corte at time zone app.zona_horaria_servicio(e.servicio_id))::date)) then
+    d := d || '[{"clave": "sin_valoracion", "nivel": "amarillo", "texto": "No hay valoración para esta cirugía"}]'::jsonb;
+  end if;
+  if not exists (select from jsonb_array_elements(d) x
+                  where x ->> 'clave' in ('labs_prequirurgicos', 'labs_tomados', 'actualizar_labs', 'labs_vencidos')) then
+    select string_agg(x.nombre, ', ' order by x.o) into v_previos
+      from (values (1, 'hb', 'Hb'), (2, 'tp', 'TP'), (3, 'plaquetas', 'plaquetas')) x (o, clave, nombre)
+     where (app.censo_labs_vigentes(e.id) -> x.clave ->> 'tomado_en')::timestamptz <= v_corte;
+    if v_previos is not null then
+      d := d || jsonb_build_object('clave', 'labs_de_antes', 'nivel', 'amarillo', 'texto', 'Laboratorios de antes de la última cirugía: ' || v_previos);
+    end if;
+  end if;
   -- El juicio solo cuenta la valoración de otra especialidad antes de programar (1507); aquí se dice siempre, una vez.
   if not d @> '[{"clave": "falta_valoracion"}]' then
     d := d || app.valoraciones_que_faltan(e);
   end if;
-  return (
-    select coalesce(jsonb_agg(f order by o), '[]'::jsonb)
-      from jsonb_array_elements((app.protocolo_graves_de(e, s) -> 'sin_cubrir')
-                                || d
-                                || case when (m ->> 'solicitado')::boolean then '[]'::jsonb
-                                        when (m ->> 'requiere')::boolean or (m ->> 'respuesta')::boolean
-                                        then '[{"clave": "material", "nivel": "amarillo", "texto": "Falta elegir el material"}]'::jsonb
-                                        -- Lo contestado para una cirugía ya hecha no cuenta (app.material_desde).
-                                        when not (m ->> 'contestado')::boolean
-                                        then '[{"clave": "material_sin_contestar", "nivel": "amarillo", "texto": "Falta decir si lleva material"}]'::jsonb
-                                        else '[]'::jsonb end) with ordinality x (f, o)
-     where f ->> 'clave' not in ('estado', 'sin_protocolo'));
+  d := (app.protocolo_graves_de(e, s) -> 'sin_cubrir') || d
+       || case when (m ->> 'solicitado')::boolean then '[]'::jsonb
+               when (m ->> 'requiere')::boolean or (m ->> 'respuesta')::boolean
+               then '[{"clave": "material", "nivel": "amarillo", "texto": "Falta elegir el material"}]'::jsonb
+               -- Lo contestado para una cirugía ya hecha no cuenta (app.material_desde).
+               when not (m ->> 'contestado')::boolean
+               then '[{"clave": "material_sin_contestar", "nivel": "amarillo", "texto": "Falta decir si lleva material"}]'::jsonb
+               else '[]'::jsonb end;
+  return coalesce((select jsonb_agg(f order by o) from jsonb_array_elements(d) with ordinality x (f, o)
+                    where f ->> 'clave' <> 'estado'),
+                  -- Todo lo que la base revisa está: lo único que falta es ese paso.
+                  '[{"clave": "sin_listo", "nivel": "amarillo", "texto": "No está «Listo para programar» en Piso"}]'::jsonb);
 end $$;
 
 -- Lo que no deja programarlo así ({clave, texto}), o nulo.

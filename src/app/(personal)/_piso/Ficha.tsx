@@ -34,6 +34,7 @@ import {
   caminoSinProtocolo,
   diaYHora,
   leyendaProgramarDirecto,
+  puedeDarDia,
   leyendaSinProtocolo,
   ofrecerSinProtocolo,
   ETIQUETA_ESTADO,
@@ -2316,7 +2317,7 @@ function MarcaProgramarDirecto({
           </span>
         ) : null}
         <span className="flex flex-wrap gap-x-5">
-          {daDia && !d.programada && !d.detenido ? (
+          {puedeDarDia(p, daDia) ? (
             <Link
               href={rutaProgramar(p.estancia_id)}
               className="flex min-h-11 items-center text-acento"

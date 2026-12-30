@@ -269,7 +269,10 @@ for (const [equipo, viewport] of [
       await expect(page.getByText("No tiene protocolo quirúrgico completo")).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByRole("region", { name: "Le falta" })).toBeVisible();
+      // Su valoración se cerró sola al operarse: se dice.
+      await expect(page.getByRole("region", { name: "Le falta" })).toContainText(
+        "No hay valoración para esta cirugía",
+      );
       await foto(page, "2-advertencia");
       await page.getByRole("button", { name: "Continuar" }).click();
       if (rol === "base")
@@ -289,6 +292,21 @@ for (const [equipo, viewport] of [
       );
       await marca.scrollIntoViewIfNeeded();
       await foto(page, "4-ficha-despues");
+
+      // Se pone grave después: solo su urgencia; al dejar de estarlo, vuelve lo otro.
+      const ponerGrave = (si: boolean) =>
+        psql(`update public.estancias set grave = ${si}, grave_motivo = ${si ? "'Choque'" : "null"}
+               where id = '${operado.estanciaId}'`);
+      const dia = () => marca.getByRole("link", { name: "Darle día y sala" });
+      ponerGrave(true);
+      f = await ficha(page, operado);
+      await expect(f.locator('[data-programar-sin-protocolo="urgencia"]')).toHaveCount(1);
+      await expect(dia()).toHaveCount(0);
+      ponerGrave(false);
+      f = await ficha(page, operado);
+      await expect(marca).toBeVisible();
+      await expect(dia()).toHaveCount(rol === "jefe" ? 1 : 0);
+      await expect(f.locator('[data-programar-sin-protocolo="urgencia"]')).toHaveCount(0);
       await marca.getByRole("button", { name: "Deshacer" }).click();
       await expect(marca).toHaveCount(0, { timeout: 20_000 });
 

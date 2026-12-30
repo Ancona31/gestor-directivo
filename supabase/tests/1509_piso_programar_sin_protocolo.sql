@@ -86,7 +86,7 @@ select pg_temp.como('d6');
 select pg_temp.ingresar(x.n, x.nss) from (values ('nuevo', '9000000011'), ('grave', '9000000029'), ('hb', '9000000037'), ('detenido', '9000000045'),
   ('listo', '9000000052')) x (n, nss);
 select pg_temp.ingresar(x.n, x.nss, 'posquirurgico') from (values ('operado', '9000000060'), ('suspendido', '9000000078'), ('otro', '9000000086'),
-  ('segunda', '9000000102')) x (n, nss);
+  ('segunda', '9000000102'), ('completo', '9000000110'), ('riesgo', '9000000144')) x (n, nss);
 
 -- ── 1. Quién puede ─────────────────────────────────────────────────────────────
 do $$
@@ -207,6 +207,100 @@ begin
   assert pg_temp.materiales('segunda') = '', pg_temp.materiales('segunda');
 end $$;
 
+-- ── 3 ter. Lo de la cirugía anterior no cuenta para esta, y la lista nunca sale vacía ──────────
+reset role;
+create function pg_temp.textos(n text) returns text language sql as $$
+  select string_agg(f ->> 'texto', ' / ') from jsonb_array_elements(app.programar_directo_ver(pg_temp.k(n)) -> 'faltan') f $$;
+create function pg_temp.opera_ayer(n text, cx text) returns void language plpgsql security definer as $$
+begin
+  perform pg_temp.cirugia(n, cx, 'realizada');
+  perform set_config('session_replication_role', 'replica', true);
+  update public.cirugias set creado_en = now() - interval '1 day' where id = pg_temp.k(cx);
+  update public.estancias set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Vigilancia' where id = pg_temp.k(n);
+  perform set_config('session_replication_role', 'origin', true);
+end $$;
+-- Una valoración apta y laboratorios normales, de hace esos días.
+create function pg_temp.valora(n text, dias integer) returns void language sql security definer as $$
+  insert into public.valoraciones (unidad_id, servicio_id, estancia_id, tipo, resultado, fecha, creado_en)
+    select unidad_id, servicio_id, id, 'vpa', 'apto', app.hoy_del_servicio(servicio_id) - dias, now() - make_interval(days => dias)
+      from public.estancias where id = pg_temp.k(n);
+  insert into public.laboratorios (unidad_id, servicio_id, estancia_id, tomado_en, contexto, hb, tp_seg, plaquetas)
+    select unidad_id, servicio_id, id, now() - make_interval(days => dias, mins => 1), 'prequirurgico', 13, 12, 250000
+      from public.estancias where id = pg_temp.k(n);
+$$;
+create function pg_temp.acepta_riesgo(n text, dias integer) returns void language plpgsql security definer as $$
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  insert into public.valoracion_decisiones (unidad_id, servicio_id, estancia_id, tipo, madre_id, sobre, vuelta_id, decision, nota, decidida_en, decidida_por)
+    select unidad_id, servicio_id, id, 'vpa', gen_random_uuid(), 'no_candidato', gen_random_uuid(), 'se_opera_con_riesgo', 'Prueba',
+           now() - make_interval(days => dias), pg_temp.u('e1') from public.estancias where id = pg_temp.k(n);
+  perform set_config('session_replication_role', 'origin', true);
+end $$;
+grant execute on all functions in schema pg_temp to public;
+set local role authenticated;
+do $$
+declare
+  v_caso text;
+  v_quien text;
+  v_servicio text;
+begin
+  for v_caso, v_quien, v_servicio in select * from (values ('ya_a', 'd4', 'b1'), ('ya_b', 'd8', 'b2')) x (a, b, c) loop
+    perform pg_temp.como(v_quien);
+    perform pg_temp.ingresar(v_caso, case v_quien when 'd4' then '9000000128' else '9000000136' end);
+    perform app.fn_contestar_material(pg_temp.k(v_caso), false);
+    perform pg_temp.valora(v_caso, 2);
+    -- Se opera: su VPA pendiente se cierra sola.
+    perform pg_temp.opera_ayer(v_caso, 'cx_' || v_caso);
+    assert not exists (select from public.pendientes where estancia_id = pg_temp.k(v_caso) and tipo in ('vpo', 'vpa') and estado = 'abierto');
+    assert pg_temp.textos(v_caso) like '%No hay valoración para esta cirugía%', pg_temp.textos(v_caso);
+    assert pg_temp.textos(v_caso) not like '%(VPA)%', pg_temp.textos(v_caso);
+  end loop;
+  -- Con lo de esta cirugía capturado en B, solo B deja de decirlo.
+  perform pg_temp.valora('ya_b', 0);
+  assert pg_temp.textos('ya_b') not like '%valoración%', pg_temp.textos('ya_b');
+  assert pg_temp.falla($q$ select app.programar_directo_ver(pg_temp.k('ya_a')) $q$) like 'P0002:%';
+  perform pg_temp.como('d4');
+  perform app.fn_programar_directo(pg_temp.k('ya_a'));
+  assert pg_temp.vigente('ya_a') -> 'falta' ? 'No hay valoración para esta cirugía', pg_temp.vigente('ya_a')::text;
+  -- Posquirúrgico: laboratorios de antes de su última cirugía; después, con todo, queda el paso.
+  assert pg_temp.textos('completo') like '%Falta hemoglobina%No hay valoración para esta cirugía%Falta decir si lleva material%', pg_temp.textos('completo');
+  perform pg_temp.valora('completo', 2);
+  perform pg_temp.opera_ayer('completo', 'cx_completo');
+  assert pg_temp.textos('completo') = 'No hay valoración para esta cirugía / Laboratorios de antes de la última cirugía: Hb, TP, plaquetas / Falta decir si lleva material',
+         pg_temp.textos('completo');
+  perform pg_temp.valora('completo', 0);
+  perform app.fn_contestar_material(pg_temp.k('completo'), false);
+  assert pg_temp.textos('completo') = 'No está «Listo para programar» en Piso', pg_temp.textos('completo');
+  perform app.fn_programar_directo(pg_temp.k('completo'));
+end $$;
+-- «Se opera aceptando el riesgo» de la cirugía anterior no calla lo que falta para esta; el de ahora, sí.
+do $$
+begin
+  perform pg_temp.opera_ayer('riesgo', 'cx_riesgo');
+  perform pg_temp.acepta_riesgo('riesgo', 2);
+  assert pg_temp.textos('riesgo') like '%Falta hemoglobina%', pg_temp.textos('riesgo');
+  perform pg_temp.acepta_riesgo('riesgo', 0);
+  assert pg_temp.textos('riesgo') = 'No hay valoración para esta cirugía / Falta decir si lleva material', pg_temp.textos('riesgo');
+end $$;
+
+-- ── 3 quáter. Se pone grave con el permiso puesto: solo su urgencia; al dejar de estarlo, vuelve ─
+do $$
+declare
+  v_id text;
+begin
+  perform pg_temp.como('d8');
+  perform app.fn_programar_directo(pg_temp.k('ya_b'));
+  perform pg_temp.como('d4');
+  v_id := pg_temp.vigente('ya_a') ->> 'id';
+  perform app.fn_marcar_grave(pg_temp.k('ya_a'), true, 'Choque');
+  assert app.programar_directo_ver(pg_temp.k('ya_a')) -> 'impide' ->> 'clave' = 'grave' and pg_temp.vigente('ya_a') ->> 'id' = v_id;
+  perform pg_temp.como('d8');
+  assert app.programar_directo_ver(pg_temp.k('ya_b')) -> 'impide' = 'null', 'el grave de A no toca a B';
+  perform pg_temp.como('d4');
+  perform app.fn_marcar_grave(pg_temp.k('ya_a'), false);
+  assert app.programar_directo_ver(pg_temp.k('ya_a')) -> 'impide' = 'null' and pg_temp.vigente('ya_a') ->> 'id' = v_id;
+end $$;
+
 -- ── 4. Lo que lo impide, y lo que solo se dice ─────────────────────────────────
 do $$
 declare
@@ -291,7 +385,7 @@ begin
   assert pg_temp.falla('update public.programaciones_directas set deshecha_en = now()') like '42501:%';
   assert pg_temp.falla('delete from public.programaciones_directas') like '42501:%';
   perform pg_temp.como('f2');
-  assert (select count(*) from public.programaciones_directas) = 1, 'solo la suya';
+  assert (select count(*) from public.programaciones_directas) = 2, 'solo las suyas';
   assert app.programar_directo_vigente(e) is null, 'ni con el renglón del otro hospital en la mano';
   assert pg_temp.falla($q$ select app.programar_directo_ver(pg_temp.k('operado')) $q$) like 'P0002:%';
   assert pg_temp.falla($q$ select app.fn_programar_directo(pg_temp.k('operado')) $q$) like 'P0002:%';

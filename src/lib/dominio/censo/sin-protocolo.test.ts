@@ -8,6 +8,7 @@ import {
   leyendaProgramarDirecto,
   leyendaSinProtocolo,
   ofrecerSinProtocolo,
+  puedeDarDia,
   puedeProgramarSinProtocolo,
 } from "./sin-protocolo";
 
@@ -161,6 +162,21 @@ describe("programar sin protocolo, directo a Quirófano (1509)", () => {
     ).toBeNull();
     expect(caminoSinProtocolo({ ...operado, estado: "listo_para_programar" }, "jefe")).toBeNull();
     expect(caminoSinProtocolo({ ...operado, programar_directo: directa }, "jefe")).toBeNull();
+  });
+
+  it("con la marca puesta: día y sala, salvo grave (solo su urgencia); al dejar de estarlo, vuelve", () => {
+    const f = { ...operado, programar_directo: directa };
+    expect(puedeDarDia(f, true)).toBe(true);
+    expect(puedeDarDia({ ...f, grave: true }, true)).toBe(false);
+    expect(caminoSinProtocolo({ ...f, grave: true }, "jefe")).toBe("urgencia");
+    expect(puedeDarDia(f, false)).toBe(false);
+    expect(puedeDarDia({ ...f, programar_directo: null }, true)).toBe(false);
+    expect(puedeDarDia({ ...f, programar_directo: { ...directa, programada: true } }, true)).toBe(
+      false,
+    );
+    expect(puedeDarDia({ ...f, programar_directo: { ...directa, detenido: "Piel" } }, true)).toBe(
+      false,
+    );
   });
 
   it("la marca dice quién y si ya está programado", () => {
