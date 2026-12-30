@@ -249,6 +249,17 @@ export function conPacienteDelCenso(
   };
 }
 
+/** El formulario al abrirlo desde la ficha: con su paciente ya elegido, salvo que ya tenga una urgencia sin cerrar. */
+export function formularioConPaciente(
+  cirujanoId: string | null,
+  p: (PacienteDelCenso & { diagnosticoDescripcion?: string | null }) | null,
+): FormularioUrgencia {
+  const vacio = formularioUrgenciaVacio(cirujanoId);
+  return p && !p.urgenciaAbierta
+    ? conPacienteDelCenso(vacio, p, p.diagnosticoDescripcion ?? null)
+    : vacio;
+}
+
 // ── Lo que se lee de la base ───────────────────────────────────────────────────────────────────
 
 export type EstadoUrgencia = "programada" | "realizada" | "suspendida" | "cancelada" | "en_cola";
