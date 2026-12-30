@@ -241,7 +241,7 @@ no_regresa "deshacer un movimiento" "app.fn_ms_mover('$P', null, '$PROPIA', '$D'
 programado "$PROPIA" "$D" 1
 R="$(como "$CB" "app.fn_ms_desprogramar('$P', null, '$(visto)')")"
 egresa
-no_regresa "deshacer «A la cola»" "app.fn_ms_programar('cirugia', '$C', '$PROPIA', '$D', 'matutino', 1::smallint, p_visto => '{\"lugar\": null}', p_deshacer => '$(dejo antes)')" "en_cola|0"
+no_regresa "deshacer «A la cola»" "app.fn_ms_programar('cirugia', '$C', '$PROPIA', '$D', 'matutino', 1::smallint, p_visto => '{\"lugar\": null}', p_deshacer => '$(dejo antes)')" "cancelada|0"
 programado "$PROPIA" "$D" 1
 egresa
 no_regresa "reprogramarla" "app.fn_ms_reprogramar('$C', '$PROPIA', $M, p_visto => '{\"lugar\": null}')"
