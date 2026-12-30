@@ -1515,7 +1515,6 @@ export function Detalle({
         {telefono ? <CirugiaTelefono s={s} /> : null}
         <div className="cs-sec">
           <dl className="cs-kv">
-            <TelefonosContacto telefonos={s.telefonos} />
             {propio ? null : (
               <>
                 <dt>Solicita</dt>
@@ -1554,6 +1553,7 @@ export function Detalle({
             <dd>{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
             <dt>Ruta</dt>
             <dd>{NOMBRE_RUTA[s.ruta]}</dd>
+            <TelefonosContacto telefonos={s.telefonos} />
             {s.vecesSuspendida ? (
               <>
                 <dt>Suspendida</dt>
