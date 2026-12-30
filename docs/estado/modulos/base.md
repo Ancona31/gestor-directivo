@@ -88,7 +88,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 
 ## AHORA: 30-dic, 08:35 UTC (manda sobre lo de abajo)
 - **Unidos y aplicados en staging:** bloque A (423), 426 (la 1485 corregida), bloque B (425) y Piso (427, 1500 a 1504). develop 33bf3bb6. **125 cerrado**; separación de claves y llaves completa. 399 cerrado.
-- **En curso: PR 428** (4ccd52de2, `base/menores-de-programar`, carpeta `scratchpad/chico`), los dos menores del 399, sin SQL. Lo revisa Rendimiento. Falta su dictamen y el CI. El 339 de Piso entra primero; después traer develop.
+- **PR 428 unido** (los dos menores del 399). Rendimiento anotó un menor, sin corregir: si el dedo baja antes de los 0.8 s y se levanta después, ese clic pasa.
 - **1513 de Quirófano** (02f8f0375): pasa, enviado a Quirófano y a Administrativo.
 - **`bloque-lista`** (lo arma Administrativo): al llegar su sha final, hacer el ensayo sin superusuario con la demo antes de que se una.
 - **Falla ajena avisada al PM:** 3 de `donadores-cuantos.spec.ts` caen en develop (de Piso; la :113 es la prueba, la :143 por aclarar).
