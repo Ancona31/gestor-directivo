@@ -59,6 +59,19 @@ export const Cuando = ({
   </Tarjeta>
 );
 
+/** Su día ya pasó y Quirófano no la ha cerrado ni movido. */
+export const YaPasoSuDia = ({ fecha, children }: { fecha: string; children?: ReactNode }) => (
+  <Tarjeta>
+    <p className="text-titulo-3 font-semibold text-balance">
+      {`Su cirugía estaba programada para el ${diaCompleto(fecha).toLowerCase()}.`}
+    </p>
+    <p className="text-cuerpo text-texto-secundario">
+      Estamos actualizando su información; vuelva a consultar más tarde.
+    </p>
+    {children}
+  </Tarjeta>
+);
+
 export const INFORMES = "Pregunte cómo sigue en el módulo de informes.";
 
 export function Solo({

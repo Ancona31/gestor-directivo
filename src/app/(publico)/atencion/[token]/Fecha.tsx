@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
-import { diaCompleto } from "@/lib/dominio/atencion";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import {
   Atras,
@@ -14,6 +13,7 @@ import {
   Tarjeta,
   Titulo,
   useEnvio,
+  YaPasoSuDia,
 } from "./piezas";
 import { SinRed, useAlDia } from "./Revisar";
 import type { Pedir } from "./usePaciente";
@@ -121,15 +121,7 @@ export function Fecha({
       {atras}
       <Titulo>Su cirugía</Titulo>
       {fecha ? (
-        <Tarjeta>
-          <p className="text-titulo-3 font-semibold text-balance">
-            {`Su cirugía estaba programada para el ${diaCompleto(fecha).toLowerCase()}.`}
-          </p>
-          <p className="text-cuerpo text-texto-secundario">
-            Estamos actualizando su información; vuelva a consultar más tarde.
-          </p>
-          {enPiso ? <Informes /> : null}
-        </Tarjeta>
+        <YaPasoSuDia fecha={fecha}>{enPiso ? <Informes /> : null}</YaPasoSuDia>
       ) : (
         <>
           <Pasos va={faltan.length ? 1 : 2} />

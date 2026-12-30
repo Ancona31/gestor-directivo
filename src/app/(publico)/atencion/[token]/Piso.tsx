@@ -13,7 +13,9 @@ import {
   INFORMES,
   LoSuyo,
   Solo,
+  Tarjeta,
   Titulo,
+  YaPasoSuDia,
 } from "./piezas";
 import { SinRed, useAlDia } from "./Revisar";
 import type { Pedir } from "./usePaciente";
@@ -52,7 +54,9 @@ export function Piso({
       </>
     );
   const { va } = piso;
-  const hay = va && (va.ya.length || va.faltan.length || va.listo || fecha);
+  const enProgramacion = va?.estado === "en_programacion";
+  const hay =
+    va && (va.ya.length || va.faltan.length || va.listo || fecha || va.pasoEl || enProgramacion);
   return (
     <>
       {atras}
@@ -62,6 +66,22 @@ export function Piso({
             <Titulo>{`Así va ${nombre}`}</Titulo>
             <Ayuda>{`Actualizado ${va.actualizado}`}</Ayuda>
           </div>
+          {fecha ? (
+            <section className="flex flex-col gap-3">
+              <h2 className="px-1 text-titulo-3 font-semibold">Su cirugía ya está programada</h2>
+              <Cuando que="Fecha probable" fecha={fecha} hora={hora} />
+              <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
+            </section>
+          ) : enProgramacion ? (
+            <Tarjeta>
+              <p className="text-titulo-3 font-semibold text-balance">
+                Su cirugía está en programación.
+              </p>
+              <p className="text-cuerpo text-texto-secundario">Falta confirmar la fecha.</p>
+            </Tarjeta>
+          ) : va.pasoEl ? (
+            <YaPasoSuDia fecha={va.pasoEl} />
+          ) : null}
           {va.ya.length ? <LoSuyo titulo="Ya está" cuales={va.ya} ya /> : null}
           {va.faltan.length ? (
             <LoSuyo titulo="Falta" cuales={va.faltan} valoraciones={va.valoraciones} />
@@ -71,12 +91,6 @@ export function Piso({
               <Icono nombre="cheque" tamano={24} className="mt-0.5 shrink-0" />
               Listo, en espera de que le asignen fecha
             </p>
-          ) : null}
-          {fecha ? (
-            <>
-              <Cuando que="Fecha probable de su cirugía" fecha={fecha} hora={hora} />
-              <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
-            </>
           ) : null}
           <Informes />
         </>

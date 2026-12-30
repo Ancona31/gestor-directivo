@@ -135,6 +135,7 @@ describe("lo que lee el paciente", () => {
     const de = (x: object) => leerInicio({ ...base, piso: { ...piso, ...x } }, true, ninguna)!.piso;
     expect(de({ faltan: ["mat", "lab"], cama: "12" })).toEqual({
       va: {
+        estado: "espera",
         actualizado: "hoy, 7:40",
         ya: ["rx"],
         faltan: ["lab", "mat"],
@@ -142,6 +143,7 @@ describe("lo que lee el paciente", () => {
         listo: false,
         fecha: null,
         hora: null,
+        pasoEl: null,
       },
     });
     expect(de({ faltan: [], listo: true })?.va?.listo).toBe(true);
@@ -158,6 +160,8 @@ describe("lo que lee el paciente", () => {
     expect(renglonesDeFaltas(["int"])).toEqual(["Valoración por otro servicio"]);
     expect(de({ actualizado: "2026-12-26 18:05" })?.va?.actualizado).toBe("el 26 dic, 18:05");
     expect(de({ fecha: "2027-01-06", hora: "13:30" })?.va?.hora).toBe("13:30");
+    expect(de({ estado: "en_programacion" })?.va?.estado).toBe("en_programacion");
+    expect(de({ estado: "pasada", paso_el: "2026-12-20" })?.va?.pasoEl).toBe("2026-12-20");
     expect(de({ actualizado: undefined, estado: null })).toEqual({ va: null });
   });
 

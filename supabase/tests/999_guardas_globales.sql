@@ -537,7 +537,7 @@ begin
     ('app.nombre_clave(text)', '{}'),
     ('app.nombre_palabras(text)', '{}'),
     ('app.mismo_nombre(text, text)', '{}'),
-    ('app.atencion_cirugia_de(public.atencion_personas, uuid)', '{}'),
+    ('app.atencion_cirugia_de(public.atencion_personas, uuid, uuid)', '{}'), ('app.atencion_motivos(public.estancias, jsonb, boolean)', '{}'),
     ('app.atencion_defuncion(uuid, uuid[])', '{}'),
     ('app.atencion_pidio_hoy(public.atencion_personas)', '{}'),
     ('app.atencion_vio_fecha(bytea, uuid)', '{service_role}'),

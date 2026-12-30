@@ -685,5 +685,37 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await verla(/^Mi paciente está en piso/);
   await expect(casa.getByText("Listo, en espera de que le asignen fecha")).toBeVisible();
   await expect(casa.getByText("Valoración por Cardiología")).toHaveCount(0);
+
+  // Apartada en la mesa: está en programación, sin el día. Confirmada: ya está programada, y la valoración que falte.
+  const dia = fecha(psql(`select app.hoy_de_la_unidad('${unidadId}') + 8`));
+  const aLas = (h: number) =>
+    `('${dia}'::timestamp + interval '${h} hours') at time zone app.zona_horaria_unidad('${unidadId}')`;
+  const programacion = uuid(
+    psql(`with s as (insert into public.salas (unidad_id, servicio_id, nombre, turnos, opera_fin_de_semana, ofrece_huecos)
+                     values ('${unidadId}', '${servicioId}', 'Sala 1', '{matutino}', true, false) returning id)
+          insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, inicio, fin,
+                                                       cirugia_id, estado)
+          select '${unidadId}', '${servicioId}', h.id, s.id, '${dia}', ${aLas(8)}, ${aLas(9)}, '${cirugia}', 'propuesta'
+            from s, public.servicios_hospital h
+           where h.unidad_id = '${unidadId}' and h.servicio_argus_id = '${servicioId}' and h.quitado_en is null
+          returning id`),
+  );
+  psql(`update public.cirugias set estado = 'programada', programacion_actual_id = '${programacion}'
+         where id = '${cirugia}';
+        insert into public.pendientes (${suyo}, tipo, origen, descripcion, datos)
+          select unidad_id, servicio_id, id, 'interconsulta', 'manual', 'Tos por estudiar', '{"servicio": "Neumología"}' ${deEsta}`);
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Su cirugía está en programación.")).toBeVisible();
+  await expect(casa.getByText("Falta confirmar la fecha.")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toHaveCount(0);
+  psql(
+    `update public.programaciones_quirofano set estado = 'programada' where id = '${programacion}'`,
+  );
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Su cirugía ya está programada")).toBeVisible();
+  await expect(casa.getByText(diaCompleto(dia))).toBeVisible();
+  await expect(casa.getByText("8:00 de la mañana")).toBeVisible();
+  await expect(casa.getByText("Valoración por Neumología")).toBeVisible();
+  await expect(casa.locator("body")).not.toContainText("Sala 1");
   await calle.close();
 });
