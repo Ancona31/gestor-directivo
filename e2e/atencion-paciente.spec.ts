@@ -558,6 +558,15 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await solicitar(browser, servicioId, medicos[0], "Girasol Nube María");
   const cirugia = uuid(psql(`select id from public.cirugias where servicio_id = '${servicioId}'`));
 
+  // Nadie espera: al jefe le salen los que ya se pueden programar.
+  await page.goto("/administrativo/atencion");
+  const listo = page.getByRole("listitem").filter({ hasText: "Girasol Nube María" });
+  await expect(listo).toContainText("Consulta externa. No le falta nada.");
+  await expect(listo.getByRole("link")).toHaveAttribute(
+    "href",
+    `/quirofano?programar=${cirugia}&regreso=${cirugia}`,
+  );
+
   await entrarPaciente(tel, conQr, "María Girasol Nube");
   await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
   await tel.getByLabel(/Teléfono/).fill("5500000014");

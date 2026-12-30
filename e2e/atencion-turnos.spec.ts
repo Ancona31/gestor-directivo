@@ -56,7 +56,7 @@ test("el jefe agrega, llama y termina; la tele lo enseña y al cambiar su direcc
   const tele = await sala.newPage();
   await tele.goto(vieja);
   await expect(tele.locator("header")).toContainText(
-    "17lugares libresde 20, para hablar hoy con el jefe",
+    "17lugares librespara cita con jefatura de servicio",
   );
   await expect(tele.locator("[data-estado=libre]")).toHaveCount(17);
   await expect(tele.getByText("Rosa M.")).toBeVisible();
@@ -107,6 +107,16 @@ test("el jefe agrega, llama y termina; la tele lo enseña y al cambiar su direcc
   await expect(llamado).toContainText("Iván C.", enLaTele);
   await expect(casilla("Elsa P.")).toContainText("No llegó");
   await expect(page.getByText("No hay nadie más en espera.")).toBeVisible();
+
+  // Cómo va el día, y quiénes pasaron: al tocar un número se abre ese paciente.
+  const hoy = page.getByRole("region", { name: "Los turnos de hoy" });
+  await expect(hoy).toContainText("17lugares libres de 20");
+  await expect(hoy.locator("ul")).toHaveText("1 ya pasó1 no llegó1 contigo17 libres");
+  await hoy.getByRole("button", { name: "Turno 3, Elsa Palma Cruz, no llegó" }).click();
+  await expect(page.getByRole("region", { name: "Turno 3" })).toContainText("No llegó");
+  await expect(page.getByRole("button", { name: "Que pase" })).toHaveCount(0);
+  await page.getByRole("button", { name: /^1 ya pasó, 1 no llegó/ }).click();
+  await expect(fila("Rosa Marea")).toContainText("Ya pasó");
 
   // Con la lista apagada, solo quien pasa.
   await page.getByText("Tele", { exact: true }).click({ force: true });

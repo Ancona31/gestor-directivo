@@ -107,9 +107,9 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 Cuatro partes: Pacientes, Quejas, Textos y Tele.
 
 - **Pacientes.** Una lista con filtro por motivo: Suspendidos, Buscan fecha, Incapacidad, Quejas, Otros y En piso. Arriba los que están afuera, por orden de turno, con «Siguiente paciente»; puede tocar a otro. Con quien llamó: «Ya entró» y luego «Terminó», que deja la tele libre; si no llega, «Siguiente paciente» y su turno queda como «No llegó», con lo que escribió todavía por atender. Abajo, los suspendidos sin fecha nueva y los que escribieron desde su casa. Quien solo consultó no sale. (Á)
-- **El día, siempre a la vista** (Á, aprobada el 30-dic-2026, maqueta `origen/maquetas/pacientes-del-jefe.html`; **por construir**). Arriba de Pacientes, una tarjeta con cuántos lugares quedan, el horario, «Agregar turno» y una casilla por turno: ya pasó, no llegó, contigo, espera, fuera de cupo o libre. Al tocar un número se abre ese paciente. Abajo, cuándo son los turnos del siguiente día que toca. Llena, «Ya no hay lugares hoy» y cuántos faltan por pasar.
-  - **Listos y sin fecha:** solo cuando nadie espera afuera, después de los suspendidos y de quienes escribieron. Son los de la lista de espera de Quirófano a los que no les falta nada, piso y consulta externa; primero quien lleva más días. «Programar» abre Quirófano con el paciente elegido. No pide datos nuevos.
-  - **Ya pasaron hoy:** al final, quiénes pasaron y quiénes no llegaron. Pide que `app.atencion_del_dia` entregue también los turnos cerrados de hoy; nadie captura nada.
+- **El día, siempre a la vista** (Á, aprobada el 30-dic-2026, maqueta `origen/maquetas/pacientes-del-jefe.html`; 1505). Arriba de Pacientes, una tarjeta con cuántos lugares quedan, el horario, «Agregar turno» y una casilla por turno: ya pasó, no llegó, contigo, espera, fuera de cupo o libre. Al tocar un número se abre ese paciente. Abajo, cuándo son los turnos del siguiente día que toca. Llena, «Ya no hay lugares hoy» y cuántos faltan por pasar.
+  - **Listos y sin fecha:** solo cuando nadie espera afuera, después de los suspendidos y de quienes escribieron. Son los de la lista de espera de Quirófano a los que no les falta nada, piso y consulta externa; primero quien lleva más días. «Programar» abre Quirófano con el paciente elegido. No pide datos nuevos. Quedan fuera los detenidos, los de protocolo incompleto, los de estudios vencidos y los que no tienen pedido su material. Se leen solo cuando salen.
+  - **Ya pasaron hoy:** al final, quiénes pasaron y quiénes no llegaron. Nadie captura nada.
   - Todo lo que la lista ya hace se queda.
 - **El caso:** motivo, lo que escribió, en qué va su cirugía, su médico, días de espera, si está listo o qué falta, cuántas veces pidió su fecha, contacto, y visitas anteriores con lo que se acordó. (Á)
 - **Contestar:** con sus propias respuestas, que crea, cambia y borra, o con un texto directo. Siempre a la vista: «Esto lo lee el paciente o su familiar». (Á)
@@ -127,7 +127,7 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
 
 ## 6. La tele
 - **Lista de turnos** (Á, maqueta `origen/maquetas/lista-de-turnos-tele.html`; 1468). Ocupa dos tercios de la pantalla: una casilla por turno con su número y «María G.», nunca a qué viene, y las que faltan como «Libre». Cada una dice cómo va: espera, «Pase», «En atención», ya pasó (palomita) o «No llegó».
-  - Arriba: quién pasa («Pase, turno 6»), quién está con el jefe («Turno 6 · Tomás V. está con el jefe») y cuántos lugares quedan. Sin nadie, «3 lugares libres de 20, para hablar hoy con el jefe».
+  - Arriba: quién pasa («Pase, turno 6»), quién está con el jefe («Turno 6 · Tomás V. está con el jefe») y cuántos lugares quedan. Sin nadie, «3 lugares libres para cita con jefatura de servicio» (Á, 30-dic).
   - Llena: «Por el momento ya no tenemos citas con el jefe», y el QR invita a preguntar sin turno.
   - Si hoy no toca, «Hoy no hay turnos con el jefe»; antes de abrir, «Los turnos se dan de 8:00 a 11:00»; pasada la hora, «La hora de turnos ya pasó». Con el mensaje del jefe o cuándo regresar.
   - Caben 30; con más de 20, de cinco en cinco. Si no caben, salen primero los que ya pasaron.

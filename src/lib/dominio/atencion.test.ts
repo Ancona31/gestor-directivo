@@ -15,7 +15,6 @@ import {
   listaParaElJefe,
   mensajeDeFabrica,
   porQueSinTurno,
-  resumenDeTurnos,
   type TurnosDeHoy,
 } from "./atencion";
 
@@ -73,7 +72,6 @@ describe("lo que dice la tele", () => {
         { numero: 11, quien: "Rosa M.", estado: "dentro" },
         { numero: 12, quien: "Iván C.", estado: "espera" },
       ],
-      cupo: 20,
       libres: 6,
       sinTurnos: null,
       anuncios: [{ dibujo: "aviso", titulo: null, texto: null, imagen: "i1" }],
@@ -170,7 +168,7 @@ describe("el jefe", () => {
     expect(leerAtencion({ ...lunes, lista_en_tele: false }).listaSale).toBe(false);
   });
 
-  it("ve en chico la lista de la tele: quien ya no está, pasó", () => {
+  it("ve en chico la lista de la tele", () => {
     const turno = {
       nombre: "Rosa Marea",
       corto: "Rosa M.",
@@ -184,10 +182,14 @@ describe("el jefe", () => {
         { ...turno, numero: 2, llamado_en: "2026-12-28T15:00:00Z" },
         { ...turno, numero: 3 },
       ],
+      pasaron: [
+        { ...turno, numero: 4 },
+        { ...turno, numero: 1, entro_en: "2026-12-28T15:00:00Z" },
+      ],
     });
     const { ahora, lista } = listaParaElJefe(a);
     expect(ahora).toEqual({ numero: 2, quien: "Rosa M.", dentro: false });
-    expect(lista.map((t) => t.estado)).toEqual(["paso", "pasa", "espera", "paso"]);
+    expect(lista.map((t) => t.estado)).toEqual(["paso", "pasa", "espera", "no_llego"]);
   });
 
   it("las quejas: folio, cuántas de cada médico y la solicitud mientras abre", () => {
@@ -285,13 +287,6 @@ describe("el jefe", () => {
       "hoy",
       "el 26 dic",
     ]);
-  });
-
-  it("resume el horario", () => {
-    expect(resumenDeTurnos(lunes)).toBe("8:00 a 11:00 · quedan 6 de 20");
-    expect(resumenDeTurnos({ ...lunes, quedan: 0 })).toBe("Ya no hay turnos · 14 de 20");
-    expect(resumenDeTurnos({ ...lunes, cupo: 0, quedan: 0 })).toBe("Hoy no hay turnos");
-    expect(resumenDeTurnos({ ...lunes, config: null })).toBe("Sin horario de turnos");
   });
 
   it("revisa el horario antes de guardarlo", () => {
