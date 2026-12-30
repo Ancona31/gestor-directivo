@@ -132,11 +132,14 @@ function base({
   desde = HACE(11),
   reemplazada = null,
   datos = DATOS,
+  rechaza,
 }: {
   hojas: { n: number; contenido: unknown }[];
   desde?: string;
   reemplazada?: number | null;
   datos?: object;
+  /** El error con que la base contesta cada intento de emitir; sin él, la registra. */
+  rechaza?: (contenido: Record<string, unknown>, intento: number) => object | null;
 }) {
   const filas = [
     pendiente(1, "Neumología"),
@@ -144,6 +147,7 @@ function base({
     pendiente(3, "Endocrinología"),
   ];
   const emitidas: string[] = [];
+  const claves: unknown[] = [];
   const contenidos: Record<string, unknown>[] = [];
   const leidas: string[] = [];
   const guardadas = hojas.map((h) => ({
@@ -182,13 +186,17 @@ function base({
         case "fn_emitir_formato":
           emitidas.push(String(a.p_pendiente));
           contenidos.push(a.p_contenido as Record<string, unknown>);
+          claves.push(a.p_clave);
           return { id: id(9), formato: "servicios", folio: 90, contenido: a.p_contenido };
         case "registrar_lectura":
           leidas.push(String(a.objeto_id));
       }
       return null;
     };
-    return { data: contesta(), error: null };
+    const data = contesta();
+    const error =
+      (f === "fn_emitir_formato" && rechaza?.(contenidos.at(-1)!, contenidos.length)) || null;
+    return { data: error ? null : data, error };
   };
   const cliente = {
     schema: () => ({ rpc }),
@@ -209,7 +217,7 @@ function base({
       return q;
     },
   } as unknown as ClienteSupabase;
-  return { cliente, emitidas, contenidos, leidas };
+  return { cliente, emitidas, claves, contenidos, leidas };
 }
 const pedidos = [1, 2, 3].map((n) => ({ pendienteId: id(n), clave: id(n) }));
 
@@ -312,5 +320,64 @@ describe("la hoja con folio, si los datos cambiaron", () => {
     const b = base({ hojas: [{ n: 1, contenido: { para: "Otro" } }] });
     const r = await generarSolicitudesJuntas(b.cliente, pedidos.slice(0, 1));
     expect([r.pdf, r.hojas, r.emitidas.length, r.porRevisar.length]).toEqual([null, 0, 0, 1]);
+  });
+});
+
+describe("la app publicada antes que la 1522", () => {
+  const MAL_FORMADO = {
+    code: "22023",
+    message: "Lo capturado para el formato está mal formado",
+    hint: null,
+  };
+  const emite = (
+    rechaza: (contenido: Record<string, unknown>, intento: number) => object | null,
+    motivo = "Lo que escribí",
+  ) => {
+    const b = base({ hojas: [], rechaza });
+    const salida = generarFormato(
+      b.cliente,
+      normalizarPedido({
+        modo: "emitir",
+        formato: "servicios",
+        estanciaId: ID,
+        pendienteId: id(1),
+        clave: id(9),
+        contenido: { ...comoSale("Neumología"), ...(motivo ? { motivo } : {}) },
+      }),
+    );
+    return { b, salida };
+  };
+  it("si la base no conoce lo puesto a mano, sale sin eso y con la misma clave", async () => {
+    const { b, salida } = emite((c) => ("a_mano" in c ? MAL_FORMADO : null));
+    expect((await salida).folio).toBe(90);
+    expect(b.contenidos.map((c) => "a_mano" in c)).toEqual([true, false]);
+    expect(b.contenidos[1].motivo).toBe("Lo que escribí");
+    expect(b.claves).toEqual([id(9), id(9)]);
+  });
+  it("si la vuelve a rechazar, se dice y no hay tercer intento", async () => {
+    const { b, salida } = emite(() => MAL_FORMADO);
+    await expect(salida).rejects.toThrow("Lo capturado no es válido para este formato.");
+    expect(b.contenidos).toHaveLength(2);
+  });
+  it.each([
+    ["el mismo código con otro aviso", { ...MAL_FORMADO, message: "Formato desconocido" }],
+    ["el mismo texto con otro código", { ...MAL_FORMADO, code: "P0001" }],
+    ["sin permiso", { code: "42501", message: "no" }],
+    ["sin respuesta de la base", { message: "fetch failed" }],
+  ])("%s: no se repite", async (_, error) => {
+    const { b, salida } = emite(() => error);
+    await expect(salida).rejects.toThrow();
+    expect(b.contenidos).toHaveLength(1);
+  });
+  it("sin nada puesto a mano tampoco", async () => {
+    const { b, salida } = emite(() => MAL_FORMADO, "");
+    await expect(salida).rejects.toThrow("Lo capturado no es válido");
+    expect(b.contenidos).toHaveLength(1);
+  });
+  it("«Imprimir todas» nunca manda lo puesto a mano, y un rechazo no se repite", async () => {
+    const b = base({ hojas: [], rechaza: () => MAL_FORMADO });
+    await expect(generarSolicitudesJuntas(b.cliente, pedidos)).rejects.toThrow("no es válido");
+    expect(b.contenidos).toHaveLength(1);
+    expect(b.contenidos[0]).not.toHaveProperty("a_mano");
   });
 });

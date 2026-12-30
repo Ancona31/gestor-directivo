@@ -10,7 +10,7 @@
 import { createElement } from "react";
 import { SIN_COMPROBAR, TEXTO_SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { codigoDeSqlstate } from "@/lib/datos/errores";
+import { codigoDeSqlstate, faltaLaFuncion, type ErrorDeBase } from "@/lib/datos/errores";
 import { bien, mal, malPorChoque, type Salida } from "@/lib/datos/jefatura/comun";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import {
@@ -143,6 +143,14 @@ function errorDeBase(
     return new ErrorFormato(400, "Lo capturado no es válido para este formato.");
   return new ErrorFormato(500, "No se pudo generar la hoja. Vuelve a intentarlo.");
 }
+
+/**
+ * `fn_emitir_formato` no aceptó lo capturado; no guardó nada ni gastó folio. Con el mismo código avisa otras cosas
+ * y no manda pista: su texto es lo único que lo distingue (0391, 0540).
+ */
+const contenidoRechazado = (e: ErrorDeBase) =>
+  codigoDeSqlstate(e.code) === "dato_invalido" &&
+  e.message === "Lo capturado para el formato está mal formado";
 
 export async function leerCatalogos(
   cliente: ClienteSupabase,
@@ -386,19 +394,27 @@ export async function generarFormato(
           catalogos,
         ).catch(() => null)
       : null;
-    const { data, error } = await cliente.schema("app").rpc("fn_emitir_formato", {
+    const emision = {
       p_estancia: estanciaId,
       p_formato: formato,
-      p_contenido: (aMano?.length ? { ...contenido, a_mano: aMano } : contenido) as unknown as Json,
+      p_contenido: contenido as unknown as Json,
       // El pendiente es opcional: null emite desde «Formatos» de la ficha.
       p_pendiente: pedido.pendienteId as string,
       p_clave: pedido.clave,
       // La hoja queda registrada con su folio, pero el pendiente NO pasa a «recabar» hasta que la
       // hoja sale (compartida o con el diálogo de impresión abierto): app.fn_marcar_solicitud_impresa (0540).
       p_marcar_solicitud: false,
-    });
-    if (error || !data) throw errorDeBase(error);
-    const fila = data as unknown as FilaEmitida;
+    };
+    const emitir = (p_contenido: Json) =>
+      cliente.schema("app").rpc("fn_emitir_formato", { ...emision, p_contenido });
+    let r = await emitir(
+      aMano?.length ? ({ ...contenido, a_mano: aMano } as unknown as Json) : emision.p_contenido,
+    );
+    // La base de antes de la 1522 no conoce `a_mano`: la misma hoja, sin eso y con la misma clave, una sola vez.
+    if (aMano?.length && r.error && contenidoRechazado(r.error))
+      r = await emitir(emision.p_contenido);
+    if (r.error || !r.data) throw errorDeBase(r.error);
+    const fila = r.data as unknown as FilaEmitida;
     folio = fila.folio;
     id = fila.id;
     firmas = fila;
@@ -655,6 +671,8 @@ async function leerEstadoDeHojas(
   const { data, error } = await cliente
     .schema("app")
     .rpc("fn_estado_de_hojas", { p_hojas: [...ids] });
+  // Sin la 1522 en la base, ninguna hoja se ha reemplazado.
+  if (faltaLaFuncion(error?.code)) return new Map();
   if (error || !Array.isArray(data)) throw new ErrorFormato(500, "No se pudieron leer las hojas.");
   return new Map(
     data.map((x) => {
