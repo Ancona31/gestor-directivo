@@ -83,6 +83,14 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+    - **RELEVO 30-dic, 17:08 UTC (vale sobre todo lo de abajo):**
+      - **445** (`piso/hoja-cerrada-no-detiene`, b1739bae5): **Ángel ya dijo que sí.** Además del arreglo, cada hoja lleva su propia llave de «impresa» (antes, compartir A, cerrar y abrir B dejaba B sin registrar) y avisa cuando no se anotó. Rendimiento probó da041ea7f sin fallas nuevas; con el sha final repite llave, recarga y aviso. a2eddd68355676cff lo corre en navegador. **Antes se une el 446 de Base** (la recarga por versión nueva quitaba las hojas del papel): luego unir develop, probar «versión nueva + imprimir», actualizar la descripción (`scratchpad/pr-hoja.md`), verde, sha a Rendimiento y después al PM. No tocar `entrega.ts`.
+      - **Pruebas viejas** (`piso/pruebas-al-dia`, 5a800316d): entregadas a Quirófano, que las junta en un PR; falta mandarle el resultado de navegador.
+      - **442** (GitHub 21af711e0; local 3ac4a224d, solo pruebas): `recorte-al-final` 98 de 98. Falta navegador (a17e5077e2ec9f4f8: 12 de «modo pendientes», 286 vecinas y el paso sin arreglo), subir y dictamen de Rendimiento.
+      - **97** (PR 439, 2945604ee, verde): `no-se-imprimio` 18 de 19; falla Hecho → «Deshacer» → «No se imprimió» y ab2359c456d51fa6d busca la causa. Luego decir a Base y Quirófano la diferencia desde 839d9b11c, página privada de capturas y pasos de Safari al PM con hora.
+      - **149 y «atrás»**: a9273f185b7d84cc5 los une a develop 233ae746f; navegador al final.
+      - **151**: c5c271612 pasa, MCP sí. Solo revisar lo que el PM acepte agregar.
+      - **Navegador:** a2eddd (445 y pruebas viejas) → a17e5 / ab2359 → a9273.
     - **RELEVO 30-dic, 16:45 UTC (vale sobre todo lo de abajo):**
       - **Unidos:** 432 (4d063bc82) y 443 (Administrativo). develop = 233ae746f.
       - **Orden (PM):** 445, listas (442), 97 (439), 149 y «atrás».
