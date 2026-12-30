@@ -11,7 +11,7 @@ declare
   d public.altas_diferidas;
   a public.altas_iniciadas;
   e public.estancias;
-  -- El grave de ahora es el que puso esta alta diferida.
+  -- El grave de ahora es el que dejó esta alta diferida: con el mismo motivo, y marcado entonces o desde antes.
   v_lo_puso boolean;
   v_repetido boolean;
 begin
@@ -38,7 +38,7 @@ begin
     end if;
 
     v_lo_puso := d.grave and e.grave and e.grave_motivo is not distinct from d.grave_motivo
-                 and (d.grave_previo or e.grave_desde is not distinct from d.diferida_en);
+                 and coalesce(e.grave_desde <= d.diferida_en, true);
     update public.altas_diferidas set deshecha_en = now(), deshecha_por = app.personal_actual()
      where id = d.id and servicio_id = v_servicio;
     -- El reloj de la prealta vuelve tal cual (0530: app.estancia_antes lo toma de la transacción).

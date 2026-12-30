@@ -122,6 +122,13 @@ begin
   perform app.fn_marcar_grave(e, false);
   perform app.fn_marcar_grave(e, true, 'Sangrado');
   assert pg_temp.deshacer(h, d) like 'true · prealta |%| grave: Sangrado | 1 alta', pg_temp.esta(e);
+  -- También si ya estaba grave: no regresa el motivo de antes.
+  e := pg_temp.de_alta(h, 'Posinfartado');
+  d := pg_temp.diferir(h, e, true, 'Sangrado');
+  perform pg_temp.soy('beto', h);
+  perform app.fn_marcar_grave(e, false);
+  perform app.fn_marcar_grave(e, true, 'Sangrado');
+  assert pg_temp.deshacer(h, d) like 'true · prealta |%| grave: Sangrado | 1 alta', 'el motivo es el de Beto: ' || pg_temp.esta(e);
 
   -- 5. Beto corrige el motivo del grave.
   e := pg_temp.de_alta(h);
