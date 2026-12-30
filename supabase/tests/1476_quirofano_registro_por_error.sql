@@ -1,4 +1,4 @@
--- 1475 · «Retirar por error» y «Anular ingreso» también quitan la cirugía, y «Regresar al censo» la devuelve. Dos hospitales: Ana
+-- 1476 · «Retirar por error» y «Anular ingreso» también quitan la cirugía, y «Regresar al censo» la devuelve. Dos hospitales: Ana
 -- (jefa) y Beto (suplente) del A; Carla (jefa) del B. Piso todavía no llama estas piezas: pg_temp.retira y pg_temp.restituye hacen
 -- su guardado (el ingreso invalidado y la pieza, juntos). Todo ficticio.
 --  1. La pedida dentro del ingreso. 2. La de consulta externa. 3. Si alguien la cambió mientras tanto. 4. La urgencia.

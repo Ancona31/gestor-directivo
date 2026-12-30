@@ -1,4 +1,4 @@
--- Lo común de las pruebas del egreso con cirugía (1424) y del registro por error (1475): un internado con su cirugía, lo que hace
+-- Lo común de las pruebas del egreso con cirugía (1424) y del registro por error (1476): un internado con su cirugía, lo que hace
 -- Piso en su guardado y cómo queda cada una. Después de quirofano_dos_personas.sql. Todo ficticio.
 
 -- ── Lo que hará Piso ─────────────────────────────────────────────────────────────────────────────
