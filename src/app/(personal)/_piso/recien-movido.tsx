@@ -27,7 +27,7 @@ const SE_ACOMODA_MS = 600;
 const CASI_NADA_PX = 8;
 
 type Caja = readonly [x: number, y: number, ancho: number, alto: number];
-/** De quién es: su pendiente, o el renglón mismo donde no se sabe. */
+/** De quién es: su pendiente, el encabezado de la tabla, o el renglón mismo donde no se sabe. */
 type Lugares = Map<Element, { de: Element | string; caja: Caja }>;
 /** Dónde está en la página, sin contar lo deslizado ni lo que se anima. */
 function lugarDe(
@@ -48,16 +48,16 @@ const cajaDe = (e: HTMLElement, vistos?: Map<Element, readonly [number, number]>
   e.offsetHeight,
 ];
 const suRenglon = (e: HTMLElement) => e.closest<HTMLElement>("[data-vigente]") ?? e;
+/** El encabezado es el mismo aunque la tabla se monte de nuevo al cambiar de vista: ahí se ordena en el acto. */
+const deQuien = (suyo: HTMLElement) =>
+  suyo.dataset.vigente ?? (suyo.parentElement?.tagName === "THEAD" ? "encabezado" : suyo);
 function medir(raiz: HTMLElement | null, renglon: string): Lugares {
   // Lo que comparten los renglones se mide una vez.
   const vistos = new Map<Element, readonly [number, number]>();
   return new Map(
     [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])]
       .filter((r) => r.offsetHeight)
-      .map((r) => {
-        const suyo = suRenglon(r);
-        return [r, { de: suyo.dataset.vigente ?? suyo, caja: cajaDe(r, vistos) }] as const;
-      }),
+      .map((r) => [r, { de: deQuien(suRenglon(r)), caja: cajaDe(r, vistos) }] as const),
   );
 }
 type Deslizado = Map<Element, readonly [x: number, y: number]>;
@@ -154,12 +154,9 @@ export function useRecienMovidos(
       }
       const habia = comoSeVeia(enPagina, deslizado.current);
       const cajas = (l: Lugares) => {
-        // El mismo pendiente puede pintarse de nuevo en su lugar.
+        // El mismo pendiente (o el encabezado) puede pintarse de nuevo en su lugar.
         const suyas = new Map(
-          [...l].map(([n, { de, caja }]) => [
-            (n as HTMLElement).dataset.vigente === de ? de : n,
-            caja,
-          ]),
+          [...l].map(([n, { de, caja }]) => [deQuien(n as HTMLElement) === de ? de : n, caja]),
         );
         return (n: Element) => l.get(n)?.caja ?? suyas.get(donde.get(n)!.de);
       };
@@ -259,7 +256,7 @@ export function useRecienMovidos(
       if (!r || !vigentes.length) return;
       const suyo = suRenglon(r);
       if (regreso(suyo.dataset.vigente)) return;
-      const [punto, yo] = [puntoEn(e, r), suyo.dataset.vigente ?? suyo];
+      const [punto, yo] = [puntoEn(e, r), deQuien(suyo)];
       const b = (e.target as HTMLElement).closest<HTMLElement>(BOTON);
       const deOtro = vigentes.some(({ movidos, habia, con }) => {
         const movido = movidos.has(suyo);
