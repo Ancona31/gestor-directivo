@@ -128,7 +128,7 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
 - **Al regresar al censo** vuelve a su lugar si sigue libre y, si no, queda por programar. La que se separó se liga otra vez
   si nadie la canceló ni la ligó a otro ingreso; si le cambiaron la fecha, conserva la nueva.
 - Todo egreso de verdad sigue quitando también la de consulta externa.
-- **Construcción (1475):** las mismas funciones de arriba, con el motivo `registro_error` y el ingreso ya invalidado. Al quitar,
+- **Construcción (1476):** las mismas funciones de arriba, con el motivo `registro_error` y el ingreso ya invalidado. Al quitar,
   las separadas vienen en `separadas`; al regresar, en `ligadas` (`ligada` o `sin_cambio`). `app.egreso_cirugias` dice el
   `origen` de cada una (`piso`, `externa` o `urgencia`).
 
