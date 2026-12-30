@@ -174,7 +174,7 @@ Con su sí, cada sesión la empieza al terminar lo que ya tiene. Pedidos: **127*
 |---|---|---|
 | 1 | En celular, copiar por separado el nombre y el número de afiliación | Piso |
 | 2 | Número de afiliación en la tarjeta del paciente al entrar desde el Censo | Piso |
-| 3 | Formato de donación o transfusión: se corta; dos copias en la primera hoja y la tercera en la segunda | Piso |
+| 3 | Formato de donación o transfusión: se corta; dos copias en la primera hoja y la tercera en la segunda | **Unido** (Piso, 414, 22dbc2aa); falta que Ángel lo imprima en papel |
 | 4 | Formatos solicitados a nombre del médico tratante, con nombre completo y matrícula; si no está, su suplente; si no hay, el jefe | Piso |
 | 5 | En el pase, el campo de pendiente rápido despliega el tipo con todo su flujo | Piso |
 | 6 | Al completar, poder escribir un comentario (pidió 2 paquetes y solo donaron 1). Cambia «Opción A con círculo» (26-dic) | Piso |
