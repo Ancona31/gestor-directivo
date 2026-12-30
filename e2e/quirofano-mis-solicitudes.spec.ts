@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { quitarSesion } from "./apoyo/sesion";
+import { APOYO_POR_HORA } from "./apoyo/por-dentro";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -164,13 +165,14 @@ async function sembrar(): Promise<Sembrado> {
     `'${psql(`select ((app.hoy_de_la_unidad('${unidadId}') + ${d})::timestamp + interval '8 hours')
                      at time zone app.zona_horaria_unidad('${unidadId}')`)}'::timestamptz`;
   // Como el jefe con su cuenta (claims de su usuario), en una transacción.
-  psql(`begin;
+  psql(`${APOYO_POR_HORA}
+        begin;
         select set_config('request.jwt.claim.sub', '${jefeAuth}', true),
                set_config('request.jwt.claims', '{"sub": "${jefeAuth}"}', true);
-        select app.fn_programar('${id.programada}', null, '${sala}', ${inicio(21)}, 120);
-        select app.fn_programar('${id.suspendida}', null, '${sala}', ${inicio(22)}, 120);
-        select app.fn_programar('${id.cancelada}', null, '${sala}', ${inicio(23)}, 120);
-        select app.fn_programar('${id.operada}', null, '${sala}', ${inicio(24)}, 120);
+        select pg_temp.programar_por_hora('${id.programada}', null, '${sala}', ${inicio(21)}, 120);
+        select pg_temp.programar_por_hora('${id.suspendida}', null, '${sala}', ${inicio(22)}, 120);
+        select pg_temp.programar_por_hora('${id.cancelada}', null, '${sala}', ${inicio(23)}, 120);
+        select pg_temp.programar_por_hora('${id.operada}', null, '${sala}', ${inicio(24)}, 120);
         select app.fn_suspender('${id.suspendida}', 'suspendida', 'falta_insumos', null, 'Gasas y suturas');
         select app.fn_suspender('${id.cancelada}', 'cancelada', 'negativa_paciente');
         select app.fn_retirar_externa('${id.quitada}', 'Solicitud duplicada');

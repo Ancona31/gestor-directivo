@@ -15,7 +15,7 @@ import {
   sinFestivosDeFabrica,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
-import { porDentro } from "./apoyo/por-dentro";
+import { programarPorHora } from "./apoyo/por-dentro";
 
 /**
  * El código se pide al programar (1138; Ángel, 18-dic: «Pedirlo al programar»). Un paciente de
@@ -156,7 +156,7 @@ async function sembrar(): Promise<Escenario> {
   const { data: inicio } = await jefe
     .schema("app")
     .rpc("instante_quirofano", { p_fecha: lunes, p_minuto: 18 * 60 });
-  const r = porDentro<{ cirugia_id: string }>(j.correo, "fn_programar", {
+  const r = programarPorHora(j.correo, {
     p_cirugia: null,
     p_estancia: estanciaProg,
     p_sala: salas[0],

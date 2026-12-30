@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
 import { envioAutomatico, generarAnexo, quitarFotoActa } from "./acta-colegiada-operaciones";
-import { cerrarCirugia, NO_SE_PUDO_CERRAR, reprogramar } from "./cierre-operaciones";
+import { cerrarCirugia, NO_SE_PUDO_CERRAR } from "./cierre-operaciones";
 import { leerActa, leerActas, leerDirectorio } from "./colegiada-directorio";
 import { guardarJunta } from "./colegiada-operaciones";
 import { leerMisPendientes, leerPendientesDeTodos } from "./colegiada-pendientes-operaciones";
@@ -344,15 +344,6 @@ describe("Quirófano sobre codigoDeSqlstate = traductores de antes", () => {
       (e) => falloCierreAntes(e),
     );
     expect(NO_SE_PUDO_CERRAR).toEqual(falloCierreAntes(null));
-  });
-
-  it("cierre (fallo con su propio «sin permiso»): reprogramar", async () => {
-    const d = { salaId: SALA, fecha: "2026-12-15", inicioMin: 480, duracionMin: 90, clave: CLAVE };
-    await comparar(
-      CON_NULO,
-      () => reprogramar(cliente, ID, d),
-      (e) => falloCierreAntes(e, "Solo el jefe del servicio y su suplente programan."),
-    );
   });
 
   it("colegiada (fallo): guardarJunta", async () => {
