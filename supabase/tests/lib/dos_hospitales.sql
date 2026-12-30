@@ -116,7 +116,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('colegiadas_guardadas', jsonb_build_object('contenido', '{"lectura": {"turnos": [], "fueraDeTurno": []}, "alergias": {}}'::jsonb)),
     ('solicitud_externa_estudios', jsonb_build_object('antes', current_date - 30, 'fecha', current_date - 1)),
     ('cirugia_suspensiones', jsonb_build_object('causa', (app.causas_de('suspendida'))[1], 'grupo', app.causa_grupo((app.causas_de('suspendida'))[1]),
-       'reprogramada_en_id', null, 'egreso_estancia_id', null, 'salida_estancia_id', null)),
+       'reprogramada_en_id', null, 'egreso_estancia_id', null, 'salida_estancia_id', null, 'operada_en_id', null)),
     ('cirugia_urgencias', jsonb_build_object('folio_texto', 'UR-261201-0' || n)),
     ('claves_equivalentes', jsonb_build_object('clave_b', 'Dato ' || letra || '2')),
     ('cola_orden', jsonb_build_object('cirugia_id', null)),

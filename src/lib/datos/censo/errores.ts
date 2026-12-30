@@ -49,6 +49,8 @@ export class ErrorCenso extends Error {
   readonly choque: Choque | null;
   /** El dato rechazado, si la base lo dice y la pantalla tiene dónde corregirlo. */
   readonly campo: CampoRechazado | null;
+  /** La pista de la base (`hint`), para distinguir una regla de otra. */
+  readonly pista: string | null;
 
   constructor(
     codigo: CodigoErrorCenso,
@@ -57,6 +59,7 @@ export class ErrorCenso extends Error {
     yaHecho: YaHecho | null = null,
     choque: Choque | null = null,
     campo: CampoRechazado | null = null,
+    pista: string | null = null,
   ) {
     super(mensaje);
     this.name = "ErrorCenso";
@@ -65,6 +68,7 @@ export class ErrorCenso extends Error {
     this.yaHecho = yaHecho;
     this.choque = choque;
     this.campo = campo;
+    this.pista = pista;
   }
 }
 
@@ -147,6 +151,7 @@ export function errorCenso(error: ErrorPostgrest): ErrorCenso {
     null,
     choqueDeError(error),
     codigo === "dato_invalido" && error.hint === "cirujano" ? "cirujano" : null,
+    error.hint ?? null,
   );
 }
 

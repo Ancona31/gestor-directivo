@@ -6,6 +6,7 @@ import {
 } from "@/lib/datos/censo/estudios-de-imagen";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { errorComplemento } from "@/lib/dominio/complemento";
+import type { SuspendidaOperadaBd } from "@/lib/datos/quirofano/cierre";
 import type { QuienCambio } from "@/lib/dominio/guardado";
 import { causasDe, type TipoNoRealizada } from "@/lib/dominio/quirofano/causas";
 import { textoReglaDeFecha } from "@/lib/dominio/quirofano/mensajes-fecha";
@@ -79,6 +80,8 @@ export interface ResultadoCerrar {
   /** 1262: a dónde fue el de consulta externa y cómo quedó su ingreso. */
   destino: Destino | null;
   ingreso: ResultadoIngreso | null;
+  /** 1528: la suspendida que salió de Suspendidas porque era esta misma operación. */
+  suspendida: SuspendidaOperadaBd | null;
 }
 
 /** Cierra una cirugía realizada (`app.fn_cerrar_cirugia`). */
@@ -117,6 +120,7 @@ export async function cerrarCirugia(
       sale_motivo?: string | null;
       destino?: Destino | null;
       ingreso?: ResultadoIngreso | null;
+      suspendida?: SuspendidaOperadaBd | null;
     };
     return {
       ok: true,
@@ -128,7 +132,33 @@ export async function cerrarCirugia(
       saleMotivo: r.sale_motivo ?? null,
       destino: r.destino ?? null,
       ingreso: r.ingreso ?? null,
+      suspendida: r.suspendida ?? null,
     };
+  } catch {
+    return fallo(null);
+  }
+}
+
+/** Qué pasó con su material: regresó, o vale el que otra persona ya pidió; null si no tenía. */
+export type MaterialQueRegresa = "regreso" | "otro" | null;
+
+/**
+ * «Deshacer» de la suspendida que se cerró sola al operarla de urgencia
+ * (`app.fn_deshacer_suspendida_operada`, 1528): regresa a Suspendidas con su material. `cirugiaId` es la
+ * urgencia; repetirlo no cambia nada.
+ */
+export async function deshacerSuspendidaOperada(
+  cliente: ClienteSupabase,
+  cirugiaId: string,
+): Promise<ResultadoCierre<{ material: MaterialQueRegresa }>> {
+  if (!esId(cirugiaId)) return DATOS;
+  try {
+    const { data, error } = await cliente
+      .schema("app")
+      .rpc("fn_deshacer_suspendida_operada", { p_cirugia: cirugiaId });
+    if (error) return fallo(error);
+    const m = (data as { material?: string | null } | null)?.material ?? null;
+    return { ok: true, material: m === null ? null : m === "otro" ? "otro" : "regreso" };
   } catch {
     return fallo(null);
   }

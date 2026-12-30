@@ -81,6 +81,21 @@ Barras verdes, logo e identidad de la unidad configurados en Jefatura, texto aju
 - Cirugía sin cierre: reglas del 30-nov (tope de 6 horas, «Sin cierre registrado», nunca se inventa
   una hora, lista para el jefe).
 
+### La suspendida que se opera de urgencia (Ángel, 30-dic; 1528)
+
+- Al cerrar una **urgencia**, si el paciente tenía una suspendida por reprogramar del **mismo código y lado**, esa
+  sale sola de Suspendidas. El cierre lo avisa («Salió de Suspendidas la del 12 de enero») con «Deshacer», que
+  sigue ahí al volver a abrir la ya cerrada.
+- Si el código o el lado difieren, si falta el lado, o si coinciden dos, **sigue pendiente**: no se adivina. El lado
+  es el de la cirugía, el escrito en la operación o el diagnóstico, o el del ingreso con el mismo diagnóstico. Si
+  el diagnóstico no lleva lado, debe ser el mismo diagnóstico.
+- La suspensión conserva su motivo, su fecha y quién la registró, y **sigue contando** en la estadística. Su ficha dice
+  «Ya se operó»; Solicitudes y el acta, «Se operó de urgencia». El paciente y su familia nunca leen eso.
+- Se cancela **solo el material pedido para ella**. Si ese pedido se hizo después de salir de la urgencia, alguien
+  todavía la espera y no se cierra.
+- Con «Deshacer», o al anular el cierre, todo regresa: la suspendida, su material y su pendiente. Si mientras tanto se
+  pidió otro material, vale el nuevo. Con el paciente ya egresado no se puede deshacer.
+
 ## 3 bis. A dónde va el paciente de consulta externa (Ángel, 22 y 23-dic)
 
 Al guardar el cierre de una cirugía de consulta externa:

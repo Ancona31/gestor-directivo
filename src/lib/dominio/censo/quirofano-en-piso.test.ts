@@ -136,6 +136,22 @@ describe("Quirófano en Piso (E1, Q3B)", () => {
     expect(reprogramada.suspension).toBeNull();
   });
 
+  it("suspendida y luego operada de urgencia (1528): queda la operación, no la suspensión", () => {
+    const s = {
+      cirugia_id: "s",
+      tipo: "suspendida" as const,
+      causa: "falta_insumos",
+      registrada_en: "2026-12-14T16:00:00+00:00",
+    };
+    const q = armarQuirofanoEnPiso(
+      [cx({ id: "s", estado: "cancelada" }), cx({ id: "u", origen: "urgencia" })],
+      [s],
+      new Map(),
+    ).get(E)!;
+    expect(q.suspension).toBeNull();
+    expect(q.operaciones.map((o) => o.cirugia_id)).toEqual(["u"]);
+  });
+
   it("la hoja quirúrgica de Piso se retiró: ni se ofrece ni se imprime al completar", () => {
     expect(esFormatoRetirado("hoja_quirurgica")).toBe(true);
     expect(FORMATOS_DE_PISO).not.toContain("hoja_quirurgica");

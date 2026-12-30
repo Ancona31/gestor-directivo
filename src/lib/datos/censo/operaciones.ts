@@ -2073,6 +2073,20 @@ export async function contestarMaterial(
 }
 
 /**
+ * El «No» de quien acaba de contestarlo, también para su cirugía ligada, que decía que sí y no lo tiene pedido
+ * (app.fn_material_no_requiere). Va después de `contestarMaterial`, así el «Sí» que se ve es el de ella; repetirlo no cambia nada.
+ */
+export async function suCirugiaNoRequiereMaterial(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+): Promise<void> {
+  await llamar(cliente, "fn_material_no_requiere", {
+    p_estancia: estanciaId,
+    p_visto: { requiere_material: true } as Json,
+  });
+}
+
+/**
  * Lo ya contestado de «¿Requiere material?» en la estancia (0968): true = Sí, false = No, null =
  * sin contestar. Con la estancia leída por RLS (solo la del servicio de la sesión).
  */

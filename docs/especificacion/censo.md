@@ -78,6 +78,16 @@ Semáforo de "listo para programar": verde (listo), amarillo (le falta algo), ro
 
 Asignación automática al ingresar, en orden rotativo entre los médicos de base activos (orden fijado en la plantilla). Un solo rol para el servicio. El ausente se salta. El reingreso se asigna igual que cualquier ingreso de su vía (por rol) y solo se marca «Reingreso» (decisión del 3 de diciembre de 2026, `docs/decisiones/2026-12-03-reingreso-y-cuelgue-del-ingreso.md`). El de consulta externa conserva al médico que lo ingresó. El jefe puede reasignar; el cambio manual no mueve el rol.
 
+**Traía suspendida su cirugía de consulta externa (Ángel, 30-dic; 1528).** Al ingresar **por cualquier vía** se pregunta «¿Cuál es su cirugía?», con su día, su causa y su cirujano. Ligada, se reprograma **esa misma**: no nace otra. Quien no trae una no ve la pregunta.
+
+- No viene elegida: se toca, o «Ninguna de estas» y se queda pendiente, sin ligar. Sin contestarlo no se puede ingresar. Si no se alcanzó a consultar, se vuelve a pedir al confirmar y, si trae una, se pregunta; si tampoco responde, el ingreso no se detiene.
+- Al cambiar de paciente (NSS o agregado) no se hereda lo contestado.
+- En «Se interna para operarse» sale junto con las programadas; la programada va primero y conserva su preselección. En las otras vías se ofrecen solo las suspendidas.
+- A quien llega **ya operado** se le ofrece solo si es otra operación u otro lado de lo que le hicieron. Si es la misma, o no se sabe qué le hicieron, no se pregunta y sigue pendiente.
+- «¿Requiere material?» solo se vuelve a preguntar si lo llevaba y su pedido ya no existe. Ese «No» queda también en su cirugía.
+- Mientras el internamiento tenga una suspendida por reprogramar, programarlo por el paciente no crea otra: «Ya tiene una cirugía suspendida: reprográmala en Suspendidas». Si necesita una operación distinta, primero se cancela la suspendida.
+- Si se dejó sin ligar, tampoco se puede programar otra igual: mismo código (sin código, mismo diagnóstico) y sin decir el otro lado. Vale también ya reprogramada o de vuelta en la cola. Una distinta sí.
+
 - **Suplente de fuera** (27-dic; 1464): se ofrece y se acepta como médico tratante solo del primer al último día de la ausencia que suple, con el día de su servicio. No entra al rol.
 - **Al terminar, igual que una baja:** sus pacientes siguen a su nombre, a la vista de todos, hasta que el jefe los reasigne; sus pendientes siguen abiertos. En «¿Quién lo operó?» de una urgencia sin programar sale también al día siguiente de su último día, con la nota «Ya no está en el servicio» (30-dic; 1500): pudo operar esa noche. Después ya no. En Atención a pacientes tampoco se puede elegir; lo que el paciente ya había pedido con él conserva su nombre.
 - **El cirujano de una urgencia debe suplir el día de la entrada** (30-dic; 1473) o, si llegó ya operado, el día anterior. Si la base no lo acepta al ingresar a un operado, el embudo regresa a «¿Quién lo operó?» con el aviso y lo demás como estaba.

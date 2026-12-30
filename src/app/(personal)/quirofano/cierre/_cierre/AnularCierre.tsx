@@ -95,6 +95,7 @@ export function AnularCierre({ c }: { c: CierreBd }) {
             <p className="text-subencabezado text-texto-secundario">
               La cirugía vuelve a estar por cerrar.
               {conIngreso ? " También se retira su ingreso, que nadie ha tocado." : ""}
+              {c.suspendida_operada ? " La cirugía suspendida regresa a Suspendidas." : ""}
             </p>
             <div className="cz-quick" role="group" aria-label="Motivo">
               {[...MOTIVOS, "Otro"].map((m) => (

@@ -400,6 +400,8 @@ export interface DatosEmbudoIngreso {
   cirugia: string | null;
   cirugiaInfo: {
     procedimiento: string | null;
+    /** CIE-9 de lo que se le hizo. */
+    cie9?: string | null;
     fin: string | null;
     sangradoMl: number | null;
     mayor: boolean;
@@ -474,7 +476,7 @@ export interface DatosEmbudoIngreso {
   proposito: "posoperado" | "cirugia" | "estudios" | null;
   /**
    * Las cirugías del paciente en Quirófano que se pueden ligar (app.cirugias_ligables, 0951), por
-   * NSS y agregado. null o ausente = sin consultar. No se guarda en el borrador (la base las vuelve a dar).
+   * NSS y agregado. null o ausente = no se sabe (sin consultar o sin respuesta): al confirmar se vuelve a pedir. No se guarda en el borrador (la base las vuelve a dar).
    */
   ligables?: CirugiaLigable[] | null;
   /**
@@ -487,6 +489,10 @@ export interface DatosEmbudoIngreso {
    * una sola, va preseleccionada); "" = ninguna de las ofrecidas.
    */
   ligar?: string;
+  /**
+   * Fuera de «Se interna para operarse»: la suspendida que se liga (1528). Ausente = sin contestar; "" = ninguna.
+   */
+  ligarSuspendida?: string;
   /**
    * Posquirúrgico · cirugía de urgencia sin programar (0967): la operación (CIE-9) y el motivo de la
    * urgencia, para registrarla en Quirófano (salvo que Quirófano ya la tenga registrada).
@@ -767,7 +773,7 @@ export const estudiosDeImagenOk = (
  * el que se eligió. En evolución por petición del médico de base, su razón.
  */
 export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
-  obligatoriosSalvoMaterial(d) && materialOk(d);
+  obligatoriosSalvoMaterial(d) && ligarOk(d) && materialOk(d);
 /**
  * Todo lo obligatorio menos el Sí/No del material: con esto ya se ofrece «Ir al resumen», que pasa
  * antes por «¿Requiere material?» si falta (un toque, sin recorrer los pasos de en medio).
@@ -791,14 +797,17 @@ export const urgenciaSinRegistro = (d: Pick<DatosEmbudoIngreso, "via" | "cirugia
 /** La urgencia que Quirófano ya registró para este paciente (abierta, sin internamiento): se liga. */
 export function urgenciaRegistrada(d: DatosEmbudoIngreso): CirugiaLigable | null {
   if (!urgenciaSinRegistro(d)) return null;
-  return d.ligables?.find((c) => c.origen === "urgencia" && c.para === "operarse") ?? null;
+  return (
+    d.ligables?.find((c) => c.origen === "urgencia" && c.para === "operarse" && !c.suspendida) ??
+    null
+  );
 }
 
 /** Consulta externa que sube ya operado. */
 export const posoperadoDeExterna = (d: Pick<DatosEmbudoIngreso, "via" | "proposito">) =>
   d.via === "consulta_externa" && d.proposito === "posoperado";
 
-/** Las ligables que corresponden a lo que contestó: posoperado → realizadas; operarse → programadas. */
+/** Las ligables que corresponden a lo que contestó: posoperado → realizadas; operarse → programadas y suspendidas. */
 export function ligablesDelProposito(d: DatosEmbudoIngreso): CirugiaLigable[] {
   if (d.via !== "consulta_externa" || (d.proposito !== "posoperado" && d.proposito !== "cirugia"))
     return [];
@@ -806,21 +815,79 @@ export function ligablesDelProposito(d: DatosEmbudoIngreso): CirugiaLigable[] {
   return (d.ligables ?? []).filter((c) => c.para === para);
 }
 
-/** La cirugía que se ligará: la elegida o, si hay una sola, esa (preseleccionada). */
+/**
+ * La cirugía que se ligará: la elegida o, si hay una sola con fecha (o ya operada), esa (preseleccionada). La
+ * suspendida nunca se elige sola (1528).
+ */
 export function cirugiaALigar(d: DatosEmbudoIngreso): CirugiaLigable | null {
   const l = ligablesDelProposito(d);
   if (d.ligar === "") return null;
   if (d.ligar) return l.find((c) => c.cirugiaId === d.ligar) ?? null;
-  return l.length === 1 ? l[0] : null;
+  const conFecha = l.filter((c) => !c.suspendida);
+  return conFecha.length === 1 ? conFecha[0] : null;
+}
+/** El código de lo que ya le hicieron, si llega operado. */
+function yaLeHicieron(d: DatosEmbudoIngreso): string | null {
+  if (d.via === "consulta_externa") return cirugiaALigar(d)?.procedimiento.cie9 ?? null;
+  if (urgenciaSinRegistro(d))
+    return urgenciaRegistrada(d)?.procedimiento.cie9 ?? d.operacion?.cie9 ?? null;
+  return d.cirugiaInfo?.cie9 ?? null;
 }
 
 /**
+ * Las suspendidas que esperan fecha de quien entra por otra cosa: urgencias, otro servicio, otra razón o ya operado (1528).
+ * «Se interna para operarse» las trae en `ligablesDelProposito`. Al que llega operado, solo la que no es lo que le hicieron.
+ */
+export function suspendidasAparte(d: DatosEmbudoIngreso): CirugiaLigable[] {
+  if (d.via === "consulta_externa" && d.proposito === "cirugia") return [];
+  const lista = (d.ligables ?? []).filter((c) => c.suspendida);
+  if (d.via !== "posquirurgico" && !posoperadoDeExterna(d)) return lista;
+  const hecha = yaLeHicieron(d);
+  const lados = ["derecho", "izquierdo"];
+  return lista.filter((c) => {
+    const suyo = c.suspendida?.lado ?? "";
+    const otroLado = lados.includes(suyo) && lados.includes(d.lado ?? "") && suyo !== d.lado;
+    return !!hecha && (c.procedimiento.cie9 !== hecha || otroLado);
+  });
+}
+/** La suspendida que se liga aparte: nunca se elige sola. */
+export const suspendidaALigar = (d: DatosEmbudoIngreso): CirugiaLigable | null =>
+  suspendidasAparte(d).find((c) => c.cirugiaId === d.ligarSuspendida) ?? null;
+
+/** Cambió la persona (NSS o agregado): sus cirugías y lo que se contestó de ellas no se heredan (1528). */
+export function alCambiarDePersona(
+  antes: string,
+  ahora: string,
+): {
+  cambio: Partial<DatosEmbudoIngreso>;
+  previos: { limpiar: string[]; marcar: string[] };
+} | null {
+  if (!antes || antes === ahora) return null;
+  return {
+    cambio: { ligables: null, ligar: undefined, ligarSuspendida: undefined },
+    previos: { limpiar: ["ligar", "suspendida"], marcar: [] },
+  };
+}
+
+/** Tiene una suspendida: falta decir en qué paso se liga, o que no es ninguna, para no crear otra. */
+export function pasoPorLigar(d: DatosEmbudoIngreso): "ligar" | "suspendida" | null {
+  if (d.ligar !== "" && !cirugiaALigar(d) && ligablesDelProposito(d).some((c) => c.suspendida))
+    return "ligar";
+  if (d.ligarSuspendida !== "" && !suspendidaALigar(d) && suspendidasAparte(d).length)
+    return "suspendida";
+  return null;
+}
+export const ligarOk = (d: DatosEmbudoIngreso) => pasoPorLigar(d) === null;
+
+/**
  * ¿Se pregunta el material? Cuando queda para cirugía (con protocolo), salvo el posquirúrgico y el
- * que se interna con su cirugía de Quirófano ligada (el material ya lo dice esa solicitud).
+ * que se interna con su cirugía de Quirófano ligada (el material ya lo dice esa solicitud, salvo que
+ * se haya suspendido y su pedido ya no exista).
  */
 export function pideMaterial(d: DatosEmbudoIngreso): boolean {
   if (d.via === "posquirurgico" || !conProtocolo(d)) return false;
-  return !(d.via === "consulta_externa" && cirugiaALigar(d)?.para === "operarse");
+  const c = (d.via === "consulta_externa" ? cirugiaALigar(d) : null) ?? suspendidaALigar(d);
+  return c?.para !== "operarse" || !!c.suspendida?.faltaMaterial;
 }
 export const materialOk = (d: DatosEmbudoIngreso) =>
   !pideMaterial(d) || d.material === "si" || d.material === "no";
@@ -1178,6 +1245,7 @@ export const SIN_IR_AL_RESUMEN = new Set<string>([
   "operacion",
   "motivoUrg",
   "ligar",
+  "suspendida",
   "material",
 ]);
 
@@ -1218,6 +1286,8 @@ export function pasosIngreso(d: DatosEmbudoIngreso, cfg = CONFIG_CENSO_FABRICA):
     // Su cirugía en Quirófano (programada u operada), para ligarla sin capturar doble (0951).
     if (ligablesDelProposito(d).length) s.push("ligar");
   }
+  // Entra por otra cosa y tiene una suspendida que espera fecha: ¿se liga? (1528)
+  if (suspendidasAparte(d).length) s.push("suspendida");
   if (d.via !== "otro_servicio") {
     s.push("cama");
     // Espera cama: «¿Desde qué hora está en urgencias / en recuperación?» (ronda del 2-dic; 0410).
@@ -1260,7 +1330,7 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
   grave: ["graveMotivo"],
   vpo: ["vpoNota"],
   vpa: ["vpaNota"],
-  nss: ["revisar", "agregado", "nombre", "vpo", "vpa"],
+  nss: ["revisar", "agregado", "nombre", "suspendida", "vpo", "vpa"],
   dx: ["lado"],
   mayor: ["hbpq"],
   labs: ["bateria"],
@@ -1289,12 +1359,25 @@ export const DEPENDENCIAS_INGRESO: Record<string, readonly string[]> = {
     "anticoag",
     "operacion",
     "motivoUrg",
+    "suspendida",
   ],
-  proposito: ["ligar", "preq", "material", "labs", "bateria", "estudios", "vpo", "vpa"],
-  ligar: ["material"],
+  proposito: [
+    "ligar",
+    "suspendida",
+    "preq",
+    "material",
+    "labs",
+    "bateria",
+    "estudios",
+    "vpo",
+    "vpa",
+  ],
+  ligar: ["suspendida", "material"],
+  suspendida: ["material"],
+  operacion: ["suspendida"],
   cronicas: ["vpo", "vpa"],
-  agregado: ["nombre", "vpo", "vpa"],
-  revisar: ["vpo", "vpa"],
+  agregado: ["nombre", "suspendida", "vpo", "vpa"],
+  revisar: ["suspendida", "vpo", "vpa"],
   // «Actualizar el agregado» (solo desde el resumen) no vuelve a preguntar nada: la persona y su
   // edad (fecha de nacimiento o agregado guardados) son las mismas.
   salida: ["motivoEvol"],
@@ -1571,8 +1654,8 @@ export type AccionDespues =
         cirujanoId: string;
       } | null;
     }
-  /** Consulta externa: liga su cirugía de Quirófano (app.fn_ligar_cirugia, 0951). */
-  | { tipo: "ligar"; cirugiaId: string; version: number }
+  /** Liga su cirugía de Quirófano (app.fn_ligar_cirugia, 0951): la de la consulta externa o su suspendida (1528). */
+  | { tipo: "ligar"; cirugiaId: string; version?: number }
   /** ¿Requiere material de osteosíntesis? (0968). */
   | { tipo: "material"; requiere: boolean }
   /**
@@ -1814,6 +1897,17 @@ export function planDeIngreso(
         descripcion: "¿Pasa a cargo de Ortopedia o es interconsulta (manejo conjunto)?",
       });
   }
+  // La suspendida (1528), antes del material: contesta también por ella. Elegida y sin lista (un borrador, o la
+  // reprogramaron mientras tanto), se intenta igual: la base decide. La que sigue en la lista y ya no se ofrece, porque es lo que
+  // le hicieron, no se liga.
+  const externa = d.via === "consulta_externa" ? cirugiaALigar(d) : null;
+  const elegida =
+    d.via === "consulta_externa" && d.proposito === "cirugia" ? d.ligar : d.ligarSuspendida;
+  const suspendida = externa?.suspendida ? externa : suspendidaALigar(d);
+  if (suspendida)
+    despues.push({ tipo: "ligar", cirugiaId: suspendida.cirugiaId, version: suspendida.version });
+  else if (elegida && !externa && !d.ligables?.some((c) => c.cirugiaId === elegida && c.suspendida))
+    despues.push({ tipo: "ligar", cirugiaId: elegida });
   // Material (0968): la respuesta explícita; con Sí nace su pendiente.
   if (pideMaterial(d) && (d.material === "si" || d.material === "no"))
     despues.push({ tipo: "material", requiere: d.material === "si" });
@@ -1840,8 +1934,8 @@ export function planDeIngreso(
     });
   }
   if (d.via === "consulta_externa") {
-    const c = cirugiaALigar(d);
-    if (c) despues.push({ tipo: "ligar", cirugiaId: c.cirugiaId, version: c.version });
+    if (externa && !externa.suspendida)
+      despues.push({ tipo: "ligar", cirugiaId: externa.cirugiaId, version: externa.version });
     // Sube ya operado: en vigilancia posquirúrgica (sin protocolo), con o sin cirugía ligada.
     if (posoperadoDeExterna(d))
       despues.push({

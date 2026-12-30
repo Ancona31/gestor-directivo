@@ -12,6 +12,7 @@ import { AnularCierre } from "../_cierre/AnularCierre";
 import { ComoSale } from "../_cierre/ComoSale";
 import { DestinoRegistrado } from "../_cierre/Destino";
 import { FormularioCierre } from "../_cierre/FormularioCierre";
+import { SuspendidaOperada } from "../_cierre/SuspendidaOperada";
 import { Registrado } from "../_cierre/Registrado";
 
 export const metadata: Metadata = {
@@ -91,6 +92,9 @@ async function Contenido({
             antes={
               <>
                 {c.estado === "realizada" ? <DestinoRegistrado c={c} /> : null}
+                {c.estado === "realizada" && c.origen === "urgencia" ? (
+                  <SuspendidaOperada cirugiaId={c.cirugia_id} suspendida={c.suspendida_operada} />
+                ) : null}
                 {c.estado === "realizada" && c.internado === true ? (
                   <ComoSale c={c} nombre={quien.nombre} pendiente={!c.cierre?.sale} />
                 ) : null}

@@ -113,8 +113,8 @@ construido está en el documento que se cita.
 - [Ángel] «piso no decide cómo se va a ir el paciente, lo decide el médico de base después de que lo opera». «¿Cómo
   sale?» (alta, prealta o en evolución) va en el cierre, por QR y a mano. Construido.
 - Quinta razón para quedar en evolución: **«Por petición del médico de base»**, que obliga a escribir por qué; debe salir
-  igual en el cierre y donde Piso pregunta la razón. En el cierre, construido. **En Piso, en construcción** (pedido 149): en
-  «Salida del operado» y en el ingreso de quien llega ya operado.
+  igual en el cierre y donde Piso pregunta la razón: en «Salida del operado» y en el ingreso de quien llega ya operado.
+  Construido en los tres.
 
 **Hoja quirúrgica (16-dic)**
 

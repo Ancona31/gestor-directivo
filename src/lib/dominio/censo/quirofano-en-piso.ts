@@ -141,6 +141,8 @@ export function armarQuirofanoEnPiso(
       });
     } else if (c.estado === "suspendida" || c.estado === "cancelada") {
       const s = suspensionDe.get(c.id);
+      // 1528: suspendida y luego operada de urgencia: cuenta la operación, no la suspensión.
+      if (s?.tipo === "suspendida" && c.estado === "cancelada") continue;
       if (s && (!q.suspension || q.suspension.registrada_en < s.registrada_en)) q.suspension = s;
     }
   }
