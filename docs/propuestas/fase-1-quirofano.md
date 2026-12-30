@@ -1,6 +1,6 @@
 # Quirófano · orden de trabajo de la fase 1 (pedido 2026-12-26-22)
 
-Sobre las 116 funciones de Quirófano de `scripts/guardados-permitidos.json` (115 después del PR 1). **14 PR.** Migraciones 1361 a 1363 (ya con su número final) y provisionales hasta 1485.
+Sobre las 116 funciones de Quirófano de `scripts/guardados-permitidos.json` (115 después del PR 1). **14 PR.** Migraciones 1361 a 1363 (ya con su número final) y provisionales hasta 1479.
 Orden: lo que pierde información, «Deshacer» que pisa, lo que rechaza de más, y al final lo de poco efecto o que solo pide un comentario.
 **R** = reproducido en `guardados_quirofano.sh`; **L** = leído en el código. M = Mi servicio, C = Colegiada, A = Ajustes. «Comparte»: con qué otro módulo.
 En cada PR: lo visto y la clave desde la pantalla, tarjeta de choque, dos personas a la vez, vecina, y quitar función y caso de las listas. Todo apagado.
