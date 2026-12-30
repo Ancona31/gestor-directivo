@@ -81,6 +81,71 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
   - **Excepción (26-dic):** lo que quitó un egreso se puede deshacer junto con él, también la cancelada por
     defunción. Ver «Egresar a un paciente con cirugía programada».
 
+## Decisiones del 12 al 17-dic
+
+Vienen de la rama `quirofano`, comprobadas contra `develop` el 30-dic. Aquí va la regla; el detalle de lo
+construido está en el documento que se cita.
+
+**Material de los pacientes de piso (12 y 16-dic)**
+
+- [Ángel] «llega una fractura y al ingreso debe decir: ¿este paciente requiere cirugía? Sí. ¿Requiere material de
+  osteosíntesis? Sí o no.» La pregunta es obligatoria al ingresar con protocolo y al iniciar el protocolo. Construido
+  (0968).
+- [Ángel, 16-dic; sustituye lo del 10-dic] «al programar al paciente me dé la opción de agregar material de
+  osteosíntesis, ya sea desde piso o desde el tablero… no me debe bloquear». Construido (`quirofano-servicio.md`
+  §6 bis).
+- Elegir qué material desde el propio ingreso, con el mismo panel. **Falta:** el ingreso solo guarda el sí o el no; el
+  material se elige después, desde el pendiente «Elegir material de osteosíntesis» o al programar.
+
+**Ingreso posquirúrgico de urgencia (12 y 16-dic)**
+
+- [Ángel] «Evidentemente es un ingreso, pero también debe contar como cirugía… Y debe registrarse como posoperados.»
+  Registra o liga su urgencia, pide su cierre y sale en la entrega de guardia como ingreso y como posoperado.
+  Construido (0967 y 0969).
+- [Ángel] Si ese ingreso se anula, «la cirugía se quita también: no hubo procedimiento quirúrgico, no hubo cirugía».
+  Construido (0972 y 0977).
+
+**Cierre (14 y 16-dic; `quirofano-dia.md` §3)**
+
+- Cerrar, suspender o cancelar no es un cambio después de publicar ni pide reimprimir la hoja. Construido (0963).
+- [Ángel] «Piso no tiene nada que ver con el cierre quirúrgico.» Solo si la cirugía pasó sin cierre sale en Piso «Cerrar la
+  cirugía», que abre el cierre completo y no se palomea. Construido (0970 y 0971).
+- [Ángel] «piso no decide cómo se va a ir el paciente, lo decide el médico de base después de que lo opera». «¿Cómo
+  sale?» (alta, prealta o en evolución) va en el cierre, por QR y a mano. Construido.
+- Quinta razón para quedar en evolución: **«Por petición del médico de base»**, que obliga a escribir por qué; debe salir
+  igual en el cierre y donde Piso pregunta la razón. En el cierre, construido. **Falta en Piso:** en «Salida del operado» y en
+  el ingreso de quien llega ya operado siguen saliendo solo las demás razones.
+
+**Hoja quirúrgica (16-dic)**
+
+- [Ángel] «Quisiera que fuera uno por evento»: un QR por cirugía, el mismo en cada impresión. Construido (0966).
+- [Ángel] «Que cualquiera pueda imprimir la primera impresión también»: jefe, suplente, médicos de base y residentes.
+  Construido (0972). Imprimir de golpe todas las del día sigue siendo del jefe y su suplente.
+
+**Buscador de procedimientos (16-dic)**
+
+- [Ángel] Solo procedimientos quirúrgicos, con las palabras que usa el cirujano, sugerencias de respaldo y complemento.
+  Las biopsias abiertas y las infiltraciones se quedan. También en el ingreso de Piso, «¿Qué cirugía se le hizo?».
+  Construido.
+
+**Concentrado de solicitudes (14 y 16-dic)**
+
+- [Ángel] «debe poder ver las solicitudes de cirugía de la consulta externa… a modo tabla, un concentrado de todas las
+  solicitudes del servicio». Jefe y suplente ven todas, por médico de base y por patología, también en el teléfono; el
+  médico de base ve las suyas. Construido (maqueta: `docs/maquetas/quirofano-solicitudes-concentrado.html`).
+- [Ángel] De ahí saldrá la estadística: «qué médico programa más, qué médico programa menos, qué médico opera más, qué
+  médico opera menos… qué diagnósticos son los más frecuentes». **Falta, por decisión:** va con Indicadores.
+
+**Colegiada y tablero (16 y 17-dic)**
+
+- [Ángel] El moderador que no es jefe sí edita los días y las horas de la junta. Construido.
+- [Ángel, 17-dic] Operada, verde; suspendida, roja; cancelada, roja y tachada. Construido en «Mi servicio»
+  (`quirofano-servicio.md` §5). En la mesa de la colegiada manda lo posterior: las operadas siguen en su lugar y las
+  suspendidas y canceladas no se ven ahí (`quirofano-colegiada-mesa.md` §3).
+- [Ángel, 17-dic] El envío del enlace al cerrar la junta y el aviso de junta sin cerrar, por Telegram, quedan para el final.
+  **Falta, por decisión:** hoy el enlace lo comparte el moderador y el aviso sale dentro de la app.
+- [Ángel] El PDF del Cuadro Básico del IMSS es público y se queda en el repositorio.
+
 ## Egresar a un paciente con cirugía programada (26-dic; maqueta aprobada por Ángel)
 
 - [Ángel] «Está bien que cuente esa como suspendida, pero el espacio del quirófano se tiene que liberar para
