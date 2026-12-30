@@ -63,7 +63,6 @@ export function BotonesDelVale({
       <BotonesNoSalio
         texto={texto}
         dejar="Dejar sin imprimir"
-        chicos
         alElegir={(reabrir) => {
           setTocada(impresion);
           alElegir(reabrir);

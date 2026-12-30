@@ -510,8 +510,8 @@ export function ImprimirTodas({
           {fase === "faltaron" ? (
             <>
               {faltaron.length === 1
-                ? "Se imprimió, pero no se marcó una: "
-                : `Se imprimieron, pero no se marcaron ${faltaron.length}: `}
+                ? "No se anotó como impresa: "
+                : `No se anotaron como impresas ${faltaron.length}: `}
               {faltaron.map((h) => h.nombre).join("; ")}. {error}
             </>
           ) : (

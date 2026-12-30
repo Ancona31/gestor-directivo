@@ -321,11 +321,7 @@ export function useImpresiones({
         });
       else
         mostrar({
-          titulo: una(
-            items,
-            "Se imprimió, pero no se marcó",
-            "Se imprimieron, pero no se marcaron",
-          ),
+          titulo: una(items, "No se anotó como impresa", "No se anotaron como impresas"),
           mensaje: [noSeMarco ?? "Ya estaba pedida.", nota?.revisar && nota.texto]
             .filter(Boolean)
             .join(" · "),

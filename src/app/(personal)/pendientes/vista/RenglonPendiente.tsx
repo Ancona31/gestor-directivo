@@ -424,7 +424,7 @@ export function RenglonPendiente({
             ) : null}
             {recienPedida && !desplegada ? (
               <div className="pt-1.5">
-                <BotonesNoSalio texto={texto} alElegir={noSalio} chicos />
+                <BotonesNoSalio texto={texto} alElegir={noSalio} />
               </div>
             ) : null}
             {simple && contexto?.exigeFoto && !fotos ? (

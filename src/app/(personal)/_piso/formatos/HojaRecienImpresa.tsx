@@ -1,6 +1,6 @@
 "use client";
 
-import { Boton, clases, Modal } from "@/componentes/ui";
+import { Boton, Modal } from "@/componentes/ui";
 import {
   detalleSolicitud,
   impresionQueRegresa,
@@ -16,15 +16,12 @@ export function BotonesNoSalio({
   texto,
   alElegir,
   dejar = "Dejar pendiente",
-  chicos = false,
   deshabilitado = false,
 }: {
   /** El pendiente, para quien no ve la pantalla. */
   texto: string;
   alElegir: (reabrir: boolean) => void;
   dejar?: string;
-  /** En el renglón: discretos, con su zona de toque completa. */
-  chicos?: boolean;
   deshabilitado?: boolean;
 }) {
   return (
@@ -43,12 +40,8 @@ export function BotonesNoSalio({
           data-dejar-pendiente={reabrir ? undefined : ""}
           aria-label={`${etiqueta}: ${texto}`}
           onClick={() => alElegir(reabrir)}
-          className={clases(
-            "boton-resorte relative inline-flex items-center justify-center rounded-full bg-relleno font-semibold text-acento after:absolute after:content-[''] disabled:opacity-50",
-            chicos
-              ? "min-h-8 px-3 text-pie after:-inset-x-1 after:-inset-y-1.5"
-              : "min-h-9 px-3.5 text-subencabezado after:-inset-1",
-          )}
+          // Discretos, con su zona de toque completa.
+          className="boton-resorte relative inline-flex items-center justify-center rounded-full bg-relleno font-semibold text-acento after:absolute after:content-[''] disabled:opacity-50 min-h-8 px-3 text-pie after:-inset-x-1 after:-inset-y-1.5"
         >
           {etiqueta}
         </button>
@@ -76,7 +69,7 @@ export function NoSalioLaHoja({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-pregunta-no-salio="">
       <span className="text-pie text-texto-secundario">¿No salió la hoja?</span>
-      <BotonesNoSalio texto={texto} alElegir={alElegir} chicos deshabilitado={deshabilitado} />
+      <BotonesNoSalio texto={texto} alElegir={alElegir} deshabilitado={deshabilitado} />
     </div>
   );
 }

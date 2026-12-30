@@ -54,7 +54,16 @@ export function ImpresasJuntas({ className }: { className?: string }) {
           <p className="min-w-0 flex-1 text-subencabezado font-semibold whitespace-nowrap text-texto">
             {siguen.length} impresas juntas
           </p>
-          <span className="flex flex-wrap items-center gap-2">
+          {/* En el teléfono va junto al título: con los dos botones no cabe en un renglón. */}
+          <button
+            type="button"
+            aria-label="Quitar: sí se imprimieron"
+            onClick={() => setQuitada(cuales)}
+            className="boton-resorte sm:order-last relative inline-flex size-9 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-1 after:content-['']"
+          >
+            <Icono nombre="cruz" tamano={16} grosor={2.4} />
+          </button>
+          <span className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
             <button
               type="button"
               className={BOTON}
@@ -73,14 +82,6 @@ export function ImpresasJuntas({ className }: { className?: string }) {
               }}
             >
               Elegir cuáles
-            </button>
-            <button
-              type="button"
-              aria-label="Quitar: sí se imprimieron"
-              onClick={() => setQuitada(cuales)}
-              className="boton-resorte relative inline-flex size-9 items-center justify-center rounded-full text-texto-secundario after:absolute after:-inset-1 after:content-['']"
-            >
-              <Icono nombre="cruz" tamano={16} grosor={2.4} />
             </button>
           </span>
         </section>
