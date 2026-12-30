@@ -1021,6 +1021,9 @@ export type Database = {
 "colegiada_generar_acta":
 { Args: { "c": Omit<Database["public"]['Tables']["colegiada_ciclos"]['Row'], Database["public"]['Tables']["colegiada_ciclos"]['ComputedFields']> }; Returns: string
                            },
+"colegiada_guardada":
+{ Args: { "p_ciclo": string }; Returns: Json
+                           },
 "colegiada_horario":
 { Args: { "p_junta": Omit<Database["public"]['Tables']["colegiada_juntas"]['Row'], Database["public"]['Tables']["colegiada_juntas"]['ComputedFields']>,"p_lunes": string,"p_unidad": string }; Returns: {
               "carga_desde": string,"junta_en": string,"limite_en": string,"rango": unknown,"semana": string
@@ -1291,6 +1294,18 @@ export type Database = {
 { Args: { "p_fecha": string,"p_servicio": string }; Returns: {
               "clave": string,"contrato_clave_id": string,"contrato_id": string,"empresa_id": string,"en_extension": boolean
             }[]
+                           },
+"copia_alergias":
+{ Args: { "p_programaciones": (string)[],"p_unidad": string }; Returns: Json
+                           },
+"copia_cirugias":
+{ Args: { "p_lectura": Json }; Returns: Json[]
+                           },
+"copia_contexto":
+{ Args: { "p_servicio": string,"p_unidad": string }; Returns: undefined
+                           },
+"copia_ve":
+{ Args: { "p_cirugia": Json,"s": Json }; Returns: boolean
                            },
 "correo_colegiada":
 { Args: { "p": string,"p_quien": string }; Returns: string
@@ -3507,6 +3522,12 @@ export type Database = {
 "guardar_codigo":
 { Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_creado_por": string,"p_huella": string,"p_tipo": string }; Returns: string
                            },
+"guardar_colegiada":
+{ Args: { "p_ahora"?: string,"p_ciclo": string }; Returns: boolean
+                           },
+"guardar_colegiadas_de_la_unidad":
+{ Args: { "p_ahora"?: string,"p_unidad": string }; Returns: number
+                           },
 "guardar_empresa_material":
 { Args: { "j": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_contacto": string,"p_correo": string,"p_id": string,"p_nombre": string,"p_telefono": string,"p_version": number }; Returns: string
                            },
@@ -3515,6 +3536,12 @@ export type Database = {
                            },
 "guardar_juego_material":
 { Args: { "p_claves": (string)[],"p_id": string,"p_nombre": string,"p_version": number }; Returns: string
+                           },
+"guardar_programacion_del_servicio":
+{ Args: { "p_ahora"?: string,"p_servicio": string }; Returns: boolean
+                           },
+"guardar_programaciones":
+{ Args: { "p_ahora"?: string }; Returns: number
                            },
 "guardar_rotacion":
 { Args: { "p_ancla": string,"p_desde": string,"p_orden": (string)[],"servicio": string }; Returns: string
@@ -4449,6 +4476,9 @@ export type Database = {
 "mesa_de_su_servicio":
 { Args: { "p_servicio_argus": string,"p_sh": string,"s": Json }; Returns: boolean
                            },
+"mesa_dias":
+{ Args: { "p_desde": string,"p_hasta": string,"s": Json,"v_ciclos": Json }; Returns: Json
+                           },
 "mesa_diferir":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -4811,6 +4841,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"ms_dias":
+{ Args: { "p_desde": string,"p_hasta": string,"s": Json }; Returns: Json
+                           },
 "ms_duracion_sugerida":
 { Args: { "p_ref_id": string,"p_ref_tipo": string,"p_unidad": string }; Returns: number
                            },
@@ -9025,6 +9058,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"colegiadas_guardadas": {
+                  Row: {
+                    "ciclo_id": string,"cirugias": number,"completas": NonNullable<Json>,"contenido": NonNullable<Json>,"desde": string,"forma": number,"hasta": string,"id": string,"programado_para": string,"servicio_id": string,"tomado_en": string,"unidad_id": string,"zona_horaria": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ciclo_id": string,"cirugias": number,"completas": NonNullable<Json>,"contenido": NonNullable<Json>,"desde": string,"forma"?: number,"hasta": string,"id"?: string,"programado_para": string,"servicio_id": string,"tomado_en": string,"unidad_id": string,"zona_horaria": string
+                  }
+                  Update: {
+                    "ciclo_id"?: string,"cirugias"?: number,"completas"?: NonNullable<Json>,"contenido"?: NonNullable<Json>,"desde"?: string,"forma"?: number,"hasta"?: string,"id"?: string,"programado_para"?: string,"servicio_id"?: string,"tomado_en"?: string,"unidad_id"?: string,"zona_horaria"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "colegiadas_guardadas_ciclo_id_unidad_id_fkey"
+      columns: ["ciclo_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "colegiada_ciclos"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "colegiadas_guardadas_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    }
+                  ]
                 },"configuracion_historial": {
                   Row: {
                     "contenido": NonNullable<Json>,"id": string,"servicio_id": string,"unidad_id": string,"version": number,"vigente_desde": string,"vigente_hasta": string | null
@@ -13011,6 +13070,26 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "unidades"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"programaciones_guardadas": {
+                  Row: {
+                    "cirugias": number,"contenido": NonNullable<Json>,"fecha": string,"forma": number,"id": string,"programado_para": string,"servicio_id": string,"tomado_en": string,"unidad_id": string,"zona_horaria": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cirugias": number,"contenido": NonNullable<Json>,"fecha": string,"forma"?: number,"id"?: string,"programado_para": string,"servicio_id": string,"tomado_en": string,"unidad_id": string,"zona_horaria": string
+                  }
+                  Update: {
+                    "cirugias"?: number,"contenido"?: NonNullable<Json>,"fecha"?: string,"forma"?: number,"id"?: string,"programado_para"?: string,"servicio_id"?: string,"tomado_en"?: string,"unidad_id"?: string,"zona_horaria"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "programaciones_guardadas_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
     }
                   ]
                 },"programaciones_quirofano": {

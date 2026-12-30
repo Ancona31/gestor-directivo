@@ -17,7 +17,7 @@ import type {
 } from "@/lib/dominio/quirofano/mesa/tipos";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { actaMesaDeLaBase } from "@/lib/dominio/quirofano/mesa/acta";
-import { leerAlergias } from "../alergias";
+import { leerAlergias, type AlergiasPorProgramacion } from "../alergias";
 import { esFecha, esId } from "./comun";
 
 const esObjeto = (v: unknown): v is Record<string, unknown> =>
@@ -33,19 +33,27 @@ export async function leerMesaSemana(
   return conAlergias(cliente, data as unknown as LecturaMesa);
 }
 
+const esSuya =
+  (l: LecturaMesa) =>
+  (c: CirugiaMesa | null): c is CirugiaMesa =>
+    !!c && !!l.miServicioHospitalId && c.servicioHospitalId === l.miServicioHospitalId;
+
 /** Las alergias, solo en las cirugías del servicio de quien mira: las de otro ni se piden. */
 async function conAlergias(cliente: ClienteSupabase, l: LecturaMesa): Promise<LecturaMesa> {
-  const suya = (c: CirugiaMesa | null): c is CirugiaMesa =>
-    !!c && !!l.miServicioHospitalId && c.servicioHospitalId === l.miServicioHospitalId;
   const fuera = l.fueraDeTurno ?? [];
   const suyas = [...l.turnos.flatMap((t) => t.espacios.map((e) => e.cirugia)), ...fuera].filter(
-    suya,
+    esSuya(l),
   );
   if (!suyas.length) return l;
   const alergias = await leerAlergias(
     cliente,
     suyas.map((c) => c.programacionId),
   );
+  return ponerAlergiasMesa(l, alergias);
+}
+
+export function ponerAlergiasMesa(l: LecturaMesa, alergias: AlergiasPorProgramacion): LecturaMesa {
+  const suya = esSuya(l);
   const con = (c: CirugiaMesa) => ({ ...c, alergias: alergias(c.programacionId) });
   return {
     ...l,
@@ -53,7 +61,7 @@ async function conAlergias(cliente: ClienteSupabase, l: LecturaMesa): Promise<Le
       ...t,
       espacios: t.espacios.map((e) => (suya(e.cirugia) ? { ...e, cirugia: con(e.cirugia) } : e)),
     })),
-    fueraDeTurno: fuera.map((c) => (suya(c) ? con(c) : c)),
+    fueraDeTurno: (l.fueraDeTurno ?? []).map((c) => (suya(c) ? con(c) : c)),
   };
 }
 

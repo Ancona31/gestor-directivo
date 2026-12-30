@@ -39,6 +39,10 @@ import {
   textoDeSuspendida,
   YA_NO_ESTA,
 } from "@/lib/dominio/quirofano/mesa/cola";
+import {
+  RUTA_COLEGIADAS_ANTERIORES,
+  RUTA_COLEGIADAS_ANTERIORES_PIN,
+} from "@/lib/dominio/quirofano/copias";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
@@ -197,6 +201,7 @@ export function Mesa(props: PropsMesa) {
           dia={props.dia}
           enlaceSubir={props.enlaceSubir}
           rutaConfiguracion={props.rutaConfiguracion}
+          rutaAnteriores={rutaDeAnteriores(props.dentroDeLaApp)}
           regreso={props.regreso}
           programar={props.programarInicial}
           llegada={props.llegada}
@@ -209,8 +214,13 @@ export function Mesa(props: PropsMesa) {
   );
 }
 
+/** Las colegiadas anteriores se abren por donde se entró: dentro de la app o en /colegiada. */
+const rutaDeAnteriores = (dentroDeLaApp?: boolean) =>
+  dentroDeLaApp ? RUTA_COLEGIADAS_ANTERIORES : RUTA_COLEGIADAS_ANTERIORES_PIN;
+
 function MesaEscritorio({
   lectura,
+  dentroDeLaApp,
   cola,
   vista: vistaInicial,
   dia: diaInicial,
@@ -850,6 +860,7 @@ function MesaEscritorio({
           }}
           inicio={inicioBarra}
           rutaConfiguracion={rutaConfiguracion}
+          rutaAnteriores={rutaDeAnteriores(dentroDeLaApp)}
           fin={
             <>
               {moderador ? <BotonOficial lunes={lectura.lunes} /> : null}
