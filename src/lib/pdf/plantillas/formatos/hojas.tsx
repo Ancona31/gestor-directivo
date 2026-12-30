@@ -866,7 +866,7 @@ function HojaMaterial({ h }: PropsHoja<"material">) {
   );
 }
 
-// ── 7 · Hemoderivados (tres tantos) ───────────────────────────────────────────
+// ── 7 · Hemoderivados (tres tantos en dos hojas: dos y uno) ───────────────────
 function TantoTransfusion({
   h,
   tanto,
@@ -1019,13 +1019,19 @@ function HojaTransfusion({ h }: PropsHoja<"transfusion">) {
       ? ["Para el familiar", "Para trabajo social", "Para banco de sangre"]
       : ["Banco de sangre", "Para laboratorio", "Para enfermería"];
   return (
-    <Hoja>
-      <TantoTransfusion h={h} tanto={tantos[0]} derecha="Tanto 1 de 3" />
-      <P.Corte />
-      <TantoTransfusion h={h} tanto={tantos[1]} derecha="Tanto 2 de 3" />
-      <P.Corte />
-      <TantoTransfusion h={h} tanto={tantos[2]} derecha="Tanto 3 de 3" />
-    </Hoja>
+    <>
+      <Hoja>
+        <TantoTransfusion h={h} tanto={tantos[0]} derecha="Tanto 1 de 3" />
+        <P.Corte />
+        <TantoTransfusion h={h} tanto={tantos[1]} derecha="Tanto 2 de 3" />
+      </Hoja>
+      <Hoja>
+        <TantoTransfusion h={h} tanto={tantos[2]} derecha="Tanto 3 de 3" />
+        <P.Corte />
+        {/* La otra mitad, vacía: el tercer tanto sale del tamaño de los otros dos. */}
+        <P.Tanto>{null}</P.Tanto>
+      </Hoja>
+    </>
   );
 }
 

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SesionJefe } from "@/lib/datos/jefatura/comun";
+import { BYTES_DE_LA_IMAGEN } from "@/lib/dominio/atencion";
 import { ALMACEN, comoAnuncio, rutaDe } from "../anuncios";
 import { clientePrivilegiado } from "./cliente";
 
@@ -11,13 +12,15 @@ import { clientePrivilegiado } from "./cliente";
  * De paso borra las que ya nadie usa en esa carpeta: las de anuncios borrados, las cambiadas y las que se subieron sin guardar.
  * Con un día de margen, para quien la acaba de subir o regresa el anuncio que borró.
  */
-export type ImagenSubida = { imagen: string } | { error: "ilegible" | "muchas" | "sin_subir" };
+export type ImagenSubida =
+  { imagen: string } | { error: "pesada" | "ilegible" | "muchas" | "sin_subir" };
 
 const DIA = 86_400_000;
 /** Cuántas puede haber en la carpeta de un servicio. */
 export const TOPE_IMAGENES = 60;
 
 export async function subirImagen(s: SesionJefe, bytes: Uint8Array): Promise<ImagenSubida> {
+  if (bytes.byteLength > BYTES_DE_LA_IMAGEN) return { error: "pesada" };
   const jpg = await comoAnuncio(bytes);
   if (!jpg) return { error: "ilegible" };
   const clave = clientePrivilegiado();

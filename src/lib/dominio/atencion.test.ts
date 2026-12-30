@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  anuncioDelDia,
+  casillasDeLaLista,
   cuandoFue,
   errorDelHorario,
   esRutaTele,
@@ -12,7 +12,9 @@ import {
   porMedico,
   leerTele,
   limpiarAnuncio,
+  listaParaElJefe,
   mensajeDeFabrica,
+  porQueSinTurno,
   resumenDeTurnos,
   type TurnosDeHoy,
 } from "./atencion";
@@ -31,45 +33,6 @@ const lunes: TurnosDeHoy = {
 };
 
 describe("lo que dice la tele", () => {
-  it("cuántos quedan y a qué hora", () => {
-    expect(anuncioDelDia(lunes)).toEqual({
-      dibujo: "reloj",
-      titulo: "Quedan 6 de 20 turnos",
-      texto: "Sáquelo con el QR, de 8:00 a 11:00.",
-      imagen: null,
-    });
-    expect(anuncioDelDia(lunes, false).texto).toMatch("Pida el suyo en jefatura");
-    expect(anuncioDelDia({ ...lunes, quedan: 1 }).titulo).toBe("Queda 1 de 20 turnos");
-  });
-
-  it("cuando se acaban, lo que escribió el jefe o cuándo regresar", () => {
-    const sin = { ...lunes, dados: 20, quedan: 0 };
-    expect(anuncioDelDia(sin)).toEqual({
-      dibujo: "aviso",
-      titulo: "Ya no hay turnos hoy",
-      texto: "Regrese mañana desde las 8:00.",
-      imagen: null,
-    });
-    expect(anuncioDelDia({ ...sin, mensaje: "Vuelva el lunes." }).texto).toBe("Vuelva el lunes.");
-  });
-
-  it("si nunca hubo, todavía no abre o ya pasó la hora, no dice que se acabaron", () => {
-    const hoyNo = { ...lunes, cupo: 0, dados: 0, quedan: 0 };
-    for (const t of [hoyNo, { ...hoyNo, config: null }, { ...hoyNo, mensaje: "Vuelva el lunes." }])
-      expect(anuncioDelDia(t).titulo).toBe("Hoy no hay turnos");
-    expect(anuncioDelDia({ ...hoyNo, dados: 3 }).titulo).toBe("Ya no hay turnos hoy");
-    expect(anuncioDelDia({ ...lunes, quedan: 0 })).toMatchObject({
-      titulo: "La hora de turnos ya pasó",
-      texto: "Regrese mañana desde las 8:00.",
-    });
-    const temprano = { ...lunes, dados: 0, quedan: 20, porAbrir: true };
-    expect(anuncioDelDia(temprano)).toMatchObject({
-      titulo: "Hoy hay 20 turnos",
-      texto: "Se dan de 8:00 a 11:00, con el QR.",
-    });
-    expect(anuncioDelDia(temprano, false).texto).toBe("Se dan de 8:00 a 11:00, en jefatura.");
-  });
-
   it("el de fábrica nunca manda a un día en que no se atiende", () => {
     const viernes = { ...lunes, hoy: "2027-01-01" };
     expect(mensajeDeFabrica(viernes)).toBe("Regrese el lunes desde las 8:00.");
@@ -86,56 +49,87 @@ describe("lo que dice la tele", () => {
   });
 
   const QR = { lado: 1, d: "M0 0h1v1h-1z" };
-  it("a la tele solo sale lo de la lista, aunque la base mande de más", () => {
+  const base = { estado: "abierta", ...lunes, siguen: [], lista: [] };
+  const HORARIO = "Regrese mañana desde las 8:00.";
+  it("solo sale lo de la lista, aunque la base mande de más", () => {
     const tele = leerTele(
       {
-        estado: "abierta",
-        ...lunes,
-        ahora: { numero: 11, quien: "Rosa M.", nombre: "Rosa Marea Sol", motivo: "conflicto" },
+        ...base,
+        ahora: { numero: 11, quien: "Rosa M.", dentro: true, nombre: "Rosa Marea Sol" },
         siguen: [{ numero: 12, quien: "Iván C.", nss: "0" }],
-        quedan: 6,
+        lista: [
+          { numero: 11, quien: "Rosa M.", estado: "dentro", motivo: "conflicto" },
+          { numero: 12, quien: "Iván C.", estado: "otra cosa", nss: "0" },
+        ],
         anuncios: [{ dibujo: "cama", titulo: null, imagen: "i1", ruta: "servicio/anuncio-i1.jpg" }],
       },
       QR,
     );
     expect(tele).toEqual({
       estado: "abierta",
-      ahora: { numero: 11, quien: "Rosa M." },
-      siguen: [{ numero: 12, quien: "Iván C." }],
-      anuncios: [
-        anuncioDelDia(lunes),
-        { dibujo: "aviso", titulo: null, texto: null, imagen: "i1" },
+      ahora: { numero: 11, quien: "Rosa M.", dentro: true },
+      esperan: true,
+      lista: [
+        { numero: 11, quien: "Rosa M.", estado: "dentro" },
+        { numero: 12, quien: "Iván C.", estado: "espera" },
       ],
+      cupo: 20,
+      libres: 6,
       sinTurnos: null,
+      anuncios: [{ dibujo: "aviso", titulo: null, texto: null, imagen: "i1" }],
       qr: QR,
-      quedan: true,
     });
     expect(leerTele(null, null)).toEqual({ estado: "no_disponible" });
     expect(leerTele({ estado: "espera", ahora: {} }, null)).toEqual({ estado: "espera" });
+    expect(leerTele({ ...base, lista: null }, QR)).toMatchObject({ lista: null, ahora: null });
   });
 
-  it("con el del día apagado y sin turnos, lo dice junto al QR", () => {
-    const base = {
-      estado: "abierta",
-      ...lunes,
-      dados: 20,
-      quedan: 0,
-      siguen: [],
-      anuncio_del_dia: false,
-    };
-    expect(leerTele(base, QR)).toMatchObject({
-      anuncios: [],
-      sinTurnos: "Por hoy ya no hay turnos. Regrese mañana desde las 8:00.",
+  it("llena no es lo mismo que hoy no hay, todavía no abre o ya pasó la hora", () => {
+    const dice = (x: object) => leerTele({ ...base, ...x }, QR);
+    expect(dice({ dados: 20, quedan: 0 })).toMatchObject({ libres: 0, sinTurnos: null });
+    const hoyNo = { titulo: "Hoy no hay turnos con el jefe", texto: HORARIO };
+    for (const x of [{}, { config: null, mensaje: HORARIO }])
+      expect(dice({ cupo: 0, dados: 0, quedan: 0, ...x })).toMatchObject({ sinTurnos: hoyNo });
+    expect(dice({ dados: 0, quedan: 20, abre: true })).toMatchObject({
+      libres: 0,
+      sinTurnos: { titulo: "Los turnos se dan de 8:00 a 11:00", texto: "Vuelva a las 8:00." },
     });
-    expect(leerTele({ ...base, quedan: 2 }, QR)).toMatchObject({ sinTurnos: null, quedan: true });
-    expect(leerTele({ ...base, dados: 0, quedan: 20, abre: true }, QR)).toMatchObject({
-      sinTurnos: "Los turnos se dan de 8:00 a 11:00. Vuelva a las 8:00.",
-      quedan: false,
+    const yaPaso = { titulo: "La hora de turnos ya pasó", texto: HORARIO };
+    expect(dice({ quedan: 0 })).toMatchObject({ sinTurnos: yaPaso });
+    // Aunque se hayan acabado: cerrado el día, ya no hay a quién enseñar.
+    expect(dice({ dados: 20, quedan: 0, cerrada: true })).toMatchObject({ sinTurnos: yaPaso });
+    expect(dice({ quedan: 0, mensaje: "Vuelva el lunes." })).toMatchObject({
+      sinTurnos: { texto: "Vuelva el lunes." },
     });
-    expect(leerTele({ ...base, cupo: 0, dados: 0 }, QR)).toMatchObject({
-      sinTurnos: "Hoy no hay turnos. Regrese mañana desde las 8:00.",
-    });
-    expect(leerTele({ ...base, anuncio_del_dia: true }, QR)).toMatchObject({ sinTurnos: null });
+  });
+
+  it("al paciente, por qué no hay en un renglón", () => {
+    expect(porQueSinTurno(lunes)).toBeNull();
+    expect(porQueSinTurno({ ...lunes, dados: 20, quedan: 0 })).toBe(
+      `Por hoy ya no hay turnos. ${HORARIO}`,
+    );
+    expect(porQueSinTurno({ ...lunes, porAbrir: true })).toBe(
+      "Los turnos se dan de 8:00 a 11:00. Vuelva a las 8:00.",
+    );
+  });
+
+  it("caben 30 casillas: salen primero los que ya pasaron, nunca quien espera", () => {
+    const turnos = (n: number, pasaron: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        numero: i + 1,
+        quien: "Rosa M.",
+        estado: i < pasaron ? ("paso" as const) : ("espera" as const),
+      }));
+    const en = (n: number, pasaron: number, libres: number) =>
+      casillasDeLaLista(turnos(n, pasaron), libres);
+    expect(en(17, 5, 3).map((c) => c.numero)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(en(17, 5, 3).at(-1)).toEqual({ numero: 20, estado: "libre", quien: null });
+    const llena = en(28, 10, 8);
+    expect(llena).toHaveLength(30);
+    expect([llena[0].numero, llena.at(-1)!.numero]).toEqual([7, 36]);
+    // Más esperando que casillas: los que siguen, y ningún lugar libre.
+    expect(en(40, 4, 9).map((c) => c.numero)).toEqual(Array.from({ length: 30 }, (_, i) => i + 5));
+    expect(en(0, 0, 500)).toHaveLength(30);
   });
 
   it("su ruta", () => {
@@ -172,6 +166,28 @@ describe("el jefe", () => {
       turnos: [{ numero: 1, fueraDeCupo: true, llamado: null }],
     });
     expect(leerAtencion({ ...lunes }).avisoMin).toBe(20);
+    expect(leerAtencion({ ...lunes })).toMatchObject({ listaSale: true });
+    expect(leerAtencion({ ...lunes, lista_en_tele: false }).listaSale).toBe(false);
+  });
+
+  it("ve en chico la lista de la tele: quien ya no está, pasó", () => {
+    const turno = {
+      nombre: "Rosa Marea",
+      corto: "Rosa M.",
+      motivo: "otro",
+      tomado_en: "2026-12-28T14:00:00Z",
+    };
+    const a = leerAtencion({
+      ...lunes,
+      dados: 4,
+      turnos: [
+        { ...turno, numero: 2, llamado_en: "2026-12-28T15:00:00Z" },
+        { ...turno, numero: 3 },
+      ],
+    });
+    const { ahora, lista } = listaParaElJefe(a);
+    expect(ahora).toEqual({ numero: 2, quien: "Rosa M.", dentro: false });
+    expect(lista.map((t) => t.estado)).toEqual(["paso", "pasa", "espera", "paso"]);
   });
 
   it("las quejas: folio, cuántas de cada médico y la solicitud mientras abre", () => {

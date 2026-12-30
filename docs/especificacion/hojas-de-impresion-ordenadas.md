@@ -47,7 +47,8 @@ cambian; no se agregó ni se quitó ninguna opción, ayuda, valor precargado ni 
    (Región · Proyecciones · Datos clínicos y región interesada) · la nota de una o dos mitades.
 2. **Hemoderivados**: Lo que se pide (Producto · ¿Cuál? · Prioridad · Paquetes) · Sangre
    (Disponible inmediata o en quirófano · Reserva) · Antecedentes (Transfusiones previas ·
-   reacciones) · Cirugía (Operación el día · A las) · «Salen tres tantos…».
+   reacciones) · Cirugía (Operación el día · A las) · «Salen tres tantos en dos hojas…»: dos en la primera y el
+   tercero, del mismo tamaño, en la segunda. Igual en la solicitud de donación y en la hoja en blanco.
 3. **Hoja quirúrgica**: Cirugía (diagnóstico, operación, tiempo, fecha, hora) · Anestesia y sangre
    · Prioridad (Prioridad · Tipo) · «Solo se precarga la banda…».
 4. **4-30-8**: Envío (Especialidad · Motivo · Prioridad · Unidad · Delegación) · Clínico
