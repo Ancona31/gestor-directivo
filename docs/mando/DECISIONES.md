@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 30-dic-2026 | «Publicar corrección»: el «atrás» entre semanas en Mi servicio, cuando pase su revisión | Quirófano |
 | 30-dic-2026 | «Quedan así»: aprobó las frases de la página de la familia, vistas en el chat (https://claude.ai/artifact/4kgmyXx9Qkvn6gkLBgJpG9). Cambia el «no cuenta como sí» del renglón de abajo | Administrativo |
 | 30-dic-2026 | Entrevista. Con la página de pacientes apagada, un comprobante ya entregado dice «Por el momento no se puede consultar este comprobante. Pregunte en jefatura.» (153). La maqueta del botón no la ha visto. Las 29 frases: eligió «Aprobar», pero escribió que no las había revisado; **no cuenta como sí** hasta que conteste la tabla que el PM le puso en el chat | Administrativo |
 | 30-dic-2026 | Entrevista. Fallecido, en la página de la familia: «Pase con su médico tratante a recibir informes.», sin ningún otro dato (cambia el mensaje general). «Su turno ya pasó.» a quien no llegó. «Sí, publicarla»: la pantalla que deja de actualizarse tras imprimir o compartir. Las 29 frases (https://claude.ai/artifact/4kgmyXx9Qkvn6gkLBgJpG9) quedaron sin contestar: no hay sí | Administrativo y Piso |
