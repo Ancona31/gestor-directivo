@@ -891,8 +891,8 @@ function PaseDeEstaVisita({
           egresado={egresado}
           textoInicial={textoAgregar}
           eligeTipo
-          alCancelar={(texto) => escritos.devolver(actual.estancia_id, textoAgregar, texto)}
-          alMandar={() => escritos.salio(actual.estancia_id, textoAgregar)}
+          alCancelar={(con, texto) => escritos.devolver(actual.estancia_id, con, texto)}
+          alMandar={(con) => escritos.salio(actual.estancia_id, con)}
         />
       ) : null}
       {actual ? (

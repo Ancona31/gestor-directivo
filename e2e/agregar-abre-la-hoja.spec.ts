@@ -103,7 +103,7 @@ async function abrir(browser: Browser, aparato: Aparato) {
   return p;
 }
 
-const quieta = (page: Page) => page.waitForTimeout(500); // pasa el rato en que lo recién abierto no recibe toques
+const quieta = (page: Page) => page.waitForTimeout(1_000); // pasa el rato en que la hoja recién abierta no recibe toques
 
 for (const aparato of ["telefono", "computadora"] as const)
   test.describe(aparato, () => {
@@ -178,6 +178,80 @@ for (const aparato of ["telefono", "computadora"] as const)
       expect(p.guardados()).toBe("");
       await p.page.context().close();
     });
+
+    test("el segundo toque no cae en la hoja; uno a propósito, sí", async ({ browser }) => {
+      const p = await abrir(browser, aparato);
+      const tipos = p.hoja.getByRole("radiogroup", { name: "Tipo del pendiente" });
+      const b = (await p.abre.boundingBox())!;
+      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      const tocar = () =>
+        aparato === "telefono" ? p.page.touchscreen.tap(x, y) : p.page.mouse.click(x, y);
+      for (const espera of [0, 60, 120, 200, 300, 400]) {
+        await tocar();
+        await p.page.waitForTimeout(espera);
+        await tocar();
+        await quieta(p.page);
+        await expect(p.hoja).toBeVisible();
+        await expect(p.campo).not.toBeFocused();
+        await expect(tipos.getByRole("radio", { checked: true })).toHaveCount(0);
+        await expect(p.hoja).toContainText("Elige el tipo");
+        await p.hoja.getByRole("button", { name: "Cancelar" }).click();
+        await expect(p.hoja).toBeHidden();
+        await expect(p.renglon).toHaveValue(TEXTO);
+      }
+      await tocar();
+      await quieta(p.page);
+      await tipos.locator('[data-categoria="curacion"]').click();
+      await expect(p.agregar).toBeEnabled();
+      expect(p.guardados()).toBe("");
+      await p.page.context().close();
+    });
+
+    for (const como of ["cancelar", "reenviar"] as const)
+      test(`si el primero no se guardó y su hoja regresa, ${como} no toca lo nuevo del renglón`, async ({
+        browser,
+      }) => {
+        const p = await abrir(browser, aparato);
+        const SEGUNDO = "Química del segundo";
+        let soltar = () => {};
+        const detenida = new Promise<void>((r) => (soltar = r));
+        let primera = true;
+        await p.page.route("**/*", async (ruta) => {
+          const r = ruta.request();
+          const suya = r.headers()["next-action"] && r.postData()?.includes(TEXTO);
+          if (!primera || !suya) return ruta.fallback();
+          primera = false;
+          await detenida;
+          await ruta.abort("connectionreset").catch(() => undefined);
+        });
+        await p.abre.click();
+        await quieta(p.page);
+        await p.hoja.locator('[data-categoria="curacion"]').click();
+        await p.agregar.click();
+        await expect(p.hoja).toBeHidden();
+        await expect(p.renglon).toHaveValue("");
+        // Mientras se manda, se escribe otro y se cancela.
+        await p.renglon.fill(SEGUNDO);
+        await p.abre.click();
+        await quieta(p.page);
+        await expect(p.campo).toHaveValue(SEGUNDO);
+        await p.hoja.getByRole("button", { name: "Cancelar" }).click();
+        await expect(p.hoja).toBeHidden();
+        await expect(p.renglon).toHaveValue(SEGUNDO);
+        soltar();
+        await expect(p.hoja).toBeVisible({ timeout: 20_000 });
+        await expect(p.campo).toHaveValue(TEXTO);
+        await expect(p.hoja.locator('[data-tipo-elegido="curacion"]')).toBeVisible();
+        if (como === "cancelar") await p.hoja.getByRole("button", { name: "Cancelar" }).click();
+        else await p.agregar.click();
+        await expect(p.hoja).toBeHidden();
+        await expect(p.renglon).toHaveValue(SEGUNDO);
+        if (como === "reenviar")
+          await expect.poll(p.guardados, { timeout: 15_000 }).toMatch(/^curacion · [^,]*química$/i);
+        else expect(p.guardados()).toBe("");
+        await expect(p.renglon).toHaveValue(SEGUNDO);
+        await p.page.context().close();
+      });
 
     test("dos toques seguidos y Enter guardan uno solo", async ({ browser }) => {
       const p = await abrir(browser, aparato);

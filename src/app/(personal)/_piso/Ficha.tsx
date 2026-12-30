@@ -150,6 +150,7 @@ import {
 import { CorregirDiagnostico } from "./CorregirDiagnostico";
 import { OpcionesPendiente } from "./AnularPendiente";
 import { contextoPendiente, usePiso } from "./contexto";
+import { useSinSegundoToque } from "./espera-propia";
 import { useVersionEnVivo } from "./EnVivo";
 import { darPorVistos, sigueNuevo, useVistos, volverANuevos } from "./vistos";
 import { lineaDelTiempo } from "./CicloPendiente";
@@ -2367,6 +2368,8 @@ function FilaAccion({
 /** Lo escrito en la hoja, para regresarlo si no se guardó. */
 interface Borrador {
   texto: string;
+  /** El texto con que abrió su hoja: el renglón ya puede ir en otro. */
+  abiertaCon: string | undefined;
   escrito: EstadoEscrito;
   para: string | null;
   prioritario: boolean;
@@ -2428,16 +2431,18 @@ export function AgregarPendiente({
   textoInicial?: string;
   /** El tipo siempre se elige: abre sin ninguno y «Agregar» se enciende al elegirlo (el pase). */
   eligeTipo?: boolean;
-  /** Se cerró sin agregar: lo que quedó escrito, para regresarlo a donde se escribió. */
-  alCancelar?: (texto: string) => void;
+  /** Se cerró sin agregar: con qué abrió esa hoja y lo que quedó escrito, para regresarlo ahí. */
+  alCancelar?: (abiertaCon: string | undefined, texto: string) => void;
   /** Se mandó (o ya quedó): lo escrito allá ya no espera. */
-  alMandar?: () => void;
+  alMandar?: (abiertaCon: string | undefined) => void;
 }) {
   const piso = usePiso();
   // Se cierra al momento de guardar; si no se guardó, regresa con lo escrito.
   const { regreso, regresarCon, soltar } = useRegreso<Borrador>(abierto, p.estancia_id);
   const abierta = abierto || regreso !== null;
   const antes = regreso?.borrador;
+  // Lo que regresa trae con qué abrió: `textoInicial` ya puede ser el de otra hoja.
+  const abiertaCon = antes ? antes.abiertaCon : textoInicial;
   const [texto, setTexto] = useState("");
   const [escrito, setEscrito] = useState<EstadoEscrito>(ESCRITO_INICIAL);
   const [error, setError] = useState<string | null>(null);
@@ -2459,6 +2464,7 @@ export function AgregarPendiente({
   useEffect(() => {
     if (abierta && conTexto) hoja.current?.focus({ preventScroll: true });
   }, [abierta, conTexto]);
+  useSinSegundoToque(hoja, abierta && conTexto);
 
   // Cada apertura empieza en blanco: sin texto, «Pendiente simple», sin servicio ni paquetes.
   const [abiertoAntes, setAbiertoAntes] = useState(abierta);
@@ -2484,7 +2490,7 @@ export function AgregarPendiente({
     if (abierto) alCerrar();
   }
   function cancelar() {
-    alCancelar?.(texto);
+    alCancelar?.(abiertaCon, texto);
     cerrar();
   }
   /** El camino de cada quien: la serie, el del jefe, el del médico de base o el de siempre. */
@@ -2509,13 +2515,14 @@ export function AgregarPendiente({
     if (deAlta(p))
       return envio.esperando(iniciar, (r) => {
         if (!r.ok) return setError(r.error);
-        alMandar?.();
+        alMandar?.(abiertaCon);
         cerrar();
         const deOtroCamino = serie.activa || delJefe.hayOpciones || pedido.medicoBase;
         piso.preguntarSiDifiere(p, deOtroCamino ? undefined : (r.id ?? undefined));
       });
     const borrador: Borrador = {
       texto,
+      abiertaCon,
       escrito,
       para: piso.esJefe ? delJefe.para : pedido.para,
       prioritario: delJefe.prioritario,
@@ -2529,7 +2536,7 @@ export function AgregarPendiente({
       ...regresarCon(p.estancia_id, borrador),
     });
     if (noSalio) return setError(noSalio);
-    alMandar?.();
+    alMandar?.(abiertaCon);
     cerrar();
   }
   const tipoSangreExpediente = p.paciente.tipo_sangre;

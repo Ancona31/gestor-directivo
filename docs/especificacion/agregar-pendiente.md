@@ -61,6 +61,10 @@ aplicado rápido si los demás no saben qué es».
 - Con el texto ya puesto, el cursor no entra al campo, para que el teclado no tape los
   tipos.
 - La hoja que se está cerrando o guardando no manda otra vez.
+- El segundo de dos toques seguidos en «Agregar» no cae en la hoja recién abierta: durante 0.8 s no
+  recibe toques, como en Pendientes (`RECIEN_PROPIO_MS`). El teclado sí cuenta.
+- Si un envío no se guardó, su hoja regresa con lo suyo. Cancelarla o mandarla otra vez no toca lo que
+  ya se escribió de nuevo en el renglón: cada envío recuerda con qué texto abrió.
 
 ## El texto es el nombre (regla de presentación)
 

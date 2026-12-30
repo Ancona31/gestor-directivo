@@ -36,6 +36,19 @@ describe("Lo escrito en «Agregar pendiente…» del pase", () => {
     expect(e.de(A)).toBe("Otra cosa");
   });
 
+  it("dos hojas seguidas: la primera que regresa no toca lo que devolvió la segunda", () => {
+    for (const reenviar of [false, true]) {
+      const e = crearEscritos();
+      e.poner(A, "Primero");
+      e.salio(A, "Primero");
+      e.poner(A, "Segundo");
+      e.devolver(A, "Segundo", "Segundo");
+      if (reenviar) e.salio(A, "Primero");
+      else e.devolver(A, "Primero", "Primero");
+      expect(e.de(A)).toBe("Segundo");
+    }
+  });
+
   it("la hoja de «＋ Pendiente» no toca el renglón", () => {
     const e = crearEscritos();
     e.poner(A, "Tomar química");
