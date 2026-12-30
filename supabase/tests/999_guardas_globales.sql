@@ -291,7 +291,7 @@ begin
     ('app.fn_marcar_impedimentos(uuid, text[])', '{authenticated}'),
     ('app.fn_capturar_laboratorios(uuid, numeric, numeric, integer, numeric, numeric, timestamptz, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
     ('app.fn_anular_laboratorio(uuid, text)', '{authenticated}'),
-    ('app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid)', '{authenticated}'),
+    ('app.fn_capturar_valoracion(uuid, public.tipo_valoracion, public.resultado_valoracion, date, text, text, uuid, uuid, jsonb)', '{authenticated}'),
     ('app.fn_anular_valoracion(uuid, text)', '{authenticated}'),
     -- Recomendaciones escritas (0450).
     ('app.fn_deshacer_valoracion(uuid)', '{authenticated}'),
@@ -389,8 +389,8 @@ begin
     ('app.hoy_en_el_piso()', '{authenticated}'),
     ('app.entrega_de_guardia()', '{authenticated}'),
     ('app.fn_requiere_protocolo(uuid, boolean)', '{authenticated}'),
+    ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text, jsonb)', '{authenticated}'),
     ('app.fn_requiere_material(uuid, boolean, jsonb, uuid)', '{authenticated}'),
-    ('app.fn_decidir_pendiente(uuid, public.decision_pendiente, text)', '{authenticated}'),
     -- Preguntas del ingreso contestadas al cerrarlas (0310, defecto D1 de la mesa de Piso)
     ('app.fn_contestar_antecedente(uuid, text, text[], jsonb, uuid, text[], boolean)', '{authenticated}'),
     -- 1345: sumar sin pisar a otra persona, y deshacer solo lo propio.
@@ -685,7 +685,7 @@ begin
     ('app.estudios_faltantes(jsonb)', '{authenticated,service_role}'),
     ('app.estudios_resumen(jsonb)', '{authenticated,service_role}'),
     ('app.material_solicitado_de(public.estancias)', '{}'),
-    ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid)', '{authenticated}'),
+    ('app.fn_capturar_bateria(uuid, timestamptz, uuid, jsonb, jsonb, boolean, public.contexto_laboratorio, uuid, uuid, jsonb)', '{authenticated}'),
     ('app.fn_reservar_hoja_laboratorio(uuid, bigint, integer)', '{authenticated}'),
     ('app.baterias_de(uuid)', '{authenticated}'),
     ('app.fn_deshacer_egreso(uuid, text, timestamptz, boolean)', '{authenticated}'),
@@ -1029,6 +1029,9 @@ begin
     ('app.protocolo_revisar(public.estancias, text, jsonb, jsonb, boolean)', '{}'),
     ('app.protocolo_material(public.estancias, boolean)', '{}'),
     ('app.choque_de_dato(jsonb)', '{}'),
+    ('app.choque_si_es_ajeno(text, jsonb, jsonb)', '{}'),
+    ('app.pendiente_quien_lo_dejo(public.pendientes)', '{}'),
+    ('app.revisar_protocolo(public.estancias, jsonb)', '{}'),
     ('app.pendientes_sin_ver(public.estancias, jsonb, jsonb)', '{}'),
     ('app.revisar_ultimo(text, jsonb, jsonb, jsonb)', '{}'),
     ('app.revisar_lo_visto(public.estancias, jsonb, uuid)', '{}'),

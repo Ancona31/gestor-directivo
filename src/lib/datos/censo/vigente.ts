@@ -52,17 +52,19 @@ async function leerProtocolo(cliente: ClienteSupabase, estanciaId: string): Prom
     }
   const abiertos = p.data ?? [];
   const labs = abiertos.find((x) => x.tipo === "labs_prequirurgicos");
-  let pedido: LaboratoriosVistos["pedido"] = null;
-  if (labs) {
+  const pedidos = new Set<string>();
+  if (abiertos.length) {
     const s = await cliente
       .from("pendiente_solicitudes")
-      .select("id")
-      .eq("pendiente_id", labs.id)
+      .select("pendiente_id")
+      .in(
+        "pendiente_id",
+        abiertos.map((x) => x.id),
+      )
       .is("deshecha_en", null)
-      .is("contestada_en", null)
-      .limit(1);
+      .is("contestada_en", null);
     if (s.error) throw errorCenso(s.error);
-    pedido = s.data?.length ? "pedidos" : "por_pedir";
+    for (const x of s.data ?? []) pedidos.add(x.pendiente_id);
   }
   const ultima = (tipo: "vpo" | "vpa") => {
     const x = v.data?.find((y) => y.tipo === tipo);
@@ -71,8 +73,12 @@ async function leerProtocolo(cliente: ClienteSupabase, estanciaId: string): Prom
   return {
     vpo: ultima("vpo"),
     vpa: ultima("vpa"),
-    labs: { valores, pedido },
-    estudios: abiertos.filter((x): x is EstudioAbierto => x.tipo !== "labs_prequirurgicos"),
+    labs: { valores, pedido: labs ? (pedidos.has(labs.id) ? "pedidos" : "por_pedir") : null },
+    estudios: abiertos.flatMap(({ id, tipo }) =>
+      tipo === "labs_prequirurgicos"
+        ? []
+        : [{ id, tipo: tipo as EstudioAbierto["tipo"], pedido: pedidos.has(id) }],
+    ),
   };
 }
 

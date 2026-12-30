@@ -130,6 +130,22 @@ describe("lo que enseña un embudo, para la base (1459)", () => {
     for (const x of [undefined, null, {}, "x", { otra: 1 }, { cama: 1, estado: {} }])
       expect(vistoDelEmbudoValido(x)).toBeUndefined();
   });
+  it("de «Completar protocolo», cuál se vio y si estaba pedido (1591)", () => {
+    expect(
+      vistoDelEmbudoValido({
+        vpo: { id: "v", resultado: "no_apto", nota: "Tos" },
+        vpa: null,
+        labs: { valores: { hb: { id: "l", valor: 9 }, otro: { id: "x" }, tp: {} }, pedido: "raro" },
+        estudios: [{ id: "e", tipo: "ecg", pedido: true }, { id: "f" }, {}],
+      }),
+    ).toEqual({
+      vpo: { id: "v" },
+      vpa: null,
+      labs: { valores: { hb: { id: "l" } }, pedido: null },
+      estudios: [{ id: "e", pedido: true }, { id: "f" }],
+    });
+    expect(vistoDelEmbudoValido({ labs: {}, estudios: "x" })).toBeUndefined();
+  });
   it("reconoce que cambió algo del embudo; el motivo corregido y el egreso se dicen aparte", () => {
     const cambio = (dato: string): Choque => ({
       tipo: "cambio",
