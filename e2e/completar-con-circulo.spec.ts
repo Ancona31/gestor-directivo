@@ -473,9 +473,9 @@ for (const { donde, viewport } of [
         viewport === TELEFONO ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
       const hechos = () => ids.filter((id) => cadena(id) === "resuelto").length;
       for (const [i, ms] of ESPERAS.entries()) {
-        // Asentada: solo quedan los que faltan, y ya reciben toques.
+        // Asentada: solo quedan los que faltan, y ya reciben toques (0.6 s: en ese punto estaba otro).
         await expect(filas).toHaveCount(ids.length - i);
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(700);
         await circulo(filas.first()).scrollIntoViewIfNeeded();
         const c = (await circulo(filas.first()).boundingBox())!;
         const [x, y] = [c.x + c.width / 2, c.y + c.height / 2];
@@ -488,7 +488,7 @@ for (const { donde, viewport } of [
       }
       // Ni justo cuando la lista se asienta.
       await expect(filas).toHaveCount(ids.length - ESPERAS.length);
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(700);
       const c = (await circulo(filas.first()).boundingBox())!;
       const [x, y] = [c.x + c.width / 2, c.y + c.height / 2];
       const antes = await filas.count();
@@ -541,7 +541,7 @@ for (const { donde, viewport } of [
       const estados = () => ids.map(cadena).join();
       for (const [i, ms] of [150, 300, 700].entries()) {
         await expect(filas).toHaveCount(ids.length - i);
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(700);
         const antes = await alturas();
         const [x, y] = await centro();
         await tocar(x, y);
@@ -559,7 +559,7 @@ for (const { donde, viewport } of [
       }
       // Ni justo cuando la lista se asienta.
       await expect(filas).toHaveCount(3);
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(700);
       const [x, y] = await centro();
       await tocar(x, y);
       await page.waitForFunction(
@@ -619,7 +619,7 @@ test("desde la tarjeta abierta: un segundo toque en «Completar» tampoco comple
   await abrir(renglon(page, "Avisar al familiar").first());
   const boton = page.locator('[data-panel-pendiente] [data-paso="completar"]');
   await expect(boton).toBeVisible();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(700);
   const c = (await boton.boundingBox())!;
   for (const ms of [0, 150, 250, 300, 300]) {
     await page.waitForTimeout(ms);
@@ -819,8 +819,8 @@ test("teclado en el teléfono: al completar, el foco pasa al que sigue; también
   await expect(renglon(page, "Avisar al familiar")).toHaveCount(0);
   await expect(circulo(renglon(page, "Retirar sonda"))).toBeFocused();
 
-  // La tarjeta abierta, con el foco en «Completar»; otra persona lo completa.
-  await page.waitForTimeout(500);
+  // La tarjeta abierta, con el foco en «Completar»; otra persona lo completa. Acaba de subir: 0.6 s.
+  await page.waitForTimeout(700);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   const completar = page.locator('[data-panel-pendiente] [data-paso="completar"]');

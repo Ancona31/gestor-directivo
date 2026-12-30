@@ -124,12 +124,33 @@ for (const [aparato, v] of APARATOS) {
       await e.actualizados();
       await priorizar(e);
       const { page, zona } = await modo(browser, e, v);
-      await zona.locator("[data-voy-yo]").click();
+      const voyYo = zona.locator("[data-voy-yo]");
       const hecho = zona.locator("[data-hecho-prioritario]:not(:disabled)");
-      await hecho.waitFor(EN_VIVO);
-      const punto = await centro(hecho);
-      await page.waitForTimeout(Math.max(0, ms - 50));
-      await enPunto(page, v, punto);
+      // Desde la página: con la máquina cargada, el toque de fuera llega cientos de ms después.
+      const toco = await voyYo.evaluateHandle((b, ms) => {
+        const alVerlo = async () => {
+          const ver = () =>
+            [
+              ...document.querySelectorAll<HTMLElement>("[data-hecho-prioritario]:not(:disabled)"),
+            ].find((x) => x.offsetParent);
+          while (!ver()) await new Promise((s) => requestAnimationFrame(s));
+          await new Promise((s) => setTimeout(s, ms));
+          const c = ver()!.getBoundingClientRect();
+          const [clientX, clientY] = [c.x + c.width / 2, c.y + c.height / 2];
+          document.elementFromPoint(clientX, clientY)!.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              detail: 1,
+              clientX,
+              clientY,
+            }),
+          );
+        };
+        return { listo: alVerlo() };
+      }, ms);
+      await voyYo.click();
+      await toco.evaluate((t) => t.listo);
       await page.waitForTimeout(1_500);
       expect(e.estado(0)).toBe("abierto");
       await enPunto(page, v, await centro(hecho));

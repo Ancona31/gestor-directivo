@@ -1057,7 +1057,8 @@ for (const [aparato, viewport] of [
         ].find((r) => r.offsetParent && r.querySelector("[data-circulo]"));
         const circulo = b?.querySelector("[data-circulo]");
         if (!circulo) break;
-        circulo.scrollIntoView({ block: "nearest" });
+        // Al centro: abajo lo tapa la barra del teléfono.
+        circulo.scrollIntoView({ block: "center" });
         const c = circulo.getBoundingClientRect();
         const [clientX, clientY] = [c.x + c.width / 2, c.y + c.height / 2];
         cuales.push(
