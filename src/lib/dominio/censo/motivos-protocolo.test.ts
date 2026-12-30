@@ -6,6 +6,7 @@ import {
   accesoMotivoProtocolo,
   conValoracionesQueFaltan,
   faltaEnRenglon,
+  sinPrefijoFalta,
   faltaSegunElJuez,
   esValoracionQueFalta,
   servicioQueFalta,
@@ -163,6 +164,20 @@ describe("un solo juez del protocolo (0640)", () => {
     );
     expect(faltaEnRenglon("Falta valoración de Cardiología")).toBe("Valoración de Cardiología");
     expect(faltaEnRenglon("Corregir Hb 5, menor de 10")).toBe("Corregir Hb 5, menor de 10");
+  });
+
+  it("lo que faltaba al programar sin protocolo se lee tras «Le faltaba:» y bajo «Le falta»", () => {
+    const valoracion = "No hay valoración para esta cirugía";
+    const labs = "Laboratorios de antes de la última cirugía: Hb, TP, plaquetas";
+    expect([valoracion, labs, "Falta decir si lleva material"].map(sinPrefijoFalta)).toEqual([
+      "valoración para esta cirugía",
+      "laboratorios posteriores a la última cirugía (Hb, TP, plaquetas)",
+      "decir si lleva material",
+    ]);
+    expect(faltaEnRenglon(valoracion)).toBe("Valoración para esta cirugía");
+    expect(faltaEnRenglon(labs)).toBe(
+      "Laboratorios posteriores a la última cirugía (Hb, TP, plaquetas)",
+    );
   });
 
   it("falta y aviso: una sola lista, espejo de app.protocolo_es_aviso", () => {
