@@ -2615,15 +2615,18 @@ export async function diferirAlta(
   return { diferidaId: r.diferida_id, estado: r.estado, grave: Boolean(r.grave) };
 }
 
-/** «Deshacer» de «Diferir alta» (10 minutos, quien la difirió o el jefe). */
+/**
+ * «Deshacer» de «Diferir alta» (10 minutos, quien la difirió o el jefe). El grave que alguien cambió después se queda (1521):
+ * `graveDeOtro` dice cómo; null, volvió al de antes.
+ */
 export async function deshacerDiferirAlta(
   cliente: ClienteSupabase,
   diferidaId: string,
-): Promise<{ estado: EstadoEstancia }> {
+): Promise<{ estado: EstadoEstancia; graveDeOtro: boolean | null }> {
   const r = (await llamar(cliente, "fn_deshacer_diferir_alta", {
     p_diferida: diferidaId,
-  })) as unknown as { estado: EstadoEstancia };
-  return { estado: r.estado };
+  })) as unknown as { estado: EstadoEstancia; grave: boolean; grave_de_otro: boolean };
+  return { estado: r.estado, graveDeOtro: r.grave_de_otro ? r.grave : null };
 }
 
 /**
