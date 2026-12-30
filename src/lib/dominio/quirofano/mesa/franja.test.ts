@@ -112,7 +112,7 @@ describe("la franja «Liberar la de mañana»", () => {
     const dos = franjaOficial(lectura({ ...l, cambios: { [MIE]: 1, [JUE]: 1 } }));
     expect(dos?.boton).toBe("Publicar versiones nuevas");
     expect(dos?.titulo).toBe("Hoy a jueves tienen 2 cambios sin publicar");
-    expect(dos?.detalle).toContain("siguen las versiones de antes");
+    expect(dos?.detalle).toContain("Siguen publicadas las versiones de antes.");
     expect(dos?.dias.map((d) => d.fecha)).toEqual([MIE, JUE]);
   });
 
