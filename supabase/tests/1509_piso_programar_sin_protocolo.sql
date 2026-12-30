@@ -214,10 +214,10 @@ create function pg_temp.textos(n text) returns text language sql as $$
 create function pg_temp.opera_ayer(n text, cx text) returns void language plpgsql security definer as $$
 begin
   perform pg_temp.cirugia(n, cx, 'realizada');
-  perform set_config('session_replication_role', 'replica', true);
+  set local session_replication_role = replica;
   update public.cirugias set creado_en = now() - interval '1 day' where id = pg_temp.k(cx);
   update public.estancias set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Vigilancia' where id = pg_temp.k(n);
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
 end $$;
 -- Una valoración apta y laboratorios normales, de hace esos días.
 create function pg_temp.valora(n text, dias integer) returns void language sql security definer as $$
@@ -230,11 +230,11 @@ create function pg_temp.valora(n text, dias integer) returns void language sql s
 $$;
 create function pg_temp.acepta_riesgo(n text, dias integer) returns void language plpgsql security definer as $$
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  set local session_replication_role = replica;
   insert into public.valoracion_decisiones (unidad_id, servicio_id, estancia_id, tipo, madre_id, sobre, vuelta_id, decision, nota, decidida_en, decidida_por)
     select unidad_id, servicio_id, id, 'vpa', gen_random_uuid(), 'no_candidato', gen_random_uuid(), 'se_opera_con_riesgo', 'Prueba',
            now() - make_interval(days => dias), pg_temp.u('e1') from public.estancias where id = pg_temp.k(n);
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
 end $$;
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
