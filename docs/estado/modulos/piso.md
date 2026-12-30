@@ -83,6 +83,15 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+    - **RELEVO 30-dic, 15:40 UTC (vale sobre todo lo de abajo):**
+      - **Unidos:** 435, 436, 438, 440 (1519, Quirófano) y 441 (1521). develop = 674b3917f.
+      - **152 entregado** (30-dic, Administrativo y PM): todos los estados de Piso, en https://claude.ai/artifact/f002c057-1574-43ec-90a5-f566bf753170 (privada de Ángel). No se corrió como residente ni médico de base.
+      - **441 (1521), unido:** «Deshacer» de «Diferir alta» regresa solo lo que diferir cambió; Ángel aprobó el texto. Su prueba de navegador (9b7f0197e, en `/home/user/piso-1599`) no va dentro: entra con el PR del 149.
+      - **432** (24c024c51): verde; falta el dictamen de Rendimiento, que lo prueba con toque real, y que lo una el PM.
+      - **97** (PR 439, borrador, 839d9b11c, migración ahora 1522; la 1518 queda sin usar): Base y Quirófano lo pasan en ese sha. Al imprimir se guarda qué se puso a mano y se dice antes de «Usar los datos de hoy». Falta: verde de GitHub, navegador (`scratchpad/tanda-97/tanda.sh`, 64 pruebas, ~20 min, ab2359c456d51fa6d), captura para Ángel y pasos de Safari (`scratchpad/pasos-safari-97.md`). Prometido al PM: 16:30 UTC.
+      - **Listas sin freno** (`piso/listas-con-freno`, 56672171a, local en `/home/user/piso-freno`, a17e5077e2ec9f4f8; lleva 5805d92cc, ya demostrado: sin él el toque en el panel no cuenta, con él 20 de 20). Un toque pedido a 540 ms cae hasta 52 ms tarde, justo en el corte de 0.6 s; se mide con el reloj de la app. Si se confirma, la prueba pide 500 ms y anota a cuánto cayó. Luego: `listas-con-freno` completo, unitarias, PR; después el paso sin arreglo y las vecinas. Revisa Rendimiento.
+      - **149** (`piso/peticion-del-medico`, `/home/user/piso-149`) y **«atrás»** (`piso/atras-conserva-lo-escrito`, `/home/user/piso-151`): a9273f185b7d84cc5; guion `scratchpad/tres-turno.sh`. Faltan navegador, capturas y dos PR.
+      - **Navegador:** a17e5 (medida corta) → 97 → a17e5 → 149 y «atrás».
     - **RELEVO 30-dic, 13:30 UTC (vale sobre todo lo de abajo):**
       - **Unidos:** 430 (a542ef87b), 434 (0cb13d2dc), 433. 431 cerrado. develop = 37be3e481.
       - **Orden (PM):** 435, 432, listas sin freno, 97, «Marcar grave», 149. El 150 se cerró sin construir (manda lo del 23-dic). Ángel ya aprobó publicar el 435 en cuanto Rendimiento lo pase y el texto del aviso del 432. El PM quiere el sha en verde de cada uno.
