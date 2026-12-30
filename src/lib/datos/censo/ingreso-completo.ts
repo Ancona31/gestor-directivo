@@ -33,7 +33,7 @@ import {
 } from "@/lib/datos/censo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Resultado } from "@/lib/datos/errores";
-import { errorCenso } from "./errores";
+import { errorCenso, type CampoRechazado } from "./errores";
 import { anularIngreso } from "./registro-por-error";
 import { sesionDeCaptura } from "./sesion";
 import { leerVigente } from "./vigente";
@@ -83,7 +83,11 @@ export type { CodigoFalla };
 export type Respuesta<T> = Resultado<
   T,
   CodigoFalla,
-  { parcial?: { estanciaId: string; hechos: string[] } }
+  {
+    parcial?: { estanciaId: string; hechos: string[] };
+    /** El dato que hay que cambiar: el embudo regresa a su paso. */
+    campo?: CampoRechazado;
+  }
 >;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -91,10 +95,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SIN_SESION =
   "Tu sesión terminó. Lo capturado quedó guardado en este dispositivo: vuelve a abrir tu enlace y retómalo.";
 
-function falla(e: unknown): { codigo: CodigoFalla; error: string } {
+function falla(e: unknown): { codigo: CodigoFalla; error: string; campo?: CampoRechazado } {
   if (e instanceof ErrorCenso) {
     const codigo = codigoFalla(e);
-    return { codigo, error: codigo === "sesion" ? SIN_SESION : e.message };
+    return {
+      codigo,
+      error: codigo === "sesion" ? SIN_SESION : e.message,
+      ...(e.campo ? { campo: e.campo } : {}),
+    };
   }
   return {
     codigo: "red",
