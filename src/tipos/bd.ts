@@ -5660,6 +5660,9 @@ export type Database = {
 "procedimiento_por_revisar":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
                            },
+"programacion_aviso_ausente":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
+                           },
 "programacion_de_ref":
 { Args: { "p_apartar": boolean,"p_id": string,"p_tipo": string,"p_unidad": string }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
                           SetofOptions: {

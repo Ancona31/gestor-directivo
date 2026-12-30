@@ -14,6 +14,7 @@ import {
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Icono, Modal, Notificacion, useZona } from "@/componentes/ui";
 import { paredEn } from "@/lib/dominio/fechas";
+import { duracionDeAviso } from "@/lib/dominio/quirofano/duracion-aviso";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { avisosEnLista } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
@@ -423,7 +424,7 @@ export function MesaTelefono({
       avisar({
         titulo: q.porAutorizar ? "Queda por autorizar" : x.tipo === "mover" ? "Movida" : "Apartada",
         mensaje: [dondeQuedo(lugar, q.inicio), ...r.avisos].join(" · "),
-        tono: q.porAutorizar ? "naranja" : "verde",
+        tono: q.porAutorizar || r.avisos.length ? "naranja" : "verde",
         deshacer: !!paso,
       });
       // Se ve dónde quedó.
@@ -905,7 +906,7 @@ export function MesaTelefono({
               notif?.tono === "rojo" ? "error" : notif?.tono === "naranja" ? "atencion" : "exito"
             }
             tono={notif?.tono ?? "verde"}
-            duracion={notif?.deshacer ? 5000 : 3500}
+            duracion={duracionDeAviso(notif?.deshacer ? 5000 : 3500, notif?.titulo, notif?.mensaje)}
             posicion="abajo"
             accion={
               notif?.deshacer && pila.length

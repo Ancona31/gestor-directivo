@@ -23,6 +23,7 @@ import {
   type ElementoMenu,
   useZona,
 } from "@/componentes/ui";
+import { duracionDeAviso } from "@/lib/dominio/quirofano/duracion-aviso";
 import { RUTA_ANTERIORES } from "@/lib/dominio/quirofano/copias";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { EnlaceTransicion, useNavegar } from "@/componentes/ui/navegacion-transicion";
@@ -1916,7 +1917,7 @@ export function MiServicioTelefono({
       deQuien={aviso?.deQuien}
       icono={aviso?.tono === "rojo" ? "error" : aviso?.tono === "naranja" ? "atencion" : "exito"}
       tono={aviso?.tono ?? "verde"}
-      duracion={aviso?.fijo ? 0 : 5000}
+      duracion={aviso?.fijo ? 0 : duracionDeAviso(5000, aviso?.titulo, aviso?.mensaje)}
       posicion={avisoAbajo ? "abajo" : "pantalla"}
       accion={
         aviso?.deshacer && !seDeshace

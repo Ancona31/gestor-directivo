@@ -169,6 +169,10 @@ Formulario corto, lista de ajustes:
 - Avisos que no impiden: pasarse del turno, menos preparación de sala, cirujano ausente, material sin
   confirmar, protocolo que vence antes de la fecha («Los laboratorios vencen el 3 de enero, antes de
   la cirugía»).
+- **Cirujano ausente (Ángel, 30-dic; 1506): «quiero que sí deje, solamente que avise».** Al programar, al mover de
+  día y al cambiar de cirujano, en «Mi servicio» y en la colegiada: «Dr. X está de vacaciones ese día y no tiene
+  suplente. Considera conseguir uno para esa fecha.» Si ya tiene: «Su suplente es Dra. Y.»; el cirujano no cambia
+  solo. El motivo de la ausencia lo leen la jefatura de su servicio y el propio médico; los demás, «no está ese día».
 - Piso: reglas del 6-dic (bloquean protocolo incompleto o vencido, «no apto» y grave; única salida,
   «programar sin protocolo / de urgencia»). El paciente pasa a «Programado» de inmediato.
 - **Código al programar (Ángel, 18-dic: «Pedirlo al programar»; 1138).** Si a la cirugía de un
