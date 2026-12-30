@@ -22,9 +22,13 @@ create function pg_temp.llegan(n text, cuantos integer) returns void language sq
   select app.fn_registrar_donadores(p.id, cuantos) from public.pendientes p
    where p.estancia_id = pg_temp.t(n) and p.tipo = 'donadores' and p.estado = 'abierto' order by p.creado_en limit 1 $$;
 -- Pasa una hora: en la prueba todo ocurre en el mismo instante, y la cuenta depende del orden.
-create function pg_temp.pasa_una_hora() returns void language sql security definer set session_replication_role = replica as $$
+create function pg_temp.pasa_una_hora() returns void language plpgsql security definer as $$
+begin
+  set local session_replication_role = replica;
   update public.pendientes set creado_en = creado_en - interval '1 hour', cerrado_en = cerrado_en - interval '1 hour',
-                               nacio_en = nacio_en - interval '1 hour', proceso_desde = proceso_desde - interval '1 hour' where tipo = 'donadores' $$;
+                               nacio_en = nacio_en - interval '1 hour', proceso_desde = proceso_desde - interval '1 hour' where tipo = 'donadores';
+  set local session_replication_role = origin;
+end $$;
 -- La cola, la mesa y Piso dicen lo mismo.
 create function pg_temp.dicen(n text, pedidos integer, llegaron integer, contestado boolean, lista boolean) returns void language plpgsql as $$
 declare

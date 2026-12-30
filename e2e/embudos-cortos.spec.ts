@@ -281,6 +281,8 @@ test("«Sigue igual» de un toque en «Sin actualizar hoy», con quién, Deshace
     nombre,
     cama: "307",
     otroServicio: { servicio: "Medicina Interna", motivo: "Manejo conjunto" },
+    // Sin ninguno abierto, «Pendientes del piso» no sale (pedido 136).
+    pendientes: ["curacion"],
   });
   await entrarComoResidente(page, s);
   await page.goto("/hoy");
