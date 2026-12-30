@@ -1,4 +1,4 @@
--- 1590 · La solicitud de consulta externa lleva dos teléfonos de contacto: el primero obligatorio y el segundo no. Con dos hospitales
+-- 1490 · La solicitud de consulta externa lleva dos teléfonos de contacto: el primero obligatorio y el segundo no. Con dos hospitales
 -- (lib/quirofano_dos_personas.sql): Ana en A y Carla, la vecina, en B. Todo ficticio.
 begin;
 \ir lib/sin_pantalla.sql

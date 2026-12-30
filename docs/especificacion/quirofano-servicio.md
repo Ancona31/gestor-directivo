@@ -51,7 +51,7 @@ Dos colas separadas, en pestañas, más las suspendidas:
 Formulario corto, lista de ajustes:
 
 - Paciente: NSS y **agregado** (obligatorios), nombre, edad y **dos teléfonos de contacto** (Ángel,
-  29-dic; 1590): el primero es obligatorio y el segundo puede ir vacío. Se guardan los 10 dígitos, sin
+  29-dic; 1490): el primero es obligatorio y el segundo puede ir vacío. Se guardan los 10 dígitos, sin
   la clave del país. Administrativo los usa para llamarle. También se ven,
   y se tocan para llamar, al abrir el detalle de la solicitud, en «Solicitudes» y en «Mis solicitudes»
   (Ángel, 30-dic); en la lista, no.
