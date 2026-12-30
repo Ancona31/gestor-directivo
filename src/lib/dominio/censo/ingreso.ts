@@ -190,6 +190,14 @@ export const MOTIVOS_EVOLUCION_POSQX = [
 /** El motivo que se guarda. Null si falta, también si es del médico de base y no dice la razón. */
 export const motivoDeEvolucion = (d: Pick<DatosEmbudoIngreso, "motivoEvol" | "razonBase">) =>
   d.motivoEvol === PETICION_DEL_BASE ? motivoDelBase(d.razonBase) : d.motivoEvol;
+/** Ya operado y en evolución por petición del médico de base: sin su razón no se pasa al resumen ni se ingresa. */
+export const razonDelBaseOk = (
+  d: Pick<DatosEmbudoIngreso, "via" | "salida" | "motivoEvol" | "razonBase">,
+) =>
+  d.via !== "posquirurgico" ||
+  d.salida !== "en_evolucion" ||
+  d.motivoEvol !== PETICION_DEL_BASE ||
+  motivoDeEvolucion(d) !== null;
 
 /**
  * «Pedir Hb posquirúrgica» (ronda del 2-dic, punto 25): lo que se pide, en lista corta. La
@@ -756,7 +764,7 @@ export const estudiosDeImagenOk = (
 /**
  * Los obligatorios (nombre, NSS, agregado, el código CIE-10 —1137— y el complemento diagnóstico),
  * el lado si el CIE lo admite, si se marcó grave, su motivo y, si quien operó no puede ser tratante,
- * el que se eligió.
+ * el que se eligió. En evolución por petición del médico de base, su razón.
  */
 export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
   obligatoriosSalvoMaterial(d) && materialOk(d);
@@ -772,7 +780,8 @@ export const obligatoriosSalvoMaterial = (d: DatosEmbudoIngreso) =>
   estudiosDeImagenOk(d) &&
   (!d.grave || d.graveMotivo.trim() !== "") &&
   tratanteOk(d) &&
-  urgenciaOk(d);
+  urgenciaOk(d) &&
+  razonDelBaseOk(d);
 
 // ── Cirugía de Quirófano en el ingreso (0951, 0967) y material (0968) ─────────────
 /** Posquirúrgico de una cirugía de urgencia sin programar. */

@@ -15,6 +15,7 @@ import {
   nssOk,
   type PacienteConocido,
   obligatoriosOk,
+  razonDelBaseOk,
   complementoDxOk,
   obligatoriosSalvoMaterial,
   pideMaterial,
@@ -391,6 +392,38 @@ describe("previsión y plan", () => {
       estado: "en_evolucion",
       motivo: "Por petición del médico de base: Vigilar el colgajo",
     });
+  });
+  it("por petición del médico de base: sin su razón no se ofrece el resumen ni se ingresa", () => {
+    const def = definicionIngreso();
+    const d = base("posquirurgico", {
+      cirugia: "c1",
+      salida: "en_evolucion",
+      motivoEvol: "Por petición del médico de base",
+    });
+    const enResumen = { ...iniciarFlujo("qx"), actual: "resumen" };
+    for (const razonBase of [undefined, "", "   "]) {
+      const sin = { ...d, razonBase };
+      expect(razonDelBaseOk(sin)).toBe(false);
+      expect(obligatoriosSalvoMaterial(sin)).toBe(false);
+      expect(obligatoriosOk(sin)).toBe(false);
+      // El borrador que quedó en el resumen vuelve a preguntarla y de ahí regresa.
+      const f = flujoAlRetomar(def, sin, enResumen);
+      expect(f.actual).toBe("motivoEvol");
+      expect(f.regreso).toEqual({ raiz: "motivoEvol" });
+      expect(avanzar(def, { ...sin, razonBase: "Vigilar el colgajo" }, f).actual).toBe("resumen");
+    }
+    const con = { ...d, razonBase: "Vigilar el colgajo" };
+    expect(obligatoriosOk(con)).toBe(true);
+    expect(flujoAlRetomar(def, con, enResumen)).toBe(enResumen);
+    // Los demás motivos, sin motivo todavía, otra salida u otra vía: igual que antes.
+    for (const x of [
+      { motivoEvol: "Se agravó" },
+      { motivoEvol: null },
+      { salida: "alta" as const },
+      { salida: null },
+    ])
+      expect(obligatoriosOk({ ...d, ...x })).toBe(true);
+    expect(razonDelBaseOk({ ...d, via: "urgencias" })).toBe(true);
   });
   it("de otro servicio, interconsulta: entra con la marca de manejo conjunto (0556)", () => {
     expect(

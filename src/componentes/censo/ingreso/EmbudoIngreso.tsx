@@ -169,6 +169,7 @@ import {
   nssOk,
   obligatoriosOk,
   obligatoriosSalvoMaterial,
+  razonDelBaseOk,
   operacionOk,
   materialOk,
   pedidoHbPosqx,
@@ -3703,8 +3704,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     ? (motivoDeEvolucion(d) ?? "Falta el motivo")
                     : undefined
                 }
-                etiqueta={pendiente(!d.salida)}
-                onClick={editar("salida")}
+                etiqueta={etiquetaObligatorio(razonDelBaseOk(d)) ?? pendiente(!d.salida)}
+                onClick={editar(razonDelBaseOk(d) ? "salida" : "motivoEvol")}
               />
             </GrupoResumen>
             <GrupoResumen titulo="Laboratorios de control">
