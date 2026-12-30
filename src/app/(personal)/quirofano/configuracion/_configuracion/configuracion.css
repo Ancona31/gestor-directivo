@@ -711,6 +711,37 @@
 .qc-tocable:disabled {
   opacity: 0.45;
 }
+/* Lo que se ofrece al elegir el día de la junta. */
+.qc-junta .cq-fila.qc-ofrece {
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--color-acento-suave);
+}
+.qc-junta .qc-ofrece > .cq-k {
+  flex: 1 1 220px;
+}
+.qc-ofrece-b {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.qc-ofrece-b button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--color-acento);
+}
+.qc-ofrece-b button[data-si] {
+  background: var(--color-acento-solido);
+  color: var(--color-sobre-acento);
+}
+.qc-ofrece-b button:active {
+  transform: scale(0.97);
+}
+.qc-ofrece-b button:disabled {
+  opacity: 0.45;
+}
 .qc-agregar {
   display: flex;
   align-items: center;

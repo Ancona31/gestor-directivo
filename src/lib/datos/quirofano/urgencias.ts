@@ -10,6 +10,7 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerEstadosPorId } from "@/lib/datos/material/pedido";
+import type { CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import {
   urgenciaDeLaBase,
   type PacienteDelCenso,
@@ -66,7 +67,7 @@ export interface FormularioUrgenciaBase {
   yo: { id: string; nombre: string; tipo: string } | null;
   /** Jefe, médico de base o residente del servicio, con su nombre. */
   puede: boolean;
-  cirujanos: { id: string; nombre: string; tipo: string }[];
+  cirujanos: (CirujanoParaElegir & { tipo: string })[];
   censo: (PacienteDelCenso & { diagnosticoDescripcion: string | null })[];
 }
 
@@ -88,7 +89,12 @@ export async function leerFormularioUrgencia(
     puede: d.puede === true,
     cirujanos: lista(d.cirujanos).map((x) => {
       const c = x as Record<string, unknown>;
-      return { id: texto(c.id) ?? "", nombre: texto(c.nombre) ?? "", tipo: texto(c.tipo) ?? "" };
+      return {
+        id: texto(c.id) ?? "",
+        nombre: texto(c.nombre) ?? "",
+        tipo: texto(c.tipo) ?? "",
+        ...(Array.isArray(c.suple) ? { suple: c.suple as CirujanoParaElegir["suple"] } : {}),
+      };
     }),
     censo: lista(d.censo).map((x) => {
       const c = x as Record<string, unknown>;

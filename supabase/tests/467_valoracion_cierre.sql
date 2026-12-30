@@ -9,6 +9,7 @@
 -- Dos unidades: la vecina no ve ni toca nada. Sin depender de la hora (el plazo de 10 min se
 -- prueba moviendo hacia atrás la hora de la decisión).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -100,7 +101,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000467c1', '00000000-0000-0000-0000-0000000467a1', '00000000-0000-0000-0000-0000000467b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000467c2', '00000000-0000-0000-0000-0000000467a1', '00000000-0000-0000-0000-0000000467b1', null, 'R3');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000467b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000467b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000467d1', null, null)).id;
 -- pedido 98: el laboratorio que pidió quien valora se cumple con su resultado y su día, no con «Hecho».
 create or replace function pg_temp.cumplir_lab(p uuid) returns void language sql as $$
@@ -126,10 +127,10 @@ begin
   assert (select count(*) from information_schema.columns c
            where c.table_schema = 'public' and c.table_name = 'valoracion_decisiones'
              and c.column_name in ('unidad_id', 'servicio_id') and c.is_nullable = 'NO') = 2;
-  foreach f in array array['app.fn_decidir_no_candidato(uuid, text, text, text, uuid)',
-                           'app.fn_decidir_no_se_pudo(uuid, text, uuid)', 'app.fn_deshacer_decision(uuid)',
+  foreach f in array array['app.fn_decidir_no_candidato(uuid, text, text, text, uuid, uuid)',
+                           'app.fn_decidir_no_se_pudo(uuid, text, uuid, uuid)', 'app.fn_deshacer_decision(uuid)',
                            'app.fn_pedir_revaloracion(uuid, public.tipo_valoracion, text, uuid)',
-                           'app.fn_deshacer_pedir_revaloracion(uuid)', 'app.fn_ya_en_condiciones(uuid, text, uuid, text, text)',
+                           'app.fn_deshacer_pedir_revaloracion(uuid)', 'app.fn_ya_en_condiciones(uuid, text, uuid, text, text, jsonb)',
                            'app.fn_deshacer_en_condiciones(uuid)', 'app.fn_todavia_no_en_condiciones(uuid, jsonb)',
                            'app.urgencia_de(uuid)'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
@@ -143,7 +144,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000467d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000467c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000467c1');
 
 -- ── 1. «No es candidato»: nace la pregunta de la jefatura; el residente no decide ─
 do $$
@@ -246,7 +247,7 @@ end $$;
 
 -- ── 4. «No se pudo»: el residente decide, o se lo pasa al jefe ───────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000467d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000467c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000467c1');
 do $$
 declare m uuid; eco uuid; r jsonb; n jsonb;
 begin
@@ -281,7 +282,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_decidir_no_se_pudo('%s', 'otra_forma')$q$, m)) like 'P0001:%';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000467d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000467c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000467c1');
 do $$
 declare m uuid := pg_temp.k('d_vpo'); r jsonb;
 begin
@@ -413,7 +414,7 @@ end $$;
 -- ── 9. Recomendaciones de quien pidió algo más y ya no vuelve ───────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000467d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000467c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000467c1');
 do $$
 declare e uuid; m uuid; i uuid; rec jsonb;
 begin

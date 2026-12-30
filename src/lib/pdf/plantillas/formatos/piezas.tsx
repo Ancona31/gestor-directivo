@@ -869,7 +869,7 @@ export function Corte() {
   );
 }
 
-/** Tanto: columna que crece (dos o tres por hoja). */
+/** Tanto: media hoja (dos por hoja). */
 export function Tanto({ children }: { children: ReactNode }) {
   return <View style={{ flexGrow: 1, flexBasis: 0, flexDirection: "column" }}>{children}</View>;
 }

@@ -11,6 +11,7 @@
 --  · Tiempo fuera consultable en tramos viejos (reabiertos antes de 0242).
 -- Dos unidades: la vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -72,8 +73,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000242c1', '00000000-0000-0000-0000-0000000242a1', '00000000-0000-0000-0000-0000000242b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000242c2', '00000000-0000-0000-0000-0000000242a2', '00000000-0000-0000-0000-0000000242b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000242b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000242b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000242b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000242b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000242d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000242d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -90,7 +91,7 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000242d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000242c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000242c1');
 
 -- ── 1. Egreso con hora real (cierre de Piso 4): 5 h esperando, egreso de hace 3 h ──
 do $$
@@ -256,7 +257,7 @@ end $$;
 -- ── 7. La vecina no ve ni toca nada ───────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000242d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000242c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000242c2');
 do $$
 begin
   assert not exists (select from public.esperas_de_cama);

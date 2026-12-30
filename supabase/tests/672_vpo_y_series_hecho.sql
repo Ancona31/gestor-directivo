@@ -14,6 +14,7 @@
 --   9. La unidad vecina no ve ni toca nada.
 -- Sin depender de la hora (todo relativo a now()).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -90,8 +91,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000672c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000672b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000672b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000672b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000672b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000672d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000672d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -112,9 +113,9 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000672d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000672c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000672c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000672d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000672c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000672c1');
 
 -- ── 1. Sin resultado no se cierra ──────────────────────────────────────────────
 do $$
@@ -284,7 +285,7 @@ end $$;
 -- ── 9. La unidad vecina no ve ni toca nada ─────────────────────────────────────
 select pg_temp.guardar('vpa_ajena', pg_temp.abierto(pg_temp.k('vpo2'), 'vpa')) is not null as hay_vpa_abierta;
 select pg_temp.como('00000000-0000-0000-0000-0000000672d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000672c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000672c9');
 do $$
 declare
   o uuid := pg_temp.k('vpa_ajena');

@@ -198,7 +198,8 @@ test("de pedir a volver a cerrar: proveedor, cambio de día, longitudes, anular"
   // 4. Llega su día y termina: se cierra con longitudes; falta una y no detiene.
   psql(`update public.programaciones_quirofano
            set inicio = now() - interval '3 hours', fin = now() - interval '1 hour',
-               fecha = app.hoy_de_la_unidad('${e.unidadId}')
+               fecha = app.hoy_de_la_unidad('${e.unidadId}'),
+               sala_id = '${e.sala2}'
          where id = '${e.prog.ana}'`);
   await quitarSesion(page);
   await page.goto(`/e/${await crearEnlacePersona(e.servicioId, e.j.medicos[0])}`);
@@ -269,6 +270,112 @@ test("de pedir a volver a cerrar: proveedor, cambio de día, longitudes, anular"
   await expect(caja).toContainText("85 mm ×1");
   await expect(caja).not.toHaveAttribute("data-falta");
 });
+
+for (const [caso, abierta, dos] of [
+  ["se pide otro material antes de abrirlo", false, false],
+  ["se pide otro material con el cierre abierto", true, false],
+  ["se piden dos opciones con el cierre abierto", true, true],
+] as const)
+  test(`anulado el cierre, ${caso}: al cerrar no se pierde lo anotado`, async ({ page }) => {
+    const [placa, tornillo] = ["060.725.6609", "060.899.1808"];
+    const e = await sembrarMiServicio();
+    const cx = e.cx.ana;
+    const jefe = await clienteJefe(e.j);
+    const pedir = async (opciones: string[][], version: number | null) => {
+      const { error } = await jefe.schema("app").rpc("fn_pedir_material", {
+        p_cirugia: cx,
+        p_estancia: null,
+        p_opciones: opciones.map((claves) => ({
+          sistema_id: null,
+          renglones: claves.map((clave) => ({ tipo: "pieza", clave, cantidad: 1 })),
+        })),
+        p_observaciones: null,
+        p_version: version,
+      } as never);
+      expect(error).toBeNull();
+    };
+    await pedir([[placa, tornillo]], null);
+    psql(`update public.programaciones_quirofano
+             set inicio = now() - interval '3 hours', fin = now() - interval '1 hour',
+                 fecha = app.hoy_de_la_unidad('${e.unidadId}'),
+                 sala_id = '${e.sala2}'
+           where id = '${e.prog.ana}'`);
+    await entrarJefe(page, e.j);
+    const abrir = async () => {
+      await page.goto(`/quirofano/cierre/${cx}`);
+      await expect(page.locator("[data-material-usado]")).toBeVisible({ timeout: 20_000 });
+      await contestarCierre(page, e.j.medicos[0]);
+    };
+    const anotar = async (clave: string, medidas: string) => {
+      const campo = page.locator(`[data-material-usado] [data-clave="${clave}"] input`);
+      await campo.fill(medidas);
+      await campo.press("Enter");
+    };
+    const caja = page.locator(`[data-material-usado-de="${cx}"]`);
+    await abrir();
+    await anotar(placa, "4");
+    await anotar(tornillo, "36 36");
+    await page.locator(".cz-guardar").click();
+    await expect(caja).toContainText("36 mm ×2", { timeout: 20_000 });
+    await page.goto(`/quirofano/cierre/${cx}`);
+    await page.locator("[data-anular-cierre]").click({ timeout: 20_000 });
+    await page.getByRole("group", { name: "Motivo" }).getByRole("button").first().click();
+    await page.locator("[data-confirmar-anular]").click();
+    await expect(page.locator("[data-cierre]")).toBeVisible({ timeout: 20_000 });
+
+    if (abierta) {
+      await abrir();
+      await anotar(tornillo, "44");
+    }
+    await pedir(
+      dos ? [[tornillo], [placa]] : [[tornillo]],
+      Number(
+        psql(`select version from public.solicitudes_material
+               where cirugia_id = '${cx}' and anulada_en is null`),
+      ),
+    );
+    if (!abierta) {
+      await abrir();
+      await anotar(tornillo, "44");
+    }
+    await page.locator(".cz-guardar").click();
+    if (abierta) {
+      const falta = page.getByRole("alert").filter({ hasText: "Falta guardar el material usado" });
+      await expect(falta).toContainText(
+        dos ? "Cambiar para elegir la opción" : "El pedido cambió: ahora es",
+        { timeout: 20_000 },
+      );
+      await falta.getByRole("button", { name: "Reintentar" }).click();
+      await expect(falta).toHaveCount(0, { timeout: 20_000 });
+    }
+    await expect(caja).toContainText("36 mm ×2, 44 mm ×1", { timeout: 20_000 });
+    await expect(caja).toContainText("4 orif. ×1");
+    if (dos) {
+      // No se adivina: queda sin opción hasta que alguien la elija, y elegirla no quita lo anotado.
+      const sinOpcion = () =>
+        psql(`select opcion_id is null from public.material_usado where cirugia_id = '${cx}'`);
+      expect(sinOpcion()).toBe("t");
+      // Al guardar, la pantalla pasa sola a la página del cierre.
+      await expect(page.locator("[data-anular-cierre]")).toBeVisible({ timeout: 20_000 });
+      await caja.getByRole("button", { name: "Cambiar" }).click();
+      const hoja = page.getByRole("dialog");
+      const opciones = hoja.getByRole("group", { name: "¿Cuál se usó?" }).getByRole("button");
+      await expect(opciones).toHaveCount(3);
+      for (const o of await opciones.all())
+        await expect(o).toHaveAttribute("aria-pressed", "false");
+      await opciones.first().click();
+      await hoja.getByRole("button", { name: "Guardar" }).click();
+      await expect(hoja).toHaveCount(0, { timeout: 20_000 });
+      expect(sinOpcion()).toBe("f");
+      await expect(caja).toContainText("36 mm ×2, 44 mm ×1");
+      await expect(caja).toContainText("4 orif. ×1");
+    }
+    expect(
+      psql(`select o.anulada_en is null from public.material_usado u
+              join public.solicitud_material_opciones o on o.id = u.opcion_id
+             where u.cirugia_id = '${cx}'`),
+    ).toBe("t");
+  });
 
 test("la cola: pedir en un toque, y el médico solo ve", async ({ page, browser }) => {
   const e = await sembrarMiServicio();

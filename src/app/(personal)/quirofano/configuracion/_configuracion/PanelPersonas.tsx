@@ -104,7 +104,7 @@ export function PanelPersonas({
     setDir(inicial);
   }
   const { avisar, aviso } = useAviso();
-  const choque = useChoque(dir.zona);
+  const choque = useChoque(useZona());
   const [q, setQ] = useState("");
   const [fsv, setFsv] = useState("");
   const [fpa, setFpa] = useState<FiltroPapel>("");

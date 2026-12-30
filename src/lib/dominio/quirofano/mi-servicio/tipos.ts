@@ -68,6 +68,8 @@ export interface CirugiaMs extends CirugiaMesa {
   notas?: string | null;
   /** Su material (1284), leído de una vez para toda la semana. */
   materialPedido?: EstadoEnLista;
+  /** Cuándo vio su paciente esta fecha; si no la ha visto, nada. */
+  vistaEn?: string;
   /** Pintada por adelantado (`adelanto.ts`): la base aún no confirma que quedó ahí. */
   guardando?: boolean;
 }
@@ -109,6 +111,8 @@ export interface ColegiadaMs {
   apartadaPor: string | null;
   materialPedido?: EstadoEnLista;
   alergias?: AlergiasQx;
+  /** Cuándo vio su paciente esta fecha; si no la ha visto, nada. */
+  vistaEn?: string;
 }
 
 export interface LecturaMiServicio {
@@ -127,6 +131,8 @@ export interface LecturaMiServicio {
   /** fecha → cuándo se publicó (la última versión). */
   publicados: Record<string, string>;
   faseJunta: FaseMesa;
+  /** Las colegiadas que tocan la semana, cada una con los días que reparte (1469). */
+  ciclos?: { desde: string; hasta: string; fase: FaseMesa }[];
   puedeProgramar: boolean;
   generadoEn: string;
   /** Días publicados de la semana, con su versión y lo que cambió después (S6). */

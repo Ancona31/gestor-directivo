@@ -234,8 +234,8 @@ end $$;
 reset role;
 insert into t values ('piso', app.crear_enlace_piso('00000000-0000-0000-0000-0000000080b1'));
 select (app.canjear_enlace((select valor from t where nombre = 'piso'), '00000000-0000-0000-0000-000000008006', 'Piso', null)).id;
--- Crear un enlace compartido nuevo no toca el del piso.
-select app.crear_enlace('00000000-0000-0000-0000-0000000080b1', 'personal') is not null;
+-- Crear el enlace de una persona no toca el del piso.
+select app.crear_enlace_persona('00000000-0000-0000-0000-0000000080e3') is not null;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000000008006');
 do $$

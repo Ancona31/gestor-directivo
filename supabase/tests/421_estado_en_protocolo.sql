@@ -7,6 +7,7 @@
 --    operarse; app.fn_se_va_sin_operarse cierra el protocolo como «ya no aplica» con rastro y
 --    app.fn_deshacer_sin_operarse lo reabre. Dos unidades: la vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -74,8 +75,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000421c1', '00000000-0000-0000-0000-0000000421a1', '00000000-0000-0000-0000-0000000421b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000421c2', '00000000-0000-0000-0000-0000000421a2', '00000000-0000-0000-0000-0000000421b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000421b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000421b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000421b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000421b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000421d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000421d2', null, null)).id;
 
@@ -116,7 +117,7 @@ update public.configuracion_servicio set banderas = '{}'
 -- ── 1. Estado derivado: la base no guarda nada con el reloj ─────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000421d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000421c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000421c1');
 do $$
 declare f jsonb;
 begin
@@ -165,7 +166,7 @@ end $$;
 
 -- ── 3. La unidad vecina no ve ni toca ───────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000421d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000421c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000421c2');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_se_va_sin_operarse(%L, 'manejo_conservador')$q$,
@@ -177,7 +178,7 @@ begin
   perform pg_temp.guardar('vecino', pg_temp.ingresar('Vecino', '4210000009', '101', interval '2 days'));
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000421d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000421c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000421c1');
 do $$ begin
   assert pg_temp.error_de(format($q$select app.fn_se_va_sin_operarse(%L, 'manejo_conservador')$q$,
     pg_temp.k('vecino'))) like 'P0002:%', 'A no toca al de B';

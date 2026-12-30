@@ -6,6 +6,7 @@
 --   4. Quirófano la cumple al registrar el cierre (su función, sin cambios).
 --   5. La unidad vecina no ve ni toca nada; en su piso rige lo mismo.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -74,8 +75,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000970c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000970b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000970b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000970b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000970b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000970d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000970d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -88,9 +89,9 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000970d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000970c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000970c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000970d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000970c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000970c1');
 
 -- ── 1–3. Lo que tiene pantalla no se palomea; lo escrito a mano sí ──────────────
 do $$

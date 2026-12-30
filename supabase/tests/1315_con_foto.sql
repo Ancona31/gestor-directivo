@@ -1,6 +1,7 @@
 -- Pruebas de 1315: «Con foto» en cualquier pendiente que se pide. La base no lo deja hecho sin su foto, en la
 -- última etapa; capturar laboratorios y egresar nunca se detienen. Dos unidades: la vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -70,8 +71,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000001315c1', '00000000-0000-0000-0000-0000001315a1', '00000000-0000-0000-0000-0000001315b1', null, 'R2');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000001315c2', '00000000-0000-0000-0000-0000001315a2', '00000000-0000-0000-0000-0000001315b2', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000001315b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000001315b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000001315b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000001315b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000001315d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000001315d2', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -80,10 +81,10 @@ grant select, insert, update on k to authenticated, service_role;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000001315d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001315c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001315c2');
 select pg_temp.guardar('eb', pg_temp.ingresar('Vecino', '1315000009'));
 select pg_temp.como('00000000-0000-0000-0000-0000001315d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001315c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001315c1');
 
 -- Un pendiente «Con foto» del tipo que sea, y su foto (documento, o estudio en la imagen).
 create or replace function pg_temp.pedir(estancia uuid, t public.tipo_pendiente, otros jsonb default '{}') returns uuid
@@ -109,10 +110,10 @@ grant select, insert, update on t to authenticated;
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000001315d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001315c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001315c2');
 select pg_temp.guardar('eb', pg_temp.ingresar('Vecino', '1315000009'));
 select pg_temp.como('00000000-0000-0000-0000-0000001315d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001315c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001315c1');
 select pg_temp.guardar('e1', pg_temp.ingresar('Uno', '1315000001'));
 
 -- ── 1. Cualquier tipo, menos el material; en los de solicitud, la foto se exige al final ─
@@ -213,7 +214,7 @@ end $$;
 
 -- ── 4. La vecina no ve ni toca nada; con lo suyo, la misma regla ───────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000001315d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001315c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001315c2');
 do $$
 declare p uuid;
 begin
@@ -225,7 +226,7 @@ end $$;
 
 -- ── 5. Al egresar nadie se detiene y lo que no tuvo foto no queda como hecho ────────
 select pg_temp.como('00000000-0000-0000-0000-0000001315d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001315c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001315c1');
 select pg_temp.guardar('sin', pg_temp.pedir(pg_temp.k('e1'), 'curacion'));
 select app.fn_egresar_censo(pg_temp.k('e1'), 'alta', 'propios_medios', p_pendientes => 'resueltos');
 do $$

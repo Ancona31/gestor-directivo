@@ -54,6 +54,17 @@
     `quirofano-colegiada-mesa.md` §13.
   - Se contesta en Piso; si cambia ahí, la burbuja cambia sola.
 
+### Dos personas a la vez (1452, con el interruptor de guardados encendido)
+
+- Se compara el lugar que se veía, no la versión: que una se recorra porque movieron otra, o que le cambien el tiempo, no estorba
+  para moverla. Sin choque, los mismos toques.
+- Si otra persona ya la movió, la programó, la quitó o le cambió el tiempo, una tarjeta dice qué hay, quién y cuándo: «Poner el
+  mío», «Dejar el de ahora» o la X, que no guarda. Lo que el turno ya no permite se dice antes, con su mensaje de siempre.
+- Al acomodar el turno solo choca el orden; la que alguien agregó se queda en su sitio.
+- «Deshacer» regresa a lo que ese guardado reemplazó, en su mismo lugar. Si otra persona ya la cambió, no la pisa: dice qué hay.
+- Si se perdió la respuesta y se repite, contesta lo mismo; si mientras tanto otra persona la cambió, lo dice. Esto último,
+  también con el interruptor apagado.
+
 ## 3. Prestar y ofrecer
 
 - Desde un «+»: **Prestar este espacio** (exactamente el que se tocó, el 1 o el 2, en cualquier orden) o
@@ -126,3 +137,11 @@ lista; y lo del 10-dic de no llevar Mes al teléfono.
   «Más». El médico de base ve Mi servicio, Solicitar, Solicitudes (las suyas) y Más; el residente, Mi
   servicio y Más. El icono de arriba a la izquierda cambia de bloque (sin jefatura: Piso y Quirófano).
 - En ningún lado se muestra el nombre del catálogo: diagnóstico y cirugía son lo que se escribió.
+
+## Programaciones anteriores (1470)
+
+De cada día se guarda sola UNA copia de «Mi servicio», a las 23:59 de la noche anterior, en la hora de
+su hospital, aunque nadie la haya liberado ni impreso. Ya no cambia ni se borra. Se llega por el menú
+«⋯» › «Programaciones anteriores» › el mes › el día, y se pasa al día de junto con un toque. Se ve como
+la vista Día, sin nada que tocar. La ve todo el que ve «Mi servicio» de ese servicio. No se imprime.
+Lo que se guarda al liberar o imprimir sigue igual, aparte. [Ángel, 27-dic-2026]

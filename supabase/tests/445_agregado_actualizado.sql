@@ -7,6 +7,7 @@
 --  · Dos unidades: la vecina no ve el registro de A ni puede cambiar el agregado de los pacientes
 --    de A (aunque tenga el mismo NSS y agregado: el suyo es otra persona).
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -54,18 +55,18 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000445c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000445b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000445b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000445b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000445b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000445d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000445d9', null, null)).id;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000445d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000445c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000445c9');
 -- B tiene su propio paciente con el mismo NSS y agregado (otra persona, otra unidad).
 select pg_temp.egresar(pg_temp.ingresar('Paciente Prueba Vecino', '4450000001', '1M1960OR'));
 select pg_temp.como('00000000-0000-0000-0000-0000000445d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000445c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000445c1');
 
 -- ── 1. Familia en A: titular y beneficiaria con el mismo NSS; los dos egresan ─────
 do $$
