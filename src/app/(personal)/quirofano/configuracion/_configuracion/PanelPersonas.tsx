@@ -577,9 +577,13 @@ function IconoCorreo() {
 }
 
 const TITULO_CANAL = {
-  correo: { si: "Recibe por correo", falta: "Falta su correo", no: "No recibe por correo" },
+  correo: {
+    si: "Por correo, cuando se mande",
+    falta: "Falta su correo",
+    no: "No recibe por correo",
+  },
   telegram: {
-    si: "Recibe por Telegram",
+    si: "Por Telegram, cuando se mande",
     falta: "Falta su usuario de Telegram",
     no: "No recibe por Telegram",
   },
