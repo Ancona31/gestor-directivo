@@ -383,12 +383,12 @@ function HojaLiberar({
           {espera
             ? "Antes de esa hora solo se imprime como borrador."
             : cambio
-              ? "La versión de antes no se altera. El enlace, si ya lo compartiste, enseña la nueva."
+              ? "La versión de antes no se altera. El enlace, si está encendido, enseña la nueva."
               : `${
                   faltan.length
                     ? "Lo que falta sale en blanco en la hoja. No impide liberar."
                     : "No falta nada."
-                } El enlace, si ya lo compartiste, la enseña.`}
+                } El enlace, si está encendido, la enseña.`}
         </p>
       </div>
     </Hoja>
