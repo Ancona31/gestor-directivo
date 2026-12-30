@@ -86,7 +86,10 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 30-dic, 00:05 UTC (manda sobre lo de abajo)
+## AHORA: 30-dic, 01:00 UTC (manda sobre lo de abajo)
+- **411, unido** (quedó como 1463). 411, 407 y 409 juntos: 368 de 368 SQL.
+- **Segundo PR de Quirófano del 125** (rama `qx-candado-de-su-servicio`, 8db65316c, 1477): dictamen enviado, falta un ajuste chico; al llegar el sha nuevo, revisar solo la diferencia. El detalle va solo por mensaje.
+- **1487:** ese PR, el 407 y el 409 mueven la misma tabla de grupos; quien entre después la vuelve a sacar.
 - **385, unido** (1460). **392:** pasa, enviado.
 - **389, unido** (1461).
 - **399** (f48a106e7, CI en verde; `programar-la-ultima` 90 de 90): lo revisa Rendimiento. Al recibir «pasa» y la línea del conector, avisar al PM con «pasa», MCP y verde. Qué hace «Deshacer» con algo de hoy lo decide Ángel: no cambiar la app.
