@@ -110,11 +110,13 @@ export const LARGO_TEXTO = 600;
 export const LARGO_CAMBIO = 400;
 
 /**
- * Todo lo que sale de aquí al paciente. Es la lista completa: lo que contestó el jefe, su turno, sus últimos cuatro números, los
+ * Todo lo que sale de aquí al paciente. Es la lista completa: lo que escribió al entrar, lo que contestó el jefe, su turno, sus últimos cuatro números, los
  * médicos del servicio para elegir al suyo, lo que se lee en Incapacidad, sus comprobantes y en qué paso va su cirugía.
  */
 export interface InicioDelPaciente {
   nombre: string;
+  /** El número que escribió al entrar; null, entró antes de que se guardara. */
+  afiliacion: string | null;
   /** Los últimos cuatro; null, todavía no lo deja. */
   telefono: string | null;
   respuesta: { texto: string; en: string } | null;
@@ -250,6 +252,17 @@ const leerSuQueja = (q: ReturnType<typeof objeto>, direccion: DireccionDeHoja): 
   solicitud: q.version_clave ? direccion(String(q.id), Number(q.version_clave)) : null,
 });
 
+/**
+ * Lo que lee quien no sale en piso o no tiene cirugía que ver. Es el mismo en todos los casos: ni dice por qué no salió ni si
+ * esa persona existe.
+ */
+export const REVISE_SUS_DATOS = {
+  titulo: "Revise bien el nombre y el número",
+  texto: "No hay nada que mostrar con estos datos.",
+  otraVez: "Tampoco hay nada que mostrar con estos datos.",
+  informes: "Si están bien, pregunte en el módulo de informes.",
+};
+
 /** El mensaje general, cuando no hay nada que decirle ahí. */
 export const SIN_INFORMACION =
   "No encontramos información con esos datos. Revíselos o pregunte en jefatura.";
@@ -276,6 +289,7 @@ export function leerInicio(
   const sinTurno = general && o.con_turno !== true;
   return {
     nombre: String(o.nombre),
+    afiliacion: siHay(o.afiliacion),
     telefono: siHay(o.telefono),
     respuesta: r.texto ? { texto: String(r.texto), en: String(r.en) } : null,
     turno: turno
