@@ -8,7 +8,11 @@ import { puedeLevantar } from "@/lib/dominio/quirofano/mesa/junta";
 import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { puedeCorregir } from "@/lib/dominio/quirofano/corregir-procedimiento";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { corregirProcedimientoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
+import { useCorregirProcedimiento } from "../../CorregirProcedimiento";
 import { CompromisosDeCirugia } from "../compromisos/BotonCompromiso";
 import { HojaCompromiso } from "../compromisos/HojaCompromiso";
 import { RequisitosCirugia } from "../requisitos/RequisitosCirugia";
@@ -121,6 +125,19 @@ export function FichaTelefono({
     !pasada &&
     !cerrada &&
     (!c.protocolo.completo || c.aceptacion === "desacuerdo");
+  const procedimiento = useCorregirProcedimiento({
+    cirugia: c,
+    puede:
+      !!c &&
+      !deSalaPropia &&
+      (moderador || lectura.rol === "jefe") &&
+      puedeCorregir(c, { suya, cerrada: c.operada === true }),
+    zona,
+    material: !!c && c.protocolo.material !== "no_requiere",
+    hoja: false,
+    corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
+    alGuardar: () => router.refresh(),
+  });
   const subida = c ? textoMarca(c.subidaEn, zona) : "";
   const colocada = c ? textoMarca(c.colocadaEn, zona) : "";
   const minutos = c && dur?.id === c.programacionId ? dur.min : (c?.duracionMin ?? 0);
@@ -196,9 +213,16 @@ export function FichaTelefono({
               </span>
             </div>
             <div className="mt-cirugia">
-              <b>{c.complemento || "Sin complemento"}</b>
-              {c.codigo ? <span className="mt-cod"> {c.codigo}</span> : null}
+              <div className="qx-procedimiento">
+                <span>
+                  <b>{c.complemento || "Sin complemento"}</b>
+                  {c.codigo ? <span className="mt-cod"> {c.codigo}</span> : null}
+                </span>
+                {procedimiento.boton}
+              </div>
+              {procedimiento.antes}
             </div>
+            {procedimiento.panel}
             {deSalaPropia || congelada ? (
               <p className="mt-aviso" data-tono="info" data-ficha-motivo="">
                 <Icono nombre="candado" tamano={16} />

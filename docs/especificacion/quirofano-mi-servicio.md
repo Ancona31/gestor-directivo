@@ -42,6 +42,11 @@
   vale, cuándo venció o por qué falta, con las mismas reglas que deciden si está completo. En computadora flota junto a la cola; en
   celular es una hoja. Tocar el renglón sigue tomándola para programar. «Donadores» cuenta como falta solo si se pidió sangre y no
   hay ninguno.
+- **Corregir el procedimiento de una ya programada** (Ángel, 29-dic; 1595): «Cambiar», junto al procedimiento, abre el buscador
+  de siempre con el código de ahora ya buscado; el complemento se conserva y también se puede corregir solo. Lo ven quien la
+  programó, el jefe y su suplente, hasta que se cierra la cirugía. Debajo queda «Antes: … Lo cambió …», con día y hora; la base
+  guarda cada cambio y no se borra. Si ya se había pedido material o impreso su hoja, avisa para que se revisen. Si otra persona lo
+  cambió mientras tanto, dice cuál hay y se elige.
 - El material: tarjeta en la ficha, estado en cada bloque y renglón, y «Falta material usado» en la barra
   (`material-de-osteosintesis.md` §7 ter). «Elegir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
   de consulta externa.

@@ -33,7 +33,11 @@ import type {
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { InsigniaMaterial, MarcaMaterial, textoDeMarca } from "@/componentes/material";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
+import { materialYaPedido, puedeCorregir } from "@/lib/dominio/quirofano/corregir-procedimiento";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { corregirProcedimientoAccion } from "@/lib/servidor/quirofano/programar";
 import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
+import { useCorregirProcedimiento } from "../../CorregirProcedimiento";
 import { RanuraRequisitos } from "../../mesa/RanuraRequisitos";
 import { PasoDuracion } from "../../mesa/TiempoDeSala";
 import {
@@ -630,6 +634,18 @@ function CuerpoFicha({
   const subida = textoMarca(c.subidaEn, zona);
   const colocada = textoColocada(c.colocadaEn, c.colocadaPor, zona);
   const [masDatos, setMasDatos] = useState(false);
+  const procedimiento = useCorregirProcedimiento({
+    cirugia: c,
+    puede:
+      suya &&
+      puedeCorregir(c, { suya: lectura.puedeProgramar, cerrada: c.estadoChip !== "programada" }),
+    zona,
+    material: materialYaPedido(c.materialPedido?.estado),
+    hoja: c.hojaImpresa,
+    diagnostico: c.diagnostico,
+    corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
+    alGuardar: acciones.alGuardar,
+  });
   const material = suya ? (
     <MaterialFichaMs
       cirugia={c}
@@ -651,10 +667,14 @@ function CuerpoFicha({
       ) : null}
       <div className="mst-tarj mst-cir">
         {c.diagnostico?.texto ? <span>{c.diagnostico.texto}</span> : null}
-        <p>
-          <b>{c.complemento || "Sin cirugía escrita"}</b>
-          {c.codigo ? <small> {c.codigo}</small> : null}
-        </p>
+        <div className="qx-procedimiento">
+          <p>
+            <b>{c.complemento || "Sin cirugía escrita"}</b>
+            {c.codigo ? <small> {c.codigo}</small> : null}
+          </p>
+          {procedimiento.boton}
+        </div>
+        {procedimiento.antes}
         {c.estadoChip !== "programada" || c.horaFija || c.turnoCompleto ? (
           <span className="mst-it-p">
             {c.estadoChip !== "programada" ? (
@@ -678,6 +698,7 @@ function CuerpoFicha({
           </span>
         ) : null}
       </div>
+      {procedimiento.panel}
       <FaltaComoSaleMs cirugia={c} sinComoSale={sinComoSale} />
       <FaltaIngresarMs cirugia={c} sinIngresar={sinIngresar} />
       {c.estadoChip === "programada" ? null : material}

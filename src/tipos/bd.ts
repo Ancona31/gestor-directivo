@@ -1264,6 +1264,9 @@ export type Database = {
               "clave": string,"contrato_clave_id": string,"contrato_id": string,"empresa_id": string,"en_extension": boolean
             }[]
                            },
+"corregir_procedimiento":
+{ Args: { "p_cie9": string,"p_clave": string,"p_programacion": string,"p_quien": string,"p_texto": string,"p_unidad": string,"p_visto": Json }; Returns: Json
+                           },
 "correo_colegiada":
 { Args: { "p": string,"p_quien": string }; Returns: string
                            },
@@ -2260,6 +2263,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"fn_corregir_procedimiento":
+{ Args: { "p_clave"?: string,"p_procedimiento_cie9": string,"p_procedimiento_texto": string,"p_programacion": string,"p_visto": Json }; Returns: Json
+                           },
 "fn_corregir_recomendaciones":
 { Args: { "p_clave_idempotencia"?: string,"p_texto": string,"p_valoracion": string }; Returns: Database["public"]['Tables']["valoraciones"]['Row']
                           SetofOptions: {
@@ -2754,6 +2760,9 @@ export type Database = {
                            },
 "fn_mesa_completar_codigo":
 { Args: { "p_clave"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_ref_id": string,"p_ref_tipo": string,"p_visto"?: Json }; Returns: Json
+                           },
+"fn_mesa_corregir_procedimiento":
+{ Args: { "p_clave"?: string,"p_procedimiento_cie9": string,"p_procedimiento_texto": string,"p_programacion": string,"p_visto": Json }; Returns: Json
                            },
 "fn_mesa_decidir":
 { Args: { "p_programacion": string,"p_texto"?: string }; Returns: Json
@@ -5482,6 +5491,9 @@ export type Database = {
                            },
 "procedencia_normal":
 { Args: { "p": string }; Returns: string
+                           },
+"procedimiento_correccion_de":
+{ Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
                            },
 "procedimiento_de_cirugia":
 { Args: { "p_cie9": string,"p_procedimiento_id": string,"p_texto": string }; Returns: string
@@ -12938,6 +12950,62 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "prioridad_no_se_pudo_unidad_id_fkey"
+      columns: ["unidad_id"]
+isOneToOne: false
+      referencedRelation: "unidades"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"procedimiento_correcciones": {
+                  Row: {
+                    "antes_cie9": string,"antes_texto": string | null,"cirugia_id": string | null,"cirugia_otro_id": string | null,"corregido_en": string,"corregido_por": string,"id": string,"quedo_cie9": string,"quedo_texto": string | null,"servicio_id": string,"unidad_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "antes_cie9": string,"antes_texto"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"corregido_en"?: string,"corregido_por": string,"id"?: string,"quedo_cie9": string,"quedo_texto"?: string | null,"servicio_id": string,"unidad_id": string
+                  }
+                  Update: {
+                    "antes_cie9"?: string,"antes_texto"?: string | null,"cirugia_id"?: string | null,"cirugia_otro_id"?: string | null,"corregido_en"?: string,"corregido_por"?: string,"id"?: string,"quedo_cie9"?: string,"quedo_texto"?: string | null,"servicio_id"?: string,"unidad_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "procedimiento_correcciones_antes_cie9_fkey"
+      columns: ["antes_cie9"]
+isOneToOne: false
+      referencedRelation: "cat_cie9"
+      referencedColumns: ["codigo"]
+    },{
+      foreignKeyName: "procedimiento_correcciones_cirugia_id_servicio_id_fkey"
+      columns: ["cirugia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "procedimiento_correcciones_cirugia_otro_id_servicio_id_fkey"
+      columns: ["cirugia_otro_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "cirugias_otros_servicios"
+      referencedColumns: ["id","servicio_id"]
+    },{
+      foreignKeyName: "procedimiento_correcciones_corregido_por_unidad_id_fkey"
+      columns: ["corregido_por","unidad_id"]
+isOneToOne: false
+      referencedRelation: "personal"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "procedimiento_correcciones_quedo_cie9_fkey"
+      columns: ["quedo_cie9"]
+isOneToOne: false
+      referencedRelation: "cat_cie9"
+      referencedColumns: ["codigo"]
+    },{
+      foreignKeyName: "procedimiento_correcciones_servicio_id_unidad_id_fkey"
+      columns: ["servicio_id","unidad_id"]
+isOneToOne: false
+      referencedRelation: "servicios"
+      referencedColumns: ["id","unidad_id"]
+    },{
+      foreignKeyName: "procedimiento_correcciones_unidad_id_fkey"
       columns: ["unidad_id"]
 isOneToOne: false
       referencedRelation: "unidades"

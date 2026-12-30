@@ -94,6 +94,8 @@ export interface CirugiaMesa {
   aceptacion: Aceptacion | null;
   porAutorizar: AccionPorAutorizar | null;
   forzada: boolean;
+  /** 1484: ya se operó. Sin requisitos por cumplir, y su lugar ya no se cambia. */
+  operada?: boolean;
   horaFija: boolean;
   turnoCompleto: boolean;
   protocolo: ProtocoloMesa;
@@ -111,6 +113,10 @@ export interface CirugiaMesa {
   colocadaPor?: string | null;
   /** Solo en las del servicio de quien mira; sin valor, no se enseñan. */
   alergias?: AlergiasQx;
+  /** 1595: quien mira la programó (o le dio su lugar). */
+  laProgramaste?: boolean;
+  /** 1595: lo que decía el procedimiento antes de la última corrección. */
+  correccion?: { codigo: string; texto: string; por: string | null; en: string } | null;
 }
 /** 1204: el préstamo de un espacio de una sala propia (lo presta su dueño a la mesa). */
 export interface PrestamoEspacioMesa {

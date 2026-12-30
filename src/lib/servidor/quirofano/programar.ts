@@ -74,6 +74,13 @@ export async function completarCodigoAccion(
   return conSesion((cliente) => casos.completarCodigo(cliente, cirugiaId, d));
 }
 
+/** 1595: corrige el procedimiento de una cirugía ya programada. */
+export async function corregirProcedimientoAccion(
+  d: Parameters<typeof casos.corregirProcedimiento>[1],
+): Promise<Resultado<{ cambio: boolean }>> {
+  return conSesion((cliente) => casos.corregirProcedimiento(cliente, d));
+}
+
 /** Hoja de programar (1138): el diagnóstico con la búsqueda CIE-10 de siempre. */
 export async function buscarDiagnosticoAlProgramarAccion(
   texto: string,

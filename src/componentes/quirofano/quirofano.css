@@ -650,3 +650,31 @@
     min-height: 44px;
   }
 }
+
+/* El procedimiento de una ficha con su «Cambiar», lo que decía antes y lo que hay que revisar (1595). */
+.qx-procedimiento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.qx-procedimiento > :first-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.qx-antes {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--color-texto-secundario);
+  overflow-wrap: break-word;
+}
+.qx-revisar {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+  font-size: 0.875rem;
+  overflow-wrap: break-word;
+}
