@@ -1083,6 +1083,10 @@
   font-weight: 600;
   color: var(--color-texto-terciario);
 }
+/* Con el menú «Protocolo» abierto, RT y EG se quedan en su renglón. */
+.cs-hojaf .cs-fila2 {
+  align-items: flex-start;
+}
 .cs-hojaf .cs-pat {
   display: flex;
   flex-wrap: wrap;
