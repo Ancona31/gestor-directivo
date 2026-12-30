@@ -155,6 +155,14 @@ Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; de
 
 **Solo nota, sin decidir (Ángel, 29-dic: «déjalo pendiente»; no mandarlo ni preguntarlo):** que la cuenta que gestiona los hospitales pueda prender y apagar módulos a cada probador; por ejemplo, solo la programación de su servicio, o todo menos la colegiada. Análisis del PM, sin revisar por Base: complejidad media si es por servicio y con módulos completos.
 
+## Lista de Ángel del 30-dic, al probar: solo anotar
+
+Orden suya: «anótalo en la lista, todavía no mandes a construir nada». La sigue dictando, sin orden. No se manda nada hasta que él lo diga; lo que ya estaba en curso no se detiene.
+
+| N.º | Qué encontró | Cómo está |
+|---|---|---|
+| 1 | Calendario: puede agregar un evento, pero no cuánto dura: «¿de qué me sirve un evento si no puedo agregar cuánto tiempo dura, cuánto tiempo consume?» | Es el 17 de la lista del 29-dic: ya construido y revisado (129, 1481), sin publicar. Al publicarse, que lo pruebe |
+
 ## Lista de Ángel del 29-dic: repartida
 
 Con su sí, cada sesión la empieza al terminar lo que ya tiene. Pedidos: **127** Piso (1 a 7; revisa Quirófano), **128** Quirófano (8 a 16 y 22; revisa Material), **129** Administrativo (17 a 19; revisan Acceso y Quirófano) y **130** Material (21; revisa Quirófano). El 20 espera a que Ángel pruebe la parte 7. Causa y corrección primero; lo que cambie pantallas, con maqueta aprobada. Lo decidido, en `DECISIONES.md`. Ángel confirmó que la lista está completa («Global» no lleva nada). Ninguna causa está comprobada.
