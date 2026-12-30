@@ -581,7 +581,7 @@ begin
                          from public.salas x where x.unidad_id = v_unidad and x.quitada_en is null), '[]'::jsonb),
     'turnos', to_jsonb(v_turnos),
     'servicios', app.mesa_servicios_json(v_unidad),
-    'fueraDeTurno', coalesce((select jsonb_agg(app.mesa_cirugia_json(p, app.mesa_ve_nombre(s, p.servicio_hospital_id))
+    'fueraDeTurno', coalesce((select jsonb_agg(app.mesa_cirugia_json(p, app.mesa_ve(s, p.servicio_hospital_id, 'cirugia', p.cirugia_id))
                                                order by p.fecha, p.inicio)
                                 from public.programaciones_quirofano p
                                where p.unidad_id = v_unidad and p.liberada_en is null and p.espacio is null

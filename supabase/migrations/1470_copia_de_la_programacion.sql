@@ -8,7 +8,7 @@
 --   tarea no corrió a su hora, la siguiente la toma tarde y `tomado_en` lo dice.
 -- · Guardan lo mismo que lee la pantalla (app.ms_dias y app.mesa_dias), no una copia de su lógica.
 -- · Quién las ve: la de Mi servicio, quien entra a Mi servicio de ese servicio; la de la colegiada,
---   quien ve la colegiada de ese hospital, con la regla de nombres de la mesa (app.mesa_ve_nombre)
+--   quien ve la colegiada de ese hospital, con la regla de nombres de la mesa (app.mesa_ve, 1463)
 --   aplicada al abrirla.
 -- Lo que se guarda al liberar o al imprimir se queda igual.
 
@@ -129,7 +129,7 @@ begin
                          from public.salas x where x.unidad_id = v_unidad and x.quitada_en is null), '[]'::jsonb),
     'turnos', to_jsonb(v_turnos),
     'servicios', app.mesa_servicios_json(v_unidad),
-    'fueraDeTurno', coalesce((select jsonb_agg(app.mesa_cirugia_json(p, app.mesa_ve_nombre(s, p.servicio_hospital_id))
+    'fueraDeTurno', coalesce((select jsonb_agg(app.mesa_cirugia_json(p, app.mesa_ve(s, p.servicio_hospital_id, 'cirugia', p.cirugia_id))
                                                order by p.fecha, p.inicio)
                                 from public.programaciones_quirofano p
                                where p.unidad_id = v_unidad and p.liberada_en is null and p.espacio is null
@@ -445,6 +445,14 @@ revoke all on function app.guardar_programaciones(timestamptz) from public, anon
 
 -- ── 5. Abrir la copia de una colegiada ────────────────────────────────────────
 -- Los nombres, con la regla de la mesa para quien mira; las alergias, solo las de su servicio.
+create or replace function app.copia_ve(s jsonb, p_cirugia jsonb) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce((select app.mesa_ve(s, (p_cirugia ->> 'servicioHospitalId')::uuid, 'cirugia', p.cirugia_id)
+                     from public.programaciones_quirofano p
+                    where p.id = (p_cirugia ->> 'programacionId')::uuid and p.unidad_id = (s ->> 'unidad')::uuid), false)
+$$;
+revoke all on function app.copia_ve(jsonb, jsonb) from public, anon, authenticated, service_role;
+
 create or replace function app.colegiada_guardada(p_ciclo uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -465,12 +473,12 @@ begin
   l := l || jsonb_build_object(
     'rol', s ->> 'rol', 'miServicioHospitalId', s -> 'sh',
     'turnos', coalesce((select jsonb_agg(t || jsonb_build_object('espacios',
-                          coalesce((select jsonb_agg(case when app.mesa_ve_nombre(s, (e -> 'cirugia' ->> 'servicioHospitalId')::uuid)
+                          coalesce((select jsonb_agg(case when app.copia_ve(s, e -> 'cirugia')
                                                           then e || jsonb_build_object('cirugia', coalesce(g.completas -> (e -> 'cirugia' ->> 'programacionId'), e -> 'cirugia'))
                                                           else e end order by eo)
                                       from jsonb_array_elements(t -> 'espacios') with ordinality z (e, eo)), '[]'::jsonb)) order by o)
                           from jsonb_array_elements(l -> 'turnos') with ordinality y (t, o)), '[]'::jsonb),
-    'fueraDeTurno', coalesce((select jsonb_agg(case when app.mesa_ve_nombre(s, (x ->> 'servicioHospitalId')::uuid)
+    'fueraDeTurno', coalesce((select jsonb_agg(case when app.copia_ve(s, x)
                                                     then coalesce(g.completas -> (x ->> 'programacionId'), x) else x end order by o)
                                 from jsonb_array_elements(l -> 'fueraDeTurno') with ordinality y (x, o)), '[]'::jsonb));
   return jsonb_build_object(

@@ -1112,6 +1112,7 @@ begin
     ('app.ms_dias(jsonb, date, date)', '{}'),
     ('app.mesa_dias(jsonb, date, date, jsonb)', '{}'),
     ('app.copia_alergias(uuid, uuid[])', '{}'),
+    ('app.copia_ve(jsonb, jsonb)', '{}'),
     ('app.copia_cirugias(jsonb)', '{}'),
     ('app.copia_contexto(uuid, uuid)', '{}'),
     ('app.guardar_programacion_del_servicio(uuid, timestamptz)', '{}'),

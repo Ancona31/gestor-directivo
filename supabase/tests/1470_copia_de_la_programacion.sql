@@ -77,17 +77,20 @@ insert into public.servicios (id, unidad_id, nombre, clave) values
 insert into public.configuracion_servicio (servicio_id, unidad_id, camas_censables, banderas)
   select id, unidad_id, 40, '{}' from public.servicios where id in (pg_temp.u('b1'), pg_temp.u('b2'), pg_temp.u('b3'));
 insert into auth.users (id, is_anonymous) select pg_temp.u(x), false from unnest(array['f1', 'f2', 'f3']) x;
-insert into auth.users (id, is_anonymous) select pg_temp.u(x), true from unnest(array['da']) x;
+insert into auth.users (id, is_anonymous) select pg_temp.u(x), true from unnest(array['da', 'db']) x;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id) values
   (pg_temp.u('e1'), pg_temp.u('a1'), pg_temp.u('b1'), 'jefe', 'Jefe Ortopedia A', pg_temp.u('f1')),
   (pg_temp.u('e3'), pg_temp.u('a1'), pg_temp.u('b3'), 'jefe', 'Jefa Cirugía A', pg_temp.u('f3')),
   (pg_temp.u('e2'), pg_temp.u('a2'), pg_temp.u('b2'), 'jefe', 'Jefe Ortopedia B', pg_temp.u('f2')),
-  (pg_temp.u('ca'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Urología Uno', null);
+  (pg_temp.u('ca'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Urología Uno', null),
+  (pg_temp.u('cb'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Ortopedia Dos', null);
 insert into public.colegiada_miembros (personal_id, unidad_id, servicio_id, tipo, servicio_origen_nombre) values
-  (pg_temp.u('ca'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Urología');
+  (pg_temp.u('ca'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Urología'),
+  (pg_temp.u('cb'), pg_temp.u('a1'), pg_temp.u('b1'), 'colegiada_medico', 'Traumatología y Ortopedia');
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, personal_declarado_id,
                                          nombre_fijo, compartida, origen, recordado) values
-  (pg_temp.u('da'), pg_temp.u('b1'), pg_temp.u('a1'), 'colegiada', pg_temp.u('ca'), true, false, 'pin', true);
+  (pg_temp.u('da'), pg_temp.u('b1'), pg_temp.u('a1'), 'colegiada', pg_temp.u('ca'), true, false, 'pin', true),
+  (pg_temp.u('db'), pg_temp.u('b1'), pg_temp.u('a1'), 'colegiada', pg_temp.u('cb'), true, false, 'pin', true);
 insert into privado.colegiada_anfitrion (unidad_id, servicio_id) values
   (pg_temp.u('a1'), pg_temp.u('b1')), (pg_temp.u('a2'), pg_temp.u('b2'));
 grant execute on all functions in schema pg_temp to public;
@@ -293,9 +296,10 @@ declare
   q text;
   r jsonb;
 begin
-  -- Quien modera, la jefa de otro servicio y Urología: en la copia ven lo mismo que en la mesa.
-  foreach q in array array['f1', 'f3', 'da'] loop
-    if q = 'da' then perform pg_temp.como(pg_temp.u(q)); else perform pg_temp.cuenta(pg_temp.u(q)); end if;
+  -- Quien modera, la jefa de otro servicio, Urología y un médico de la colegiada de TyO: en la copia ven lo mismo que en la mesa.
+  -- El de TyO no ve la de la sala propia, que su jefe no ha subido (1463).
+  foreach q in array array['f1', 'f3', 'da', 'db'] loop
+    if q in ('da', 'db') then perform pg_temp.como(pg_temp.u(q)); else perform pg_temp.cuenta(pg_temp.u(q)); end if;
     r := app.colegiada_guardada(pg_temp.u('a8'));
     assert pg_temp.en_orden(r -> 'lectura' -> 'turnos') = pg_temp.en_orden(pg_temp.mesa_ahora(j - 6, j)), q || ': los turnos';
     assert r -> 'lectura' ->> 'rol' = app.mesa_semana(pg_temp.d('L')) ->> 'rol', q;

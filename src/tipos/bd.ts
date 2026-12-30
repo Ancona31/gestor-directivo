@@ -1310,6 +1310,9 @@ export type Database = {
 "copia_contexto":
 { Args: { "p_servicio": string,"p_unidad": string }; Returns: undefined
                            },
+"copia_ve":
+{ Args: { "p_cirugia": Json,"s": Json }; Returns: boolean
+                           },
 "correo_colegiada":
 { Args: { "p": string,"p_quien": string }; Returns: string
                            },
