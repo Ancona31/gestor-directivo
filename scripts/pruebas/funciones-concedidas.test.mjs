@@ -33,9 +33,6 @@ const SIN_LLAMADA_EN_SRC = {
   fn_contestar_material:
     "«¿Requiere material?» se guarda con app.fn_requiere_material, fn_responder_cirugia y " +
     "fn_iniciar_protocolo (1474), que la llaman por dentro; sigue concedida para la versión anterior",
-  fn_programar_sin_protocolo:
-    "«Programar sin protocolo quirúrgico» se guarda con app.fn_programar_directo (1509); sigue " +
-    "concedida para la versión anterior",
   fn_restablecer_pin:
     "«Restablecer PIN» ya no existe (especificación de Acceso §7): Jefatura › Accesos lo retiró de " +
     "la interfaz; la función sigue concedida hasta que la transición retire las de 0802",

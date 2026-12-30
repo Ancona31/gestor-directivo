@@ -29,7 +29,7 @@ create function pg_temp.como_esta(n text) returns text language sql security def
                                from public.cirugias c where c.estancia_id = e.id)
     from public.estancias e where e.id = pg_temp.t('e-' || n) $$;
 -- «op» ya se operó y sigue en evolución; «nuevo» apenas ingresó; «w» es de la vecina.
-select pg_temp.interna('op'), pg_temp.interna('nuevo'), pg_temp.interna('piel'), pg_temp.interna('w', 'b');
+select pg_temp.interna('op'), pg_temp.interna('nuevo'), pg_temp.interna('piel'), pg_temp.interna('grave'), pg_temp.interna('w', 'b');
 reset role;
 set local session_replication_role = replica;
 insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, estado, procedimiento_planeado_cie9,
@@ -128,6 +128,14 @@ begin
   assert pg_temp.item('piel') #>> '{detenido,titulo}' = 'Detenido'
          and pg_temp.item('piel') #>> '{detenido,detalle}' = 'Piel o infección en el sitio: Herida ficticia', coalesce(pg_temp.item('piel')::text, 'no está');
   assert pg_temp.falla($q$select pg_temp.pon('piel', 4)$q$) ->> 'pista' = 'protocolo';
+
+  -- 7. Quien se pone grave después del permiso tampoco se programa con fecha: se dice y se pide como urgencia. Si mejora, sigue igual.
+  perform app.fn_programar_directo(pg_temp.t('e-grave'), gen_random_uuid());
+  perform app.fn_marcar_grave(pg_temp.t('e-grave'), true, 'Choque ficticio');
+  assert pg_temp.item('grave') #>> '{detenido,detalle}' = 'Está grave: su cirugía se pide como urgencia', coalesce(pg_temp.item('grave')::text, 'no está');
+  assert pg_temp.falla($q$select pg_temp.pon('grave', 4)$q$) ->> 'pista' = 'protocolo';
+  perform app.fn_marcar_grave(pg_temp.t('e-grave'), false);
+  assert pg_temp.item('grave') -> 'detenido' = 'null', coalesce(pg_temp.item('grave')::text, 'no está');
 end $$;
 reset role;
 
