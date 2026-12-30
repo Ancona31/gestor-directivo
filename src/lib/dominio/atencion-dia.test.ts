@@ -98,6 +98,7 @@ describe("los turnos de hoy, para el jefe", () => {
         piso("p"),
         piso("detenido", { detenido: {} }),
         piso("incompleto", { sin_protocolo: {} }),
+        piso("alterados", { labs_alterados: ["Hemoglobina 6"] }),
         piso("ya sale"),
         piso("x", { cirugia_id: "ya sale" }),
       ],

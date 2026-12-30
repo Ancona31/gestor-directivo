@@ -121,7 +121,7 @@ export interface Listo {
 
 /**
  * Los que ya se pueden programar, primero quien lleva más días. Fuera los detenidos, los que pasan con el protocolo
- * incompleto, los de estudios vencidos y los que no tienen pedido su material; y los que ya salen arriba en la lista.
+ * incompleto o laboratorios alterados, los de estudios vencidos y los que no tienen pedido su material; y los que ya salen arriba en la lista.
  */
 export function listosSinFecha(
   piso: readonly PacientePisoBd[],
@@ -135,7 +135,7 @@ export function listosSinFecha(
   );
   return [
     ...piso
-      .filter((p) => !p.detenido && !p.sin_protocolo)
+      .filter((p) => !p.detenido && !p.sin_protocolo && !p.labs_alterados)
       .filter((p) => !yaSalen.has(p.estancia_id) && !yaSalen.has(p.cirugia_id ?? ""))
       .map((p) => ({
         id: p.estancia_id,
