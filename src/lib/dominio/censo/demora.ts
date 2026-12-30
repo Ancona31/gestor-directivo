@@ -134,6 +134,15 @@ export function lineaDeDemora(
  */
 export const rutaYaSeFue = (estanciaId: string) => `/censo/${estanciaId}/egreso?se_fue=1`;
 
+/** Los parámetros de un enlace al egreso de este paciente, para abrirlo sobre su ficha; null si lleva a otra parte. */
+export function consultaDelEgreso(href: string, estanciaId: string): string | null {
+  const [ruta, consulta] = href.split("?");
+  if (ruta !== `/censo/${estanciaId}/egreso`) return null;
+  const q = new URLSearchParams(consulta);
+  q.set("estancia", estanciaId);
+  return q.toString();
+}
+
 /** ¿Es una alta demorada guardada (con causa anotada)? La automática no lo es. */
 export const esDemoraGuardada = (f: { estado: string; egreso_en?: string | null }) =>
   f.estado === "alta_demorada" && !f.egreso_en;
