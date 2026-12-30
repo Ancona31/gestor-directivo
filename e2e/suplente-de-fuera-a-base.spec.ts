@@ -78,6 +78,8 @@ for (const [equipo, viewport] of [
       await expect(aviso).toContainText(`Tiene la matrícula de ${nombre}`);
       await expect(aviso).toContainText("Es suplente de fuera.");
       await aviso.getByRole("link", { name: "Abrir su ficha" }).click();
+      // En computadora, la ficha pasa sola a la lista con ella al lado; la primera queda en la página, escondida.
+      await expect(page).toHaveURL(equipo === "teléfono" ? /\/medicos\/[^/?]+$/ : /\?persona=/);
       const ficha = page.locator("[data-ficha-persona]:visible");
       await expect(
         page.getByRole("heading", { name: nombre }).locator("visible=true"),
