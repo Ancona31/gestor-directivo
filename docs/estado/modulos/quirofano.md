@@ -843,3 +843,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   2. **141, segunda vuelta (`piso/interconsulta-detiene`, 1a1c20f23):** solo textos de la app; leída, pasa, MCP sí. No hay que contestar nada más.
   3. **Donadores (127 f):** 434b79ebc, migración 1515. Falta el dictamen de Material; PR después de `bloque-lista` y del vale de Material (1514).
   4. **145 (1513):** ya unida en `bloque-lista`.
+- **30-dic, 08:12 UTC:** Material pasa **donadores** (1515, 434b79ebc) y la segunda vuelta de la **1510** (65010c97c), MCP sí en las dos. La 230 ya la corrigió Piso (unión final 5c90c2c56). **Sigue:** cuando entre `bloque-lista` a `develop`, traerlo a `qx-donadores-de-piso`, sacar tipos y conteos, repetir lo de siempre y abrir su PR (suscribirse). En las pruebas de navegador, `donadores-cuantos:113` cae también en `develop`; no es de esa rama.
