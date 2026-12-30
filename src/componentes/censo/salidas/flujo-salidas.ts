@@ -453,7 +453,7 @@ export function pasosOtroServicio(
 export const PASOS_DE_LA_ALERTA = ["qx", "qx_otra", "qx_causa"] as const;
 
 /**
- * Egreso de quien tiene cirugía programada (1590): el motivo dice qué egreso es, así que ni «¿Cómo egresa?» ni «¿Por qué se va sin
+ * Egreso de quien tiene cirugía programada (1475): el motivo dice qué egreso es, así que ni «¿Cómo egresa?» ni «¿Por qué se va sin
  * operarse?» se preguntan; cómo se va se elige en la hoja. Lo demás (unidad, servicio, pendientes, hora), igual que siempre.
  */
 export function pasosEgresoConCirugia(

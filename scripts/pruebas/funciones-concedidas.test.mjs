@@ -30,6 +30,9 @@ const SIN_LLAMADA_EN_SRC = {
   fn_puede_instalar_suplente:
     "la app pregunta ya con app.fn_puede_instalar_cuenta (0810), que la incluye y la llama por " +
     "dentro; queda concedida mientras se decide retirarla",
+  fn_contestar_material:
+    "«¿Requiere material?» se guarda con app.fn_requiere_material, fn_responder_cirugia y " +
+    "fn_iniciar_protocolo (1474), que la llaman por dentro; sigue concedida para la versión anterior",
   fn_restablecer_pin:
     "«Restablecer PIN» ya no existe (especificación de Acceso §7): Jefatura › Accesos lo retiró de " +
     "la interfaz; la función sigue concedida hasta que la transición retire las de 0802",
@@ -46,7 +49,7 @@ const SIN_LLAMADA_EN_SRC = {
     "«Deshacer» los servicios de una sala ya va en un solo paso (1427): la llama por dentro " +
     "fn_mesa_guardar_permitidos; sigue concedida para las pantallas abiertas desde antes",
   fn_deshacer_egreso:
-    "la app llama a fn_regresar_al_censo (1590), que además dice qué pasó con la cirugía; esta la llama por " +
+    "la app llama a fn_regresar_al_censo (1475), que además dice qué pasó con la cirugía; esta la llama por " +
     "dentro y sigue concedida para la versión de la app que aún corre mientras se publica",
   fn_guardar_compromiso: MESA_RETIRO,
 };

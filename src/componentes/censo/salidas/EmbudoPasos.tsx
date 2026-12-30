@@ -162,7 +162,7 @@ export interface PropsEmbudoPasos {
    * `useGuardarAparte`.
    */
   debajoDelPrimero?: ReactNode;
-  /** Pasos (o `RESUMEN`) que no van en la tarjeta del embudo: los pinta quien lo usa (la alerta de la cirugía programada, 1590). */
+  /** Pasos (o `RESUMEN`) que no van en la tarjeta del embudo: los pinta quien lo usa (la alerta de la cirugía programada, 1475). */
   aparte?: { pasos: readonly string[]; pintar: (c: ControlDelPaso) => ReactNode };
   /** `loVisto`: lo que enseña el embudo y la base compara al guardar (1459); null si no se sabe. */
   alGuardar: (
@@ -209,6 +209,17 @@ type Guardar = (f: () => Promise<ResultadoGuardado>) => Promise<ResultadoGuardad
 const GuardarAparte = createContext<Guardar>((f) => f());
 /** Guardar desde `debajoDelPrimero`: mismo candado y misma tarjeta de choque; su error lo dice quien llama. */
 export const useGuardarAparte = () => useContext(GuardarAparte);
+
+/** ¿La tarjeta ya se alcanzó a ver? El toque que venía para «Guardar» no contesta en ella ni la cierra. */
+export function useChoqueVisto(choque: ChoqueDelEmbudo | null): () => boolean {
+  const visto = useRef<ChoqueDelEmbudo | null>(null);
+  useEffect(() => {
+    if (!choque) return;
+    const t = window.setTimeout(() => void (visto.current = choque), PARA_VERLO_MS);
+    return () => window.clearTimeout(t);
+  }, [choque]);
+  return () => visto.current === choque;
+}
 
 /** 2: el borrador lleva lo visto al abrir (1419). */
 export const VERSION_BORRADOR_SALIDA = 2;
@@ -287,13 +298,7 @@ export function EmbudoPasos({
     null,
   );
   const [choque, setChoque] = useState<ChoqueDelEmbudo | null>(null);
-  /** La tarjeta que ya se alcanzó a ver: el toque que venía para «Guardar» no contesta en ella ni la cierra. */
-  const choqueVisto = useRef<ChoqueDelEmbudo | null>(null);
-  useEffect(() => {
-    if (!choque) return;
-    const t = window.setTimeout(() => void (choqueVisto.current = choque), PARA_VERLO_MS);
-    return () => window.clearTimeout(t);
-  }, [choque]);
+  const yaSeVio = useChoqueVisto(choque);
   const temporizador = useRef<number | null>(null);
   useEffect(
     () => () => {
@@ -904,9 +909,9 @@ export function EmbudoPasos({
         elegir: alElegir
           ? {
               ...alElegir,
-              alPoner: () => choqueVisto.current === choque && void correr(alElegir.poner),
+              alPoner: () => yaSeVio() && void correr(alElegir.poner),
               alDejar: () => {
-                if (choqueVisto.current !== choque) return;
+                if (!yaSeVio()) return;
                 if (alElegir.dejar) void correr(alElegir.dejar);
                 else salirSinGuardar();
               },
@@ -1003,7 +1008,7 @@ export function EmbudoPasos({
         pregunta={tarjeta}
         guardando={enviando}
         alCerrar={() => {
-          if (enviando || choqueVisto.current !== choque) return;
+          if (enviando || !yaSeVio()) return;
           if (choque?.elegir) setChoque(null);
           else salirSinGuardar();
         }}
