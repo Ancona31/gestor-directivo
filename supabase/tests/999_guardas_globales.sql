@@ -1629,6 +1629,7 @@ begin
     ('app.fn_marcar_vale_impreso(uuid, uuid, uuid)', '{authenticated}'),
     ('app.fn_quitar_vale_impreso(uuid)', '{authenticated}'),
     ('app.material_impresion_mia(solicitud_material_pedidos)', '{}'),
+    ('app.material_firma_del_vale(uuid, jsonb, uuid, uuid)', '{}'),
     ('app.fn_material_no_requiere(uuid, jsonb, uuid)', '{authenticated}'),
     -- 1341: la respuesta del proveedor, clave por clave, y quitar los pendientes de quien no requiere (internas).
     ('app.material_respuesta_protegida(uuid, uuid[], uuid[], text, jsonb, boolean)', '{}'),
