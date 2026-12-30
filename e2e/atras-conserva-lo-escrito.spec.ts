@@ -81,6 +81,24 @@ async function abierto(page: Page) {
   await esperarHidratacion(paso(page).getByRole("button").first());
 }
 
+/** Lo dejado a medias, como si hubiera pasado ese rato. */
+async function envejecer(page: Page, minutos: number) {
+  const viejos = await page.evaluate((min) => {
+    let n = 0;
+    for (const k of Object.keys(sessionStorage)) {
+      if (!k.includes("borradores:salidas")) continue;
+      const lista = JSON.parse(sessionStorage.getItem(k) ?? "[]");
+      for (const b of lista) {
+        b.actualizado -= min * 60_000;
+        n++;
+      }
+      sessionStorage.setItem(k, JSON.stringify(lista));
+    }
+    return n;
+  }, minutos);
+  expect(viejos).toBe(1);
+}
+
 async function dosPacientes() {
   const s = await sembrarCensoIngreso();
   await camasDelCatalogo(s, ["301", "302"]);
@@ -189,6 +207,8 @@ for (const ancho of [390, 1280]) {
         "Ahora: Grave: Motivo de la segunda",
         T,
       );
+      // Lo que cambió puede verse antes de que termine el primer guardado, y un toque de mientras no cuenta.
+      await expect(paso(page).getByText("No se guardó", { exact: true })).toBeVisible(T);
       expect(graveDe(id)).toBe("Motivo de la segunda");
       await foto(page, "grave-cambio", paso(page).locator('[data-cambio="grave"]'));
       await avisoVisto(page);
@@ -212,6 +232,32 @@ for (const ancho of [390, 1280]) {
         .click();
       await expect(page).toHaveURL((u) => u.pathname === `/censo/${id}/grave`, T);
       await expect(motivo(page)).toHaveValue(ESCRITO, T);
+    });
+
+    test("pasada media hora, «Continuar» lo abre con lo escrito aunque no se haya recargado", async ({
+      page,
+    }) => {
+      const { s, id } = await dosPacientes();
+      const ruta = `/censo/${id}/grave`;
+      await entrarComoResidente(page, s);
+      await page.goto(ruta);
+      await escribirGrave(page);
+      await ir(page, OTRA_PANTALLA);
+      await expect
+        .poll(() => page.evaluate(() => JSON.stringify({ ...sessionStorage })), T)
+        .toContain(ESCRITO);
+      await envejecer(page, 40);
+      await ir(page, "/hoy");
+      await page
+        .getByRole("link", { name: /Continuar/ })
+        .locator("visible=true")
+        .first()
+        .click(T);
+      await expect(page).toHaveURL((u) => u.pathname === ruta, T);
+      await expect(motivo(page)).toHaveValue(ESCRITO, T);
+      // La pantalla de antes se asoma un instante con lo escrito: tiene que seguir ahí.
+      await page.waitForTimeout(1_500);
+      await expect(motivo(page)).toHaveValue(ESCRITO);
     });
 
     test("«Iniciar protocolo»: lo marcado sigue con «atrás» y se guarda", async ({ page }) => {
@@ -392,20 +438,7 @@ test.describe("lo que no vuelve, y el bloqueo", () => {
     await expect
       .poll(() => page.evaluate(() => JSON.stringify({ ...sessionStorage })), T)
       .toContain(ESCRITO);
-    const viejos = await page.evaluate(() => {
-      let n = 0;
-      for (const k of Object.keys(sessionStorage)) {
-        if (!k.includes("borradores:salidas")) continue;
-        const lista = JSON.parse(sessionStorage.getItem(k) ?? "[]");
-        for (const b of lista) {
-          b.actualizado -= 31 * 60_000;
-          n++;
-        }
-        sessionStorage.setItem(k, JSON.stringify(lista));
-      }
-      return n;
-    });
-    expect(viejos).toBe(1);
+    await envejecer(page, 31);
     await atras(page, ruta);
     await graveDeCero(page);
   });

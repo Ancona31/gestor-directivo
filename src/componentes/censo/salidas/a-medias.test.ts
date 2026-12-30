@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COOKIE_PERSONA } from "@/lib/navegacion/pestana";
-import { leerBorradores } from "@/componentes/ui/borradores";
+import { anotarReanudar, leerBorradores } from "@/componentes/ui/borradores";
 import {
   leerAMedias,
   rutaDelBorrador,
@@ -145,6 +145,20 @@ describe("lo que se deja a medias en un embudo de salida", () => {
     expect(abrir().texto()).toBe("");
     // Pedido a propósito («Continuar» en Resumen), sí.
     expect(leerAMedias(lugar(), true)).toEqual({ texto: "Derrame de prueba" });
+  });
+
+  it("«Continuar» media hora después, sin recargar: lo abre la pantalla nueva, no la de antes que se asoma", () => {
+    const a = abrir();
+    a.escribir("Derrame de prueba");
+    a.irse();
+    pasan(40);
+    anotarReanudar(RUTA, lugar().id);
+    a.llegar(RUTA);
+    a.irse();
+    expect(abrir().texto()).toBe("Derrame de prueba");
+    // Lo pedido vale una vez.
+    pasan(40);
+    expect(abrir().texto()).toBe("");
   });
 
   it("escribir e irse enseguida, sin una pausa: también queda", () => {

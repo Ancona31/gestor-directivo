@@ -97,7 +97,8 @@ export function visitaDelEmbudo<T extends object>(inicial: Embudo<T>) {
       visible = true;
       const { lugar } = e;
       if (!lugar || terminado) return;
-      const pedido = tomarReanudar(ruta) === lugar.id;
+      // «Continuar» es para la pantalla que se queda: la de antes, que solo se asoma, no lo gasta.
+      const pedido = asentada && tomarReanudar(ruta) === lugar.id;
       const retomar = () => {
         const d = leerAMedias<T>(lugar, pedido);
         if (d) e.alRetomar(d);
