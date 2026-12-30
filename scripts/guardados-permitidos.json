@@ -105,7 +105,6 @@
       "fn_restaurar_rangos_lab",
       "fn_restituir_estancia",
       "fn_retirar_por_error",
-      "fn_salida_operado",
       "fn_se_va_sin_operarse",
       "fn_serie_cambiar",
       "fn_serie_crear",

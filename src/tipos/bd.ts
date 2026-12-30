@@ -3371,7 +3371,7 @@ export type Database = {
 { Args: { "p_cama"?: string,"p_clave_idempotencia"?: string,"p_destino": string,"p_estancia": string,"p_guarda_cama"?: boolean,"p_motivo": Database["public"]['Enums']["motivo_salida_unidad"],"p_motivo_texto"?: string,"p_salio_en"?: string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_salida_operado":
-{ Args: { "p_cirugia"?: string,"p_estancia": string,"p_motivo"?: string,"p_salida": Database["public"]['Enums']["salida_operado"] }; Returns: Json
+{ Args: { "p_cirugia"?: string,"p_clave"?: string,"p_estancia": string,"p_grave"?: string,"p_motivo"?: string,"p_salida": Database["public"]['Enums']["salida_operado"],"p_visto"?: Json }; Returns: Json
                            },
 "fn_se_va_sin_operarse":
 { Args: { "p_estancia": string,"p_motivo": string }; Returns: Json

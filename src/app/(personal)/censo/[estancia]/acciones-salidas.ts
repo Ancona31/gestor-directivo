@@ -121,7 +121,7 @@ export async function registrarSalidaDelOperadoAccion(
   estanciaId: string,
   cirugiaId: string | null,
   ops: OperacionSalida[],
-  d: { visto: LoVistoDeGrave; clave: string },
+  d: { visto: LoVistoDeGrave; loVisto?: LoVistoDelEmbudo | null; clave: string },
 ): Promise<RespuestaSalida<{ estado: EstadoEstancia; prealtaHasta: string | null }>> {
   return entregar(
     await guardarSalidaCaso(await clienteServidor(), estanciaId, cirugiaId, ops, d, AL_CAPTURAR),

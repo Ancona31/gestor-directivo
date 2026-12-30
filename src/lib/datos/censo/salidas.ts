@@ -291,8 +291,8 @@ export async function guardarSalidaCaso(
   estanciaId: string,
   cirugiaId: string | null,
   ops: OperacionSalida[],
-  /** `grave`: si estaba grave y por qué, al abrir. */
-  d: { visto: LoVistoDeGrave; clave: string },
+  /** `visto`: si estaba grave y por qué, al abrir. `loVisto`: lo demás que enseña el embudo, como está ahora su estado (1473). */
+  d: { visto: LoVistoDeGrave; loVisto?: unknown; clave: string },
   opciones?: OpcionesSalida,
 ): Promise<ResultadoSalida<{ estado: EstadoEstancia; prealtaHasta: string | null }>> {
   const primera = ops[0];
@@ -306,11 +306,12 @@ export async function guardarSalidaCaso(
   const porque = grave ? texto(grave.motivo) : undefined;
   if (grave && !porque) return falla("Escribe por qué está grave.");
   return conCaptura(cliente, opciones, estanciaId, async (c) => {
-    // Grave va primero: si otra persona ya lo marcó, se pregunta antes de guardar nada (1419).
-    if (porque) await marcarGrave(c, estanciaId, true, porque, undefined, visto);
     const r = await marcarSalidaOperado(c, estanciaId, primera.salida, {
       motivo: texto(primera.motivo),
       cirugiaId: cirugiaId && UUID.test(cirugiaId) ? cirugiaId : undefined,
+      grave: porque,
+      visto: { ...vistoDelEmbudoValido(d.loVisto), ...(porque ? visto : {}) },
+      clave: clavePaso(d.clave, 0),
     });
     for (const [i, op] of ops.entries())
       if (i > 0 && op !== grave)
