@@ -142,6 +142,7 @@ Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; de
 | Qué | Quién |
 |---|---|
 | Corrida completa en verde y encender la protección de guardados, módulo por módulo. Acceso puede ir antes, en cuanto salga la corrida | Rendimiento y Ángel |
+| Reabrir una copia de la programación en menos de 0.3 s (hoy 0.35 a 0.48): enseñar la ya vista sin volver a pedirla | Quirófano |
 | Copia de la programación, tarea de las 23:59: guardar servicio por servicio, para que un corte no pierda todas. Antes de pasar de tres hospitales (Rendimiento, 30-dic) | Quirófano |
 | Revisión de todo lo construido contra las reglas de MCP (126) | Base; lo de Base, Rendimiento |
 | Crear la sesión **Seguridad**, ya aprobada: intenta atacar la app y lo que halle lo corrige cada dueño. Propuesto: empezar por la entrada de pacientes, luego toda la app y, antes del piloto, la prueba para tumbarla. Los hallazgos, solo por mensaje | Seguridad (por crear) |
