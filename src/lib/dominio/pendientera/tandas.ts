@@ -25,7 +25,7 @@ function zona(t: Tarea): string {
 }
 
 /** Orden dentro de una tanda: graves primero, luego la ruta por cama, luego el nacimiento. */
-function ordenRuta(a: Tarea, b: Tarea): number {
+export function ordenRuta(a: Tarea, b: Tarea): number {
   return (
     Number(b.paciente.grave) - Number(a.paciente.grave) ||
     compararCama(a.paciente.cama, b.paciente.cama) ||

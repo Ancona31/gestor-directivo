@@ -42,6 +42,7 @@ import {
 } from "@/lib/navegacion/bloques";
 import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { IngresosPorCompletar } from "../_piso/IngresosPorCompletar";
+import { CERRADO } from "@/lib/dominio/pendientera/esperados";
 import { useSeAsienta } from "../_piso/se-asienta";
 import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
@@ -112,6 +113,16 @@ function detalleDelCenso(p: PacienteDelCenso): string {
   return [`${p.paciente.edad} a`, dx].filter(Boolean).join(" · ");
 }
 
+/** Lo leído, para saber si una lectura solo confirma lo que se completó aquí. */
+const partesDe = (l: PropsPendientesDeHoy["lectura"]) =>
+  Object.fromEntries([
+    ["", JSON.stringify(l?.pacientes)],
+    ...(l?.pedidos ?? []).flatMap(({ fotos, ...p }) => [
+      [`p:${p.id}`, `${p.estado === "abierto" ? "" : CERRADO}${JSON.stringify(p)}`] as const,
+      [`f:${p.id}`, `${fotos ?? 0}`] as const,
+    ]),
+  ]);
+
 function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDeHoy) {
   const piso = usePiso();
   const disp = useDisposicion();
@@ -143,7 +154,13 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
     [lectura, piso],
   );
   const raiz = useRef<HTMLDivElement>(null);
-  const { enSuLugar, props: asentada } = useSeAsienta(raiz, pedidos);
+  const { enSuLugar, props: asentada } = useSeAsienta(
+    raiz,
+    pedidos,
+    piso.oculto,
+    lectura,
+    partesDe,
+  );
   const disposicion: Disposicion = disp?.disposicion ?? "celular";
   const conBusqueda = disposicion !== "celular";
   const armada = useMemo(
@@ -385,7 +402,12 @@ function Vista({ lectura, censo, rol, filtroPedido, conModo }: PropsPendientesDe
                   <ListaPorTipo grupos={armada.grupos} />
                 )
               ) : disposicion === "ipad" ? (
-                <DosPaneles grupos={armada.grupos} vista={vista} pie={egresados} />
+                <DosPaneles
+                  consulta={`${filtro} ${busqueda}`}
+                  grupos={armada.grupos}
+                  vista={vista}
+                  pie={egresados}
+                />
               ) : (
                 <Tablero
                   grupos={armada.grupos}

@@ -17,6 +17,7 @@ import {
   useDiagnosticosFrecuentes,
 } from "@/componentes/censo/useBuscadorDiagnosticos";
 import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
+import { yaEgreso } from "@/lib/dominio/pase/en-vivo";
 import { corregirDiagnosticoAccion } from "./acciones";
 import { usePiso } from "./contexto";
 import { guardarAccion } from "@/lib/navegacion/acciones";
@@ -40,10 +41,13 @@ export function CorregirDiagnostico({
   abierto,
   alCerrar,
   p,
+  egresado = false,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   p: PacienteDelCenso;
+  /** Egresó con la hoja abierta: lo dice, no guarda y conserva lo escrito. */
+  egresado?: boolean;
 }) {
   const piso = usePiso();
   const inicial: Codigo | null = p.diagnostico.cie10
@@ -147,7 +151,7 @@ export function CorregirDiagnostico({
       cerrarConVelo={complemento === (p.diagnostico.texto ?? "") && mismoCodigo}
       acciones={
         <>
-          <Boton onClick={guardar} cargando={guardando} disabled={!listo}>
+          <Boton onClick={guardar} cargando={guardando} disabled={!listo || egresado}>
             Guardar
           </Boton>
           <Boton variante="gris" onClick={alCerrar}>
@@ -157,6 +161,11 @@ export function CorregirDiagnostico({
       }
     >
       <div className="flex flex-col gap-4">
+        {egresado ? (
+          <p role="alert" data-ya-egreso="" className="px-1 text-subencabezado text-rojo-texto">
+            {yaEgreso(p.paciente.nombre)} Lo escrito no se guardó.
+          </p>
+        ) : null}
         <Campo
           etiqueta={
             <>
