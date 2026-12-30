@@ -56,6 +56,11 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 30-dic-2026 (quincuagésima quinta parte, 06:50 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+
+- **137, PR 424:** `0454eb7b2`, ya con `develop` hasta el bloque B (`7f499932d`). Se unió solo, sin choques ni otro cambio. Unitarias 5367, tipos y eslint en verde. Falta: su prueba de navegador local, el `verificar` del CI y avisar al PM.
+- **`bloque-lista`** `7c435c29a`: Acceso pasó la tele (138 b). `cupo` sigue viajando a la tele **una entrega más** para las que estén abiertas al publicar (se quita después); un turno cerrado sin llamarlo no sale «No llegó». Comprobado con la tele abierta con lo de `develop` y el servidor cambiado sin recargarla. `verificar-guardados --bd` en verde. Aún sin el bloque B.
+
 RELEVO 30-dic-2026 (quincuagésima cuarta parte, 06:25 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 
 - **137, PR 424:** `a1404b539`, ya con el bloque A y los menores. Pasó con Acceso y Rendimiento; navegador 5 de 5. **Orden del PM:** 426, 425 (bloque B) y luego el 424. **No traer nada** hasta que el PM avise que entró el B; entonces traer `develop` (toca también `Fecha.tsx` y `atencion-paciente.ts`), subir y avisarle con el sha en verde. Los vistos siguen valiendo si solo cambia la unión.
