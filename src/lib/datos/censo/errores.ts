@@ -71,12 +71,15 @@ type ErrorPostgrest = ErrorDeBase & { message: string };
 export function fallaCenso(e: ErrorCenso): {
   ok: false;
   error: string;
+  /** Rechazado por cómo está ahora el paciente: lo que se ve ya cambió. */
+  regla?: true;
   yaHecho?: YaHecho;
   choque?: Choque;
 } {
   return {
     ok: false,
     error: e.message,
+    ...(codigoFalla(e) === "regla" ? { regla: true as const } : {}),
     ...(e.yaHecho ? { yaHecho: e.yaHecho } : {}),
     ...(e.choque ? { choque: e.choque } : {}),
   };
@@ -147,7 +150,7 @@ export type CodigoFalla = "sesion" | "dato" | "regla" | "red" | "otro";
 /**
  * El código grueso de un ErrorCenso (el de la red lo pone quien atrapa algo que no es ErrorCenso):
  * sin permiso → sesión · dato inválido o cama ocupada → dato · regla, no encontrado, conflicto de
- * versión o reintentar → regla · lo demás → otro.
+ * versión, ya hecho por otra persona o reintentar → regla · lo demás → otro.
  */
 export function codigoFalla(e: ErrorCenso): Exclude<CodigoFalla, "red"> {
   switch (e.codigo) {
@@ -159,6 +162,7 @@ export function codigoFalla(e: ErrorCenso): Exclude<CodigoFalla, "red"> {
     case "regla":
     case "no_encontrado":
     case "conflicto_version":
+    case "ya_hecho":
     case "reintentar":
       return "regla";
     default:

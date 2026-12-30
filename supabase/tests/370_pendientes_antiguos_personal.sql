@@ -4,6 +4,7 @@
 -- la función sigue sin SECURITY DEFINER (decide la RLS) y sin grant a anon. Sin escrituras nuevas.
 -- Independiente de la hora: todo es relativo a now().
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -63,12 +64,12 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '99837002', null, null from public.personal p
  where p.id = '00000000-0000-0000-0000-0000000370c2';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000370b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000370b1', 'quirofano') as q,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000370b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000370b1') as a,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000370b1', 'quirofano') as q,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000370b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000370d' || n)::uuid, null, null)).id
   from unnest(array[1, 2]) n;
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000370d3', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000370d3', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000370d9', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
@@ -84,11 +85,11 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000370d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000370c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000370c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000370d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000370c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000370c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000370d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000370c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000370c1');
 
 -- ── 1. Pendientes en las dos unidades (con las funciones de la app) ─────────────
 do $$

@@ -8,7 +8,7 @@
 #   b) dos usuarios canjean el mismo enlace a la vez: ambas sesiones bien formadas.
 #   c) canje concurrente con regeneración del enlace (en los dos órdenes): ninguna sesión
 #      vigente queda colgando de un enlace revocado.
-#   d) dos regeneraciones simultáneas del mismo ámbito: ambas terminan y queda un solo enlace vigente.
+#   d) dos regeneraciones simultáneas del enlace del piso: ambas terminan y queda un solo enlace vigente.
 #   Enlace por persona (0050):
 #   f) canje del enlace de una persona mientras se regenera (en los dos órdenes): ninguna sesión
 #      vigente cuelga de un enlace revocado; la sesión que sobrevive es de esa persona.
@@ -165,7 +165,7 @@ conteo=$(q -c "select coalesce(sum(conteo), 0) from privado.limites_intentos whe
 [[ "$aceptados" == "$MAXIMO" ]] && bien "aceptados = máximo ($aceptados)" || falla "aceptados $aceptados, máximo $MAXIMO"
 
 echo "b) dos usuarios canjean el mismo enlace a la vez"
-TOKEN="$(q -c "select app.crear_enlace('$SERVICIO', 'personal')")"
+TOKEN="$(q -c "select app.crear_enlace_piso('$SERVICIO')")"
 abrir_barrera_en 0.5; sleep 0.2
 for u in "${D[0]}" "${D[1]}"; do
   { esperar_barrera; echo "select (app.canjear_enlace('$TOKEN', '$u', 'concurrencia', null)).id;"; } \
@@ -189,7 +189,7 @@ select pg_sleep(1.5);
 commit;
 SQL
 sleep 0.5
-TOKEN2="$(q -c "select app.crear_enlace('$SERVICIO', 'personal')")"
+TOKEN2="$(q -c "select app.crear_enlace_piso('$SERVICIO')")"
 wait
 colgadas=$(sesiones_colgadas)
 [[ "$colgadas" == 0 ]] && bien "sin sesiones colgando de un enlace revocado" \
@@ -198,7 +198,7 @@ colgadas=$(sesiones_colgadas)
 echo "c2) regeneración abierta mientras se canjea el token que está por revocarse"
 q_tolerante > "$TMP/c2_regenera.out" <<SQL &
 begin;
-select app.crear_enlace('$SERVICIO', 'personal') is not null;
+select app.crear_enlace_piso('$SERVICIO') is not null;
 select pg_sleep(1.5);
 commit;
 SQL
@@ -210,15 +210,15 @@ colgadas=$(sesiones_colgadas)
   || falla "$colgadas sesión(es) vigente(s) con enlace revocado"
 if grep -q 'Enlace no válido' "$TMP/c2_canje.out"; then bien "el canje tardío recibe el error genérico"; fi
 
-echo "d) dos regeneraciones simultáneas del mismo ámbito"
+echo "d) dos regeneraciones simultáneas del enlace del piso"
 abrir_barrera_en 0.5; sleep 0.2
 for n in 1 2; do
-  { esperar_barrera; echo "select app.crear_enlace('$SERVICIO', 'quirofano') is not null;"; } \
+  { esperar_barrera; echo "select app.crear_enlace_piso('$SERVICIO') is not null;"; } \
     | q_tolerante > "$TMP/regen_$n.out" &
 done
 wait
 exitos=$(cat "$TMP"/regen_*.out | grep -c '^t$' || true)
-vigentes=$(q -c "select count(*) from privado.enlaces_acceso where servicio_id = '$SERVICIO' and ambito = 'quirofano' and revocado_en is null")
+vigentes=$(q -c "select count(*) from privado.enlaces_acceso where servicio_id = '$SERVICIO' and para_piso and revocado_en is null")
 [[ "$exitos" == 2 ]] && bien "ambas regeneraciones terminan" || { falla "regeneraciones exitosas: $exitos"; cat "$TMP"/regen_*.out; }
 [[ "$vigentes" == 1 ]] && bien "un solo enlace vigente" || falla "enlaces vigentes: $vigentes"
 

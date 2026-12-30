@@ -26,9 +26,12 @@ export function definicionIngreso(cfg = CONFIG_CENSO_FABRICA): DefinicionFlujo<D
   return { pasos: (d) => pasosIngreso(d, cfg), dependencias: DEPENDENCIAS_INGRESO };
 }
 
-export function definicionProtocolo(f: FaltaProtocolo): DefinicionFlujo<DatosProtocolo> {
+/** `falta`: lo que falta con lo contestado hasta ahí. */
+export function definicionProtocolo(
+  falta: (p: DatosProtocolo) => FaltaProtocolo,
+): DefinicionFlujo<DatosProtocolo> {
   return {
-    pasos: (p) => pasosProtocolo(f, p),
+    pasos: (p) => pasosProtocolo(falta(p), p),
     dependencias: { pl: ["bateria"], vpo: ["vpoNota"], vpa: ["vpaNota"] },
   };
 }

@@ -5,6 +5,7 @@
 -- completarse; se deshace (quien la puso o el jefe). Dos unidades: la vecina no ve ni toca nada.
 -- Sin hora fija.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -151,8 +152,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9986070' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-0000000641%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000641b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000641b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000641b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000641b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000641d' || n)::uuid, null, null)).id
   from unnest(array[1, 2, 3]) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000641d9', null, null)).id;
@@ -162,11 +163,11 @@ grant select, insert, update on k to authenticated;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000641d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000000641c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000641c9');
 select pg_temp.como('00000000-0000-0000-0000-0000000641d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000641c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000641c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000641d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000641c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000641c1');
 
 -- Pacientes: le falta la VPA; grave; VPA «no apto»; completo.
 do $$

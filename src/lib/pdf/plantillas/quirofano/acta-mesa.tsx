@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Document, Page, Text, View, type Styles } from "@react-pdf/renderer";
 import { fechaNumerica, momentoLargo, textoSemana } from "@/lib/dominio/quirofano/acta-colegiada";
 import { mayuscula } from "@/lib/dominio/quirofano/dia";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import {
   cirugiaDeCompromiso,
   ESTADO_COMPROMISO,
@@ -198,14 +198,11 @@ export function PlantillaActaMesa({
   const p = paletaQuirofano(membrete.color);
   const e = acta.encabezado;
   const zona = e.zona || membrete.zona;
-  const cerrada = paredEnZona(new Date(e.cerradaEn || generadaEn), zona);
+  const cerrada = paredEn(new Date(e.cerradaEn || generadaEn), zona);
   const campos: [string, string][] = [
     ["Acta núm.", numero],
     ["Semana", `${fechaNumerica(e.desde).slice(0, 5)}–${fechaNumerica(e.hasta)}`],
-    [
-      "Junta",
-      e.juntaEn ? paredEnZona(new Date(e.juntaEn), zona).slice(0, 16).replace("T", " ") : "",
-    ],
+    ["Junta", e.juntaEn ? paredEn(new Date(e.juntaEn), zona).slice(0, 16).replace("T", " ") : ""],
     ["Cerrada", `${fechaNumerica(cerrada.slice(0, 10))} ${cerrada.slice(11, 16)}`],
   ];
   const pasados = porResponsable(acta, acta.compromisosPasados);
@@ -334,7 +331,7 @@ export function PlantillaActaMesa({
                     (x) =>
                       `${x.iniciales || "—"} · ${[x.codigo, x.complemento].filter(Boolean).join(" ") || "—"}${
                         x.subidaEn
-                          ? ` · subida ${fechaNumerica(paredEnZona(new Date(x.subidaEn), zona).slice(0, 10))}`
+                          ? ` · subida ${fechaNumerica(paredEn(new Date(x.subidaEn), zona).slice(0, 10))}`
                           : ""
                       }`,
                   )}

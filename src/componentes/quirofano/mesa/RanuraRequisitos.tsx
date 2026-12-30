@@ -1,5 +1,6 @@
 "use client";
 
+import { useZona } from "@/componentes/ui";
 import { edicionRequisitos } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type { ProtocoloMesa, RefCirugia } from "@/lib/dominio/quirofano/mesa/tipos";
 import { useMesaOpcional } from "./contexto";
@@ -40,6 +41,7 @@ export function RanuraRequisitos({
   cie9?: string | null;
 }) {
   const m = useMesaOpcional();
+  const zona = useZona();
   const edicion =
     m && !soloLectura ? edicionRequisitos(m.lectura, servicioHospitalId, protocolo) : undefined;
   const suya = propia ?? (!!m && m.lectura.miServicioHospitalId === servicioHospitalId);
@@ -60,7 +62,7 @@ export function RanuraRequisitos({
             }
           : undefined
       }
-      zona={m?.zona}
+      zona={zona}
       alCambiar={m ? () => m.refrescar() : undefined}
     />
   );

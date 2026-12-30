@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { EmbudoProtocolo } from "@/componentes/censo/ingreso/EmbudoProtocolo";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { faltaDelProtocolo } from "@/componentes/censo/ingreso/flujo-ingreso";
 import { EstadoVacio, FilaLista, Lista, clasesBoton } from "@/componentes/ui";
 import { leerQuien } from "@/app/(personal)/_piso/datos";
+import { ProveedorVigente } from "@/componentes/censo/salidas/vigente";
+import { leerVigente } from "@/lib/datos/censo/vigente";
 import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import {
@@ -21,6 +23,7 @@ import {
   ofrecerSinProtocolo,
   protocoloCompleto,
   type ResultadoValoracion,
+  type Vigente,
 } from "@/lib/dominio/censo";
 import { ZONA_HORARIA } from "@/lib/dominio/fechas";
 
@@ -59,7 +62,10 @@ async function Contenido({
   const quien = await leerQuien().catch(() => null);
   const rol = quien ? (quien.tipo ?? (quien.esJefe ? "jefe" : null)) : null;
   let censo: CensoDelDia;
+  let ahora: Vigente | null;
   try {
+    // Antes que el censo: si algo cambia entre las dos lecturas, se avisa de más y no de menos.
+    ahora = await leerVigente(cliente, estancia, null, true);
     censo = await leerCensoDelDia(cliente);
   } catch {
     return (
@@ -149,22 +155,22 @@ async function Contenido({
       />
     );
   }
+  // Lo que se enseña si aquí ya no hay qué capturar. Con algo contestado sin guardar, el embudo sigue para decidir.
+  let siNada: ReactNode = null;
   // «Completo» solo si la base lo dice (y no se pidió una toma nueva).
   if (protocoloCompleto(f.protocolo) && !forzarLabs) {
-    if (avisos.length)
-      return (
-        <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-10 pb-12">
-          <div className="flex flex-col gap-1 px-1" data-protocolo-completo="">
-            <h1 className="text-titulo-2 font-bold text-texto">Protocolo completo</h1>
-            <p className="text-subencabezado text-texto-secundario">
-              {`${f.paciente.nombre} tiene el protocolo completo, ${leyendaAvisos(avisos)?.includes("analíticas") ? "con analíticas anormales" : "con avisos"}. Ya está para programar: decide el servicio.`}
-            </p>
-          </div>
-          {listaAvisos}
-          <div className="px-1">{irAlCenso}</div>
+    siNada = avisos.length ? (
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-10 pb-12">
+        <div className="flex flex-col gap-1 px-1" data-protocolo-completo="">
+          <h1 className="text-titulo-2 font-bold text-texto">Protocolo completo</h1>
+          <p className="text-subencabezado text-texto-secundario">
+            {`${f.paciente.nombre} tiene el protocolo completo, ${leyendaAvisos(avisos)?.includes("analíticas") ? "con analíticas anormales" : "con avisos"}. Ya está para programar: decide el servicio.`}
+          </p>
         </div>
-      );
-    return (
+        {listaAvisos}
+        <div className="px-1">{irAlCenso}</div>
+      </div>
+    ) : (
       <EstadoVacio
         icono="cheque"
         titulo="Protocolo completo"
@@ -175,8 +181,8 @@ async function Contenido({
     );
   }
   // Nada que capturar aquí, pero la base dice que le falta: el motivo y a dónde ir.
-  if (nada) {
-    return (
+  else if (nada) {
+    siNada = (
       <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-10 pb-12">
         <div className="flex flex-col gap-1 px-1">
           <h1 className="text-titulo-2 font-bold text-texto">Le falta para el protocolo</h1>
@@ -232,41 +238,50 @@ async function Contenido({
       </div>
     );
   }
+  const abierto = (tipo: "vpo" | "vpa") => f.pendientes.find((x) => x.tipo === tipo)?.id ?? null;
   return (
     <ProveedorReloj instante={censo.generadoEn} zona={censo.zonaHoraria}>
-      <EmbudoProtocolo
-        espacio={`protocolo:${captura.personalId ?? "sin-nombre"}`}
-        config={censo.config}
-        falta={falta}
-        otros={motivosFueraDelEmbudo(motivos, falta.labs.length > 0)}
-        paciente={{
-          estanciaId: f.estancia_id,
-          ingresoEn: f.ingreso_en,
-          nombre: f.paciente.nombre,
-          edad: f.paciente.edad,
-          sexo: f.paciente.sexo,
-          nss: f.paciente.nss,
-          agregado: f.paciente.agregado,
-          diagnostico: formatoDiagnostico(f.diagnostico, ""),
-          alergias: f.paciente.alergias,
-          anticoagulante: f.anticoagulante ? (f.anticoagulante_detalle ?? "Anticoagulante") : null,
-          comorbilidades: f.comorbilidades,
-          demasLabs: demas.map((x) => ({ ...x, fecha: fecha(x.tomadoEn) })),
-          labs: Object.fromEntries(
-            Object.entries(labs).map(([k, m]) => [
-              k,
-              m ? { valor: m.valor, fecha: fecha(m.tomado_en) } : null,
-            ]),
-          ),
-          valoraciones: {
-            vpo: (f.valoraciones.vpo?.resultado ?? null) as ResultadoValoracion | null,
-            vpa: (f.valoraciones.vpa?.resultado ?? null) as ResultadoValoracion | null,
-          },
-          pendientes: f.pendientes.map((x) => x.tipo),
-          grave: f.grave,
-          impedimentos: f.impedimentos,
-        }}
-      />
+      <ProveedorVigente
+        de={ahora && { estanciaId: estancia, valoracion: null, protocolo: true, ahora }}
+      >
+        <EmbudoProtocolo
+          siNada={siNada}
+          espacio={`protocolo:${captura.personalId ?? "sin-nombre"}`}
+          config={censo.config}
+          falta={falta}
+          otros={motivosFueraDelEmbudo(motivos, falta.labs.length > 0)}
+          paciente={{
+            estanciaId: f.estancia_id,
+            ingresoEn: f.ingreso_en,
+            nombre: f.paciente.nombre,
+            edad: f.paciente.edad,
+            sexo: f.paciente.sexo,
+            nss: f.paciente.nss,
+            agregado: f.paciente.agregado,
+            diagnostico: formatoDiagnostico(f.diagnostico, ""),
+            alergias: f.paciente.alergias,
+            anticoagulante: f.anticoagulante
+              ? (f.anticoagulante_detalle ?? "Anticoagulante")
+              : null,
+            comorbilidades: f.comorbilidades,
+            demasLabs: demas.map((x) => ({ ...x, fecha: fecha(x.tomadoEn) })),
+            labs: Object.fromEntries(
+              Object.entries(labs).map(([k, m]) => [
+                k,
+                m ? { valor: m.valor, fecha: fecha(m.tomado_en) } : null,
+              ]),
+            ),
+            valoraciones: {
+              vpo: (f.valoraciones.vpo?.resultado ?? null) as ResultadoValoracion | null,
+              vpa: (f.valoraciones.vpa?.resultado ?? null) as ResultadoValoracion | null,
+            },
+            pendientes: f.pendientes.map((x) => x.tipo),
+            porCerrar: { vpo: abierto("vpo"), vpa: abierto("vpa") },
+            grave: f.grave,
+            impedimentos: f.impedimentos,
+          }}
+        />
+      </ProveedorVigente>
     </ProveedorReloj>
   );
 }

@@ -15,6 +15,7 @@
 -- El aviso sale al confirmar la transacción: aquí se dispara con «set constraints … immediate»
 -- (pg_temp.nuevos) después de cada escritura completa.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 set constraints public.avisar_cambio_proveedor deferred;
@@ -139,7 +140,7 @@ insert into public.proveedores_miembros (personal_id, unidad_id, servicio_id, em
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c1'), 'pin', pg_temp.eq('c1'), 'Tel c1', null), pg_temp.u('d1'), true, pg_temp.eq('c1'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c4'), 'pin', pg_temp.eq('c4'), 'Tel c4', null), pg_temp.u('d4'), true, pg_temp.eq('c4'))).id;
 select (app.canjear_boleto(app.emitir_boleto(pg_temp.u('c2'), 'pin', pg_temp.eq('p1'), 'Tel p1', null), pg_temp.u('d2'), true, pg_temp.eq('p1'))).id;
-select (app.canjear_enlace(app.crear_enlace(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
+select (pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.u('b1'), 'quirofano'), pg_temp.u('d6'), null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 
 -- ── 0. Privilegios y forma ─────────────────────────────────────────────────────────────────────

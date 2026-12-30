@@ -4,6 +4,7 @@
 -- pendiente_tipo, identidad fija, llave foránea compuesta; RLS: otro servicio no lo ve; anónimo
 -- y quien no captura no reservan. Sin privilegios nuevos de tabla.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -56,12 +57,12 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000120c2', '00000000-0000-0000-0000-0000000120a2', '00000000-0000-0000-0000-0000000120b2', null, 'R2');
 -- d1: residente A · d2: residente B · d3: quirófano A
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000120b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000120b2', 'personal') as b,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000120b1', 'quirofano') as q;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000120b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000120b2') as b,
+                                pg_temp.enlace_sin_persona('00000000-0000-0000-0000-0000000120b1', 'quirofano') as q;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000120d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000120d2', null, null)).id;
-select (app.canjear_enlace((select q from tok), '00000000-0000-0000-0000-0000000120d3', null, null)).id;
+select (pg_temp.abrir_sin_persona((select q from tok), '00000000-0000-0000-0000-0000000120d3', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
 
@@ -82,9 +83,9 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000120d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000120c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000120c2');
 select pg_temp.como('00000000-0000-0000-0000-0000000120d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000120c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000120c1');
 
 -- ── 1. Reserva ligada a VPA, VPO y ECG ─────────────────────────────────────────
 do $$

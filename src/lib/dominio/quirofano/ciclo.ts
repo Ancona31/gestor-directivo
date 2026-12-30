@@ -7,9 +7,9 @@
  * `app.rango_dias_valido`. La fase NO se guarda: se deriva de las horas del ciclo, su cierre y la
  * pausa. Aquí también: textos del encabezado, rangos que puede cubrir una junta y la lectura de
  * `app.estado_colegiada` a tipos de la pantalla. Las horas de pared van en la zona de la unidad
- * (`paredEnZona`), nunca en la del navegador.
+ * (`paredEn`), nunca en la del navegador.
  */
-import { paredEnZona } from "../fechas";
+import { paredEn } from "../fechas";
 import { DIAS_SEMANA, fechaLarga, MESES, sumarDias } from "./dia";
 import type { FaseCiclo } from "./tipos";
 
@@ -331,7 +331,7 @@ export function textoDias(desde: string, hasta: string): string {
 
 /** Fecha y hora de pared de un instante en la zona de la unidad: {fecha, hora}. */
 export function pared(instante: string, zona: string): { fecha: string; hora: string } {
-  const p = paredEnZona(new Date(instante), zona);
+  const p = paredEn(new Date(instante), zona);
   return { fecha: p.slice(0, 10), hora: p.slice(11, 16) };
 }
 
@@ -575,7 +575,7 @@ export function instanteEnZona(fecha: string, hora: string, zona: string): Date 
   const deseado = Date.parse(`${fecha}T${hora}:00Z`);
   let t = deseado;
   for (let i = 0; i < 2; i++) {
-    const visto = Date.parse(`${paredEnZona(new Date(t), zona)}Z`);
+    const visto = Date.parse(`${paredEn(new Date(t), zona)}Z`);
     t += deseado - visto;
   }
   return new Date(t);
