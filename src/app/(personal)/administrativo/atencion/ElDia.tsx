@@ -28,7 +28,7 @@ const COLOR: Record<EstadoDeCasilla, string> = {
   paso: "bg-relleno text-texto-secundario",
   no_llego: "bg-rojo-suave text-rojo-texto",
   contigo: "bg-acento-solido text-sobre-acento",
-  espera: "bg-acento-suave text-acento-texto",
+  espera: "bg-acento-suave text-acento",
   extra: "bg-naranja-suave text-naranja-texto",
   libre: "border-[1.5px] border-dashed border-borde-control text-texto-secundario",
 };
@@ -53,7 +53,7 @@ export function ElDia({
   const { lugares, titulo, detalle } = comoVaElDia(atencion);
   const casillas = casillasDelDia(atencion);
   const manana = siguienteDia(atencion);
-  const son = hora && `${hora.startsWith("01") ? "Es la" : "Son las"} ${horaCorta(hora)}.`;
+  const son = hora && `${hora.startsWith("01") ? "Es la" : "Son las"}\u00a0${horaCorta(hora)}.`;
   const columnas = casillas.length > EN_UN_RENGLON ? 20 : Math.max(10, casillas.length);
   return (
     <section

@@ -198,7 +198,7 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   // El jefe le contesta con una de sus respuestas.
   await page.reload();
   await expect(page.getByText("Escribieron desde su casa")).toBeVisible();
-  await page.getByRole("button", { name: /María Girasol Nube/ }).click();
+  await page.getByRole("button", { name: /^(\d+ ?)?María Girasol Nube/ }).click();
   await expect(page.getByRole("link", { name: "55 0000 0099" })).toBeVisible();
   await expect(page.getByText("Desde otro teléfono dejaron: 55 0000 0014")).toBeVisible();
   await page.getByRole("button", { name: "Contestar" }).click();
@@ -291,7 +291,7 @@ test("Incapacidad: hace su comprobante, se abre con su código y el jefe cambia 
   // El jefe ve a qué viene y con quién, y cambia lo que lee el paciente.
   await page.goto("/administrativo/atencion");
   await page.getByRole("button", { name: "Incapacidad 1" }).click();
-  await page.getByRole("button", { name: /María Girasol Nube/ }).click();
+  await page.getByRole("button", { name: /^(\d+ ?)?María Girasol Nube/ }).click();
   await expect(page.getByText("Su médico", { exact: true })).toBeVisible();
   await expect(page.getByText(medicos[0])).toBeVisible();
   await page.getByText("Textos", { exact: true }).click({ force: true });
@@ -382,7 +382,7 @@ test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve e
 
   await page.goto("/administrativo/atencion");
   await page.getByRole("button", { name: "Quejas 1" }).click();
-  await page.getByRole("button", { name: /María Girasol Nube/ }).click();
+  await page.getByRole("button", { name: /^(\d+ ?)?María Girasol Nube/ }).click();
   await expect(page.getByText(`Queja con ${medicos[0]}`, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Que pase" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Contestar" })).toHaveCount(0);
