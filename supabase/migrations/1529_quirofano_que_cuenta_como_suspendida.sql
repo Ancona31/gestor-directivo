@@ -99,6 +99,28 @@ begin
     v_tipo := case when p_motivo = 'defuncion' or v_error or p.id is null then 'cancelada' else 'suspendida' end;$a$,
     $b$    v_tipo := 'cancelada';  -- 1529: tuviera lugar o no$b$,
     $a$else 'La cirugía se suspendió' end$a$, $b$else 'La cirugía se canceló' end$b$);
+  -- «Deshacer» regresa también la autorización de programarlo sin protocolo que terminó con ella; si hay otra vigente, esa vale.
+  perform pg_temp.cambiar_1529('app.egreso_regresar_cirugias(uuid)',
+    $a$  v_ligadas jsonb := '[]';
+begin$a$, $b$  v_ligadas jsonb := '[]';
+  d public.programaciones_directas;  -- 1529
+begin$b$,
+    $a$       where id = s.id and servicio_id = v_servicio;
+      update public.cirugias$a$,
+    $b$       where id = s.id and servicio_id = v_servicio;
+      -- 1529: antes que la cirugía, para que su estado se recalcule ya con ella.
+      select * into d from public.programaciones_directas x
+       where x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.estancia_id = e.id and x.cirugia_id = c.id
+         and x.terminada_en = s.registrada_en for update;
+      if d.id is not null and not exists (select from public.programaciones_directas x
+           where x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.estancia_id = e.id
+             and x.deshecha_en is null and x.terminada_en is null) then
+        perform set_config('app.directa_regresa', d.id::text, true);
+        update public.programaciones_directas set terminada_en = null, cirugia_id = null
+         where id = d.id and servicio_id = v_servicio and unidad_id = v_unidad;
+        perform set_config('app.directa_regresa', '', true);
+      end if;
+      update public.cirugias$b$);
   -- Y sale de los tableros: ahí solo queda lo que se cayó sin que el paciente egresara.
   perform pg_temp.cambiar_1529('app.tablero_servicio(date, date)',
     $a$x.unidad_id = v_unidad and x.anulada_en is null$a$, $b$x.unidad_id = v_unidad and x.anulada_en is null and x.egreso_estancia_id is null$b$);

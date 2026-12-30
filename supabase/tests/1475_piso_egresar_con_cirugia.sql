@@ -430,6 +430,29 @@ begin
   perform pg_temp.deshace('viejo');
 end $$;
 
+-- ── 8 bis. Los donadores que se pidieron y los que llegaron regresan con él ─────────────────────
+do $$
+declare d uuid; n text; antes text; abierto boolean;
+begin
+  foreach abierto in array array[true, false] loop
+    n := 'don-' || abierto;
+    perform pg_temp.interna(n, 'propia-a', 21);
+    insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, datos)
+      select x.unidad_id, x.servicio_id, x.id, 'donadores', 'Donadores ficticios', 'manual', '{"paquetes": 3}' from public.estancias x where x.id = pg_temp.t('e-' || n)
+      returning id into d;
+    perform app.fn_registrar_donadores(d, case when abierto then 0 else 2 end, 'Ficticio');
+    antes := (select string_agg(concat_ws('|', x.abierto, x.pedidos, x.llegaron, x.sin_numero, x.contestado, x.cuentas #>> '{0,llegaron}'), ' ')
+                from app.donadores_cuenta(pg_temp.k('sa'), pg_temp.t('e-' || n)) x);
+    assert antes like case when abierto then 't|3|0|%' else 'f|3|2|%' end, antes;
+    perform pg_temp.egresa(n, 'alta', 'no_quiere');
+    assert pg_temp.esta(n) = 'libre|cancelada|egresado', pg_temp.esta(n);
+    perform pg_temp.deshace(n);
+    assert (select string_agg(concat_ws('|', x.abierto, x.pedidos, x.llegaron, x.sin_numero, x.contestado, x.cuentas #>> '{0,llegaron}'), ' ')
+              from app.donadores_cuenta(pg_temp.k('sa'), pg_temp.t('e-' || n)) x) = antes, n;
+    perform pg_temp.egresa(n, 'alta', 'no_quiere');  -- deja libre el lugar
+  end loop;
+end $$;
+
 -- ── 9. La vecina no lee, no egresa ni deshace lo de A ────────────────────────────────────────────
 do $$
 declare antes text := pg_temp.esta('viejo'); v text; lo_visto text := pg_temp.visto('viejo', 'no_quiere')::text;

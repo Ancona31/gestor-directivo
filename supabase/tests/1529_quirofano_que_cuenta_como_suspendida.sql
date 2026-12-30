@@ -201,6 +201,48 @@ begin
   end loop;
 end $$;
 
+-- ── 6 bis. «Programar sin protocolo»: termina con el egreso y regresa al deshacer, con su lugar libre u ocupado ─
+create function pg_temp.directas(n text) returns text language sql security definer as $$
+  select count(*) filter (where d.terminada_en is null and d.deshecha_en is null) || ' vigente de ' || count(*) from public.programaciones_directas d
+   where d.estancia_id = pg_temp.t('e-' || n) $$;
+do $$
+declare h text; m text; n text; e uuid; r jsonb; otra uuid;
+begin
+  foreach h in array array['a', 'b'] loop
+    foreach m in array array['alta_voluntaria', 'defuncion', 'ocupado', 'en_cola'] loop
+      n := concat_ws('-', 'dir', m, h);
+      e := pg_temp.con_fecha(n, h, 6);
+      perform pg_temp.entra(h);
+      insert into public.programaciones_directas (unidad_id, servicio_id, estancia_id, faltaba, puesta_por)
+        select x.unidad_id, x.servicio_id, x.id, '["Ficticio"]', pg_temp.k(case h when 'a' then 'p-ana' else 'p-carla' end) from public.estancias x where x.id = e;
+      if m = 'en_cola' then
+        perform app.fn_ms_desprogramar(pg_temp.t('p-' || n));
+        assert (select estado = 'en_cola' from public.cirugias where id = pg_temp.t('c-' || n));
+      end if;
+      for i in 1..2 loop
+        perform pg_temp.egresa(e, case when m in ('ocupado', 'en_cola') then 'no_quiere' else m end);
+        assert pg_temp.directas(n) = '0 vigente de 1', n || pg_temp.directas(n);
+        if m = 'ocupado' and i = 2 then
+          perform pg_temp.con_fecha(n || '2', h, 6);
+        end if;
+        r := pg_temp.deshace(e);
+        assert r #>> '{cirugias,0,resultado}' = case when m = 'en_cola' or m = 'ocupado' and i = 2 then 'por_programar' else 'en_su_lugar' end, n || r::text;
+        assert pg_temp.directas(n) = '1 vigente de 1', n || pg_temp.directas(n);
+      end loop;
+      -- Repetir «Deshacer» no la toca; y si alguien puso otra mientras tanto, vale esa.
+      perform app.egreso_regresar_cirugias(e);
+      assert pg_temp.directas(n) = '1 vigente de 1', n;
+      if m in ('ocupado', 'en_cola') then
+        assert app.cola_piso()::text like '%' || pg_temp.t('c-' || n) || '%' or app.cola_piso()::text like '%' || e || '%', n || ' en la cola de Piso';
+      end if;
+      perform pg_temp.egresa(e, 'no_quiere');  -- deja libre el lugar
+      if m = 'ocupado' then
+        perform pg_temp.egresa(pg_temp.t('e-' || n || '2'), 'no_quiere');
+      end if;
+    end loop;
+  end loop;
+end $$;
+
 -- ── 7. La vecina no ve ni toca ──────────────────────────────────────────────────────────────────
 do $$
 declare h text; e uuid;
