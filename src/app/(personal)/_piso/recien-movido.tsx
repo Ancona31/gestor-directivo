@@ -103,7 +103,9 @@ function medir(raiz: HTMLElement | null, renglon: string): Lugares {
     [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])]
       .filter((r) => r.offsetHeight)
       .map((r) => {
-        const pegado = pegadoDe(r, pegados);
+        // Desde el padre, que comparten: ningún renglón es `sticky`; si alguno lo fuera, habría que empezar en él.
+        const padre = r.offsetParent as HTMLElement | null;
+        const pegado = padre && pegadoDe(padre, pegados);
         let caja = cajaDe(r, vistos);
         if (pegado) {
           if (!pantalla.has(pegado)) pantalla.set(pegado, aLaPantalla(pegado));
