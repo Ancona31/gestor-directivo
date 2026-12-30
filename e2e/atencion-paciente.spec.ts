@@ -608,8 +608,9 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
   await tel.getByLabel(/Teléfono/).fill("5500000014");
   await tel.getByRole("button", { name: "Seguir" }).click();
-  await expect(tel.getByRole("heading", { name: REVISE })).toBeVisible();
-  await expect(tel.getByLabel("Número de afiliación")).toHaveValue("0000 00 0014");
+  // Todavía no se interna: lo mismo que en su fecha.
+  await expect(tel.getByText("Todavía no tiene fecha")).toBeVisible();
+  await expect(tel.getByRole("heading", { name: REVISE })).toHaveCount(0);
 
   psql(`insert into public.estancias (unidad_id, servicio_id, paciente_id, clave_idempotencia, via_ingreso, edad_al_ingreso, cama,
                                       diagnostico_cie10, diagnostico_texto, requiere_protocolo)
@@ -637,6 +638,7 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await mal.getByLabel(/Teléfono/).fill("5500000024");
   await mal.getByRole("button", { name: "Seguir" }).click();
   await expect(mal.getByRole("heading", { name: REVISE })).toBeVisible();
+  await expect(mal.getByLabel("Número de afiliación")).toHaveValue("0000 00 0024");
   await expect(mal.getByLabel("CURP")).toHaveCount(0);
   await mal.getByRole("button", { name: "Buscar otra vez" }).click();
   await expect(mal.getByText(/^Tampoco hay nada que mostrar/)).toBeVisible();
@@ -780,5 +782,12 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
     await expect(casa.getByText(/^Fecha de egreso: /)).toBeVisible();
     await expect(casa.getByText(/programad/)).toHaveCount(0);
   }
+  // Pasado ese tiempo se encontró, y no tiene nada pendiente.
+  psql(`begin; set local session_replication_role = replica;
+        update public.estancias set ingreso_en = now() - interval '50 days', egreso_en = now() - interval '40 days' where id = '${estancia}'; commit;`);
+  await verla(/^Mi paciente está en piso/);
+  await expect(
+    casa.getByRole("heading", { name: /^En este momento no tiene una cirugía pendiente con / }),
+  ).toBeVisible();
   await calle.close();
 });
