@@ -4,6 +4,8 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 30-dic-2026 | Maqueta del 128, «Aprobar los nueve» (https://claude.ai/artifact/C5kqLTV62zwL2mSHmZnhxY). «Sí, basta con uno»: el primer teléfono es obligatorio y el segundo se puede dejar vacío. «Sí, sube sola»: la prioritaria va al principio de consulta externa en «Por programar»; Piso sigue antes | Quirófano |
+| 30-dic-2026 | «Aprobar texto»: «Revísala por separado», al autorizar a todos en la colegiada | Acceso |
 | 29-dic-2026 | Publicaciones en Vercel: «Todavía no hagas cambios, termina todo lo que mandamos y que se despliegue todo. Ya para las nuevas tandas, ahí sí vemos qué hacemos» | PM |
 | 29-dic-2026 | «Aprobar matrícula»: el renglón en Configuración, «Mi cuenta», para el jefe y su suplente (https://claude.ai/artifact/YNwcZPSQZXgQwoMHVm8MUd) | Acceso |
 | 29-dic-2026 | «Sí, verla completa»: una cirugía que el jefe coloca directo en la mesa cuenta como subida a la colegiada para el médico de su mismo servicio | Quirófano |

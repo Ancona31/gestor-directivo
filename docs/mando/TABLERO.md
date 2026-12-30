@@ -227,7 +227,7 @@ La última en `develop` es la 1463 (411, unido). **Para que la fila no se deteng
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
 | 1477 | 1477 | Quirófano | Pedido 125, segundo PR; Material pasa su renglón en 8db65316c, con MCP sí; falta Base. **El 400 (1469) y la 1470 no se unen hasta traer la corrección de la 1463 y correr su prueba; Material ve eso** |
-| 1478 | 1478 | Acceso | Pedido 125, PR 407 (58c1b7428, en verde); lo pasa Base, con MCP sí; falta el sí de Ángel a un texto |
+| 1478 | 1478 | Acceso | Pedido 125, PR 407 (58c1b7428, en verde); lo pasa Base, con MCP sí; texto aprobado por Ángel; archivos por ver y su turno |
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1481 | 1483 | Administrativo | Pedido 129: calendario y hora de la cirugía (1481 y 1482; terminado en 2652b3875, lo pasan Acceso y Quirófano; sin PR hasta su turno) y la dirección del QR (1483, 2fb3be4a3; la pasa Acceso y la toma Quirófano para su comprobante); MCP sí. Tras los teléfonos del 128: sin teléfono en la solicitud, no sale el aviso |
 | 1489 | 1489 | Quirófano | Pedido 128 j, deshacer lo recién programado para hoy; la pasa Material en f8c016d10, con MCP sí; después de la 1485 |
