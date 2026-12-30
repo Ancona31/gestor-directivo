@@ -516,15 +516,15 @@ create temp table solo on commit drop as select * from pg_temp.contestan();
 do $$
 declare
   v text;
-  -- Una clave que la base todavía no deja repetir entre servicios (999, regla 18) se rechaza.
-  usada text := '^\w+ · Clave de idempotencia ya usada$|^23505 .*clave_idempotencia\)=';
+  -- La clave de una lista que es de todo el hospital no se repite entre sus servicios: se rechaza.
+  del_hospital_usada text := '^23505 .*\(unidad_id, clave_idempotencia\)=';
 begin
   assert (select array_agg(id order by id) from public.servicios where id::text ~ '^([a-f])\1{7}-0000-4000-8000') = array[pg_temp.id_de('a')], 'sigue ahí otro servicio';
   create temp table distintas on commit drop as
     select z.firma, z.quien, split_part(split_part(z.firma, '.', 2), '(', 1) as nombre, z.falta, z.con, z.sin
-      from (select c.firma, c.quien, 'el otro hospital' as falta, c.r as con, s.r as sin from con_todos c join sin_el_otro s using (firma, quien) where c.r <> s.r and c.r !~ usada
+      from (select c.firma, c.quien, 'el otro hospital' as falta, c.r as con, s.r as sin from con_todos c join sin_el_otro s using (firma, quien) where c.r <> s.r
             union all
-            select c.firma, c.quien, 'el otro servicio', c.r, s.r from sin_el_otro c join solo s using (firma, quien) where c.r <> s.r and c.r !~ usada) z;
+            select c.firma, c.quien, 'el otro servicio', c.r, s.r from sin_el_otro c join solo s using (firma, quien) where c.r <> s.r and c.r !~ del_hospital_usada) z;
   assert (select count(distinct falta) from distintas where firma = 'app.zz_cuenta()') = 2, 'La prueba dejó de detectar la que no filtra';
   select string_agg(z.linea, E'\n  ' order by z.linea) into v
     from (select format('%s [sin %s: %s] %s → %s', firma, falta, string_agg(quien, ', ' order by quien), left(min(con), 200), left(min(sin), 200)) as linea

@@ -264,6 +264,7 @@ begin
     ('app.agregado_sexo(text)', '{authenticated,service_role}'),
     ('app.agregado_anio(text)', '{authenticated,service_role}'),
     ('app.avanzar_prealtas()', '{service_role}'),
+    ('app.avanzar_prealtas_del_servicio(uuid)', '{}'),
     ('app.ocupacion_servicio(uuid)', '{authenticated,service_role}'),
     ('app.personal_ausente(uuid, date)', '{}'),
     ('app.asignar_medico_rol(uuid, date)', '{}'),
@@ -872,6 +873,7 @@ begin
     ('app.programar_tomar(uuid)', '{}'),
     ('app.sincronizar_programar(uuid)', '{}'),
     ('app.sincronizar_programar_todos()', '{}'),
+    ('app.sincronizar_programar_del_servicio(uuid)', '{}'),
     -- Programar sin pregunta: «Algo lo detiene» (0451).
     ('app.fn_detener_programar(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_quitar_detencion(uuid)', '{authenticated}'),
@@ -2671,14 +2673,6 @@ end $$;
 --     Todo lo demás es unicidad global: va a la lista blanca con motivo, por nombre de índice.
 create temp table unicos_exentos (indice text primary key, motivo text not null) on commit drop;
 insert into unicos_exentos values
-  -- Claves de idempotencia globales (uuid que genera el cliente; colisión entre unidades
-  -- improbable pero la base no la acota). Deuda: unique (servicio_id, clave_idempotencia).
-  ('baterias_laboratorio_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('estancias_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('laboratorios_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('laboratorios_personalizados_clave_idempotencia_key', 'clave de idempotencia global (deuda)'),
-  ('salidas_de_unidad_clave_salida_key', 'clave de idempotencia global de la salida (deuda)'),
-  ('salidas_de_unidad_clave_regreso_key', 'clave de idempotencia global del regreso (deuda)'),
   -- Identidades externas que hoy son de toda la plataforma.
   ('personal_auth_user_id_key', 'una cuenta de Auth = una persona en toda la plataforma (deuda: presencia en varias unidades)'),
   ('telegram_vinculos_pkey', 'un chat de Telegram = un vínculo en toda la plataforma (deuda: llave primaria chat_id)'),
