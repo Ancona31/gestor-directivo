@@ -14,10 +14,11 @@ import type { Corregir, Pedir } from "./usePaciente";
 
 /**
  * Al abrir la pantalla pregunta una vez cómo va: pudo cambiar desde que entró. No se actualiza sola. Con `cuando` (su día
- * y su hora), además cuenta como que ya los vio; si cambian, otra vez.
+ * y su hora), además cuenta como que ya los vio; si cambian, otra vez. Con `yaLeido`, lo que
+ * hay acaba de llegar y no se vuelve a preguntar.
  */
-export function useAlDia(pedir: Pedir, cuando: string | null) {
-  const [queda, setQueda] = useState<"espera" | "listo" | "sinRed">("espera");
+export function useAlDia(pedir: Pedir, cuando: string | null, yaLeido = false) {
+  const [queda, setQueda] = useState<"espera" | "listo" | "sinRed">(yaLeido ? "listo" : "espera");
   const leer = useCallback(
     () =>
       pedir(cuando ? { que: "fecha" } : { que: "abrir", sello: null }).then(({ lo }) =>
@@ -25,7 +26,9 @@ export function useAlDia(pedir: Pedir, cuando: string | null) {
       ),
     [pedir, cuando],
   );
-  useEffect(() => void leer(), [leer]);
+  useEffect(() => {
+    if (!yaLeido) void leer();
+  }, [leer, yaLeido]);
   return { queda, leer };
 }
 
