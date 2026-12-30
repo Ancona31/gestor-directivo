@@ -198,8 +198,8 @@ export function franjaOficial(
         n > 1 ? ` y ${contar(n - 1, "cambio")} más` : ""
       }. ${
         uno
-          ? `En el enlace sigue la versión ${uno.versiones[0].version}.`
-          : "En el enlace siguen las versiones de antes."
+          ? `Sigue publicada la versión ${uno.versiones[0].version}.`
+          : "Siguen publicadas las versiones de antes."
       }`,
       boton,
       botonCorto: "Publicar",

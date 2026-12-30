@@ -187,7 +187,7 @@ for (const [tamano, width, height] of [
       await expect(enEstado(page, "cambio")).toContainText(
         "La de mañana tiene 1 cambio sin publicar",
       );
-      await expect(franja(page)).toContainText("En el enlace sigue la versión 1.");
+      await expect(franja(page)).toContainText("Sigue publicada la versión 1.");
       await expect(franja(page)).toContainText(
         pantalla === "Colegiada" ? "R.M.K. pasó de las" : "Rosa M. K. pasó de las",
       );

@@ -105,7 +105,7 @@ describe("la franja «Liberar la de mañana»", () => {
     expect(texto(lectura({ ...l, cambios: { [JUE]: 3 } }))).toEqual([
       "cambio",
       "La de mañana tiene 3 cambios sin publicar",
-      "Se agregó P. y 2 cambios más. En el enlace sigue la versión 1.",
+      "Se agregó P. y 2 cambios más. Sigue publicada la versión 1.",
       "Publicar versión 2",
       "Publicar",
     ]);
