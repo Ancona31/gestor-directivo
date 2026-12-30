@@ -130,7 +130,12 @@ function RenglonCola({
   const marcas = marcasDeItem(i);
   const mat = i.materialPedido;
   const insignia =
-    mat && mat.estado !== "no_requiere" && mat.estado !== "falta_pedir" ? mat : undefined;
+    mat &&
+    mat.estado !== "no_requiere" &&
+    mat.estado !== "falta_pedir" &&
+    i.material !== "sin_contestar"
+      ? mat
+      : undefined;
   const subida = textoSubida(i.subidaEn, zona);
   const dur = duracionDeItem(i);
   const motivo = no ?? (estado && !estado.ok ? estado.texto : null);

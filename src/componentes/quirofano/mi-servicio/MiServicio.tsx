@@ -12,12 +12,14 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { duracionDeAviso } from "@/lib/dominio/quirofano/duracion-aviso";
 import { RUTA_ANTERIORES } from "@/lib/dominio/quirofano/copias";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Boton, Icono, Modal, Notificacion, type ElementoMenu } from "@/componentes/ui";
 import type { CargaMiServicio, VistaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { CodigosMs } from "@/lib/datos/quirofano/mi-servicio/operaciones";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { esLaQueLlega } from "@/lib/dominio/quirofano/mi-servicio/directo";
 import type { ConDejo } from "@/lib/dominio/quirofano/guardar-sin-pisar";
 import type { CodigosDejados } from "@/lib/dominio/quirofano/choque-codigo";
 import {
@@ -308,7 +310,7 @@ function MiServicioEscritorio({
   const tomadaAlLlegar = (): TomadaMs | null => {
     if (!programarInicial) return null;
     const { piso, externa, suspendidas } = deLaPagina.cola;
-    const i = [...piso, ...externa, ...suspendidas].find((x) => x.ref.id === programarInicial);
+    const i = [...piso, ...externa, ...suspendidas].find((x) => esLaQueLlega(x, programarInicial));
     // Si algo la detiene no se toma: la cola se abre para decir por qué.
     return i && !porQueNoSeToma(i)
       ? {
@@ -336,8 +338,8 @@ function MiServicioEscritorio({
   useDireccionPropia();
   const pestanaAlLlegar = (): PestanaCola => {
     const id = programarInicial;
-    if (id && deLaPagina.cola.externa.some((i) => i.ref.id === id)) return "externa";
-    if (id && deLaPagina.cola.suspendidas.some((i) => i.ref.id === id)) return "suspendidas";
+    if (id && deLaPagina.cola.externa.some((i) => esLaQueLlega(i, id))) return "externa";
+    if (id && deLaPagina.cola.suspendidas.some((i) => esLaQueLlega(i, id))) return "suspendidas";
     return "piso";
   };
   const [pestana, setPestana] = useState(pestanaAlLlegar);
@@ -364,7 +366,11 @@ function MiServicioEscritorio({
   }, [llegada]);
   useAlSoltarLlegada(
     programarInicial,
-    tomada?.tipo === "cola" ? tomada.item.ref.id : null,
+    tomada?.tipo === "cola"
+      ? programarInicial && esLaQueLlega(tomada.item, programarInicial)
+        ? programarInicial
+        : tomada.item.ref.id
+      : null,
     alSoltarLlegada,
   );
   const [arrastre, setArrastre] = useState<{
@@ -1446,7 +1452,7 @@ function MiServicioEscritorio({
           titulo={aviso?.texto ?? ""}
           deQuien={aviso?.deQuien}
           icono="info"
-          duracion={aviso?.fijo ? 0 : aviso?.deshacer ? 5000 : 3200}
+          duracion={aviso?.fijo ? 0 : duracionDeAviso(aviso?.deshacer ? 5000 : 3200, aviso?.texto)}
           posicion="pantalla"
           accion={
             aviso?.deshacer
