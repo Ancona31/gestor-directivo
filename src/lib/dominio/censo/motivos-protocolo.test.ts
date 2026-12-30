@@ -5,6 +5,8 @@ import {
   esGraveDelProtocolo,
   accesoMotivoProtocolo,
   conValoracionesQueFaltan,
+  faltaEnRenglon,
+  faltaSegunElJuez,
   esValoracionQueFalta,
   servicioQueFalta,
   avisosDelProtocolo,
@@ -16,7 +18,9 @@ import {
   sugerenciaReprogramar,
   textoMotivoProtocolo,
 } from "./motivos-protocolo";
-import type { JuicioProtocolo } from "./fila";
+import { resumenProtocolo } from "../secciones-ficha";
+import type { JuicioProtocolo, ProgramarCirugia } from "./fila";
+import { lineaProgramar } from "./recomendaciones";
 
 const E = "00000000-0000-0000-0000-000000000640";
 const juicio = (...motivos: JuicioProtocolo["motivos"]): JuicioProtocolo => ({
@@ -122,6 +126,43 @@ describe("un solo juez del protocolo (0640)", () => {
     });
     expect(con("rojo", j).color).toBe("rojo");
     expect(con("verde", juicio())).toEqual(semaforo("verde"));
+    // La que se dejó pasar con «Sin protocolo completo» sigue faltando: tampoco en verde.
+    const pasada = {
+      ...juicio(),
+      sin_protocolo_completo: { faltan: [falta] },
+    } as unknown as JuicioProtocolo;
+    expect(con("verde", pasada).color).toBe("amarillo");
+
+    // El encabezado «Protocolo prequirúrgico» no dice «Completo» con una abierta.
+    const dice = (estado: string, protocolo: JuicioProtocolo, resuelto?: (id: string) => boolean) =>
+      resumenProtocolo([], faltaSegunElJuez({ estado, protocolo }, resuelto));
+    expect(dice("recien_ingresado", j)).toBe("Falta 1: Valoración de Cardiología");
+    expect(dice("listo_para_programar", pasada)).toBe("Falta 1: Valoración de Cardiología");
+    expect(dice("recien_ingresado", j, (id) => id === "i1")).toBe("Completo");
+    expect(dice("listo_para_programar", juicio())).toBe("Completo");
+    expect(dice("programado", j)).toBe("Completo");
+    expect(
+      resumenProtocolo(
+        [{ tipo: "ecg" }],
+        faltaSegunElJuez({ estado: "recien_ingresado", protocolo: j }),
+      ),
+    ).toBe("Faltan 2: ECG, Valoración de Cardiología");
+    // Lo que no es un renglón pendiente se dice como lo dice la base.
+    const hb = juicio({ clave: "hb_baja", nivel: "rojo", texto: "Corregir Hb 5, menor de 10" });
+    expect(dice("recien_ingresado", hb)).toBe("Corregir Hb 5, menor de 10");
+  });
+
+  it("«Falta» se dice una sola vez (1507)", () => {
+    const programar = {
+      condicion: "le_falta" as const,
+      motivos: ["Falta valoración de Cardiología", "Falta la valoración de otro servicio", "VPA"],
+      detenciones: [],
+    } as unknown as ProgramarCirugia;
+    expect(lineaProgramar(programar, "2026-12-30T12:00:00Z")).toBe(
+      "Completar protocolo · Falta: valoración de Cardiología, valoración de otro servicio, VPA",
+    );
+    expect(faltaEnRenglon("Falta valoración de Cardiología")).toBe("Valoración de Cardiología");
+    expect(faltaEnRenglon("Corregir Hb 5, menor de 10")).toBe("Corregir Hb 5, menor de 10");
   });
 
   it("falta y aviso: una sola lista, espejo de app.protocolo_es_aviso", () => {

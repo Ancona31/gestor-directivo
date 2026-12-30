@@ -201,7 +201,7 @@ describe("les falta algo (Resumen de piso)", () => {
       ruta: "/censo?paciente=a&pendiente=pa",
     });
     expect(r[1]).toMatchObject({
-      falta: "Faltan laboratorios actualizados",
+      falta: "laboratorios actualizados",
       desde: ISO,
       faltanteEnAlerta: false,
     });

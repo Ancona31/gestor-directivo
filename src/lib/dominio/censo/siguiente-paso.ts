@@ -25,7 +25,7 @@
 import { motivoManejoConjunto } from "./conjunto";
 import { textoPendiente } from "./etiquetas";
 import { textoCirugiaProgramada } from "./cirugia-programada";
-import { estadoProgramar, recomendacionesDeFila } from "./recomendaciones";
+import { estadoProgramar, protocoloDelListo, recomendacionesDeFila } from "./recomendaciones";
 import { estadoEfectivo } from "./reglas";
 import { RUTA_CIERRE } from "@/lib/navegacion/bloques";
 import { esPendienteDeDiagnostico } from "./diagnostico";
@@ -294,7 +294,7 @@ export function siguientePaso(f: Entrada, ahora: Date): SiguientePaso {
         texto: "Listo para programar",
         detalle: recomendacionesDeFila(f).length
           ? "Con recomendaciones · espera la fecha"
-          : "Protocolo completo · espera la fecha",
+          : `${protocoloDelListo(f)} · espera la fecha`,
         accionable: true,
       };
     }
