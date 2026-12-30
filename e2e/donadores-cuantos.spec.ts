@@ -157,18 +157,33 @@ test("0 de 2: guarda el comentario y sigue abierto; «Deshacer» lo quita; «Má
   await expect.poll(() => cuentas(c.estancia)).toBe("0:Vienen mañana");
   expect(estado(c.id)).toBe("abierto");
   await expect(circulo(page, c.id)).toBeVisible();
+  // Reabierta, enseña lo que se dijo en cuanto llega la lectura.
+  await circulo(page, c.id).click();
+  await expect(hojaDe(page).locator("[data-ultima-cuenta]")).toContainText("Vienen mañana");
+  await hojaDe(page).getByRole("button", { name: "Cancelar" }).click();
+  await expect(hojaDe(page)).toBeHidden();
+  // Lo deshecho ya está en la base y la pantalla aún no lo sabe: su respuesta se detiene.
+  const cuenta = psql(
+    `select id from public.pendiente_donadores where estancia_id = '${c.estancia}' and anulado_en is null`,
+  );
+  let soltar = () => {};
+  const detenido = new Promise<void>((r) => (soltar = r));
+  await page.route(/\/pendientes(\?|$)/, async (ruta) => {
+    const respuesta = await ruta.fetch();
+    if (ruta.request().postData()?.includes(cuenta)) await detenido;
+    await ruta.fulfill({ response: respuesta });
+  });
   await deshacer(page).click();
   await expect.poll(() => cuentas(c.estancia)).toBe("");
 
-  // La hoja enseña lo que la lista ya leyó: se reabre hasta que la lista se entera de lo deshecho.
-  await expect(async () => {
-    const hoja = hojaDe(page);
-    if (await hoja.isVisible()) await hoja.getByRole("button", { name: "Cancelar" }).click();
-    await expect(hoja).toBeHidden({ timeout: 2_000 });
-    await circulo(page, c.id).click({ timeout: 2_000 });
-    await expect(hoja).toBeVisible({ timeout: 2_000 });
-    await expect(hoja.locator("[data-ultima-cuenta]")).toHaveCount(0, { timeout: 500 });
-  }).toPass({ timeout: 20_000 });
+  // Se abre enseguida: ni un instante lo que se acaba de deshacer, ni antes ni después de leerlo.
+  await circulo(page, c.id).click();
+  await expect(hojaDe(page)).toBeVisible();
+  expect(await hojaDe(page).locator("[data-ultima-cuenta]").count()).toBe(0);
+  soltar();
+  await expect(page.getByRole("status").filter({ hasText: "Se deshizo" })).toBeVisible();
+  expect(await hojaDe(page).locator("[data-ultima-cuenta]").count()).toBe(0);
+  await page.unrouteAll({ behavior: "wait" });
   await numero(page, "0").click();
   await hojaDe(page).getByLabel("Comentario (opcional)").fill("Vienen el lunes");
   await hojaDe(page).locator("[data-guardar-donadores]").click();
@@ -204,8 +219,14 @@ test("dos personas a la vez: lo que una guardó no se pisa y la otra ve quién y
   await numero(ana, "0").click();
   await hojaDe(ana).getByLabel("Comentario (opcional)").fill("Vienen mañana");
   await numero(beto, "1").click();
+  await hojaDe(beto).getByLabel("Comentario (opcional)").fill("Llegó uno");
   await hojaDe(ana).locator("[data-guardar-donadores]").click();
   await expect.poll(() => cuentas(c.estancia)).toBe("0:Vienen mañana");
+  // La hoja abierta de Beto enseña lo de Ana y conserva lo que él ya eligió y escribió.
+  await expect(hojaDe(beto).locator("[data-ultima-cuenta]")).toContainText("Vienen mañana");
+  await expect(numero(beto, "1")).toBeChecked();
+  await expect(hojaDe(beto).getByLabel("Comentario (opcional)")).toHaveValue("Llegó uno");
+  // Eligió antes de verlo: no se guarda encima.
   await hojaDe(beto).locator("[data-guardar-donadores]").click();
   await expect(
     beto.getByRole("status").filter({ hasText: /ya anotó que llegaron 0 · Vienen mañana/ }),
