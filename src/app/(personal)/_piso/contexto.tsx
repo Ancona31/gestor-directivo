@@ -7,6 +7,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -600,28 +601,50 @@ export function ProveedorPiso({
     setAviso(a);
   }, []);
   const avisar = useCallback((a: AvisoPiso) => mostrar(a), [mostrar]);
+  // Una hoja con algo que hay que leer arriba ofrece su lugar para el aviso, abajo (`data-lugar-aviso`).
+  useLayoutEffect(() => {
+    if (!aviso || !(destino instanceof HTMLDialogElement)) return;
+    const suLugar = destino.querySelector("[data-lugar-aviso]");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- antes de que se pinte arriba
+    if (suLugar) setDestino(suLugar);
+  }, [aviso, destino]);
+  // El de una impresión se quita al abrir otra hoja: taparía lo que hay que leer en ella. «No se imprimió» sigue en
+  // el renglón y, si salieron juntas, en «impresas juntas».
+  const deImpresion = Boolean(aviso?.acciones);
+  useEffect(() => {
+    if (!deImpresion) return;
+    const observador = new MutationObserver((cambios) => {
+      const otra = cambios.some(
+        ({ target: d }) => d instanceof HTMLDialogElement && d.open && !d.contains(destino),
+      );
+      if (otra) mostrar(null);
+    });
+    observador.observe(document.body, { subtree: true, attributeFilter: ["open"] });
+    return () => observador.disconnect();
+  }, [deImpresion, destino, mostrar]);
   // Si el diálogo donde se pintó el aviso se cierra (p. ej. la hoja desde la que se actuó), el
   // aviso pasa a la página: no se va con él. Desde que EMPIEZA a salir (la hoja se vuelve inerte,
   // useDialogo pone data-cerrando), no solo al final: el aviso se da justo antes de que la hoja
   // se cierre y, si se quedaba en ella, dependía de que el «close» llegara después de este efecto.
   useEffect(() => {
-    if (!(destino instanceof HTMLDialogElement)) return;
+    const dialogo = destino?.closest("dialog");
+    if (!dialogo) return;
     // Si queda otro abierto debajo (la tarjeta del paciente bajo su hoja), el aviso pasa a él:
     // en la página quedaría detrás del modal.
     const revisarDestino = () => {
-      if (!destino.open || destino.inert || destino.hasAttribute("data-cerrando"))
+      if (!dialogo.open || dialogo.inert || dialogo.hasAttribute("data-cerrando"))
         setDestino(dialogoDeArriba());
     };
     revisarDestino();
     const observador = new MutationObserver(revisarDestino);
-    observador.observe(destino, {
+    observador.observe(dialogo, {
       attributes: true,
       attributeFilter: ["open", "inert", "data-cerrando"],
     });
-    destino.addEventListener("close", revisarDestino);
+    dialogo.addEventListener("close", revisarDestino);
     return () => {
       observador.disconnect();
-      destino.removeEventListener("close", revisarDestino);
+      dialogo.removeEventListener("close", revisarDestino);
     };
   }, [destino]);
 

@@ -1,8 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { SEGUNDO_TOQUE_MS } from "../src/componentes/ui/segundo-toque";
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
-import { impresiones, simularImpresora, sinDialogo } from "./apoyo/impresion";
+import { impresiones, simularCompartir, simularImpresora, sinDialogo } from "./apoyo/impresion";
 import { conLaListaDeAntes, sinEnVivo } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -394,13 +401,10 @@ const haceOnceMinutos = (id: string) =>
         update public.pendiente_solicitudes
            set desde = desde - interval '11 minutes', creado_en = creado_en - interval '11 minutes'
          where pendiente_id = '${uuid(id)}'`);
-/**
- * Con CAPTURAS=<carpeta>: la misma pantalla en computadora y en teléfono. En Pendientes, pasar de una a otra monta la
- * otra lista y cierra lo abierto en ella: ahí, solo la de computadora.
- */
-async function capturar(page: Page, nombre: string, anchos = [1280, 390]) {
+/** Con CAPTURAS=<carpeta>: la misma pantalla en computadora y en teléfono. */
+async function capturar(page: Page, nombre: string) {
   if (!process.env.CAPTURAS) return;
-  for (const width of anchos) {
+  for (const width of [1280, 390]) {
     const height = width === 390 ? 844 : 860;
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(700);
@@ -446,18 +450,20 @@ test("todas: la que ya no dice lo de hoy queda aparte; «Usar los datos de hoy»
   await expect.poll(() => solicitudes(ids[0])).toBe(`regresada ${antes[0]}, vigente ${antes[0]}`);
   expect(solicitudes(ids[2])).toBe(`regresada ${antes[2]}, vigente ${antes[2]}`);
   expect(solicitudes(ids[1])).toBe(`regresada ${antes[1]}`);
-  await capturar(page, "falta-revisar", [1280]);
-  await aviso(page).locator("[data-mensaje]").click();
-  await expect(aviso(page)).toBeHidden();
 
+  // Con el aviso todavía puesto: al abrirse la otra hoja se quita, y no tapa lo que hay que leer.
+  await expect(aviso(page)).toBeVisible();
   await aparte.getByRole("button", { name: /^Revisar/ }).click();
   const una = hojaDe(page);
+  await expect(una).toBeVisible();
+  await expect(aviso(page)).toBeHidden();
   await expect(una.locator("[data-hoja-cambio]")).toHaveAttribute(
     "data-hoja-cambio",
     "diagnostico",
     { timeout: 45_000 },
   );
   await expect(una.locator("[data-usar-los-de-hoy]")).toBeEnabled({ timeout: 45_000 });
+  await seVeEntero(una.locator("[data-hoja-cambio]"));
   await capturar(page, "revisar");
   await una.locator("[data-usar-los-de-hoy]").click();
   await expect(una).toBeHidden({ timeout: 45_000 });
@@ -477,6 +483,94 @@ test("todas: la que ya no dice lo de hoy queda aparte; «Usar los datos de hoy»
   await expect(formatos.getByText("Reimprimir")).toHaveCount(1);
   await ctx.close();
 });
+
+/** Nada le queda encima: en el centro y cerca de sus cuatro esquinas, lo que se toca es él. */
+const seVeEntero = (l: Locator) =>
+  expect
+    .poll(() =>
+      l.evaluate((el) => {
+        const c = el.getBoundingClientRect();
+        const puntos = [
+          [0.5, 0.5],
+          [0.1, 0.2],
+          [0.9, 0.2],
+          [0.1, 0.8],
+          [0.9, 0.8],
+        ];
+        return puntos.filter(([x, y]) => {
+          const toca = document.elementFromPoint(c.left + c.width * x, c.top + c.height * y);
+          return !toca || !el.contains(toca);
+        }).length;
+      }),
+    )
+    .toBe(0);
+
+for (const [donde, width, height] of [
+  ["teléfono", 390, 844],
+  ["iPad", 820, 1180],
+  ["computadora", 1280, 860],
+] as const)
+  test(`${donde}: el aviso no tapa «Falta revisar» ni la hoja que se revisa, y nada se mueve al irse`, async ({
+    browser,
+  }) => {
+    const camas = ["425", "426", "427"];
+    const e = await escenario(camas);
+    const ids: string[] = [];
+    for (const cama of camas) ids.push(await e.crear(cama, "interconsulta", INTERCONSULTA));
+    const ctx = await contexto(browser, [simularCompartir]);
+    const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+    await page.goto("/pendientes");
+    const hoja = page.getByRole("dialog", { name: "Imprimir solicitudes" });
+    const todas = hoja.locator("[data-imprimir-todas-boton]");
+    const abrir = page.locator('[data-documento="solicitudes"]');
+    await esperarHidratacion(abrir);
+    await abrir.click();
+    await todas.click();
+    await aviso(page).getByRole("button", { name: "Dejar pendientes" }).click({ timeout: 60_000 });
+    await expect.poll(() => ids.map(solicitudes).join()).not.toContain("vigente");
+    corregirDiagnostico(e.estancias["426"]);
+
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    const menu = page.getByRole("button", { name: "Imprimir y compartir" });
+    await expect(abrir.or(menu).first()).toBeVisible();
+    if (await menu.isVisible()) {
+      await esperarHidratacion(menu);
+      await menu.click();
+      await page.getByRole("menuitem", { name: "Imprimir solicitudes" }).click();
+    } else {
+      await esperarHidratacion(abrir);
+      await abrir.click();
+    }
+    await todas.click();
+    const aparte = hoja.locator("[data-falta-revisar]");
+    const revisar = aparte.getByRole("button", { name: /^Revisar/ });
+    await expect(aparte).toBeVisible({ timeout: 60_000 });
+    await expect(aviso(page)).toContainText("2 solicitudes impresas");
+    await page.waitForTimeout(700);
+    if (process.env.CAPTURAS)
+      await page.screenshot({ path: `${process.env.CAPTURAS}/falta-revisar-${width}.png` });
+    await seVeEntero(aparte);
+    await seVeEntero(revisar);
+    await seVeEntero(hoja.getByRole("button", { name: "Cerrar", exact: true }));
+    await seVeEntero(aviso(page).getByRole("button", { name: "Ninguna se imprimió" }));
+
+    // Se va solo, y lo que está bajo el dedo sigue donde estaba.
+    const antes = await revisar.boundingBox();
+    await page.mouse.move(5, 5);
+    await expect(aviso(page)).toBeHidden({ timeout: 15_000 });
+    expect(await revisar.boundingBox()).toEqual(antes);
+
+    await revisar.click();
+    const una = hojaDe(page);
+    await expect(una.locator("[data-usar-los-de-hoy]")).toBeEnabled({ timeout: 45_000 });
+    await seVeEntero(una.locator("[data-hoja-cambio]"));
+    await una.getByRole("button", { name: "Cerrar", exact: true }).first().click();
+    await expect(una).toBeHidden();
+    // Ya sin aviso, «Ninguna se imprimió» sigue a la mano.
+    await expect(page.locator("[data-ninguna-se-imprimio]:visible").first()).toBeVisible();
+    await ctx.close();
+  });
 
 test("desde la tarjeta, pasados 10 minutos: igual, sale directo; distinta, se revisa y «Imprimir así» conserva el folio", async ({
   browser,
