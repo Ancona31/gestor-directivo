@@ -1,4 +1,4 @@
--- 1470 · El suplente de fuera se busca solo entre los médicos del propio servicio.
+-- 1479 · El suplente de fuera se busca solo entre los médicos del propio servicio.
 create or replace function app.suplente_de_fuera(j public.personal, p_fuera jsonb) returns uuid
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
