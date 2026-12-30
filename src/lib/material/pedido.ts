@@ -800,6 +800,9 @@ export function buscarEnSistemas(sistemas: readonly FilaSistema[], q: string): F
 export const folioDeVale = (folio: number): string => `M-${String(folio).padStart(6, "0")}`;
 
 /** app.vale_material: lo que lleva el papel. */
+/** En la respuesta del PDF: el id de la persona a cuyo nombre sale; vacía si no hay quien firme. */
+export const CABECERA_DEL_VALE = "X-Vale-Persona";
+
 export interface ValeMaterial {
   folio: number;
   solicitadaEn: string;
@@ -807,6 +810,8 @@ export interface ValeMaterial {
   zona: string | null;
   /** A nombre de quién sale: el médico tratante, su suplente o el jefe (1514). No es quien lo pidió. */
   solicita: {
+    /** Con quién se compara al imprimir (1517). null: el servicio no tiene quien firme. */
+    persona: string | null;
     nombre: string;
     tipo: string | null;
     grado: string | null;
@@ -843,6 +848,7 @@ export function valeDe(v: unknown): ValeMaterial | null {
     zona: textoONulo(x.zona),
     solicita: quien
       ? {
+          persona: textoONulo(quien.persona),
           nombre: texto(quien.nombre),
           tipo: textoONulo(quien.tipo),
           grado: textoONulo(quien.grado),

@@ -1,6 +1,6 @@
 -- 1508 (pedido 142) · «Mi paciente está en piso» dice qué valoración falta y cuándo solo espera fecha. Dos hospitales con horas y
 -- catálogos distintos, y todo se repite en los dos.
--- 1. Listo sin fecha. 2. Una de catálogo, con su nombre; al cerrarla vuelve «Listo». 3. Lo que no es del catálogo de su hospital, sin
+-- 1. Listo sin fecha. 2. Una de catálogo, con su nombre; al cerrarla vuelve «Listo». 3. Lo que no se reconoce, sin
 --    nombre, y nunca lo escrito. 4. La que se repite no sale ni mueve la hora. 5. Lo que lo detiene y no se dice: ni falta ni listo.
 -- 6. Lo mismo en «Mi fecha» y para el jefe. 7. Al publicar no se mueve la hora de quien ya había entrado.
 begin;
@@ -91,11 +91,11 @@ begin
   perform app.fn_cancelar_pendiente(i2, 'Ya no hace falta');
   assert pg_temp.dice(h) = listo and pg_temp.inicio(h) -> 'piso' ->> 'actualizado' > hora, 'al cerrarse vuelve: ' || pg_temp.dice(h);
 
-  -- 3. Neumología está en el catálogo del «b» y no en el del «a»; lo escrito a mano, en ninguno, y se dice una sola vez.
+  -- 3. Neumología está en el catálogo del «b» y no en el del «a», donde la app la reconoce (1516); lo escrito a mano, sin nombre y una sola vez.
   i := pg_temp.pedir(e, 'Neumología');
-  assert pg_temp.dice(h) = '["int"] | ' || case h when 'b' then '["Neumología"]' else '[null]' end || ' | false', pg_temp.dice(h);
+  assert pg_temp.dice(h) = '["int"] | ' || '["Neumología"]' || ' | false', pg_temp.dice(h);
   i2 := pg_temp.pedir(e, 'Dr. Reservado, por el hígado');
-  assert pg_temp.dice(h) = '["int"] | ' || case h when 'b' then '["Neumología", null]' else '[null]' end || ' | false', pg_temp.dice(h);
+  assert pg_temp.dice(h) = '["int"] | ' || '["Neumología", null]' || ' | false', pg_temp.dice(h);
   assert pg_temp.inicio(h)::text not like '%Reservado%' and pg_temp.inicio(h)::text not like '%hígado%';
   perform app.fn_resolver_pendiente(i), app.fn_resolver_pendiente(i2);
   assert pg_temp.dice(h) = listo, pg_temp.dice(h);

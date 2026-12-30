@@ -7,7 +7,7 @@ import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import type { Impresion, PedidoMaterial } from "@/lib/material/pedido";
 import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPedido, marcarOpcion } from "./acciones";
-import { fuentesDeVale } from "./ImprimirVale";
+import { useFuentesDeVale } from "./ImprimirVale";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 import { useReleerPantalla } from "./useReleerPantalla";
 
@@ -46,6 +46,7 @@ export function MaterialDe({
 
   const soloLectura = typeof regla === "function" ? regla(pedido) : regla;
 
+  const vale = useFuentesDeVale(destino);
   const releerPantalla = useReleerPantalla();
   const alDia = alCambiar ?? releerPantalla;
 
@@ -68,7 +69,7 @@ export function MaterialDe({
         paciente={quien.paciente}
         vale={{
           ruta: rutaDelVale(destino),
-          fuentes: fuentesDeVale(destino),
+          fuentes: vale,
           alCambiar: impresion,
         }}
         alPedir={soloLectura ? undefined : () => setAbierto(true)}
