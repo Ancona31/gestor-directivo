@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   entrarComoResidente,
   estanciaDe,
@@ -8,6 +8,7 @@ import {
   prepararCirugia,
   sembrarCensoIngreso,
 } from "./apoyo/censo";
+import { destapado } from "./apoyo/destapado";
 import { estancia, pacienteEn } from "./apoyo/salidas";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 
@@ -34,11 +35,12 @@ const OPCION = "Por petición del médico de base";
 const FRASE = `${OPCION}: Vigilar el colgajo`;
 
 for (const ancho of [390, 1280]) {
-  const foto = async (page: Page, nombre: string) => {
+  const foto = async (page: Page, nombre: string, queVe: Locator) => {
     const carpeta = process.env.CAPTURAS_PETICION;
     if (!carpeta) return;
     mkdirSync(carpeta, { recursive: true });
     await page.waitForTimeout(900);
+    await destapado(queVe);
     await page.screenshot({ path: `${carpeta}/${nombre}-${ancho}.png` });
   };
 
@@ -56,18 +58,18 @@ for (const ancho of [390, 1280]) {
       await page.goto(`/censo/${estanciaId}/salida`);
       await opcion(page, /^En evolución/).click();
       await expect(opcion(page, OPCION)).toBeVisible();
-      await foto(page, "salida-opciones");
+      await foto(page, "salida-opciones", opcion(page, OPCION));
       await opcion(page, OPCION).click();
       await expect(pregunta(page)).toHaveText("¿Por qué lo pidió?");
       await expect(opcion(page, "Continuar")).toBeDisabled();
       await razon(page).fill("   ");
       await expect(opcion(page, "Continuar")).toBeDisabled();
       await razon(page).fill("Vigilar el colgajo");
-      await foto(page, "salida-razon");
+      await foto(page, "salida-razon", razon(page));
       await opcion(page, "Continuar").click();
       await expect(pregunta(page)).toHaveText("Revisa y confirma");
       await expect(actual(page)).toContainText("Vigilar el colgajo");
-      await foto(page, "salida-resumen");
+      await foto(page, "salida-resumen", actual(page).getByText("Vigilar el colgajo"));
       await opcion(page, "Guardar · En evolución").click();
       await expect
         .poll(async () => (await estancia(estanciaId))?.estado_motivo, { timeout: 20_000 })
@@ -75,7 +77,7 @@ for (const ancho of [390, 1280]) {
       expect((await estancia(estanciaId))?.estado).toBe("en_evolucion");
       await page.goto(`/censo?paciente=${estanciaId}`);
       await expect(page.getByText(/Vigilar el colgajo/).first()).toBeVisible({ timeout: 20_000 });
-      await foto(page, "salida-ficha");
+      await foto(page, "salida-ficha", page.getByText(/Vigilar el colgajo/));
     });
 
     test("ingreso de quien llega ya operado: igual", async ({ page }) => {
@@ -98,11 +100,11 @@ for (const ancho of [390, 1280]) {
       await opcion(page, OPCION).click();
       await expect(opcion(page, "Continuar")).toBeDisabled();
       await razon(page).fill("Vigilar el colgajo");
-      await foto(page, "ingreso-razon");
+      await foto(page, "ingreso-razon", razon(page));
       await opcion(page, "Continuar").click();
       await expect(pregunta(page)).toHaveText("Revisa y confirma");
       await expect(embudo(page).locator("#s-salida")).toContainText(FRASE);
-      await foto(page, "ingreso-resumen");
+      await foto(page, "ingreso-resumen", embudo(page).locator("#s-salida"));
       await opcion(page, "Ingresar al censo").click();
       await irAlCensoTrasIngresar(page);
       const e = (await estanciaDe(cx.nss, s.unidadId))!.estancias!.find((x) => !x.egreso_en)!;
