@@ -1688,6 +1688,14 @@ export function Detalle({
             ) : null}
           </dl>
         </div>
+        {s.observaciones ? (
+          <div className="cs-sec">
+            <h3>Observaciones del médico</h3>
+            <div className="cs-comp whitespace-pre-line" data-observaciones="">
+              {s.observaciones}
+            </div>
+          </div>
+        ) : null}
         {telefono ? null : (
           <>
             <div className="cs-sec">

@@ -37,6 +37,7 @@ function s(c: Partial<SolicitudServicio> = {}): SolicitudServicio {
     nss: `42086719${String(n).padStart(2, "0")}`,
     agregado: "2F1963OR",
     telefonos: [],
+    observaciones: "",
     estado: "en_cola",
     cerradaPor: null,
     motivo: null,

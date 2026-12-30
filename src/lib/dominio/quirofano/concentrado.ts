@@ -64,6 +64,8 @@ export interface SolicitudServicio {
   agregado: string;
   /** De contacto, 10 dígitos (1490); vacío en las solicitudes de antes. */
   telefonos: string[];
+  /** Del médico para la jefatura; vacías si no escribió nada. */
+  observaciones: string;
   estado: EstadoConcentrado;
   cerradaPor: CerradaPor | null;
   motivo: string | null;

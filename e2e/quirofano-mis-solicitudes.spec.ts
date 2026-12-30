@@ -46,6 +46,8 @@ async function captura(page: Page, nombre: string) {
   await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
 }
 
+/** Del médico para la jefatura, con dos renglones. */
+const OBSERVACIONES = "Vive fuera de la ciudad.\nSolo puede internarse de lunes a miércoles.";
 /** El paciente de cada caso; el último lo mandó otro médico. */
 const CASOS = {
   larga: "María de los Ángeles Guadalupe Hernández-Villanueva Sánchez",
@@ -132,6 +134,7 @@ async function sembrar(): Promise<Sembrado> {
           procedimiento_texto: cx,
           lado: "derecho",
           prioritaria: caso === "larga",
+          observaciones: caso === "larga" ? OBSERVACIONES : null,
           ruta: "con_ingreso",
         },
         p_protocolo: {
@@ -252,6 +255,9 @@ for (const ancho of [390, 639, 640, 1280, 1440]) {
           await expect(detalle.locator("[data-telefonos]")).toHaveText(
             "999 000 0001 · 999 000 0002",
           );
+          const observaciones = detalle.locator("[data-observaciones]");
+          if (caso === "larga") await expect(observaciones).toHaveText(OBSERVACIONES);
+          else await expect(observaciones).toHaveCount(0);
           await page.waitForTimeout(350);
           await captura(page, `${ancho}-${tema}-detalle-${caso}`);
           expect(

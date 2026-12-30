@@ -27,6 +27,7 @@ import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimi
 import { buscarDiagnosticoCie, buscarOperacionCie } from "@/componentes/quirofano/fuente-cie";
 import { PildoraIncapacidad } from "@/componentes/quirofano/Piezas";
 import "@/componentes/quirofano/quirofano.css";
+import { ObservacionesJefatura } from "./ObservacionesJefatura";
 import { validarAgregado } from "@/lib/dominio/agregado";
 import { conTope } from "@/lib/dominio/con-tope";
 import { errorComplementoDe } from "@/lib/dominio/quirofano/cie";
@@ -923,6 +924,10 @@ export function FormularioSolicitud({
             {vigencias.laboratorios} meses (las configura la jefatura).
           </p>
         </section>
+        <ObservacionesJefatura
+          valor={f.observaciones}
+          alCambiar={(observaciones) => cambiar((x) => ({ ...x, observaciones }))}
+        />
       </div>
 
       <div ref={refFaltas} className={clases(!errorServidor && "max-md:hidden")}>

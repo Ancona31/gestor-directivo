@@ -91,6 +91,7 @@ function estudiosDe(v: Json | undefined): EstudiosSolicitud | null {
 /** Un renglón tal como lo arma la base (las lecturas de 1298 lo mandan dentro de un JSON). */
 type Fila = Database["app"]["Functions"]["solicitudes_del_servicio"]["Returns"][number] & {
   telefonos?: string[];
+  observaciones?: string | null;
 };
 
 const objeto = (v: Json): Record<string, Json | undefined> =>
@@ -175,6 +176,7 @@ function solicitudesDe(filas: Fila[]): SolicitudServicio[] {
         nss: r.nss ?? "",
         agregado: r.agregado ?? "",
         telefonos: r.telefonos ?? [],
+        observaciones: r.observaciones ?? "",
         estado,
         cerradaPor: CERRADA_POR.find((c) => c === r.cerrada_por) ?? null,
         motivo: texto(r.motivo),

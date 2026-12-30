@@ -51,6 +51,10 @@ interface Pedido {
 
 const LARGO = "María de los Ángeles Guadalupe Hernández-Villanueva Sánchez";
 
+/** Del médico para la jefatura, largas y con dos renglones. */
+const OBSERVACIONES =
+  "Vive fuera de la ciudad y no tiene quién lo traiga entre semana.\nSolo puede internarse de lunes a miércoles; llamar antes a su familiar.";
+
 const MEDICO_LARGO = "Dra. Guadalupe de los Ángeles Ficticia Hernández-Villanueva Sánchez";
 const MEDICO_REPETIDO = "Dr. Repetido Ficticio Canto";
 const MEDICO_DE_BAJA = "Dr. Baja Ficticio Sin Solicitudes";
@@ -232,6 +236,7 @@ async function sembrar(): Promise<Sembrado> {
         procedimiento_texto: `${p.cx[1]} derecha`,
         lado: "derecho",
         prioritaria: !!p.prioritaria,
+        observaciones: i ? null : OBSERVACIONES,
         ruta: i % 3 ? "ambulatoria" : "con_ingreso",
       },
       p_protocolo: {
@@ -418,6 +423,8 @@ for (const tamano of [
           "999 000 0001",
         );
         await expect(page.locator("[data-telefonos]")).toHaveCount(1);
+        await expect(detalle.locator("[data-observaciones]")).toHaveText(OBSERVACIONES);
+        await captura(page, `observaciones-${tamano.nombre}-${tema}`);
         await detalle.getByRole("button", { name: "Cerrar" }).click();
         await expect(detalle).not.toHaveAttribute("data-abierto", "");
 

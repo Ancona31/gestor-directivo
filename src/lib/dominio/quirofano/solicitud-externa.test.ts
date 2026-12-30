@@ -191,6 +191,15 @@ describe("teléfonos de contacto", () => {
 });
 
 describe("cargaSolicitud", () => {
+  it("las observaciones van con sus renglones; vacías no van ni faltan", () => {
+    const con = (observaciones: string) => ({ ...completo(), observaciones });
+    expect(cargaSolicitud(con(" Vive lejos.\nSolo lunes. ")).p_cirugia.observaciones).toBe(
+      "Vive lejos.\nSolo lunes.",
+    );
+    expect(cargaSolicitud(con(" \n ")).p_cirugia.observaciones).toBeNull();
+    expect(faltasSolicitud(con(""), HOY, VIGENCIAS_DE_FABRICA)).toEqual([]);
+  });
+
   it("lo que recibe la base", () => {
     const c = cargaSolicitud(completo());
     expect(c.p_paciente).toEqual({

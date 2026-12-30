@@ -350,6 +350,14 @@ function HojaDetalle({
             claseTitulo="text-texto-secundario"
             claseDato="text-texto"
           />
+          {s.observaciones ? (
+            <>
+              <dt className="text-texto-secundario">Observaciones</dt>
+              <dd className="whitespace-pre-line text-texto" data-observaciones="">
+                {s.observaciones}
+              </dd>
+            </>
+          ) : null}
           <dt className="text-texto-secundario">La mandaste</dt>
           <dd className="text-texto">el {fechaDiaMes(s.enviadaEl)}</dd>
         </dl>

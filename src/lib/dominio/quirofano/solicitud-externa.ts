@@ -53,6 +53,9 @@ export interface PuntoFormulario {
   fecha: string;
 }
 
+/** Letras que admiten las observaciones para la jefatura (igual que la base). */
+export const OBSERVACIONES_MAX = 500;
+
 export interface FormularioExterna {
   nss: string;
   agregado: string;
@@ -69,6 +72,8 @@ export interface FormularioExterna {
   prioritaria: boolean | null;
   ruta: Ruta | null;
   protocolo: Record<PuntoProtocolo, PuntoFormulario>;
+  /** Para la jefatura; pueden ir vacías. */
+  observaciones: string;
 }
 
 export function formularioVacio(): FormularioExterna {
@@ -91,6 +96,7 @@ export function formularioVacio(): FormularioExterna {
       vpo: { ok: false, fecha: "" },
       vpa: { ok: false, fecha: "" },
     },
+    observaciones: "",
   };
 }
 
@@ -265,6 +271,8 @@ export interface CargaSolicitud {
     procedimiento_id: string | null;
     prioritaria: boolean | null;
     ruta: Ruta | null;
+    /** Para la jefatura; el proveedor no las ve. */
+    observaciones: string | null;
     sangre_paquetes: number | null;
     sangre_tipo: TipoSangre | null;
   };
@@ -294,6 +302,7 @@ export function cargaSolicitud(f: FormularioExterna): CargaSolicitud {
       procedimiento_id: f.operacion.codigo?.procedimientoId ?? null,
       prioritaria: f.prioritaria,
       ruta: f.ruta,
+      observaciones: f.observaciones.trim() || null,
       sangre_paquetes: f.sangre.requiere ? f.sangre.paquetes : null,
       sangre_tipo: f.sangre.requiere ? f.sangre.tipo : null,
     },
