@@ -404,6 +404,8 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   const [enviando, setEnviando] = useState(false);
   const enviandoRef = useRef(false);
   const [errorEnvio, setErrorEnvio] = useState<{ codigo: string; texto: string } | null>(null);
+  /** La base no aceptó a ese cirujano: se dice en su pregunta, con lo demás intacto. */
+  const [errorCirujano, setErrorCirujano] = useState<{ id: string; texto: string } | null>(null);
   const [errorLectura, setErrorLectura] = useState<string | null>(null);
   const [dxQ, setDxQ] = useState("");
   // Búsqueda en CIE-10 (texto desde 3 letras, código desde 2; la vieja se cancela al escribir).
@@ -766,6 +768,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setClaves(nuevasClaves());
     setHechos([]);
     setErrorEnvio(null);
+    setErrorCirujano(null);
     setDxQ("");
     setCamaEscrita("");
     setVerHb(false);
@@ -785,6 +788,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     setClaves({ ...c.claves, bateria: c.claves.bateria ?? nuevaClave() });
     setHechos(c.hechos ?? []);
     setErrorEnvio(null);
+    setErrorCirujano(null);
     setDxQ("");
     // Las fotos no se guardan en el borrador: al retomar se toman otra vez (datosDeBorrador).
     setFotosLesion([]);
@@ -856,6 +860,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     enviandoRef.current = true;
     setEnviando(true);
     setErrorEnvio(null);
+    setErrorCirujano(null);
     try {
       const r = await confirmarIngreso({ claves, datos: d, hechos });
       if (r.ok) {
@@ -939,6 +944,13 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         return;
       }
       if (r.parcial) setHechos(r.parcial.hechos);
+      if (r.campo === "cirujano" && !r.parcial && d.cirujano && def.pasos(d).includes("cirujano")) {
+        setErrorCirujano({ id: d.cirujano.id, texto: r.error });
+        enviar({ tipo: "editar", paso: "cirujano" });
+        // La lista pudo cambiar desde que se abrió.
+        router.refresh();
+        return;
+      }
       setErrorEnvio({ codigo: r.codigo, texto: r.error });
     } catch {
       setErrorEnvio(
@@ -1122,36 +1134,45 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
               ? "Operó en suplencia; después eliges a su médico tratante."
               : "Si es médico de base, queda como su médico tratante. El rol no avanza.",
           contenido: (
-            <GrupoOpcionesEmbudo etiqueta={titular ? "Médicos de base" : "Médicos del servicio"}>
-              {lista.map((m) => (
-                <OpcionEmbudo
-                  key={m.id}
-                  titulo={m.nombre}
-                  descripcion={
-                    m.esJefe ? "Jefe de servicio · después eliges a su médico tratante" : undefined
-                  }
-                  icono="persona"
-                  color="azul"
-                  seleccionada={(titular ? d.titular?.id : d.cirujano?.id) === m.id}
-                  onClick={() =>
-                    elegir(
-                      (x) => {
-                        const y = titular
-                          ? { ...x, titular: { id: m.id, nombre: m.nombre } }
-                          : {
-                              ...x,
-                              cirujano: { id: m.id, nombre: m.nombre },
-                              titular: x.titular?.id === m.id ? null : x.titular,
-                            };
-                        return { ...y, medico: medicoPosqx(y) };
-                      },
-                      undefined,
-                      titular ? undefined : { limpiar: ["med"], marcar: [] },
-                    )
-                  }
-                />
-              ))}
-            </GrupoOpcionesEmbudo>
+            <>
+              {!titular && errorCirujano?.id === d.cirujano?.id && errorCirujano ? (
+                <Aviso tono="atencion" titulo={tituloDeError("dato")} anunciar="urgente">
+                  {errorCirujano.texto}
+                </Aviso>
+              ) : null}
+              <GrupoOpcionesEmbudo etiqueta={titular ? "Médicos de base" : "Médicos del servicio"}>
+                {lista.map((m) => (
+                  <OpcionEmbudo
+                    key={m.id}
+                    titulo={m.nombre}
+                    descripcion={
+                      m.esJefe
+                        ? "Jefe de servicio · después eliges a su médico tratante"
+                        : undefined
+                    }
+                    icono="persona"
+                    color="azul"
+                    seleccionada={(titular ? d.titular?.id : d.cirujano?.id) === m.id}
+                    onClick={() =>
+                      elegir(
+                        (x) => {
+                          const y = titular
+                            ? { ...x, titular: { id: m.id, nombre: m.nombre } }
+                            : {
+                                ...x,
+                                cirujano: { id: m.id, nombre: m.nombre },
+                                titular: x.titular?.id === m.id ? null : x.titular,
+                              };
+                          return { ...y, medico: medicoPosqx(y) };
+                        },
+                        undefined,
+                        titular ? undefined : { limpiar: ["med"], marcar: [] },
+                      )
+                    }
+                  />
+                ))}
+              </GrupoOpcionesEmbudo>
+            </>
           ),
         };
       }

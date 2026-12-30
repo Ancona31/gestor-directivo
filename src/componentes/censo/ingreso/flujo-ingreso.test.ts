@@ -53,7 +53,7 @@ import {
   valoracionesDelIngreso,
 } from "./flujo-ingreso";
 import { bateriaEnBlanco, type FijoBateria } from "@/lib/dominio/censo";
-import { avanzar, iniciarFlujo } from "@/componentes/ui/embudo-flujo";
+import { avanzar, editarDesdeResumen, iniciarFlujo } from "@/componentes/ui/embudo-flujo";
 
 /** Batería con fecha elegida (ayer respecto del ingreso de prueba) y los valores tecleados. */
 const bateria = (
@@ -1299,6 +1299,26 @@ describe("posquirúrgico: quien operó no puede ser tratante (1242)", () => {
     // Sin el dato (o sin jefe activo): la lista de antes.
     expect(cirujanosDelPosquirurgico(medicos, []).map((m) => m.id)).toEqual(["m1", "m2"]);
     expect(medicos.map((m) => m.id)).toEqual(["m1", "m2"]);
+  });
+  it("si la base no acepta al cirujano: vuelve a «¿Quién lo operó?», y con otro regresa al resumen", () => {
+    const def = definicionIngreso();
+    const capturado: Partial<DatosEmbudoIngreso> = {
+      cirugia: "urgencia",
+      operacion: { cie9: "79.35", descripcion: "Reducción abierta con fijación interna, fémur" },
+      operacionTexto: "Osteosíntesis de prueba",
+      motivoUrg: "fractura_expuesta",
+      cama: "305-A",
+    };
+    const d = posqx({ ...capturado, cirujano: medicos[0] });
+    const f = editarDesdeResumen(def, d, { ...iniciarFlujo("qx"), actual: "resumen" }, "cirujano");
+    expect(f.actual).toBe("cirujano");
+    // Otro médico de base: un toque y al resumen, sin volver a preguntar nada.
+    const deBase = posqx({ ...capturado, cirujano: medicos[1] });
+    expect(avanzar(def, deBase, f).actual).toBe("resumen");
+    expect(deBase).toMatchObject(capturado);
+    expect(planDeIngreso(deBase).ingreso.cirujanoId).toBe("m2");
+    // El jefe no puede ser tratante: solo se pregunta eso.
+    expect(avanzar(def, posqx({ ...capturado, cirujano: jefe }), f).actual).toBe("med");
   });
   it("urgencia sin registrar: se elige al jefe, luego al tratante, y el plan lleva a los dos", () => {
     const def = definicionIngreso();

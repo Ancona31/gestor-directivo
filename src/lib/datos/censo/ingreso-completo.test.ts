@@ -297,6 +297,20 @@ describe("ingreso completo (sin pantalla)", () => {
       error: "La cama 12 ya está ocupada.",
       parcial: undefined,
     });
+    // El cirujano que no suplía ese día: dice qué dato es, para regresar a su pregunta.
+    expect(
+      await con({
+        code: "22023",
+        message: "Ese médico no suplía ese día: elige a otro",
+        hint: "cirujano",
+      }),
+    ).toEqual({
+      ok: false,
+      codigo: "dato",
+      error: "Ese médico no suplía ese día: elige a otro",
+      campo: "cirujano",
+      parcial: undefined,
+    });
     expect(await con({ code: "P0001", message: "No se puede." })).toMatchObject({
       ok: false,
       codigo: "regla",
