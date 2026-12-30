@@ -149,12 +149,34 @@ describe("la entrada del paciente (1439)", () => {
     expect(llamadas("atencion_contacto").every((a) => a.p_persona === PERSONA)).toBe(true);
   });
 
+  it("enseña el número que escribió, también al recargar; al corregirlo queda el nuevo", async () => {
+    const { token, sello } = await delQr(CANAL, HOY);
+    const { sesion } = await entrar(token, sello);
+    rpc.mockClear();
+    const otra = await pedir({ que: "abrir", token, sesion, sello: null });
+    expect(otra.lo).toMatchObject({ inicio: { afiliacion: datos.afiliacion } });
+    // Recargar vuelve a leer y no cuenta como otra entrada.
+    expect([llamadas("atencion_inicio").length, llamadas("atencion_entrar").length]).toEqual([
+      1, 0,
+    ]);
+    const nuevos = { ...datos, afiliacion: ` ${datos.afiliacion} ` };
+    rpc.mockClear();
+    const bien = await pedir({ que: "entrar", token, sesion: otra.sesion, datos: nuevos });
+    expect(llamadas("atencion_entrar")).toHaveLength(1);
+    expect(bien.lo).toMatchObject({ inicio: { conQr: true, afiliacion: datos.afiliacion } });
+    // La CURP no va en la sesión.
+    expect(Buffer.from(bien.sesion!.split(".")[0], "base64url").toString()).not.toContain(
+      datos.curp,
+    );
+  });
+
   it("lo que no pasa la revisión no llega a la base, y al esperar lo dice", async () => {
     const { token, sello } = await delQr(CANAL, HOY);
     const { sesion } = await entrar(token, sello);
     const mal = await pedir({ que: "entrar", token, sesion, datos: { ...datos, curp: "X" } });
     expect(mal.error).toBeTruthy();
-    expect(mal.lo).toMatchObject({ inicio: null });
+    // Al corregir, si no se pudo se queda con los que ya tenía.
+    expect(mal.lo).toMatchObject({ inicio: { afiliacion: datos.afiliacion } });
     const corto = { que: "contacto", token, sesion, telefono: "55", correo: "" } as const;
     expect((await pedir(corto)).error).toBeTruthy();
     expect(llamadas("atencion_entrar")).toHaveLength(1);

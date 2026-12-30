@@ -88,6 +88,8 @@ export const delAparato = (valor: string | undefined) =>
 interface Sesion {
   /** Null: abrió, pero todavía no dice quién es. */
   persona: string | null;
+  /** El número de afiliación que escribió, para que pueda revisarlo. */
+  afiliacion?: string | null;
   /** De qué día es el QR con que llegó; null, llegó con la dirección fija. */
   dia: string | null;
   /** La queja que acaba de mandar. */
@@ -141,6 +143,7 @@ export async function atenderAlPaciente(
 
   const previa = leerSesion(canal.id, p.sesion);
   let persona = previa?.persona ?? null;
+  let afiliacion = previa?.afiliacion ?? null;
   // Con el sello de hoy, el QR es de hoy aunque la pestaña venga de otro día.
   const conSello =
     p.que === "abrir" &&
@@ -160,9 +163,19 @@ export async function atenderAlPaciente(
         : nada,
     ]);
     if (r.error || suya.error) throw new Error("No se pudo leer su información.");
-    const inicio = leerInicio(r.data, conQr, direccionDelDocumento, suya.data);
+    const inicio = leerInicio(
+      r.data && { ...objeto(r.data), afiliacion },
+      conQr,
+      direccionDelDocumento,
+      suya.data,
+    );
     return {
-      sesion: firmar(canal.id, { persona: inicio ? persona : null, dia, queja: inicio && queja }),
+      sesion: firmar(canal.id, {
+        persona: inicio ? persona : null,
+        afiliacion: inicio && afiliacion,
+        dia,
+        queja: inicio && queja,
+      }),
       lo: { estado: "abierta", hospital: canal.hospital, servicio: canal.servicio, inicio },
       ...mas,
     } satisfies RespuestaAlPaciente;
@@ -180,8 +193,7 @@ export async function atenderAlPaciente(
 
   if (p.que === "abrir") return responder();
   if (p.que === "entrar") {
-    persona = null;
-    queja = null;
+    // Al corregir sus datos, si no se pudo se queda con los que ya tenía.
     const mal = errorDeDatos(p.datos);
     if (mal) return responder({ error: mal.texto });
     const r = await app.rpc("atencion_entrar", {
@@ -192,7 +204,12 @@ export async function atenderAlPaciente(
       p_ip,
       p_aparato: comoBytea(createHash("sha256").update(aparato).digest()),
     });
-    persona = (r.data as { persona?: string } | null)?.persona ?? null;
+    const entro = (r.data as { persona?: string } | null)?.persona;
+    if (entro) {
+      queja = null;
+      persona = entro;
+      afiliacion = p.datos.afiliacion.trim().slice(0, 30);
+    }
     return segun(r, NO_ENTRO);
   }
   // Lo demás es de quien ya entró; vencida, vuelve a poner sus datos.

@@ -16,11 +16,13 @@ import {
   Tarjeta,
   Titulo,
 } from "./piezas";
+import { useAlDia } from "./Revisar";
 import type { Pedir } from "./usePaciente";
 
 /** Cómo va su paciente en piso. Con fecha, abrirla cuenta como que ya la vio. */
 export function Piso({
   inicio: { piso, nombre, turno, haySuTurno, sinTurno },
+  revisar,
   pedir,
   alVolver,
   alVerTurno,
@@ -29,6 +31,8 @@ export function Piso({
   aviso,
 }: {
   inicio: InicioDelPaciente;
+  /** Lo que sale si no hay nada que mostrar. */
+  revisar: ReactNode;
   pedir: Pedir;
   alVolver: () => void;
   alVerTurno: () => void;
@@ -36,6 +40,7 @@ export function Piso({
   sacando: boolean;
   aviso: ReactNode;
 }) {
+  const listo = useAlDia(pedir);
   const fecha = piso?.va?.fecha ?? null;
   useEffect(() => {
     if (fecha) void pedir({ que: "fecha" });
@@ -46,8 +51,7 @@ export function Piso({
     return (
       <>
         {atras}
-        <Titulo>Su paciente en piso</Titulo>
-        <Solo titulo="Hoy no aparece en piso" texto="Pregunte en el módulo de informes." />
+        {listo ? revisar : null}
       </>
     );
   const { va } = piso;

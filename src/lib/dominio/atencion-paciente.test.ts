@@ -71,6 +71,7 @@ describe("lo que lee el paciente", () => {
   it("solo lo de la lista, aunque la base mande de más", () => {
     expect(leerInicio(base, true, ninguna)).toEqual({
       nombre: base.nombre,
+      afiliacion: null,
       telefono: "0014",
       respuesta: { texto: "Venga el lunes.", en: "2026-12-24T10:00:00Z" },
       turno: { numero: 12, quien: "María S.", pasa: false, antes: 1 },

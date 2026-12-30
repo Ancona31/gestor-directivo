@@ -36,10 +36,17 @@ async function entrarJefe(page: Page, j: Jefatura) {
   await expect(page).toHaveURL(/\/jefatura$/);
 }
 
-async function entrarPaciente(page: Page, ruta: string, nombre: string) {
+const REVISE = "Revise bien el nombre y el número";
+
+async function entrarPaciente(
+  page: Page,
+  ruta: string,
+  nombre: string,
+  afiliacion = "0000 00 0014",
+) {
   await page.goto(ruta);
   await page.getByLabel("Nombre completo").fill(nombre);
-  await page.getByLabel("Número de afiliación").fill("0000 00 0014");
+  await page.getByLabel("Número de afiliación").fill(afiliacion);
   await page.getByLabel("CURP").fill(CURP);
   // Se abre ahí mismo y se cierra, sin perder lo escrito ni estorbar para entrar.
   const aviso = page.getByText("Dar sus datos es voluntario.");
@@ -435,7 +442,7 @@ test("Mi fecha: en espera la pide, el jefe la ve en «Buscan fecha», y con fech
   await ajeno.getByRole("button", { name: /^Mi fecha de cirugía/ }).click();
   await ajeno.getByLabel(/Teléfono/).fill("5500000077");
   await ajeno.getByRole("button", { name: "Seguir" }).click();
-  await expect(ajeno.getByText(/No encontramos información con esos datos/)).toBeVisible();
+  await expect(ajeno.getByRole("heading", { name: REVISE })).toBeVisible();
   await ajeno.close();
 
   await entrarPaciente(tel, fija, "maria girasol");
@@ -562,13 +569,43 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
   await tel.getByLabel(/Teléfono/).fill("5500000014");
   await tel.getByRole("button", { name: "Seguir" }).click();
-  await expect(tel.getByText("Hoy no aparece en piso")).toBeVisible();
+  await expect(tel.getByRole("heading", { name: REVISE })).toBeVisible();
+  await expect(tel.getByLabel("Número de afiliación")).toHaveValue("0000 00 0014");
 
   psql(`insert into public.estancias (unidad_id, servicio_id, paciente_id, clave_idempotencia, via_ingreso, edad_al_ingreso, cama,
                                       diagnostico_cie10, diagnostico_texto, requiere_protocolo)
         select c.unidad_id, c.servicio_id, c.paciente_id, gen_random_uuid(), 'urgencias', 36, '412',
                'M17.1', 'Gonartrosis derecha', true
           from public.cirugias c where c.id = '${cirugia}'`);
+  // La ingresaron después de entrar: al volver a buscar ya sale, sin recargar.
+  await tel.getByRole("button", { name: "Atrás" }).click();
+  await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
+  await expect(tel.getByRole("heading", { name: /^Así va María/ })).toBeVisible();
+
+  // Recargar trae lo último, sin pedirle otra vez sus datos ni contar como otra entrada.
+  const entradas = () =>
+    psql(`select count(*) from public.atencion_personas where servicio_id = '${servicioId}'`);
+  const antes = entradas();
+  await tel.reload();
+  await tel.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
+  await expect(tel.getByRole("heading", { name: /^Así va María/ })).toBeVisible();
+  expect(entradas()).toBe(antes);
+
+  // Un dígito mal: se corrige ahí mismo y sale, sin volver a pedirle su CURP ni su teléfono.
+  const mal = await calle.newPage();
+  await entrarPaciente(mal, conQr, "María Girasol Nube", "0000 00 0024");
+  await mal.getByRole("button", { name: /^Mi paciente está en piso/ }).click();
+  await mal.getByLabel(/Teléfono/).fill("5500000024");
+  await mal.getByRole("button", { name: "Seguir" }).click();
+  await expect(mal.getByRole("heading", { name: REVISE })).toBeVisible();
+  await expect(mal.getByLabel("CURP")).toHaveCount(0);
+  await mal.getByRole("button", { name: "Buscar otra vez" }).click();
+  await expect(mal.getByText(/^Tampoco hay nada que mostrar/)).toBeVisible();
+  await mal.getByLabel("Número de afiliación").fill("0000 00 0014");
+  await mal.getByRole("button", { name: "Buscar otra vez" }).click();
+  await expect(mal.getByRole("heading", { name: /^Así va María/ })).toBeVisible();
+  await mal.close();
+
   const casa = await calle.newPage();
   await entrarPaciente(casa, fija, "María Girasol Nube");
   await casa.getByRole("button", { name: /^Mi paciente está en piso/ }).click();

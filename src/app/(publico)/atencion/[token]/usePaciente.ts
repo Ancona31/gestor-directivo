@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
+  DatosDelPaciente,
   LoDelPaciente,
   PeticionDelPaciente,
   RespuestaAlPaciente,
@@ -9,7 +10,9 @@ import { casilla } from "@/lib/navegacion/pestana";
 type SinSobre<T> = T extends unknown ? Omit<T, "token" | "sesion"> : never;
 /** Lo que se pide; la dirección y la sesión se ponen aquí. */
 export type Pedido = SinSobre<PeticionDelPaciente>;
-export type Pedir = (p: Pedido) => Promise<{ lo: LoDelPaciente | null; error: string | null }>;
+type Respondio = { lo: LoDelPaciente | null; error: string | null };
+export type Pedir = (p: Pedido) => Promise<Respondio>;
+export type Corregir = (datos: DatosDelPaciente) => Promise<Respondio>;
 
 const PACIENCIA_MS = 15_000;
 const SIN_RED = "No se pudo. Revise su internet y vuelva a intentar.";
@@ -33,6 +36,9 @@ function tomarSello(): string | null {
 export function usePaciente(token: string) {
   const [lo, setLo] = useState<LoDelPaciente | null>(null);
   const [sinRed, setSinRed] = useState(false);
+  // Lo que escribió en esta página, para no pedírselo otra vez si corrige sus datos. No se guarda en el aparato.
+  const [curp, setCurp] = useState("");
+  const [contacto, setContacto] = useState<Extract<Pedido, { que: "contacto" }> | null>(null);
   const sesion = useRef<string | null>(null);
   const sello = useRef<string | null>(null);
 
@@ -51,12 +57,24 @@ export function usePaciente(token: string) {
         sesion.current = queda.sesion;
         guardar(token, queda.sesion);
         setLo(queda.lo);
+        if (!queda.error && p.que === "entrar") setCurp(p.datos.curp);
+        if (!queda.error && p.que === "contacto") setContacto(p);
         return { lo: queda.lo, error: queda.error ?? null };
       } catch {
         return { lo: null, error: SIN_RED };
       }
     },
     [token],
+  );
+
+  /** Vuelve a entrar con los datos corregidos y, si aquí mismo dejó su teléfono, lo deja otra vez. */
+  const corregir = useCallback<Corregir>(
+    async (datos) => {
+      const r = await pedir({ que: "entrar", datos });
+      const falta = r.lo?.estado === "abierta" && r.lo.inicio && !r.lo.inicio.telefono;
+      return !r.error && falta && contacto ? pedir(contacto) : r;
+    },
+    [pedir, contacto],
   );
 
   const abrir = useCallback(async () => {
@@ -71,5 +89,5 @@ export function usePaciente(token: string) {
     void abrir();
   }, [abrir, token]);
 
-  return { lo, sinRed, pedir, abrir };
+  return { lo, sinRed, pedir, abrir, curp, corregir };
 }

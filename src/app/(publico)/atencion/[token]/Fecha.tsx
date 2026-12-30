@@ -3,8 +3,9 @@
 import { useEffect, type ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
 import { diaCompleto } from "@/lib/dominio/atencion";
-import { SIN_INFORMACION, type InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
-import { Atras, Cuidado, Final, Informes, LoSuyo, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
+import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
+import { Atras, Cuidado, Final, Informes, LoSuyo, Tarjeta, Titulo, useEnvio } from "./piezas";
+import { useAlDia } from "./Revisar";
 import type { Pedir } from "./usePaciente";
 
 const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
@@ -12,6 +13,7 @@ const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
 /** En qué paso va su cirugía. Con fecha, abrirla cuenta como que ya la vio. */
 export function Fecha({
   cirugia,
+  revisar,
   enPiso,
   telefono,
   pedir,
@@ -19,6 +21,8 @@ export function Fecha({
   alCambiarTelefono,
 }: {
   cirugia: InicioDelPaciente["cirugia"];
+  /** Lo que sale si no hay nada que mostrar. */
+  revisar: ReactNode;
   /** Internado: cómo va se lo dicen en informes, siempre; si no le falta nada, no se dice. */
   enPiso: boolean;
   telefono: string | null;
@@ -27,6 +31,7 @@ export function Fecha({
   alCambiarTelefono: () => void;
 }) {
   const { enviando, enviar, aviso } = useEnvio(pedir);
+  const listo = useAlDia(pedir);
   const fecha = cirugia?.fecha ?? null;
   const puesta = cirugia?.estado === "con_fecha";
   useEffect(() => {
@@ -38,7 +43,7 @@ export function Fecha({
     return (
       <>
         {atras}
-        <Solo titulo="Mi fecha de cirugía" texto={SIN_INFORMACION} />
+        {listo ? revisar : null}
       </>
     );
 
