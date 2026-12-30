@@ -19,7 +19,7 @@
  * base eligen «Programar de todos modos».
  */
 import { CONFIG_CENSO_FABRICA, type ConfigCenso } from "./config";
-import type { JuicioProtocolo, MotivoProtocolo } from "./fila";
+import type { FilaCenso, JuicioProtocolo, MotivoProtocolo } from "./fila";
 
 /** Las claves que el semáforo calcula: el resumen del embudo ya predice cómo quedan. */
 const DEL_SEMAFORO = new Set([
@@ -73,6 +73,56 @@ export const GRAVES_DEL_PROTOCOLO: ReadonlySet<string> = new Set(["hb_baja", "gl
 /** ¿El motivo es un valor grave de laboratorio? */
 export function esGraveDelProtocolo(clave: string): boolean {
   return GRAVES_DEL_PROTOCOLO.has(clave);
+}
+
+/**
+ * La valoración de otra especialidad que sigue abierta (1507, Ángel): «Falta valoración de
+ * Cardiología», con su pendiente. No está en `DEL_SEMAFORO`: el embudo no la captura y su resumen la
+ * toma de la base, así que con una abierta no dice «Tiene protocolo completo».
+ */
+const FALTA_VALORACION = "falta_valoracion";
+
+/** Las interconsultas que hoy detienen al paciente, según la base (una por servicio). */
+export function valoracionesQueFaltan(f: {
+  protocolo?: Pick<JuicioProtocolo, "motivos"> | null;
+}): MotivoProtocolo[] {
+  return (f.protocolo?.motivos ?? []).filter((m) => m.clave === FALTA_VALORACION);
+}
+
+/** ¿Este pendiente es una interconsulta que hoy detiene al paciente? */
+export function esValoracionQueFalta(
+  f: { protocolo?: Pick<JuicioProtocolo, "motivos"> | null },
+  pendienteId: string,
+): boolean {
+  return valoracionesQueFaltan(f).some((m) => m.pendiente_id === pendienteId);
+}
+
+/** El servicio que falta de un motivo así: «Cardiología». */
+export function servicioQueFalta(m: Pick<MotivoProtocolo, "texto">): string {
+  return m.texto.replace(/^Falta (la )?valoración de /, "");
+}
+
+/**
+ * El renglón con su semáforo diciendo lo mismo que el juez: las valoraciones que faltan van con lo
+ * demás que falta y el verde pasa a amarillo. Así la burbuja del Censo, el siguiente paso y
+ * «Ingresos nuevos» no dicen «Listo» de quien espera una interconsulta.
+ */
+export function conValoracionesQueFaltan<T extends Pick<FilaCenso, "semaforo" | "protocolo">>(
+  f: T,
+): T {
+  const faltan = valoracionesQueFaltan(f);
+  if (!faltan.length) return f;
+  return {
+    ...f,
+    semaforo: {
+      ...f.semaforo,
+      color: f.semaforo.color === "verde" ? "amarillo" : f.semaforo.color,
+      motivos: [
+        ...f.semaforo.motivos,
+        ...faltan.map((m) => ({ clave: m.clave, nivel: "amarillo" as const, texto: m.texto })),
+      ],
+    },
+  };
 }
 
 /** Laboratorios abiertos (su clave es el tipo del pendiente): se resuelven capturando una toma. */
@@ -184,6 +234,11 @@ export function accesoMotivoProtocolo(
       return {
         href: m.pendiente_id ? `${ficha}&pendiente=${m.pendiente_id}` : ficha,
         etiqueta: "Ver lo que lo detiene",
+      };
+    case FALTA_VALORACION:
+      return {
+        href: m.pendiente_id ? `${ficha}&pendiente=${m.pendiente_id}` : ficha,
+        etiqueta: "Ver la interconsulta",
       };
     case "vpo_no_apto":
     case "vpa_no_apto":

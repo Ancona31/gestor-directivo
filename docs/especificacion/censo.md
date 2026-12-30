@@ -58,7 +58,7 @@ Con eso el censo agrupa solo al paciente en "pendiente protocolo" o "listo para 
 |---|---|
 | Recién ingresado | Protocolo prequirúrgico incompleto y **menos de 12 h** desde el ingreso (`recien_ingresado_horas`, por servicio; de fábrica 12) |
 | Completar protocolo | Lo mismo con **12 h o más** desde el ingreso. Se deduce al leer (no se guarda; en la base sigue `recien_ingresado`). Chip amarillo con portapapeles; nombre corto «En protocolo» |
-| Listo para programar | Protocolo completo y sin fecha, según **un solo juez** en la base (`app.protocolo_juicio`, 0640). No listo si falta algo del protocolo (no hecho, vencido o por recabar), VPO/VPA «no apto», grave, o lo que detiene «Programar» (piel o infección, otro). Las analíticas fuera de rango solo **avisan** (§ «Protocolo: un juez», abajo) |
+| Listo para programar | Protocolo completo y sin fecha, según **un solo juez** en la base (`app.protocolo_juicio`, 0640). No listo si falta algo del protocolo (no hecho, vencido o por recabar), VPO/VPA «no apto», una valoración de otra especialidad abierta (§8), grave, o lo que detiene «Programar» (piel o infección, otro). Las analíticas fuera de rango solo **avisan** (§ «Protocolo: un juez», abajo) |
 | Programado | Tiene fecha de cirugía (calendario del jefe). Es un hecho: ningún laboratorio, valoración ni bandera de grave lo regresa; si después sale algo serio, «Se sugiere reprogramar» (abajo) |
 | **Alta** (salida 1) | Salida del operado: cirugía pequeña o ambulatoria; pasa a listo para alta |
 | **Prealta** (salida 2) | Salida del operado: a las 24 h de la salida de quirófano es listo para alta (al leer, y la tarea de cada 15 min lo guarda) |
@@ -163,7 +163,7 @@ Igual para el residente, el jefe y el médico de base.
 
 - **El círculo hace lo que sigue, en un toque:** completa; si pide foto, abre la cámara y al guardarla queda hecho; si falta pedirlo, lleva a Imprimir; si falta su resultado, a Capturar; si es una imagen por recabar, abre su hoja de fotos. Lo que tiene su pantalla (programar, cerrar la cirugía) lleva ahí.
 - **Tocar la tarjeta la abre ahí mismo**, una a la vez, con sus fotos y tres botones: **Completar** (o Imprimir, o Capturar) · **Foto** · **Asignar**. Elegir a quién ya lo asigna. Debajo, discreto: la foto de la galería y la nota.
-- **Lo hecho se queda un momento en su lugar** (1.6 s desde el último que se completó): un segundo toque en el mismo punto no completa al paciente siguiente, y quien completa varios seguidos los encuentra donde los vio. Al asentarse la lista, lo que se movió no recibe toques por 0.45 s. Con teclado, el foco pasa al pendiente que sigue, también si otra persona cierra la tarjeta abierta. **Igual en el pase de visita:** un segundo toque no completa otro pendiente del mismo paciente; lo que cerró otra persona espera también, sin decir «Hecho».
+- **Lo hecho se queda un momento en su lugar** (1.6 s desde el último que se completó): un segundo toque en el mismo punto no completa al paciente siguiente, y quien completa varios seguidos los encuentra donde los vio. Al asentarse la lista, por 0.6 s no cuenta el toque donde quedó otro pendiente. Con teclado, el foco pasa al pendiente que sigue; si lo cerró otra persona, solo a otro del mismo paciente. Dejar apretada una tecla no completa uno tras otro. **Igual en el pase de visita:** un segundo toque no completa otro pendiente del mismo paciente; lo que cerró otra persona espera también, sin decir «Hecho».
 - **Todo con «Deshacer», 10 minutos y solo lo propio:** completar, imprimir, capturar (anula esos números y su hoja), asignar (regresa a quien lo tenía) y la foto (se anula). Está en el aviso y, al completar varios, en cada hecho reciente de la lista («N hechos»). Deshacer un pendiente cualquiera que pedía foto no la borra: el círculo ya no pide otra. **En las imágenes, la foto y el pendiente regresan juntos** (abajo).
 - **La regla de todo «Deshacer»: regresa exactamente lo que cambió ese toque**, y lo que cambió solo por él: el permiso de programar, lo que lo detenía, la foto, la solicitud, la vuelta de una serie. Cuenta lo que había en la base, no lo que se veía al abrir la pantalla. **No se ofrece si el guardado no cambió nada** (ya lo tenía esa persona, ya estaba hecho).
 - **Si algo de eso cambió después, no toca nada: dice qué cambió y quién**, y nunca «Se deshizo». Cuenta como cambio que otra persona:
@@ -241,6 +241,14 @@ En un paciente ya operado (en Quirófano o ingresado como posquirúrgico, tambi�
 
 Registro para control y estadística (la solicitud oficial sigue en PHEDS): especialidad y motivo breve opcional. Contador de días. Cada día la bitácora pregunta "¿vino?": sí / no / no y por qué. Sin respuesta ese día = sigue abierta.
 
+**Abierta, quita «Listo para programar»** (Ángel, pedido 141; 1507). Cada servicio que falta por valorar es un motivo del juez: «Falta valoración de Cardiología», con acceso directo a esa interconsulta.
+
+- Cuenta **toda** interconsulta abierta, también la que pidió una VPO o una VPA (esté abierta o ya apta) y la que no es para la cirugía. Con la VPO abierta se ven los dos faltantes: son distintos. Dos al mismo servicio se dicen una vez.
+- **No cuentan** las de seguimiento que se repiten ni el pendiente escrito a mano sin categoría («Otro»). El manejo conjunto no es un pendiente y no cambia.
+- Al contestarla, cancelarla, anularla o cerrarla con «Ya está», el paciente regresa solo al estado que le toca; con «Deshacer» vuelve a faltar. Si pidió algo y va a volver, sigue abierta y sigue faltando.
+- **Solo antes de programar.** Un programado no se mueve ni se le estorba; el operado y el de manejo conservador, igual. «Se opera aceptando el riesgo» la deja pasar.
+- **«Sin protocolo completo»** sirve igual. Si ya estaba puesta y después se pide otra, sigue pasando: se agrega a lo que le falta y la marca no termina sola hasta que se cierre.
+
 ## 9. Graves, urgencias y complicaciones
 
 - **Grave:** bandera con motivo; sección propia arriba; siempre en la entrega de guardia; nunca verde.
@@ -298,6 +306,27 @@ Orden del pase: 1) programación quirúrgica del día; 2) pendientes del piso; 3
 - Mientras se ve a un egresado, los atajos no hacen nada; solo las flechas, que son escoger. Tocar la pantalla no basta. «Visto» dice «Siguiente» y no marca. Al escoger a otro, el egresado sale de la lista y lo escrito se va con él.
 - Una tecla sostenida no completa pendientes uno tras otro.
 - Al deslizar en el teléfono, los ingresos y egresos de otros entran cuando la tarjeta se detiene.
+
+- Con la ficha abierta encima del pase, si egresan a ese paciente la ficha lo dice, quita sus acciones y nada de ella actúa; lo escrito se puede leer. El egresado ya no cuenta en «N de N vistos» y su tarjeta dice «Egresó».
+
+Lo mismo fuera del pase:
+- **Censo del jefe:** «Agregar pendiente» se queda en el paciente con el que se abrió; si egresó, lo dice, no guarda y conserva lo escrito.
+- **Modo pendientes** (computadora, iPad y teléfono): lo elegido va por paciente, no por lugar. Una sola regla para todas las acciones:
+  - Si la acción no se completó (se canceló, no hubo red o la base la rechazó), lo elegido vuelve al mismo pendiente.
+  - Si lo elegido cambió sin que la persona lo tocara, el siguiente Enter, Espacio o toque no actúa hasta que ella elija: en teléfono e iPad, «Seguir con la 302»; en computadora, un renglón o las flechas.
+  - Su propio «Hecho» guardado sí avanza solo, igual que «Más tarde» y «No se pudo». Cuenta como propio lo que se tocó en esa pantalla y quedó guardado.
+  - **La misma persona con dos aparatos:** lo que hace en uno cuenta en el otro como cambio ajeno, también si solo pasa de «Empezar» a «Hecho» en el mismo paciente. Nada actúa ahí hasta que elija.
+  - **«Empezar» abre en el primero de lo que se tocó.** Si alguien lo cierra en ese momento, la tanda abre en otro paciente y también espera a que elija.
+- **En la lista de Pendientes y en el pase,** un pendiente que vuelve porque no se guardó recupera el foco del teclado, y por 0.6 s no cuenta el toque donde quedó otro pendiente.
+- **En las listas** (modo pendientes, Pendientes, el pase, Censo y las del Resumen de piso, también «Sin actualizar hoy»), cuando un renglón cambia de lugar o de alto, por 0.6 s un toque cuenta solo si ese punto era del mismo pendiente antes y después. Da igual qué lo movió: datos nuevos, una foto que se agrega o se quita, algo que se vuelve a leer aparte, un error, algo que aparece arriba, girar, la letra o una imagen que llegan tarde. En una tarjeta abierta que cambió de lugar, además, solo cuenta si ese punto ya era del mismo botón. Al cargar la pantalla, acomodarse a teléfono o computadora es parte del primer pintado y no frena. Lo que se mueve porque la persona abrió una tarjeta, plegó o filtró espera 0.3 s, y solo donde quedó otro pendiente bajo el dedo: antes de eso nadie alcanza a leerlo. El pendiente que regresa con el «Deshacer» propio sí recibe el toque en el acto; los que ese «Deshacer» recorrió, no. Cuando la base solo confirma lo que uno mismo completó (su renglón crece con quién y a qué hora), los que se recorren sí reciben los toques que ya caían en ellos; si en esa misma lectura viene algo ajeno, no.
+- **En la mesa de la computadora y la franja de prioritarios**, un clic solo cuenta si su botón ya llevaba 0.6 s en ese punto, sin importar qué lo movió: la franja de la entrega que pide el jefe, un título que creció o la lista. Lo que mueve la propia persona no frena su siguiente toque (salvo el doble toque, abajo): deslizar, abrir la cola o «Ver todos», girar, el teclado o cambiar el tamaño. Si en ese momento también llegó algo de otra persona, sí. «Voy yo» que no se guardó no cuenta como tomado aquí.
+- **Lo propio se cuenta por cambio, no por pendiente.** Cada acto de la pantalla (Empezar, Hecho, Más tarde, No se pudo, «Voy yo», imprimir, Deshacer) explica un solo cambio: el que él produce en ese pendiente. Al verse en los datos, se gasta. Si después el jefe marca ese mismo pendiente, un compañero lo mueve o la misma persona lo cambia en su otro aparato, es ajeno y frena. Si llegan juntos algo propio y algo ajeno, frena: repetir un toque es aceptable; tocar a otro paciente, no. **Una tarjeta que crece con una foto** frena igual sea de quien sea: por 0.6 s, un toque cuenta solo si ese punto ya era del mismo pendiente. Lo de la tarjeta que no se movió responde en el acto.
+- **Dos toques seguidos de la misma persona nunca caen en otro paciente** (modo pendientes y franja de prioritarios, también en Resumen y en la ficha). Lo que trae el toque propio, sea el siguiente paciente u otro botón del mismo («Hecho» donde estaba «Voy yo», «Empezar» o «Seguir con»), recibe toques y teclas a los 0.8 s de verse. Vale la hora en que se tocó, no la hora en que el aparato lo procesó. Escoger otro con las flechas o en su renglón quita la espera. Igual «No ahora» en los pasos que no son pendientes y «Empezar» en «Lo que sigue». No cambia nada a la vista. Quien completa varios mirando cada uno no pierde toques. Regla: `pendientera/toque-propio.ts`.
+- **En la ficha del que egresó** se puede leer, plegar y copiar. «¿Para cuándo?» y «Diagnóstico», si ya estaban abiertas, lo dicen y no guardan; lo escrito sigue a la vista.
+- **Pendientes en teléfono:** quien entra o sale espera a que la tarjeta se detenga; al deslizar no se salta a nadie.
+- **Pendientes en iPad:** si la cama que se ve se queda sin pendientes por otra persona, el panel lo dice y no pasa a otra cama.
+- **«Qué vigilar» en la entrega:** lo escrito justo antes de «Siguiente» se guarda en su paciente.
+- **Imprimir (censo, solicitud y todas las solicitudes):** cerrar mientras se prepara cancela: lo que llegue tarde no se imprime, no marca el pendiente ni aparece en la hoja de otro. Si el servidor ya había apartado el folio, ese folio queda sin usar.
 
 Entrega de guardia guiada: recorre ingresos, listos para egreso, egresados, cirugías realizadas y suspendidas (verificar que estén registradas), pendientes prioritarios y actualizaciones diarias faltantes; ayuda a marcar egresables (posoperados de más de 24 h en buenas condiciones). Vista tarjeta en celular, un paciente a la vez.
 
@@ -410,7 +439,8 @@ Origen y citas: `docs/especificacion/origen/fallas-de-fondo-6-dic.md`. Migracion
   lista. La app no recalcula: muestra lo que trae la fila (`protocolo.motivos` y `protocolo.avisos`).
 - **Falta o aviso, en una sola lista** (`app.protocolo_es_aviso`; espejo en
   `AVISOS_DEL_PROTOCOLO`, con prueba que los compara). **Bloquean** el camino normal: lo que
-  falta, está vencido o por recabar; VPO o VPA «no apto»; grave; y las detenciones de «Programar».
+  falta, está vencido o por recabar; VPO o VPA «no apto»; la valoración de otra especialidad
+  abierta (1507, §8); grave; y las detenciones de «Programar».
   **Avisan** (no bloquean): Hb baja, TP prolongado, plaquetas bajas, glucosa no operable, TSH
   elevada, baja o crítica. El aviso se ve con su número y su umbral («Plaquetas 132 mil, menor de
   150 mil») en la ficha, en «Completar protocolo» y en el paso de programar. Los avisos se calculan

@@ -176,6 +176,9 @@ end $$;
 
 -- ── 4. Lo que lo impide, y lo que solo se dice ─────────────────────────────────
 do $$
+declare
+  v_caso text;
+  v_estado text;
 begin
   perform pg_temp.como('d4');
   -- Grave: se pide como urgencia; no se guarda nada.
@@ -192,6 +195,17 @@ begin
   perform app.fn_contestar_material(pg_temp.k('nuevo'), true);
   assert app.programar_directo_ver(pg_temp.k('nuevo')) -> 'faltan' @> '[{"clave": "material", "texto": "Falta elegir el material"}]';
   assert app.programar_directo_ver(pg_temp.k('nuevo')) -> 'impide' = 'null';
+  -- La valoración de otra especialidad (1507) se dice una sola vez, en protocolo y en el ya operado; contestada o cancelada, ya no.
+  for v_caso, v_estado in select * from (values ('nuevo', 'recien_ingresado'), ('otro', 'en_evolucion')) x (caso, estado) loop
+    assert (pg_temp.estancia(v_caso)).estado::text = v_estado, v_caso;
+    perform app.fn_crear_pendiente(pg_temp.k(v_caso), 'interconsulta', 'Cardiología', '{"servicio": "Cardiología", "ambito": "dentro"}', gen_random_uuid());
+    assert (select count(*) from jsonb_array_elements(app.programar_directo_ver(pg_temp.k(v_caso)) -> 'faltan') f
+             where f ->> 'texto' = 'Falta valoración de Cardiología') = 1, app.programar_directo_ver(pg_temp.k(v_caso))::text;
+    assert app.programar_directo_ver(pg_temp.k(v_caso)) -> 'impide' = 'null', 'se dice, no detiene';
+    perform app.fn_cancelar_pendiente((select p.id from public.pendientes p where p.estancia_id = pg_temp.k(v_caso)
+                                        and p.tipo = 'interconsulta' and p.estado = 'abierto'), 'Ya no hace falta');
+    assert app.programar_directo_ver(pg_temp.k(v_caso))::text not like '%valoración de Cardiología%';
+  end loop;
   -- Con su cirugía suspendida también se puede.
   perform pg_temp.cirugia('suspendido', 'cx_susp', 'suspendida');
   assert not (app.fn_programar_directo(pg_temp.k('suspendido')) ->> 'repetido')::boolean;

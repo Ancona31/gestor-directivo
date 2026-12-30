@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { recibeToques } from "./apoyo/reposo";
 import {
   clienteAnonimo,
   crearEnlacePersona,
@@ -139,6 +140,7 @@ test("tanda de punta a punta en el teléfono: Empezar, Hecho, Hecho, Hecho, al c
     const tarea = t.locator("[data-tarea]");
     await expect(tarea).toContainText(`la ${cama}`, { timeout: 20_000 });
     await expect(t.locator("[data-cuenta-modo]")).toContainText("ambulancia");
+    await recibeToques(page);
     await tocar(t.locator("[data-hacer]"));
   }
   await expect(t.locator("[data-al-corriente]")).toBeVisible({ timeout: 20_000 });
@@ -158,6 +160,7 @@ test("«No se pudo» con motivo: se anota con mi nombre y lo dice al corriente",
   const t = telefono(page);
   await tocar(t.locator("[data-empezar]"));
   await expect(t.locator("[data-tarea]")).toContainText("la 307");
+  await recibeToques(page);
   await tocar(t.locator("[data-no-ahora]"));
   const hoja = page.locator("[data-hoja-no-ahora]");
   await expect(hoja).toBeVisible();
@@ -204,6 +207,9 @@ test("un prioritario del jefe interrumpe el modo en el acto; la tanda queda en p
   await expect(pri).toContainText("Interconsulta a Hematología");
   await expect(pri).toContainText("No se puede dejar para más tarde");
   await expect(pri.locator("[data-en-pausa]")).toContainText("Solicitar ambulancias (2) · 1 de 2");
+  // Entró solo: primero lo escoge (el toque que ya venía no lo toma).
+  await tocar(pri.locator("[data-seguir-con]"));
+  await page.waitForTimeout(900);
   // Solo «Voy yo» (y, ya mío, «Hecho» y «No se pudo»): nada de «No ahora».
   await expect(pri.locator("[data-no-ahora]")).toHaveCount(0);
   await tocar(pri.locator("[data-voy-yo]"));
@@ -246,6 +252,11 @@ test("dos residentes a la vez: lo que toma uno sale de la propuesta del otro", a
     "Solicitar ambulancias (2) · 0 de 2",
   );
   // El otro empieza lo suyo: cada quien con su tanda.
+  // Cambió sola: primero la escoge (pedido 115).
+  await expect(e2.locator("[data-seguir-con]")).toBeVisible();
+  await dos.waitForTimeout(900); // recién salido no recibe el toque que ya venía
+  await e2.locator("[data-seguir-con]").click();
+  await dos.waitForTimeout(900);
   await e2.locator("[data-caja=mio] [data-empezar]").click();
   await expect(e2.locator("[data-caja=mio]")).toContainText("Lo mío, en curso", {
     timeout: 20_000,
@@ -293,6 +304,7 @@ test("volver a entrar navegando, sin recargar: retoma donde iba", async ({ brows
   const t = telefono(page);
   await tocar(t.locator("[data-empezar]"));
   await expect(t.locator("[data-tarea]")).toContainText("la 301");
+  await recibeToques(page);
   await tocar(t.locator("[data-hacer]"));
   // El aviso («Resuelto · Deshacer») sale encima de la barra de acciones: no tapa «Salir» (se
   // puede tocar de inmediato) ni «Hecho» / «No ahora».
@@ -312,6 +324,7 @@ test("volver a entrar navegando, sin recargar: retoma donde iba", async ({ brows
   await expect(page).toHaveURL(/\/hoy$/);
   await alModo(page, "2 de 2", "Volver al modo");
   await expect(t.locator("[data-tarea]")).toContainText("la 302");
+  await recibeToques(page);
   await tocar(t.locator("[data-hacer]"));
   await expect(t.locator("[data-al-corriente]")).toBeVisible({ timeout: 20_000 });
   // Todo fue navegación del cliente: la página nunca se recargó.

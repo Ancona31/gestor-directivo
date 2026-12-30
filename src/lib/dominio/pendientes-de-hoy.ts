@@ -589,6 +589,34 @@ function agrupar(pedidos: PedidoDeHoy[], pacientes: Map<string, PacienteDeHoy>):
     );
 }
 
+/** Lo que se necesita de un pendiente abierto para contarlo. */
+export interface AbiertoParaContar {
+  estanciaId: string;
+  /** Marca vigente del jefe (0380), como venga: sí o no, o el prioritario mismo. */
+  prioritario?: unknown;
+  delJefe?: boolean;
+}
+
+/** «Prioritario por terminar»: la única definición, la del filtro «Prioritarios» de esta lista. */
+export const esPrioritarioPorTerminar = (
+  p: Pick<AbiertoParaContar, "prioritario" | "delJefe">,
+): boolean => !!p.prioritario || !!p.delJefe;
+
+export interface CuentaDePendientes {
+  /** Pacientes con algún pendiente abierto. */
+  pacientes: number;
+  /** Pendientes abiertos que deja ver el filtro «Prioritarios». */
+  prioritarios: number;
+}
+
+/** Cuántos pacientes tienen pendientes y cuántos prioritarios faltan, de lo abierto. */
+export function contarPendientes(abiertos: readonly AbiertoParaContar[]): CuentaDePendientes {
+  return {
+    pacientes: new Set(abiertos.map((p) => p.estanciaId)).size,
+    prioritarios: abiertos.filter(esPrioritarioPorTerminar).length,
+  };
+}
+
 /** ¿Pasa el filtro? «Míos»: asignado a quien mira o de un paciente suyo (tratante). */
 export function pasaFiltro(
   p: PedidoDeHoy,
@@ -596,7 +624,7 @@ export function pasaFiltro(
   yo: string | null | undefined,
   tratanteDe: (estanciaId: string) => string | null,
 ): boolean {
-  if (filtro === "prioritarios") return !!p.prioritario || p.delJefe;
+  if (filtro === "prioritarios") return esPrioritarioPorTerminar(p);
   if (filtro === "mios") return !!yo && (p.asignadoA?.id === yo || tratanteDe(p.estanciaId) === yo);
   return true;
 }

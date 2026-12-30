@@ -157,7 +157,7 @@ export interface ProgramarCirugia {
 export interface MotivoProtocolo {
   /**
    * La clave del semáforo (`hb_baja`, `falta_vpa`, `vpa_no_apto`, `grave`…), el tipo del laboratorio
-   * abierto (`actualizar_labs`, `tomar_tsh`…), `detencion`, `estado` o `sin_protocolo`.
+   * abierto (`actualizar_labs`, `tomar_tsh`…), `falta_valoracion` (1507), `detencion`, `estado` o `sin_protocolo`.
    */
   clave: string;
   nivel: string;

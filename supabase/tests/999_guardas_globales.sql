@@ -655,6 +655,7 @@ begin
     ('app.protocolo_es_aviso(text)', '{authenticated,service_role}'),
     ('app.protocolo_avisos(jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_detalle(public.estancias, jsonb, text[])', '{authenticated,service_role}'),
+    ('app.valoraciones_que_faltan(public.estancias)', '{authenticated,service_role}'),
     ('app.protocolo_detenciones(public.estancias)', '{authenticated,service_role}'),
     ('app.protocolo_juicio(public.estancias, jsonb)', '{authenticated}'),
     ('app.motivo_sin_protocolo_texto(text)', '{authenticated,service_role}'),
@@ -1249,6 +1250,10 @@ begin
     ('app.firma_de_formato(uuid, uuid, uuid)', '{}'),
     ('app.firma_de_hoja(uuid, uuid)', '{}'),
     ('app.fn_firma_de_hoja(uuid)', '{authenticated}'),
+    ('app.autoriza_de_formato(uuid)', '{}'),
+    ('app.guardado_en_hoja(uuid, uuid, boolean)', '{}'),
+    ('app.autoriza_de_hoja(uuid, uuid)', '{}'),
+    ('app.fn_autoriza_de_hoja(uuid)', '{authenticated}'),
     ('app.fn_datos_formato(uuid)', '{authenticated}'),
     -- Pendientes que pide el médico de base y su asignación a un residente (0352).
     ('app.crear_pendiente_manual(uuid, public.tipo_pendiente, text, jsonb, uuid)', '{}'),

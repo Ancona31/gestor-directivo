@@ -57,6 +57,7 @@ import {
   deshacerDiferirAltaAccion,
   diferirAltaAccion,
 } from "./acciones";
+import { yaEgreso } from "@/lib/dominio/pase/en-vivo";
 import { usePiso } from "./contexto";
 import { useSeriesDe } from "./Series";
 import { ETIQUETA_FRECUENCIA } from "@/lib/dominio/pendientes-recurrentes";
@@ -84,11 +85,14 @@ export function HojaParaCuando({
   alCerrar,
   p,
   alta: leida,
+  egresado = false,
 }: {
   abierto: boolean;
   alCerrar: () => void;
   p: PacienteDelCenso;
   alta?: AltaIniciada | null;
+  /** Egresó con la hoja abierta: lo dice y ya no guarda. */
+  egresado?: boolean;
 }) {
   const piso = usePiso();
   const router = useRouter();
@@ -202,7 +206,7 @@ export function HojaParaCuando({
               onClick={() => guardar({ fecha })}
               cargando={guardando || confirmando}
               textoCargando="Guardando…"
-              disabled={!fecha}
+              disabled={!fecha || egresado}
               data-guardar-fecha-alta=""
             >
               {alta ? "Cambiar el día" : "Dar de alta ese día"}
@@ -215,6 +219,11 @@ export function HojaParaCuando({
       }
     >
       <div className="flex flex-col gap-2 pb-2" role="group" aria-label="Para cuándo">
+        {egresado ? (
+          <p role="alert" data-ya-egreso="" className="px-1 text-subencabezado text-rojo-texto">
+            {yaEgreso(nombre)}
+          </p>
+        ) : null}
         {!alta && series.length > 0 ? (
           <p
             className="flex items-start gap-1.5 px-1 text-pie text-texto-secundario"
@@ -253,7 +262,7 @@ export function HojaParaCuando({
                 titulo={o.titulo}
                 detalle={detalleParaCuando(o.dias, sumarDias(hoy, o.dias))}
                 actual={alta?.dias === o.dias}
-                deshabilitada={guardando || confirmando}
+                deshabilitada={guardando || confirmando || egresado}
                 alElegir={() => guardar({ dias: o.dias })}
                 dato={String(o.dias)}
               />
@@ -649,7 +658,7 @@ export function HojaDiferirAlta({
  * inició, con «Cambiar día») y, por si se complica, «Diferir alta» (a en evolución; 0550). Antes
  * (t4) era «Cancelar alta» y solo para el alta iniciada; ahora es uno solo para cualquier alta.
  */
-export function TarjetaDeAlta({ p }: { p: PacienteDelCenso }) {
+export function TarjetaDeAlta({ p, egresado }: { p: PacienteDelCenso; egresado?: boolean }) {
   const piso = usePiso();
   const [cambiando, setCambiando] = useState(false);
   const reloj = useReloj();
@@ -733,6 +742,7 @@ export function TarjetaDeAlta({ p }: { p: PacienteDelCenso }) {
           alCerrar={() => setCambiando(false)}
           p={p}
           alta={alta}
+          egresado={egresado}
         />
       ) : null}
     </section>
