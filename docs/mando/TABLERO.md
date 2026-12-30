@@ -237,7 +237,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1472 (395, unido); la 1462 no se usa. **El «No apto» de Piso no tiene número fijo: se le da al quedar listo.** Siguen la 1473 de Quirófano, ya avisada, y luego 361 (1474) y 408 (1475) de Piso; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1473 (419, unido); la 1462 no se usa. **El «No apto» de Piso no tiene número fijo: se le da al quedar listo.** Siguen 361 (1474), ya avisado y archivos vistos, y 408 (1475) de Piso; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
@@ -254,7 +254,7 @@ La última en `develop` es la 1472 (395, unido); la 1462 no se usa. **El «No ap
 | 1484 | 1484 | Quirófano | Pedido 131, alerta en una cirugía ya realizada; la pasa Material en e8a6a0aba, con MCP sí; sin PR todavía; detrás de la 1477 |
 | 1480 | 1480 | Acceso | PR 409 (f753702b3, en verde), pedido 132; captura aprobada por Ángel; lo pasa Base, con MCP sí; faltan ver archivos y su turno, después del 407. Las de Piso (127) y Material (130) que la usan van después |
 | 1475 | 1475 | Piso | Egreso de un programado (72), PR 408, pantallas aprobadas por Ángel; lo pasa Material en f8f9ddf74, con MCP sí; archivos vistos; trae la 1590 y se renumera; después del 361 |
-| 1473 | 1473 | Quirófano | «Salida del operado», y que la base no acepte como cirujano a un suplente de fuera que no cubría el día de la cirugía; la pasó Piso en 19f7f51e4 y Material su último commit, 92af0c738, con MCP sí |
+| 1473 | 1473 | Quirófano | «Salida del operado», y que la base no acepte como cirujano a un suplente de fuera que no cubría el día de la cirugía; PR 419, **unido** |
 | 1476 | 1476 | Quirófano | Su parte del 124 (era la 1475): quitar la cirugía al retirar o anular un ingreso; la pasa Material en 09eb29eb4, con MCP sí; después del 72, la parte 2 del 121 y la 1473 |
 | 1497 | 1497 | Piso | Su parte del 124 (era la 1476); sin ella, la de Quirófano no se nota; faltan capturas para Ángel; revisa Material |
 | 1474 | 1474 | Piso | PR 361 (pedido 102), sí lleva migración; lo pasa Material en 212b6a9b2, con MCP sí; al final de la fila |
