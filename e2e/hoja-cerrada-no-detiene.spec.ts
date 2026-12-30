@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type BrowserContext,
+  type Page,
+  type Request,
+} from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { comparticiones, simularCompartir, simularImpresora } from "./apoyo/impresion";
 import { esAccion } from "./apoyo/red";
@@ -301,3 +308,87 @@ test("computadora: con versión nueva esperando, las hojas del papel no se van h
   await expect(renglon(page, id)).toBeVisible({ timeout: 20_000 });
   await ctx.close();
 });
+
+test("teléfono: con la marca en camino y la hoja cerrada, el siguiente guardado espera su turno", async ({
+  browser,
+}) => {
+  const { j, otraAgrega } = await escenario();
+  const [a, b] = [await otraAgrega("501"), await otraAgrega("502")];
+  const { ctx, page } = await enPendientes(browser, TELEFONO, [compartirEnEspera], j);
+  await expect(renglon(page, b)).toBeVisible({ timeout: 20_000 });
+  await esperarHidratacion(renglon(page, b).locator("[data-circulo]"));
+  await tocarImprimir(page, a);
+  await compartiendo(page, 1);
+  await hojaDe(page).getByLabel("Cerrar").click();
+  await expect(hojaDe(page)).toBeHidden();
+
+  // La marca de la primera se queda en camino hasta que la prueba la deja pasar.
+  const hoja = uuid(
+    psql(`select id from public.formatos_emitidos where pendiente_id = '${uuid(a)}'`),
+  );
+  const lleva = (r: Request, id: string) =>
+    esAccion(r) && (r.postData() ?? "").startsWith(`["${id}"`);
+  let dejarPasar = () => {};
+  const permiso = new Promise<void>((r) => (dejarPasar = r));
+  const orden: string[] = [];
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    if (lleva(r, b)) orden.push("segundo guardado");
+    if (!lleva(r, hoja)) return ruta.fallback();
+    orden.push("marca en camino");
+    await permiso;
+    orden.push("marca suelta");
+    await ruta.fallback().catch(() => {});
+  });
+  await soltar(page, 0);
+  await expect.poll(() => orden).toEqual(["marca en camino"]);
+
+  // Otra persona cambia algo: la pantalla quiere leer mientras la marca sigue en camino.
+  const nuevo = await otraAgrega("503");
+  await page.waitForTimeout(5_000);
+  await renglon(page, b).locator("[data-circulo]").click();
+  await hojaDe(page)
+    .getByRole("button", { name: /sin imprimir/ })
+    .click();
+  await page.waitForTimeout(3_000);
+  expect(orden).toEqual(["marca en camino"]);
+
+  dejarPasar();
+  await expect
+    .poll(() => orden, { timeout: 20_000 })
+    .toEqual(["marca en camino", "marca suelta", "segundo guardado"]);
+  await expect.poll(() => impresa(a), { timeout: 20_000 }).toBe("1");
+  await expect.poll(() => impresa(b), { timeout: 20_000 }).toBe("1");
+  // Y lo de la otra persona llega en cuanto termina.
+  await expect(renglon(page, nuevo)).toBeVisible({ timeout: 20_000 });
+  await ctx.close();
+});
+
+/** Una impresora con el diálogo abierto: avisa que se abrió, y que se cerró no lo avisa nunca. */
+function dialogoAbierto() {
+  window.print = () => void window.dispatchEvent(new Event("beforeprint"));
+}
+
+for (const [aparato, vista, guion] of [
+  ["computadora: con el diálogo de impresión abierto", COMPUTADORA, dialogoAbierto],
+  ["teléfono: con la hoja de compartir abierta", TELEFONO, compartirEnEspera],
+] as const)
+  test(`${aparato}, lo de otra persona sigue llegando`, async ({ browser }) => {
+    const { j, otraAgrega } = await escenario();
+    const id = await otraAgrega("501");
+    const { ctx, page } = await enPendientes(browser, vista, [guion], j);
+    await conectado(page, otraAgrega, id);
+    await tocarImprimir(page, id);
+    if (vista === TELEFONO) {
+      await compartiendo(page, 1);
+      await hojaDe(page).getByLabel("Cerrar").click();
+    }
+    await expect(hojaDe(page)).toBeHidden({ timeout: 45_000 });
+    await page.waitForTimeout(3_000);
+    const nuevo = await otraAgrega("503");
+    await expect(renglon(page, nuevo)).toBeVisible({ timeout: 20_000 });
+    // Seguía abierto: en el teléfono nada se marcó; en la computadora las hojas siguen en la página.
+    if (vista === TELEFONO) expect(impresa(id)).toBe("0");
+    else await expect(page.locator("div[data-impresion-argus]")).toHaveCount(1);
+    await ctx.close();
+  });

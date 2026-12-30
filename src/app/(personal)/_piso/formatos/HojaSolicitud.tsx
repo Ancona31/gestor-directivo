@@ -58,6 +58,7 @@ import {
   SeccionHoja,
 } from "./PiezasDeHoja";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { ocupar } from "@/lib/navegacion/momento-seguro";
 
 /** Qué hoja se va a imprimir. Sin `hojaId`: una nueva; con `hojaId`: reimprimir esa. */
 export interface SolicitudAbierta {
@@ -347,12 +348,17 @@ export function HojaSolicitud({
     if (abierta.ciclo && abierta.pendienteId && !reimpresion && e.id) {
       if (vez.current === esta) setFase("marcando");
       let sinRespuesta = false;
-      const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca).catch(
-        siFallaLaAccion(() => {
-          sinRespuesta = true;
-          return { ok: false as const, error: SIN_CONEXION };
-        }),
-      );
+      // Cerrada, su botón ya no dice que va en camino: sin esto, una relectura la descartaría y lo
+      // siguiente que se guarde podría llegar antes. Solo la llamada, no el diálogo de impresión.
+      const soltar = ocupar("envio");
+      const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca)
+        .catch(
+          siFallaLaAccion(() => {
+            sinRespuesta = true;
+            return { ok: false as const, error: SIN_CONEXION };
+          }),
+        )
+        .finally(soltar);
       if (!r.ok) {
         if (vez.current !== esta) {
           alNoMarcar({ paciente: abierta.paciente, error: sinRespuesta ? null : r.error });
