@@ -334,7 +334,9 @@ test("laboratorio con foto, recién impreso: contesta una vez si salió la hoja,
   ).setFiles({ name: "f.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) });
   await usarRecorte(page);
   await expect(primero).toHaveCount(0, { timeout: 20_000 });
-  await expect(page.getByRole("dialog").getByLabel(/^Hb/).first()).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Capturar laboratorios" }).getByLabel("Hemoglobina"),
+  ).toBeVisible();
   await ctx.close();
 });
 
