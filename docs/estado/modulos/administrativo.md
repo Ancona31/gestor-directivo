@@ -58,6 +58,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 RELEVO 30-dic-2026 (quincuagésima séptima parte, 09:52 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 
+- **09:55 UTC: 430 en verde en `8fb1296d6` y PM avisado de las dos cosas** (el paso 1 de abajo ya está). Navegador de la 1516: 95 de 95. Solo falta la respuesta de Ángel; base completa con la 1516 todavía corriendo.
 - **PR 430** (`bloque-lista`, copia `wt-lista`) en `8fb1296d6`: toda la lista del 30-dic, migraciones 1505 a 1515. Quién pasó cada pieza está en «BLOQUE JUNTO», abajo; Rendimiento y el 339 ya no deben nada, el PM lo unió. El ensayo de Base vale: sin SQL nuevo desde `5806c186d`. CI: solo faltaba `base-de-datos (pruebas)`. En el CI del PR no corre navegador.
 - **Especialidades, 1516** (`adm-especialidades-de-valoracion`, `ced269bf4`, copia `wt-esp`, sin PR), encima del 430: la pasaron **Base** (con ensayo de la 1505 a la 1516) y **Acceso**; MCP sí. Suma Neumología al catálogo y no nombra Infectología a la familia. Material usa la 1517.
 - **Falta, en este orden:**
@@ -68,7 +69,7 @@ RELEVO 30-dic-2026 (quincuagésima séptima parte, 09:52 UTC). Lo más nuevo; si
 - **No probado, ya dicho al PM:** la suite completa de navegador sobre el sha final (fue por tandas; Piso corrió la completa en su rama) y la de iPhone (`recorte-fotos:909`), porque no hay WebKit.
 - **PR 431 de Piso:** las mismas dos pruebas que ya trae el 430. La espera de 0.3 a 0.8 s contra el doble toque es a propósito (339): en las pruebas hay que dejar pasar ese tiempo entre dos toques.
 - **Trampas nuevas:** no cambiar `wt-lista` ni `wt-fin` mientras corre `bd:todo` ahí, porque lee los archivos al vuelo y da fallas falsas; no dar por terminada una corrida hasta ver su línea de salida; para sumar otra especialidad, el mismo bloque de la 1516 con el nombre en `nuevas` (o en `callar` para no nombrarla), nunca al servicio sin ninguna activa.
-- Hay una revisión del PR 430 programada para las 10:11 UTC. «Su turno» sigue sin tocarse hasta el sí de Ángel.
+- «Su turno» sigue sin tocarse hasta el sí de Ángel.
 
 Relevo anterior (quincuagésima sexta parte, 07:20 UTC).
 
