@@ -1,5 +1,5 @@
 /**
- * «Por petición del médico de base» (Ángel, 14 dic): razón de seguir «En evolución» que obliga a escribir por qué. Es la misma
+ * «Por petición del médico de base» (docs/especificacion/origen/estado-en-la-tarjeta.md): razón de seguir «En evolución» que obliga a escribir por qué. Es la misma
  * del cierre de Quirófano: el nombre y la frase que se guarda salen de ahí, para que en los dos lados quede igual. Puro.
  */
 import { motivoDeSalida, RAZONES_EVOLUCION } from "../quirofano/cierre";
