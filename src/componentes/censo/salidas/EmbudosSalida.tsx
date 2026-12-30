@@ -88,6 +88,7 @@ import {
   type IdentidadSalida,
   type PacienteSalida,
 } from "@/lib/dominio/censo/salidas";
+import type { SalidaOperado } from "@/lib/dominio/censo/tipos";
 import type { CamaApartada } from "./camas-apartadas";
 import {
   codigoDe,
@@ -413,6 +414,12 @@ export function ConHecho({
 }
 
 // ── Salida del operado ─────────────────────────────────────────────────────────
+const TEXTO_SALIDA: Record<SalidaOperado, string> = {
+  alta: "Alta",
+  prealta: "Prealta",
+  en_evolucion: "En evolución",
+};
+
 export function EmbudoSalida({
   p,
   cirugiaId,
@@ -471,22 +478,31 @@ export function EmbudoSalida({
               }
             />
           )}
-          alGuardar={async (a) => {
+          alGuardar={async (a, _, loVisto) => {
             const guardar = async (
               ops: ReturnType<typeof planSalida>,
               visto: LoVistoDeGrave,
             ): Promise<ResultadoGuardado> => {
               const r = await registrarSalidaDelOperadoAccion(p.estanciaId, cirugiaId, ops, {
                 visto,
+                loVisto,
                 clave: v.clave(ops),
               }).catch(noSabemos);
+              // Otra persona le cambió el estado: no se guardó nada; se ve lo de ahora y se vuelve a tocar (1473).
+              const sinVer = aGuardado(r);
+              if (!sinVer.ok && sinVer.cambio) return sinVer;
               if (!r.ok)
                 return conChoque(r, (choque) => {
                   const grave = ops.find((o) => o.tipo === "grave");
+                  const salida = ops.find((o) => o.tipo === "salida");
                   const comun = {
                     choque,
                     paciente: p.nombre,
-                    tuyo: `Grave: ${grave?.motivo ?? ""}`,
+                    tuyo: grave
+                      ? `Grave: ${grave.motivo}`
+                      : [TEXTO_SALIDA[a.salida as SalidaOperado], salida?.motivo]
+                          .filter(Boolean)
+                          .join(": "),
                   };
                   if (choque.tipo === "egresado") return { ...comun, elegir: null };
                   return {
