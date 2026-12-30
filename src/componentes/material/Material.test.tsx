@@ -49,7 +49,7 @@ const tarjeta = (extra: object, puede = true) =>
       alMarcar={vi.fn()}
       vale={{
         ruta: rutaDelVale({ cirugiaId: "c1" }),
-        fuentes: { marcar: vi.fn(), quitar: vi.fn() },
+        fuentes: { marcar: vi.fn(), quitar: vi.fn(), otraPersona: vi.fn() },
         alCambiar: nada,
       }}
     />,
