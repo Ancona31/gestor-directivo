@@ -38,7 +38,8 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 ### 3.3 Mi paciente está en piso
 - «Así va …»: qué ya está, qué falta, fecha probable de su cirugía y la hora del último cambio. Sale solo de lo ya capturado; nadie escribe nada extra. (Á)
 - Frases fijas: Estudios de laboratorio, Radiografías, Valoración antes de la cirugía, Material para la cirugía.
-- Si no está en piso: «Hoy no aparece en piso. Pregunte en el módulo de informes».
+- Si no hay nada que mostrar: «Revise bien el nombre y el número», con los que escribió ahí mismo para corregirlos, «Buscar otra vez» y «Si están bien, pregunte en el módulo de informes». (Á) Es igual en todos los casos: no dice por qué ni si esa persona existe. Al corregirlos no se le vuelven a pedir la CURP ni el teléfono que puso en esa página. En «Mi fecha de cirugía», lo mismo.
+- No se actualiza sola: lee al entrar, al abrir esta pantalla o «Mi fecha de cirugía», con «Buscar otra vez» y al recargar. Recargar siempre trae lo último, sin volver a pedir los datos ni contar como otra entrada. (Á) Si no hay internet lo dice, con «Volver a intentar»; no enseña lo de antes.
 - Las dos listas las dicen las reglas de Piso, siempre con lo de su estancia. «Ya está» un grupo solo si en Piso hay un resultado o una valoración de verdad en todo lo que pide. Lo que nadie pidió, quedó en «No aplica» o el jefe dejó pasar no sale en ninguna lista. (PM) Una valoración «no apto» no es «ya está». «Mi fecha de cirugía», si está internado, dice que falta lo mismo y lleva el mismo renglón de informes.
 - Un laboratorio con un valor que detiene la cirugía no sale en ninguna lista. «Pregunte cómo sigue en el módulo de informes» sale siempre, para todos. (PM)
 - Fuera de la unidad, en espera de cama o en cama de otro servicio: solo ese renglón; «Mi fecha» tampoco dice qué falta. (PM)
