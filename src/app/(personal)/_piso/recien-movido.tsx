@@ -73,7 +73,7 @@ const RECIEN_ABIERTO_MS = 300;
 
 /** Lo que hace la persona en la pantalla. */
 const GESTOS = ["click", "keydown", "input"] as const;
-/** Con `gesto` y `confirma`, el que se recorrió sí recibe lo que ya caía en él. */
+/** Solo con `datos` tampoco recibe el que se recorrió lo que ya caía en él. */
 type Motivo = "datos" | "confirma" | "gesto" | "otro";
 
 /**
@@ -213,10 +213,8 @@ export function useRecienMovidos(
         return [...habia].some(
           ([n, { de, caja }]) =>
             dentro(caja, punto) &&
-            // El suyo cuenta si se movió: ahí puede haber otro de sus botones. Los que lo contienen, no.
-            (de === yo
-              ? movido && (con === "datos" || con === "otro")
-              : !n.contains(r) && (movido || !r.contains(n))),
+            // Con datos nuevos, el suyo cuenta si se movió: ahí puede haber otro de sus botones. Los que lo contienen, no.
+            (de === yo ? movido && con === "datos" : !n.contains(r) && (movido || !r.contains(n))),
         );
       });
       if (!deOtro) return;

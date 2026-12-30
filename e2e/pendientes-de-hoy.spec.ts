@@ -197,6 +197,7 @@ test("residente: desde Resumen, la lista por cama, hecho palomeado, cancelado ap
   // Plegar y desplegar es estado del cliente: antes de hidratar, el toque se pierde.
   await esperarHidratacion(tarjeta("303").locator("[data-plegados]"));
   await tocar(tarjeta("303").locator("[data-plegados]"));
+  await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
   await expect(renglon(page, "Curación de herida")).toHaveAttribute("data-situacion", "no_aplica");
   // La tarjeta lleva a la ficha del paciente.
   await expect(tarjeta("301").locator("[data-abrir-ficha]")).toHaveAttribute(
@@ -224,12 +225,14 @@ test("residente: desde Resumen, la lista por cama, hecho palomeado, cancelado ap
   await expect(tarjeta("301").locator("[data-todo-hecho]")).toContainText("Todo hecho");
   await esperarHidratacion(tarjeta("301").locator("[data-plegados]"));
   await tocar(tarjeta("301").locator("[data-plegados]"));
+  await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
   await expect(renglon(page, "Hablar con la familia")).toHaveAttribute("data-situacion", "hecho");
   await expect(renglon(page, "Hablar con la familia").locator("[data-cierre-hoy]")).toContainText(
     "Hecho",
   );
   // La evidencia no se pierde (p9): la tarjeta de lo hecho agrega la nota después del cierre.
   await tocar(renglon(page, "Hablar con la familia").locator("[data-abrir-pendiente]"));
+  await page.waitForTimeout(350); // lo recién abierto espera 0.3 s
   await tocar(renglon(page, "Hablar con la familia").locator('[data-evidencia="hecho"]'));
   await tocar(
     page
