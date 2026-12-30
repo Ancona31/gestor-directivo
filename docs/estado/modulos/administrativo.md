@@ -1,6 +1,23 @@
-# Administrativo · actualizado 29-dic-2026
+# Administrativo · actualizado 30-dic-2026
 
 Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se abrió la app ni se corrieron pruebas. La fase 11 tiene maqueta aprobada y está en construcción (pedido 117). Lo de la migración 1409 sí se comprobó con sus pruebas en una base local.
+
+## Relevo, 30-dic, 13:45 UTC (lo más nuevo; manda sobre lo de abajo)
+**Unidos a `develop`:** 430 (1505 a 1515) y 438 (1516, el nombre de la especialidad, la que sea). La 1516 ya está instalada en pruebas.
+
+**En curso: pedido 151, migración 1520**, rama `adm-piso-ya-programada` (copia `wt-prog`), sin PR. «Mi paciente está en piso» dice que la cirugía ya está programada. Frases aprobadas por Ángel, en `docs/especificacion/atencion-a-pacientes.md` §3.3 de esa rama. Quirófano pasó 7f94096db; Base tiene pedido el ensayo; Acceso pidió arreglos. Falta:
+1. **Las dos pantallas dicen lo mismo en todos los casos** (PM): «Mi fecha de cirugía» también dice «en programación» y la urgencia ya programada. Plan: quitar el parámetro `p_urgencia_de` y que `atencion_cirugia_de` cuente siempre la urgencia programada de una estancia abierta, y conteste ella `en_programacion`. Así no cambia de argumentos ni de grupo en la 1487. Revisar `atencion_quiere_fecha`, que hoy solo acepta `espera` y `pasada`, y `EstadoDeCirugia` en `lib/dominio/atencion.ts`.
+2. «Actualizado» se mueve al confirmarse el lugar: en `atencion_decir_piso`, la hora de ahora si lo dicho pasa entre `en_programacion` y `con_fecha`. La prueba debe envejecer `programada_en`.
+3. Correr la 1487 y la 1486.
+4. La frase de la urgencia la pregunta el PM a Ángel. Propuse: durante su guardia (`cirugia_urgencias.guardia`), «Su cirugía es de urgencia y ya está solicitada.»; pasada la guardia sin cerrar, «Estamos actualizando su información; vuelva a consultar más tarde.». **No abrir el PR como listo para unir hasta que conteste.**
+5. Punto 19 del 29-dic: el aviso del teléfono no sale si está en piso ni se cambia ahí. Leído en `Fecha.tsx` (`enPiso || !cirugia.llamar`): se cumple. Decirlo en el reporte del 151.
+6. Unir `develop`: el 438 entró aplastado (`2bf78ac3c`), igual que `8cc993cae`; unir primero su padre y luego ese con `-s ours`.
+7. Repetir pruebas, tipos (`tipos:bd` en `wt-e2e`), navegador, Supabase, vaciar y base completa; nuevo sha a Acceso, Base y Quirófano; capturas al PM.
+- Decir al PM: ya con fecha, la valoración abierta sale también si el jefe programó sin protocolo completo.
+
+**Después: pedido 146**, rama `adm-su-turno-al-recargar` (copia `wt-turno`, `a22da01ff`, sin subir). «Su turno» lee al abrir y al recargar, sin preguntar sola. Texto propuesto: «Vale solo por hoy. Esté pendiente de la pantalla de la sala. Para ver aquí cómo va, vuelva a cargar esta página.» «Es su turno» lleva ahora «Atrás»: sin actualizarse sola, no había salida. La tele no cambia. Falta: captura para Ángel, su sí, correr completas `atencion-paciente` y `atencion-turnos`, y revisión de Rendimiento con MCP.
+
+**Trampas nuevas:** Supabase aplica todas las migraciones en una sola sesión: una función `pg_temp` lleva nombre propio y se borra al final. `src/tipos/bd.ts` ya se regenera aquí con Docker; el CI del PR no lo comprueba. Cambiar los argumentos de una función la mueve de grupo en la 1487.
 
 ## Qué funciona hoy
 - **Tablero del jefe** (`/jefatura`): hoy por hora y tira de 14 días con guardia, cirugías, ausencias de médicos de base, festivos y junta de la colegiada. Solo lectura. Avisa si un cirujano ausente tiene cirugía.
