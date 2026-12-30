@@ -14,7 +14,8 @@ import {
 } from "@/componentes/impresion/entrega";
 import { dibujarHojas, liberarHojas } from "@/componentes/impresion/pdf";
 import { tandasDeSolicitudes } from "@/lib/dominio/formatos";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { siFallaLaAccion, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
+import { ocupar } from "@/lib/navegacion/momento-seguro";
 import { marcarImpresasAccion } from "../../_piso/acciones-ciclo";
 import { usePiso } from "../../_piso/contexto";
 import {
@@ -184,9 +185,13 @@ export function ImprimirTodas({
     setFase("marcando");
     setError(null);
     setAviso(null);
+    // Con la hoja cerrada el botón ya no dice que va en camino (como en `HojaSolicitud`).
+    const soltar = ocupar("envio");
     const r = await marcarImpresasAccion(
       hojas.map((h) => ({ id: h.id, clave: claveDe(clavesMarca.current, h.id) })),
-    ).catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })));
+    )
+      .catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })))
+      .finally(soltar);
     const v = vuelta.current;
     if (!r.ok) {
       v.sinMarcar.push(...hojas);
@@ -216,8 +221,27 @@ export function ImprimirTodas({
     const nuevas = v.porRevisar.splice(0);
     if (nuevas.length && !cerrada) setRevisar((l) => [...l, ...nuevas]);
     // Con la hoja ya cerrada, lo dice el aviso.
-    const nota =
-      nuevas.length && cerrada ? { texto: faltaRevisar(nuevas.map((x) => x.corto)) } : undefined;
+    const sinAnotar =
+      motivo === SIN_CONEXION
+        ? "No sabemos si se guardó"
+        : sinMarcar.length === 1
+          ? "No se anotó como impresa"
+          : "No se anotaron como impresas";
+    const cuales = [
+      sinMarcar.map((h) => h.nombre).join("; "),
+      motivo === SIN_CONEXION ? "Revísalo antes de repetir." : motivo,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const dice = cerrada
+      ? [
+          nuevas.length ? faltaRevisar(nuevas.map((x) => x.corto)) : "",
+          sinMarcar.length && propias.length ? `${sinAnotar}: ${cuales}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+    const nota = dice ? { texto: dice } : undefined;
     // Las que sí quedaron se pueden regresar aunque otra no se haya marcado.
     if (propias.length)
       piso.impresion.salieron(propias, {
@@ -225,6 +249,13 @@ export function ImprimirTodas({
         nota,
       });
     if (sinMarcar.length) {
+      if (cerrada && !propias.length)
+        piso.avisar({
+          titulo: sinAnotar,
+          mensaje: [cuales, dice].filter(Boolean).join(" · "),
+          icono: "atencion",
+          tono: "rojo",
+        });
       setFaltaron(sinMarcar);
       setError(motivo);
       setFase("faltaron");
@@ -394,6 +425,7 @@ export function ImprimirTodas({
 
   /** «Ya las entregué sin imprimir»: las que faltan ahora, sin hoja de Argus. */
   const entregadas = async () => {
+    const senal = papel.senal();
     setEntregando(true);
     setError(null);
     const e = await piso.impresion.entregarVarias(
@@ -401,10 +433,13 @@ export function ImprimirTodas({
       pendientes.map((x) => ({ id: x.id, clave: claveDe(clavesEntrega.current, x.id) })),
     );
     setEntregando(false);
+    // Sin respuesta ya lo dice su propio aviso; lo demás, con la hoja cerrada, no tendría dónde.
+    if (e && senal.aborted && e !== TEXTO_SIN_RESPUESTA)
+      return piso.avisar({ titulo: e, icono: "atencion", tono: "rojo" });
     if (e) return setError(e);
     clavesEntrega.current.clear();
     router.refresh();
-    alTerminar();
+    if (!senal.aborted) alTerminar();
   };
 
   const ocupado = fase === "preparando" || fase === "marcando";
