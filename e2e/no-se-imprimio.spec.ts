@@ -727,7 +727,10 @@ test("«Formatos» solo imprime: el pendiente sigue en «Falta pedir», también
   browser,
 }) => {
   const e = await escenario(["410"]);
-  const id = await e.crear("410", "interconsulta", INTERCONSULTA);
+  const id = await e.crear("410", "interconsulta", {
+    ...INTERCONSULTA,
+    servicio: "Cardiología",
+  });
   const ctx = await contexto(browser);
   const page = await entrar(ctx, e.j.servicioId, e.j.residente);
   const enBase = () =>
@@ -747,7 +750,7 @@ test("«Formatos» solo imprime: el pendiente sigue en «Falta pedir», también
   // La misma hoja que pide su pendiente.
   const hoja = await abrirFormato(page, e.estancias["410"], /^4-30-200/);
   await hoja.locator('[data-renglon="para"] > button').click();
-  await hoja.getByRole("radio", { name: "Neumología", exact: true }).click();
+  await hoja.getByRole("radio", { name: "Cardiología", exact: true }).click();
   await expect(hoja.getByRole("button", { name: "Cerrar sin imprimir" })).toBeVisible();
   await expect(hoja.locator("[data-sin-imprimir]")).toHaveCount(0);
   const imprimir = hoja.locator("[data-imprimir-formato]");
