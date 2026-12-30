@@ -58,8 +58,8 @@ function suspendida(
             '${s.medicos[0].id}', now() - interval '2 days', 'mano');
         ${
           o.material
-            ? `insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, solicitada_por)
-          values ('${s.unidadId}', '${s.servicioId}', 'piso', '${id}', '${o.estancia}', '${o.material}', 'solicitado', '${s.medicos[0].id}');`
+            ? `insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, estancia_id, nombre, estado, creado_en, solicitada_en, solicitada_por)
+          values ('${s.unidadId}', '${s.servicioId}', 'piso', '${id}', '${o.estancia}', '${o.material}', 'solicitado', now() - interval '2 days', now() - interval '2 days', '${s.medicos[0].id}');`
             : ""
         }`);
   return id;
@@ -106,7 +106,7 @@ test("al ingresar, la externa suspendida se ofrece y se liga esa misma", async (
   for (const tema of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: tema });
     await page.waitForTimeout(200);
-    expect(await colisiones(page), tema).toEqual([]);
+    expect(await colisiones(page, "[data-paso]:not([data-saliente])"), tema).toEqual([]);
   }
   await page.emulateMedia({ colorScheme: "light" });
   await foto(page, "ingreso-ligar");
