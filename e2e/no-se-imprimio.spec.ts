@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { SEGUNDO_TOQUE_MS } from "../src/componentes/ui/segundo-toque";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { impresiones, simularImpresora, sinDialogo } from "./apoyo/impresion";
@@ -38,9 +39,10 @@ const hojasDe = (id: string) =>
 interface Escenario {
   j: Jefatura;
   estancias: Record<string, string>;
-  crear: (cama: string, tipo: string, datos?: object) => Promise<string>;
+  crear: (cama: string, tipo: string, datos?: Datos) => Promise<string>;
 }
 
+type Datos = { servicio?: string; ambito?: string; paquetes?: number };
 async function escenario(camas: string[]): Promise<Escenario> {
   const j = await sembrarJefatura();
   const d = await dispositivoDe(j.servicioId, j.residente);
@@ -67,11 +69,12 @@ async function escenario(camas: string[]): Promise<Escenario> {
   psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(),
                cierre_decision = 'no_aplica'
          where servicio_id = '${uuid(j.servicioId)}' and estado = 'abierto'`);
-  const crear = async (cama: string, tipo: string, datos?: object) => {
+  const crear = async (cama: string, tipo: string, datos?: Datos) => {
     const r = await d.schema("app").rpc("fn_crear_pendiente", {
       p_estancia: estancias[cama],
       p_tipo: tipo,
-      ...(datos ? { p_datos: datos } : {}),
+      // La interconsulta lleva siempre su texto.
+      ...(datos ? { p_descripcion: datos.servicio, p_datos: datos } : {}),
     } as never);
     if (r.error) throw new Error(`pendiente: ${r.error.message}`);
     return (r.data as { id: string }).id;
@@ -136,6 +139,7 @@ test("una: «No se imprimió» la regresa y vuelve a abrir la impresión con la 
   await imprimirUno(page, id);
   expect(solicitudes(id)).toBe("vigente 1");
   await expect(aviso(page).getByRole("button", { name: "Abrir el documento" })).toHaveCount(0);
+  await capturar(page, "aviso");
 
   await aviso(page).getByRole("button", { name: "No se imprimió" }).click();
   await expect.poll(() => cuantasImpresiones(page), { timeout: 45_000 }).toBe(2);
@@ -144,7 +148,9 @@ test("una: «No se imprimió» la regresa y vuelve a abrir la impresión con la 
   // Desde la segunda vez, también el documento: Safari de Mac puede enseñar la impresión en blanco.
   await expect(aviso(page).getByRole("button", { name: "Abrir el documento" })).toBeVisible();
 
-  // Si ahora el navegador no abre la impresión, queda en «Falta pedir» y lo dice.
+  // Si ahora el navegador no abre la impresión, queda en «Falta pedir» y lo dice. La impresora de la prueba contesta
+  // al instante: en el mismo lugar y antes de 0.8 s, sería el segundo de un doble toque y no cuenta.
+  await page.waitForTimeout(SEGUNDO_TOQUE_MS + 100);
   await sinDialogo(page, true);
   await aviso(page).getByRole("button", { name: "No se imprimió" }).click();
   await expect(aviso(page)).toContainText("Regresó a «Falta pedir»", { timeout: 45_000 });
@@ -196,12 +202,23 @@ test("el aviso: un doble toque cuenta una vez, y ya de vuelta se va solo aunque 
   await expect.poll(() => solicitudes(id)).toBe("regresada 1");
   // El segundo no le llegó a nada de lo que está atrás.
   expect(await page.evaluate(() => (window as unknown as { llegaron: number }).llegaron)).toBe(1);
+  // Hasta que la pantalla lo enseñe de vuelta: antes, el círculo todavía pregunta si salió la hoja.
+  await expect(renglon(page, id)).toContainText("la hoja ya tiene");
 
+  // Entrar en el navegador dejó sin sesión al equipo con el que se sembró: lo nuevo lo pide otra persona.
+  const otra = await dispositivoDe(e.j.servicioId);
   await imprimirUno(page, id);
+  // La hoja ya cerrada no deja nada «cargando»: eso detenía la puesta al día.
+  await expect(page.locator('button[aria-busy="true"]')).toHaveCount(0);
   await page.mouse.move(5, 5);
   await page.mouse.move(9, 9);
   // Llega algo nuevo y la lista se vuelve a dibujar; nadie toca nada más.
-  const otro = await e.crear("416", "ecg");
+  const nuevo = await otra.schema("app").rpc("fn_crear_pendiente", {
+    p_estancia: e.estancias["416"],
+    p_tipo: "ecg",
+  } as never);
+  if (nuevo.error) throw new Error(`pendiente: ${nuevo.error.message}`);
+  const otro = (nuevo.data as { id: string }).id;
   await expect(aviso(page)).toBeHidden({ timeout: 15_000 });
   await expect(renglon(page, otro)).toBeVisible({ timeout: 30_000 });
   await ctx.close();
@@ -341,13 +358,14 @@ const haceOnceMinutos = (id: string) =>
         update public.pendiente_solicitudes
            set desde = desde - interval '11 minutes', creado_en = creado_en - interval '11 minutes'
          where pendiente_id = '${uuid(id)}'`);
-/** Con CAPTURAS=<carpeta>: la misma pantalla en computadora y en teléfono. */
-async function capturar(page: Page, nombre: string) {
+/**
+ * Con CAPTURAS=<carpeta>: la misma pantalla en computadora y en teléfono. En Pendientes, pasar de una a otra monta la
+ * otra lista y cierra lo abierto en ella: ahí, solo la de computadora.
+ */
+async function capturar(page: Page, nombre: string, anchos = [1280, 390]) {
   if (!process.env.CAPTURAS) return;
-  for (const [width, height] of [
-    [1280, 860],
-    [390, 844],
-  ]) {
+  for (const width of anchos) {
+    const height = width === 390 ? 844 : 860;
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(700);
     await page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}-${width}.png` });
@@ -392,7 +410,7 @@ test("todas: la que ya no dice lo de hoy queda aparte; «Usar los datos de hoy»
   await expect.poll(() => solicitudes(ids[0])).toBe(`regresada ${antes[0]}, vigente ${antes[0]}`);
   expect(solicitudes(ids[2])).toBe(`regresada ${antes[2]}, vigente ${antes[2]}`);
   expect(solicitudes(ids[1])).toBe(`regresada ${antes[1]}`);
-  await capturar(page, "falta-revisar");
+  await capturar(page, "falta-revisar", [1280]);
 
   await aparte.getByRole("button", { name: /^Revisar/ }).click();
   const una = hojaDe(page);
@@ -601,13 +619,17 @@ test("el vale de material se corrige desde Pendientes, sin reabrir el pendiente"
   const estancia = uuid(e.estancias["414"]);
   const d = await dispositivoDe(e.j.servicioId, e.j.residente);
   const pedido = await d.schema("app").rpc("fn_pedir_material", {
+    p_cirugia: null,
     p_estancia: estancia,
     p_opciones: [{ renglones: [{ tipo: "pieza", clave: "060.725.1642" }] }],
+    p_clave: randomUUID(),
   } as never);
   if (pedido.error) throw new Error(`material: ${pedido.error.message}`);
-  const marcado = await d
-    .schema("app")
-    .rpc("fn_marcar_vale_impreso", { p_estancia: estancia, p_clave: randomUUID() } as never);
+  const marcado = await d.schema("app").rpc("fn_marcar_vale_impreso", {
+    p_cirugia: null,
+    p_estancia: estancia,
+    p_clave: randomUUID(),
+  } as never);
   if (marcado.error) throw new Error(`vale: ${marcado.error.message}`);
   const vale = () =>
     psql(`select jsonb_array_length(x.impresiones) || ' ' || p.estado
