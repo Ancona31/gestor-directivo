@@ -757,7 +757,10 @@ async function conLaListaDeAntes(page: Page, sinId = false) {
     if (!respuesta) return ruta.abort().catch(() => {});
     const headers = respuesta.headers();
     delete headers["x-action-revalidated"];
-    const body = (await respuesta.text()).replace(/^0:(\{.*\})$/m, (_, fila: string) => {
+    // Lo que contesta cuando la prueba ya cerró su página no se lee.
+    const texto = await respuesta.text().catch(() => null);
+    if (texto === null) return ruta.abort().catch(() => {});
+    const body = texto.replace(/^0:(\{.*\})$/m, (_, fila: string) => {
       return `0:${JSON.stringify({ ...JSON.parse(fila), t: undefined })}`;
     });
     return ruta.fulfill({
