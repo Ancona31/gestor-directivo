@@ -55,8 +55,16 @@ export async function pedirMaterial(
   return conCaptura((c) => pedido.pedirMaterial(c, destino, carga, version, clave, visto));
 }
 /** El vale salió a imprimir. `clave`: el id de esta impresión. */
-export async function marcarValeImpreso(destino: DestinoMaterial, clave?: string) {
-  return conCaptura((c) => pedido.marcarValeImpreso(c, destino, clave));
+export async function marcarValeImpreso(
+  destino: DestinoMaterial,
+  clave?: string,
+  enElPapel?: string | null,
+) {
+  return conCaptura((c) => pedido.marcarValeImpreso(c, destino, clave, enElPapel));
+}
+/** ¿Cambió a nombre de quién sale el vale que se está viendo? */
+export async function valeConOtraPersona(destino: DestinoMaterial, enElPapel: string | null) {
+  return conCaptura((c) => pedido.valeConOtraPersona(c, destino, enElPapel));
 }
 /** «No se imprimió» y «Dejar sin imprimir»: quita solo esa impresión. */
 export async function quitarValeImpreso(clave: string) {

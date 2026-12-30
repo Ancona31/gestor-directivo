@@ -9,7 +9,12 @@ import { ValeDeMaterial } from "./ValeDeMaterial";
 
 /** Lo que guarda la impresión; sin red, contestan que no. `clave`: el id de esa impresión. */
 export interface FuentesDeVale {
-  marcar: (clave: string) => Promise<Resultado<Impresion>>;
+  /** `enElPapel`: a nombre de quién salió la hoja. Si ya no es quien toca, no se anota y contesta `viejo`. */
+  marcar: (clave: string, enElPapel: string | null) => Promise<Resultado<Impresion>>;
+  /** ¿Ya sale a nombre de otra persona? null: no; si sí, quién. */
+  otraPersona: (enElPapel: string | null) => Promise<Resultado<{ ahora: string } | null>>;
+  /** Cambia cuando algo cambió en el servicio (en vivo). */
+  cambios?: number;
   /** null: ya no estaba; hay que volver a leer el pedido. */
   quitar: (clave: string) => Promise<Resultado<Impresion | null>>;
 }
@@ -25,7 +30,7 @@ export interface OpcionesDeVale {
 
 type AvisoDeVale =
   | { tipo: "impresa"; clave: string }
-  | { tipo: "falla"; titulo: string; error: string; repetir: () => void };
+  | { tipo: "falla"; titulo: string; error: string; repetir: () => void; imprimir?: true };
 
 /** La persona volvió a la página: el diálogo de impresión ya se cerró (ver `limpiarAlVolver` en entrega.ts). */
 const VUELVE = ["pointermove", "pointerdown", "keydown"] as const;
@@ -61,17 +66,25 @@ export function useImprimirVale({ ruta, paciente, fuentes, alCambiar }: Opciones
     setAbierta((a) => ({ vez: (a?.vez ?? 0) + 1, directo }));
   };
 
-  const marcar = async (clave: string, listo: Promise<void>) => {
-    const r = await enOrden(() => fuentes.marcar(clave));
+  const marcar = async (clave: string, enElPapel: string | null, listo: Promise<void>) => {
+    const r = await enOrden(() => fuentes.marcar(clave, enElPapel));
     if (r.ok) alCambiar?.(r.valor);
     await listo;
     if (r.ok) decir({ tipo: "impresa", clave });
+    else if (r.viejo)
+      decir({
+        tipo: "falla",
+        titulo: "Hay que imprimirla otra vez",
+        error: r.error,
+        repetir: () => abrir(true),
+        imprimir: true,
+      });
     else
       decir({
         tipo: "falla",
         titulo: "No se anotó como impresa",
         error: r.error,
-        repetir: () => void marcar(clave, Promise.resolve()),
+        repetir: () => void marcar(clave, enElPapel, Promise.resolve()),
       });
   };
 
@@ -85,6 +98,12 @@ export function useImprimirVale({ ruta, paciente, fuentes, alCambiar }: Opciones
         error: r.error,
         repetir: () => void quitar(clave),
       });
+  };
+
+  /** Sin red no se detiene: lo revisa la base al anotarla. */
+  const otraPersona = async (enElPapel: string | null) => {
+    const r = await fuentes.otraPersona(enElPapel);
+    return r.ok ? r.valor : null;
   };
 
   /** Quita esa impresión y abre otra vez la impresión. */
@@ -121,9 +140,10 @@ export function useImprimirVale({ ruta, paciente, fuentes, alCambiar }: Opciones
           key={abierta.vez}
           ruta={ruta}
           paciente={paciente}
-          abrirAlMontar
           imprimirAlAbrir={abierta.directo}
-          alImprimir={() => void marcar(claveDeEnvio(), cerrarAlVolver())}
+          cambios={fuentes.cambios}
+          otraPersona={otraPersona}
+          alImprimir={(enElPapel) => void marcar(claveDeEnvio(), enElPapel, cerrarAlVolver())}
         />
       ) : null}
       <Notificacion
@@ -149,7 +169,10 @@ export function useImprimirVale({ ruta, paciente, fuentes, alCambiar }: Opciones
           aviso?.tipo === "impresa"
             ? { etiqueta: "Dejar sin imprimir", alElegir: () => dejarSinImprimir(aviso.clave) }
             : aviso
-              ? { etiqueta: "Volver a intentar", alElegir: aviso.repetir }
+              ? {
+                  etiqueta: aviso.imprimir ? "Imprimir otra vez" : "Volver a intentar",
+                  alElegir: aviso.repetir,
+                }
               : undefined
         }
       />
