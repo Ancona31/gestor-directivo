@@ -17,7 +17,7 @@ import {
 /**
  * Programación oficial (1244–1247; maqueta aprobada por Ángel el 22-dic): antes de las 14:00 solo
  * borrador; a las 14:00 el aviso en la mesa; lo que falta se señala y se completa; el anestesiólogo
- * por turno; «Liberar e imprimir» de un toque; la versión 2 con lo cambiado marcado y la 1 idéntica;
+ * por turno; «Liberar» de un toque, sin abrir el papel ni compartir; la versión 2 con lo cambiado marcado y la 1 idéntica;
  * y el viernes con lunes festivo, cuatro días juntos. Sin encimados ni desplazamiento lateral a 390,
  * plegable y 1366, claro y oscuro. Datos ficticios.
  *
@@ -201,11 +201,10 @@ const cerrarHoja = async (page: Page) => {
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 };
 
-/** El papel de lo recién liberado y, al cerrarlo, la hoja para compartir el enlace. */
-const cerrarPapelYEnlace = async (page: Page) => {
-  await page.keyboard.press("Escape");
-  await expect(page.locator("[data-compartir-dia]")).toBeVisible();
-  await cerrarHoja(page);
+/** Publicar solo publica: ni el papel ni la hoja para compartir se abren. */
+const soloPublico = async (page: Page, dice: string) => {
+  await expect(page.getByText(dice, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
 };
 
 test.describe("programación oficial (1366)", () => {
@@ -267,13 +266,15 @@ test.describe("programación oficial (1366)", () => {
       "Dra. Paula Ficticia Mora",
     );
 
-    // Un toque: liberada, guardada y con su papel a la vista.
+    // Un toque: liberada y guardada. El papel, con su botón.
     await po.locator("[data-liberar]:visible").click();
+    await soloPublico(page, "Programación liberada");
+    await po.locator("[data-imprimir='liberada']:visible").click();
     const papel = page.locator("[data-papel-oficial]");
     await expect(papel).toHaveAttribute("data-papel-oficial", martes);
     await expect(papel.locator("[data-hojas-previa]")).toBeVisible({ timeout: 30_000 });
     expect(versiones(e)).toBe("1:1");
-    await cerrarPapelYEnlace(page);
+    await cerrarHoja(page);
     await expect(po.locator("[data-version-oficial='1']")).toBeVisible();
     await expect(po.locator("[data-imprimir='liberada']:visible")).toBeVisible();
     await sinEncimados(page, "5-liberada");
@@ -305,21 +306,23 @@ test.describe("programación oficial (1366)", () => {
             from public.programaciones_quirofano p where p.id = '${e.q1}' and o.id = p.cirugia_otro_id`);
     son(e, 0, "17:30");
     await page.reload();
-    await expect(po.locator("[data-ver-cambios]")).toContainText("1 cambio desde que se liberó");
+    await expect(po.locator("[data-ver-cambios]")).toHaveText("Versión 1 · 1 cambio sin publicar");
     await sinEncimados(page, "6-con-cambio");
-    await po.locator("[data-ver-cambios]").click();
+    // Los tres, cada uno por su lado; y antes de publicar se ve qué cambió.
+    await expect(po.locator("[data-imprimir='liberada']:visible")).toBeVisible();
+    await expect(po.locator("[data-abrir-compartir]:visible")).toBeVisible();
+    await po.locator("[data-sacar-version]:visible").click();
     await expect(page.locator("[data-lista-cambios]")).toContainText(
       "Antes: cirujano Dr. Prueba Ficticio; diagnóstico Litiasis renal ficticia",
     );
     await sinEncimados(page, "7-cambios");
-    await page.getByRole("dialog").getByRole("button", { name: "Sacar versión 2" }).click();
-    await expect(papel.locator("[data-hojas-previa]")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Publicar versión 2" }).click();
+    await soloPublico(page, "Versión 2 publicada");
     expect(versiones(e)).toBe("1:1 1:2");
     const v2 = await pdfDe(page, `dias=${martes}`, "version-2");
     for (const x of ["Versión 2", "CAMBIÓ", "Dra. Nueva Ficticia", "1 cambio contra la versión 1"])
       expect(v2).toContain(x);
     expect(await pdfDe(page, `dias=${martes}&version=1`)).toBe(v1ConCama);
-    await cerrarPapelYEnlace(page);
     await po.locator("[data-version-oficial='2']").click();
     await expect(page.getByRole("dialog")).toContainText("Versión 1");
     await sinEncimados(page, "8-versiones");
@@ -347,15 +350,12 @@ test.describe("viernes con lunes festivo (390)", () => {
     await expect(po.locator("[data-paquete]")).toHaveCount(4);
     await sinEncimados(page, "9-viernes-festivo");
     await po.locator("[data-liberar]:visible").click();
-    await expect(page.locator("[data-papel-oficial]")).toHaveAttribute(
-      "data-papel-oficial",
-      [5, 6, 7, 8].map((n) => dia(e, n)).join(","),
-    );
+    await soloPublico(page, "Programación liberada");
     expect(versiones(e)).toBe("5:1 6:1 7:1 8:1");
     const t = await pdfDe(page, `dias=${[5, 6, 7, 8].map((n) => dia(e, n)).join(",")}`, "jornada");
     for (const x of ["Jornada acumulada", "Día festivo", "Sin cirugías programadas", "Hoja 4 de 4"])
       expect(t).toContain(x);
-    await page.keyboard.press("Escape");
+    await po.locator("[data-abrir-compartir]:visible").click();
     // Los cuatro días en la misma dirección de siempre; quien la abre los elige, cada uno con su versión.
     const hoja = page.getByRole("dialog", { name: "Compartir la programación" });
     await expect(hoja).toBeVisible();
@@ -427,11 +427,8 @@ test("el moderador sin jefatura llega desde su mesa, libera y vuelve a ella", as
   await expect(po).toHaveAttribute("data-programacion-oficial", dia(e, 1));
   await sinEncimados(pm, "11-sin-jefatura");
   await po.locator("[data-liberar]:visible").click();
-  await expect(pm.locator("[data-papel-oficial] [data-hojas-previa]")).toBeVisible({
-    timeout: 30_000,
-  });
+  await soloPublico(pm, "Programación liberada");
   expect(versiones(e)).toBe("1:1");
-  await cerrarPapelYEnlace(pm);
   // …y directo por su dirección; «Mesa» vuelve a la suya.
   await pm.goto("/colegiada/tablero/oficial");
   await expect(po.locator("[data-version-oficial='1']")).toBeVisible();

@@ -51,16 +51,6 @@
   align-items: center;
   gap: 8px;
 }
-.po-otra {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--color-relleno);
-  transition: transform var(--duracion-instante) ease-out;
-}
 .po-cuando {
   display: inline-flex;
   align-items: center;
@@ -100,8 +90,16 @@ body:has(.borde-pestanas) .po-pie {
   padding: 8px;
   border-radius: 34px;
 }
-.po-pie .po-accs > :last-child {
+.po-pie .po-accs > * {
   flex: 1;
+}
+/* Los tres no caben escritos: imprimir y compartir, con su icono. */
+.po-pie .po-accs[data-con-principal] > :not(:last-child) {
+  width: 50px;
+  flex: none;
+  padding: 0;
+  gap: 0;
+  font-size: 0;
 }
 
 /* ── La tira de días ── */
@@ -236,6 +234,10 @@ body:has(.borde-pestanas) .po-pie {
   background: var(--color-verde-suave);
   color: var(--color-verde-texto);
 }
+.po-tag[data-tono="naranja"] {
+  background: var(--color-naranja-suave);
+  color: var(--color-naranja-texto);
+}
 button.po-tag::after {
   content: "";
   position: absolute;
@@ -257,23 +259,6 @@ button.po-tag::after {
 .po-paq b,
 .po-op b,
 .po-datos b {
-  font-weight: 600;
-}
-.po-cambio {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 8px 14px;
-  border-radius: 14px;
-  background: var(--color-naranja-suave);
-  color: var(--color-naranja-texto);
-  text-align: left;
-  transition: transform var(--duracion-instante) ease-out;
-}
-.po-cambio b {
-  flex: 1;
-  min-width: 0;
   font-weight: 600;
 }
 .po-chips {
@@ -301,8 +286,6 @@ button.po-chip::after {
   position: absolute;
   inset: -4px 0;
 }
-.po-cambio:active,
-.po-otra:active,
 button.po-chip:active {
   transform: scale(0.96);
 }
@@ -639,6 +622,10 @@ button.po-chip:active {
 .po-franja-b[data-secundario] {
   background: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14));
   color: var(--color-acento);
+}
+.po-franja-b[data-solo-icono] {
+  width: 44px;
+  padding: 0;
 }
 .po-franja-b:active {
   transform: scale(0.96);
