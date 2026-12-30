@@ -206,3 +206,20 @@ export async function esperarHidratacion(elemento: Locator) {
     )
     .toBe(true);
 }
+
+/**
+ * Se abrió o plegó algo y ese punto era del pendiente de al lado: ahí no recibe toques por 0.3 s. Solo hace falta
+ * cuando el punto cambió de pendiente.
+ */
+export const seAlcanzaALeer = (page: Page) => page.waitForTimeout(350);
+
+/**
+ * Lo que trae el toque propio (el siguiente paciente, «Hecho» donde estaba «Voy yo») recibe toques a los 0.8 s de
+ * pintarse: con la máquina cargada, se pinta después de que ya está en la página.
+ */
+export async function recibeToques(page: Page) {
+  await page.evaluate(
+    () => new Promise<void>((s) => requestAnimationFrame(() => requestAnimationFrame(() => s()))),
+  );
+  await page.waitForTimeout(900);
+}

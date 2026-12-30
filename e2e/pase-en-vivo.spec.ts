@@ -197,6 +197,8 @@ test("jefe y residente a la vez: lo que uno agrega o cierra le llega al otro sol
 
   // El residente cierra la curación: al jefe se le quita sola.
   await expect(renglon(jefe, "Curación")).toHaveCount(1);
+  // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
+  await res.waitForTimeout(700);
   await tocar(renglon(res, "Curación"), true);
   await expect(renglon(res, "Curación")).toHaveCount(0, { timeout: 10_000 });
   await expect(renglon(jefe, "Curación")).toHaveCount(0, EN_VIVO);

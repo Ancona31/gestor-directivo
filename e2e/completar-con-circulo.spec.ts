@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { esperarHidratacion, seAlcanzaALeer } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
   dispositivoDe,
@@ -191,7 +191,7 @@ test("residente: el círculo completa con un toque; «Deshacer» lo regresa en u
   await deshacer(page).click();
   await expect.poll(() => cadena(p.ids.simple)).toBe("resuelto,abierto");
   await expect(renglon(page, "Avisar al familiar")).toHaveAttribute("data-situacion", "pendiente");
-  // Lo que se acaba de mover no recibe toques (RECIEN_MOVIDO_MS, 450): nadie toca otro tan pronto a propósito.
+  // Lo que se acaba de mover no recibe toques (DE_PASO_MS, 600): nadie toca otro tan pronto a propósito.
   await page.waitForTimeout(600);
 
   // Pide foto: la cámara en ese toque; al guardarla queda hecho.
@@ -205,6 +205,9 @@ test("residente: el círculo completa con un toque; «Deshacer» lo regresa en u
   await deshacer(page).click();
   await expect.poll(() => cadena(p.ids.foto)).toBe("resuelto,abierto");
   await expect(ferula.locator('[data-cuantas-fotos="1"]')).toBeVisible();
+  await expect(ferula).toHaveAttribute("data-situacion", "pendiente");
+  // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
+  await page.waitForTimeout(700);
   await circulo(ferula).click();
   await expect.poll(() => cadena(p.ids.foto)).toBe("resuelto,resuelto");
 
@@ -254,7 +257,8 @@ test("la tarjeta se abre ahí mismo: sus fotos y Completar · Foto; una a la vez
   // Asignar es del jefe y del médico de base (0401).
   await expect(panel.locator("[data-asignar]")).toHaveCount(0);
 
-  // «Foto» guarda sin completar, y también se deshace.
+  // «Foto» guarda sin completar, y también se deshace. Ahí estaba «Avisar al familiar».
+  await seAlcanzaALeer(page);
   await tomar(page, () => panel.locator("[data-foto]").click());
   await expect(page.getByRole("status").filter({ hasText: "Foto guardada" })).toBeVisible({
     timeout: 30_000,
@@ -285,6 +289,8 @@ test("la tarjeta se abre ahí mismo: sus fotos y Completar · Foto; una a la vez
   await abrir(renglon(page, "Avisar al familiar"));
   await expect(page.locator("[data-panel-pendiente]")).toHaveCount(1);
   await expect(panel).toHaveCount(0);
+  // Al plegarse la primera, subió a donde estaba ella.
+  await seAlcanzaALeer(page);
   await abrir(renglon(page, "Avisar al familiar"));
   await expect(page.locator("[data-panel-pendiente]")).toHaveCount(0);
   await page.context().close();
@@ -467,9 +473,9 @@ for (const { donde, viewport } of [
         viewport === TELEFONO ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
       const hechos = () => ids.filter((id) => cadena(id) === "resuelto").length;
       for (const [i, ms] of ESPERAS.entries()) {
-        // Asentada: solo quedan los que faltan, y ya reciben toques.
+        // Asentada: solo quedan los que faltan, y ya reciben toques (0.6 s: en ese punto estaba otro).
         await expect(filas).toHaveCount(ids.length - i);
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(700);
         await circulo(filas.first()).scrollIntoViewIfNeeded();
         const c = (await circulo(filas.first()).boundingBox())!;
         const [x, y] = [c.x + c.width / 2, c.y + c.height / 2];
@@ -482,7 +488,7 @@ for (const { donde, viewport } of [
       }
       // Ni justo cuando la lista se asienta.
       await expect(filas).toHaveCount(ids.length - ESPERAS.length);
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(700);
       const c = (await circulo(filas.first()).boundingBox())!;
       const [x, y] = [c.x + c.width / 2, c.y + c.height / 2];
       const antes = await filas.count();
@@ -535,7 +541,7 @@ for (const { donde, viewport } of [
       const estados = () => ids.map(cadena).join();
       for (const [i, ms] of [150, 300, 700].entries()) {
         await expect(filas).toHaveCount(ids.length - i);
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(700);
         const antes = await alturas();
         const [x, y] = await centro();
         await tocar(x, y);
@@ -553,7 +559,7 @@ for (const { donde, viewport } of [
       }
       // Ni justo cuando la lista se asienta.
       await expect(filas).toHaveCount(3);
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(700);
       const [x, y] = await centro();
       await tocar(x, y);
       await page.waitForFunction(
@@ -663,14 +669,19 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   // La lista se asienta de una vez. Hasta ese momento nada se movió, tampoco al llegar lo que contestó la base.
   await expect(filas).toHaveCount(1);
   expect(await vistas()).toEqual([antes, antes.split(",")[0]]);
-  // En «4 hechos», cada uno el suyo.
+  // En «4 hechos», cada uno el suyo. La lista se acaba de asentar (0.6 s): en ese punto estaba otro.
+  await page.waitForTimeout(350);
   await page.locator("[data-plegados]").click();
+  await seAlcanzaALeer(page);
   const suyos = page.locator("[data-cerrados] [data-deshacer-hecho]");
   await expect(suyos).toHaveCount(4);
   await captura(page, "6-varios-hechos");
   const segundo = page.locator(`[data-vigente="${ids[1]}"]`);
   await segundo.locator("[data-deshacer-hecho]").click();
   await expect.poll(() => cadena(ids[1])).toBe("resuelto,abierto");
+  await expect(suyos).toHaveCount(3);
+  // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
+  await page.waitForTimeout(700);
   const primero = page.locator(`[data-vigente="${ids[0]}"]`);
   await primero.locator("[data-deshacer-hecho]").click();
   await expect.poll(() => cadena(ids[0])).toBe("resuelto,abierto");
@@ -718,6 +729,9 @@ test("«Deshacer» de la lista en una captura quita sus números; si otra person
   await page.locator("[data-deshacer-hecho]").click();
   await expect.poll(() => cadena(p.ids.labs)).toBe("resuelto,abierto");
   expect(vivos()).toBe("0");
+  await expect(renglon(page, "Hb y TSH")).toHaveAttribute("data-situacion", "pendiente");
+  // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
+  await page.waitForTimeout(700);
 
   // Ana captura la Hb en pantalla; Beto termina con la TSH: el «Deshacer» de Ana lo dice.
   await circulo(renglon(page, "Hb y TSH")).click();
@@ -773,7 +787,10 @@ test("recabar la firma: el círculo la completa directo, con «Agregar comentari
   await deshacer(page).click();
   await expect.poll(() => cadena(p.ids.firma)).toBe("resuelto,abierto");
   // Deshecho, sigue por recabar: no pide imprimir otra vez.
-  await expect(firma.first()).toBeVisible();
+  await expect(firma).toHaveCount(1);
+  await expect(firma).toHaveAttribute("data-situacion", "pendiente");
+  // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
+  await page.waitForTimeout(700);
   // La nota, opcional, en la tarjeta abierta.
   await abrir(firma);
   await firma.locator('[data-evidencia="recabar"]').click();
@@ -821,8 +838,8 @@ test("teclado en el teléfono: al completar, el foco pasa al que sigue; también
   await expect(renglon(page, "Avisar al familiar")).toHaveCount(0);
   await expect(circulo(renglon(page, "Retirar sonda"))).toBeFocused();
 
-  // La tarjeta abierta, con el foco en «Completar»; otra persona lo completa.
-  await page.waitForTimeout(500);
+  // La tarjeta abierta, con el foco en «Completar»; otra persona lo completa. Acaba de subir: 0.6 s.
+  await page.waitForTimeout(700);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   const completar = page.locator('[data-panel-pendiente] [data-paso="completar"]');

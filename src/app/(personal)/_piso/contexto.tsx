@@ -91,6 +91,8 @@ import {
 } from "./tareas-optimistas";
 import { mostrarSigue } from "./barra-sigue";
 import { useAnunciaDeshacer } from "./deshacer-a-la-vista";
+import { useCrearEsperados, type Esperados } from "./esperados";
+import { useRegreso } from "./regreso";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
@@ -219,6 +221,12 @@ export type RolPiso = "jefe" | "medico_base" | "residente" | null;
 interface ValorPiso {
   /** Pendientes resueltos con un toque que aún no desaparecen del servidor (optimista). */
   oculto: (pendienteId: string) => boolean;
+  /** Cuántas veces se pidió (imprimir su solicitud o entregarla sin imprimir) desde esta pantalla. */
+  pedidos: (pendienteId: string) => number;
+  /** Los cambios que producen los actos de esta pantalla (`pendientera/esperados.ts`): lo demás es ajeno. */
+  esperados: Esperados;
+  /** ¿Acaba de regresar a la lista porque aquí se tocó «Deshacer»? */
+  regreso: (pendienteId: string | undefined) => boolean;
   /**
    * Resolver con un toque. Con `de` (tipo y estancia), si es VPO, VPA o ECG el aviso ofrece
    * además "Foto" (opcional; no bloquea nada).
@@ -447,7 +455,19 @@ export function ProveedorPiso({
 }) {
   const router = useRouter();
   const [, iniciar] = useTransition();
+  const registro = useMemo(
+    () =>
+      new Map(
+        (pacientes ?? []).flatMap((p) =>
+          p.pendientes.map((x) => [x.id, contextoPendiente(p, x)] as const),
+        ),
+      ),
+    [pacientes],
+  );
+  const { alDeshacer: seDeshizo, regreso } = useRegreso(registro);
+  const esperados = useCrearEsperados();
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(() => new Set());
+  const [pedidosAqui, setPedidosAqui] = useState<readonly string[]>([]);
   const [tareas, setTareas] = useState<TareasOptimistas>(() => new Map());
   const toques = useRef(0);
   const [aviso, setAviso] = useState<AvisoPiso | null>(null);
@@ -586,14 +606,50 @@ export function ProveedorPiso({
     [mostrar, router],
   );
 
+  /** Se completó aquí: se quita de la vista ya, y se espera que la lectura lo confirme. */
+  const ocultar = useCallback(
+    (id: string) => {
+      setOcultos((s) => new Set(s).add(id));
+      esperados.esperar({ acto: "hecho", id });
+    },
+    [esperados],
+  );
   const quitar = useCallback(
-    (id: string) =>
+    (id: string) => {
+      esperados.olvidarHecho(id);
       setOcultos((s) => {
         const n = new Set(s);
         n.delete(id);
         return n;
-      }),
-    [],
+      });
+    },
+    [esperados],
+  );
+  /** Se tocó «Deshacer»: regresa a la vista cuando la base lo confirma. */
+  const deshaciendo = useCallback(
+    (id: string) => {
+      const espera = esperados.esperar({ acto: "vuelve", id });
+      const regresa = seDeshizo(id);
+      return {
+        guardado: () => {
+          espera.guardado();
+          regresa.guardado();
+          quitar(id);
+        },
+        fallo: () => {
+          espera.fallo();
+          regresa.fallo();
+        },
+      };
+    },
+    [esperados, seDeshizo, quitar],
+  );
+  const sePidio = useCallback(
+    (id: string) => {
+      setPedidosAqui((s) => [...s, id]);
+      esperados.esperar({ acto: "pedido", id });
+    },
+    [esperados],
   );
 
   // Formatos imprimibles: «Imprimir solicitud» tras «Hecho» y «Formatos» de la ficha.
@@ -636,7 +692,6 @@ export function ProveedorPiso({
     (de: PreguntaAbierta) => setPregunta((p) => (p === de ? null : p)),
     [],
   );
-  const ocultar = useCallback((id: string) => setOcultos((s) => new Set(s).add(id)), []);
   const { valor: antecedentes, tarjeta: choqueDeAntecedente } = useAntecedentesDelPiso({
     versionCenso,
     avisar: mostrar,
@@ -652,15 +707,6 @@ export function ProveedorPiso({
   // Ciclo de los pendientes (0401): cierre del segundo tiempo, «Otro» con evidencia, asignar,
   // laboratorios y prioritario desde la hoja del jefe.
   const rolEfectivo: RolPiso = rol ?? (esJefe ? "jefe" : null);
-  const registro = useMemo(
-    () =>
-      new Map(
-        (pacientes ?? []).flatMap((p) =>
-          p.pendientes.map((x) => [x.id, contextoPendiente(p, x)] as const),
-        ),
-      ),
-    [pacientes],
-  );
   // «No aplica» o «Anular» desde la hoja del pendiente (0640): la hoja se cierra y se abre esta.
   const abiertosPorId = useMemo(
     () =>
@@ -789,12 +835,17 @@ export function ProveedorPiso({
       etiqueta: "Deshacer",
       alElegir: () => {
         alPedir?.();
+        const vuelve = pendienteId ? deshaciendo(pendienteId) : null;
         guardarAccion(
           iniciar,
           { nombre, sobre, accion, args, repetible: true },
           (d) => {
-            if (!revisar(d)) return alFallar?.();
-            if (pendienteId) quitar(pendienteId);
+            if (!revisar(d)) {
+              vuelve?.fallo();
+              alFallar?.();
+              return;
+            }
+            vuelve?.guardado();
             alDeshacer?.();
             mostrar({
               ...avisoDeDeshecho(Boolean(d.valor?.fotoSeQueda), mensaje),
@@ -806,7 +857,7 @@ export function ProveedorPiso({
         );
       },
     }),
-    [mostrar, revisar, quitar],
+    [mostrar, revisar, deshaciendo],
   );
   /**
    * Aviso con «Deshacer» del pendiente (regresa al tiempo anterior o reabre lo cerrado). Sin `cambio` (ya
@@ -1016,7 +1067,7 @@ export function ProveedorPiso({
         ) {
           // Lo que confirma («Ya llegó el material») queda como nota, igual que en su hoja.
           const confirma = CICLO_DE_SOLICITUD[de.tipo]?.confirmar;
-          setOcultos((s) => new Set(s).add(pendienteId));
+          ocultar(pendienteId);
           guardarAccion(
             enSegundoPlano,
             {
@@ -1115,7 +1166,7 @@ export function ProveedorPiso({
         setOtro(hojaDe(pendienteId, texto, de));
         return;
       }
-      setOcultos((s) => new Set(s).add(pendienteId));
+      ocultar(pendienteId);
       guardarAccion(
         enSegundoPlano,
         {
@@ -1192,12 +1243,14 @@ export function ProveedorPiso({
               deshacer: r.valor.cambio
                 ? {
                     hacer: async () => {
+                      const vuelve = deshaciendo(pendienteId);
                       const d = await deshacerPendienteAccion(pendienteId).catch(noSabemos);
                       if (!d.ok) {
+                        vuelve.fallo();
                         if (d.sesionVencida) setSesionVencida(true);
                         return d.error;
                       }
-                      quitar(pendienteId);
+                      vuelve.guardado();
                       return null;
                     },
                   }
@@ -1237,7 +1290,9 @@ export function ProveedorPiso({
     },
     [
       revisar,
+      ocultar,
       quitar,
+      deshaciendo,
       mostrar,
       router,
       imprimirSolicitud,
@@ -1283,7 +1338,10 @@ export function ProveedorPiso({
 
   const valor = useMemo<ValorPiso>(
     () => ({
+      regreso,
+      esperados,
       oculto: (id) => ocultos.has(id),
+      pedidos: (id) => pedidosAqui.filter((x) => x === id).length,
       resolver,
       asignar: (id, texto, de, o) => resolver(id, texto, de, { ...o, asignar: true }),
       rol: rolEfectivo,
@@ -1319,7 +1377,10 @@ export function ProveedorPiso({
       configLabs,
     }),
     [
+      regreso,
+      esperados,
       ocultos,
+      pedidosAqui,
       resolver,
       rolEfectivo,
       contestar,
@@ -1547,6 +1608,7 @@ export function ProveedorPiso({
             return r.error;
           }
           setSolicitud(null);
+          sePidio(pendienteId);
           avisarConDeshacer(
             "Entregada sin imprimir",
             ["Sin hoja de Argus · ahora a recabar", x.paciente].filter(Boolean).join(" · "),
@@ -1557,9 +1619,13 @@ export function ProveedorPiso({
           return null;
         }}
         alImpreso={({ folio, formato, paciente, pendienteId, ciclo, cambio }) => {
-          setSolicitud(null);
+          // Solo la que salió: si mientras se marcaba ya se abrió la de otro, esa se queda.
+          setSolicitud((s) =>
+            (s?.pendienteId ?? null) === pendienteId && s?.paciente === paciente ? null : s,
+          );
           // Imprimir cumplió el primer tiempo (0401): el pendiente pasa a «recabar».
           if (ciclo && pendienteId) {
+            sePidio(pendienteId);
             iniciar(() => router.refresh());
             avisarConDeshacer(
               "Solicitud impresa",
@@ -1655,7 +1721,7 @@ export function ProveedorPiso({
         }}
         alCerrado={(p, mensaje, deshacer, sigue) => {
           setCierre(null);
-          if (!sigue) setOcultos((s) => new Set(s).add(p.pendienteId));
+          if (!sigue) ocultar(p.pendienteId);
           const texto = [mensaje, p.paciente].filter(Boolean).join(" · ");
           // VPO, VPA, ECG y rayos X: «Foto» del resultado a la mano (opcional, como antes).
           const tipoFoto = pendienteConFoto(p.tipo) ? p.tipo : null;
@@ -1764,7 +1830,7 @@ export function ProveedorPiso({
         }}
         alCerrado={(p, mensaje, cambio) => {
           setEspecial(null);
-          setOcultos((s) => new Set(s).add(p.pendienteId));
+          ocultar(p.pendienteId);
           avisarConDeshacer(
             "Listo",
             [mensaje, p.paciente].filter(Boolean).join(" · "),
@@ -1784,7 +1850,7 @@ export function ProveedorPiso({
         }}
         alCerrado={(p, mensaje, cambio) => {
           setOtro(null);
-          setOcultos((s) => new Set(s).add(p.pendienteId));
+          ocultar(p.pendienteId);
           avisarConDeshacer(
             "Hecho",
             [mensaje, p.paciente].filter(Boolean).join(" · "),
@@ -1868,7 +1934,7 @@ export function ProveedorPiso({
           alCerrar={() => setLabs(null)}
           alGuardar={(cerrado) => {
             // Solo se va de la lista si la base lo cerró; si sigue abierto, sigue a la vista.
-            if (cerrado) setOcultos((s) => new Set(s).add(labs.pendiente.id));
+            if (cerrado) ocultar(labs.pendiente.id);
             iniciar(() => router.refresh());
           }}
         />
@@ -1935,9 +2001,9 @@ export function ProveedorPiso({
       />
       <FotoDePendiente
         ref={foto}
-        alGuardando={() =>
-          mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" })
-        }
+        alGuardando={() => {
+          mostrar({ titulo: "Guardando la foto…", icono: "reloj-arena", tono: "acento" });
+        }}
         alGuardar={(o, archivoId) => {
           if (o.completar) cerrarConSuFoto(o, archivoId);
           else {
