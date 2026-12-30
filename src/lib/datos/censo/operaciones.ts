@@ -86,7 +86,7 @@ async function llamar<N extends keyof FuncionesApp>(
 /** Lo que se veía al guardar (`vistoDelEmbudoValido`): la base no guarda si otra persona lo cambió. Sin él, no compara (1459). */
 export type VistoParaLaBase = Record<string, unknown>;
 /** Lo visto tal como llega de quien llama, con la forma que conoce la base. */
-const loVisto = (x: unknown) => vistoDelEmbudoValido(x) as unknown as Json | undefined;
+export const loVisto = (x: unknown) => vistoDelEmbudoValido(x) as unknown as Json | undefined;
 /** Lo del embudo y si estaba grave. */
 const vistoDeLaSalida = (x: unknown) => {
   const v = { ...vistoDelEmbudoValido(x), ...graveVistoValido(x) };
@@ -555,6 +555,7 @@ export async function capturarValoracion(
     clave?: string;
     /** El pendiente VPO/VPA que esta captura cierra: candado contra el doble trabajo (0591). */
     pendiente?: string;
+    visto?: unknown;
   },
 ): Promise<Valoracion> {
   return llamar(
@@ -569,6 +570,7 @@ export async function capturarValoracion(
       p_riesgo: v.riesgo,
       p_nota: v.nota,
       p_clave_idempotencia: v.clave,
+      p_visto: loVisto(v.visto),
     }),
   );
 }
@@ -1533,11 +1535,17 @@ export async function decidirPendiente(
   pendienteId: string,
   decision: DecisionPendiente,
   nota?: string,
+  visto?: unknown,
 ): Promise<{ pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean }> {
   return (await llamar(
     cliente,
     "fn_decidir_pendiente",
-    sinVacios({ p_pendiente: pendienteId, p_decision: decision, p_nota: nota }),
+    sinVacios({
+      p_pendiente: pendienteId,
+      p_decision: decision,
+      p_nota: nota,
+      p_visto: loVisto(visto),
+    }),
   )) as unknown as { pendiente: Pendiente; siguiente: Pendiente | null; repetido?: boolean };
 }
 

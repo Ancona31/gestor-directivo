@@ -578,8 +578,14 @@ export interface DatosFormato {
     fecha: string | null;
     duracionMin: number | null;
   } | null;
+  /**
+   * A nombre de quién sale la hoja (app.firma_de_formato, 1503): el tratante, su suplente o el jefe.
+   * En una hoja emitida o reimpresa es la que guardó la base. Null: nadie; el renglón sale en blanco.
+   */
+  firma: PersonaFormato | null;
   tratante: PersonaFormato | null;
   jefe: PersonaFormato | null;
+  /** Quien imprime: solo va en el pie. */
   quien: PersonaFormato | null;
 }
 
@@ -591,7 +597,7 @@ const numero = (x: unknown): number | null =>
       ? Number(x)
       : null;
 
-function persona(x: unknown): PersonaFormato | null {
+export function personaDeFormato(x: unknown): PersonaFormato | null {
   const o = objeto(x);
   const nombre = texto(o.nombre);
   if (!nombre) return null;
@@ -665,9 +671,10 @@ export function normalizarDatosFormato(crudo: unknown): DatosFormato {
           duracionMin: numero(c.duracion_min),
         }
       : null,
-    tratante: persona(d.tratante),
-    jefe: persona(d.jefe),
-    quien: persona(d.quien),
+    firma: personaDeFormato(d.firma),
+    tratante: personaDeFormato(d.tratante),
+    jefe: personaDeFormato(d.jefe),
+    quien: personaDeFormato(d.quien),
   };
 }
 

@@ -143,9 +143,9 @@ for (const [ancho, letra] of [
     expect(await seLeeCompleto(page, "[data-de-quien]", p.nombre)).toBe(true);
     await foto(page, `aviso-${ancho}-${letra ? 150 : 100}`);
     const deshacer = aviso.getByRole("button", { name: "Deshacer", exact: true });
-    const evidencia = aviso.getByRole("button", { name: /^Agregar evidencia/ });
+    const comentario = aviso.getByRole("button", { name: /^Agregar comentario/ });
     const texto = (await aviso.locator("[data-mensaje]").boundingBox())!;
-    for (const b of [deshacer, evidencia]) {
+    for (const b of [deshacer, comentario]) {
       const c = (await b.boundingBox())!;
       expect(c.x).toBeGreaterThanOrEqual(0);
       expect(c.x + c.width).toBeLessThanOrEqual(ancho);
