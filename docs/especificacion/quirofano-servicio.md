@@ -44,6 +44,8 @@ Dos colas separadas, en pestañas, más las suspendidas:
     esperando fecha desde que el médico lo mandó (de más a menos o al revés). El contador de espera
     corre mientras no tenga fecha.
 - **«Solicitudes» de jefatura, selector «Médico de base»** (Ángel, 26-dic): «Todos», «Mis solicitudes» y todos los médicos de base activos del servicio con cuántas solicitudes tiene cada uno, aunque sean 0; también quien ya mandó y hoy está de baja. Cuenta con los demás filtros puestos y lo cargado; los del mismo nombre llevan la matrícula. Reemplaza a los chips.
+- **«Solicitudes», menú «Protocolo»** (Ángel, 29-dic; también en «Mis solicitudes»): Todos, Por vencer (algún estudio vence en 30 días o menos), Vencido (alguno ya venció o vence antes de su cirugía) e Incompleto (falta uno: lo pidieron de nuevo al suspenderla, o ya está internado y en Piso no hay uno vigente), con cuántas hay de cada uno con los demás filtros puestos. Reemplaza a «Vigencia por vencer». Una solicitud puede salir en más de uno; las operadas y cerradas, en ninguno.
+- **«Material · sangre»** (Ángel, 29-dic): un renglón para cada uno, siempre con su nombre: «Material: no requiere», «Sangre: no requiere».
 - **Suspendidas por reprogramar**: con su causa y qué falta; se reprograman sin volver a capturar.
 
 ## 4. Solicitud de consulta externa (médico de base, con su nombre y PIN)
