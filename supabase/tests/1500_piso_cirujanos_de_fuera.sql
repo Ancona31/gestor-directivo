@@ -63,6 +63,36 @@ begin
   end loop;
 end $$;
 
+-- Lo que se ofrece se acepta al guardar: hoy y ayer. Antier no, y no deja al paciente ingresado.
+create function pg_temp.lo_opero(h text, nss text) returns text language plpgsql as $$
+begin
+  perform pg_temp.entrar(h, 'residente');
+  perform app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente de Prueba 1500', 'posquirurgico', nss, '1M1985OR', 'S52.3',
+    'Fractura en tres partes', p_lado => 'derecho', p_medico_tratante_id => pg_temp.id_de(h, 4), p_cirujano_id => pg_temp.m(h),
+    p_ingreso_en => now());
+  return 'aceptado';
+exception when sqlstate '22023' then
+  return sqlerrm;
+end $$;
+create function pg_temp.internados_con(nss text) returns bigint language sql as $$
+  select count(*) from public.estancias e join public.pacientes p on p.id = e.paciente_id where p.nss = internados_con.nss $$;
+do $$
+declare h text; r text;
+begin
+  foreach h in array array['a', 'b'] loop
+    for d in 0..2 loop
+      perform pg_temp.fechas(h, -5, -d);
+      r := pg_temp.lo_opero(h, '150000000' || d);
+      if d < 2 then
+        assert r = 'aceptado', h || ', terminó hace ' || d || ' días: ' || r;
+      else
+        assert r = 'Ese médico no suplía ese día: elige a otro', h || ', antier: ' || r;
+      end if;
+      assert pg_temp.internados_con('150000000' || d) = case when d < 2 then 1 else 0 end, h || ', terminó hace ' || d || ' días: estancias';
+    end loop;
+  end loop;
+end $$;
+
 -- El mismo último día del calendario, en los dos: hoy en el «b»; en el «a», que va adelante, ya no.
 do $$
 declare d date := pg_temp.hoy('b');

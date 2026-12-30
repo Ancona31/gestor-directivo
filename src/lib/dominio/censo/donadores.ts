@@ -1,8 +1,9 @@
 /**
  * Cuántos donadores llegaron (pedido 127 e y f, 1501). «Donadores» no se palomea: siempre pregunta
  * cuántos paquetes llegaron. Con 0 sigue abierto, con su comentario; con 1 o más se completa, aunque
- * falten. Lo que se pida después cubre primero lo que faltaba («1 de 2» → «2 de 2»). Lo completado antes
- * de preguntarlo se lee «confirmados, sin número». Puro.
+ * falten. Lo que se pida después cubre primero lo que les faltó a los completados («1 de 2» → «2 de 2»);
+ * lo pedido mientras otro sigue abierto se suma. Esa cuenta la hace la base. Lo completado sin decir
+ * cuántos se lee «confirmados, sin número». Puro.
  */
 /** Lo más que se anota en una cuenta (la base lo exige igual). */
 export const MAX_LLEGARON = 20;

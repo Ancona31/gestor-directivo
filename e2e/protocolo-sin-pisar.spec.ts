@@ -275,10 +275,15 @@ test("otra persona lo completa todo: lo contestado sigue para decidir, y con «A
 test.describe("desde el pendiente, en la ficha", () => {
   const abrir = async (page: Page) => {
     const d = await armar();
+    // Recién ingresado está por pedir: ya pedida, su círculo abre la hoja que la contesta.
+    await d.otra("fn_pendiente_solicitar", { p_pendiente: d.abierto("vpo") });
     await entrarComoResidente(page, d.s);
-    await page.goto(`/censo/paciente/${d.id}`);
+    await page.goto(`/censo/${d.id}`);
     const leida = page.waitForResponse((r) => r.url().includes("/api/censo/vigente"), T);
-    await page.getByRole("button", { name: /VPO/ }).first().click();
+    await page
+      .getByRole("button", { name: /^Cerrar: .*VPO/ })
+      .first()
+      .click();
     const hoja = page.locator("dialog[open]", { has: page.locator("[data-hoja-cierre]") });
     await expect(hoja).toBeVisible(T);
     return { d, leida, hoja, apto: hoja.getByRole("button", { name: "Apto", exact: true }) };
