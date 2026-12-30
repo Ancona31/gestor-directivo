@@ -6,6 +6,7 @@
 -- («Nadie de la guardia que entrega estuvo» se mide por las ausencias de ese día de guardia: 222.)
 -- Dos unidades: la vecina no ve ni toca nada.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -51,7 +52,7 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
    '00000000-0000-0000-0000-0000000223b1', null, 'R2');
 update public.unidades set tipo_hospital = null, nivel_atencion = 2
  where id::text like '00000000-0000-0000-0000-0000000223a%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000223b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000223b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000223d1', null, null)).id;
 create temp table k (nombre text primary key, id uuid not null);
 grant execute on all functions in schema pg_temp to public;
@@ -102,7 +103,7 @@ end $$;
 -- ── 2. Un pendiente escrito antes con «tercer nivel» conserva su texto ──────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000223d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000223c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000223c1');
 do $$
 declare
   e uuid;

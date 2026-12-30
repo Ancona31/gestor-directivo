@@ -3,6 +3,7 @@
 -- cadena del servicio queda íntegra. Y una incapacidad abierta por paciente y tipo.
 -- Como en 012, se encadena al final de cada sentencia para poder verificar dentro de la prueba.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -46,7 +47,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', 'residente', 'Residente Prueba A');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000b1', null, 'R2');
-select (app.canjear_enlace(app.crear_enlace('00000000-0000-0000-0000-0000000000b1', 'personal'),
+select (app.canjear_enlace(app.crear_enlace_piso('00000000-0000-0000-0000-0000000000b1'),
   '00000000-0000-0000-0000-0000000000d1', 'Celular de guardia', '10.0.0.7')).id;
 
 -- ── Ingreso por la función security definer: la autoría es del residente ───────
@@ -67,7 +68,7 @@ end $egr$;
 grant execute on all functions in schema pg_temp to public;
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000000c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c3');
 do $$
 declare
   r jsonb;

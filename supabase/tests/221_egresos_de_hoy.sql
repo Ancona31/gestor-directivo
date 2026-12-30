@@ -8,6 +8,7 @@
 -- cualquier hora en que se corra. En la C ahora son las 02:00. La vecina B está en Tijuana: ahí solo se mira lo que
 -- egresa ahora. Cada una nace con su zona: con pacientes ya no se cambia. Todo lo demás es relativo a now() y en el pasado.
 begin;
+\ir lib/computadora_del_piso.sql
 -- Las unidades de esta prueba viven en zonas fijas, fuera de las de México (1352).
 drop trigger if exists zona_de_mexico on public.unidades;
 set constraints all immediate;
@@ -78,9 +79,9 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000221c1', '00000000-0000-0000-0000-0000000221a1', '00000000-0000-0000-0000-0000000221b1', null, 'R2'),
   ('00000000-0000-0000-0000-0000000221c2', '00000000-0000-0000-0000-0000000221a2', '00000000-0000-0000-0000-0000000221b2', null, 'R3'),
   ('00000000-0000-0000-0000-0000000221c3', '00000000-0000-0000-0000-0000000221a3', '00000000-0000-0000-0000-0000000221b3', null, 'R3');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000221b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000221b2', 'personal') as b,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000221b3', 'personal') as c;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000221b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000221b2') as b,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000221b3') as c;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000221d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000221d2', null, null)).id;
 select (app.canjear_enlace((select c from tok), '00000000-0000-0000-0000-0000000221d4', null, null)).id;
@@ -113,7 +114,7 @@ end $$;
 
 -- ── 1. Residente de A: egresos de hoy, de ayer y un registro inválido ──────────
 select pg_temp.como('00000000-0000-0000-0000-0000000221d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000221c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000221c1');
 do $$
 declare r jsonb; x jsonb;
 begin
@@ -168,13 +169,13 @@ begin
                                  pg_temp.k('ahora'))) like '42501:%';
 end $$;
 
--- Un dispositivo sin nombre declarado ya no egresa (0252: nadie captura a nombre de nadie);
--- con nombre, el egreso sale a su nombre.
+-- Una computadora del piso donde no ha entrado nadie no egresa (nadie captura a nombre de nadie);
+-- con alguien, el egreso sale a su nombre.
 select pg_temp.como('00000000-0000-0000-0000-0000000221d3');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_egresar_censo(%L, 'alta_voluntaria', 'propios_medios')$q$,
-                                 pg_temp.k('sigue'))) like '42501: Elige tu nombre%';
+                                 pg_temp.k('sigue'))) like '42501: Sin sesión%';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000221d1');
 do $$
@@ -216,7 +217,7 @@ end $$;
 
 -- ── 2. La vecina (B): su lista, vacía; no ve ni toca nada de A ─────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000221d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000221c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000221c2');
 do $$
 declare r jsonb;
 begin
@@ -257,7 +258,7 @@ end $$;
 -- En C ahora son las 02:00: lo de hace 5 h (21:00 de ayer) es de esta guardia, sin marca de «salió antes»; lo de hace
 -- 20 h (06:00 de ayer), de la anterior.
 select pg_temp.como('00000000-0000-0000-0000-0000000221d4');
-select app.declarar_personal('00000000-0000-0000-0000-0000000221c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000221c3');
 do $$
 begin
   perform pg_temp.guardar('anoche', pg_temp.ingresar('Anoche', '2210000010', interval '3 days'));

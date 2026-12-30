@@ -369,16 +369,29 @@ export function CensoServicio({
                 : "Pacientes internados que lleva cada médico de base hoy."
             }
           >
-            {carga && carga.medicos.length > 0 ? (
-              carga.medicos.map((m) => (
+            {carga && carga.medicos.length + carga.ya_no_estan.length > 0 ? (
+              [
+                ...carga.medicos.map((m) => ({ ...m, esta: true })),
+                // Aún llevan pacientes: se cuentan aquí, pero no se ofrecen al reasignar.
+                ...carga.ya_no_estan.map((m) => ({
+                  ...m,
+                  esta: false,
+                  orden_rol: null,
+                  ausente: false,
+                })),
+              ].map((m) => (
                 <FilaLista
                   key={m.id}
                   icono="persona"
-                  colorIcono={m.ausente ? "gris" : "verde"}
+                  colorIcono={m.ausente || !m.esta ? "gris" : "verde"}
                   titulo={m.nombre}
                   detalle={
                     [
-                      m.orden_rol ? `Rol ${m.orden_rol}` : "Fuera del rol",
+                      !m.esta
+                        ? "Ya no está en el servicio"
+                        : m.orden_rol
+                          ? `Rol ${m.orden_rol}`
+                          : "Fuera del rol",
                       m.graves ? `${m.graves} ${m.graves === 1 ? "grave" : "graves"}` : null,
                       m.en_evolucion ? `${m.en_evolucion} en evolución` : null,
                       m.temporales ? `${m.temporales} temporales` : null,

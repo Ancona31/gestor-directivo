@@ -8,6 +8,7 @@
 -- 4. Egresar con la ambulancia disponible sigue cerrando todo.
 -- Dos unidades: la vecina no ve las demoras de A ni puede egresar a sus pacientes.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -86,8 +87,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, case when p.id::text like '%c1' then 'R2' else 'R1' end
   from public.personal p where p.id::text like '00000000-0000-0000-0000-0000001126c%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000001126b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000001126b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000001126b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000001126b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000001126d' || n)::uuid, null, null)).id
   from unnest(array[1, 2]) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000001126d9', null, null)).id;
@@ -106,12 +107,12 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000001126d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000001126c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001126c9');
 select pg_temp.guardar('vecina', pg_temp.listo('Vecina Demoras', '1126000009'));
 select pg_temp.sin_ambulancia(pg_temp.k('vecina'), 'no_solicitada');
 
 select pg_temp.como('00000000-0000-0000-0000-0000001126d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001126c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001126c1');
 
 -- ── 1. «No, hay que pedirla»: quién, cuándo y un solo pendiente ───────────────
 do $$
@@ -153,7 +154,7 @@ end $$;
 
 -- ── 2. «Ya se pidió» (otra persona): cierra el pendiente y anota quién y cuándo ─
 select pg_temp.como('00000000-0000-0000-0000-0000001126d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000001126c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001126c2');
 do $$
 declare
   e uuid := pg_temp.k('amb');
@@ -217,7 +218,7 @@ end $$;
 
 -- ── 4. La vecina no ve ni toca ─────────────────────────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000001126d9');
-select app.declarar_personal('00000000-0000-0000-0000-0000001126c9');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001126c9');
 do $$
 declare
   d jsonb := app.demoras_de_alta();
@@ -233,7 +234,7 @@ end $$;
 
 -- ── 5. Con la ambulancia disponible, egresa y cierra todo ─────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000001126d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000001126c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000001126c1');
 do $$
 declare
   v uuid := pg_temp.k('viejo');

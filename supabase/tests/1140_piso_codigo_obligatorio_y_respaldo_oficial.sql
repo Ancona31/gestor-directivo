@@ -11,6 +11,7 @@
 --     realizada_cie9) en cada lectura de Piso; fn_datos_formato trae diagnostico_descripcion.
 --  3. Dos unidades: la vecina no ve ni toca nada. Datos ficticios.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -100,8 +101,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado)
 select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
  where p.id::text like '00000000-0000-0000-0000-000001137cc%';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000001137bb1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-000001137bb2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-000001137bb1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-000001137bb2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-000001137dd1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-000001137dd2', null, null)).id;
 -- La lista de procedimientos de A: una entrada con código CIE-9 y otra sin él.
@@ -127,9 +128,9 @@ end $$;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-000001137dd2');
-select app.declarar_personal('00000000-0000-0000-0000-000001137cc2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000001137cc2');
 select pg_temp.como('00000000-0000-0000-0000-000001137dd1');
-select app.declarar_personal('00000000-0000-0000-0000-000001137cc1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000001137cc1');
 
 -- ── 1. Ingreso sin código: rechazado por todas las vías ────────────────────────────────
 reset role;
