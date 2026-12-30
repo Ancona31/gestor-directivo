@@ -4,6 +4,10 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 30-dic-2026 | Entrevista. Página de la familia: «que salga que tiene pendiente valoración por infectologia neumologia o la especialidad que sea». Toda especialidad sale con su nombre; no se esconde Infectología | Administrativo |
+| 30-dic-2026 | Entrevista. «Su turno»: «Solo al recargar»; nunca se actualiza sola | Administrativo y Rendimiento |
+| 30-dic-2026 | Entrevista. «Sí, publicarla»: tras recorrerse la lista al final, no se aceptan toques durante poco más de medio segundo | Piso |
+| 30-dic-2026 | Entrevista. «Aprobar aviso» (vacaciones, 139), «Aprobar pantallas» (programar sin protocolo y valoración pendiente, 143 y 141), «Aprobar pantalla» (familia, 142), «Aprobar textos» (vale, 1517) y «Aprobar texto» (foto tras «Deshacer», 432). Quedan las dos reglas que propuso el PM: con hemoglobina menor de 10 o glucosa no operable se pide motivo; el médico de base lo deja en «Por programar» y la urgencia sí la registra él | Quirófano, Piso, Administrativo y Material |
 | 30-dic-2026 | «que la matricula del medico sea obligatoria en el registro asi se evita que salgan vacias» . Para los ya registrados: «sin aviso, no hay medicos aun, todo lo que hay es prueba recuerda». No hay aviso de matrícula faltante | Acceso y Piso |
 | 30-dic-2026 | «Aprobar pantalla»: corregir nombre y número en «Mi paciente está en piso» y «Mi fecha de cirugía» (137), https://claude.ai/artifact/GTJkPeUULFt6gvJbFPbhS1 | Administrativo |
 | 30-dic-2026 | Rechazó «Volver a operar» («más enredoso»). «Cuando se ponga grave, está bien que diga programar sin protocolo. Y programar sin protocolo es directamente a la pantalla de quirófano a meter al paciente cirugía de urgencia»; y otro botón, «programar sin protocolo quirúrgico», que al tocarlo diga que «no tiene protocolo completo, nada más como una advertencia para que entre a la sala». También para el ya operado. El PM entiende que ya no se pide motivo aparte (cambia el del 6-dic); se guarda solo quién, cuándo y qué faltaba | Piso y Quirófano |
