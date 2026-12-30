@@ -3,6 +3,7 @@
 -- que no dependen del rol siguen (lo que se cierra haciendo, «Cerrar la cirugía» sin «No aplica»).
 -- Dos unidades: el médico de base de la vecina no ve ni toca nada de A, y en su piso completa lo suyo.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -55,8 +56,8 @@ select p.id, p.unidad_id, p.servicio_id, null, 'R2' from public.personal p
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol)
 select p.id, p.unidad_id, p.servicio_id, '9981000' || right(p.id::text, 1), null, null from public.personal p
  where p.id::text like '00000000-0000-0000-0000-000000100cc%' and p.tipo = 'medico_base';
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-000000100bb1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-000000100bb2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-000000100bb1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-000000100bb2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-000000100dd' || n)::uuid, null, null)).id
   from unnest(array[1, 2]) n;
 select (app.canjear_enlace((select b from tok), ('00000000-0000-0000-0000-000000100dd' || n)::uuid, null, null)).id
@@ -77,13 +78,13 @@ end $$;
 set local role authenticated;
 -- Cada quien declara su nombre (la vecina también, para después).
 select pg_temp.como('00000000-0000-0000-0000-000000100dd3');
-select app.declarar_personal('00000000-0000-0000-0000-000000100cc3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000000100cc3');
 select pg_temp.como('00000000-0000-0000-0000-000000100dd4');
-select app.declarar_personal('00000000-0000-0000-0000-000000100cc4');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000000100cc4');
 select pg_temp.como('00000000-0000-0000-0000-000000100dd2');
-select app.declarar_personal('00000000-0000-0000-0000-000000100cc2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000000100cc2');
 select pg_temp.como('00000000-0000-0000-0000-000000100dd1');
-select app.declarar_personal('00000000-0000-0000-0000-000000100cc1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-000000100cc1');
 
 -- El residente de A ingresa (así lo del médico de base no es «la primera hora de su ingreso»).
 do $$

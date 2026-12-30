@@ -10,6 +10,7 @@
 --   estando fuera sin cama cierran la salida; camas apartadas en el ingreso.
 -- · Dos unidades: la vecina no ve ni toca nada; su ocupación no cambia.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;
 
@@ -92,8 +93,8 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, g
   ('00000000-0000-0000-0000-0000000180c2', '00000000-0000-0000-0000-0000000180a2', '00000000-0000-0000-0000-0000000180b2', null, 'R2');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000180c3', '00000000-0000-0000-0000-0000000180a1', '00000000-0000-0000-0000-0000000180b1', null, 'R1');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000180b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000180b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000180b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000180b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000180d1', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000180d2', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000180d3', null, null)).id;
@@ -137,7 +138,7 @@ end $$;
 -- ── 1. Se libera al salir ──────────────────────────────────────────────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000180d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000180c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000180c1');
 do $$
 declare r jsonb; f jsonb; oc integer; es integer;
 begin
@@ -267,7 +268,7 @@ begin
 end $$;
 -- Otro residente del servicio no deshace la liberación de A; el jefe sí.
 select pg_temp.como('00000000-0000-0000-0000-0000000180d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000180c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000180c3');
 do $$
 begin
   assert pg_temp.error_de(format($q$select app.fn_deshacer_liberar_cama('%s')$q$, pg_temp.k('s2'))) like '42501:%';
@@ -305,7 +306,7 @@ end $$;
 
 -- ── 5. Egreso y pase a otro servicio estando fuera sin cama ────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000180d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000180c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000180c1');
 do $$
 declare s public.salidas_de_unidad;
 begin
@@ -358,7 +359,7 @@ end $$;
 
 -- ── 7. La vecina (unidad B) no ve ni toca nada de A ─────────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-0000000180d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000180c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000180c2');
 do $$
 begin
   assert not exists (select from public.salidas_de_unidad);

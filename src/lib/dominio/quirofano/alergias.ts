@@ -3,7 +3,7 @@
  * Ángel, dic-2026). Con los textos de la ficha de Piso, que es donde se contestan. Puro.
  */
 import { textoAnotado } from "@/lib/dominio/censo/antecedentes";
-import { fechaEnZona } from "@/lib/dominio/fechas";
+import { fechaEn } from "@/lib/dominio/fechas";
 import { fechaDiaMes } from "./dia";
 
 /**
@@ -63,7 +63,7 @@ function preguntadasEl(estancias: InternamientoConPregunta[], zona: string | und
   const ultima = Math.max(...contestadas.map((x) => Date.parse(x)));
   if (estancias.some((e) => !e.pendientes.length && Date.parse(e.creado_en) > ultima))
     return undefined;
-  return fechaEnZona(new Date(ultima), zona);
+  return fechaEn(new Date(ultima), zona);
 }
 
 /** Egresó sin contestarla: su pregunta se canceló después de la última respuesta. */

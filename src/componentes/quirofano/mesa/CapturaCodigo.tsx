@@ -50,7 +50,7 @@ export function CapturaCodigo({
   falta: FaltaCodigo;
   textoBoton?: string;
   /** Para la hora de «quién y cuándo». */
-  zona?: string | null;
+  zona: string;
   /** La cirugía es de otro servicio: si ya tiene código, no se le pone otro encima. */
   ajeno?: boolean;
   /** Lo que se ve de la cola ya no es lo que hay (otra persona lo cambió, o no se sabe si quedó): hay que releer. */

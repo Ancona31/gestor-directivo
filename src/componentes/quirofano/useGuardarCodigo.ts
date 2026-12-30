@@ -25,7 +25,7 @@ type Datos = ReturnType<typeof codigosParaProgramar> & {
  * El código de la operación y el del diagnóstico, sin pisar el que otra persona ya puso. Al dejar uno se guarda el otro.
  * Si se pierde la respuesta se repite con la misma clave (la base contesta lo mismo); si tampoco llega, no se sabe.
  */
-export function useGuardarCodigo(zona?: string | null) {
+export function useGuardarCodigo(zona: string) {
   const { guardar, tarjeta } = useChoque(zona);
 
   async function guardarCodigo<R extends Exclude<Resultado, null> & { mensaje?: string }>({

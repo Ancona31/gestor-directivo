@@ -1,65 +1,59 @@
-/** Se decide lo que se vio: si ya se decidió o la base tomaría otra, no se manda. */
+/** Se decide lo que se vio (1459): va con el guardado, y si la base ya no lo guarda se dice como los demás cambios. */
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { decidirNoSePudo } from "./operaciones";
+import { cambioLoVisto } from "@/lib/dominio/censo";
+import type { ErrorCenso } from "./errores";
+import { decidirNoCandidato, decidirNoSePudo } from "./operaciones";
 
-const VISTA = {
-  orden: 5,
-  tras_orden: 1,
-  madre_id: "m",
-  sobre: "no_se_pudo",
-  decision: null,
-  anulada_en: null,
-  clave_idempotencia: null,
-};
-function cliente(vista: object | null, antes: object[] = [], error: object | null = null) {
-  const mandadas: string[] = [];
-  let lectura = 0;
-  const from = () => {
-    const r = lectura++ === 0 ? { data: vista, error } : { data: antes, error: null };
-    const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "is", "gte", "limit", "lt", "gt", "maybeSingle"])
-      q[m] = () => q;
-    q.then = (ok: (x: unknown) => unknown, mal: (e: unknown) => unknown) =>
-      Promise.resolve(r).then(ok, mal);
-    return q;
+function cliente(error: object | null = null) {
+  const mandado: Record<string, unknown>[] = [];
+  const rpc = async (_: string, args: Record<string, unknown>) => {
+    mandado.push(args);
+    return error ? { data: null, error } : { data: { decision_id: "d1" }, error: null };
   };
-  const rpc = async (fn: string) => {
-    mandadas.push(fn);
-    return { data: { decision: { id: "d" } }, error: null };
-  };
-  return { c: { from, schema: () => ({ rpc }) } as unknown as ClienteSupabase, mandadas };
+  return { c: { schema: () => ({ rpc }) } as unknown as ClienteSupabase, mandado };
 }
-const decidir = async (x: ReturnType<typeof cliente>, id: string | null = "d1", clave = "k") => {
-  const r = await decidirNoSePudo(x.c, "m", "otra_forma", clave, id).then(
-    () => "mandada",
-    (e: Error) => e.message,
-  );
-  expect(x.mandadas).toHaveLength(r === "mandada" ? 1 : 0);
-  return r;
-};
+const las = [
+  [
+    "no se pudo",
+    (c: ClienteSupabase, id?: string | null) => decidirNoSePudo(c, "m", "otra_forma", "k", id),
+  ],
+  [
+    "no es candidato",
+    (c: ClienteSupabase, id?: string | null) =>
+      decidirNoCandidato(c, "m", { decision: "otra_opinion", clave: "k", decisionId: id }),
+  ],
+] as const;
 
-describe("decidirNoSePudo", () => {
-  it("abierta y la que sigue: se manda", async () => {
-    expect(await decidir(cliente(VISTA))).toBe("mandada");
-    expect(await decidir(cliente(null), null)).toBe("mandada");
+describe.each(las)("decidir «%s»", (_, decidir) => {
+  it("manda la que se vio; sin ella, como antes", async () => {
+    const { c, mandado } = cliente();
+    await decidir(c, "d1");
+    await decidir(c, null);
+    await decidir(c);
+    expect(mandado.map((x) => x.p_decision_vista)).toEqual(["d1", undefined, undefined]);
+    expect("p_decision_vista" in mandado[1]!).toBe(false);
   });
-  it("ya decidida, anulada, borrada o con otra antes: no", async () => {
-    for (const x of [
-      cliente({ ...VISTA, decision: "revalorar_asi" }),
-      cliente({ ...VISTA, anulada_en: "2026-12-27" }),
-      cliente(null),
-      cliente(VISTA, [{ id: "d0" }]),
-    ])
-      expect(await decidir(x)).toMatch(/^Eso ya se decidió/);
-  });
-  it("repetir el mismo envío pasa: la base contesta lo que ya guardó", async () => {
-    const v = { ...VISTA, decision: "otra_forma", clave_idempotencia: "k" };
-    expect(await decidir(cliente(v))).toBe("mandada");
-  });
-  it("si no se pudo leer, no se manda", async () => {
-    expect(await decidir(cliente(null, [], { code: "08006", message: "sin red" }))).not.toBe(
-      "mandada",
+  it("si ya se decidió, es un cambio de lo que se veía", async () => {
+    const { c } = cliente({
+      code: "PT409",
+      hint: "dato_cambio",
+      message: "Alguien lo cambió mientras lo veías. Revísalo antes de guardar",
+      details: JSON.stringify({
+        datos: [
+          {
+            dato: "decisiones",
+            ahora: { id: "d1", tipo: "vpo", decision: "otra_forma" },
+            por: { nombre: "Beto Ficticio", tu: false },
+            en: "2026-12-27T10:00:00Z",
+          },
+        ],
+      }),
+    });
+    const e = await decidir(c, "d1").then(
+      () => null,
+      (x: ErrorCenso) => x,
     );
+    expect(cambioLoVisto(e?.choque)).toBe(true);
   });
 });

@@ -27,7 +27,7 @@ import { rangoSemana } from "../util";
 export interface PropsPasoJuntaPasada {
   lectura: LecturaMesa;
   /** Para la hora de «quién y cuándo», si otra persona ya lo revisó. */
-  zona?: string | null;
+  zona: string;
 }
 
 type Estado = CompromisoJunta["estado"];

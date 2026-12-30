@@ -2,6 +2,7 @@
 -- quien lo ve nuevo hasta que él mismo abre la ficha; lo cuenta así censo_fila y hoy_en_el_piso;
 -- la tabla de vistos es de solo lectura propia (RLS), sin escritura directa ni delete.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -63,8 +64,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000090e1', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', 'medico_base', 'Dr. Prueba 90');
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
   ('00000000-0000-0000-0000-0000000090e1', '00000000-0000-0000-0000-0000000090a1', '00000000-0000-0000-0000-0000000090b1', '99009001', null, 1);
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000090b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000090b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000090b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000090b2') as b;
 select (app.canjear_enlace((select a from tok), ('00000000-0000-0000-0000-0000000090d' || n)::uuid, null, null)).id
   from generate_series(1, 3) n;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000090d4', null, null)).id;
@@ -73,17 +74,17 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000090cb', '00000000-0000-0000-0000-0000000090a2', '00000000-0000-0000-0000-0000000090b2', 'residente', 'Residente Prueba B');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000090cb', '00000000-0000-0000-0000-0000000090a2', '00000000-0000-0000-0000-0000000090b2', null, 'R2');
-update public.sesiones_dispositivo set personal_declarado_id = '00000000-0000-0000-0000-0000000090cb' where id = '00000000-0000-0000-0000-0000000090d4';
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000090cb', '00000000-0000-0000-0000-0000000090d4');
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated;
 
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000090d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000090c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000090c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000090d3');
-select app.declarar_personal('00000000-0000-0000-0000-0000000090c4');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000090c4');
 select pg_temp.como('00000000-0000-0000-0000-0000000090d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000090c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000090c2');
 
 -- Residente Uno ingresa y crea un pendiente libre: para él no es nuevo.
 do $$
@@ -150,6 +151,7 @@ end $$;
 
 -- Otro servicio: no marca ni ve nada de aquí.
 select pg_temp.como('00000000-0000-0000-0000-0000000090d4');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 begin
   assert app.fn_marcar_pendientes_vistos(pg_temp.k('e')) = 0;

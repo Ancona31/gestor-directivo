@@ -1,5 +1,6 @@
 -- 1317 · Las lecturas de Piso toman el servicio de la sesión, con dos hospitales; y la regla para toda función nueva.
 begin;
+\ir lib/computadora_del_piso.sql
 create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1317-' || n)::uuid $$;
 grant execute on function pg_temp.k(text) to authenticated;
 
@@ -15,12 +16,11 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, 
   (pg_temp.k('p-carla'), pg_temp.k('ub'), pg_temp.k('sb'), 'residente', 'Carla Vecina', true);
 do $$
 begin
-  perform app.canjear_enlace(app.crear_enlace(pg_temp.k('sa'), 'personal'), pg_temp.k('ana'), 'prueba', null),
-          app.canjear_enlace(app.crear_enlace(pg_temp.k('sb'), 'personal'), pg_temp.k('carla'), 'prueba', null),
-          app.canjear_enlace(app.crear_enlace(pg_temp.k('sa'), 'kiosko'), pg_temp.k('kiosko'), 'prueba', null);
-  update public.sesiones_dispositivo set personal_declarado_id =
-    case id when pg_temp.k('ana') then pg_temp.k('p-ana') else pg_temp.k('p-carla') end
-   where id in (pg_temp.k('ana'), pg_temp.k('carla'));
+  perform app.canjear_enlace(app.crear_enlace_piso(pg_temp.k('sa')), pg_temp.k('ana'), 'prueba', null),
+          app.canjear_enlace(app.crear_enlace_piso(pg_temp.k('sb')), pg_temp.k('carla'), 'prueba', null),
+          pg_temp.abrir_sin_persona(pg_temp.enlace_sin_persona(pg_temp.k('sa'), 'kiosko'), pg_temp.k('kiosko'), 'prueba', null);
+  perform pg_temp.entrar_al_piso(pg_temp.k('p-ana'), pg_temp.k('ana')),
+          pg_temp.entrar_al_piso(pg_temp.k('p-carla'), pg_temp.k('carla'));
 end $$;
 
 set local session_replication_role = replica;
@@ -66,9 +66,9 @@ begin
          and app.protocolo_excepcion_vigente(u) is null, 'servicio de la sesión';
   assert app.nombre_del_servicio(pg_temp.k('p-ana')) is null and app.nombre_del_servicio(pg_temp.k('p-carla')) = 'Carla Vecina';
 
-  -- La tableta de turnos no pregunta nombres.
+  -- Un equipo sin persona, no pregunta nombres.
   perform set_config('request.jwt.claim.sub', pg_temp.k('kiosko')::text, true);
-  assert app.ambito() = 'kiosko' and app.nombre_del_servicio(pg_temp.k('p-ana')) is null, 'kiosko';
+  assert app.ambito() is null and app.nombre_del_servicio(pg_temp.k('p-ana')) is null, 'kiosko';
 end $$;
 reset role;
 

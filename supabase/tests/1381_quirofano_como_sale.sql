@@ -49,8 +49,8 @@ insert into public.sesiones_dispositivo
     (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado) values
   (pg_temp.u('d1'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c1'), true, false, 'pin', true),
   (pg_temp.u('d2'), pg_temp.u('b1'), pg_temp.u('a1'), 'personal', pg_temp.u('c2'), true, false, 'pin', true);
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  select pg_temp.u(e), pg_temp.u('b1'), pg_temp.u('a1'), a::public.ambito_acceso, sha256(convert_to('1381-' || e, 'UTF8'))
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  select pg_temp.u(e), pg_temp.u('b1'), pg_temp.u('a1'), a::public.ambito_acceso, sha256(convert_to('1381-' || e, 'UTF8')), now()
     from (values ('e3', 'personal'), ('e4', 'quirofano'), ('e5', 'kiosko')) x (e, a);
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   select pg_temp.u('d' || right(e, 1)), pg_temp.u('b1'), pg_temp.u('a1'), a::public.ambito_acceso, pg_temp.u(e), 'enlace'
