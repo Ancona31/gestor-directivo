@@ -86,15 +86,25 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 30-dic, 01:00 UTC (manda sobre lo de abajo)
+## AHORA: 30-dic, 05:50 UTC (manda sobre lo de abajo)
+**Pedido en curso: BLOQUE A** (Project Manager, 05:20). La fila entra en dos bloques, cada uno con un solo PR; Ángel quiere que esté dentro a las 12:00 UTC. Yo armo el A; Quirófano, el B encima (`bloque-b`).
+- **PR 423**, rama `bloque-a` (1bbb6fbf6), carpeta `scratchpad/bloque`, sobre develop 3f2b1421e. Trae 1476, 1477 (413), 1478 (407), 1479, 1480 (409), 1481, 1482, 1483, 1484 (412), 1485 (410), el 399 y el 420 (b273b9647).
+- A mano solo se resolvió `tests/lib/separacion_por_grupo.sql` (renglones de la 1487, sacados de la base). Dos cambios de número: 1470 a 1479 y 1479 a 1485. `bd.ts` se volvió a sacar.
+- Hecho: SQL 386 de 386, 5333 unitarias, tipos, lint, formato, `verificar` y build.
+- **Falta:** navegador (registro `scratchpad/e2e-bloque.log`, corre solo); poner sus resultados en el cuerpo del PR (`scratchpad/pr-a.md`); pedir a Rendimiento que vea solo lo resuelto a mano; mandar a Quirófano el sha nuevo; y avisar al PM en verde con el sha y la lista.
+- Reglas del pedido: si una prueba cae, decir primero si es la prueba o la app; ninguna se salta ni se apaga. Una pieza atorada más de 30 minutos se saca y su número se recorre al final. No reescribir la rama: solo agregar commits. Lo revisado no se vuelve a revisar completo.
+- Quirófano corre en el B la franja y la programación oficial con el 399; si cae algo del A, avisa. Los PR sueltos los cierra cada dueño cuando entre el bloque.
+- **Trampa:** hacer `sed` de un número de migración también cambia claves de catálogo y estados viejos; acotarlo a lo propio.
+
+### Lo demás
 - **411, unido** (quedó como 1463). 411, 407 y 409 juntos: 368 de 368 SQL.
 - **Segundo PR de Quirófano del 125** (rama `qx-candado-de-su-servicio`, 038f4f7de, 1477): pasa, enviado. El detalle va solo por mensaje.
 - **Acceso:** 409 (a260128ff), 415 (d80aacf99) y 418 (ffba11be4, 1493): pasan, enviados. Orden: 407, 409, 418.
-- **Base de navegador (56322):** al día hasta la 1473, más 1478, 1480, 1493 y la 1611 vieja.
+- **Base de navegador (56322):** recreada con el bloque A (hasta la 1485). Se recrea en menos de un minuto: copiar `migrations`, `demo`, `local` y `seed` a `scratchpad/alinst-sb/supabase`, `npx supabase@3.4.0 db reset` ahí y luego `supabase/local/rol_pruebas_e2e.sql`.
 - **1487:** ese PR, el 407, el 409 y el 418 mueven la misma tabla de grupos; quien entre después la vuelve a sacar.
 - **385, unido** (1460). **392:** pasa, enviado.
 - **389, unido** (1461).
-- **399** (03aecbd9a, con develop): pasa con Rendimiento, 209 de navegador y CI en verde; avisado al PM, lo une él. «Deshacer» de algo recién programado para hoy (regla 25 bis): pregunta para Ángel enviada al PM; no cambiar la app.
+- **399** (03aecbd9a, con develop): pasa con Rendimiento, 209 de navegador y CI en verde; avisado al PM; entra con el bloque A. «Deshacer» de algo recién programado para hoy (regla 25 bis): pregunta para Ángel enviada al PM; no cambiar la app.
   - Menores para un PR siguiente: en `programar-la-ultima`, «y se abre sin elegir a nadie» también sale con «atrás» en computadora y en iPad acostado (hoy sale con el enlace y no vigila esos tamaños). Un doble toque muy rápido en «Deshacer» del aviso deja caer el segundo en lo que hay detrás (igual en develop); el PM ya dijo que sí, los dos en un PR chico después de unir el 399.
 - **409 de Acceso** (f753702b3, 1480): pasa, enviado.
 - **125:** cada dueño ya tiene su lista y yo reviso. **Nada de detalle en GitHub.** Números: grave de Quirófano 1477, Acceso 1478, Administrativo 1479.
