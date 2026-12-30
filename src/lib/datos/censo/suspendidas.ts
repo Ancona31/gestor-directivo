@@ -64,7 +64,9 @@ export async function leerSuspendidasDelPiso(
           "registrada_en, reprogramada_en_id",
       )
       .in("programacion_id", [...fechaDe.keys()])
-      .is("anulada_en", null);
+      .is("anulada_en", null)
+      // La que quitó el egreso sale de «Hoy» (1529).
+      .is("egreso_estancia_id", null);
     const suspensiones = ((crudas ?? []) as unknown as FilaSuspension[]).filter(
       (s) => s.tipo === "suspendida" || s.tipo === "cancelada",
     );

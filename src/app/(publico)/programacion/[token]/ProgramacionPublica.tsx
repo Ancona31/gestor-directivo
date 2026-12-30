@@ -578,7 +578,7 @@ function Ficha({
               <b className="pp-v">{d.valor || "—"}</b>
               {d.detalle ? <small>{d.detalle}</small> : null}
             </span>
-            <BotonCopiar valor={d.valor} etiqueta={d.etiqueta} />
+            <BotonCopiar valor={d.copia ?? d.valor} etiqueta={d.etiqueta} />
           </div>
         ))}
       </div>

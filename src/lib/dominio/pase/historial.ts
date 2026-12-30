@@ -470,8 +470,10 @@ function entradaDe(
         ...comun,
         tipo: "qx",
         titulo: texto(c.texto)
-          ? `Se suspendió: ${formatoProcedimiento({ cie9: texto(c.procedimiento_cie9), texto: String(c.texto) })}`
-          : "Cirugía suspendida",
+          ? `${c.tipo === "cancelada" ? "Se canceló" : "Se suspendió"}: ${formatoProcedimiento({ cie9: texto(c.procedimiento_cie9), texto: String(c.texto) })}`
+          : c.tipo === "cancelada"
+            ? "Cirugía cancelada"
+            : "Cirugía suspendida",
         // El motivo en palabras, no su clave (`falta_insumos`, `egreso_traslado`).
         detalle:
           [texto(c.causa) && (causaConGrupo(String(c.causa)) ?? texto(c.causa)), texto(c.detalle)]

@@ -162,11 +162,11 @@ revisa "c) otra persona la mueve y se egresa" "programada|1|en el censo|0|0" "."
 
 programado
 a_la_vez "$CA" "$EGRESA" "$CB" "$MUEVE"
-revisa "d) se egresa y otra persona la mueve" "suspendida|0|egresado|0|1" "." "^RECHAZO P[0-9T]+:"
+revisa "d) se egresa y otra persona la mueve" "cancelada|0|egresado|0|1" "." "^RECHAZO P[0-9T]+:"
 
 programado
 a_la_vez "$CA" "$EGRESA" "$CA" "$EGRESA"
-revisa "e) el mismo egreso dos veces" "suspendida|0|egresado|0|1" "." '"repetido": true'
+revisa "e) el mismo egreso dos veces" "cancelada|0|egresado|0|1" "." '"repetido": true'
 
 programado
 a_la_vez "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')" "$CA" "$EGRESA"
@@ -207,6 +207,6 @@ programado
 como "$CA" "$(en_ambulancia solicitada no_quiere '')" >/dev/null
 EN="$(guardado en)"
 a_la_vez "$CA" "$(en_ambulancia disponible no_quiere "$EN")" "$CB" "$(en_ambulancia solicitada no_necesita "$EN")"
-revisa "j) se va con el motivo guardado y otra persona lo corrige" "suspendida|0|egresado|0|1" "." "^RECHAZO P0001:"
+revisa "j) se va con el motivo guardado y otra persona lo corrige" "cancelada|0|egresado|0|1" "." "^RECHAZO P0001:"
 
 exit $fallas

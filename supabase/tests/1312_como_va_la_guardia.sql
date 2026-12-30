@@ -84,22 +84,26 @@ begin
           pg_temp.t(s, entrada), pg_temp.t(s, entrada + interval '1 hour'));
   return v_id;
 end $$;
-create or replace function pg_temp.lugar(s text, c uuid, inicio interval) returns void
+create or replace function pg_temp.lugar(s text, c uuid, inicio interval, libre boolean default false) returns void
 language sql as $$
   insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, inicio, fin,
-                                               cirugia_id, estado)
+                                               cirugia_id, estado, liberada_en, liberada_motivo)
   select v.unidad_id, v.id,
          (select h.id from public.servicios_hospital h where h.unidad_id = v.unidad_id and h.quitado_en is null order by h.id limit 1),
-         (select id from salas_t x where x.s = lugar.s),
+         (select x.id from salas_t x join public.servicios y on y.id = pg_temp.u(x.s) where y.unidad_id = v.unidad_id),
          (pg_temp.t(s, inicio) at time zone (select zona_horaria from public.unidades where id = v.unidad_id))::date,
-         pg_temp.t(s, inicio), pg_temp.t(s, inicio + interval '1 hour'), c, 'propuesta'
+         pg_temp.t(s, inicio), pg_temp.t(s, inicio + interval '1 hour'), c, 'propuesta', case when libre then now() end,
+         case when libre then 'suspendida'::public.fin_programacion end
     from public.servicios v where v.id = pg_temp.u(s)
 $$;
 create or replace function pg_temp.suspender(s text, c uuid, cuando interval, resuelta boolean default false) returns void
 language sql as $$
-  insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, tipo, grupo, causa, registrada_por,
+  -- 1529: cuenta en la guardia del lugar que tenía.
+  select pg_temp.lugar(s, c, cuando, true);
+  insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, programacion_id, tipo, grupo, causa, registrada_por,
                                            registrada_en, via, resuelta_en)
-  select v.unidad_id, v.id, c, 'suspendida', app.causa_grupo('falta_personal'), 'falta_personal',
+  select v.unidad_id, v.id, c, (select p.id from public.programaciones_quirofano p where p.cirugia_id = c), 'suspendida',
+         app.causa_grupo('falta_personal'), 'falta_personal',
          pg_temp.u('e' || right(s, 1)), pg_temp.t(s, cuando), 'mano', case when resuelta then pg_temp.t(s, cuando) end
     from public.servicios v where v.id = pg_temp.u(s)
 $$;
@@ -222,13 +226,13 @@ begin
   assert pg_temp.esta(ayer, 'Reprogramada') = 'suspendida' and pg_temp.esta(hoy, 'Reprogramada') = 'programada', ayer::text;
   assert pg_temp.esta(ayer, 'Suspendida y operada') = 'realizada', 'una sola vez: ' || ayer::text;
   assert pg_temp.esta(ayer, 'Cancelada') is null and pg_temp.esta(hoy, 'Cancelada') is null;
-  assert pg_temp.esta(hoy, 'Urgencia reprogramada') = 'programada' and pg_temp.esta(ayer, 'Urgencia reprogramada') = 'suspendida',
-    'la reprogramada, en la guardia de su lugar: ' || ayer::text;
+  assert pg_temp.esta(hoy, 'Urgencia reprogramada') = 'programada' and pg_temp.esta(ayer, 'Urgencia reprogramada') is null,
+    'la urgencia suspendida no cuenta (1529): ' || ayer::text;
   assert pg_temp.esta(hoy, 'Urgencia suspendida hoy') = 'programada' and pg_temp.esta(ayer, 'Urgencia suspendida hoy') is null, ayer::text;
-  assert pg_temp.esta(ayer, 'Urgencia a otro día') = 'suspendida' and pg_temp.esta(hoy, 'Urgencia a otro día') is null, ayer::text;
+  assert pg_temp.esta(ayer, 'Urgencia a otro día') is null and pg_temp.esta(hoy, 'Urgencia a otro día') is null, ayer::text;
   assert pg_temp.esta(ayer, 'Programada a otro día') = 'suspendida' and pg_temp.esta(hoy, 'Programada a otro día') is null, ayer::text;
-  assert pg_temp.esta(ayer, 'Urgencia sin lugar') = 'suspendida' and pg_temp.esta(hoy, 'Urgencia sin lugar') is null, ayer::text;
-  assert pg_temp.esta(ayer, 'Urgencia hecha sin entrada') = 'suspendida' and pg_temp.esta(hoy, 'Urgencia hecha sin entrada') = 'realizada', ayer::text;
+  assert pg_temp.esta(ayer, 'Urgencia sin lugar') is null and pg_temp.esta(hoy, 'Urgencia sin lugar') is null, ayer::text;
+  assert pg_temp.esta(ayer, 'Urgencia hecha sin entrada') is null and pg_temp.esta(hoy, 'Urgencia hecha sin entrada') = 'realizada', ayer::text;
   assert pg_temp.esta(ayer, 'Siete en punto') is null and pg_temp.esta(hoy, 'Siete en punto') = 'realizada';
   assert pg_temp.esta(ayer, 'Un segundo antes') = 'realizada' and pg_temp.esta(hoy, 'Un segundo antes') is null;
   foreach j in array array[ayer, hoy] loop
@@ -245,8 +249,8 @@ do $$
 declare a jsonb := pg_temp.dice('ayer'); h jsonb := pg_temp.dice('hoy');
 begin
   perform pg_temp.comprobar(a, h);
-  -- Ayer: Angel, Adelantada, Suspendida y operada, Un segundo antes; por operar, Urgencia abierta; 7 suspendidas.
-  assert (a ->> 'realizadas')::int = 4 and (a ->> 'por_operar')::int = 1 and (a ->> 'suspendidas')::int = 7, a::text;
+  -- Ayer: Angel, Adelantada, Suspendida y operada, Un segundo antes; por operar, Urgencia abierta; 3 suspendidas.
+  assert (a ->> 'realizadas')::int = 4 and (a ->> 'por_operar')::int = 1 and (a ->> 'suspendidas')::int = 3, a::text;
   -- Hoy: Urgencia cruzada, Siete en punto y Urgencia hecha sin entrada; por operar, Externa, Reprogramada y dos urgencias.
   assert (h ->> 'realizadas')::int = 3 and (h ->> 'por_operar')::int = 4 and (h ->> 'suspendidas')::int = 0, h::text;
   -- 9. Nada de la vecina.
@@ -385,7 +389,7 @@ begin
     end case;
     assert (pg_temp.lugar_vivo(c)).id is null and pg_temp.fecha_guardada(c) is not null, v_camino || ': la preparación guarda la fecha';
     assert (pg_temp.ese_dia() ->> 'total')::int = 0, v_camino || ', sin lugar: ' || pg_temp.ese_dia()::text;
-    assert pg_temp.esta(pg_temp.dice('hoy'), 'Internado Ficticio ' || v_camino) = 'suspendida', v_camino || ': la suspendida se queda en su guardia';
+    assert pg_temp.esta(pg_temp.dice('hoy'), 'Internado Ficticio ' || v_camino) is null, v_camino || ': la urgencia suspendida no cuenta (1529)';
   end loop;
 end $$;
 

@@ -396,6 +396,10 @@ select pg_temp.u('c1'), pg_temp.u('a1'), pg_temp.u('b1'), j.id, s.semana, datera
   from public.colegiada_juntas j,
        (select date_trunc('week', (pg_temp.hoy('a1') + 7)::timestamp)::date + 7 as semana) s
  where j.unidad_id = pg_temp.u('a1') and j.quitada_en is null;
+-- La junta enseña la que cuenta: se cayó en su día (1529).
+set local session_replication_role = replica;
+update public.cirugia_suspensiones set cuenta_en_estadistica = true where cirugia_id = pg_temp.k('cx_cat');
+set local session_replication_role = origin;
 set local role authenticated;
 do $$
 declare v jsonb;

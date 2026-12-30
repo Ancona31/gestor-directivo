@@ -532,7 +532,7 @@ begin
     values (pg_temp.k('ua'), pg_temp.k('sa'), c, 40, current_date - 3, current_date - 3, current_date - 3, pg_temp.k('p-ana'), now(), current_date - 2, gen_random_uuid());
   select to_jsonb(x) as j into s from app.solicitudes_servicio_detalle(null, null, null) x where x.cirugia_id = c;
   assert s.j ->> 'estado' = 'cancelada' and s.j::text like '%"Se operó de urgencia"%' and s.j::text like '%Después se operó de urgencia%'
-     and s.j ->> 'cerrada_el' = (r ->> 'operada_el') and (s.j ->> 'veces_suspendida')::integer = 1, s.j::text;
+     and s.j ->> 'cerrada_el' = (r ->> 'operada_el') and (s.j ->> 'veces_suspendida')::integer = 0 and s.j ->> 'cerrada_por' = 'urgencia', s.j::text;  -- 1529: su registro ficticio no tenía lugar
   assert exists (select from app.solicitudes_servicio_cierres() x where to_jsonb(x)::text like '%' || (r ->> 'operada_el') || '%');
 end $$;
 rollback;

@@ -135,7 +135,7 @@ for (const t of [
     await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
     await expect(egresado(page)).toContainText("Cancelada: ya no se quiere operar");
     await sana(page, `piso-72-${t.nombre}-egresado`);
-    expect(cirugia(p.cx)).toBe("suspendida|false");
+    expect(cirugia(p.cx)).toBe("cancelada|false");
     expect(await estancia(p.id)).toMatchObject({ egreso_tipo: "alta" });
 
     await page.getByRole("button", { name: "Deshacer", exact: true }).click();
@@ -223,7 +223,7 @@ test("en ambulancia que todavía no está: se queda en alta demorada y su cirug�
   await expect(cambio(page, "cirugia")).toBeVisible({ timeout: 20_000 });
   await expect(hoja(page)).toContainText("Ya se fue en ella");
   await avisaYLuegoGuarda(page, p, "cirugia");
-  expect(cirugia(p.cx)).toBe("suspendida|false");
+  expect(cirugia(p.cx)).toBe("cancelada|false");
   expect(medio(p.id)).toBe("ambulancia");
 });
 
@@ -285,7 +285,7 @@ test("desde su ficha: la alerta sale sobre ella, cancelar la deja abierta y egre
   await alerta(page).getByRole("button", { name: "Ya no se quiere operar" }).click();
   await hoja(page).getByRole("button", { name: "Egresar y cancelar cirugía" }).click();
   await expect(egresado(page)).toContainText("Cancelada: ya no se quiere operar");
-  expect(cirugia(p.cx)).toBe("suspendida|false");
+  expect(cirugia(p.cx)).toBe("cancelada|false");
 
   // Al deshacer, su ficha no tapa lo que quedó: se abre al cerrarlo.
   await page.getByRole("button", { name: "Deshacer", exact: true }).click();
@@ -415,7 +415,7 @@ for (const [desde, entrar] of [
         "Su cirugía programada cambió mientras lo egresabas",
         "Causa de prueba escrita",
       );
-      expect(cirugia(p.cx)).toBe("suspendida|false");
+      expect(cirugia(p.cx)).toBe("cancelada|false");
     });
 
   test(`desde ${desde}, la mueven con la hoja abierta y la pantalla se relee por otra cosa: lo dice ahí y con eso se guarda`, async ({

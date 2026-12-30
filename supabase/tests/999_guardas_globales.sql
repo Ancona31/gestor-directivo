@@ -2010,6 +2010,7 @@ begin
     ('app.exigir_sin_suspendida(public.estancias, text, text)', '{}'),
     ('app.lado_de_cirugia(public.cirugias)', '{}'),
     ('app.suspendida_operada_json(public.cirugias)', '{}'),
+    ('app.suspension_cuenta(public.cirugia_suspensiones)', '{}'),
     ('app.suspendida_operada_regresa(public.cirugias, boolean)', '{}'),
     ('app.suspendida_que_se_opero(public.cirugias)', '{}'),
     ('app.suspendida_ya_operada(public.cirugias, uuid)', '{}'),

@@ -155,6 +155,11 @@ describe("programación pública", () => {
     expect(p.semanas[0].zona).toBe("America/Tijuana");
     const c = p.semanas[0].cirugias[0];
     const datos = datosParaCopiar(c, "Sala 1");
+    // El botón del NSS lleva solo el número, aunque se vea separado.
+    expect(datosParaCopiar({ ...c, nss: "9801 46 0001" }, "Sala 1")[1]).toMatchObject({
+      valor: "9801 46 0001",
+      copia: "9801460001",
+    });
     expect(datos.map((d) => d.etiqueta)).toEqual([
       "Nombre completo",
       "NSS",

@@ -403,12 +403,6 @@ function Alerta({
           )}
         </Encabezado>
         {c.avisos}
-        {primera && cirugia.esHoy ? (
-          <p className="rounded-[0.875rem] bg-naranja-suave px-3.5 py-2.5 text-pie text-texto">
-            Si se egresa hoy, la cirugía queda como suspendida. La defunción no cuenta como
-            suspensión.
-          </p>
-        ) : null}
         {paso.entrada ? (
           <CampoEmbudo
             etiqueta={paso.entrada.etiqueta}

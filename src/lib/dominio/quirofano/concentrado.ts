@@ -20,8 +20,8 @@ import { AVISO_VENCE_DIAS, NOMBRE_PUNTO, PUNTOS_PROTOCOLO, type PuntoProtocolo }
 export type EstadoConcentrado =
   "en_cola" | "programada" | "suspendida" | "operada" | "retirada" | "cancelada";
 
-/** Quién la cerró: el médico que la mandó, la jefatura (la quitó) o el quirófano (cancelada). */
-export type CerradaPor = "medico" | "jefatura" | "quirofano";
+/** Quién la cerró: el médico que la mandó, la jefatura (la quitó), el quirófano (cancelada) o la urgencia en que ya se operó. */
+export type CerradaPor = "medico" | "jefatura" | "quirofano" | "urgencia";
 
 export interface EventoSolicitud {
   en: string;
