@@ -14,6 +14,7 @@ import {
   operacionOk,
   pasosIngreso,
   pasosProtocolo,
+  razonDelBaseOk,
   tratanteOk,
   type DatosEmbudoIngreso,
   type DatosProtocolo,
@@ -48,6 +49,7 @@ export function definicionProtocolo(
  *    resumen lo marca obligatorio y no deja ingresar sin él.
  *  - Sin el tratante que hay que elegir porque quien operó no puede serlo (borradores de antes de
  *    1242): igual, desde el resumen se pregunta y se regresa al resumen.
+ *  - En evolución por petición del médico de base y sin la razón: igual.
  */
 export function flujoAlRetomar(
   def: DefinicionFlujo<DatosEmbudoIngreso>,
@@ -72,5 +74,6 @@ export function flujoAlRetomar(
   if (d.operacion && !operacionOk(d) && def.pasos(d).includes("operacion"))
     return editarDesdeResumen(def, d, flujo, "operacion");
   if (!tratanteOk(d)) return editarDesdeResumen(def, d, flujo, "med");
+  if (!razonDelBaseOk(d)) return editarDesdeResumen(def, d, flujo, "motivoEvol");
   return flujo;
 }

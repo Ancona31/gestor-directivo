@@ -8,7 +8,16 @@
  */
 import { useRouter } from "next/navigation";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
-import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { flushSync } from "react-dom";
 import { fechaEnZona, paredEnZona } from "@/lib/dominio/fechas";
 import { useCuidarDia, useReloj, useUltimo, type Reloj } from "@/componentes/RelojDelHospital";
 import {
@@ -50,6 +59,7 @@ import {
   marcarPaso,
   pasosRestantes,
   posicionEnFlujo,
+  prefiereMenosMovimiento,
   quitarBorrador,
   retrocederFlujo,
   type Borrador,
@@ -100,6 +110,7 @@ import {
 } from "@/app/(personal)/censo/ingresar/acciones";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
 import { nombreDelCatalogo } from "@/lib/dominio/quirofano/cie";
+import { PETICION_DEL_BASE, TOPE_RAZON_DEL_BASE } from "@/lib/dominio/censo/peticion-del-base";
 import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
 import { useBuscadorDiagnosticos } from "@/componentes/censo/useBuscadorDiagnosticos";
 import { buscarOperacionExterna } from "@/lib/servidor/quirofano/solicitud-externa";
@@ -109,6 +120,7 @@ import {
   ESTUDIOS_PROTOCOLO,
   LABS_ESPECIALES_OPCIONES,
   MOTIVOS_EVOLUCION_POSQX,
+  motivoDeEvolucion,
   MOTIVOS_OTRO_SERVICIO,
   PEDIDO_HB_POSQX,
   PEDIDO_HB_POSQX_FABRICA,
@@ -157,6 +169,7 @@ import {
   nssOk,
   obligatoriosOk,
   obligatoriosSalvoMaterial,
+  razonDelBaseOk,
   operacionOk,
   materialOk,
   pedidoHbPosqx,
@@ -712,6 +725,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     });
   };
   const lectura = useLecturaDeCartilla(leer, alLeer);
+  const campoRazon = useRef<HTMLDivElement>(null);
 
   // ── Acciones de los pasos ──
   const ocupado = e.ocupado || enviando || confirmando;
@@ -2976,18 +2990,49 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           pregunta: "¿Por qué queda en evolución?",
           ayuda: "El motivo es obligatorio en «En evolución».",
           contenido: (
-            <GrupoOpcionesEmbudo etiqueta="Motivos">
-              {MOTIVOS_EVOLUCION_POSQX.map((m) => (
-                <OpcionEmbudo
-                  key={m}
-                  tamano="chica"
-                  titulo={m}
-                  seleccionada={d.motivoEvol === m}
-                  onClick={() => elegir((x) => ({ ...x, motivoEvol: m }))}
-                />
-              ))}
-            </GrupoOpcionesEmbudo>
+            <>
+              <GrupoOpcionesEmbudo etiqueta="Motivos">
+                {MOTIVOS_EVOLUCION_POSQX.map((m) => (
+                  <OpcionEmbudo
+                    key={m}
+                    tamano="chica"
+                    titulo={m}
+                    seleccionada={d.motivoEvol === m}
+                    onClick={() => {
+                      const elegido = (x: DatosEmbudoIngreso) => ({ ...x, motivoEvol: m });
+                      if (m !== PETICION_DEL_BASE) return elegir(elegido);
+                      // En el mismo toque: después, el teléfono no abre el teclado.
+                      flushSync(() => cambiar(elegido));
+                      campoRazon.current
+                        ?.querySelector<HTMLElement>("input")
+                        ?.focus({ preventScroll: true });
+                    }}
+                  />
+                ))}
+              </GrupoOpcionesEmbudo>
+              {d.motivoEvol === PETICION_DEL_BASE ? (
+                <CampoQueAparece ref={campoRazon}>
+                  <CampoEmbudo
+                    etiqueta="Razón del médico de base"
+                    nombreCampo="razonBase"
+                    valor={d.razonBase ?? ""}
+                    maxLength={TOPE_RAZON_DEL_BASE}
+                    placeholder="La razón, en pocas palabras"
+                    autoCapitalize="sentences"
+                    enterKeyHint="next"
+                    alEnter={() => !!motivoDeEvolucion(d) && listo()}
+                    alCambiar={(v) => cambiar((x) => ({ ...x, razonBase: v }))}
+                  />
+                </CampoQueAparece>
+              ) : null}
+            </>
           ),
+          pie:
+            d.motivoEvol === PETICION_DEL_BASE ? (
+              <BotonPie id="f-razon-base" disabled={!motivoDeEvolucion(d)} onClick={() => listo()}>
+                Continuar
+              </BotonPie>
+            ) : undefined,
         };
       case "hora": {
         const ahora = reloj.ahora().getTime();
@@ -3655,10 +3700,12 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     : "—"
                 }
                 detalle={
-                  d.salida === "en_evolucion" ? (d.motivoEvol ?? "Falta el motivo") : undefined
+                  d.salida === "en_evolucion"
+                    ? (motivoDeEvolucion(d) ?? "Falta el motivo")
+                    : undefined
                 }
-                etiqueta={pendiente(!d.salida)}
-                onClick={editar("salida")}
+                etiqueta={etiquetaObligatorio(razonDelBaseOk(d)) ?? pendiente(!d.salida)}
+                onClick={editar(razonDelBaseOk(d) ? "salida" : "motivoEvol")}
               />
             </GrupoResumen>
             <GrupoResumen titulo="Laboratorios de control">
@@ -4297,6 +4344,51 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
 }
 
 // ── Auxiliares ─────────────────────────────────────────────────────────────────
+/**
+ * Un campo que sale debajo de las opciones: la pantalla baja hasta que se ve completo, por encima del degradado del pie. Al
+ * escribir en un equipo táctil sube a donde el teclado no llega, sin preguntar cuánto mide: `visualViewport` no es de fiar en iOS.
+ * Mueve solo la pantalla del paso y no toca el foco.
+ */
+function CampoQueAparece({
+  ref,
+  children,
+}: {
+  ref: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    const pantalla = ref.current?.closest("[data-paso]");
+    if (!ref.current || !pantalla) return;
+    const falta =
+      ref.current.getBoundingClientRect().bottom - pantalla.getBoundingClientRect().bottom;
+    if (falta > 0)
+      pantalla.scrollBy({ top: falta, behavior: prefiereMenosMovimiento() ? "auto" : "smooth" });
+  }, [ref]);
+  const sobreElTeclado = () => {
+    const caja = ref.current;
+    const pantalla = caja?.closest("[data-paso]");
+    if (!caja?.firstElementChild || !pantalla) return;
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
+    const campo = caja.firstElementChild.getBoundingClientRect();
+    const tope = pantalla.getBoundingClientRect().top + campo.height + 8;
+    const sube = campo.bottom - Math.max(window.innerHeight * 0.4, tope);
+    if (sube <= 0) return;
+    const cabe = pantalla.scrollHeight - pantalla.clientHeight - pantalla.scrollTop;
+    // Ese espacio se queda: si se quitara al salir del campo, las opciones se moverían bajo el dedo.
+    if (sube > cabe) {
+      const hay = parseFloat(getComputedStyle(caja).paddingBottom);
+      caja.style.paddingBottom = `${hay + sube - cabe}px`;
+    }
+    pantalla.scrollBy({ top: sube, behavior: "instant" });
+  };
+  // El espacio de abajo: lo que ocupan el degradado y el borde del foco.
+  return (
+    <div ref={ref} onFocus={sobreElTeclado} className="pb-6">
+      {children}
+    </div>
+  );
+}
+
 function Despues({ onClick }: { onClick: () => void }) {
   return (
     <BotonPie variante="despues" id="f-later" icono="reloj" onClick={onClick}>
