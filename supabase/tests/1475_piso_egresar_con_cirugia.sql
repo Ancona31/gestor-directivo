@@ -56,7 +56,7 @@ begin
 
   -- Egresar y deshacer con el lugar libre: todo como estaba.
   r := pg_temp.egresa('clave', 'alta', 'no_quiere');
-  assert r #>> '{quirofano,quitadas,0,motivo}' = 'Egresó: ya no se quiere operar' and pg_temp.esta('clave') = 'libre|suspendida|egresado', r::text;
+  assert r #>> '{quirofano,quitadas,0,motivo}' = 'Egresó: ya no se quiere operar' and pg_temp.esta('clave') = 'libre|cancelada|egresado', r::text;
   assert r #> '{quirofano,quitadas,0,material}' = '{"que": "Placa clave", "cancelado": true}', r::text;
   r := pg_temp.deshace('clave');
   assert r #>> '{quirofano,cirugias,0,resultado}' = 'en_su_lugar' and pg_temp.esta('clave') = antes, r::text;
@@ -89,7 +89,7 @@ begin
     r := pg_temp.egresa(n, m.tipo, m.motivo, m.detalle);
     select * into s from public.cirugia_suspensiones x where x.cirugia_id = pg_temp.t('c-' || n);
     assert (s.causa, s.detalle, s.tipo) is not distinct from
-           (m.causa, m.detalle, case m.motivo when 'defuncion' then 'cancelada' else 'suspendida' end), s::text;
+           (m.causa, m.detalle, 'cancelada'), s::text;
     assert (select egreso_tipo::text from public.estancias where id = pg_temp.t('e-' || n)) = m.tipo;
     assert pg_temp.deshace(n) #>> '{quirofano,cirugias,0,resultado}' = 'en_su_lugar';
   end loop;
@@ -142,10 +142,10 @@ begin
   r := app.cirugias_para_egreso(pg_temp.t('e-dos'));
   assert jsonb_array_length(r -> 'cirugias') = 2 and not (r ->> 'por_cerrar')::boolean, r::text;
   r := pg_temp.egresa('dos', 'alta', 'no_quiere');
-  assert (select string_agg(x ->> 'tipo' || (x -> 'fecha' = 'null')::text, ' ' order by x ->> 'tipo') from jsonb_array_elements(r #> '{quirofano,quitadas}') x)
-         = 'canceladatrue suspendidafalse', r::text;
+  assert (select string_agg(x ->> 'tipo' || (x -> 'fecha' = 'null')::text, ' ' order by x ->> 'que') from jsonb_array_elements(r #> '{quirofano,quitadas}') x)
+         = 'canceladafalse canceladatrue', r::text;
   assert (select string_agg(c.estado || '|' || c.veces_suspendida, ' ' order by c.origen::text) from public.cirugias c
-           where c.id in (pg_temp.t('c-dos'), pg_temp.t('c-ext'))) = 'cancelada|0 suspendida|1';
+           where c.id in (pg_temp.t('c-dos'), pg_temp.t('c-ext'))) = 'cancelada|0 cancelada|0';
   assert app.cola_suspendidas()::text not like '%' || pg_temp.t('c-ext') || '%' and app.ms_cola()::text not like '%' || pg_temp.t('c-ext') || '%';
   -- El aviso al jefe habla solo de la que dejó un lugar.
   assert (select string_agg(x.cuerpo, ' ') from public.notificaciones x where x.recurso_id = pg_temp.t('e-dos') and x.tipo = 'cirugia_egreso') like 'Clavo dos. %Quedó libre: %'
@@ -233,7 +233,7 @@ begin
     assert not (r ->> 'egresado')::boolean and r -> 'quirofano' is null and pg_temp.esta('amb') = antes, r::text || pg_temp.esta('amb');
   end loop;
   r := app.fn_egresar_censo(pg_temp.t('e-amb'), 'alta', 'ambulancia', 'disponible', 'no_aplican', p_clave => gen_random_uuid(), p_cirugia => pg_temp.visto('amb', 'no_quiere'));
-  assert (r ->> 'egresado')::boolean and pg_temp.esta('amb') = 'libre|suspendida|egresado', r::text;
+  assert (r ->> 'egresado')::boolean and pg_temp.esta('amb') = 'libre|cancelada|egresado', r::text;
 end $$;
 
 -- El motivo dicho cuando la ambulancia todavía no está.
@@ -280,7 +280,7 @@ begin
   -- Se va, y se deshace: vuelve a su alta demorada con el motivo que tenía.
   perform app.fn_egresar_censo(pg_temp.t('e-prev'), 'traslado', 'ambulancia', 'disponible', 'no_aplican', p_destino => 'Unidad ficticia',
     p_clave => gen_random_uuid(), p_cirugia => pg_temp.visto('prev', 'traslado') || jsonb_build_object('previsto', v ->> 'en'));
-  assert pg_temp.esta('prev') = 'libre|suspendida|egresado', pg_temp.esta('prev');
+  assert pg_temp.esta('prev') = 'libre|cancelada|egresado', pg_temp.esta('prev');
   perform pg_temp.deshace('prev');
   assert pg_temp.previsto('prev') = v, pg_temp.previsto('prev')::text;
 
@@ -359,7 +359,7 @@ begin
     assert pg_temp.esta('par') = 'Propia|+15|08:00|programada|en el censo', pg_temp.esta('par');
   end loop;
   perform app.fn_egresar_censo(pg_temp.t('e-par'), 'alta', 'propios_medios', null, 'no_aplican', p_visto => v - 'pendientes', p_cirugia => c);
-  assert pg_temp.esta('par') = 'libre|suspendida|egresado', pg_temp.esta('par');
+  assert pg_temp.esta('par') = 'libre|cancelada|egresado', pg_temp.esta('par');
 end $$;
 
 -- ── 6c. Cambia solo su material: no se guarda con el que se veía; sin decirlo (una pantalla de antes), como antes ──
@@ -381,7 +381,7 @@ begin
   assert f ->> 'pista' = 'cirugia_cambio', f::text;
   assert pg_temp.esta('mat') = 'Propia|+16|08:00|programada|en el censo', pg_temp.esta('mat');
   perform pg_temp.egresa('mat', 'alta', p_cirugia => jsonb_set(c, '{vistas,0,material,confirmado}', 'true'));
-  assert pg_temp.esta('mat') = 'libre|suspendida|egresado', pg_temp.esta('mat');
+  assert pg_temp.esta('mat') = 'libre|cancelada|egresado', pg_temp.esta('mat');
 end $$;
 
 -- ── 7. Otro servicio, el protocolo abierto y la que ya estaba suspendida ─────────────────────────
@@ -425,9 +425,32 @@ begin
 
   perform pg_temp.egresa('viejo', 'alta', 'no_quiere');
   execute 'create trigger zz_truena before update on public.cirugia_suspensiones for each row execute function pg_temp.truena()';
-  assert pg_temp.falla($q$select pg_temp.deshace('viejo')$q$) ->> 'codigo' = 'P0001' and pg_temp.esta('viejo') = 'libre|suspendida|egresado', pg_temp.esta('viejo');
+  assert pg_temp.falla($q$select pg_temp.deshace('viejo')$q$) ->> 'codigo' = 'P0001' and pg_temp.esta('viejo') = 'libre|cancelada|egresado', pg_temp.esta('viejo');
   execute 'drop trigger zz_truena on public.cirugia_suspensiones';
   perform pg_temp.deshace('viejo');
+end $$;
+
+-- ── 8 bis. Los donadores que se pidieron y los que llegaron regresan con él ─────────────────────
+do $$
+declare d uuid; n text; antes text; abierto boolean;
+begin
+  foreach abierto in array array[true, false] loop
+    n := 'don-' || abierto;
+    perform pg_temp.interna(n, 'propia-a', 21);
+    insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, descripcion, origen, datos)
+      select x.unidad_id, x.servicio_id, x.id, 'donadores', 'Donadores ficticios', 'manual', '{"paquetes": 3}' from public.estancias x where x.id = pg_temp.t('e-' || n)
+      returning id into d;
+    perform app.fn_registrar_donadores(d, case when abierto then 0 else 2 end, 'Ficticio');
+    antes := (select string_agg(concat_ws('|', x.abierto, x.pedidos, x.llegaron, x.sin_numero, x.contestado, x.cuentas #>> '{0,llegaron}'), ' ')
+                from app.donadores_cuenta(pg_temp.k('sa'), pg_temp.t('e-' || n)) x);
+    assert antes like case when abierto then 't|3|0|%' else 'f|3|2|%' end, antes;
+    perform pg_temp.egresa(n, 'alta', 'no_quiere');
+    assert pg_temp.esta(n) = 'libre|cancelada|egresado', pg_temp.esta(n);
+    perform pg_temp.deshace(n);
+    assert (select string_agg(concat_ws('|', x.abierto, x.pedidos, x.llegaron, x.sin_numero, x.contestado, x.cuentas #>> '{0,llegaron}'), ' ')
+              from app.donadores_cuenta(pg_temp.k('sa'), pg_temp.t('e-' || n)) x) = antes, n;
+    perform pg_temp.egresa(n, 'alta', 'no_quiere');  -- deja libre el lugar
+  end loop;
 end $$;
 
 -- ── 9. La vecina no lee, no egresa ni deshace lo de A ────────────────────────────────────────────
@@ -444,6 +467,6 @@ begin
     assert pg_temp.no_la_ve(v), v;
   end loop;
   perform pg_temp.soy('ana');
-  assert pg_temp.previsto('canc') ->> 'motivo' = 'no_quiere' and pg_temp.esta('viejo') = antes and pg_temp.esta('otro') = 'libre|suspendida|egresado';
+  assert pg_temp.previsto('canc') ->> 'motivo' = 'no_quiere' and pg_temp.esta('viejo') = antes and pg_temp.esta('otro') = 'libre|cancelada|egresado';
 end $$;
 rollback;

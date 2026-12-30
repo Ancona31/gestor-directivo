@@ -148,16 +148,17 @@ construido está en el documento que se cita.
 
 ## Egresar a un paciente con cirugía programada (26-dic; maqueta aprobada por Ángel)
 
-- [Ángel] «Está bien que cuente esa como suspendida, pero el espacio del quirófano se tiene que liberar para
-  poder usarlo otra vez.» Del aviso: «el jefe sí, al proveedor, pues solamente un aviso discreto, que tal
-  cirugía se canceló. Y ya.»
+- [Ángel] «el espacio del quirófano se tiene que liberar para poder usarlo otra vez.» El 26-dic dijo además que estaba
+  bien que contara como suspendida; **lo cambió el 30-dic:** «simplemente se libera el lugar y ya», sin contar. Del
+  aviso: «el jefe sí, al proveedor, pues solamente un aviso discreto, que tal cirugía se canceló. Y ya.»
 - **Al confirmar el egreso** se quitan todas las cirugías vivas de ese internamiento, también las de urgencia con
   fecha, las de consulta externa ligadas y las que están en salas de la colegiada, aunque quien egresa no modere.
   Sala y hora quedan libres en ese momento, también si es hoy o si el día ya se liberó.
-- **Cómo queda:** suspendida, con «Egresó: ya no se quiere operar», «… alta voluntaria», «… ya no necesita
-  cirugía», «… traslado a otra unidad», «… pasa a otro servicio» u «… otra causa» y lo que se escribió. Son motivos
-  aparte: no están en la lista oficial de causas. **Defunción** no cuenta como suspendida: queda cancelada con su
-  causa oficial. No sale en «Suspendidas», no se ofrece reprogramarla y su solicitud de consulta externa se cierra.
+- **Cómo queda:** cancelada, tuviera lugar o no (1529), con «Egresó: ya no se quiere operar», «… alta voluntaria», «… ya
+  no necesita cirugía», «… traslado a otra unidad», «… pasa a otro servicio» u «… otra causa» y lo que se escribió. Son
+  motivos aparte: no están en la lista oficial de causas; la defunción lleva su causa oficial. No cuenta como
+  suspendida, sea del día que sea. Sale de los tableros, de «Hoy», de la cola y de «Suspendidas»; no se ofrece
+  reprogramarla y su solicitud de consulta externa se cierra. En el historial del paciente se lee «Se canceló: …».
 - **Su hora ya pasó y nadie la cerró:** no se quita sola, porque pudo operarse. Se detiene todo el egreso, aunque
   tenga otras, y primero se cierra. Una realizada no se toca.
 - **La que ya estaba suspendida y sin resolver** también deja de esperar: sale de «Suspendidas», no se ofrece
@@ -180,6 +181,15 @@ construido está en el documento que se cita.
   Las que ya estaban suspendidas vienen aparte, en `ya_suspendidas`. Al regresar, `material.resultado` dice `igual` (nada
   cambió) o `solicitado` (hay que confirmarlo otra vez), en las dos listas; nulo si no había pedido o ya vale otro. Se llaman en todo egreso y al deshacerlo,
   aunque la lectura no traiga ninguna viva; en un egreso «repetido» o que otra persona ya regresó, no.
+
+### Qué cuenta como suspendida (Ángel, 30-dic; 1529)
+
+- La regla está en `quirurgico.md` §9.2, punto 2. La decide la base al suspender o cancelar y la guarda en
+  `cirugia_suspensiones.cuenta_en_estadistica`; nadie la cambia después. Lo ya registrado se clasificó igual.
+- **La leen todos los conteos:** «Cirugías» del tablero de jefatura y de la guardia, por el día que tenía la cirugía y no por
+  cuándo se registró; las veces suspendida de cada solicitud; el acta y la junta colegiada.
+- Lo que solo enseña la cirugía (listas del día, «Suspendidas», su ficha) no depende de este dato.
+- El porcentaje de suspensión todavía no se construye.
 
 ### Cuando el ingreso fue un error (27-dic)
 

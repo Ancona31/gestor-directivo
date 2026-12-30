@@ -8,7 +8,9 @@ Pedido 2026-12-26-72. Maqueta (26-dic-2026) y pantallas reales aprobadas por Án
 
 > «si un paciente programado se egresa por alguna cuestión, que se quite la cirugía».
 
-> «Está bien que cuente esa como suspendida, pero el espacio del quirófano se tiene que liberar para poder usarlo otra vez.»
+> «Está bien que cuente esa como suspendida, pero el espacio del quirófano se tiene que liberar para poder usarlo otra vez.» (El 30-dic cambió la primera parte.)
+
+> «no debe contar para el indicador […] que el sistema elimine la petición quirúrgica junto con material y todo, y ya […] simplemente se libera el lugar y ya.» (30-dic-2026)
 
 ## Reglas
 
@@ -16,8 +18,8 @@ Pedido 2026-12-26-72. Maqueta (26-dic-2026) y pantallas reales aprobadas por Án
 2. **Motivos:** «Ya no se quiere operar» (alta normal, con ese motivo anotado) · «Alta voluntaria» (solo quien se va contra la indicación médica) · «Ya no necesita cirugía» (manejo conservador) · «Traslado a otra unidad» · «Defunción» · «Otra causa» (pasa a otro servicio, o se escribe).
 3. **«Cancelar»** no cambia nada.
 4. **Al confirmar el egreso, y no antes,** se quita la cirugía, quedan libres su sala y su hora, y se cancela su pedido de material. Todo o nada, en el mismo guardado. También el mismo día de la cirugía y con la programación ya liberada.
-5. **En el historial** la que tenía sala y hora queda como suspendida, también el mismo día. La que esperaba fecha sale de la lista y queda cancelada, sin contar como suspensión. Por defunción, todas quedan canceladas. El motivo se lee en palabras.
-6. **«Deshacer» el egreso** la regresa solo si su lugar sigue libre, nunca encima de otra; si no, queda por programar y se dice. El pedido vuelve igual si recupera su misma fecha; si queda por programar, vuelve a «Solicitado». La que esperaba fecha regresa a la espera.
+5. **En el historial** la que tenía sala y hora queda **cancelada** con su «Egresó: …», también el mismo día y con cualquier motivo, y **no cuenta como suspendida** (Ángel, 30-dic; 1529). Sale de los tableros, de la cola, de «Suspendidas» y de las solicitudes activas. La que esperaba fecha también queda cancelada. No se borra nada: el motivo se lee en palabras.
+6. **«Deshacer» el egreso** la regresa solo si su lugar sigue libre, nunca encima de otra; si no, queda por programar y se dice. El pedido vuelve igual si recupera su misma fecha; si queda por programar, vuelve a «Solicitado». También vuelve la autorización de «Programar sin protocolo» que tuviera (1529). La que esperaba fecha regresa a la espera.
 7. **En ambulancia,** la cirugía se quita cuando el paciente se va, no al pedirla. El motivo queda guardado y al irse no se vuelve a preguntar; se puede corregir. Si su cirugía cambió, se vuelve a avisar y a pedir el motivo, pero sigue saliendo en ambulancia: con «Ya se fue», la hoja dice «Ya se fue en ella». Se quita al deshacer la demora, cancelar el alta o cambiar de estado.
 8. **De hoy, con la hora pasada y sin cierre:** pudo operarse. No se quita sola: la alerta manda a cerrar la cirugía primero.
 9. **Avisos** (Ángel): al jefe, lo hace Quirófano; al proveedor, solo un aviso discreto, lo hace Material. Piso no hace avisos.
@@ -47,7 +49,7 @@ Funciones internas; contestan jsonb. Servicio y unidad salen de la sesión. Piso
 
 1. **Leer:** `app.egreso_cirugias(p_estancia uuid)` → `{cirugias:[{cirugia_id, que, sala, fecha, turno, hora, es_hoy, oficial, por_cerrar, urgencia, estado, colegiada}], por_cerrar}`. Incluye la que espera fecha, sin sala, día ni hora. Lista vacía: sin alerta.
 2. **Quitar:** `app.egreso_quitar_cirugias(p_estancia uuid, p_motivo text, p_detalle text default null)` → `{quitadas:[{cirugia_id, que, sala, fecha, turno, hora, tipo, motivo}], repetido}`. Después de poner `egreso_en`, en el mismo guardado.
-   - `p_motivo`: `no_quiere`, `alta_voluntaria`, `no_necesita`, `traslado`, `cambio_servicio`, `otra` (con `p_detalle`, hasta 300 letras) y `defuncion`. La que tenía lugar queda suspendida; la que esperaba fecha, cancelada; por defunción, todas canceladas.
+   - `p_motivo`: `no_quiere`, `alta_voluntaria`, `no_necesita`, `traslado`, `cambio_servicio`, `otra` (con `p_detalle`, hasta 300 letras) y `defuncion`. Tuviera lugar o no, queda cancelada (1529).
    - Rechaza: P0001 `cirugia_por_cerrar` (el DETAIL trae cuáles; se detiene todo el egreso y primero se cierra), P0001 `sin_egreso`, 22023 `motivo` o `detalle`, P0002 si no es de este servicio. Sin cirugías o repetida, no falla.
 3. **Regresar:** `app.egreso_regresar_cirugias(p_estancia uuid)` → `{cirugias:[{cirugia_id, que, sala, fecha, turno, hora, resultado, motivo, texto}]}`. `resultado`: `en_su_lugar`, `por_programar` o `sin_cambio`; `texto` es la frase para enseñar. Al final de deshacer, con `egreso_en` en null y los pendientes ya reabiertos; si sigue egresado, P0001 `sigue_egresado`.
 
@@ -65,5 +67,6 @@ Egresar, programar a otro en ese mismo lugar y luego deshacer.
 
 ## Lo que cambia de lo escrito
 
+- El 30-dic (1529): la que tenía lugar queda cancelada, ya no suspendida, y no cuenta. La alerta ya no dice «Si se egresa hoy, la cirugía queda como suspendida».
 - `quirofano.md`: la cancelación es definitiva; «Deshacer» el egreso es la excepción.
 - `censo.md`: irse sin operarse tenía tres motivos; se suman los de arriba.

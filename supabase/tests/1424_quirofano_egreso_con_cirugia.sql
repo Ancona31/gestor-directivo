@@ -70,8 +70,8 @@ begin
 
       r := pg_temp.egresa(e, m.motivo, m.detalle);
       assert not (r ->> 'repetido')::boolean and r -> 'quitadas' -> 0 ->> 'motivo' = m.texto
-         and r -> 'quitadas' -> 0 ->> 'tipo' = case when m.motivo = 'defuncion' then 'cancelada' else 'suspendida' end, r::text;
-      assert pg_temp.esta(n) = case when m.motivo = 'defuncion' then 'libre|cancelada|0' else 'libre|suspendida|1' end, pg_temp.esta(n);
+         and r -> 'quitadas' -> 0 ->> 'tipo' = 'cancelada', r::text;
+      assert pg_temp.esta(n) = 'libre|cancelada|0', pg_temp.esta(n);
       select * into s from public.cirugia_suspensiones x where x.cirugia_id = pg_temp.t('c-' || n) and x.anulada_en is null;
       assert app.causa_con_grupo(s.causa) = m.texto and s.grupo is null and s.detalle is not distinct from m.detalle
          and s.registrada_por = pg_temp.k('p-rosa') and s.programacion_id = pg_temp.t('p-' || n), to_jsonb(s)::text;
@@ -117,7 +117,7 @@ begin
   -- La prueba clave: egresar, programar a OTRO en ese mismo lugar y deshacer.
   e := pg_temp.programado('A', 'propia-a', 7, 'matutino', 1);
   perform pg_temp.egresa(e, 'no_quiere');
-  assert pg_temp.aviso('A') = 'Cirugía suspendida: Paciente A / Clavo A. Egresó: ya no se quiere operar. Quedó libre: '
+  assert pg_temp.aviso('A') = 'Cirugía cancelada: Paciente A / Clavo A. Egresó: ya no se quiere operar. Quedó libre: '
          || app.mesa_lugar_texto(pg_temp.k('ua'), pg_temp.t('propia-a'), v_dia + 7, 'matutino') || ', 08:00.', pg_temp.aviso('A');
   perform pg_temp.ocupa('otra1', 'propia-a', 7, 'matutino', 1);
   v_otra := pg_temp.esta('otra1');
@@ -177,9 +177,9 @@ begin
 
   -- Otra persona ya hizo algo con ella: no se pisa.
   perform pg_temp.egresa(e, 'traslado');
-  update public.cirugias set estado = 'cancelada' where id = pg_temp.t('c-F');
+  update public.cirugias set estado = 'realizada' where id = pg_temp.t('c-F');
   r := pg_temp.deshace(e);
-  assert pg_temp.resultado(r) = 'sin_cambio|otra_persona|Otra persona ya la cambió: se quedó como está' and pg_temp.esta('F') like 'libre|cancelada|%', r::text;
+  assert pg_temp.resultado(r) = 'sin_cambio|otra_persona|Otra persona ya la cambió: se quedó como está' and pg_temp.esta('F') like 'libre|realizada|%', r::text;
 end $$;
 
 -- ── 6. Hoy, hora pasada, urgencia, externa ligada, realizada y dos cirugías ──────────────────────
@@ -191,7 +191,7 @@ begin
   perform pg_temp.cirugia('hoy', e, 'propia-a', 0, 'nocturno', 1, 60, now() + interval '2 minutes');
   r := app.egreso_cirugias(e) -> 'cirugias' -> 0;
   assert (r ->> 'es_hoy')::boolean and not (r ->> 'por_cerrar')::boolean, r::text;
-  assert pg_temp.egresa(e, 'alta_voluntaria') -> 'quitadas' -> 0 ->> 'tipo' = 'suspendida';
+  assert pg_temp.egresa(e, 'alta_voluntaria') -> 'quitadas' -> 0 ->> 'tipo' = 'cancelada';
   assert pg_temp.resultado(pg_temp.deshace(e)) like 'en_su_lugar|%';
   perform pg_temp.egresa(e, 'alta_voluntaria');
   set local session_replication_role = replica;
@@ -212,7 +212,7 @@ begin
   -- Realizada: no se toca. La otra, con fecha, sí.
   perform pg_temp.cirugia('tarde2', e, 'propia-a', 9, 'vespertino', 1);
   r := pg_temp.egresa(e, 'traslado');
-  assert jsonb_array_length(r -> 'quitadas') = 1 and pg_temp.esta('tarde') like '%|realizada|0' and pg_temp.esta('tarde2') = 'libre|suspendida|1', r::text;
+  assert jsonb_array_length(r -> 'quitadas') = 1 and pg_temp.esta('tarde') like '%|realizada|0' and pg_temp.esta('tarde2') = 'libre|cancelada|0', r::text;
 
   -- La urgencia que entró y sigue abierta pide cierre; con fecha, se quita como las demás; las dos juntas, un solo aviso.
   e := pg_temp.interna('dos');
@@ -225,7 +225,7 @@ begin
   update public.cirugias set estado = 'realizada', cerrada_en = now(), entrada_quirofano = now() - interval '2 hours',
          salida_quirofano = now() - interval '1 hour' where id = c;
   r := pg_temp.egresa(e, 'cambio_servicio');
-  assert jsonb_array_length(r -> 'quitadas') = 2 and pg_temp.aviso('dos') like '2 cirugías suspendidas: Paciente dos / %Quedó libre%Quedó libre%', pg_temp.aviso('dos');
+  assert jsonb_array_length(r -> 'quitadas') = 2 and pg_temp.aviso('dos') like '2 cirugías canceladas: Paciente dos / %Quedó libre%Quedó libre%', pg_temp.aviso('dos');
   assert (select count(*) from public.notificaciones where recurso_id = e and tipo = 'cirugia_egreso') = 1;
   perform pg_temp.ocupa('otra3', 'propia-a', 11, 'matutino', 1);
   assert pg_temp.aviso('dos') like '%ya se ocupó%Quedó libre%' or pg_temp.aviso('dos') like '%Quedó libre%ya se ocupó%', pg_temp.aviso('dos');
@@ -298,7 +298,7 @@ begin
   r := pg_temp.egresa(e, 'no_necesita');
   assert jsonb_array_length(r -> 'quitadas') = 1 and r #>> '{quitadas,0,que}' = 'Clavo S2' and jsonb_array_length(r -> 'ya_suspendidas') = 1
      and r #>> '{ya_suspendidas,0,que}' = 'Clavo S', r::text;
-  assert pg_temp.aviso('S') like 'Cirugía suspendida: Paciente S / Clavo S2. Egresó: ya no necesita cirugía. Quedó libre: %'
+  assert pg_temp.aviso('S') like 'Cirugía cancelada: Paciente S / Clavo S2. Egresó: ya no necesita cirugía. Quedó libre: %'
      and pg_temp.aviso('S') not like '%Clavo S.%', pg_temp.aviso('S');
   r := pg_temp.deshace(e);
   assert pg_temp.resultado(r) like 'en_su_lugar|%' and jsonb_array_length(r -> 'ya_suspendidas') = 1 and pg_temp.en_lista('S'), r::text;
@@ -339,7 +339,7 @@ begin
   perform pg_temp.egresa(e, null);
   assert (select x.estado || '|' || x.motivo || '|' || x.espera_corre || '|' || (x.cerrada_el = app.hoy_de_la_unidad(pg_temp.k('ua'))) || '|' || x.veces_suspendida
             from app.solicitudes_servicio_detalle(null, null, array(select id from public.solicitudes_externa where cirugia_id = pg_temp.t('c-SX'))) x)
-         = 'cancelada|Material · falta de insumos|false|true|1';
+         = 'cancelada|Material · falta de insumos|false|true|0';  -- 1529: su registro ficticio no tenía lugar
   assert (select x.historial::text like '%Material · falta de insumos. Dejó de esperar fecha: el paciente egresó%'
             from app.solicitudes_servicio_detalle(null, null, array(select id from public.solicitudes_externa where cirugia_id = pg_temp.t('c-SX'))) x);
   assert (select not x.abierta and x.cerrada_el = app.hoy_de_la_unidad(pg_temp.k('ua')) from app.solicitudes_servicio_cierres() x
@@ -396,7 +396,7 @@ begin
       perform pg_temp.egresa(e, cierre.motivo);
       v := pg_temp.caminos(n, h, quien, sala);
       assert v not like '%PASÓ%' and v like '%mesa_dentro:P0001,estado mesa_dentro_paciente:P0002 a_la_cola:P0001,paciente_egresado con_fecha:P0001,paciente_egresado', n || ' ' || v;
-      if cierre.letra <> 'Y' then
+      if cierre.letra = 'W' then  -- las que quitó el egreso quedan canceladas (1529): no son «suspendidas» que reprogramar
         assert v like 'ms_reprogramar:P0001,paciente_egresado %', n || ' ' || v;
       end if;
       -- El otro hospital ni la encuentra.
@@ -432,7 +432,7 @@ begin
     values (pg_temp.k('ua'), pg_temp.k('sa'), pg_temp.t('sala-a'), pg_temp.dia('ua') + 7, 'vespertino', 1, 90, pg_temp.t('p-H'), pg_temp.k('s-H'));
   perform pg_temp.egresa(e, 'traslado');
   assert not exists (select from public.mesa_bloqueos x where x.programacion_id = pg_temp.t('p-H') and x.liberado_en is null), 'el lugar viejo también se suelta';
-  assert (select estado || '|' || rechazo_texto from public.colegiada_solicitudes_cambio where id = pg_temp.k('s-H')) = 'rechazada|La cirugía se suspendió';
+  assert (select estado || '|' || rechazo_texto from public.colegiada_solicitudes_cambio where id = pg_temp.k('s-H')) = 'rechazada|La cirugía se canceló';
   assert pg_temp.resultado(pg_temp.deshace(e)) like 'por_programar|sin_autorizar|%';
   -- Solo esperaba que la dejaran quitar: su lugar era suyo.
   perform pg_temp.soy('ana');
@@ -537,12 +537,12 @@ begin
     assert pg_temp.no_la_ve(format('select app.egreso_cirugias(%L)', e)) and pg_temp.no_la_ve(format('select app.egreso_quitar_cirugias(%L, ''traslado'')', e))
        and pg_temp.no_la_ve(format('select app.egreso_regresar_cirugias(%L)', e)), q;
   end loop;
-  assert pg_temp.esta('V') = 'libre|suspendida|1';
+  assert pg_temp.esta('V') = 'libre|cancelada|0';
 end $$;
 create function pg_temp.ve(q text) returns text language plpgsql as $$
 begin
   perform pg_temp.soy(q);
-  return (select count(*) from public.notificaciones x where x.tipo = 'cirugia_egreso' and x.titulo = 'Cirugía suspendida: Paciente V')
+  return (select count(*) from public.notificaciones x where x.tipo = 'cirugia_egreso' and x.titulo = 'Cirugía cancelada: Paciente V')
          || '|' || (select count(*) from public.cirugia_suspensiones x where x.cirugia_id = pg_temp.t('c-V'));
 end $$;
 grant execute on function pg_temp.ve(text) to public;
@@ -715,7 +715,7 @@ begin
     clave := gen_random_uuid();
     r := app.prueba_egresar(e, 'alta_voluntaria', 'propios_medios', p_pendientes => 'no_aplican', p_clave => clave);
     assert jsonb_array_length(r #> '{quirofano,quitadas}') = 1 and r #>> '{quirofano,ya_suspendidas,0,material,que}' = 'Placa Q2', r::text;
-    assert pg_temp.abiertos(e) = '' and pg_temp.esta('Q') = 'libre|suspendida|1' and not pg_temp.en_lista('Q2'), pg_temp.abiertos(e);
+    assert pg_temp.abiertos(e) = '' and pg_temp.esta('Q') = 'libre|cancelada|0' and not pg_temp.en_lista('Q2'), pg_temp.abiertos(e);
     -- Repetido: contesta el mismo egreso y no vuelve a quitar nada.
     m := (select count(*) from momentos);
     r := app.prueba_egresar(e, 'alta_voluntaria', 'propios_medios', p_pendientes => 'no_aplican', p_clave => clave);
@@ -724,7 +724,7 @@ begin
     perform pg_temp.soy('beto');
     assert pg_temp.falla(format('select app.prueba_egresar(%L, ''defuncion'')', e)) is not null
        and pg_temp.falla(format('select app.prueba_deshacer(%L)', e)) ->> 'pista' = 'egreso_de_otra_persona'
-       and pg_temp.esta('Q') = 'libre|suspendida|1';
+       and pg_temp.esta('Q') = 'libre|cancelada|0';
     -- Lo regresa él, a propósito: todo como estaba, sin pendientes de más ni de menos.
     v_captura := (select egreso_capturado_en from public.estancias where id = e);
     perform app.prueba_deshacer(e, null, v_captura, true);

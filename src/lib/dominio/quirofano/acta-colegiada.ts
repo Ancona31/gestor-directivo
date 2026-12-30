@@ -7,6 +7,7 @@
  * en la hora de la unidad. La página pública no trae ids: cada cirugía llega con su `clave` opaca
  * (la de ese enlace) y su sala por nombre; aquí se leen igual que el acta (id ← clave, sala ← nombre).
  */
+import { afiliacionParaCopiar } from "@/lib/dominio/censo/afiliacion";
 import { paredEn } from "@/lib/dominio/fechas";
 import { DIAS_SEMANA, diaSemana, fechaLarga, mayuscula, sumarDias, MESES } from "./dia";
 import { esTipoSangre, tipoVisible, type Sangre } from "./sangre";
@@ -459,6 +460,8 @@ export function tableroPorDia(t: TableroSemana): DiaTablero[] {
 export interface DatoCopiable {
   etiqueta: string;
   valor: string;
+  /** Lo que lleva su botón, si no es lo mismo que se ve. */
+  copia?: string;
   detalle?: string;
 }
 
@@ -467,7 +470,7 @@ export function datosParaCopiar(c: CirugiaColegiada, sala: string): DatoCopiable
   const f = fechaNumerica(c.fecha);
   return [
     { etiqueta: "Nombre completo", valor: c.paciente },
-    { etiqueta: "NSS", valor: c.nss ?? "" },
+    { etiqueta: "NSS", valor: c.nss ?? "", copia: afiliacionParaCopiar(c.nss) },
     { etiqueta: "Agregado", valor: c.agregado ?? "" },
     { etiqueta: "Edad", valor: c.edad != null ? String(c.edad) : "", detalle: "años" },
     { etiqueta: "Diagnóstico", valor: c.diagnostico },

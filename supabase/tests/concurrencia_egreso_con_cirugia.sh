@@ -139,34 +139,34 @@ CIERRE="{\"fue_la_planeada\":true,\"complicaciones\":false,\"sangrado_ml\":50,\"
 echo "a) gana el egreso"
 programado "$PROPIA" "$HOY" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_cerrar_cirugia('$C', '$CIERRE', 'mano', gen_random_uuid())"
-revisa "cerrar" "suspendida|0" "Ana Ficticia ya la registró como suspendida"
+revisa "cerrar" "cancelada|0" "Ana Ficticia ya la registró como cancelada"
 programado "$PROPIA" "$HOY" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')"
-revisa "suspender" "suspendida|0" "Ana Ficticia ya la registró como suspendida"
+revisa "suspender" "cancelada|0" "Ana Ficticia ya la registró como cancelada"
 programado "$PROPIA" "$D" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_ms_mover('$P', null, '$PROPIA', '$D'::date + 1, 'matutino', 1::smallint)"
-revisa "mover en Mi servicio" "suspendida|0" "liberada|ya no está programada"
+revisa "mover en Mi servicio" "cancelada|0" "liberada|ya no está programada"
 programado "$PROPIA" "$D" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_ms_desprogramar('$P')"
-revisa "quitar la fecha en Mi servicio" "suspendida|0" "ya no está programada"
+revisa "quitar la fecha en Mi servicio" "cancelada|0" "ya no está programada"
 programado "$PROPIA" "$D" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_ms_programar('estancia', '$E', '$PROPIA', '$D', 'matutino', 2::smallint)"
-revisa "programar en ese turno" "suspendida|0" "Paciente no encontrado en el censo|Todavía no está listo"
+revisa "programar en ese turno" "cancelada|0" "Paciente no encontrado en el censo|Todavía no está listo"
 programado "$SALA" "$D" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_mesa_mover('$P', null, '$SALA', '$D'::date + 1, 'matutino', 1::smallint)"
-revisa "mover en la mesa" "suspendida|0" "ya no está en la mesa"
+revisa "mover en la mesa" "cancelada|0" "ya no está en la mesa"
 programado "$SALA" "$D" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_mesa_liberar('$P')"
-revisa "liberar en la mesa" "suspendida|0" "ya no está en la mesa"
+revisa "liberar en la mesa" "cancelada|0" "ya no está en la mesa"
 programado "$SALA" "$D" 1
 a_la_vez "$EGRESO" "$CB" "app.fn_mesa_apartar('estancia', '$E', '$SALA', '$D', 'matutino', 2::smallint)"
-revisa "apartar en la mesa" "suspendida|0" "RECHAZO"
+revisa "apartar en la mesa" "cancelada|0" "RECHAZO"
 programado "$SALA" "$D" 1
 SOL="$(q -c "update public.programaciones_quirofano set autorizacion = 'por_autorizar' where id = '$P';
   insert into public.colegiada_solicitudes_cambio (unidad_id, servicio_id, ciclo_id, tipo, programacion_id, servicio_hospital_id, propuesta, solicitada_por, mesa)
   values ('$U', '$S', '$CICLO', 'liberar', '$P', '$TYO', '{}', '$ANA', true) returning id")"
 a_la_vez "$EGRESO" "$CB" "app.fn_mesa_autorizar('$SOL', true)"
-revisa "autorizar en la mesa" "suspendida|0" "La cirugía se suspendió: ya no hay nada que autorizar"
+revisa "autorizar en la mesa" "cancelada|0" "La cirugía se canceló: ya no hay nada que autorizar"
 programado "$PROPIA" "$D" 1
 como "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')" >/dev/null
 otra="app.fn_ms_reprogramar('$C', '$PROPIA', '$D', 'matutino', 1::smallint)"
@@ -184,7 +184,7 @@ programado "$PROPIA" "$D" 1
 espera_a
 { soy "$CA"; echo "begin; select 1 from public.estancias where id = '$E' for update; ${EGRESO//%E%/$E}"; } | lee >"$TMP/piso"
 wait
-revisa "el egreso quita la que se acaba de mover" "suspendida|0" "."
+revisa "el egreso quita la que se acaba de mover" "cancelada|0" "."
 [[ "$(q -c "select fecha = '$D'::date + 1 from public.programaciones_quirofano where id = '$P'")" == t ]] && bien "de su lugar nuevo" || falla "no era su lugar nuevo"
 
 echo "c) deshacer el egreso"
@@ -211,7 +211,7 @@ encendido() { # <nombre> <sala> <lo de la otra persona, con %V%: lo que veía>
   local otra="${3//%V%/$(visto)}"
   otra="${otra//%P%/$P}"
   a_la_vez "$EGRESO" "$CB" "${otra//%E%/$E}"
-  revisa "$1" "suspendida|0" "RECHAZO"
+  revisa "$1" "cancelada|0" "RECHAZO"
 }
 M="'$D'::date + 1, 'matutino', 1::smallint"
 encendido "mover en Mi servicio" "$PROPIA" "app.fn_ms_mover('%P%', null, '$PROPIA', $M, p_visto => '%V%')"
@@ -229,7 +229,7 @@ echo "e) «Deshacer» de Quirófano después de un egreso"
 egresa() { { soy "$CA"; echo "begin; select 1 from public.estancias where id = '$E' for update; ${EGRESO//%E%/$E}"; } | lee >"$TMP/piso"; }
 no_regresa() { # <nombre> <lo que manda «Deshacer»> [cómo debe quedar]
   como "$CB" "$2" >"$TMP/otra"
-  revisa "$1" "${3:-suspendida|0}" "RECHAZO"
+  revisa "$1" "${3:-cancelada|0}" "RECHAZO"
 }
 dejo() { q -c "select '$R'::jsonb -> '$1'"; }
 programado "$PROPIA" "$D" 1

@@ -29,7 +29,7 @@ const ESTADOS: readonly EstadoConcentrado[] = [
   "retirada",
   "cancelada",
 ];
-const CERRADA_POR: readonly CerradaPor[] = ["medico", "jefatura", "quirofano"];
+const CERRADA_POR: readonly CerradaPor[] = ["medico", "jefatura", "quirofano", "urgencia"];
 const TIPOS_EVENTO: readonly EventoSolicitud["tipo"][] = [
   "solicitada",
   "programada",

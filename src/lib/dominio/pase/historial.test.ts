@@ -270,6 +270,33 @@ describe("historial del pase", () => {
     expect(de("clave_que_no_existe")).toBe("clave_que_no_existe");
   });
 
+  it("la que canceló el egreso se lee cancelada, no suspendida (1529)", () => {
+    const de = (tipo: string, texto: string | null = "Clavo") =>
+      armarHistorialPase(
+        [
+          {
+            clase: "suspension",
+            clave: "s:1",
+            en: en("2026-12-10"),
+            tipo,
+            causa: "egreso_no_quiere",
+            detalle: null,
+            texto,
+          },
+        ],
+        {
+          ingresoEn: en("2026-12-07"),
+          zona: ZONA,
+          hoy: "2026-12-11",
+          config: null,
+          ultimoPase: null,
+        },
+      ).flatMap((d) => d.entradas)[0].titulo;
+    expect(de("cancelada")).toBe("Se canceló: Clavo");
+    expect(de("suspendida")).toBe("Se suspendió: Clavo");
+    expect(de("cancelada", null)).toBe("Cirugía cancelada");
+  });
+
   it("dice «no aplica» apagado y los movimientos", () => {
     const todas = armar().flatMap((d) => d.entradas);
     expect(todas.find((e) => e.clave === "p:na")).toMatchObject({

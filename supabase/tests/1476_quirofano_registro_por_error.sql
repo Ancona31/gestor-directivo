@@ -146,7 +146,7 @@ begin
   -- Un egreso de verdad la sigue quitando.
   e := pg_temp.con_externa('ext-sale', 'otra3', 4);
   r := pg_temp.egresa(e, 'no_quiere');
-  assert r #>> '{quitadas,0,tipo}' = 'suspendida' and r -> 'separadas' = '[]' and pg_temp.esta('ext-sale') = 'libre|suspendida|1', r::text;
+  assert r #>> '{quitadas,0,tipo}' = 'cancelada' and r -> 'separadas' = '[]' and pg_temp.esta('ext-sale') = 'libre|cancelada|0', r::text;
 end $$;
 
 -- ── 2 bis. El material que se pidió en Piso y todavía esperaba cirugía se va con la de consulta externa ──

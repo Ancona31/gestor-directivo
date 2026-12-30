@@ -279,7 +279,7 @@ begin
   select * into r from app.solicitudes_del_servicio() s where s.cirugia_id = pg_temp.k('cu');
   assert r.estado = 'suspendida' and r.motivo = 'Material · falta de insumos' and r.que_falta = 'Gasas'
          and r.suspendida_el = pg_temp.hoy('a1') and r.fecha_cirugia is null and r.espera_corre, r.motivo;
-  assert r.incapacidad_tipo = 'EG' and r.prolongada and r.dias_incapacidad = 120 and r.veces_suspendida = 1;
+  assert r.incapacidad_tipo = 'EG' and r.prolongada and r.dias_incapacidad = 120 and r.veces_suspendida = 0;  -- 1529: se cayó antes de su día
   assert (select array_agg(x ->> 'tipo' order by o) from jsonb_array_elements(r.historial) with ordinality x(x, o))
          = array['solicitada', 'programada', 'suspendida'];
   -- Cancelada en el quirófano: quién la cerró y por qué.

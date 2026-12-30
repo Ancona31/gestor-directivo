@@ -403,7 +403,7 @@ select m.est, v.unidad_id, v.id, m.pac, gen_random_uuid(), 'urgencias', min(m.ho
 insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, estancia_id, origen, estado, procedimiento_planeado_texto,
                              entrada_quirofano, salida_quirofano, cerrada_en)
 select m.id, v.unidad_id, v.id, m.pac, case when forma < 3 then m.est end,
-       case when clase in (1, 7, 8, 9, 12) then 'externa' else 'urgencia' end::public.origen_cirugia,
+       case when clase in (1, 7, 8, 9, 12) or clase = 4 and forma = 4 then 'externa' else 'urgencia' end::public.origen_cirugia,
        case when clase in (1, 2, 6, 7, 10, 12) then 'realizada' when clase in (3, 5, 8, 9) then 'programada'
             when clase = 4 then 'suspendida' else 'cancelada' end::public.estado_cirugia,
        'Osteosíntesis de prueba',
@@ -413,9 +413,13 @@ select m.id, v.unidad_id, v.id, m.pac, case when forma < 3 then m.est end,
   from muchas m join public.servicios v on v.id = pg_temp.u(m.s);
 insert into public.cirugia_urgencias (unidad_id, servicio_id, cirugia_id, motivo, entrada_en, guardia, solicitada_por, solicitada_en, folio_texto, clave_idempotencia)
 select v.unidad_id, v.id, m.id, 'fractura_expuesta', m.hora, app.dia_de_guardia_de(v.id, m.hora), pg_temp.u('e' || right(m.s, 1)), m.hora, 'UR-000000-' || m.n, gen_random_uuid()
-  from muchas m join public.servicios v on v.id = pg_temp.u(m.s) where clase in (2, 3, 4, 5, 6, 10, 11);
-insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, tipo, grupo, causa, registrada_por, registrada_en, via, resuelta_en)
-select v.unidad_id, v.id, m.id, 'suspendida', app.causa_grupo('falta_personal'), 'falta_personal', pg_temp.u('e' || right(m.s, 1)),
+  from muchas m join public.servicios v on v.id = pg_temp.u(m.s) where clase in (2, 3, 4, 5, 6, 10, 11) and not (clase = 4 and forma = 4);
+-- 1529: solo cuenta la programada, en la guardia del lugar que tenía. La urgencia suspendida no sale en la cuenta.
+insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, inicio, fin, cirugia_id, estado, liberada_en, liberada_motivo)
+select v.unidad_id, v.id, v.id, pg_temp.u('9' || right(m.s, 1)), pg_temp.dia(m.s), m.hora, m.hora + interval '1 hour', m.id, 'propuesta', m.hora + interval '10 minutes', 'suspendida'
+  from muchas m join public.servicios v on v.id = pg_temp.u(m.s) where clase = 4 and forma = 4;
+insert into public.cirugia_suspensiones (unidad_id, servicio_id, cirugia_id, programacion_id, cuenta_en_estadistica, tipo, grupo, causa, registrada_por, registrada_en, via, resuelta_en)
+select v.unidad_id, v.id, m.id, (select p.id from public.programaciones_quirofano p where p.cirugia_id = m.id), clase = 4 and forma = 4, 'suspendida', app.causa_grupo('falta_personal'), 'falta_personal', pg_temp.u('e' || right(m.s, 1)),
        m.hora + interval '10 minutes', 'mano', case when clase <> 4 then m.hora + interval '15 minutes' end
   from muchas m join public.servicios v on v.id = pg_temp.u(m.s) where clase in (4, 5, 6);
 -- Con lugar: las programadas, las suspendidas que se reprogramaron y una parte de las realizadas y de las abiertas.

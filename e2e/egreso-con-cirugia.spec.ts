@@ -213,7 +213,7 @@ for (const t of [
 
     // 1. Se egresan los dos.
     expect(egresar(e, propia.estancia).quitadas).toMatchObject([
-      { que: "Placa de tobillo", sala: "Sala 2", tipo: "suspendida" },
+      { que: "Placa de tobillo", sala: "Sala 2", tipo: "cancelada" },
     ]);
     egresar(e, colegiada.estancia);
     expect(egresar(e, antigua.estancia)).toMatchObject({
@@ -231,7 +231,7 @@ for (const t of [
     await expect(fila(propia.nombre)).toContainText("341");
     await expect(aviso).toHaveCount(2, { timeout: 20_000 });
     const suyo = aviso.filter({ hasText: propia.nombre });
-    await expect(suyo).toContainText(`Cirugía suspendida: ${propia.nombre}`);
+    await expect(suyo).toContainText(`Cirugía cancelada: ${propia.nombre}`);
     await expect(suyo).toContainText("Egresó: alta voluntaria. Quedó libre: Sala 2");
     await sana(page, `${t.nombre}-1-mi-servicio`);
     await sana(mesa, `${t.nombre}-1-mesa`);
