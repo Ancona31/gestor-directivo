@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 30-dic-2026 | «concentremonos en terminar 2»: lo que está en curso (448, 446, 445, 449, 442, 97, 149, «Marcar grave», 154 y 153). Nada nuevo hasta entregarlo | Todas las sesiones |
 | 30-dic-2026 | Entrevista, cirugías suspendidas que se quedan abiertas (154). «Sí, usar la misma»: la externa suspendida aparece al ingresar al paciente y se reprograma esa. «Sí, sola y con aviso»: si lo operan de urgencia de la misma operación y lado, la suspendida se cierra sola, con «Deshacer». «Sí, cancelarlo solo»: el material pedido para ella. La suspensión sigue contando en la estadística | Quirófano, Piso y Material |
 | 30-dic-2026 | «Publicar corrección»: el «atrás» entre semanas en Mi servicio, cuando pase su revisión | Quirófano |
 | 30-dic-2026 | «Quedan así»: aprobó las frases de la página de la familia, vistas en el chat (https://claude.ai/artifact/4kgmyXx9Qkvn6gkLBgJpG9). Cambia el «no cuenta como sí» del renglón de abajo | Administrativo |
