@@ -88,7 +88,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 
 ## AHORA: 30-dic, 01:00 UTC (manda sobre lo de abajo)
 - **411, unido** (quedó como 1463). 411, 407 y 409 juntos: 368 de 368 SQL.
-- **Segundo PR de Quirófano del 125** (rama `qx-candado-de-su-servicio`, 8db65316c, 1477): dictamen enviado, falta un ajuste chico; al llegar el sha nuevo, revisar solo la diferencia. El detalle va solo por mensaje.
+- **Segundo PR de Quirófano del 125** (rama `qx-candado-de-su-servicio`, 038f4f7de, 1477): pasa, enviado. El detalle va solo por mensaje.
 - **1487:** ese PR, el 407 y el 409 mueven la misma tabla de grupos; quien entre después la vuelve a sacar.
 - **385, unido** (1460). **392:** pasa, enviado.
 - **389, unido** (1461).
