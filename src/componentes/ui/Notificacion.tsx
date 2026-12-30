@@ -5,6 +5,7 @@ import { clases } from "./clases";
 import { Icono, type NombreIcono } from "./Icono";
 import { elastico, proyectar, RESORTES, prefiereMenosMovimiento } from "./resorte";
 import { ResorteCompositor } from "./resorte-compositor";
+import { sinSegundoToque } from "./segundo-toque";
 
 export interface PropsNotificacion {
   visible: boolean;
@@ -246,6 +247,7 @@ export function Notificacion({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
+                sinSegundoToque(e);
                 x.alElegir();
                 alCerrar();
               }}
@@ -264,6 +266,7 @@ export function Notificacion({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
+                sinSegundoToque(e);
                 accion.alElegir();
                 alCerrar();
               }}
