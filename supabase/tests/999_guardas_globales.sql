@@ -548,6 +548,7 @@ begin
     ('app.atencion_decir_piso(public.atencion_personas)', '{}'),
     ('app.atencion_grupo_de(text)', '{}'),
     ('app.atencion_valoraciones(public.estancias, jsonb)', '{}'),  -- 1508
+    ('app.especialidades_conocidas()', '{}'), ('app.especialidad_de(uuid, text)', '{}'),  -- 1516
     ('app.atencion_turno_piso(bytea, uuid)', '{service_role}'),
     -- 1457: Suspendidos.
     ('app.atencion_personas_suspendidas(public.cirugias)', '{}'),
