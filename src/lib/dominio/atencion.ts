@@ -61,11 +61,31 @@ export const FALTAS = {
   val: "Valoración antes de la cirugía",
   /** Una interconsulta abierta (1508). */
   int: "Valoración por otro servicio",
+  don: "Donadores de sangre",
   mat: "Material para la cirugía",
 } as const;
 export type Falta = keyof typeof FALTAS;
 export const leerFaltas = (x: unknown): Falta[] =>
   (Object.keys(FALTAS) as Falta[]).filter((f) => Array.isArray(x) && x.includes(f));
+const VENCIDOS = {
+  laboratorios: { es: "sus laboratorios", plural: true },
+  vpo: { es: "su valoración preoperatoria", plural: false },
+  vpa: { es: "su valoración preanestésica", plural: false },
+} as const;
+export type Vencido = keyof typeof VENCIDOS;
+export const leerVencidos = (x: unknown): Vencido[] =>
+  (Object.keys(VENCIDOS) as Vencido[]).filter((v) => Array.isArray(x) && x.includes(v));
+/** Lo que se le venció a quien es de consulta externa, y a dónde va (Ángel, 30-dic); null, nada. */
+export function loVencido(cuales: readonly Vencido[]): string | null {
+  if (!cuales.length) return null;
+  const son = cuales.map((v) => VENCIDOS[v].es);
+  const nombres = son.length === 1 ? son[0] : `${son.slice(0, -1).join(", ")} y ${son.at(-1)}`;
+  const plural = son.length > 1 || VENCIDOS[cuales[0]].plural;
+  // Las dos valoraciones, en femenino; con laboratorios, en masculino.
+  const genero = cuales.includes("laboratorios") ? "o" : "a";
+  const s = plural ? "s" : "";
+  return `S${nombres.slice(1)} está${plural ? "n" : ""} vencid${genero}${s}. Acuda por favor a jefatura a renovarl${genero}${s}.`;
+}
 /** Lo que falta, renglón por renglón: «Valoración por Cardiología», una por servicio. Nulo: no está en el catálogo. */
 export const renglonesDeFaltas = (
   cuales: readonly Falta[],
@@ -76,8 +96,11 @@ export const renglonesDeFaltas = (
       ? valoraciones.map((v) => (v ? `Valoración por ${v}` : FALTAS.int))
       : FALTAS[f],
   );
-/** `pasada`: su día ya pasó y Quirófano todavía no la cierra ni la mueve. */
-export type EstadoDeCirugia = "con_fecha" | "pasada" | "suspendida" | "espera";
+/**
+ * `en_programacion`: ya se programó y su lugar no está confirmado. `pasada`: su día ya pasó y Quirófano todavía no la
+ * cierra ni la mueve.
+ */
+export type EstadoDeCirugia = "con_fecha" | "en_programacion" | "pasada" | "suspendida" | "espera";
 
 /** Los que elige el jefe al agregar un turno. */
 export const MOTIVOS_AL_AGREGAR = ["otro", "incapacidad", "piso"] as const;
@@ -575,6 +598,10 @@ const aLas = (hora: string) => `${hora.startsWith("01") ? "la" : "las"} ${horaCo
 /** «Martes 12 de enero». */
 export const diaCompleto = (fecha: string) =>
   `${DIAS_SEMANA[diaDeLaSemana(fecha) - 1].nombre} ${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()}`;
+
+/** «29 de diciembre de 2026». */
+export const diaConAnio = (fecha: string) =>
+  `${Number(fecha.slice(8))} de ${MESES[Number(fecha.slice(5, 7)) - 1].toLowerCase()} de ${fecha.slice(0, 4)}`;
 
 /** «8:00 de la mañana», «12:30 de la tarde». */
 export function horaHablada(hora: string): string {

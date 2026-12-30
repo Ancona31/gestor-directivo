@@ -6,6 +6,7 @@ import {
   cuandoFue,
   horaCorta,
   leerFaltas,
+  leerVencidos,
   horarioCorto,
   leerTurnosDeHoy,
   lista,
@@ -15,6 +16,7 @@ import {
   type DireccionDeHoja,
   type EstadoDeCirugia,
   type Falta,
+  type Vencido,
 } from "./atencion";
 import {
   COMPROBANTE_VACIO,
@@ -142,29 +144,64 @@ export interface InicioDelPaciente {
     hora: string | null;
     /** Su solicitud trae un teléfono al cual llamarle; no se dice cuál. */
     llamar: boolean;
+    /** Puede pedir su fecha. */
+    pide: boolean;
     faltan: Falta[];
-    /** De qué servicios, si falta `int`; nulo, no está en el catálogo. */
-    valoraciones: (string | null)[];
+    /** De consulta externa: lo que ya se venció. No se repite en `faltan`. */
+    vencidos: Vencido[];
     /** Hoy ya dijo que la quiere. */
     pidio: boolean;
   } | null;
-  /** Su paciente en piso; null, no aparece. */
+  /**
+   * De quien está internado, o se acaba de ir; null, no aparece. Qué se dice lo decide la base: `aviso`, de su estancia;
+   * `va`, de su cirugía.
+   */
   piso: {
-    /** Lo de su cirugía; null, no espera ninguna. `actualizado`: «hoy, 7:40». */
+    aviso: AvisoDeSuEstancia | null;
+    /** Su médico tratante, o quien lo suple hoy. */
+    medico: string | null;
+    /** El día en que se fue. */
+    egreso: string | null;
+    /** Su protocolo, de verdad: no si el jefe lo dejó pasar. */
+    completo: boolean;
+    /** Le falta algo, aunque no se diga qué. */
+    incompleto: boolean;
+    faltan: Falta[];
+    /** De qué servicios, si falta `int`; nulo, no está en el catálogo. */
+    valoraciones: (string | null)[];
+    /** Lo de su cirugía; null, no hay ninguna que decir. `actualizado`: «hoy, 7:40». */
     va: {
+      estado: EstadoDeCirugia;
       actualizado: string;
       ya: Falta[];
-      faltan: Falta[];
-      valoraciones: (string | null)[];
       /** Piso lo da por listo, no le falta nada y espera fecha. */
       listo: boolean;
       fecha: string | null;
       hora: string | null;
     } | null;
   } | null;
+  /** Hoy ya entró con el jefe, y su turno terminó. */
+  paso: boolean;
+  /** Se encontró, y no tiene ninguna cirugía ni ingreso que decir. */
+  sinPendientes: boolean;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
   horario: string | null;
 }
+
+const AVISOS = [
+  "delicado",
+  "evolucion",
+  "prealta",
+  "alta",
+  "tramite",
+  "ambulancia",
+  "traslado",
+  "otro_servicio",
+  "egreso",
+] as const;
+/** `alta`: ya se puede ir. `tramite`: ya de alta, y al hospital le falta algo. `ambulancia`: ya de alta, la espera. `otro_servicio`: ya no lo lleva este. */
+export type AvisoDeSuEstancia = (typeof AVISOS)[number];
+const esAviso = (x: unknown): x is AvisoDeSuEstancia => (AVISOS as readonly unknown[]).includes(x);
 
 export interface SuQueja {
   medico: string;
@@ -258,8 +295,7 @@ const leerSuQueja = (q: ReturnType<typeof objeto>, direccion: DireccionDeHoja): 
 });
 
 /**
- * Lo que lee quien no sale en piso o no tiene cirugía que ver. Es el mismo en todos los casos: ni dice por qué no salió ni si
- * esa persona existe.
+ * Lo que lee quien no se encontró con esos datos. No dice por qué ni si esa persona existe.
  */
 export const REVISE_SUS_DATOS = {
   titulo: "Revise bien el nombre y el número",
@@ -268,9 +304,8 @@ export const REVISE_SUS_DATOS = {
   informes: "Si están bien, pregunte en el módulo de informes.",
 };
 
-/** El mensaje general, cuando no hay nada que decirle ahí. */
-export const SIN_INFORMACION =
-  "No encontramos información con esos datos. Revíselos o pregunte en jefatura.";
+/** El mensaje general: nada más que con quién ir (Ángel, 30-dic). */
+export const SIN_INFORMACION = "Pase con su médico tratante a recibir informes.";
 
 /**
  * Lo que contesta app.atencion_inicio; null, no es de esta dirección. `conQr`: trae el QR de hoy. `direccion`: la que abre
@@ -289,7 +324,6 @@ export function leerInicio(
   const [turno] = lista([o.turno].filter(Boolean));
   const [cirugia] = lista([o.cirugia].filter(Boolean));
   const [piso] = lista([o.piso].filter(Boolean));
-  const valoraciones = (Array.isArray(piso?.valoraciones) ? piso.valoraciones : []).map(siHay);
   // Lo decide la base, y no se dice por qué.
   const general = o.general === true;
   const sinTurno = general && o.con_turno !== true;
@@ -316,19 +350,26 @@ export function leerInicio(
           fecha: siHay(cirugia.fecha),
           hora: siHay(cirugia.hora),
           llamar: cirugia.llamar === true,
+          pide: cirugia.pide !== false,
           faltan: leerFaltas(cirugia.faltan),
-          valoraciones,
+          vencidos: leerVencidos(cirugia.vencidos),
           pidio: cirugia.pidio === true,
         }
       : null,
     piso: piso
       ? {
+          aviso: esAviso(piso.aviso) ? piso.aviso : null,
+          medico: siHay(piso.medico),
+          egreso: siHay(piso.egreso),
+          completo: piso.completo === true,
+          incompleto: piso.incompleto === true,
+          faltan: leerFaltas(piso.faltan),
+          valoraciones: (Array.isArray(piso.valoraciones) ? piso.valoraciones : []).map(siHay),
           va: siHay(piso.estado)
             ? {
+                estado: piso.estado as EstadoDeCirugia,
                 actualizado: `${cuandoFue(String(piso.actualizado).slice(0, 10), t.hoy)}, ${horaCorta(String(piso.actualizado).slice(11))}`,
                 ya: leerFaltas(piso.ya),
-                faltan: leerFaltas(piso.faltan),
-                valoraciones,
                 listo: piso.listo === true,
                 fecha: siHay(piso.fecha),
                 hora: siHay(piso.hora),
@@ -336,6 +377,8 @@ export function leerInicio(
             : null,
         }
       : null,
+    paso: o.paso === true,
+    sinPendientes: o.conocido === true && !piso && !cirugia,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
     general,

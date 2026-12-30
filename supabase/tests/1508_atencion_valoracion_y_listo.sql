@@ -73,7 +73,7 @@ begin
   -- 1. Nada pendiente, sin fecha y listo para Piso.
   assert pg_temp.dice(h) = listo, pg_temp.dice(h);
   r := pg_temp.inicio(h) -> 'piso';
-  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{actualizado,estado,faltan,fecha,hora,listo,valoraciones,ya}', r::text;
+  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{actualizado,aviso,completo,estado,faltan,fecha,hora,incompleto,listo,medico,valoraciones,ya}', r::text;
 
   -- 2. Una del catálogo; dos al mismo servicio, una vez, aunque se escriba distinto.
   hora := pg_temp.antes(h);
