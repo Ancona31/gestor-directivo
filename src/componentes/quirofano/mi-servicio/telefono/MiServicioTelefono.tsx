@@ -1996,6 +1996,7 @@ export function MiServicioTelefono({
         filtro={filtro}
         alFiltro={setFiltro}
         zona={zona}
+        hoy={hoy}
         puedeProgramar={puede}
         alTomar={tomar}
         alGuardar={() => void datos.recargar()}

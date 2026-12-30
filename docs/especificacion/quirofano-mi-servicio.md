@@ -37,6 +37,11 @@
 - La **ficha** dice y cambia: tiempo de sala, turno completo, código («Poner código»), cirujano, sangre,
   notas y material (pedir, cambiar, confirmar); muestra «Subida a la cola» y «Programada … por …»; y
   lleva a mover, volver a la cola, imprimir su hoja y el cierre (cualquiera del servicio).
+- **Los detalles desde la cola** (Ángel, 29-dic; 1594): un botón «i» en cada renglón de «Por programar», también en las
+  detenidas y suspendidas. Abre edad, afiliación, diagnóstico, cirugía con su tiempo y el protocolo punto por punto: hasta cuándo
+  vale, cuándo venció o por qué falta, con las mismas reglas que deciden si está completo. En computadora flota junto a la cola; en
+  celular es una hoja. Tocar el renglón sigue tomándola para programar. «Donadores» cuenta como falta solo si se pidió sangre y no
+  hay ninguno.
 - El material: tarjeta en la ficha, estado en cada bloque y renglón, y «Falta material usado» en la barra
   (`material-de-osteosintesis.md` §7 ter). «Elegir material» sale también en la cola cuando es lo que detiene; «Retirar de la cola», al tomar una
   de consulta externa.

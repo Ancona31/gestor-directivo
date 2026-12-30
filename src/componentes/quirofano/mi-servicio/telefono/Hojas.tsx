@@ -45,6 +45,7 @@ import {
   MaterialFichaMs,
 } from "../DatosFichaMs";
 import { ImprimirSinPendientes } from "../DiaPublicacion";
+import { BotonFichaCola } from "../FichaColaMs";
 import { RetirarMs } from "../RetirarMs";
 import { HojaPrestar } from "../prestamos/HojaPrestar";
 import {
@@ -93,6 +94,7 @@ const horasJuntas = (c: CirugiaMs) =>
 function RenglonCola({
   i,
   zona,
+  hoy,
   estado,
   alElegir,
   deshabilitado,
@@ -114,6 +116,7 @@ function RenglonCola({
   /** Tras pedir el material que la detenía. */
   alGuardar?: () => void;
   zona: string;
+  hoy: string;
   /** Si no cabe, el motivo (hoja «¿A quién pones?»). */
   estado?: { ok: boolean; texto: string } | null;
   alElegir: () => void;
@@ -202,6 +205,7 @@ function RenglonCola({
             </span>
           ) : null}
         </button>
+        <BotonFichaCola item={i} hoy={hoy} celular />
         {asa ? (
           <span
             className="mst-it-asa"
@@ -334,6 +338,7 @@ export function HojaPorProgramar({
   filtro,
   alFiltro,
   zona,
+  hoy,
   puedeProgramar,
   alTomar,
   alGuardar,
@@ -351,6 +356,7 @@ export function HojaPorProgramar({
   filtro: FiltroCola;
   alFiltro: (f: FiltroCola) => void;
   zona: string;
+  hoy: string;
   puedeProgramar: boolean;
   alTomar: (i: ItemColaMs) => void;
   alGuardar: () => void;
@@ -394,6 +400,7 @@ export function HojaPorProgramar({
             key={`${i.ref.tipo}:${i.ref.id}`}
             i={i}
             zona={zona}
+            hoy={hoy}
             deshabilitado={!puedeProgramar}
             alElegir={() => alTomar(i)}
             arrastrable
@@ -497,6 +504,7 @@ export function HojaElegir({
                 key={`${i.ref.tipo}:${i.ref.id}`}
                 i={i}
                 zona={lectura.zona}
+                hoy={lectura.hoy}
                 estado={estado}
                 deshabilitado={!estado.ok}
                 alElegir={() => alElegir(i, usarCompleto)}

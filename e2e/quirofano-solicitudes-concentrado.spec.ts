@@ -929,3 +929,67 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
     await expect(page.getByRole("link", { name: "Solicitudes", exact: true })).toHaveCount(0);
   });
 });
+
+for (const tamano of [
+  { nombre: "1280", ancho: 1280, alto: 800, celular: false },
+  { nombre: "390", ancho: 390, alto: 844, celular: true },
+])
+  test.describe(`los detalles desde la cola, a ${tamano.nombre} px`, () => {
+    const celular = {
+      ...devices["iPhone 14"],
+      defaultBrowserType: undefined,
+      viewport: { width: 390, height: 844 },
+    };
+    test.use(
+      tamano.celular ? { ...celular } : { viewport: { width: tamano.ancho, height: tamano.alto } },
+    );
+    test("«i» abre la ficha con el protocolo punto por punto y no toma la cirugía", async ({
+      page,
+    }) => {
+      const d = await sembrado();
+      const id = (i: number) => d.cirugias.get(d.nombre(i))!;
+      await entrarJefe(page, d.j);
+      await page.goto("/quirofano?vista=semana");
+      await abrirPorProgramar(page, "externa");
+      const boton = page.locator(`[data-ms-detalles="${id(5)}"]`).filter({ visible: true });
+      await boton.scrollIntoViewIfNeeded();
+      if (tamano.celular) await boton.tap();
+      else await boton.click();
+      const ficha = page.locator(`[data-ms-detalles-de="${id(5)}"]`);
+      await expect(ficha).toBeVisible();
+      await expect(ficha).toContainText("35 años");
+      await expect(ficha).toContainText("2F1963OR");
+      await expect(ficha).toContainText("S83.2 Desgarro de menisco, actual derecha");
+      await expect(ficha).toContainText("80.6 Escisión de menisco de rodilla derecha");
+      await expect(ficha.getByRole("heading", { name: "Protocolo: falta 1" })).toBeVisible();
+      await expect(ficha.locator("[data-punto='laboratorios']")).toHaveAttribute(
+        "data-estado",
+        "falta",
+      );
+      await expect(ficha.locator("[data-punto='laboratorios']")).toContainText(/Vencieron el \d/);
+      await expect(ficha.locator("[data-punto='vpo']")).toContainText(/Vigente hasta el \d/);
+      await expect(ficha.locator("[data-punto='donadores']")).toContainText("No se pidió sangre");
+      // Entra completa en la ventana, y nada quedó tomado.
+      await page.waitForTimeout(500);
+      const caja = (await ficha.boundingBox())!;
+      expect(caja.x).toBeGreaterThanOrEqual(0);
+      expect(caja.x + caja.width).toBeLessThanOrEqual(tamano.ancho);
+      if (!tamano.celular) expect(caja.y + caja.height).toBeLessThanOrEqual(tamano.alto);
+      await expect(page.locator("[data-ms-banda='tomada']")).toHaveCount(0);
+      await captura(page, `cola-detalles-${tamano.nombre}`);
+      await page.keyboard.press("Escape");
+      await expect(ficha).toHaveCount(0);
+      await expect(boton).toBeVisible();
+      // La suspendida dice qué le pidieron de nuevo.
+      await page
+        .locator("[data-ms-pestana='suspendidas'], [data-ms-tira-cola='suspendidas']")
+        .filter({ visible: true })
+        .first()
+        .click();
+      const susp = page.locator(`[data-ms-detalles="${id(11)}"]`).filter({ visible: true });
+      await susp.click();
+      await expect(
+        page.locator(`[data-ms-detalles-de="${id(11)}"] [data-punto='vpa']`),
+      ).toContainText("Le pidieron otro al suspenderla");
+    });
+  });
