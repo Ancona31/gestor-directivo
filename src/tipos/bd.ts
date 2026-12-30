@@ -7358,14 +7358,14 @@ isOneToOne: false
                   ]
                 },"atencion_fechas_vistas": {
                   Row: {
-                    "fecha": string,"id": string,"programacion_id": string,"servicio_id": string,"unidad_id": string,"vista_en": string
+                    "fecha": string,"id": string,"inicio": string | null,"programacion_id": string,"servicio_id": string,"unidad_id": string,"vista_en": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "fecha": string,"id"?: string,"programacion_id": string,"servicio_id": string,"unidad_id": string,"vista_en"?: string
+                    "fecha": string,"id"?: string,"inicio"?: string | null,"programacion_id": string,"servicio_id": string,"unidad_id": string,"vista_en"?: string
                   }
                   Update: {
-                    "fecha"?: string,"id"?: string,"programacion_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"vista_en"?: string
+                    "fecha"?: string,"id"?: string,"inicio"?: string | null,"programacion_id"?: string,"servicio_id"?: string,"unidad_id"?: string,"vista_en"?: string
                   }
                   Relationships: [
                     {
@@ -10092,14 +10092,14 @@ isOneToOne: false
                   ]
                 },"eventos_servicio": {
                   Row: {
-                    "actualizado_en": string,"anulado_en": string | null,"creado_en": string,"dia": string,"hora": string,"id": string,"nombre": string | null,"semanal": boolean,"servicio_id": string,"sin_dias": (string)[],"tipo": string,"unidad_id": string,"version": number
+                    "actualizado_en": string,"anulado_en": string | null,"creado_en": string,"dia": string,"duracion": number,"hora": string,"id": string,"nombre": string | null,"semanal": boolean,"servicio_id": string,"sin_dias": (string)[],"tipo": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"dia": string,"hora": string,"id"?: string,"nombre"?: string | null,"semanal"?: boolean,"servicio_id": string,"sin_dias"?: (string)[],"tipo": string,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"dia": string,"duracion"?: number,"hora": string,"id"?: string,"nombre"?: string | null,"semanal"?: boolean,"servicio_id": string,"sin_dias"?: (string)[],"tipo": string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"dia"?: string,"hora"?: string,"id"?: string,"nombre"?: string | null,"semanal"?: boolean,"servicio_id"?: string,"sin_dias"?: (string)[],"tipo"?: string,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"anulado_en"?: string | null,"creado_en"?: string,"dia"?: string,"duracion"?: number,"hora"?: string,"id"?: string,"nombre"?: string | null,"semanal"?: boolean,"servicio_id"?: string,"sin_dias"?: (string)[],"tipo"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

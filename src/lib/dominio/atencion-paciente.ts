@@ -135,8 +135,9 @@ export interface InicioDelPaciente {
   /** En qué paso va su cirugía; null, no se encontró. */
   cirugia: {
     estado: EstadoDeCirugia;
-    /** Solo el día. */
     fecha: string | null;
+    /** La programada, «08:00», si ya tiene fecha. */
+    hora: string | null;
     faltan: Falta[];
     /** Hoy ya dijo que la quiere. */
     pidio: boolean;
@@ -144,7 +145,13 @@ export interface InicioDelPaciente {
   /** Su paciente en piso; null, no aparece. */
   piso: {
     /** Lo de su cirugía; null, no espera ninguna. `actualizado`: «hoy, 7:40». */
-    va: { actualizado: string; ya: Falta[]; faltan: Falta[]; fecha: string | null } | null;
+    va: {
+      actualizado: string;
+      ya: Falta[];
+      faltan: Falta[];
+      fecha: string | null;
+      hora: string | null;
+    } | null;
   } | null;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
   horario: string | null;
@@ -285,6 +292,7 @@ export function leerInicio(
       ? {
           estado: cirugia.estado as EstadoDeCirugia,
           fecha: siHay(cirugia.fecha),
+          hora: siHay(cirugia.hora),
           faltan: leerFaltas(cirugia.faltan),
           pidio: cirugia.pidio === true,
         }
@@ -297,6 +305,7 @@ export function leerInicio(
                 ya: leerFaltas(piso.ya),
                 faltan: leerFaltas(piso.faltan),
                 fecha: siHay(piso.fecha),
+                hora: siHay(piso.hora),
               }
             : null,
         }
