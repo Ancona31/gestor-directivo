@@ -117,24 +117,24 @@ set local session_replication_role = origin;
 -- Pone tratante y ausencia, sin disparadores: tienen sus propias pruebas.
 create function pg_temp.tratante(n text, quien text) returns void language plpgsql security definer as $$
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  set local session_replication_role = replica;
   update public.estancias set medico_tratante_id = case when quien is not null then pg_temp.u(quien) end where id = pg_temp.k(n);
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
 end $$;
 create function pg_temp.falta(quien text, suple text) returns void language plpgsql security definer as $$
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  set local session_replication_role = replica;
   delete from public.ausentismos where personal_id = pg_temp.u(quien);
   insert into public.ausentismos (unidad_id, servicio_id, personal_id, tipo, desde, hasta, suplente_id)
     select unidad_id, servicio_id, id, 'vacaciones', app.hoy_del_servicio(servicio_id), app.hoy_del_servicio(servicio_id), pg_temp.u(suple)
       from public.personal where id = pg_temp.u(quien);
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
 end $$;
 create function pg_temp.vuelve(quien text) returns void language plpgsql security definer as $$
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  set local session_replication_role = replica;
   delete from public.ausentismos where personal_id = pg_temp.u(quien);
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
 end $$;
 create function pg_temp.matricula(quien text, cual text) returns void language sql security definer as
   $$ update public.medicos_base set matricula = cual where personal_id = pg_temp.u(quien) $$;
