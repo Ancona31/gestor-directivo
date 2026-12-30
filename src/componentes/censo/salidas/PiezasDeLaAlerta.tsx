@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Boton, clases } from "@/componentes/ui";
 
-/** Lo común de la tarjeta de quien tiene cirugía programada: al egresar (1461) y al retirar o anular (1476). */
+/** Lo común de la tarjeta de quien tiene cirugía programada: al egresar (1475) y al retirar o anular (1497). */
 export const cajaDesplazable =
   "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-5 pb-3";
 export const pieFijo = "flex shrink-0 flex-col gap-2 px-4 pt-2 pb-5";

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Retirar por error, anular el ingreso y deshacerlo (1476) a la vez que otra persona toca su cirugía: dos conexiones psql de verdad y
+# Retirar por error, anular el ingreso y deshacerlo (1497) a la vez que otra persona toca su cirugía: dos conexiones psql de verdad y
 # las funciones que llama la pantalla de Piso. Quien llega segundo espera a que el primero termine de guardar.
-# Uso: BD_LOCAL=<base> supabase/tests/1476_registro_por_error_con_cirugia.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1497_registro_por_error_con_cirugia.sh   (la base ya con migraciones)
 # Crea una unidad con ids al azar y la borra al terminar (lib/barrer_unidades.sql). Todo inventado.
 #
 #   a) otra persona programa en ese lugar y, mientras, se deshace: la otra se queda y la del paciente espera fecha.

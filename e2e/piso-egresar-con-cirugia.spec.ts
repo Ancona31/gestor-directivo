@@ -12,14 +12,14 @@ import { estancia, pacienteEn } from "./apoyo/salidas";
 import { haySupabase, idDe, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Piso: egresar a un paciente con cirugía programada (1590, maqueta docs/maquetas/egresar-con-cirugia).
+ * Piso: egresar a un paciente con cirugía programada (1475, maqueta docs/maquetas/egresar-con-cirugia).
  *  1. Cancelar no cambia nada; con el motivo se egresa y se cancela; «Deshacer» la regresa a su lugar.
  *  2. Otra persona programa ahí antes de «Deshacer»: esa se queda y la del paciente pasa a por programar.
  *  3. En ambulancia que todavía no está: no se cancela nada, y al irse no se vuelve a preguntar el motivo; si su cirugía cambió, sí.
  *  4. Cambió mientras se veía: no se guarda y se enseña el día nuevo.
  *  5. Desde su ficha, la alerta sale sobre ella.
  *  6. Hoy, con la hora pasada y sin cerrar: manda a cerrarla. 7. Sin cirugía: el egreso de siempre.
- *  8 y 9. «Retirar por error» y «Anular ingreso» (1476): la misma tarjeta, qué se cancela y «Deshacer».
+ *  8 y 9. «Retirar por error» y «Anular ingreso» (1497): la misma tarjeta, qué se cancela y «Deshacer».
  * MS_CAPTURAS=<carpeta> guarda las pantallas. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);
@@ -615,22 +615,52 @@ for (const t of [
     expect(await estancia(p.id)).toMatchObject({ egreso_tipo: null });
   });
 
-test("anular el ingreso con cirugía: un toque más, con la tarjeta; sin confirmar no cambia nada", async ({
+for (const t of [
+  { nombre: "1280", tamano: { width: 1280, height: 800 } },
+  { nombre: "390", tamano: { width: 390, height: 844 } },
+])
+  test(`${t.nombre}: anular el ingreso con cirugía: un toque más, con la tarjeta; sin confirmar no cambia nada`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(t.tamano);
+    const e = await sembrarMiServicio();
+    const p = await programado(e, "Paciente Prueba Nueve", "349", undefined, 0);
+    await entrarJefe(page, e.j);
+    await page.goto(`/censo?paciente=${p.id}`);
+    await page.getByRole("button", { name: /^Anular ingreso/ }).click();
+    await expect(registro(page)).toContainText("Al anular el ingreso se cancela");
+    expect(cirugia(p.cx)).toBe("programada|true");
+    await sana(page, `piso-124-${t.nombre}-anular`);
+    await registro(page).getByRole("button", { name: "Anular ingreso y cancelar cirugía" }).click();
+    await expect(egresado(page)).toContainText("Ingreso anulado");
+    expect(cirugia(p.cx)).toBe("cancelada|false");
+    expect(await estancia(p.id)).toMatchObject({ egreso_tipo: "registro_invalido" });
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    await expect(deshecho(page)).toBeVisible();
+    expect(cirugia(p.cx)).toBe("programada|true");
+  });
+
+test("cambia su material con la tarjeta abierta: avisa, el toque inmediato no guarda y el siguiente sí", async ({
   page,
 }) => {
   const e = await sembrarMiServicio();
-  const p = await programado(e, "Paciente Prueba Nueve", "349", undefined, 0);
+  const p = await programado(e, "Paciente Prueba Diez", "350", undefined, 0);
   await entrarJefe(page, e.j);
   await page.goto(`/censo?paciente=${p.id}`);
   await page.getByRole("button", { name: /^Anular ingreso/ }).click();
-  await expect(registro(page)).toContainText("Al anular el ingreso se cancela");
+  const confirmar = registro(page).getByRole("button", {
+    name: "Anular ingreso y cancelar cirugía",
+  });
+  await expect(confirmar).toBeVisible();
+  pideMaterial(p.cx);
+  await confirmar.click();
+  await expect(registro(page)).toContainText("Su cirugía cambió");
+  await confirmar.click();
+  await sana(page, "piso-124-1280-cambio");
   expect(cirugia(p.cx)).toBe("programada|true");
-  await sana(page, "piso-124-1280-anular");
-  await registro(page).getByRole("button", { name: "Anular ingreso y cancelar cirugía" }).click();
-  await expect(egresado(page)).toContainText("Ingreso anulado");
+  await expect(async () => {
+    await confirmar.click();
+    await expect(egresado(page)).toContainText("Ingreso anulado", { timeout: 1_500 });
+  }).toPass({ timeout: 15_000 });
   expect(cirugia(p.cx)).toBe("cancelada|false");
-  expect(await estancia(p.id)).toMatchObject({ egreso_tipo: "registro_invalido" });
-  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
-  await expect(deshecho(page)).toBeVisible();
-  expect(cirugia(p.cx)).toBe("programada|true");
 });

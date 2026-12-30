@@ -417,7 +417,7 @@ async function pantallaDelEmbudo(
             {...e.bloqueo}
           />
         );
-      // Con cirugía programada, la alerta dice el día y pide el motivo (1590); sin ella, nada cambia.
+      // Con cirugía programada, la alerta dice el día y pide el motivo (1475); sin ella, nada cambia.
       return <EgresoDelPaciente p={p} {...e} />;
     }
     case "alta-demorada":

@@ -1,5 +1,5 @@
 /**
- * La cirugía programada de quien se va a egresar (1590): leerla y traducir lo que contestan el egreso y «Deshacer». Lo que se quita
+ * La cirugía programada de quien se va a egresar (1475): leerla y traducir lo que contestan el egreso y «Deshacer». Lo que se quita
  * y lo que regresa lo decide la base, en el mismo guardado.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
@@ -78,7 +78,7 @@ export const abiertasDe = (x: unknown): CirugiaDelEgreso[] =>
     material: material(c, (m) => ({ confirmado: m.confirmado === true })),
   }));
 
-/** Las de consulta externa que solo se separan del ingreso (1476). */
+/** Las de consulta externa que solo se separan del ingreso (1497). */
 export const separadasDe = (x: unknown) =>
   crudos(x, "separadas").map((c) => ({ que: lugar(c).que, fecha: texto(c.fecha) }));
 

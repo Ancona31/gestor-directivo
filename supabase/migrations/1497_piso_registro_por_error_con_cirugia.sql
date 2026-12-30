@@ -1,14 +1,14 @@
--- 1476 · Piso: «Retirar por error» y «Anular ingreso» también quitan la cirugía programada (pedido 2026-12-27-124; docs/especificacion/censo.md §10).
--- Va después de la 1461 y de la 1475 de Quirófano, que hace que app.egreso_quitar_cirugias acepte un registro
+-- 1497 · Piso: «Retirar por error» y «Anular ingreso» también quitan la cirugía programada (pedido 2026-12-27-124; docs/especificacion/censo.md §10).
+-- Va después de la 1475 y de la 1476 de Quirófano, que hace que app.egreso_quitar_cirugias acepte un registro
 -- retirado o anulado con el motivo «registro_error». Sin ella, esta se detiene.
 --
 --  · fn_retirar_del_censo hace lo que hacía fn_retirar_por_error y quita la cirugía en el mismo guardado, todo o nada; contesta qué
 --    se quitó. fn_retirar_por_error la llama y contesta lo de siempre. fn_anular_ingreso recibe p_cirugia y hace lo mismo.
 --  · Ángel, 27-dic: la que se pidió dentro del ingreso (piso o urgencia) se cancela como «Registro por error»; la que ya venía de
 --    consulta externa conserva fecha, sala y material y solo se separa. Solo aquí: todo egreso de verdad cancela las dos. Quitar,
---    separar y regresar lo hace Quirófano (1475), también con la urgencia que antes quitaba 0977: por eso ya se puede deshacer.
+--    separar y regresar lo hace Quirófano (1476), también con la urgencia que antes quitaba 0977: por eso ya se puede deshacer.
 --  · Aunque ya haya pasado su hora y nadie la cerrara: si el registro fue un error, no se pide cerrarla. La tarjeta lo advierte.
---  · p_cirugia {vistas: [{cirugia_id, sala, fecha, hora}]}: lo que se veía. Si se cancelaría una que no se veía o que cambió, no se
+--  · p_cirugia {vistas: [{cirugia_id, sala, fecha, hora, material}]}: lo que se veía. Si se cancelaría una que no se veía o que cambió, no se
 --    guarda y se dice (hint cirugia_cambio). Así el que no tiene cirugía no lleva ni un toque más. Sin p_cirugia no compara.
 --  · fn_deshacer_registro_error: el jefe, los dos casos; quien anuló, solo lo suyo y en el plazo de anular, contado desde que lo
 --    anuló. La cirugía vuelve a su lugar si sigue libre; si no, queda por programar (app.egreso_regresar_cirugias). fn_restituir_estancia
@@ -20,7 +20,7 @@
 do $$
 begin
   if position('registro_error' in pg_get_functiondef('app.egreso_quitar_cirugias(uuid, text, text)'::regprocedure)) = 0 then
-    raise exception '1476: falta la migración 1475 de Quirófano, con la que app.egreso_quitar_cirugias acepta «registro_error» (retirar por error y anular el ingreso). Aplícala antes que esta';
+    raise exception '1497: falta la migración 1476 de Quirófano, con la que app.egreso_quitar_cirugias acepta «registro_error» (retirar por error y anular el ingreso). Aplícala antes que esta';
   end if;
 end $$;
 
@@ -47,7 +47,7 @@ begin
   return app.registro_error_cirugias(p_estancia);
 end $$;
 comment on function app.cirugias_para_retirar(uuid) is
-  'Las cirugías que se cancelan al retirar por error o anular el ingreso, y las de consulta externa, que solo se separan (1476)';
+  'Las cirugías que se cancelan al retirar por error o anular el ingreso, y las de consulta externa, que solo se separan (1497)';
 
 create function app.registro_error_revisar(p_cirugias jsonb, p_cirugia jsonb) returns void
 language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
@@ -57,7 +57,11 @@ begin
                 where not (p_cirugia -> 'vistas') @> jsonb_build_array(jsonb_build_object(
                   'cirugia_id', c -> 'cirugia_id', 'sala', c -> 'sala', 'fecha', c -> 'fecha', 'hora', c -> 'hora')))
        or exists (select from jsonb_array_elements(p_cirugia -> 'vistas') v
-                   where not p_cirugias @> jsonb_build_array(jsonb_build_object('cirugia_id', v -> 'cirugia_id')))) then
+                   where not p_cirugias @> jsonb_build_array(jsonb_build_object('cirugia_id', v -> 'cirugia_id')))
+       -- Su material, si la pantalla dice cuál enseñaba: también se cancela. Solo antes de quitarla; después ya viene cancelado.
+       or exists (select from jsonb_array_elements(p_cirugia -> 'vistas') v
+                    join jsonb_array_elements(p_cirugias) c on c -> 'cirugia_id' = v -> 'cirugia_id'
+                   where c ? 'por_cerrar' and v ? 'material' and v -> 'material' is distinct from c -> 'material')) then
     raise exception 'Su cirugía programada cambió. No se guardó nada: revísala y vuelve a confirmar'
       using errcode = 'P0001', hint = 'cirugia_cambio';
   end if;
@@ -102,7 +106,7 @@ begin
   return jsonb_build_object('estancia_id', e.id, 'repetida', false, 'registro', e.invalidada_en, 'quirofano', v_quirofano);
 end $$;
 comment on function app.fn_retirar_del_censo(uuid, text, jsonb) is
-  'guardado: compara la cirugía que se veía (p_cirugia) y, repetido, no cambia nada. Solo el jefe: retira del censo un registro hecho por error y quita su cirugía programada (1476)';
+  'guardado: compara la cirugía que se veía (p_cirugia) y, repetido, no cambia nada. Solo el jefe: retira del censo un registro hecho por error y quita su cirugía programada (1497)';
 
 create or replace function app.fn_retirar_por_error(p_estancia uuid, p_motivo text) returns public.estancias
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -182,7 +186,7 @@ begin
                             'se_deshace', coalesce(app.puede_deshacer_anulado(e), false), 'deshacer_min', v_min);
 end $$;
 comment on function app.fn_anular_ingreso(uuid, text, jsonb) is
-  'Anula el ingreso en sus primeros minutos (quien lo hizo o el jefe) y quita su cirugía programada (1476)';
+  'Anula el ingreso en sus primeros minutos (quien lo hizo o el jefe) y quita su cirugía programada (1497)';
 
 -- ── Deshacer ─────────────────────────────────────────────────────────────────────────────────────
 -- El jefe; o quien lo anuló, en el plazo de anular contado desde entonces.
@@ -260,7 +264,7 @@ begin
   return jsonb_build_object('estancia_id', e.id, 'cama', e.cama, 'repetido', false, 'quirofano', v_quirofano);
 end $$;
 comment on function app.fn_deshacer_registro_error(uuid, timestamptz) is
-  'guardado: solo deshace el registro que se veía (p_registro) y no toca lo que otra persona cambió después. Devuelve al censo un registro retirado por error (jefe) o anulado (jefe, o quien lo anuló en el plazo), con su cirugía (1476)';
+  'guardado: solo deshace el registro que se veía (p_registro) y no toca lo que otra persona cambió después. Devuelve al censo un registro retirado por error (jefe) o anulado (jefe, o quien lo anuló en el plazo), con su cirugía (1497)';
 
 create or replace function app.fn_restituir_estancia(p_estancia uuid, p_motivo text default null) returns public.estancias
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$

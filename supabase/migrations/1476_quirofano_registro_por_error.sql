@@ -1,7 +1,7 @@
--- 1475 · «Retirar por error» y «Anular ingreso» también quitan la cirugía (pedido 2026-12-27-124; docs/especificacion/quirofano.md).
+-- 1476 · «Retirar por error» y «Anular ingreso» también quitan la cirugía (pedido 2026-12-27-124; docs/especificacion/quirofano.md).
 -- Ángel, 27-dic: la que ya venía de consulta externa conserva su fecha, su sala y su material, y solo se separa del ingreso.
 --
--- Se usan las mismas piezas del egreso (1424 y 1461), que Piso llama dentro de su guardado, con el ingreso ya invalidado:
+-- Se usan las mismas piezas del egreso (1424 y 1475), que Piso llama dentro de su guardado, con el ingreso ya invalidado:
 --  · app.egreso_quitar_cirugias(estancia, 'registro_error'): la pedida dentro de ese ingreso y la urgencia quedan canceladas con
 --    «Registro por error», se libera su sala y se cancela su material. No cuentan como suspendidas y no se detiene porque su hora ya
 --    pasó: nunca hubo a quién operar. La de consulta externa solo se separa. Al anular el ingreso también se separa la ya realizada
@@ -41,7 +41,7 @@ alter table public.cirugias
   add constraint cirugias_separada_junta check ((separada_estancia_id is null) = (separada_en is null));
 create index cirugias_separada on public.cirugias (separada_estancia_id) where separada_estancia_id is not null;
 comment on column public.cirugias.separada_estancia_id is
-  'El ingreso que se retiró por error y del que se separó; si ese ingreso regresa al censo, se liga otra vez (1475)';
+  'El ingreso que se retiró por error y del que se separó; si ese ingreso regresa al censo, se liga otra vez (1476)';
 
 do $$
 declare
@@ -55,15 +55,15 @@ begin
     -- ── Quitar ──
     ('app.egreso_quitar_cirugias(uuid, text, text)', $a$  v_salieron boolean := false;$a$,
      $d$  v_salieron boolean := false;
-  v_error boolean := coalesce(p_motivo = 'registro_error', false);  -- 1475
+  v_error boolean := coalesce(p_motivo = 'registro_error', false);  -- 1476
   v_separadas jsonb := '[]';
   v_estado public.estado_cirugia;$d$),
     ('app.egreso_quitar_cirugias(uuid, text, text)', $a$  if e.egreso_en is null or e.invalidada_en is not null then$a$,
-     $d$  -- 1475 · «Registro por error» es solo del ingreso retirado, y a él no le toca otro motivo.
+     $d$  -- 1476 · «Registro por error» es solo del ingreso retirado, y a él no le toca otro motivo.
   if e.egreso_en is null or v_error <> (e.invalidada_en is not null) then$d$),
     ('app.egreso_quitar_cirugias(uuid, text, text)', $a$  v_abiertas := array(select x.id$a$,
      $d$  if v_error then
-    -- 1475 · La que no nació en este ingreso conserva todo y solo se separa. El material que se pidió en Piso y todavía esperaba
+    -- 1476 · La que no nació en este ingreso conserva todo y solo se separa. El material que se pidió en Piso y todavía esperaba
     -- cirugía cuelga del ingreso: antes de separarla, se le pone el que le toca.
     for c in select * from public.cirugias x
               where x.estancia_id = e.id and x.servicio_id = v_servicio and x.unidad_id = v_unidad and x.origen = 'externa'
@@ -102,7 +102,7 @@ begin
     ('app.egreso_quitar_cirugias(uuid, text, text)', $a$v_quien, 'mano', e.id)$a$, $d$v_quien, 'mano', e.id, v_estado)$d$),
     ('app.egreso_quitar_cirugias(uuid, text, text)', $a$    v_primera := coalesce(v_primera, v_susp);$a$,
      $d$    if v_error and c.origen = 'urgencia' then
-      -- 1475 · No hubo urgencia: sale de la guardia y de la entrega (0972). Ya que Material apartó su pedido, que mira su día.
+      -- 1476 · No hubo urgencia: sale de la guardia y de la entrega (0972). Ya que Material apartó su pedido, que mira su día.
       update public.cirugia_urgencias set anulada_en = now(), anulada_motivo = 'ingreso_anulado'
        where cirugia_id = c.id and servicio_id = v_servicio and unidad_id = v_unidad and anulada_en is null;
     end if;
@@ -113,7 +113,7 @@ begin
     ('app.egreso_volver_al_lugar(public.programaciones_quirofano, uuid)', $a$  elsif p.inicio <= now() then$a$,
      $d$  elsif p.inicio <= now() and p.inicio > p.liberada_en then$d$),
     ('app.egreso_volver_al_lugar(public.programaciones_quirofano, uuid)', $a$  if not v_libre and (p.hora_fija or p.espacio is null) then$a$,
-     $d$  if p.inicio <= now() and v_libre then  -- 1475
+     $d$  if p.inicio <= now() and v_libre then  -- 1476
     perform set_config('app.programacion_regresa', p.id::text, true);
     update public.programaciones_quirofano set liberada_en = null, liberada_motivo = null
      where id = p.id and unidad_id = p.unidad_id and servicio_id = p.servicio_id;
@@ -122,14 +122,14 @@ begin
   elsif not v_libre and (p.hora_fija or p.espacio is null or p.inicio <= now()) then$d$),
     ('app.egreso_regresar_cirugias(uuid)', $a$  v_leido boolean;$a$,
      $d$  v_leido boolean;
-  v_error boolean := false;  -- 1475
+  v_error boolean := false;  -- 1476
   v_liga boolean;
   v_ligadas jsonb := '[]';$d$),
     ('app.egreso_regresar_cirugias(uuid)', $a$    v_primera := coalesce(v_primera, s.id);$a$,
      $d$    v_primera := coalesce(v_primera, s.id);
     v_error := v_error or s.causa = 'egreso_registro_error';$d$),
     ('app.egreso_regresar_cirugias(uuid)', $a$      v_motivo := app.egreso_volver_al_lugar(p, v_quien);$a$,
-     $d$      -- 1475 · La urgencia que ya había entrado no tenía lugar: regresa como estaba.
+     $d$      -- 1476 · La urgencia que ya había entrado no tenía lugar: regresa como estaba.
       v_motivo := case when p.id is not null or s.estado_antes is distinct from 'programada' then app.egreso_volver_al_lugar(p, v_quien) end;$d$),
     ('app.egreso_regresar_cirugias(uuid)', $a$anulada_motivo = 'Se deshizo el egreso'$a$,
      $d$anulada_motivo = case when s.causa = 'egreso_registro_error' then 'Regresó al censo' else 'Se deshizo el egreso' end$d$),
@@ -148,7 +148,7 @@ begin
     ('app.egreso_regresar_cirugias(uuid)', $a$      else 'Regresó a su lugar' end ||$a$,
      $d$      else case when p.id is null then 'Regresó como estaba' else 'Regresó a su lugar' end end ||$d$),
     ('app.egreso_regresar_cirugias(uuid)', $a$  v_ya := app.egreso_ya_suspendidas($a$,
-     $d$  -- 1475 · Las que se separaron: se ligan otra vez si siguen sueltas y vigentes. Una marca sirve una sola vez.
+     $d$  -- 1476 · Las que se separaron: se ligan otra vez si siguen sueltas y vigentes. Una marca sirve una sola vez.
   for c in select * from public.cirugias x where x.separada_estancia_id = e.id and x.servicio_id = v_servicio and x.unidad_id = v_unidad
             order by x.id for update loop
     v_liga := c.estancia_id is null
@@ -176,7 +176,7 @@ end$d$),
     -- La anulación de la urgencia solo se deshace al regresar su ingreso.
     ('app.cirugia_urgencia_fija()', $a$  if old.anulada_en is not null
 $a$, $d$  if old.anulada_en is not null
-     and not (new.anulada_en is null and coalesce(current_setting('app.urgencia_regresa', true), '') = old.cirugia_id::text)  -- 1475
+     and not (new.anulada_en is null and coalesce(current_setting('app.urgencia_regresa', true), '') = old.cirugia_id::text)  -- 1476
 $d$),
     -- Ligada a otro ingreso, su preparación (ayuno, indicaciones, antibiótico) empieza de cero y es de ese ingreso.
     ('app.censo_fila_fija()', $a$'antibiotico_en', 'antibiotico_por', 'fecha_cirugia', 'version',$a$,
@@ -184,7 +184,7 @@ $d$),
     ('app.preparar_cirugia_interna(uuid, date)', $a$       set fecha_cirugia = p_fecha,$a$,
      $d$       set fecha_cirugia = p_fecha, estancia_id = e.id,$d$),
     ('app.preparar_cirugia_interna(uuid, date)', $a$     where cirugia_id = c.id and fecha_cirugia <> p_fecha;$a$,
-     $d$     where cirugia_id = c.id and servicio_id = c.servicio_id and (fecha_cirugia <> p_fecha or estancia_id <> e.id);  -- 1475$d$),
+     $d$     where cirugia_id = c.id and servicio_id = c.servicio_id and (fecha_cirugia <> p_fecha or estancia_id <> e.id);  -- 1476$d$),
     -- Lo que se contesta a quien intenta programar la que se quitó.
     ('app.egreso_no_se_reprograma()', $a$    raise exception 'El paciente ya egresó:$a$,
      $d$    if exists (select from public.estancias e where e.id = new.estancia_id and e.servicio_id = new.servicio_id and e.invalidada_en is not null) then
@@ -196,7 +196,7 @@ $d$),
   loop
     def := pg_get_functiondef(x.f::regprocedure);
     if (length(def) - length(replace(def, x.antes, ''))) / length(x.antes) <> 1 then
-      raise exception '1475: % cambió: %', x.f, x.antes;
+      raise exception '1476: % cambió: %', x.f, x.antes;
     end if;
     execute replace(def, x.antes, x.despues);
   end loop;

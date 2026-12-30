@@ -10,7 +10,7 @@
 #   c) deshacer el egreso a la vez que otra persona programa ahí: nunca quedan dos en el mismo lugar.
 #   d) lo mismo que a) con lo visto y el interruptor encendido (1452 y 1453), y lo que ahí se agregó: tiempo, orden y lote.
 #   e) «Deshacer» de Quirófano no regresa la que quitó un egreso: eso solo lo hace deshacer el egreso.
-#   f) «Registro por error» (1475) a la vez que otra persona mueve la suya, y a la vez que mueve la de consulta externa.
+#   f) «Registro por error» (1476) a la vez que otra persona mueve la suya, y a la vez que mueve la de consulta externa.
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"

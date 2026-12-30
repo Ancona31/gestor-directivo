@@ -127,7 +127,7 @@ begin
   assert pg_temp.esta('otra1') = v_otra and pg_temp.esta('A') = 'libre|en_cola|0', pg_temp.esta('A');
   assert pg_temp.paciente('A') like '%recien_ingresado|_' or pg_temp.paciente('A') like 'listo%', pg_temp.paciente('A');
   assert pg_temp.aviso('A') = 'Egreso deshecho: Paciente A / Clavo A. Su lugar ya se ocupó: quedó por programar.', pg_temp.aviso('A');
-  -- Al volver a egresarlo, la que espera fecha también se dice (1590): sin lugar y sin nada que cerrar.
+  -- Al volver a egresarlo, la que espera fecha también se dice (1475): sin lugar y sin nada que cerrar.
   r := app.egreso_cirugias(e);
   assert jsonb_array_length(r -> 'cirugias') = 1 and r #>> '{cirugias,0,que}' = 'Clavo A' and r #> '{cirugias,0,fecha}' = 'null'
      and not (r ->> 'por_cerrar')::boolean, r::text;

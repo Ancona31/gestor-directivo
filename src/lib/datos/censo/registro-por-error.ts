@@ -1,5 +1,5 @@
 /**
- * Un registro hecho por error (1476): «Retirar por error» (el jefe) y «Anular ingreso» (quien ingresó, en sus primeros minutos)
+ * Un registro hecho por error (1497): «Retirar por error» (el jefe) y «Anular ingreso» (quien ingresó, en sus primeros minutos)
  * sacan al paciente del censo sin egreso y, en el mismo guardado, cancelan la cirugía que se pidió en él. La que ya venía de
  * consulta externa solo se separa: conserva fecha, sala y material. Quién puede, hasta cuándo y qué se quita lo decide la base.
  */

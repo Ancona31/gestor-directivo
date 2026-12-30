@@ -117,7 +117,7 @@ describe("egreso: se va sin operarse, clave y reintento", () => {
   });
 });
 
-describe("egreso con cirugía programada (1590)", () => {
+describe("egreso con cirugía programada (1475)", () => {
   const VISTA = {
     id: "22222222-2222-4222-8222-222222222222",
     sala: "Sala 2",
@@ -281,7 +281,7 @@ describe("«Deshacer» un egreso (1376)", () => {
     expect(r.respuesta).toEqual({ ok: true, valor: { cama: null, cirugias: [] } });
   });
 
-  it("dice qué pasó con la cirugía que el egreso había quitado (1590)", async () => {
+  it("dice qué pasó con la cirugía que el egreso había quitado (1475)", async () => {
     const cirugia = { que: "Clavo", sala: "Sala 2", fecha: "2027-01-08", hora: "08:00" };
     const f = clienteFalso({
       fn_regresar_al_censo: {

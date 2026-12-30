@@ -1,5 +1,5 @@
 /**
- * Lo que quedó al egresar a quien tenía cirugía programada, y al deshacerlo (1590). Vive fuera de las pantallas, como la barra
+ * Lo que quedó al egresar a quien tenía cirugía programada, y al deshacerlo (1475). Vive fuera de las pantallas, como la barra
  * «Sigue»: el embudo guarda, regresa a donde estaba la persona y la tarjeta se abre ahí.
  */
 import { useSyncExternalStore } from "react";
@@ -8,7 +8,7 @@ import type { LoQueRegreso, RenglonCirugia } from "@/lib/dominio/censo/egreso-co
 
 export interface EgresadoSinCirugia {
   tipo: "egresado";
-  /** Qué deshace «Deshacer»: un egreso, o un registro retirado o anulado (1476). */
+  /** Qué deshace «Deshacer»: un egreso, o un registro retirado o anulado (1497). */
   deshace: "egreso" | "registro";
   /** Hasta cuándo se puede deshacer; null si quien lo hizo no puede. */
   plazo: string | null;
@@ -22,7 +22,7 @@ export interface EgresadoSinCirugia {
   icono: NombreIcono;
   color: ColorSistema;
   seCancelo: RenglonCirugia[];
-  /** La de consulta externa, que no se canceló (1476). */
+  /** La de consulta externa, que no se canceló (1497). */
   conserva?: string | null;
   /** Cuál egreso o registro se deshace; null si no se sabe o no puede. */
   egreso: string | null;

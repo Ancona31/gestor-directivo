@@ -2,7 +2,7 @@
 
 /**
  * Solo el jefe: retirar del censo por error, con motivo (sin egreso). Si se pidió una cirugía en ese ingreso, sale la misma tarjeta
- * del egreso con lo que se cancela, y ahí mismo se escribe el motivo: los mismos toques que sin cirugía (1476).
+ * del egreso con lo que se cancela, y ahí mismo se escribe el motivo: los mismos toques que sin cirugía (1497).
  */
 import { lazy, Suspense, useState, useTransition } from "react";
 import { Boton, Campo, Modal } from "@/componentes/ui";

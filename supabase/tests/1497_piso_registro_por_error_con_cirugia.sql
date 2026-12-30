@@ -1,4 +1,4 @@
--- 1476 · «Retirar por error» y «Anular ingreso» también quitan la cirugía programada, con las funciones que llama la pantalla de
+-- 1497 · «Retirar por error» y «Anular ingreso» también quitan la cirugía programada, con las funciones que llama la pantalla de
 -- Piso. Dos hospitales (A: Ana, jefa; Beto, suplente; Dora, médica de base sin jefatura. B: Carla, la vecina). Todo ficticio.
 --  1. Permisos. 2. Retirar, programar a otra en ese lugar y deshacer. 3. Anular: quién lo deshace y hasta cuándo. 4. Lo que no se
 --  guarda: no se veía, cambió; todo o nada. Con la hora pasada, sí. 5. La de consulta externa. 6. La que ya estaba suspendida.
@@ -17,7 +17,7 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
 
 create function pg_temp.vistas(n text) returns jsonb language sql as $$
   select jsonb_build_object('vistas', (select coalesce(jsonb_agg(jsonb_build_object('cirugia_id', x -> 'cirugia_id', 'sala', x -> 'sala',
-           'fecha', x -> 'fecha', 'hora', x -> 'hora')), '[]')
+           'fecha', x -> 'fecha', 'hora', x -> 'hora', 'material', x -> 'material')), '[]')
     from jsonb_array_elements(app.cirugias_para_retirar(pg_temp.t('e-' || n)) -> 'cirugias') x)) $$;
 create function pg_temp.retira(n text, vistas jsonb default null) returns jsonb language sql as $$
   select app.fn_retirar_del_censo(pg_temp.t('e-' || n), 'Se capturó dos veces', coalesce(vistas, pg_temp.vistas(n))) $$;
@@ -155,6 +155,11 @@ begin
   assert pg_temp.falla(format('select pg_temp.retira(''cam'', %L)', v)) ->> 'pista' = 'cirugia_cambio';
   v := jsonb_set(pg_temp.vistas('cam'), '{vistas,0,cirugia_id}', to_jsonb(gen_random_uuid()));
   assert pg_temp.falla(format('select pg_temp.anula(''cam'', %L)', v)) ->> 'pista' = 'cirugia_cambio';
+  -- Su material también se cancela: si cambió, tampoco. Una pantalla de antes no lo dice, y no se compara.
+  v := jsonb_set(pg_temp.vistas('cam'), '{vistas,0,material}', '{"que": "Otro", "confirmado": false}');
+  assert pg_temp.falla(format('select pg_temp.retira(''cam'', %L)', v)) ->> 'pista' = 'cirugia_cambio';
+  assert pg_temp.falla(format('select pg_temp.anula(''cam'', %L)', v)) ->> 'pista' = 'cirugia_cambio';
+  perform app.registro_error_revisar(app.registro_error_cirugias(pg_temp.t('e-cam')) -> 'cirugias', pg_temp.vistas('cam') #- '{vistas,0,material}');
   assert pg_temp.esta('cam') = antes;
   -- Todo o nada.
   execute 'create trigger zz_truena before insert on public.cirugia_suspensiones for each row execute function pg_temp.truena()';

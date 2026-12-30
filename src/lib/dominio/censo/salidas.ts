@@ -337,7 +337,7 @@ export interface ContextoEgreso {
    * vuelve a preguntar «¿Ya está la ambulancia?». El resto del embudo, incluida la hora, igual.
    */
   yaSeFue?: boolean;
-  /** Ya se dijo que se va en ambulancia y la espera (1590); vale aunque el motivo se pregunte otra vez. */
+  /** Ya se dijo que se va en ambulancia y la espera (1475); vale aunque el motivo se pregunte otra vez. */
   ambulanciaPedida?: boolean;
 }
 
@@ -395,7 +395,7 @@ export function notaPrioritarioAlEgreso(tipo: string | null | undefined): string
 export function sinCirugiaDelEgreso(a: Respuestas, c: ContextoEgreso): MotivoSinCirugia | null {
   if (!c.protocoloPendiente) return null;
   if (a.tipo === "alta_voluntaria" || a.tipo === "traslado") return a.tipo;
-  // «Manejo conservador», o lo que se eligió en la alerta de la cirugía programada (1590).
+  // «Manejo conservador», o lo que se eligió en la alerta de la cirugía programada (1475).
   if (a.tipo === "alta" && esMotivoSinCirugia(a.sin_cirugia) && !egresoPorMotivo(a.sin_cirugia))
     return a.sin_cirugia;
   return null;
@@ -594,7 +594,7 @@ export interface PlanEgreso {
   egresoEn?: string;
   /** Se va sin operarse con el protocolo abierto: se cierra antes de egresar (0421). */
   sinCirugia?: MotivoSinCirugia;
-  /** Su cirugía programada: el motivo y lo que se veía de ella (1590). Sin ella: no se veía ninguna. */
+  /** Su cirugía programada: el motivo y lo que se veía de ella (1475). Sin ella: no se veía ninguna. */
   cirugia?: CirugiaDelPlan;
 }
 
@@ -663,7 +663,7 @@ export type MotivoSinCirugia =
   | "manejo_conservador"
   | "alta_voluntaria"
   | "traslado"
-  /** Los dos siguientes, solo desde la alerta de la cirugía programada (1590). */
+  /** Los dos siguientes, solo desde la alerta de la cirugía programada (1475). */
   | "no_quiere"
   | "otra_causa";
 export const MOTIVOS_SIN_CIRUGIA: readonly MotivoSinCirugia[] = [

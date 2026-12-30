@@ -44,7 +44,7 @@ const ABIERTA = {
 };
 const CAMBIO = { code: "P0001", message: "Su cirugía programada cambió.", hint: "cirugia_cambio" };
 
-describe("retirar por error y anular el ingreso (1476)", () => {
+describe("retirar por error y anular el ingreso (1497)", () => {
   it("retirar manda el motivo y lo que se veía, y contesta qué se canceló", async () => {
     const f = clienteFalso({
       fn_retirar_del_censo: {
@@ -57,14 +57,20 @@ describe("retirar por error y anular el ingreso (1476)", () => {
         },
       },
     });
-    const r = await retirarDelCenso(f.cliente, ESTANCIA, "  Se capturó dos veces ", [VISTA]);
+    const r = await retirarDelCenso(f.cliente, ESTANCIA, "  Se capturó dos veces ", [
+      { ...VISTA, material: { que: "Placa", confirmado: true } },
+    ]);
     expect(f.llamadas).toEqual([
       [
         "fn_retirar_del_censo",
         {
           p_estancia: ESTANCIA,
           p_motivo: "Se capturó dos veces",
-          p_cirugia: { vistas: [{ cirugia_id: CIRUGIA, ...LUGAR }] },
+          p_cirugia: {
+            vistas: [
+              { cirugia_id: CIRUGIA, ...LUGAR, material: { que: "Placa", confirmado: true } },
+            ],
+          },
         },
       ],
     ]);

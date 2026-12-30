@@ -1,4 +1,4 @@
--- Internados con cirugía programada y su material, para egresar (1461), retirar y anular (1476). Va después de
+-- Internados con cirugía programada y su material, para egresar (1475), retirar y anular (1497). Va después de
 -- quirofano_dos_personas.sql. Todo ficticio.
 create sequence pg_temp.n;
 -- Un internado; con sala, su cirugía ahí (d: días desde pg_temp.dia; con p_inicio, hoy a esa hora).

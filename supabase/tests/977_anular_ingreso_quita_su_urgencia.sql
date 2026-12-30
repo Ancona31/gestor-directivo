@@ -170,7 +170,7 @@ begin
   perform pg_temp.como(pg_temp.u('d6'));
   r := app.fn_anular_ingreso(pg_temp.k('e1'), 'Se capturó en el paciente equivocado');
   assert (r ->> 'anulada')::boolean and not (r ->> 'repetida')::boolean, r::text;
-  -- 1476: la quita Quirófano con las demás, y quien lo anuló puede deshacerlo.
+  -- 1497: la quita Quirófano con las demás, y quien lo anuló puede deshacerlo.
   assert (r ->> 'se_deshace')::boolean and jsonb_array_length(r #> '{quirofano,quitadas}') = 1, r::text;
   c := pg_temp.cx(pg_temp.k('cx1'));
   u := pg_temp.fila(pg_temp.k('cx1'));

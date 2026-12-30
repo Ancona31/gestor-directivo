@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Después de retirar por error o anular el ingreso (1476): si se canceló su cirugía, la tarjeta «Se canceló» con «Deshacer»; si no,
+ * Después de retirar por error o anular el ingreso (1497): si se canceló su cirugía, la tarjeta «Se canceló» con «Deshacer»; si no,
  * el aviso de siempre, también con «Deshacer» para quien puede.
  */
 import { useTransition } from "react";
