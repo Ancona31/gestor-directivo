@@ -180,8 +180,8 @@ begin
   end loop;
   perform pg_temp.soy('lia');
   assert pg_temp.no_la_ve(pg_temp.pon('guarda', 1, 'vespertino')) and pg_temp.no_la_ve(pg_temp.pon('guarda-s', 1, 'vespertino')), 'aparta';
-  assert pg_temp.falla(pg_temp.dura('guarda-l', 45)) ->> 'codigo' = '42501'
-     and pg_temp.falla(format('select app.fn_mesa_liberar(%L, null, null, null, null)', pg_temp.prog('guarda-l'))) ->> 'codigo' = '42501', 'mueve';
+  assert pg_temp.falla(pg_temp.dura('guarda-l', 45)) ->> 'codigo' = 'P0002'
+     and pg_temp.falla(format('select app.fn_mesa_liberar(%L, null, null, null, null)', pg_temp.prog('guarda-l'))) ->> 'codigo' = 'P0002', 'mueve';
   foreach q in array array[pg_temp.requisitos('piso'), pg_temp.completa('piso'), pg_temp.sube('piso', true), pg_temp.pon('piso', 1, 'vespertino')] loop
     assert pg_temp.no_la_ve(replace(q, '''cirugia''', '''estancia''')), 'internado: ' || q;
   end loop;
