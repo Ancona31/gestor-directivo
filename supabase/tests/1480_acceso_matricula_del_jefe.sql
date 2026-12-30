@@ -72,4 +72,9 @@ end $$;
 select pg_temp.soy(null);
 do $$ begin assert not exists (select from public.jefes), 'sin sesión, nada'; end $$;
 reset role;
+-- El suplente de fuera (1446) tiene su ficha en el servicio donde suple: ahí sale la suya; en el otro hospital, no.
+update public.medicos_base set de_fuera = true, orden_rol = null where personal_id = pg_temp.k('caro');
+do $$ begin
+  assert app.es_de_fuera(pg_temp.k('caro')) and pg_temp.de('caro') = '99147902' and pg_temp.de('caro', 'sb') is null;
+end $$;
 rollback;
