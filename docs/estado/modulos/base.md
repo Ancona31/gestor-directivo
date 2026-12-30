@@ -86,7 +86,14 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 30-dic, 05:50 UTC (manda sobre lo de abajo)
+## AHORA: 30-dic, 06:17 UTC (manda sobre lo de abajo)
+- **Bloque A unido** (423, develop f55faa0ea). 399 cerrado.
+- **Staging:** la 1485 no entró (falta cargar `pg_trgm` en la sesión); quedaron aplicadas la 1476 a la 1484. **PR 426** (4c0fc13d3, `base/arregla-1485`, carpeta `scratchpad/r1485`): la corrige en su mismo archivo y amplía `migraciones-sin-superusuario`. Falta: CI en verde, revisión de Material y avisar al PM; lo une él. Después, ver que «Migraciones a staging» termine bien.
+- **Ensayo como en staging** (hacerlo antes de cada bloque): `scratchpad/sb1475` hace `db reset` hasta un número, `scripts/demo.sh simular|sembrar|mesa` contra 56322 y luego `supabase db push --db-url` desde `scratchpad/push2`. Pasan el bloque B (b356c0805) y Piso (1500 a 1504) sobre la 1485 corregida.
+- **125 de Piso** (9cb312bfa): pasa, enviado. Falta que corrija la prueba 1496 en su bloque (decir cuántos paquetes llegaron); al llegar el sha, ver solo eso y avisar al PM que el 125 queda revisado.
+- **Siguiente:** PR chico con los dos menores del 399 y el desempate por id de la lista del acta (coordinar con el PM; necesita número).
+
+## AHORA: 30-dic, 05:50 UTC (anterior)
 **Pedido en curso: BLOQUE A** (Project Manager, 05:20). La fila entra en dos bloques, cada uno con un solo PR; Ángel quiere que esté dentro a las 12:00 UTC. Yo armo el A; Quirófano, el B encima (`bloque-b`).
 - **PR 423**, rama `bloque-a` (1bbb6fbf6), carpeta `scratchpad/bloque`, sobre develop 3f2b1421e. Trae 1476, 1477 (413), 1478 (407), 1479, 1480 (409), 1481, 1482, 1483, 1484 (412), 1485 (410), el 399 y el 420 (b273b9647).
 - A mano solo se resolvió `tests/lib/separacion_por_grupo.sql` (renglones de la 1487, sacados de la base). Dos cambios de número: 1470 a 1479 y 1479 a 1485. `bd.ts` se volvió a sacar.
