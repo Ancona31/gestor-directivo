@@ -63,7 +63,9 @@ RELEVO 30-dic-2026 (quincuagésima sexta parte, 07:20 UTC). Lo más nuevo; si al
 - **Piso dará UNA sola punta**, `piso/para-bloque-lista`: 136, 127 d, 141 (1507), 143 (1509, quizá 1510 de Quirófano) y 1512. No unir sus ramas por separado ni antes de que la entregue. Sin hora límite del PM.
 - **142 en curso:** rama `adm-valoracion-en-piso` (`97cec0a54`, copia `wt-142`) = `bloque-lista` + los dos commits de la 1507 + **1508**. Al llegar la punta de Piso, pasar a `bloque-lista` solo lo mío (`cherry-pick` de los commits de la 1508).
   - 1508: grupo `int`; `app.atencion_valoraciones` (nombre del catálogo o nulo); `app.atencion_en_piso` agrega `valoraciones` y `listo`; `atencion_cirugia_de` dice `int` también al jefe («Falta: valoración por otro servicio»). Pantalla: `renglonesDeFaltas` en `dominio/atencion.ts`, `piezas.tsx`, `Fecha.tsx`, `Piso.tsx`.
-  - **Hecha** (`1cfabaddc`): SQL, 5423 unitarias, tipos, `verificar`, guardados y navegador 5 de 5. En revisión con Piso y Acceso; capturas al PM. Base local `b7` (`bash $SP/b7.sh 1508 1458 999 …`). Falta `probar-vaciar`.
+  - **Hecha** (`cc3682b3a`): SQL, 5423 unitarias, tipos, `verificar`, guardados y navegador 5 de 5. **Acceso la pasó**; falta Piso. Capturas (141 y 142) enviadas al PM: https://claude.ai/artifact/Li4jtpqEpX5xEnJVpXBMRZ. Falta el sí de Ángel y `probar-vaciar`. Base local `b7` (`bash $SP/b7.sh 1508 1458 999 …`).
+  - Las especialidades que no se nombran van en un solo renglón de la 1508 (`s.nombre <> all ('{}'::text[])`). El PM pregunta a Ángel por Infectología y por agregar Neumología al catálogo.
+  - A Piso le dije que su prueba `interconsulta-detiene` falla en los dos tamaños, y que la ficha dice «Protocolo: Completo» y «Falta: Falta valoración…».
   - Decir al PM: el catálogo de fábrica tiene 10 servicios y **no trae Neumología** (su ejemplo): saldría «Valoración por otro servicio» hasta que se agregue. Y al ya programado Piso no le cuenta la valoración: no sale en «Falta».
 - **Después:** repetir todo sobre `bloque-lista` completo y armar un solo PR. Falta también el sí de Ángel a la captura de la 139.
 
