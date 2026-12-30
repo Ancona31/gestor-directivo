@@ -29,18 +29,18 @@ create function pg_temp.reimprime(nombre text, de text) returns text language sq
 create function pg_temp.suple(h text, si boolean) returns void language plpgsql security definer set search_path = pg_catalog, public as $$
 declare v uuid := pg_temp.id_de(h); d date := app.hoy_del_servicio(v);
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  set local session_replication_role = replica;
   delete from public.suplencias_jefatura where servicio_id = v;
   if si then insert into public.suplencias_jefatura (unidad_id, servicio_id, personal_id, desde, hasta) values (v, v, pg_temp.id_de(h, 2), d, d); end if;
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
 end $$;
 create function pg_temp.matricula(quien int, m text) returns void language plpgsql security definer set search_path = pg_catalog, public as $$
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  set local session_replication_role = replica;
   insert into public.medicos_base (unidad_id, servicio_id, personal_id, matricula)
     values (pg_temp.id_de('a'), pg_temp.id_de('a'), pg_temp.id_de('a', quien), m)
     on conflict (personal_id) do update set matricula = excluded.matricula;
-  perform set_config('session_replication_role', 'origin', true);
+  set local session_replication_role = origin;
 end $$;
 grant execute on all functions in schema pg_temp to public;
 select pg_temp.matricula(1, '99000001'), pg_temp.matricula(2, '99000002');
