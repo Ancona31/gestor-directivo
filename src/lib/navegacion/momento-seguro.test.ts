@@ -18,6 +18,7 @@ const QUIETO: SenalesPantalla = {
   enviosEnCurso: 0,
   capturasEnCurso: 0,
   arrastresEnCurso: 0,
+  impresionesEnCurso: 0,
 };
 
 describe("momento seguro para recargar sola", () => {
@@ -45,8 +46,9 @@ describe("momento seguro para recargar sola", () => {
         enviosEnCurso: 1,
         capturasEnCurso: 1,
         arrastresEnCurso: 1,
+        impresionesEnCurso: 1,
       }),
-    ).toEqual(["dialogo", "texto", "envio", "captura", "arrastre"]);
+    ).toEqual(["dialogo", "texto", "envio", "captura", "arrastre", "impresion"]);
   });
 
   it("una cirugía levantada: no, y al soltarla se avisa a quien esperaba", () => {
@@ -143,4 +145,12 @@ describe("un botón «cargando» que se quedó en una hoja cerrada", () => {
   it("para recargar la app sí cuenta: puede ser un guardado en camino", () => {
     expect(envios(pagina("cerrada"), false)).toBe(1);
   });
+});
+
+it("el papel que sigue en la página detiene la recarga de la app, no lo que llega en vivo", () => {
+  const doc = {
+    querySelectorAll: (s: string) => (s === "div[data-impresion-argus]" ? [{}] : []),
+  } as unknown as Document;
+  expect(motivosNoSeguro(leerSenales(doc))).toEqual(["impresion"]);
+  expect(esMomentoSeguro(leerSenales(doc, OPCIONES_EN_VIVO))).toBe(true);
 });

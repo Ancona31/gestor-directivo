@@ -18,6 +18,10 @@
  *      (useOcupacion("captura", …)), o algo marcado con [data-captura-en-curso].
  *   5. «arrastre»: una cirugía de Quirófano levantada (body[data-ms-arrastrando], lo pone y lo quita
  *      useArrastreMs): moverle la pantalla debajo del dedo la soltaría en otro lugar.
+ *   6. «impresion»: hay hojas de papel en la página (MARCA_IMPRESION, las pone `imprimirHojas` y se
+ *      quitan cuando la persona vuelve a tocarla). En el iPad el diálogo de impresión sigue abierto
+ *      sobre ellas: recargar las quitaría y saldría otra cosa. No es algo a medias de la persona ni
+ *      detiene el en vivo: releer no las quita.
  *
  * Lo puro (motivosNoSeguro, campoAMedioEscribir) no toca el DOM; leerSenales() lo junta con la
  * página real. Sin datos de pacientes: solo cuenta cosas.
@@ -32,7 +36,7 @@
  * cuenta: varias pantallas guardan sin llamarAccion, y ese botón es lo único que dice que van en camino.
  */
 
-export type MotivoNoSeguro = "dialogo" | "texto" | "envio" | "captura" | "arrastre";
+export type MotivoNoSeguro = "dialogo" | "texto" | "envio" | "captura" | "arrastre" | "impresion";
 
 export interface SenalesPantalla {
   dialogosAbiertos: number;
@@ -40,6 +44,7 @@ export interface SenalesPantalla {
   enviosEnCurso: number;
   capturasEnCurso: number;
   arrastresEnCurso: number;
+  impresionesEnCurso: number;
 }
 
 /** Por qué NO es momento seguro (vacío = sí lo es). */
@@ -50,6 +55,7 @@ export function motivosNoSeguro(s: SenalesPantalla): MotivoNoSeguro[] {
   if (s.enviosEnCurso > 0) m.push("envio");
   if (s.capturasEnCurso > 0) m.push("captura");
   if (s.arrastresEnCurso > 0) m.push("arrastre");
+  if (s.impresionesEnCurso > 0) m.push("impresion");
   return m;
 }
 
@@ -138,6 +144,9 @@ const SELECTOR_CAMPO = 'input, textarea, [contenteditable=""], [contenteditable=
 const SELECTOR_CERRADO = "dialog:not([open])";
 const SELECTOR_IGNORADO = `[role="search"], [data-version-ignorar], ${SELECTOR_CERRADO}`;
 
+/** Lo que lleva puesto el papel mientras está en la página (src/componentes/impresion/entrega.ts). */
+export const MARCA_IMPRESION = "data-impresion-argus";
+
 /** Campos en los que la persona tecleó, y cuándo por última vez (se llena con vigilarPagina). */
 const escritos = new WeakMap<EventTarget, number>();
 /** Selectores de archivo / cámara abiertos ahora. */
@@ -179,6 +188,8 @@ export interface OpcionesSenales {
   subidasNoCuentan?: boolean;
   /** Un botón «cargando» dentro de una hoja ya cerrada no cuenta: releer no interrumpe lo que mandó. */
   botonesDeLoCerradoNoCuentan?: boolean;
+  /** El papel que sigue en la página no cuenta: los datos frescos no lo quitan. */
+  impresionNoCuenta?: boolean;
 }
 
 /**
@@ -192,6 +203,7 @@ export const OPCIONES_EN_VIVO: OpcionesSenales = {
   textoSoloMientrasSeEscribe: 3_000,
   subidasNoCuentan: true,
   botonesDeLoCerradoNoCuentan: true,
+  impresionNoCuenta: true,
 };
 
 /** ¿La persona está escribiendo en este campo (foco, o tecleó hace menos de `ms`)? */
@@ -238,6 +250,9 @@ export function leerSenales(
     capturasEnCurso:
       o.captura + archivosAbiertos.size + doc.querySelectorAll("[data-captura-en-curso]").length,
     arrastresEnCurso: doc.querySelectorAll("body[data-ms-arrastrando]").length,
+    impresionesEnCurso: opciones.impresionNoCuenta
+      ? 0
+      : doc.querySelectorAll(`div[${MARCA_IMPRESION}]`).length,
   };
 }
 
