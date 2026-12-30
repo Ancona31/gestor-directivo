@@ -2046,7 +2046,7 @@ export interface CargaPorMedico {
     en_evolucion: number;
     temporales: number;
   }[];
-  /** De baja, o suplentes de fuera sin fechas hoy (1462): llevan pacientes, pero no se ofrecen. */
+  /** De baja, o suplentes de fuera sin fechas hoy (1464): llevan pacientes, pero no se ofrecen. */
   ya_no_estan: {
     id: string;
     nombre: string;

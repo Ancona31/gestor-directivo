@@ -1,4 +1,4 @@
--- Pruebas de 1462: en Piso, el suplente de fuera se ofrece y se acepta como tratante solo en sus fechas. Al terminar
+-- Pruebas de 1464: en Piso, el suplente de fuera se ofrece y se acepta como tratante solo en sus fechas. Al terminar
 -- recibe el mismo trato que una baja: sus pacientes y pendientes siguen a la vista, con su nombre.
 -- Dos hospitales («a» y «b»). El reloj no se mueve: se mueven las fechas de la ausencia alrededor de hoy.
 begin;
@@ -35,7 +35,7 @@ create function pg_temp.fechas(h text, d int, a int) returns void language sql a
     jsonb_build_object('desde', pg_temp.hoy(h) + d, 'hasta', pg_temp.hoy(h) + a), '{}',
     (select jsonb_build_object('desde', x.desde, 'hasta', x.hasta) from public.ausentismos x where x.id = pg_temp.m(h || '_aus'))) $$;
 create function pg_temp.ingresar(nss text, medico uuid) returns uuid language sql as $$
-  select (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente de Prueba 1462', 'consulta_externa', nss, '1M1985OR', 'S52.3',
+  select (app.fn_ingresar_paciente(gen_random_uuid(), 'Paciente de Prueba 1464', 'consulta_externa', nss, '1M1985OR', 'S52.3',
     'Fractura en tres partes', p_medico_tratante_id => medico, p_lado => 'derecho', p_requiere_protocolo => false) ->> 'estancia_id')::uuid $$;
 create function pg_temp.ofrece(lista jsonb, p uuid) returns boolean language sql as $$
   select exists (select from jsonb_array_elements(lista) x where (x ->> 'id')::uuid = p) $$;
@@ -74,12 +74,12 @@ begin
   foreach h in array array['a', 'b'] loop
     perform pg_temp.entrar(h, 'jefe');
     v := app.fn_guardar_ausencia(null, pg_temp.id_de(h, 4), jsonb_build_object('tipo', 'vacaciones', 'desde', pg_temp.hoy(h),
-      'hasta', pg_temp.hoy(h) + 4, 'suplente', null, 'fuera', '{"nombre": "Dr. Prueba Fuera", "matricula": "99001462"}'::jsonb), '{}');
+      'hasta', pg_temp.hoy(h) + 4, 'suplente', null, 'fuera', '{"nombre": "Dr. Prueba Fuera", "matricula": "99001464"}'::jsonb), '{}');
     insert into memoria values (h, (v ->> 'suplente')::uuid), (h || '_aus', (v ->> 'id')::uuid);
     perform pg_temp.entrar(h, 'residente');
-    insert into memoria values (h || '_suyo', pg_temp.ingresar('9901462001', pg_temp.m(h))),
-                               (h || '_otro', pg_temp.ingresar('9901462002', pg_temp.id_de(h, 4)));
-    perform app.fn_crear_pendiente(pg_temp.m(h || '_suyo'), 'otro', 'Pendiente de prueba 1462');
+    insert into memoria values (h || '_suyo', pg_temp.ingresar('9901464001', pg_temp.m(h))),
+                               (h || '_otro', pg_temp.ingresar('9901464002', pg_temp.id_de(h, 4)));
+    perform app.fn_crear_pendiente(pg_temp.m(h || '_suyo'), 'otro', 'Pendiente de prueba 1464');
   end loop;
 end $$;
 
@@ -99,7 +99,7 @@ begin
     perform pg_temp.fechas(h, -5, -1);
     perform pg_temp.comprobar(h, s, false, 1, 'un día después');
     perform pg_temp.entrar(h, 'residente');
-    r := pg_temp.error_de(format('select pg_temp.ingresar(%L, %L)', '9901462003', s));
+    r := pg_temp.error_de(format('select pg_temp.ingresar(%L, %L)', '9901464003', s));
     assert r = '22023', 'fuera de sus fechas no se le ingresa a nadie: ' || r;
   end loop;
 end $$;
@@ -130,7 +130,7 @@ begin
     perform pg_temp.entrar(h, 'jefe');
     perform pg_temp.fechas(h, -5, -1);
     s := pg_temp.m(h);
-    b := app.fn_alta_medico_base('Dr. Prueba Baja', '88001462');
+    b := app.fn_alta_medico_base('Dr. Prueba Baja', '88001464');
     perform app.fn_reasignar_medico_tratante(pg_temp.m(h || '_otro'), b);
     perform app.fn_baja_persona(b);
     foreach quien in array array[s, b] loop
@@ -144,7 +144,7 @@ begin
     f := app.pendientes_del_servicio();
     assert exists (select from jsonb_array_elements(f -> 'pacientes') x
                     where (x ->> 'estancia_id')::uuid = pg_temp.m(h || '_suyo') and (x ->> 'tratante_id')::uuid = s)
-       and f -> 'pedidos' @> jsonb_build_array(jsonb_build_object('estancia_id', pg_temp.m(h || '_suyo'), 'descripcion', 'Pendiente de prueba 1462')), 'su pendiente sigue abierto en la lista';
+       and f -> 'pedidos' @> jsonb_build_array(jsonb_build_object('estancia_id', pg_temp.m(h || '_suyo'), 'descripcion', 'Pendiente de prueba 1464')), 'su pendiente sigue abierto en la lista';
     -- El jefe lo reasigna y deja de aparecer.
     perform pg_temp.entrar(h, 'jefe');
     perform app.fn_reasignar_medico_tratante(pg_temp.m(h || '_suyo'), pg_temp.id_de(h, 4));
@@ -167,7 +167,7 @@ begin
 end $$;
 
 -- Atención a pacientes: el paciente elige y se le acepta solo a quien está; lo que ya había pedido con él se sigue leyendo.
-create function pg_temp.canal(h text) returns bytea language sql as $$ select sha256(convert_to('canal 1462 ' || h, 'UTF8')) $$;
+create function pg_temp.canal(h text) returns bytea language sql as $$ select sha256(convert_to('canal 1464 ' || h, 'UTF8')) $$;
 -- Un comprobante de incapacidad con ese médico: «listo», o el código del error.
 create function pg_temp.comprobante(h text, persona uuid, medico uuid, id uuid) returns text language plpgsql as $$
 begin

@@ -1,4 +1,4 @@
--- 1462: el suplente de fuera (1446) en Piso.
+-- 1464: el suplente de fuera (1446) en Piso.
 -- Solo en sus fechas se ofrece y se acepta como médico tratante: del primer al último día de la ausencia
 -- que suple, contados con el día de su servicio. Al terminar recibe el mismo trato que una baja: sus pacientes
 -- siguen siendo suyos, con su nombre, hasta que el jefe los reasigne. «Carga por médico» los enseña aparte.
