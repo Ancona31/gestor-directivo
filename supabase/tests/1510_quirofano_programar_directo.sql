@@ -19,6 +19,8 @@ create function pg_temp.pon(n text, d integer, h text default 'a', e integer def
     p_codigos => '{"procedimiento_cie9": "79.35", "procedimiento_texto": "Segunda ficticia", "diagnostico_cie10": "S72.0"}') $$;
 create function pg_temp.textos(r jsonb) returns text language sql as $$
   select coalesce(string_agg(x ->> 'texto', ' / '), '') from jsonb_array_elements(r -> 'avisos') x $$;
+create function pg_temp.insignia(n text) returns text language sql as $$
+  select string_agg(estado, ',') from app.estados_material('{}', array[pg_temp.t('e-' || n)]) $$;
 create function pg_temp.viva(n text) returns uuid language sql security definer as $$
   select p.id from public.programaciones_quirofano p join public.cirugias c on c.id = p.cirugia_id
    where c.estancia_id = pg_temp.t('e-' || n) and p.liberada_en is null and c.estado = 'programada' $$;
@@ -34,7 +36,8 @@ insert into public.cirugias (id, unidad_id, servicio_id, paciente_id, estancia_i
                              procedimiento_planeado_texto, diagnostico_cie10, creado_en)
   select pg_temp.k('cx-' || n), e.unidad_id, e.servicio_id, e.paciente_id, e.id, 'piso', 'realizada', '79.35', 'Primera ficticia', 'S72.0', now() - interval '1 day'
     from unnest(array['op', 'w']) n join public.estancias e on e.id = pg_temp.t('e-' || n);
-update public.estancias set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Vigilancia posquirúrgica'
+update public.estancias set estado = 'en_evolucion', estado_manual = true, estado_motivo = 'Vigilancia posquirúrgica',
+                            requiere_material = false, requiere_material_en = now() - interval '2 days'
  where id in (pg_temp.t('e-op'), pg_temp.t('e-w'));
 set local session_replication_role = origin;
 grant execute on all functions in schema pg_temp to public;
@@ -58,15 +61,23 @@ begin
          and jsonb_array_length(i #> '{sinProtocolo,falta}') > 0 and i -> 'detenido' = 'null', coalesce(i::text, 'no está');
   assert i -> 'cirugiasPrevias' = '1' and (i ->> 'subidaEn')::timestamptz > now() - interval '1 minute', i::text;
   assert (i #> '{protocolo,completo}') = 'false' and (i #> '{protocolo,falta}') @> (i #> '{sinProtocolo,falta}'), i::text;
+  -- Lo contestado para la primera no contesta por la segunda: se dice, en la cola, en la insignia y al programar, sin detener.
+  assert i ->> 'material' = 'sin_contestar' and pg_temp.insignia('op') = 'sin_contestar', pg_temp.insignia('op') || i::text;
   -- Se programa sin volver a confirmar; la primera no se toca y sigue «En evolución».
   r := pg_temp.pon('op', 1);
+  assert pg_temp.textos(r) like '%Falta decir si lleva material.%', r::text;
   assert pg_temp.como_esta('op') = 'en_evolucion|realizada:Primera ficticia programada:Segunda ficticia', pg_temp.como_esta('op');
   assert pg_temp.item('op') is null, 'programada ya no está en la cola';
   -- Desprogramarla la regresa a la cola, y se puede volver a poner.
   perform app.fn_ms_desprogramar(pg_temp.viva('op'));
   i := pg_temp.item('op');
   assert i #>> '{sinProtocolo,quien}' = 'Ana', coalesce(i::text, 'no está');
-  perform pg_temp.pon('op', 2);
+  -- Elegido o contestado que no lleva, ya no se dice.
+  perform app.fn_material_no_requiere(pg_temp.t('e-op'));
+  assert pg_temp.item('op') ->> 'material' = 'no_requiere' and pg_temp.insignia('op') = 'no_requiere', pg_temp.insignia('op');
+  r := pg_temp.pon('op', 2);
+  assert pg_temp.textos(r) not like '%material%', r::text;
+  assert (select count(*) from public.solicitudes_material m where m.estancia_id = pg_temp.t('e-op')) = 0, 'nada se pide solo';
   assert pg_temp.como_esta('op') = 'en_evolucion|realizada:Primera ficticia programada:Segunda ficticia', pg_temp.como_esta('op');
 
   -- 3. Quien apenas ingresó. Sin material elegido se programa y se avisa.

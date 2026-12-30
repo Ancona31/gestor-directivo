@@ -168,11 +168,15 @@ export function porQueNoSeToma(i: ItemColaMs): string | null {
   return null;
 }
 
+/** Nadie ha contestado si esta cirugía lleva material (1510): se dice, no detiene. */
+export const FALTA_DECIR_MATERIAL = "Falta decir si lleva material";
+
 /** Lo que falta del protocolo, sin lo que ya tiene su propia marca: el material y los laboratorios alterados. */
 export const faltaSinMaterial = (i: ItemColaMs): string[] =>
   i.protocolo.falta.filter(
     (x) =>
       x !== "Falta elegir el material" &&
+      x !== FALTA_DECIR_MATERIAL &&
       !(i.labsAlterados && x === "Laboratorios alterados en Piso"),
   );
 
@@ -189,6 +193,7 @@ export function marcasItem(i: ItemColaMs): string[] {
   if (!i.protocolo.completo && falta.length) out.push(textoDeFalta(falta));
   if (i.sinProtocolo) out.push("Sin protocolo completo");
   if (i.material === "falta_pedir" && esDirecta(i)) out.push("Falta elegir el material");
+  if (i.material === "sin_contestar") out.push(FALTA_DECIR_MATERIAL);
   if (i.labsAlterados) out.push("Laboratorios alterados");
   return out;
 }

@@ -30,7 +30,7 @@ test.beforeEach(async ({ context }) => {
 
 const NOMBRE = "Rufino Canul Dzib";
 
-/** Se operó ayer, sigue «En evolución» y le falta elegir el material de la que sigue. */
+/** Se operó ayer, sigue «En evolución» y nadie ha contestado si la que sigue lleva material. */
 async function operado(e: Escenario) {
   const { estanciaId } = await pacienteEn(
     {
@@ -95,6 +95,7 @@ for (const [nombre, viewport] of [
     }
     await expect(renglon.first()).toContainText("Segunda cirugía");
     await expect(renglon.first()).toContainText("Sin protocolo completo");
+    await expect(renglon.first()).toContainText("Falta decir si lleva material");
     await page
       .locator(`[data-ms-detalles='${estancia}']`)
       .filter({ visible: true })
@@ -118,6 +119,9 @@ for (const [nombre, viewport] of [
     await expect
       .poll(() => cirugias(estancia))
       .toBe("realizada:Primera ficticia programada:Segunda ficticia|en_evolucion");
+    await expect(
+      page.getByText(/Falta decir si lleva material\./).filter({ visible: true }),
+    ).toBeVisible();
     await capturar(page, `directo-programada-${nombre}`);
   });
 

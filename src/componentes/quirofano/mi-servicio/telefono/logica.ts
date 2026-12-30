@@ -24,7 +24,7 @@ import type {
   TurnoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
-import { faltaSinMaterial } from "../util";
+import { FALTA_DECIR_MATERIAL, faltaSinMaterial } from "../util";
 
 export type VistaTel = "dia" | "semana" | "mes";
 export type ModoPantalla = "telefono" | "plegable";
@@ -171,6 +171,8 @@ export function marcasDeItem(i: ItemColaMs): { clave: string; texto: string; cor
       texto: "Falta elegir el material",
       corto: "Falta elegir material",
     });
+  if (i.material === "sin_contestar")
+    out.push({ clave: "material", texto: FALTA_DECIR_MATERIAL, corto: FALTA_DECIR_MATERIAL });
   const falta = faltaSinMaterial(i);
   if (!i.protocolo.completo && falta.length)
     out.push({

@@ -183,7 +183,7 @@ export interface ItemColaMs {
   /** `motivo` null: «Programar sin protocolo quirúrgico» (1510), que no lo lleva. */
   sinProtocolo: { motivo: string | null; quien?: string | null; falta: string[] } | null;
   labsAlterados: boolean;
-  material: "no_requiere" | "pedido" | "falta_pedir" | "confirmado";
+  material: "no_requiere" | "pedido" | "falta_pedir" | "sin_contestar" | "confirmado";
   /** Su material (1284), leído de una vez para toda la cola. */
   materialPedido?: EstadoEnLista;
   /** La cola no las enseña: son para pintar la cirugía en cuanto se suelta en su lugar. */

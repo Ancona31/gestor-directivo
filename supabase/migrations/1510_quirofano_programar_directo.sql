@@ -5,7 +5,9 @@
 --  · app.juicio_para_programar(estancia): el juicio de Piso, y con ese permiso vigente «directo» y listo. Una detención (piel,
 --    infección u otra) sigue deteniendo.
 --  · En la cola sale «Sin protocolo completo», con quién lo dejó y qué faltaba, sin motivo. No se vuelve a confirmar.
---  · Sin material elegido se programa y se avisa: se elige después en su ficha.
+--  · Sin material elegido se programa y se avisa: se elige después en su ficha. Si nadie ha contestado si esta cirugía lleva material,
+--    la cola y el aviso dicen «Falta decir si lleva material». Lo de la que ya se hizo no cuenta ni se toca: con el permiso, el material
+--    que se elige en su renglón es el de la que sigue (app.material_va_a_otra).
 --  · «cirugiasPrevias»: cuántas se le han hecho en este internamiento, para que se lea «Segunda cirugía» en su renglón.
 --  · La suspendida con ese permiso se puede reprogramar, y trae su paciente para encontrarla al llegar desde Piso.
 --  · La colegiada no cambia: ahí se sigue exigiendo el protocolo completo.
@@ -77,6 +79,18 @@ begin
      $b$      'subidaEn', case when x -> 'sin_protocolo' -> 'motivo' = 'null' then x -> 'sin_protocolo' -> 'cuando'  -- 1510
                        else to_jsonb(app.ms_subida('estancia', e.id)) end,
       'cirugiasPrevias', x -> 'cirugias_previas', 'urgente', false,$b$),
+    ('app.ms_cola', $a$      'material', app.ms_material((m ->> 'requiere')::boolean, (m ->> 'solicitado')::boolean, m ->> 'estado'),$a$,
+     $b$      'material', case when x -> 'sin_protocolo' -> 'motivo' = 'null' and not (m ->> 'requiere')::boolean and not (m ->> 'contestado')::boolean
+                       then 'sin_contestar'  -- 1510
+                       else app.ms_material((m ->> 'requiere')::boolean, (m ->> 'solicitado')::boolean, m ->> 'estado') end,$b$),
+    -- El material de quien ya se operó es el de la que sigue, como al iniciar otro protocolo.
+    ('app.material_va_a_otra', $a$                    and p.tipo = 'material_osteosintesis' and p.estado = 'abierto')$a$,
+     $b$                    and p.tipo = 'material_osteosintesis' and p.estado = 'abierto')
+      or app.programar_directo_vigente(e) is not null  -- 1510$b$),
+    -- Contestar lo mismo que para la que ya se hizo también queda guardado: es otra cirugía.
+    ('app.fn_contestar_material', $a$  if e.requiere_material is distinct from p_requiere then
+    update$a$, $b$  if e.requiere_material is distinct from p_requiere or e.requiere_material_en <= app.material_desde(e) then  -- 1510
+    update$b$),
     -- Suspendidas.
     ('app.suspendidas_de', $a$    e := null;$a$, $b$    e := null;
     j := null;$b$),
@@ -110,7 +124,12 @@ begin$b$),
      $b$                             'El material (' || m.nombre || ') aún no está confirmado.'))
                       when m.id is null and exists (select from public.cirugias x where x.id = p.cirugia_id and x.servicio_id = v_servicio
                                                                                     and x.requiere_material)  -- 1510
-                      then '[{"clave": "falta_material", "texto": "Falta elegir el material."}]'::jsonb$b$)
+                      then '[{"clave": "falta_material", "texto": "Falta elegir el material."}]'::jsonb
+                      when m.id is null and exists (select from public.cirugias x join public.estancias e on e.id = x.estancia_id and e.servicio_id = x.servicio_id
+                                                     where x.id = p.cirugia_id and x.servicio_id = v_servicio
+                                                       and app.programar_directo_vigente(e) is not null
+                                                       and not (app.material_de_estancia(e) ->> 'contestado')::boolean)
+                      then '[{"clave": "falta_material", "texto": "Falta decir si lleva material."}]'::jsonb$b$)
   ) x (funcion, antes, despues) loop
     select pg_get_functiondef(f.funcion::regproc) into d;
     n := replace(d, f.antes, f.despues);
