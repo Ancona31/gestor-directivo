@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 30-dic-2026 | «que la matricula del medico sea obligatoria en el registro asi se evita que salgan vacias» . Para los ya registrados: «sin aviso, no hay medicos aun, todo lo que hay es prueba recuerda». No hay aviso de matrícula faltante | Acceso y Piso |
+| 30-dic-2026 | «manda todo […] ya todo mándalo»: se construye toda su lista del 30-dic (termina «todavía no mandes a construir nada»). Se publica junta, en un solo bloque, para cuidar Vercel, como recomendó el PM; el punto 7 sale antes | Administrativo, Quirófano y Piso |
 | 30-dic-2026 | «No quiero despertarme a las 6 de la mañana y ver que sigues en estas […] por comprobaciones […] de GitHub que supuestamente tienen errores y que no son de la […] aplicación». Decidido por el PM con eso: la fila entra en dos bloques, cada uno con un PR y una sola pasada de pruebas rápidas; ninguna prueba se salta | Todas las sesiones |
 | 30-dic-2026 | «Aprobar maqueta»: la entrada de Piso corregida (136), https://claude.ai/artifact/SY1cmoCVQ7vzwSfsausxDU. Se construye cuando él lo diga | Piso |
 | 30-dic-2026 | Entrada de Piso (136): no aprobó la lista por cama. «EN LUGAR DE ESO QUIERO QUE EN RESUMEN DE PISO APAREZCAN CUANTOS PACIENTES TIENEN PENDIENTES HAY O SI HAY PENDIENTES PRIORITARIOS QUE TERMINAR, Y OFRECER ENTRAR A PENDIENTES A HACERLOS». Al entrar, el residente ve todos los del piso; los médicos de base ven la misma vista que el jefe | Piso |
