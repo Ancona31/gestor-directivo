@@ -83,6 +83,15 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+    - **RELEVO 30-dic, 19:00 UTC (vale sobre todo lo de abajo):**
+      - **Decidió Ángel (por el PM):** 1) textos y pantallas del 97, 149 y «Marcar grave»: «Quedan así». 2) «Formatos»: «No, que solo imprima»: imprimir ahí no mueve ningún pendiente; se quita del 97 ese avance, su pregunta y sus textos, y de develop si ya lo hace (decirlo al PM). Lo impreso desde el pendiente sigue igual. 3) 154: la suspendida aparece al ingresar por cualquier camino; ya se acordó con Quirófano, que construye y manda el sha.
+      - **develop** = 325a83649 (446 dentro) + la 1526 de Administrativo.
+      - **445** (PR en 7d4515886): a2eddd68355676cff une develop, agrega f7a6da9b9 y hace que la marca «impresa» en camino cuente como envío (pedido de Rendimiento), con prueba; tiene el navegador. Luego subir, descripción, verde, sha a Rendimiento (repite orden y recarga) y al PM.
+      - **442** (PR en 78a076199, verde): falta solo el dictamen de Rendimiento; luego REPORTE al PM.
+      - **97** (PR 439 en 45ab49f28; local 88b913145): ab2359c456d51fa6d quita lo de «Formatos». Al entrar el 445: unir develop, migración 1524 → **1527**, tanda completa (con «Imprimir todas» y `con-foto`), sha a Base y Quirófano para que vean solo la diferencia, y al PM.
+      - **149** (PR 452 en dd554f96b, ya sin borrador): lo revisa Material, con MCP; falta su dictamen y el verde.
+      - **«Atrás» y «Marcar grave»** (local 19bf7feee): a9273f185b7d84cc5 une develop y busca por qué `requiere-sin-pisar:221` falló 1 de 28; falta navegador, PR (`scratchpad/pr-atras.md`) y revisión de Material.
+      - **Navegador:** a2eddd → ab2359 → a9273.
     - **RELEVO 30-dic, 18:10 UTC (vale sobre todo lo de abajo):**
       - **Orden (Ángel, por el PM):** terminar lo que está en curso, nada nuevo: 445, 442, 97, luego 149 y «Marcar grave» («atrás»). El 154 lo escribe Quirófano y yo lo reviso.
       - **develop** = 8219a94ca (447 con la 1523 y 449). **El 446 de Base (fa755b949) aún no entra**; lo prueba Rendimiento. Hay un proceso de fondo que avisa cuando entre.
