@@ -694,3 +694,10 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   5. **Revisiones contestadas:** 129 de Administrativo y 130 de Material (PR 410), las dos pasan con MCP sí.
   6. **Al Project Manager, en el próximo reporte:** lo del punto 1; que en el 400 y la 1473 no hubo choques ni cambió código nuestro al traer `develop`; en la 1470 fueron dos, a mano, y Material ya los pasó.
   7. **Después:** segundo PR del 125 (menores; lo revisa Base, y Material la parte de `app.fn_pedir_material`).
+- **30-dic, 00:40 UTC · resumen para seguir (manda sobre lo anterior):**
+  1. **PR 411 (1463): unido** (abcc61076).
+  2. **Pedido 125, segundo PR = 1477:** `qx-candado-de-su-servicio`, 8db65316c (`wt-rv`). Regla: primero se comprueba de quién es la cirugía y después se aparta. Material pasa su renglón; **falta Base**. Corre `t1578.log` (`bd:todo`). Con el «pasa» de Base y verde: abrir el PR y avisar al Project Manager con el sha.
+  3. **PR 400 (1469): 53ade5cb4** y **1470: 946ec8d79** (`qx-copia-programacion`), ya con la regla de la 1463; Material pasa las dos, MCP sí. **Falta:** GitHub en verde en el 400 y avisar; al unirse, abrir el PR de la 1470.
+  4. **Pedido 131 = PR 412 (1484):** 3d43acb0b. Espera GitHub en verde; avisar con el sha.
+  5. **128-j = 1489:** `qx-deshacer-la-de-hoy` (`wt-hora2`), Material pasa en f8c016d10, MCP sí. Se renumera; su PR va detrás de la 1484 y la 1485. En la mesa solo hay «Deshacer» en teléfono, como antes.
+  6. **128, maqueta aprobada por Ángel con los nueve puntos** («Aprobar los nueve»). Basta un teléfono: el primero obligatorio y el segundo puede ir vacío. La prioritaria sube sola al principio de consulta externa; Piso sigue antes. PR chicos, números provisionales. **Orden:** teléfonos y comprobante con QR; luego los demás. Revisa Material; lo público del comprobante, Acceso. Al tener los teléfonos, mandar a Administrativo número y sha.
