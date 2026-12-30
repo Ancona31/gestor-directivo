@@ -767,3 +767,7 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
      - A Material le cuadra que el aviso no cancele ni cambie el pedido.
   4. **128 c, `wt-publica`, `qx-publicar-aparte` (local, sin commit):** `cpub.log` en verde (lint, tipos, unitarias, build). Corre `epub.log`; capturas en `cappub/`. Luego commit, subir y revisión de Material.
   5. **Contestado a Piso:** la clave contra envíos repetidos de lo que se anota en la colegiada es única por hospital a propósito.
+- **30-dic, 04:00 UTC · resumen para seguir (manda sobre lo anterior; lo no dicho aquí sigue como a las 03:30):**
+  1. **PR 419 (1473): unido.**
+  2. **128 c: PR 420** (`wt-publica`, `qx-publicar-aparte`, sin SQL). Material pasó eb9eece4b, MCP sí. Después se ajustaron tres textos para no suponer que ya hay enlace y se trajo `develop`. Corre `sigue_pub2.sh` sobre la punta (`cpub2.log`, `epub2.log`), con un commit local sin subir. **Falta:** verde, subir, anotar el resultado en el cuerpo del PR y avisar al Project Manager con el sha.
+  3. **128 g: número definitivo, la 1498.** `wt-corrige`, `qx-corregir-procedimiento`, 5db860ccb, subida; corregido lo de Material y pedido que vea `git diff 9d74df104 5db860ccb`. Corre su `bd:todo` (`t1595.log`; vale solo la corrida que termine en `FIN 0`). Suben los grupos 10, 2b, 37, 3f y 1c: decirlo en el PR.
