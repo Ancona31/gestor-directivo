@@ -228,6 +228,9 @@ export type Database = {
 "asignar_medico_rol":
 { Args: { "fecha": string,"servicio": string }; Returns: string
                            },
+"atencion_apagada":
+{ Args: { "p_servicio": string }; Returns: boolean
+                           },
 "atencion_cabe":
 { Args: { "p_clave": string,"p_intervalo": string,"p_maximo": number }; Returns: boolean
                            },
@@ -295,6 +298,9 @@ export type Database = {
                            },
 "atencion_grupo_de":
 { Args: { "p_clave": string }; Returns: string
+                           },
+"atencion_hoja":
+{ Args: { "p_hash": string,"p_servicio": string }; Returns: Json
                            },
 "atencion_identidad":
 { Args: { "p_servicio": string }; Returns: Json
@@ -2809,6 +2815,9 @@ export type Database = {
 "fn_guardias_iniciar":
 { Args: { "nombres": (string)[],"p_clave"?: string,"p_visto"?: Json }; Returns: (string)[]
                            },
+"fn_hoja_del_paciente":
+{ Args: { "p_hash": string }; Returns: Json
+                           },
 "fn_identidad":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -3124,6 +3133,9 @@ export type Database = {
                            },
 "fn_ordenar_rotacion":
 { Args: { "p_clave"?: string,"p_orden": (string)[],"p_visto"?: Json }; Returns: (string)[]
+                           },
+"fn_pagina_de_pacientes":
+{ Args: { "p_clave"?: string,"p_encendida": boolean,"p_visto": number }; Returns: Json
                            },
 "fn_paquete_urgencia":
 { Args: { "p_cirugia": string }; Returns: Json

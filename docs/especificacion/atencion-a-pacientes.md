@@ -24,7 +24,7 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 ### 3.1 Entrada
 - Pide nombre completo, número de afiliación y CURP **del paciente**, aunque lo llene un familiar. Sin dirección. (Á)
 - Dos formas de llegar: con el **QR de la tele**, que cambia cada día y es lo único que deja sacar turno; o desde casa, con la **dirección fija**, para lo demás. La queja también se manda solo con el QR del día. (Á)
-- La dirección fija se copia, se imprime con su QR y se cambia en la parte Tele del jefe; al cambiarla, la anterior deja de abrir. La hoja dice que con ese código no se saca turno, para no confundirla con el QR del día. (PM)
+- La dirección fija se copia, se imprime con su QR y se cambia en la parte Tele del jefe; al renovarla, la anterior deja de abrir. La hoja dice que con ese código no se saca turno, para no confundirla con el QR del día. (PM)
 - Debajo de los datos, el renglón «Aviso de privacidad» abre ahí mismo el texto y se cierra con otro toque. Sin casillas ni pasos de más; el texto es fijo. (Á)
 - Inicio, «¿Qué necesita?», con cinco opciones: *Mi paciente está en piso*, *Incapacidad*, *Tuve un problema con mi médico*, *Mi fecha de cirugía* y *Otro asunto*. (Á)
 - En el inicio salen también la última respuesta de jefatura, su turno si tiene uno, sus documentos y su teléfono, con lo acordado por mensaje con el PM (§2).
@@ -154,6 +154,14 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
   - **Descartar**, de un toque y con «Deshacer»: deja de verse y no cuenta en el total ni contra el médico. No se borra de la base. (Á)
 - **Textos:** los de Incapacidad.
 - **Quirófano, ojito** junto al nombre si el paciente ya vio esa fecha; al tocarlo, cuándo. Al mover la cirugía se apaga solo, sin preguntar nada. (Á) También si solo cambia la hora (Á, 29-dic): cuenta lo último que vio.
+
+### 5.1 Apagar la página de los pacientes (Á, 30-dic; 1526)
+- Arriba de todo, solo el jefe y su suplente: un botón apaga de una vez lo que pacientes y familiares abren sin cuenta, por seguridad. Pregunta antes de apagar; encender es un toque. Dice quién la apagó y cuándo.
+- Se apaga: sacar turno, piso, fecha, incapacidad, quejas y cambio de médico, otro asunto, los comprobantes y solicitudes ya hechos, y el QR de la tele, de las hojas y de los comprobantes de cirugía. El paciente lee «Por el momento esta página no está disponible» y «Pregunte en jefatura.»; quien abre un comprobante, «Por el momento no se puede consultar este comprobante» y «Pregunte en jefatura.».
+- Sigue igual: lo guardado, los turnos ya sacados, la tele (sin QR), el trabajo del personal y los otros servicios. Los 30 días de un comprobante siguen corriendo. El jefe puede abrir la solicitud de una queja.
+- Renovar el enlace no la enciende, y encender no cambia el enlace. El comprobante de cirugía que se imprime mientras está apagada sale sin dirección.
+- La regla está en la base (`app.atencion_apagada`): cada función que contesta sin cuenta la revisa antes de leer nada más. Una función nueva del paciente debe partir de `app.atencion_persona_de`, y se anota en la prueba 1526. El estado y su historia, por servicio, en `privado.atencion_pagina`; sin renglón, encendida.
+- Si se apaga mientras alguien escribe, lee el aviso ahí mismo y no pierde lo escrito; al encender, sigue con su sesión.
 
 ## 6. La tele
 - **Lista de turnos** (Á, maqueta `origen/maquetas/lista-de-turnos-tele.html`; 1468). Ocupa dos tercios de la pantalla: una casilla por turno con su número y «María G.», nunca a qué viene, y las que faltan como «Libre». Cada una dice cómo va: espera, «Pase», «En atención», ya pasó (palomita) o «No llegó».

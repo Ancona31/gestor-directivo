@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { congelar } from "@/lib/dominio/guardado";
-import { guardarHorario, pasarTurno } from "./atencion";
+import { guardarHorario, moverPagina, pasarTurno } from "./atencion";
 import type { SesionJefe } from "./jefatura/comun";
 
 function sesion(respuestas: Record<string, unknown>) {
@@ -31,6 +31,27 @@ describe("pasar al siguiente", () => {
     const r = await pasarTurno(s, "c", null, CLAVE);
     expect(r.refrescar).toBe(true);
     expect(r.resultado).toMatchObject({ ok: false, error: expect.stringMatching("Alguien más") });
+  });
+});
+
+describe("apagar la página de los pacientes (1526)", () => {
+  const c = { encendida: false, visto: 3, clave: CLAVE };
+  it("manda lo que se quiere y lo que se veía", async () => {
+    const { s, rpc } = sesion({});
+    expect(await moverPagina(s, c)).toMatchObject({ resultado: { ok: true }, refrescar: true });
+    expect(rpc).toHaveBeenCalledWith("fn_pagina_de_pacientes", {
+      p_encendida: false,
+      p_visto: 3,
+      p_clave: CLAVE,
+    });
+  });
+  it("si otro la movió, lo dice y recarga", async () => {
+    const error = { code: "PT409", message: "", hint: "conflicto_version" };
+    const { s } = sesion({ fn_pagina_de_pacientes: { data: null, error } });
+    expect(await moverPagina(s, c)).toMatchObject({
+      resultado: { ok: false, error: expect.stringMatching("Alguien cambió esto") },
+      refrescar: true,
+    });
   });
 });
 

@@ -269,7 +269,8 @@ export interface Hoja {
   vence: string;
   qr: TrazoQR;
 }
-export type LaHoja = { estado: "no_disponible" | "espera" } | { estado: "abierta"; hoja: Hoja };
+export type LaHoja =
+  { estado: "no_disponible" | "espera" | "apagada" } | { estado: "abierta"; hoja: Hoja };
 
 /** «28 de diciembre de 2026». */
 export function enLetra(fecha: string): string {
@@ -301,7 +302,8 @@ function delComprobante(tipo: TipoDeComprobante, d: Record<string, unknown>) {
 /** Lo que contesta app.atencion_documento, ya con sus palabras. */
 export function armarHoja(datos: unknown, qr: TrazoQR): LaHoja {
   const o = objeto(datos);
-  if (o.estado !== "abierta") return { estado: o.estado === "espera" ? "espera" : "no_disponible" };
+  if (o.estado === "espera" || o.estado === "apagada") return { estado: o.estado };
+  if (o.estado !== "abierta") return { estado: "no_disponible" };
   const [d, i] = [objeto(o.documento), objeto(o.identidad)];
   const tipo = d.tipo as TipoDeComprobante | "cambio";
   const [anio, numero] = [Number(d.anio), Number(d.numero)];

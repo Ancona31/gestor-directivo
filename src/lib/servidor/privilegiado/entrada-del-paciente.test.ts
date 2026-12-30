@@ -325,6 +325,66 @@ describe("la entrada del paciente (1439)", () => {
     expect(JSON.stringify(rpc.mock.calls)).not.toContain(APARATO);
   });
 
+  describe("apagada por la jefatura (1526)", () => {
+    const APAGADA = { data: { estado: "apagada" }, error: null };
+    /** Se apaga al llegar a esa función; lo demás de la base, como contesta apagada. */
+    const seApagaEn = (cual: string) => {
+      const siempre = rpc.getMockImplementation()!;
+      let apagada = false;
+      rpc.mockImplementation(async (nombre: string) => {
+        apagada ||= nombre === cual;
+        if (!apagada) return siempre(nombre);
+        return ["atencion_canal", "atencion_entrar"].includes(nombre)
+          ? APAGADA
+          : { data: null, error: null };
+      });
+    };
+
+    it("no lee ni guarda nada, y su sesión sigue para cuando se encienda", async () => {
+      const { token, sello } = await delQr(CANAL, HOY);
+      const { sesion } = await entrar(token, sello);
+      const siempre = rpc.getMockImplementation()!;
+      seApagaEn("atencion_canal");
+      rpc.mockClear();
+      const con = { token, sesion };
+      for (const p of [
+        { ...con, que: "abrir", sello },
+        { ...con, que: "entrar", datos },
+        { ...con, que: "escribir", texto: "Una duda", conTurno: true },
+        { ...con, que: "turno", opcion: "piso" },
+        { ...con, que: "fecha" },
+      ] as const)
+        expect(await pedir(p)).toEqual({ sesion, lo: { estado: "apagada" } });
+      expect(new Set(rpc.mock.calls.map(([n]) => n))).toEqual(new Set(["atencion_canal"]));
+      rpc.mockImplementation(siempre);
+      const vuelve = await pedir({ ...con, que: "abrir", sello: null });
+      expect(vuelve.lo).toMatchObject({ inicio: { nombre: datos.nombre, conQr: true } });
+    });
+
+    it("si se apaga a medio paso, lo dice y no lo regresa a sus datos", async () => {
+      const { token, sello } = await delQr(CANAL, HOY);
+      const { sesion } = await entrar(token, sello);
+      const siempre = rpc.getMockImplementation()!;
+      for (const [cual, p] of [
+        ["atencion_inicio", { que: "abrir", sello: null }],
+        ["atencion_escribir", { que: "escribir", texto: "Una duda", conTurno: false }],
+        ["atencion_entrar", { que: "entrar", datos }],
+      ] as const) {
+        rpc.mockImplementation(siempre);
+        seApagaEn(cual);
+        expect(await pedir({ ...p, token, sesion })).toEqual({
+          sesion,
+          lo: { estado: "apagada" },
+        });
+      }
+    });
+
+    it("la tele se queda sin QR", async () => {
+      rpc.mockResolvedValue({ data: null, error: null });
+      expect(await qrDelDia("\\x00", HOY, "https://ejemplo.mx")).toBeNull();
+    });
+  });
+
   it("una dirección con otra forma no llega a la base; sin la clave del servidor no hay QR", async () => {
     const r = await pedir({ que: "abrir", token: "corto", sesion: null, sello: null });
     expect(r.lo).toEqual({ estado: "no_disponible" });

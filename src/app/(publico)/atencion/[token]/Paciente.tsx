@@ -10,6 +10,7 @@ import {
   errorDeDatos,
   errorDeTelefono,
   LARGO_TEXTO,
+  PAGINA_APAGADA,
   SIN_INFORMACION,
   soloTelefono,
   type CampoDelPaciente,
@@ -73,6 +74,8 @@ export function Paciente({ token }: { token: string }) {
   if (lo.estado !== "abierta")
     return lo.estado === "espera" ? (
       <Solo titulo="Un momento" texto="Vuelva a abrir esta página en unos minutos." />
+    ) : lo.estado === "apagada" ? (
+      <Solo titulo={PAGINA_APAGADA.titulo} texto={PAGINA_APAGADA.texto} />
     ) : (
       <Solo titulo="Esta dirección no abre" texto="Lea el QR de la pantalla del hospital." />
     );

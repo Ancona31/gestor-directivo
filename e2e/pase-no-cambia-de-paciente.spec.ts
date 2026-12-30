@@ -218,6 +218,9 @@ for (const aparato of ["computadora", "telefono"] as const)
     const hoja = page.getByRole("dialog", { name: "Agregar pendiente" });
     const campo = hoja.getByRole("textbox", { name: "Pendiente" });
     await campo.pressSequentially(TEXTO);
+    // Con el tipo ya elegido, lo único que detiene «Agregar» es que egresó.
+    await hoja.locator('[data-categoria="simple"]').click();
+    await expect(hoja.getByRole("button", { name: "Agregar", exact: true })).toBeEnabled();
     await egresaOtraPersona(page, e, 2);
     await campo.press("Enter");
     await hoja

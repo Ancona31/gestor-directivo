@@ -168,6 +168,13 @@ describe("el jefe", () => {
     expect(leerAtencion({ ...lunes }).avisoMin).toBe(20);
     expect(leerAtencion({ ...lunes })).toMatchObject({ listaSale: true });
     expect(leerAtencion({ ...lunes, lista_en_tele: false }).listaSale).toBe(false);
+    // Nunca se ha movido: encendida.
+    expect(leerAtencion({ ...lunes, pagina: null }).pagina).toMatchObject({
+      encendida: true,
+      cambio: 0,
+    });
+    const pagina = { encendida: false, cambio: 2, por: "Dr. Prueba", en: "2026-12-28T16:40:00Z" };
+    expect(leerAtencion({ ...lunes, pagina }).pagina).toEqual(pagina);
   });
 
   it("ve en chico la lista de la tele", () => {
