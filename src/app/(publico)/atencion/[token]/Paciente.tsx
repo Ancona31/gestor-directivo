@@ -21,11 +21,10 @@ import { DeSuIncapacidad, QuePaso } from "./Incapacidad";
 import { Piso } from "./Piso";
 import { Cambio, Queja, Registrada, Solicitud, Venga } from "./Queja";
 import { Atras, Ayuda, enfocar, Final, Opcion, Solo, Tarjeta, Titulo, useEnvio } from "./piezas";
-import { Revisar } from "./Revisar";
-import { usePaciente, type Pedir } from "./usePaciente";
+import { Revisar, SinRed, useAlDia } from "./Revisar";
+import { seQuedoEnSuTurno, usePaciente, type Pedir } from "./usePaciente";
 
-const PREGUNTAR_MS = 10_000;
-
+/** «turno»: lo que hay acaba de llegar. «verTurno»: lo abrió después, y se vuelve a preguntar. */
 type Paso =
   | "inicio"
   | "contacto"
@@ -33,6 +32,7 @@ type Paso =
   | "escribe"
   | "enviado"
   | "turno"
+  | "verTurno"
   | "incapacidad"
   | "opcion"
   | "queja"
@@ -47,8 +47,8 @@ type Sigue = "escribe" | "queja" | "sacar" | "fecha" | "piso";
 
 /** Lo del paciente: una cosa por pantalla, con letra grande. El orden y los textos son los de la maqueta aprobada. */
 export function Paciente({ token }: { token: string }) {
-  const { lo, sinRed, pedir, abrir, curp, corregir } = usePaciente(token);
-  const [paso, setPaso] = useState<Paso>("inicio");
+  const { lo, sinRed, pedir, abrir, curp, corregir, recordarTurno } = usePaciente(token);
+  const [paso, setPaso] = useState<Paso>(() => (seQuedoEnSuTurno(token) ? "turno" : "inicio"));
   const [sigue, setSigue] = useState<Sigue | null>(null);
   const [opcion, setOpcion] = useState<OpcionDeIncapacidad>("pago");
   const { enviando, enviar, aviso } = useEnvio(pedir);
@@ -59,6 +59,7 @@ export function Paciente({ token }: { token: string }) {
     // Sin regresarlo: en los navegadores nuevos contesta una promesa, y un efecto no la acepta.
     window.scrollTo(0, 0);
   }, [paso, entro]);
+  useEffect(() => recordarTurno(paso === "turno" || paso === "verTurno"), [paso, recordarTurno]);
 
   if (!lo)
     return sinRed ? (
@@ -164,7 +165,7 @@ export function Paciente({ token }: { token: string }) {
           inicio={inicio}
           pedir={pedir}
           alVolver={ir("incapacidad")}
-          alVerTurno={ir("turno")}
+          alVerTurno={ir("verTurno")}
           alSacarTurno={conTelefono("sacar")}
           sacando={enviando}
           aviso={aviso}
@@ -197,7 +198,11 @@ export function Paciente({ token }: { token: string }) {
           aviso={aviso}
           sacando={enviando}
           alHablar={
-            inicio.turno ? ir("turno") : inicio.haySuTurno ? () => sacarTurno("queja") : ir("venga")
+            inicio.turno
+              ? ir("verTurno")
+              : inicio.haySuTurno
+                ? () => sacarTurno("queja")
+                : ir("venga")
           }
           alCambiar={ir(inicio.queja.solicitud ? "solicitud" : "cambio")}
           alTerminar={ir("inicio")}
@@ -242,7 +247,7 @@ export function Paciente({ token }: { token: string }) {
           revisar={revisar("piso", "Su paciente en piso")}
           pedir={pedir}
           alVolver={ir("inicio")}
-          alVerTurno={ir("turno")}
+          alVerTurno={ir("verTurno")}
           alSacarTurno={() => sacarTurno("piso")}
           sacando={enviando}
           aviso={aviso}
@@ -265,12 +270,20 @@ export function Paciente({ token }: { token: string }) {
         </>
       );
     case "turno":
-      return <Turno turno={inicio.turno} pedir={pedir} alVolver={ir("inicio")} />;
+    case "verTurno":
+      return (
+        <Turno
+          turno={inicio.turno}
+          yaLeido={paso === "turno"}
+          pedir={pedir}
+          alVolver={ir("inicio")}
+        />
+      );
   }
   return (
     <Inicio
       inicio={inicio}
-      alVerTurno={ir("turno")}
+      alVerTurno={ir("verTurno")}
       alPedir={ir("antes")}
       alVerPiso={conTelefono("piso")}
       alVerIncapacidad={ir("incapacidad")}
@@ -624,30 +637,30 @@ function Escribe({
   );
 }
 
-/** Se actualiza solo mientras lo mira. */
+/** Lee al abrirla. No se actualiza sola: para ver cómo va se recarga la página. */
 function Turno({
   turno: t,
+  yaLeido,
   pedir,
   alVolver,
 }: {
   turno: InicioDelPaciente["turno"];
+  yaLeido: boolean;
   pedir: Pedir;
   alVolver: () => void;
 }) {
-  const espera = t !== null;
-  useEffect(() => {
-    if (!espera) return;
-    const preguntar = () => {
-      if (document.visibilityState === "visible") void pedir({ que: "abrir", sello: null });
-    };
-    const reloj = window.setInterval(preguntar, PREGUNTAR_MS);
-    document.addEventListener("visibilitychange", preguntar);
-    return () => {
-      window.clearInterval(reloj);
-      document.removeEventListener("visibilitychange", preguntar);
-    };
-  }, [espera, pedir]);
+  const { queda, leer } = useAlDia(pedir, null, yaLeido);
+  const atras = <Atras alVolver={alVolver} />;
 
+  if (queda === "sinRed")
+    return (
+      <>
+        {atras}
+        <SinRed alReintentar={leer} />
+      </>
+    );
+  // Lo de antes no se enseña como si fuera de ahora.
+  if (queda === "espera") return atras;
   if (!t)
     return (
       <>
@@ -667,17 +680,20 @@ function Turno({
   const numero = <p className="text-[6rem] leading-none font-bold tabular-nums">{t.numero}</p>;
   if (t.pasa)
     return (
-      <div role="status">
-        <Tarjeta fuerte>
-          <h1 className="text-cuerpo">Es su turno</h1>
-          {numero}
-          <p className="text-titulo-3 font-semibold">{`${t.quien}, pase con el jefe`}</p>
-        </Tarjeta>
-      </div>
+      <>
+        {atras}
+        <div role="status">
+          <Tarjeta fuerte>
+            <h1 className="text-cuerpo">Es su turno</h1>
+            {numero}
+            <p className="text-titulo-3 font-semibold">{`${t.quien}, pase con el jefe`}</p>
+          </Tarjeta>
+        </div>
+      </>
     );
   return (
     <>
-      <Atras alVolver={alVolver} />
+      {atras}
       <Tarjeta>
         <h1 className="text-cuerpo text-texto-secundario">Su turno</h1>
         {numero}
@@ -690,7 +706,8 @@ function Turno({
         </Tarjeta>
       </div>
       <p className="px-2 text-center text-cuerpo text-texto-secundario">
-        Vale solo por hoy. Esté pendiente de la pantalla.
+        Vale solo por hoy. Esté pendiente de la pantalla de la sala. Para ver aquí cómo va, vuelva a
+        cargar esta página.
       </p>
     </>
   );
