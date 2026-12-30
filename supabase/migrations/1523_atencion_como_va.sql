@@ -34,10 +34,37 @@ begin
 
   execute pg_temp.cambiar_1523('app.atencion_cirugia_de(public.atencion_personas, uuid)',
     $a$and x.origen <> 'urgencia' and$a$,
-    $b$and (x.origen <> 'urgencia' or (x.estado in ('programada', 'suspendida') and exists (select from public.estancias t
-             where t.id = x.estancia_id and t.servicio_id = x.servicio_id and t.egreso_en is null and t.invalidada_en is null))) and$b$,
+    $b$and (x.origen <> 'urgencia' or (x.estado in ('programada', 'suspendida') and x.estancia_id is not distinct from (select t.id from public.estancias t
+             where t.paciente_id = x.paciente_id and t.servicio_id = x.servicio_id and t.egreso_en is null and t.invalidada_en is null order by t.id = x.estancia_id desc nulls last limit 1))) and$b$,
+    -- La urgencia que nadie ha cerrado, desde las 7 del día siguiente, ya pasó; con o sin lugar.
+    $a$    v_puesta := (g.inicio at time zone v_zona)::date >= v_hoy;
+$a$, $b$    v_puesta := (g.inicio at time zone v_zona)::date >= v_hoy;
+    if c.origen = 'urgencia' then
+      v_puesta := (now() at time zone v_zona) < (coalesce(g.inicio, c.solicitada_en) at time zone v_zona)::date + 1 + time '07:00';
+      if g.id is null and v_puesta then
+        v_puesta := null;
+      end if;
+    end if;
+$b$,
     $a$from jsonb_array_elements(app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos') m loop$a$,
     $b$from jsonb_array_elements(app.atencion_motivos(e, app.protocolo_juicio(e, app.semaforo_prequirurgico(e)) -> 'motivos', c.estado = 'programada')) m loop$b$,
+    -- De consulta externa: lo que se venció se le dice aparte, con su nombre. `suyo`, lo demás que le falta.
+    $a$  v_faltan text[] := '{}';
+$a$, $b$  v_faltan text[] := '{}';
+  v_vencidos text[] := '{}';
+  v_vencido_solo text[] := '{}';
+$b$,
+    $a$select v_faltan || coalesce(array_agg(case when t.punto = 'laboratorios' then 'lab' else 'val' end), '{}') into v_faltan$a$,
+    $b$select v_faltan || coalesce(array_agg(t.grupo), '{}'), coalesce(array_agg(t.punto) filter (where t.vence <= v_hoy), '{}'),
+           array(select unnest(array_agg(t.grupo) filter (where t.vence <= v_hoy)) except select unnest(array_agg(t.grupo) filter (where t.vence > v_hoy)))
+      into v_faltan, v_vencidos, v_vencido_solo$b$,
+    $a$(values ('laboratorios', app.vence_protocolo(se.labs_fecha, f.laboratorios)), ('vpo', app.vence_protocolo(se.vpo_fecha, f.vpo)),$a$,
+    $b$(values ('laboratorios', 'lab', app.vence_protocolo(se.labs_fecha, f.laboratorios)), ('vpo', 'val', app.vence_protocolo(se.vpo_fecha, f.vpo)),$b$,
+    $a$('vpa', app.vence_protocolo(se.vpa_fecha, f.vpa))) t (punto, vence)$a$, $b$('vpa', 'val', app.vence_protocolo(se.vpa_fecha, f.vpa))) t (punto, grupo, vence)$b$,
+    $a$    'llamar', se.telefono_contacto is not null,$a$,
+    $b$    'suyo', to_jsonb(array(select x from unnest(array['lab', 'rx', 'val', 'int', 'mat']) x where x = any (v_faltan) and x <> all (v_vencido_solo))),
+    'vencidos', to_jsonb(array(select x from unnest(array['laboratorios', 'vpo', 'vpa']) x where x = any (v_vencidos))),
+    'llamar', se.telefono_contacto is not null,$b$,
     $a$when c.estado = 'suspendida' then 'suspendida' else 'espera' end$a$,
     $b$when c.estado = 'suspendida' then 'suspendida' when c.estado = 'programada' then 'en_programacion' else 'espera' end$b$,
     $a$'programacion_id', case when v_puesta then g.id end,$a$, $b$'programacion_id', case when v_puesta then g.id end, 'cirugia_id', c.id, 'urgencia', coalesce(c.origen = 'urgencia', false),$b$);
@@ -48,8 +75,14 @@ begin
 
   execute pg_temp.cambiar_1523('app.atencion_inicio(bytea, uuid)',
     'where x is not null and p.telefono is not null)', 'where x is not null and p.telefono is not null and app.atencion_dice_su_cirugia(v_piso))',
-    $a$when v_piso is null then x -> 'faltan'$a$, $b$when v_piso ->> 'estado' is null then x -> 'faltan'$b$,
-    $a$'llamar', x -> 'llamar',$a$, $b$'llamar', x -> 'llamar', 'urgencia', x -> 'urgencia',$b$);
+    $a$when v_piso is null then x -> 'faltan'$a$, $b$when v_piso ->> 'estado' is null then x -> 'suyo'$b$,
+    $a$'llamar', x -> 'llamar',$a$, $b$'llamar', x -> 'llamar', 'urgencia', x -> 'urgencia', 'vencidos', case when v_piso ->> 'estado' is null then x -> 'vencidos' else '[]' end,$b$);
+
+  -- Se encontró, y no tiene nada pendiente. A quien solo conoce otro servicio, y de quien falleció, no se le dice.
+  execute pg_temp.cambiar_1523('app.atencion_inicio(bytea, uuid)', $a$    'piso', v_piso,$a$, $b$    'piso', v_piso,
+    'conocido', p.telefono is not null and not app.atencion_fallecio(p) and exists (select from app.atencion_pacientes_de(p) x
+       where exists (select from public.cirugias y where y.paciente_id = x and y.servicio_id = p.servicio_id)
+          or exists (select from public.estancias y where y.paciente_id = x and y.servicio_id = p.servicio_id)),$b$);
 
   -- Solo cuenta como vista la fecha que sí se enseña.
   execute pg_temp.cambiar_1523('app.atencion_vio_fecha(bytea, uuid)', 'case when p.telefono is not null then', 'case when p.telefono is not null and app.atencion_dice_su_cirugia(app.atencion_en_piso(p)) then');
@@ -57,7 +90,7 @@ begin
   -- El aviso, el médico y que algo lo detiene no llevan hora: no se dice desde cuándo.
   -- El turno para preguntar por su paciente en piso: solo mientras lo lleva este servicio.
   execute pg_temp.cambiar_1523('app.atencion_turno_piso(bytea, uuid)', 'app.atencion_en_piso(p) is null then',
-    $b$coalesce(app.atencion_en_piso(p) ->> 'aviso', case when app.atencion_en_piso(p) is null then 'general' end, '') in ('general', 'egreso', 'otro_servicio') then$b$);
+    $b$app.atencion_en_piso(p) is null or coalesce(app.atencion_en_piso(p) ->> 'aviso' in ('egreso', 'otro_servicio'), false) then$b$);
   execute pg_temp.cambiar_1523('app.atencion_decir_piso(public.atencion_personas)',
     $a$  if v is not null and v ->> 'estado' is null then
 $a$, $b$  if v is not null and v ->> 'estado' is null then
@@ -117,7 +150,7 @@ comment on function app.atencion_tratante(public.estancias) is 'El médico trata
 -- Con eso de su estancia, ¿se dice también su cirugía? De quien ya no está internado, la de consulta externa.
 create function app.atencion_dice_su_cirugia(p_piso jsonb) returns boolean
 language sql immutable set search_path = pg_catalog, pg_temp as $$
-  select p_piso is null or p_piso ->> 'estado' is not null or p_piso ->> 'egreso' is not null
+  select p_piso is null or p_piso ->> 'estado' is not null or p_piso -> 'solo' = 'false'
 $$;
 
 create or replace function app.atencion_en_piso(p public.atencion_personas) returns jsonb
@@ -126,7 +159,6 @@ declare
   -- Cuántos días después de egresar se dice que ya no está.
   c_dias constant int := 30;
   v_zona text := app.zona_horaria_servicio(p.servicio_id);
-  v_ahora timestamp := now() at time zone v_zona;
   e public.estancias;
   c public.cirugias;
   d record;
@@ -159,14 +191,17 @@ begin
     return null;
   end if;
   if e.egreso_en is not null then
-    if (e.egreso_en at time zone v_zona)::date < v_ahora::date - c_dias then
+    if (e.egreso_en at time zone v_zona)::date < app.hoy_del_servicio(p.servicio_id) - c_dias then
       return null;
     end if;
-    -- Se fue estando grave: el mensaje general, sin ninguna fecha.
-    return case when e.grave then '{"estado": null, "aviso": "general"}'::jsonb
-                when e.egreso_tipo = 'cambio_servicio' then '{"estado": null, "aviso": "otro_servicio"}'
-                when e.egreso_tipo in ('alta', 'alta_voluntaria')
-                  then jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', (e.egreso_en at time zone v_zona)::date) end;
+    -- `solo`: trasladado, o se fue estando grave. Ni a dónde ni por qué, y ninguna cirugía, salvo la que le pidieron después.
+    x := app.atencion_cirugia_de(p);
+    return case when e.egreso_tipo = 'cambio_servicio' then '{"estado": null, "aviso": "otro_servicio"}'::jsonb
+                when e.egreso_tipo in ('alta', 'alta_voluntaria', 'traslado')
+                  then jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', (e.egreso_en at time zone v_zona)::date,
+                                          'solo', (e.grave or e.egreso_tipo = 'traslado')
+                                            and not exists (select from public.cirugias y where y.id = (x ->> 'cirugia_id')::uuid and y.servicio_id = e.servicio_id
+                                                               and y.solicitada_en > e.egreso_en)) end;
   end if;
 
   v_base := jsonb_build_object('estado', null, 'medico', app.atencion_tratante(e));
@@ -183,6 +218,8 @@ begin
   end if;
   v_aviso := case when e.estado = 'prealta' then 'prealta'
                   when e.estado = 'alta_demorada' and app.es_sin_ambulancia(e.estado_motivo) then 'ambulancia'
+                  -- Falta algo del hospital para que se vaya; si lo que falta es el familiar, ya se puede ir.
+                  when e.estado = 'alta_demorada' and lower(btrim(coalesce(e.estado_motivo, ''))) <> 'familiar no llega' then 'tramite'
                   when e.estado in ('listo_para_alta', 'alta_demorada') then 'alta'
                   when e.estado = 'en_evolucion' then 'evolucion' end;
 
@@ -194,13 +231,8 @@ begin
   if e.requiere_protocolo is false and c.estancia_id = e.id and c.origen <> 'urgencia' then
     v_estado := null;
   end if;
-  -- La urgencia que nadie ha cerrado, desde las 7 del día siguiente.
-  if c.origen = 'urgencia' and v_estado in ('pasada', 'en_programacion') then
-    v_estado := case when v_ahora >= coalesce((x ->> 'fecha')::date, (c.solicitada_en at time zone v_zona)::date) + 1 + time '07:00' then 'pasada'
-                     when x ->> 'fecha' is not null then 'con_fecha' else 'en_programacion' end;
-  end if;
   -- De alta solo se dice la que ya tiene día; en evolución, no que espera.
-  if v_aviso in ('prealta', 'alta', 'ambulancia') and v_estado <> 'con_fecha' or v_aviso = 'evolucion' and v_estado = 'espera' then
+  if v_aviso in ('prealta', 'alta', 'tramite', 'ambulancia') and v_estado <> 'con_fecha' or v_aviso = 'evolucion' and v_estado = 'espera' then
     v_estado := null;
   end if;
   -- En manejo conjunto siguen sus pendientes de aquí.
@@ -260,13 +292,14 @@ begin
                 and v_ya && array['lab', 'rx', 'val'] and not v_juicio ? 'sin_protocolo_completo'
                 and not exists (select from jsonb_array_elements(v_motivos) m where m ->> 'clave' <> 'estado');
   -- De alta, lo de su protocolo ya no va. Sin cirugía que decir, solo la valoración y los donadores.
-  if v_aviso in ('prealta', 'alta', 'ambulancia') or v_estado = 'pasada' then
+  if v_aviso in ('prealta', 'alta', 'tramite', 'ambulancia') or v_estado = 'pasada' then
     v_faltan := '{}';
     v_ya := '{}';
     v_detenido := false;
   elsif v_estado is null then
     v_faltan := array(select k from unnest(v_faltan) k where k in ('int', 'don'));
     v_ya := '{}';
+    v_detenido := false;
   elsif v_estado = 'con_fecha' then
     -- Con fecha no se dice que se programó sin su protocolo: «Ya está» solo si no le falta nada de él.
     if v_faltan && array['lab', 'rx', 'val'] or v_detenido or v_callado <> '{}' or v_juicio ? 'sin_protocolo_completo' then
@@ -283,7 +316,7 @@ begin
     v_ya := '{}';
     v_completo := false;
   end if;
-  v_base := v_base || jsonb_build_object('aviso', v_aviso, 'completo', coalesce(v_completo, false), 'incompleto', v_detenido or v_estado in ('espera', 'en_programacion') and v_faltan <> '{}',
+  v_base := v_base || jsonb_build_object('aviso', v_aviso, 'completo', coalesce(v_completo, false), 'incompleto', v_detenido or coalesce(v_estado in ('espera', 'en_programacion'), false) and v_faltan <> '{}',
     'faltan', to_jsonb(array(select k from unnest(array['lab', 'rx', 'val', 'int', 'don', 'mat']) k where k = any (v_faltan))),
     'valoraciones', case when 'int' = any (v_faltan) then app.atencion_valoraciones(e, v_motivos) else '[]' end);
   if v_estado is null then
@@ -292,7 +325,8 @@ begin
 
   -- También cuenta lo que se le decía y ya no.
   select a.dicho into v_antes from privado.atencion_piso_dicho a where a.persona_id = p.id and a.servicio_id = p.servicio_id and a.estancia_id = e.id;
-  v_listo := v_estado = 'espera' and e.estado = 'listo_para_programar' and (v_juicio ->> 'listo')::boolean and v_faltan = '{}' and not v_detenido;
+  v_listo := v_estado = 'espera' and v_faltan = '{}' and not v_detenido
+             and (e.estado = 'listo_para_programar' and (v_juicio ->> 'listo')::boolean or v_completo and c.estado = 'en_cola');
   v_grupos := array(select k from unnest(array['lab', 'rx', 'val', 'int', 'don', 'mat']) k
                      where (k = any (v_faltan || v_ya) or v_antes -> 'faltan' ? k or v_antes -> 'ya' ? k) and k <> all (v_callado));
   return v_base || jsonb_build_object(

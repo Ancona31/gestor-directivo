@@ -48,8 +48,8 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
   4. Se va a otro hospital: que está en espera de traslado, sin fecha de cirugía. (Á, 30-dic)
 - **Su estado:**
   - En evolución: solo eso y que se acerque a su médico tratante. Sin el motivo ni lo que ya está. Si tiene fecha, también, y la interconsulta o los donadores que falten. (Á, 30-dic)
-  - Prealta, ya se puede ir, y de alta en espera de la ambulancia. Si se queda, vuelve a su estado. De alta, solo la cirugía que ya tenga fecha. (Á, 30-dic)
-  - Ya egresó: «El paciente ya no está en piso. Fecha de egreso: 29 de diciembre de 2026.», hasta 30 días después. Si se fue estando grave o trasladado, el mensaje general y ninguna fecha. En «Mi fecha de cirugía», si tiene otra de consulta externa, sale esa.
+  - Prealta, ya se puede ir, su salida está en trámite (papeles, material u otra causa que no sea que falta el familiar), y de alta en espera de la ambulancia. Si se queda, vuelve a su estado. De alta, solo la cirugía que ya tenga fecha. (Á, 30-dic)
+  - Ya egresó: «El paciente ya no está en piso. Fecha de egreso: 29 de diciembre de 2026.», hasta 30 días después. Trasladado, o si se fue estando grave, lo mismo: sin decirlo ni enseñar la cirugía que tenía. En los demás, si tiene otra de consulta externa, debajo va cómo va esa, en las dos pantallas. (PM, 30-dic)
   - Ya se operó o se decidió que no: solo que está en piso, sin decir ni una cosa ni la otra. Si le falta otra cirugía, cómo va esa. (Á, 30-dic)
 - **Su cirugía:**
   - Sin fecha: «Protocolo completo» solo si lo está de verdad, y «Listo, en espera de que le asignen fecha» si además Piso lo da por listo; si no, «Protocolo incompleto» y lo que falta. Si el jefe lo dejó pasar sin completarlo, solo «Listo, en espera de que le asignen fecha». Lo que lo detiene y no se nombra (un resultado, una valoración «no apto», la piel, la transfusión, una tomografía o la radiografía de control) deja «Protocolo incompleto», sin decir qué. (Á, 30-dic)
@@ -60,7 +60,10 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
   - «Quiero mi fecha» no sale en una urgencia ni con el paciente grave. El jefe lee «En programación». (PM, 30-dic)
   - La valoración de otra especialidad que siga abierta se sigue diciendo en «Falta», aunque para Piso ya no detenga.
 - En espera de cama, en cama de otro servicio o fuera por un estudio: lo mismo, con sus pendientes y su fecha. (Á, 30-dic)
-- Si no hay nada que mostrar: «Revise bien el nombre y el número», con los que escribió ahí mismo para corregirlos, «Buscar otra vez» y «Si están bien, pregunte en el módulo de informes». (Á) Es igual en todos los casos: no dice por qué ni si esa persona existe. Al corregirlos no se le vuelven a pedir la CURP ni el teléfono que puso en esa página. En «Mi fecha de cirugía», lo mismo.
+- **Al internado nunca se le pide traer nada ni ir con nadie más:** sus estudios los hace el hospital. Solo se dice lo que falta, como parte de su protocolo. (Á, 30-dic)
+- **De consulta externa, las dos pantallas dicen lo de §3.6.** (Á, 30-dic)
+- Se encontró y no tiene nada pendiente (cancelada, solicitud retirada, ya operado y en su casa, ingreso anulado, o se fue hace más de 30 días): «En este momento no tiene una cirugía pendiente con [servicio]. Si tiene dudas, pregunte en el módulo de informes.» (PM, 30-dic) Solo si este servicio lo conoce.
+- Si no se encontró a nadie con esos datos, y solo entonces (Á, 30-dic): «Revise bien el nombre y el número», con los que escribió ahí mismo para corregirlos, «Buscar otra vez» y «Si están bien, pregunte en el módulo de informes». (Á) No dice por qué ni si esa persona existe. Al corregirlos no se le vuelven a pedir la CURP ni el teléfono que puso en esa página. En «Mi fecha de cirugía», lo mismo.
 - No se actualiza sola: lee al entrar, al abrir esta pantalla o «Mi fecha de cirugía», con «Buscar otra vez» y al recargar. Recargar siempre trae lo último, sin volver a pedir los datos ni contar como otra entrada. (Á) Si no hay internet lo dice, con «Volver a intentar»; no enseña lo de antes.
 - Las dos listas las dicen las reglas de Piso, siempre con lo de su estancia. «Ya está» un grupo solo si en Piso hay un resultado o una valoración de verdad en todo lo que pide. Lo que nadie pidió, quedó en «No aplica» o el jefe dejó pasar no sale en ninguna lista. (PM) Una valoración «no apto» no es «ya está».
 - Un laboratorio con un valor que detiene la cirugía no sale en ninguna lista. «Pregunte cómo sigue en el módulo de informes» sale siempre, para todos (PM), salvo donde se le manda con su médico o a otro servicio.
@@ -92,12 +95,14 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
   - **Cambiar de médico tratante:** escribe el motivo y sale el documento, sin firma de jefatura. «Enséñela en el módulo de TAOD y Trato Digno. Ahí le ayudan con su cita».
 
 ### 3.6 Mi fecha de cirugía
-- De quien está internado, lo de §3.3. Lo que sigue es de consulta externa.
+- De quien está internado, lo de §3.3. Lo que sigue es de consulta externa, y es lo mismo en «Mi paciente está en piso».
+- **Lo vencido, por su nombre:** «Sus laboratorios están vencidos. Acuda por favor a jefatura a renovarlos.»; igual la valoración preoperatoria y la preanestésica, y si son varias, juntas. (Á, 30-dic) No se repite en «Falta».
+- Una urgencia de quien no se ha internado: «Su cirugía está en programación. Falta confirmar la fecha.», sin decir que es urgencia. (PM, 30-dic)
 - En qué paso va (Solicitud, Estudios, Fecha, Cirugía), qué le falta y la fecha probable, con «Puede cambiar sin previo aviso, incluso un día antes». (Á) Con dos puestas, la más próxima; si su día ya pasó y Quirófano no la ha cerrado ni movido: «Su cirugía estaba programada para el [fecha]. Estamos actualizando su información; vuelva a consultar más tarde», con «Quiero mi fecha».
 - Con fecha dice también la **hora programada**, aquí y en «Mi paciente está en piso»: «8:00 de la mañana». (Á, 29-dic)
 - Con fecha, y solo si no está internado: «Esté atento al teléfono que le dio a su médico cuando programó su cirugía. Trabajo social le llamará ahí para confirmarla». No enseña el número ni se cambia desde aquí. Al internado no se le llama: no le sale. (Á, 29-dic) Sin teléfono en la solicitud de su cirugía tampoco sale. (Á, 29-dic)
 - Sin fecha: «Quiero mi fecha», una vez al día. (Á)
-- Suspendida: «Jefatura está revisando su caso», luego «Se está reprogramando» y después la fecha nueva. Si depende de él, qué traer y con quién ir. Nunca la causa interna. (Á)
+- Suspendida: «Jefatura está revisando su caso», luego «Se está reprogramando» y después la fecha nueva. Si le falta algo que no ha llevado: «Le falta: …. Acuda por favor a jefatura.» (PM, 30-dic) Nunca la causa interna. (Á)
 
 ### 3.7 Otro asunto
 - Antes de escribir le enseña los cuatro temas: «Antes, vea si es uno de estos». Si no, escribe por qué quiere hablar con el jefe: con el QR saca turno; desde casa, se envía. (Á)

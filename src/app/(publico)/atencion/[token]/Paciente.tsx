@@ -102,18 +102,24 @@ export function Paciente({ token }: { token: string }) {
     : inicio.conQr
       ? conTelefono("queja")
       : undefined;
-  const revisar = (a: "fecha" | "piso", de: string) => (
-    <Revisar
-      de={de}
-      inicio={inicio}
-      curp={curp}
-      corregir={corregir}
-      alPedirTelefono={() => {
-        setSigue(a);
-        setPaso("contacto");
-      }}
-    />
-  );
+  const revisar = (a: "fecha" | "piso", de: string) =>
+    inicio.sinPendientes ? (
+      <Solo
+        titulo={`En este momento no tiene una cirugía pendiente con ${lo.servicio}.`}
+        texto="Si tiene dudas, pregunte en el módulo de informes."
+      />
+    ) : (
+      <Revisar
+        de={de}
+        inicio={inicio}
+        curp={curp}
+        corregir={corregir}
+        alPedirTelefono={() => {
+          setSigue(a);
+          setPaso("contacto");
+        }}
+      />
+    );
   const suFecha = (
     <Fecha
       inicio={inicio}
@@ -237,8 +243,8 @@ export function Paciente({ token }: { token: string }) {
     case "fecha":
       return suFecha;
     case "piso":
-      // Todavía no se interna, y se suspendió: lo mismo que en su fecha.
-      if (!inicio.piso && inicio.cirugia?.estado === "suspendida") return suFecha;
+      // De consulta externa: lo mismo que en su fecha.
+      if (inicio.cirugia && (!inicio.piso || inicio.piso.aviso === "egreso")) return suFecha;
       return (
         <Piso
           inicio={inicio}

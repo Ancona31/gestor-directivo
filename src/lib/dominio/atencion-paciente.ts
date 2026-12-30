@@ -6,6 +6,7 @@ import {
   cuandoFue,
   horaCorta,
   leerFaltas,
+  leerVencidos,
   horarioCorto,
   leerTurnosDeHoy,
   lista,
@@ -15,6 +16,7 @@ import {
   type DireccionDeHoja,
   type EstadoDeCirugia,
   type Falta,
+  type Vencido,
 } from "./atencion";
 import {
   COMPROBANTE_VACIO,
@@ -145,6 +147,8 @@ export interface InicioDelPaciente {
     /** No espera fecha: no la pide. */
     urgencia: boolean;
     faltan: Falta[];
+    /** De consulta externa: lo que ya se venció. No se repite en `faltan`. */
+    vencidos: Vencido[];
     /** Hoy ya dijo que la quiere. */
     pidio: boolean;
   } | null;
@@ -176,6 +180,8 @@ export interface InicioDelPaciente {
       hora: string | null;
     } | null;
   } | null;
+  /** Se encontró, y no tiene ninguna cirugía ni ingreso que decir. */
+  sinPendientes: boolean;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
   horario: string | null;
 }
@@ -185,12 +191,13 @@ const AVISOS = [
   "evolucion",
   "prealta",
   "alta",
+  "tramite",
   "ambulancia",
   "traslado",
   "otro_servicio",
   "egreso",
 ] as const;
-/** `alta`: ya se puede ir. `ambulancia`: ya de alta, la espera. `otro_servicio`: ya no lo lleva este. */
+/** `alta`: ya se puede ir. `tramite`: ya de alta, y al hospital le falta algo. `ambulancia`: ya de alta, la espera. `otro_servicio`: ya no lo lleva este. */
 export type AvisoDeSuEstancia = (typeof AVISOS)[number];
 const esAviso = (x: unknown): x is AvisoDeSuEstancia => (AVISOS as readonly unknown[]).includes(x);
 
@@ -286,8 +293,7 @@ const leerSuQueja = (q: ReturnType<typeof objeto>, direccion: DireccionDeHoja): 
 });
 
 /**
- * Lo que lee quien no sale en piso o no tiene cirugía que ver. Es el mismo en todos los casos: ni dice por qué no salió ni si
- * esa persona existe.
+ * Lo que lee quien no se encontró con esos datos. No dice por qué ni si esa persona existe.
  */
 export const REVISE_SUS_DATOS = {
   titulo: "Revise bien el nombre y el número",
@@ -316,8 +322,7 @@ export function leerInicio(
   const r = objeto(o.respuesta);
   const [turno] = lista([o.turno].filter(Boolean));
   const [cirugia] = lista([o.cirugia].filter(Boolean));
-  // De quien se fue estando grave no se dice nada: lo mismo que si no apareciera.
-  const [piso] = lista([o.piso].filter(Boolean)).filter((p) => p.aviso !== "general");
+  const [piso] = lista([o.piso].filter(Boolean));
   // Lo decide la base, y no se dice por qué.
   const general = o.general === true;
   const sinTurno = general && o.con_turno !== true;
@@ -346,6 +351,7 @@ export function leerInicio(
           llamar: cirugia.llamar === true,
           urgencia: cirugia.urgencia === true,
           faltan: leerFaltas(cirugia.faltan),
+          vencidos: leerVencidos(cirugia.vencidos),
           pidio: cirugia.pidio === true,
         }
       : null,
@@ -370,6 +376,7 @@ export function leerInicio(
             : null,
         }
       : null,
+    sinPendientes: o.conocido === true && !piso && !cirugia,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
     general,

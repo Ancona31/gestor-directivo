@@ -67,6 +67,25 @@ export const FALTAS = {
 export type Falta = keyof typeof FALTAS;
 export const leerFaltas = (x: unknown): Falta[] =>
   (Object.keys(FALTAS) as Falta[]).filter((f) => Array.isArray(x) && x.includes(f));
+const VENCIDOS = {
+  laboratorios: { es: "sus laboratorios", plural: true },
+  vpo: { es: "su valoración preoperatoria", plural: false },
+  vpa: { es: "su valoración preanestésica", plural: false },
+} as const;
+export type Vencido = keyof typeof VENCIDOS;
+export const leerVencidos = (x: unknown): Vencido[] =>
+  (Object.keys(VENCIDOS) as Vencido[]).filter((v) => Array.isArray(x) && x.includes(v));
+/** Lo que se le venció a quien es de consulta externa, y a dónde va (Ángel, 30-dic); null, nada. */
+export function loVencido(cuales: readonly Vencido[]): string | null {
+  if (!cuales.length) return null;
+  const son = cuales.map((v) => VENCIDOS[v].es);
+  const nombres = son.length === 1 ? son[0] : `${son.slice(0, -1).join(", ")} y ${son.at(-1)}`;
+  const plural = son.length > 1 || VENCIDOS[cuales[0]].plural;
+  // Las dos valoraciones, en femenino; con laboratorios, en masculino.
+  const genero = cuales.includes("laboratorios") ? "o" : "a";
+  const s = plural ? "s" : "";
+  return `S${nombres.slice(1)} está${plural ? "n" : ""} vencid${genero}${s}. Acuda por favor a jefatura a renovarl${genero}${s}.`;
+}
 /** Lo que falta, renglón por renglón: «Valoración por Cardiología», una por servicio. Nulo: no está en el catálogo. */
 export const renglonesDeFaltas = (
   cuales: readonly Falta[],

@@ -26,6 +26,7 @@ type EnPiso = NonNullable<InicioDelPaciente["piso"]>;
 const SU_ESTADO = {
   prealta: ["El paciente está en prealta.", "Si sigue bien, pronto se irá de alta."],
   alta: ["El paciente ya está de alta.", "Ya se puede ir."],
+  tramite: ["El paciente ya está de alta.", "Su salida está en trámite."],
   ambulancia: ["El paciente ya está de alta.", "Está en espera de la ambulancia."],
   traslado: ["El paciente está en espera de traslado a otro hospital.", null],
   evolucion: [
@@ -63,13 +64,7 @@ export function SuPaciente({
         texto="Acuda al servicio en donde se encuentra internado para más información."
       />
     );
-  if (aviso === "egreso")
-    return (
-      <Solo
-        titulo="El paciente ya no está en piso."
-        texto={egreso ? `Fecha de egreso: ${diaConAnio(egreso)}.` : ""}
-      />
-    );
+  if (aviso === "egreso") return <Solo titulo={YA_NO_ESTA} texto={suEgreso(egreso)} />;
 
   const suCirugia = va && va.estado !== "espera";
   if (!aviso && !suCirugia && !incompleto && !faltan.length && !va?.listo && !va?.ya.length)
@@ -116,6 +111,17 @@ export function SuPaciente({
     </>
   );
 }
+
+const YA_NO_ESTA = "El paciente ya no está en piso.";
+const suEgreso = (dia: string | null) => (dia ? `Fecha de egreso: ${diaConAnio(dia)}.` : "");
+
+/** Ya se fue, y tiene otra cirugía de consulta externa: va arriba de ella. */
+export const YaSeFue = ({ egreso }: { egreso: string | null }) => (
+  <Tarjeta>
+    <p className="text-titulo-3 font-semibold text-balance">{YA_NO_ESTA}</p>
+    <p className="text-cuerpo text-texto-secundario">{suEgreso(egreso)}</p>
+  </Tarjeta>
+);
 
 /** Una sola cosa que decir, y junto a ella con quién ir. */
 const AlCentro = ({

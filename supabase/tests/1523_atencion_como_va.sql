@@ -233,7 +233,7 @@ begin
   perform app.fn_resolver_pendiente(i, 'Ya está');
 
   -- Su alta: la fecha de otra cirugía sí; que espera una, no.
-  for r in select * from jsonb_array_elements('[{"e": "prealta", "a": "prealta"}, {"e": "listo_para_alta", "a": "alta"}, {"e": "alta_demorada", "m": "Papeleo reservado", "a": "alta"}, {"e": "alta_demorada", "m": "Sin ambulancia", "a": "ambulancia"}]') loop
+  for r in select * from jsonb_array_elements('[{"e": "prealta", "a": "prealta"}, {"e": "listo_para_alta", "a": "alta"}, {"e": "alta_demorada", "m": "Papeleo reservado", "a": "tramite"}, {"e": "alta_demorada", "m": "Familiar no llega", "a": "alta"}, {"e": "alta_demorada", "m": "Sin ambulancia", "a": "ambulancia"}]') loop
     perform pg_temp.pone(format(est, r ->> 'e', r ->> 'm', e));
     assert pg_temp.dice(h) = (r ->> 'a') || ' | - | - | [] | [] | -', pg_temp.dice(h);
     perform pg_temp.pone(format('update public.cirugias set estado = ''programada'', programacion_actual_id = (select id from public.programaciones_quirofano where cirugia_id = %1$L) where id = %1$L', c));
@@ -243,6 +243,10 @@ begin
     perform pg_temp.pone(format('update public.cirugias set estado = ''realizada'' where id = %L', c));
   end loop;
   perform pg_temp.pone(format(est, 'en_evolucion', 'Reservado', e));
+  -- Ya operado, su radiografía de control no deja incompleto ningún protocolo.
+  perform app.fn_crear_pendiente(e, 'rx_control', null, '{}', gen_random_uuid());
+  assert pg_temp.dice(h) = 'evolucion | - | - | [] | [] | -', pg_temp.dice(h);
+  perform pg_temp.pone(format('update public.pendientes set estado = ''cancelado'', cierre_decision = ''no_aplica'', cerrado_en = now() where estancia_id = %L and tipo = ''rx_control''', e));
 
   -- Se va a otro hospital: solo que espera su traslado.
   perform pg_temp.pone(format('update public.cirugias set estado = ''programada'', programacion_actual_id = (select id from public.programaciones_quirofano where cirugia_id = %1$L) where id = %1$L', c));
@@ -272,18 +276,19 @@ begin
   assert pg_temp.inicio(h) -> 'piso' -> 'medico' = 'null', 'de baja no se nombra';
   perform pg_temp.pone(format('update public.personal set activo = true where id = %L', b));
 
-  -- Egresó: que ya no está y el día, hasta 30 días después. A otro servicio, eso. Trasladado o grave, el mensaje general.
+  -- Egresó: que ya no está y el día, hasta 30 días después. A otro servicio, eso. Trasladado o grave, lo mismo, y ninguna cirugía.
   perform pg_temp.pone(format('update public.cirugias set estado = ''programada'', programacion_actual_id = (select id from public.programaciones_quirofano where cirugia_id = %1$L) where id = %1$L', c));
   perform pg_temp.pone(format('update public.estancias set ingreso_en = now() - interval ''40 days'', egreso_en = now() - interval ''30 days'', egreso_tipo = ''alta_voluntaria'' where id = %L', e));
-  assert pg_temp.inicio(h) -> 'piso' = jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', hoy - 30), (pg_temp.inicio(h) -> 'piso')::text;
+  assert pg_temp.inicio(h) -> 'piso' = jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', hoy - 30, 'solo', false), (pg_temp.inicio(h) -> 'piso')::text;
   perform pg_temp.pone(format('update public.estancias set egreso_en = now() - interval ''31 days'' where id = %L', e));
-  assert pg_temp.inicio(h) -> 'piso' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
+  assert pg_temp.inicio(h) -> 'piso' = 'null' and (pg_temp.inicio(h) -> 'conocido')::boolean, 'se encontró, y ya no hay nada que decir';
   perform pg_temp.pone(format('update public.estancias set egreso_en = now(), egreso_tipo = ''traslado'' where id = %L', e));
-  assert pg_temp.inicio(h) -> 'piso' = 'null' and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
+  assert pg_temp.inicio(h) -> 'piso' = jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', hoy, 'solo', true)
+     and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
   perform pg_temp.pone(format('update public.estancias set egreso_tipo = ''cambio_servicio'' where id = %L', e));
   assert pg_temp.inicio(h) -> 'piso' ->> 'aviso' = 'otro_servicio' and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
   perform pg_temp.pone(format('update public.estancias set grave = true, grave_motivo = ''Reservado'', egreso_tipo = ''alta'' where id = %L', e));
-  assert pg_temp.inicio(h) -> 'piso' = '{"estado": null, "aviso": "general"}' and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
+  assert pg_temp.inicio(h) -> 'piso' = jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', hoy, 'solo', true) and pg_temp.inicio(h) -> 'cirugia' = 'null', (pg_temp.inicio(h) -> 'piso')::text;
   perform pg_temp.pone(format('update public.estancias set grave = false, grave_motivo = null, egreso_en = null, egreso_tipo = null where id = %L', e));
   perform pg_temp.pone(format(est, 'programado', null, e));
 end $$;
@@ -293,6 +298,30 @@ select pg_temp.probar('a');
 do $$ begin assert pg_temp.dice('b') = '- | espera | - | [] | [] | listo', pg_temp.dice('b'); end $$;
 select pg_temp.su_estado('a');
 select pg_temp.probar('b'), pg_temp.su_estado('b');
+
+-- Sin internarse: la urgencia, sin decir que lo es. Quien ya no tiene nada pendiente se encontró; el que falleció, o solo está en otro servicio, no se dice.
+do $$
+declare
+  x jsonb;
+  k uuid := (select p.paciente_id from public.estancias p where p.id = (select estancia from visto where h = 'a'));
+begin
+  set local session_replication_role = replica;
+  update public.estancias set ingreso_en = now() - interval '40 days', egreso_en = now() - interval '31 days', egreso_tipo = 'alta' where paciente_id = k;
+  update public.cirugias set estado = 'cancelada', programacion_actual_id = null where paciente_id = k;
+  assert pg_temp.inicio('a') -> 'piso' = 'null' and pg_temp.inicio('a') -> 'cirugia' = 'null' and (pg_temp.inicio('a') -> 'conocido')::boolean;
+  update public.cirugias set estado = 'programada', origen = 'urgencia', estancia_id = null, solicitada_en = now() where id = (select id from public.cirugias where paciente_id = k limit 1);
+  x := pg_temp.inicio('a') -> 'cirugia';
+  assert x ->> 'estado' = 'en_programacion' and (x ->> 'urgencia')::boolean, x::text;
+  update public.cirugias set solicitada_en = now() - interval '3 days' where paciente_id = k;
+  assert pg_temp.inicio('a') -> 'cirugia' ->> 'estado' = 'pasada' and pg_temp.inicio('a') -> 'cirugia' -> 'fecha' = 'null';
+  update public.estancias set egreso_tipo = 'defuncion' where paciente_id = k;
+  assert not (pg_temp.inicio('a') -> 'conocido')::boolean, 'el mensaje general';
+  update public.cirugias set servicio_id = pg_temp.k('sb'), folio = folio + 100 where paciente_id = k;
+  update public.estancias set egreso_tipo = 'alta', servicio_id = pg_temp.k('sb') where paciente_id = k;
+  assert not (pg_temp.inicio('a') -> 'conocido')::boolean, 'aquí no tiene nada';
+  raise exception 'deshace' using errcode = 'GT999';
+exception when sqlstate 'GT999' then null;
+end $$;
 
 do $$
 declare r record;

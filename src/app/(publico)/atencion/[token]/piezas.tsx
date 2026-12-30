@@ -76,11 +76,13 @@ export const EnRevision = () => (
   </Tarjeta>
 );
 /** Su día ya pasó y Quirófano no la ha cerrado ni movido. */
-export const YaPasoSuDia = ({ fecha }: { fecha: string }) => (
+export const YaPasoSuDia = ({ fecha }: { fecha: string | null }) => (
   <Tarjeta>
-    <p className="text-titulo-3 font-semibold text-balance">
-      {`Su cirugía estaba programada para el ${diaCompleto(fecha).toLowerCase()}.`}
-    </p>
+    {fecha ? (
+      <p className="text-titulo-3 font-semibold text-balance">
+        {`Su cirugía estaba programada para el ${diaCompleto(fecha).toLowerCase()}.`}
+      </p>
+    ) : null}
     <p className="text-cuerpo text-texto-secundario">
       Estamos actualizando su información; vuelva a consultar más tarde.
     </p>

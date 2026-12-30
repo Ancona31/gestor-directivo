@@ -78,6 +78,7 @@ describe("lo que lee el paciente", () => {
       turno: { numero: 12, quien: "María S.", pasa: false, antes: 1 },
       conQr: true,
       general: false,
+      sinPendientes: false,
       haySuTurno: true,
       sinTurno: null,
       medicos: [{ id: "m", nombre: "Dr. Prueba" }],
@@ -119,6 +120,7 @@ describe("lo que lee el paciente", () => {
       llamar: false,
       urgencia: false,
       faltan: ["lab", "mat"],
+      vencidos: [],
       pidio: false,
     });
     const puesta = { ...cirugia, estado: "con_fecha", fecha: "2027-01-06", hora: "08:00" };
@@ -168,7 +170,6 @@ describe("lo que lee el paciente", () => {
     expect(de({ estado: null, aviso: "delicado" })).toMatchObject({ aviso: "delicado", va: null });
     expect(de({ estado: null, aviso: "egreso", egreso: "2026-12-29" })?.egreso).toBe("2026-12-29");
     expect(de({ estado: null, aviso: "lo que sea" })?.aviso).toBeNull();
-    expect(de({ estado: null, aviso: "general" })).toBeNull();
   });
 
   it("el turno, solo con el QR de hoy y si queda", () => {
@@ -180,6 +181,15 @@ describe("lo que lee el paciente", () => {
     const temprano = leerInicio({ ...base, abre: true }, true, ninguna)!;
     expect(temprano.haySuTurno).toBe(false);
     expect(temprano.sinTurno).toContain("Vuelva a las 8:00");
+  });
+
+  it("se encontró y no tiene nada pendiente: solo si no hay cirugía ni ingreso que decir", () => {
+    const de = (x: object) =>
+      leerInicio({ ...base, conocido: true, ...x }, true, ninguna)!.sinPendientes;
+    expect(de({ cirugia: null, piso: null })).toBe(true);
+    expect(de({ cirugia: null, piso: { aviso: "egreso" } })).toBe(false);
+    expect(de({ cirugia: { estado: "espera" }, piso: null })).toBe(false);
+    expect(de({ cirugia: null, piso: null, conocido: false })).toBe(false);
   });
 
   it("con el mensaje general no hay turno", () => {

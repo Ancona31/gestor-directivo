@@ -314,7 +314,7 @@ begin
   set local session_replication_role = replica;
   update public.estancias set egreso_en = now(), egreso_tipo = (enum_range(null::public.tipo_egreso))[1] where id = a;
   set local session_replication_role = origin;
-  assert pg_temp.piso('a') = jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', app.hoy_del_servicio(a)) and pg_temp.piso('b') ->> 'aviso' = 'evolucion', pg_temp.piso('a')::text;
+  assert pg_temp.piso('a') = jsonb_build_object('estado', null, 'aviso', 'egreso', 'egreso', app.hoy_del_servicio(a), 'solo', false) and pg_temp.piso('b') ->> 'aviso' = 'evolucion', pg_temp.piso('a')::text;
   assert not exists (select from privado.atencion_piso_dicho), 'ni se conserva lo que se le decía';
 end $$;
 

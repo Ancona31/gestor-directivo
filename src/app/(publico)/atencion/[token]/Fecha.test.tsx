@@ -61,6 +61,44 @@ describe("de consulta externa", () => {
     expect(suFecha({ cirugia: puesta })).not.toContain("teléfono");
   });
 
+  it("lo vencido, por su nombre, y que vaya a jefatura", () => {
+    const con = (...vencidos: string[]) =>
+      suFecha({ cirugia: { estado: "espera", faltan: [], vencidos } });
+    expect(con("laboratorios")).toContain(
+      "Sus laboratorios están vencidos. Acuda por favor a jefatura a renovarlos.",
+    );
+    expect(con("vpo")).toContain(
+      "Su valoración preoperatoria está vencida. Acuda por favor a jefatura a renovarla.",
+    );
+    expect(con("vpo", "vpa")).toContain(
+      "Su valoración preoperatoria y su valoración preanestésica están vencidas. Acuda por favor a jefatura a renovarlas.",
+    );
+    expect(con("vpa", "vpo", "laboratorios")).toContain(
+      "Sus laboratorios, su valoración preoperatoria y su valoración preanestésica están vencidos. Acuda por favor a jefatura a renovarlos.",
+    );
+    expect(con("vpo")).not.toMatch(/No le falta nada|en espera/);
+    const puestaYVencida = suFecha({ cirugia: { ...puesta, vencidos: ["laboratorios"] } });
+    expect(puestaYVencida).toContain("Miércoles 6 de enero");
+    expect(puestaYVencida).toContain("a renovarlos.");
+  });
+
+  it("suspendida: lo que le falta y que vaya a jefatura, sin pedirle que lo lleve", () => {
+    const html = suFecha({ cirugia: { estado: "suspendida", faltan: ["val"] } });
+    expect(leido(html)).toMatch(
+      /Le falta Valoración antes de la cirugía Acuda por favor a jefatura\.$/,
+    );
+    const tambien = { estado: "suspendida", faltan: ["val"], vencidos: ["laboratorios"] };
+    expect(leido(suFecha({ cirugia: tambien })).match(/Acuda/g)).toHaveLength(1);
+    expect(html).not.toContain("Asistente médica");
+  });
+
+  it("una urgencia sin internarse: que está en programación, y nada más", () => {
+    const de = (estado: string) => suFecha({ cirugia: { estado, urgencia: true, faltan: [] } });
+    expect(de("en_programacion")).toContain("Falta confirmar la fecha.");
+    expect(de("en_programacion")).not.toMatch(/No le falta nada|Quiero|urgencia/);
+    expect(leido(de("pasada"))).toMatch(/Su cirugía Estamos actualizando su información/);
+  });
+
   it("sin nada suyo, que revise sus datos; mientras se lee, nada de lo de antes", () => {
     expect(suFecha({})).toContain("revise sus datos");
     queda.es = "espera";
@@ -112,6 +150,8 @@ describe("internado: las dos pantallas dicen lo mismo", () => {
     expect(de("evolucion")).not.toContain("módulo de informes");
     expect(de("prealta")).toContain("prealta");
     expect(de("alta")).toContain("Ya se puede ir.");
+    expect(de("tramite")).toContain("Su salida está en trámite.");
+    expect(de("tramite")).not.toContain("Ya se puede ir");
     expect(de("ambulancia")).toContain("ambulancia");
     expect(de("traslado")).toContain("traslado a otro hospital");
     expect(de("otro_servicio", { medico: null })).toBe(
@@ -122,10 +162,19 @@ describe("internado: las dos pantallas dicen lo mismo", () => {
     );
   });
 
-  it("quien ya se fue y tiene otra de consulta externa, ve la suya en «Mi fecha»", () => {
+  it("quien ya se fue y tiene otra de consulta externa: que ya no está, y cómo va la suya", () => {
     const x = { piso: { aviso: "egreso", egreso: "2026-12-29" }, cirugia: { estado: "espera" } };
-    expect(suFecha(x)).toContain("Todavía no tiene fecha");
-    expect(suPiso(x)).toContain("Fecha de egreso");
+    expect(leido(suFecha(x))).toMatch(
+      /^Atrás El paciente ya no está en piso\. Fecha de egreso: 29 de diciembre de 2026\. .*Todavía no tiene fecha/,
+    );
+  });
+
+  it("nunca se le pide traer nada, aunque le falte: sus estudios los hace el hospital", () => {
+    const faltan = ["lab", "rx", "val", "int", "don", "mat"];
+    for (const estado of ["espera", "en_programacion", "con_fecha", "pasada", "suspendida"])
+      expect(
+        enLasDos({ ...va, ...dia, estado, faltan }, { ...dia, estado, faltan, vencidos: ["vpo"] }),
+      ).not.toMatch(/traer|Vaya con|Asistente médica|jefatura a renovar/);
   });
 
   it("«Quiero mi fecha», solo en la suya y mientras no la tenga", () => {

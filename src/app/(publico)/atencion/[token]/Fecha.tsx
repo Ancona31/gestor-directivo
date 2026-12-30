@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
+import { loVencido } from "@/lib/dominio/atencion";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import {
   Atras,
@@ -19,14 +20,15 @@ import {
   YaPasoSuDia,
 } from "./piezas";
 import { SinRed, useAlDia } from "./Revisar";
-import { SuPaciente } from "./SuPaciente";
+import { SuPaciente, YaSeFue } from "./SuPaciente";
 import type { Pedir } from "./usePaciente";
 
+const SIN_FECHA = "Todavía no tiene fecha";
 const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
 
 /**
  * En qué paso va su cirugía. Con fecha, abrirla cuenta como que ya la vio. De quien está internado dice lo mismo que «Mi
- * paciente está en piso»; de quien ya se fue, la que tenga de consulta externa, y si no, que ya no está.
+ * paciente está en piso»; de quien no lo está, su cirugía de consulta externa, y si ya se fue, también que ya no está.
  */
 export function Fecha({
   inicio: { cirugia, piso, nombre },
@@ -100,30 +102,37 @@ export function Fecha({
       </>
     );
 
-  const { estado, faltan } = cirugia;
-  const loQueFalta = (sinFaltas: string) =>
-    faltan.length ? <LoSuyo titulo="Falta" cuales={faltan} /> : <Nota>{sinFaltas}</Nota>;
+  const { estado, faltan, vencidos } = cirugia;
+  const vencido = loVencido(vencidos);
+  const renovar = vencido ? <Cuidado>{vencido}</Cuidado> : null;
+  // De la urgencia de quien no se ha internado, solo cómo va.
+  const loQueFalta = (sinFaltas: string) => (
+    <>
+      {renovar}
+      {faltan.length ? (
+        <LoSuyo titulo="Falta" cuales={faltan} />
+      ) : vencido || cirugia.urgencia ? null : (
+        <Nota>{sinFaltas}</Nota>
+      )}
+    </>
+  );
+  const arriba = (
+    <>
+      {atras}
+      {piso?.aviso === "egreso" ? <YaSeFue egreso={piso.egreso} /> : null}
+    </>
+  );
   if (estado === "suspendida")
     return (
       <>
-        {atras}
+        {arriba}
         <Titulo>{SE_SUSPENDIO}</Titulo>
         <EnRevision />
+        {renovar}
         {faltan.length ? (
           <>
-            <LoSuyo titulo="Usted tiene que traer" cuales={faltan} />
-            <section className="flex flex-col gap-2">
-              <h2 className="px-1 text-encabezado font-semibold">Vaya con</h2>
-              <div className="esquina-continua flex items-center gap-3 rounded-grupo bg-acento-suave px-4 py-3.5">
-                <Icono nombre="persona" tamano={24} className="shrink-0 text-acento" />
-                <p className="text-titulo-3 font-semibold">
-                  Asistente médica
-                  <small className="block text-subencabezado font-normal text-texto-secundario">
-                    Consulta externa
-                  </small>
-                </p>
-              </div>
-            </section>
+            <LoSuyo titulo="Le falta" cuales={faltan} />
+            {vencido ? null : <Cuidado>Acuda por favor a jefatura.</Cuidado>}
           </>
         ) : null}
       </>
@@ -132,7 +141,7 @@ export function Fecha({
   if (fecha && puesta)
     return (
       <>
-        {atras}
+        {arriba}
         <Titulo>{YA_PROGRAMADA}</Titulo>
         <Pasos va={3} />
         <Cuando que="Fecha probable" fecha={fecha} hora={hora} />
@@ -154,9 +163,9 @@ export function Fecha({
 
   return (
     <>
-      {atras}
+      {arriba}
       <Titulo>Su cirugía</Titulo>
-      {fecha ? (
+      {estado === "pasada" ? (
         <YaPasoSuDia fecha={fecha} />
       ) : estado === "en_programacion" ? (
         <>
@@ -166,12 +175,18 @@ export function Fecha({
         </>
       ) : (
         <>
-          <Pasos va={faltan.length ? 1 : 2} />
+          <Pasos va={faltan.length || vencido ? 1 : 2} />
           <Tarjeta>
-            <p className="text-cuerpo text-texto-secundario">Todavía no tiene fecha</p>
-            <p className="text-titulo-grande font-bold text-balance">
-              {faltan.length ? "Le falta algo" : "Está en espera"}
-            </p>
+            {faltan.length || !vencido ? (
+              <>
+                <p className="text-cuerpo text-texto-secundario">{SIN_FECHA}</p>
+                <p className="text-titulo-grande font-bold text-balance">
+                  {faltan.length ? "Le falta algo" : "Está en espera"}
+                </p>
+              </>
+            ) : (
+              <p className="text-titulo-1 font-bold text-balance">{SIN_FECHA}</p>
+            )}
           </Tarjeta>
           {loQueFalta("Sus estudios ya están. No le falta nada.")}
         </>
