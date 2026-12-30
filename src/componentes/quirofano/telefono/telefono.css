@@ -545,6 +545,12 @@ button.qt-libre:active {
   background: none;
   color: var(--color-texto-secundario);
 }
+/* En una copia guardada, lo que estaba libre se ve verde, sin «+». */
+.qt-libre[data-quieto][data-copia] {
+  border-color: var(--qt-ve-b);
+  background: var(--qt-ve-f);
+  color: var(--qt-ve);
+}
 .qt-libre[data-destino="ok"] {
   border: 2px solid var(--color-verde);
 }
