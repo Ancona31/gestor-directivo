@@ -58,13 +58,14 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 RELEVO 30-dic-2026 (quincuagésima segunda parte, 05:50 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 
-- **Pedido 137, en curso** (Ángel ya dio la orden de construir): «Mi paciente está en piso» cuando no hay nada que mostrar. Rama `claude/piso-corregir-datos`, copia `wt-123`, sobre `3f2b1421e`, sin base. Primer commit `3e488bda5`.
-  - Pieza nueva `Revisar.tsx`: «Revise bien el nombre y el número», con lo que escribió para corregirlo ahí y «Buscar otra vez». Mismo texto en todos los casos. También en «Mi fecha de cirugía», donde pasaba igual. Al abrir y al volver a la página, pregunta otra vez (`useAlDia`).
-  - El número va en la sesión firmada de la pestaña; la CURP y el teléfono solo en memoria: tras recargar, la CURP se vuelve a pedir.
-  - Hecho: tipos, eslint, `verificar` y pruebas de atención. **Falta:** la salida de la suite unitaria completa, el navegador (`e2e/zz-rev.spec.ts` en `wt-e2e`, no se sube; fotos en `cap137`), revisión de Acceso, PR propio, captura para Ángel por el PM y su sí antes de unir.
-  - **Trampa:** choca en `Fecha.tsx` con `2652b3875` (bloque A) y `6b88ab61b` (bloque B). El que entre segundo lo resuelve: se quedan los dos cambios, sin `telefono` ni `alCambiarTelefono`, con `revisar`. Avisar a Base y a Quirófano, o resolverlo aquí si el A entra antes.
+- **Pedido 137:** PR **424** (`claude/piso-corregir-datos`, `40517dba6`, copia `wt-123`), sin base, todo en verde en local. Espera a Acceso, a Rendimiento y el sí de Ángel a la captura (https://claude.ai/artifact/GTJkPeUULFt6gvJbFPbhS1). Las páginas del paciente **no se actualizan solas** (Ángel): leen al entrar, al abrir la pantalla, con «Buscar otra vez» y al recargar. «Su turno» (cada 10 s) no se toca hasta que opine Rendimiento.
+  - **Trampa:** choca en los `import` de `Fecha.tsx` con la 1481/1482; Base ya sabe cómo. Si el bloque A entra primero, lo resuelvo yo.
+- **`bloque-lista`: un solo PR que armo yo**, después de los bloques A, B y el de Piso (1500 a 1504). Ángel ya dio la orden de construir todo:
+  - **138 a)** el calendario abre en Semana, no en Mes. **138 b)** tele: «9 lugares libres para cita con jefatura de servicio»; con uno, «1 lugar libre para cita…». Lleno, igual. Revisa Acceso.
+  - **135** «Pacientes», como la maqueta (rama `claude/pacientes-del-dia`). Migración **1505**. Revisa Quirófano.
+  - **142** en «Mi paciente está en piso»: «Valoración por Neumología» en «falta» y «Listo, en espera de que le asignen fecha». Migración **1508**, encima de la 1507 de Piso (pedido 141). Se lee el motivo `falta_valoracion` de `app.protocolo_juicio` y se agrega en `app.atencion_grupo_de`; el nombre solo si está en `cat_servicios_interconsulta`, si no «Valoración por otro servicio»; nunca texto libre. No cuentan las que se repiten. Revisan Piso y Acceso; captura para Ángel.
+  - De otros: Quirófano (139, aviso de vacaciones) y Piso (136, entrada, y 141). Capturas de lo que no estaba en maqueta.
 - **Bloques A y B:** ver abajo; ayudar si algo choca va junto con esto.
-- **Pedido 135:** aprobado, guardado y sin construir hasta la orden de Ángel.
 
 RELEVO 30-dic-2026 (quincuagésima primera parte, 01:30 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 - **Pedido en curso (PM, 00:52):** subir el 393 (1467) y, justo detrás, la tele 398 (1468); avisarle en verde con cada sha y sin contestar ese mensaje. Antes entran el 391 (1465) y el 392 (1466).
