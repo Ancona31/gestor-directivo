@@ -86,14 +86,15 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 30-dic, 06:17 UTC (manda sobre lo de abajo)
-- **Bloque A unido** (423, develop f55faa0ea). 399 cerrado.
-- **Staging:** la 1485 falló una vez (faltaba cargar `pg_trgm`); corregida en el PR 426, unido (develop 4891059c) y aplicada en la corrida 52694933302. Staging al día. Bloque B unido (7f499932) y sus diez migraciones aplicadas.
-- **Ensayo como en staging** (hacerlo antes de cada bloque): `scratchpad/sb1475` hace `db reset` hasta un número, `scripts/demo.sh simular|sembrar|mesa` contra 56322 y luego `supabase db push --db-url` desde `scratchpad/push2`. Pasan el bloque B (b356c0805) y Piso (1500 a 1504) sobre la 1485 corregida.
-- **125 cerrado:** PR 427 unido (33bf3bb6) y 1500 a 1504 aplicadas en staging (corrida 52698640405). Separación de claves y llaves completa.
-- **127 d de Piso** (1cebb257b): pasa, enviado; solo falta que agreguen una espera en su prueba. Va en `bloque-lista`.
-- **Trampa:** si PostgreSQL local está apagado, buscar «ERROR» en la salida de psql da pruebas buenas falsas; mirar el código de salida.
-- **Siguiente:** PR chico con los dos menores del 399 y el desempate por id de la lista del acta (coordinar con el PM; necesita número).
+## AHORA: 30-dic, 07:35 UTC (manda sobre lo de abajo)
+- **Unidos y aplicados en staging:** bloque A (423), 426 (la 1485 corregida), bloque B (425) y Piso (427, 1500 a 1504). develop 33bf3bb6. **125 cerrado**; separación de claves y llaves completa. 399 cerrado.
+- **En curso 1, mi PR chico** (`base/menores-de-programar`, carpeta `scratchpad/chico`, sin commit todavía; sin SQL). Trae: `src/componentes/ui/segundo-toque.ts` con su prueba, usado en `Notificacion.tsx` (el segundo toque a un botón del aviso no cae en lo que queda ahí, 0.8 s y 32 px), y en `e2e/programar-la-ultima.spec.ts` dos pruebas (ese doble toque, y salir con «atrás» en computadora e iPad acostado). Falla sin el arreglo y pasa con él.
+  - Corren las 690 de navegador que usan «Deshacer» (`scratchpad/e2e-chico.log`). **Por aclarar:** `antecedentes-en-su-renglon:533` y `donadores-cuantos:143` caen en un «Deshacer» que no contó; ver si es mi cambio (dos toques a propósito muy seguidos en el mismo lugar). Las de webkit caen porque aquí no hay ese navegador; `donadores-cuantos:113`, «Enlace no válido», ver sola.
+  - Al quedar: abrir el PR; lo revisa **Rendimiento** (el PM ya lo dijo). Si choca con el 339 de Piso, entra primero el 339 y yo traigo develop.
+- **En curso 2, revisar la 1513 de Quirófano** (`qx-acta-sin-azar`, 02f8f0375, pedido 2026-12-30-145): desempata por id las listas del acta. Correr en base nueva 1513, 1175, 1256, 1309, 1469, 1470, 1486, 1487 y 999, y el ensayo sin superusuario. Si pasa, avisar a Quirófano y a Administrativo (entra en `bloque-lista`), con «Compatible con MCP».
+- **127 d de Piso** (1cebb257b): pasa, enviado; ellos agregan una espera en su prueba.
+- **Ensayo como en staging** (antes de cada bloque): carpeta con `supabase/` hasta el número ya aplicado, `supabase db reset`, `scripts/demo.sh simular|sembrar|mesa` contra 56322 y luego `supabase db push --db-url`. Tras unir, leer la corrida de «Migraciones a staging» y decirle al PM.
+- **Trampas:** con PostgreSQL local apagado, buscar «ERROR» en la salida de psql da pruebas buenas falsas: mirar el código de salida. La máquina se reinicia: `service postgresql start` y `scratchpad/levantar.sh`. Tras `db reset` falta `supabase/local/rol_pruebas_e2e.sql`.
 
 ## AHORA: 30-dic, 05:50 UTC (anterior)
 **Pedido en curso: BLOQUE A** (Project Manager, 05:20). La fila entra en dos bloques, cada uno con un solo PR; Ángel quiere que esté dentro a las 12:00 UTC. Yo armo el A; Quirófano, el B encima (`bloque-b`).
