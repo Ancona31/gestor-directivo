@@ -1,8 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { avisoVisto } from "./apoyo/avisos";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
+import { destapado } from "./apoyo/destapado";
 import { cierreAbiertoEnBD, enLaEntrega, relojEnVentanaEntrega } from "./apoyo/entrega";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { camasDelCatalogo, pacienteEn } from "./apoyo/salidas";
@@ -25,8 +26,8 @@ import {
  * no vuelve; es de ese paciente y de esa persona; y si mientras tanto alguien cambió algo, se avisa antes de guardar.
  * Contra el Supabase local y con datos ficticios.
  *
- * Capturas para Ángel: CAPTURAS_ATRAS=<carpeta> deja, a 390 y a 1280 px, `grave-escrito`, `grave-de-vuelta`, `grave-cambio`,
- * `resumen-a-medias`, `protocolo-de-vuelta`, `completar-de-vuelta`, `actualizar-de-vuelta` y `entrega-de-vuelta`.
+ * Capturas para Ángel: CAPTURAS_ATRAS=<carpeta> deja, a 390 y a 1280 px, `grave-de-vuelta`, `grave-cambio` y
+ * `resumen-a-medias`.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(150_000);
@@ -118,11 +119,12 @@ async function graveDeCero(page: Page) {
 }
 
 for (const ancho of [390, 1280]) {
-  const foto = async (page: Page, nombre: string) => {
+  const foto = async (page: Page, nombre: string, queVe: Locator) => {
     const carpeta = process.env.CAPTURAS_ATRAS;
     if (!carpeta) return;
     mkdirSync(carpeta, { recursive: true });
     await page.waitForTimeout(900);
+    await destapado(queVe);
     await page.screenshot({ path: `${carpeta}/${nombre}-${ancho}.png` });
   };
 
@@ -137,12 +139,11 @@ for (const ancho of [390, 1280]) {
       await entrarComoResidente(page, s);
       await page.goto(ruta);
       await escribirGrave(page);
-      await foto(page, "grave-escrito");
 
       await ir(page, OTRA_PANTALLA);
       await atras(page, ruta);
       await expect(motivo(page)).toHaveValue(ESCRITO, T);
-      await foto(page, "grave-de-vuelta");
+      await foto(page, "grave-de-vuelta", motivo(page));
 
       // Otro paciente: nada de lo del primero.
       await ir(page, `/censo/${otro}/grave`);
@@ -189,7 +190,7 @@ for (const ancho of [390, 1280]) {
         T,
       );
       expect(graveDe(id)).toBe("Motivo de la segunda");
-      await foto(page, "grave-cambio");
+      await foto(page, "grave-cambio", paso(page).locator('[data-cambio="grave"]'));
       await avisoVisto(page);
       await guardar(page);
       await expect.poll(() => graveDe(id), T).toBe(ESCRITO);
@@ -202,7 +203,7 @@ for (const ancho of [390, 1280]) {
       await escribirGrave(page);
       await ir(page, "/hoy");
       await expect(page.getByText("Lo dejaste a medias").locator("visible=true")).toBeVisible(T);
-      await foto(page, "resumen-a-medias");
+      await foto(page, "resumen-a-medias", page.getByText("Lo dejaste a medias"));
       await page
         .getByRole("link", { name: /Continuar/ })
         .or(page.getByRole("button", { name: /Continuar/ }))
@@ -232,7 +233,6 @@ for (const ancho of [390, 1280]) {
       await atras(page, ruta);
       // Sin tocar nada más ya se puede iniciar: «No requiere material» sigue contestado.
       await expect(iniciar).toBeEnabled(T);
-      await foto(page, "protocolo-de-vuelta");
       await iniciar.click();
       await expect
         .poll(
@@ -254,7 +254,6 @@ for (const ancho of [390, 1280]) {
       await ir(page, OTRA_PANTALLA);
       await atras(page, ruta);
       await expect(campo(page, "Nota (opcional)")).toHaveValue("Afebril, tolera la dieta", T);
-      await foto(page, "actualizar-de-vuelta");
     });
 
     test("«Completar ingreso»: las crónicas marcadas siguen con «atrás»", async ({ page }) => {
@@ -282,7 +281,6 @@ for (const ancho of [390, 1280]) {
       await expect(cual("cronicas")).toBeVisible(T);
       await expect(marcada).toHaveCount(1, T);
       expect(await marcada.innerText()).toBe(nombre);
-      await foto(page, "completar-de-vuelta");
     });
 
     test("entrega de guardia: «Qué vigilar» sigue al volver con «atrás»", async ({ page }) => {
@@ -316,7 +314,6 @@ for (const ancho of [390, 1280]) {
         "Hb de control a las 12",
         T,
       );
-      await foto(page, "entrega-de-vuelta");
     });
   });
 }
