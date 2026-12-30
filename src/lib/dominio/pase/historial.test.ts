@@ -243,6 +243,33 @@ describe("historial del pase", () => {
     });
   });
 
+  it("la suspensión dice su motivo en palabras, no la clave (1475)", () => {
+    const de = (causa: string, detalle: string | null = null) =>
+      armarHistorialPase(
+        [
+          {
+            clase: "suspension",
+            clave: "s:1",
+            en: en("2026-12-10"),
+            causa,
+            detalle,
+            texto: "Clavo",
+          },
+        ],
+        {
+          ingresoEn: en("2026-12-07"),
+          zona: ZONA,
+          hoy: "2026-12-11",
+          config: null,
+          ultimoPase: null,
+        },
+      ).flatMap((d) => d.entradas)[0].detalle;
+    expect(de("egreso_traslado")).toMatch(/traslado a otra unidad/);
+    expect(de("egreso_otra", "Se va a su pueblo")).toMatch(/· Se va a su pueblo$/);
+    expect(de("falta_insumos")).not.toContain("_");
+    expect(de("clave_que_no_existe")).toBe("clave_que_no_existe");
+  });
+
   it("dice «no aplica» apagado y los movimientos", () => {
     const todas = armar().flatMap((d) => d.entradas);
     expect(todas.find((e) => e.clave === "p:na")).toMatchObject({

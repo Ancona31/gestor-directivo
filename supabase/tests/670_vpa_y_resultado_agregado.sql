@@ -122,7 +122,7 @@ begin
   assert not has_function_privilege('anon', 'app.fn_agregar_resultado_pendiente(uuid, text, uuid)', 'EXECUTE');
   -- El egreso marca su cierre (parche de 0670).
   assert position('argus.cierre_al_egreso' in pg_get_functiondef(
-    'app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid, jsonb)'::regprocedure)) > 0;
+    'app.fn_egresar_censo(uuid, public.tipo_egreso, public.medio_egreso, text, text, jsonb, text, timestamptz, text, uuid, jsonb, jsonb)'::regprocedure)) > 0;
 end $$;
 
 set local role authenticated;
