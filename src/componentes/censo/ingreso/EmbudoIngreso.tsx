@@ -100,6 +100,7 @@ import {
 } from "@/app/(personal)/censo/ingresar/acciones";
 import { BuscadorProcedimiento } from "@/componentes/quirofano/BuscadorProcedimiento";
 import { nombreDelCatalogo } from "@/lib/dominio/quirofano/cie";
+import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";
 import { EXPLICACION_COMPLEMENTO } from "@/lib/dominio/complemento";
 import { useBuscadorDiagnosticos } from "@/componentes/censo/useBuscadorDiagnosticos";
 import { buscarOperacionExterna } from "@/lib/servidor/quirofano/solicitud-externa";
@@ -173,6 +174,7 @@ import {
   TRATAMIENTO_DE_PROPOSITO,
   cirugiaALigar,
   ligablesDelProposito,
+  ligarOk,
   pideMaterial,
   posoperadoDeExterna,
   urgenciaRegistrada,
@@ -1804,7 +1806,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           ayuda:
             d.proposito === "posoperado"
               ? "Ya está cerrada en Quirófano: se liga y no se captura dos veces."
-              : "Ya está programada en Quirófano: entra «Programado» con su día.",
+              : !lista.some((c) => c.suspendida)
+                ? "Ya está programada en Quirófano: entra «Programado» con su día."
+                : lista.length > 1
+                  ? "Elige la que se le va a hacer."
+                  : "Se suspendió y espera fecha: se reprograma esa misma.",
           contenido: (
             <GrupoOpcionesEmbudo etiqueta="Cirugías en Quirófano">
               {lista.map((c) => (
@@ -1814,7 +1820,12 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   titulo={
                     formatoProcedimiento(c.procedimiento) || (c.diagnostico.texto ?? "Cirugía")
                   }
-                  descripcion={[c.programada?.texto, c.cirujano?.nombre]
+                  descripcion={[
+                    c.programada?.texto,
+                    c.suspendida && `Suspendida el ${fechaDiaMes(c.suspendida.fecha)}`,
+                    c.suspendida?.causa,
+                    c.cirujano?.nombre,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                   icono={d.proposito === "posoperado" ? "tijeras" : "calendario"}
@@ -3848,6 +3859,9 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 cirugiaALigar(d)
                   ? `Se liga: ${
                       cirugiaALigar(d)?.programada?.texto ??
+                      (cirugiaALigar(d)?.suspendida
+                        ? `suspendida el ${fechaDiaMes(cirugiaALigar(d)!.suspendida!.fecha)}`
+                        : null) ??
                       (formatoProcedimiento(
                         cirugiaALigar(d)?.procedimiento ?? { cie9: null, texto: null },
                       ) ||
@@ -3855,6 +3869,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                     }`
                   : undefined
               }
+              etiqueta={pendiente(!ligarOk(d))}
               onClick={editar(ligablesDelProposito(d).length ? "ligar" : "proposito")}
             />
           ) : null}
@@ -4158,8 +4173,15 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
           puedeSaltar
             ? () =>
                 !ocupado &&
-                // Falta el Sí/No del material: primero esa pregunta y, al contestarla, el resumen.
-                enviar(materialOk(d) ? { tipo: "resumen" } : { tipo: "editar", paso: "material" })
+                // Falta decir si se liga la suspendida, o el Sí/No del material: primero esa pregunta y,
+                // al contestarla, el resumen.
+                enviar(
+                  !ligarOk(d)
+                    ? { tipo: "editar", paso: "ligar" }
+                    : materialOk(d)
+                      ? { tipo: "resumen" }
+                      : { tipo: "editar", paso: "material" },
+                )
             : undefined
         }
         resuelto={resuelto}

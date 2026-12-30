@@ -96,7 +96,14 @@ begin
     r := app.cirugias_ligables(v_nss, '1M1990OR');
     assert jsonb_array_length(r) = 1 and r #>> '{0,cirugia_id}' = c::text and r #>> '{0,para}' = 'operarse' and r #>> '{0,estado}' = 'suspendida'
        and r #> '{0,programada}' = 'null' and r #>> '{0,suspendida,causa}' = 'Falta de insumos'
-       and r #>> '{0,suspendida,fecha}' = app.hoy_de_la_unidad(pg_temp.k('u' || h))::text, r::text;
+       and r #>> '{0,suspendida,fecha}' = app.hoy_de_la_unidad(pg_temp.k('u' || h))::text and r #> '{0,suspendida,falta_material}' = 'false', r::text;
+    -- Lo llevaba y no está pedido: el ingreso lo vuelve a preguntar; pedido, no.
+    update public.cirugias set requiere_material = true where id = c;
+    assert app.cirugias_ligables(v_nss, '1M1990OR') #> '{0,suspendida,falta_material}' = 'true';
+    insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, nombre, estado, solicitada_por)
+      values (pg_temp.k('u' || h), pg_temp.k('s' || h), 'externa', c, 'Clavo ficticio', 'solicitado', pg_temp.k(case h when 'a' then 'p-ana' else 'p-carla' end));
+    assert app.cirugias_ligables(v_nss, '1M1990OR') #> '{0,suspendida,falta_material}' = 'false';
+    r := app.cirugias_ligables(v_nss, '1M1990OR');
     -- La vecina no la ve.
     perform pg_temp.soy(case h when 'a' then 'carla' else 'ana' end);
     assert app.cirugias_ligables(v_nss, '1M1990OR') = '[]';
@@ -158,7 +165,7 @@ end $$;
 
 -- ── 4, 6 y 11. Se cierra, se deshace; en los dos hospitales ──────────────────────────────────────
 do $$
-declare r jsonb; h text; antes jsonb; ahora jsonb; v_clave uuid; u uuid;
+declare r jsonb; h text; antes jsonb; ahora jsonb; v_clave uuid; u uuid; p public.atencion_personas;
 begin
   foreach h in array array['a', 'b'] loop
     perform pg_temp.suspendida('op' || h, 'Clavo de fémur derecho', h);
@@ -177,6 +184,9 @@ begin
     -- El mismo envío repetido contesta lo mismo.
     assert pg_temp.cierra('op' || h, '{}', v_clave) -> 'suspendida' = r -> 'suspendida';
     assert app.cierre_de_cirugia(u) -> 'suspendida_operada' = r -> 'suspendida';
+    -- Lo que lee la familia: esa cirugía ya no se dice; nunca que se operó de urgencia.
+    p := jsonb_populate_record(p, jsonb_build_object('unidad_id', pg_temp.k('u' || h), 'servicio_id', pg_temp.k('s' || h)));
+    assert app.atencion_cirugia_de(p, pg_temp.t('c-op' || h)) is null;
     -- La vecina no la encuentra.
     perform pg_temp.soy(case h when 'a' then 'carla' else 'ana' end);
     assert pg_temp.no_la_ve(format('select app.fn_deshacer_suspendida_operada(%L)', u));

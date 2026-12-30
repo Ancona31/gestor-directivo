@@ -1994,6 +1994,7 @@ begin
     ('app.quirofano_cumplir_pendiente_cierre(public.cirugias, uuid, text)', '{}'),
     ('app.cierre_de_cirugia(uuid)', '{authenticated}'),
     ('app.fn_cerrar_cirugia(uuid, jsonb, text, uuid)', '{authenticated}'),
+    ('app.fn_deshacer_suspendida_operada(uuid)', '{authenticated}'),  -- 1525
     ('app.fn_suspender(uuid, text, text, text, text, text, uuid, text[])', '{authenticated}'),
     ('app.cola_suspendidas()', '{authenticated}'),
     ('app.sin_cierre_registrado()', '{authenticated}'),

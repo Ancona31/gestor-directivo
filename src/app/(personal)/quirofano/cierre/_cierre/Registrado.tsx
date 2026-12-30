@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Icono } from "@/componentes/ui";
 import type { CierreBd } from "@/lib/datos/quirofano/cierre";
 import { HERIDAS, SALIDAS_OPERADO, conCodigo } from "@/lib/dominio/quirofano/cierre";
+import { fechaDiaMes } from "@/lib/dominio/quirofano/dia";
 import { FilasCirugia } from "./Planeada";
 import "./cierre.css";
 
@@ -57,7 +58,9 @@ export function Registrado({
       : c.estado === "suspendida"
         ? "Suspendida"
         : c.estado === "cancelada"
-          ? "Cancelada"
+          ? s?.operada_el
+            ? "Ya se operó"
+            : "Cancelada"
           : "Sin fecha";
   return (
     <div className="cz" data-cierre-registrado={c.estado}>
@@ -79,7 +82,11 @@ export function Registrado({
         >
           <Icono
             nombre={
-              c.estado === "realizada" ? "cheque" : c.estado === "suspendida" ? "pausa" : "cruz"
+              c.estado === "realizada" || s?.operada_el
+                ? "cheque"
+                : c.estado === "suspendida"
+                  ? "pausa"
+                  : "cruz"
             }
             tamano={30}
           />
@@ -135,7 +142,16 @@ export function Registrado({
           {s.salio_en ? (
             <Fila k="Ya no espera fecha" v="El paciente egresó" />
           ) : s.tipo === "suspendida" ? (
-            <Fila k="Reprogramada" v={s.resuelta ? "Sí" : "Todavía no"} />
+            <Fila
+              k="Reprogramada"
+              v={
+                s.operada_el
+                  ? `No: se operó de urgencia el ${fechaDiaMes(s.operada_el)}`
+                  : s.resuelta
+                    ? "Sí"
+                    : "Todavía no"
+              }
+            />
           ) : null}
         </div>
       ) : null}

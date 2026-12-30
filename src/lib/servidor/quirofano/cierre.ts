@@ -48,6 +48,13 @@ export async function cerrarCirugiaAccion(
   return conSesion((cliente) => casos.cerrarCirugia(cliente, cirugiaId, datos, via, clave));
 }
 
+/** «Deshacer» de la suspendida que se cerró sola al operarla de urgencia (1525). */
+export async function deshacerSuspendidaOperadaAccion(
+  cirugiaId: string,
+): Promise<Resultado<{ material: casos.MaterialQueRegresa }>> {
+  return conSesion((cliente) => casos.deshacerSuspendidaOperada(cliente, cirugiaId));
+}
+
 /** A dónde fue el de consulta externa, ya cerrada, o el reintento de su ingreso (1261). */
 export async function cambiarDestinoAccion(
   cirugiaId: string,

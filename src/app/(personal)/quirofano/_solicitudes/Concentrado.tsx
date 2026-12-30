@@ -1135,13 +1135,16 @@ function SelectorProtocolo({
 
 // ── Piezas de la tabla y las tarjetas ────────────────────────────────────────────────────────────
 
+/** 1525: la base cierra así la suspendida que se operó de urgencia. */
+const SE_OPERO_DE_URGENCIA = "Se operó de urgencia";
+
 function PildoraEstado({ s }: { s: SolicitudServicio }) {
   const texto =
     s.estado === "retirada"
       ? "Retirada por el médico"
       : s.estado === "cancelada" && s.cerradaPor === "jefatura"
         ? "Quitada de la cola por la jefatura"
-        : s.estado === "cancelada"
+        : s.estado === "cancelada" && s.motivo !== SE_OPERO_DE_URGENCIA
           ? "Cancelada en el quirófano"
           : null;
   const pildora = (

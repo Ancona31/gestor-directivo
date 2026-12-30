@@ -261,9 +261,17 @@ end$b$);
   perform pg_temp.cambiar_1525('app.cirugia_ligable_json(public.cirugias)',
     $a$    'cerrada_en', c.cerrada_en,$a$,
     $b$    'suspendida', (select jsonb_build_object('fecha', app.fecha_local(s.registrada_en, app.zona_horaria_unidad(c.unidad_id)),
-                                                'causa', app.causa_texto(s.causa))
+                                                'causa', app.causa_texto(s.causa),
+                                                -- Lo lleva y no está pedido (se canceló con ella): el ingreso lo vuelve a preguntar.
+                                                'falta_material', c.requiere_material and not exists (
+                                                  select from public.solicitudes_material m
+                                                   where m.cirugia_id = c.id and m.servicio_id = c.servicio_id
+                                                     and m.unidad_id = c.unidad_id and m.anulada_en is null))
                      from app.suspension_abierta(c.unidad_id, 'cirugia', c.id) s where s.id is not null),  -- 1525
     'cerrada_en', c.cerrada_en,$b$);
+  -- La que tiene fecha va primero.
+  perform pg_temp.cambiar_1525('app.cirugias_ligables(text, text)',
+    $a$order by c.estado desc,$a$, $b$order by (c.estado = 'suspendida'), c.estado desc,$b$);
 
   -- No se crea otra.
   perform pg_temp.cambiar_1525('app.programar_paciente(uuid, uuid, uuid, uuid, uuid, uuid, jsonb, boolean, boolean, text, text, text, text)',

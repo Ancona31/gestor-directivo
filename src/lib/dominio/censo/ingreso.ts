@@ -751,7 +751,7 @@ export const estudiosDeImagenOk = (
  * el que se eligió.
  */
 export const obligatoriosOk = (d: DatosEmbudoIngreso) =>
-  obligatoriosSalvoMaterial(d) && materialOk(d);
+  obligatoriosSalvoMaterial(d) && ligarOk(d) && materialOk(d);
 /**
  * Todo lo obligatorio menos el Sí/No del material: con esto ya se ofrece «Ir al resumen», que pasa
  * antes por «¿Requiere material?» si falta (un toque, sin recorrer los pasos de en medio).
@@ -781,7 +781,7 @@ export function urgenciaRegistrada(d: DatosEmbudoIngreso): CirugiaLigable | null
 export const posoperadoDeExterna = (d: Pick<DatosEmbudoIngreso, "via" | "proposito">) =>
   d.via === "consulta_externa" && d.proposito === "posoperado";
 
-/** Las ligables que corresponden a lo que contestó: posoperado → realizadas; operarse → programadas. */
+/** Las ligables que corresponden a lo que contestó: posoperado → realizadas; operarse → programadas y suspendidas. */
 export function ligablesDelProposito(d: DatosEmbudoIngreso): CirugiaLigable[] {
   if (d.via !== "consulta_externa" || (d.proposito !== "posoperado" && d.proposito !== "cirugia"))
     return [];
@@ -789,21 +789,30 @@ export function ligablesDelProposito(d: DatosEmbudoIngreso): CirugiaLigable[] {
   return (d.ligables ?? []).filter((c) => c.para === para);
 }
 
-/** La cirugía que se ligará: la elegida o, si hay una sola, esa (preseleccionada). */
+/**
+ * La cirugía que se ligará: la elegida o, si hay una sola con fecha (o ya operada), esa (preseleccionada). La
+ * suspendida nunca se elige sola (1525).
+ */
 export function cirugiaALigar(d: DatosEmbudoIngreso): CirugiaLigable | null {
   const l = ligablesDelProposito(d);
   if (d.ligar === "") return null;
   if (d.ligar) return l.find((c) => c.cirugiaId === d.ligar) ?? null;
-  return l.length === 1 ? l[0] : null;
+  const conFecha = l.filter((c) => !c.suspendida);
+  return conFecha.length === 1 ? conFecha[0] : null;
 }
+/** Tiene una suspendida: hay que decir si se liga o es «Ninguna de estas», para no crear otra. */
+export const ligarOk = (d: DatosEmbudoIngreso) =>
+  d.ligar === "" || !!cirugiaALigar(d) || !ligablesDelProposito(d).some((c) => c.suspendida);
 
 /**
  * ¿Se pregunta el material? Cuando queda para cirugía (con protocolo), salvo el posquirúrgico y el
- * que se interna con su cirugía de Quirófano ligada (el material ya lo dice esa solicitud).
+ * que se interna con su cirugía de Quirófano ligada (el material ya lo dice esa solicitud, salvo que
+ * se haya suspendido y su pedido ya no exista).
  */
 export function pideMaterial(d: DatosEmbudoIngreso): boolean {
   if (d.via === "posquirurgico" || !conProtocolo(d)) return false;
-  return !(d.via === "consulta_externa" && cirugiaALigar(d)?.para === "operarse");
+  const c = d.via === "consulta_externa" ? cirugiaALigar(d) : null;
+  return c?.para !== "operarse" || !!c.suspendida?.faltaMaterial;
 }
 export const materialOk = (d: DatosEmbudoIngreso) =>
   !pideMaterial(d) || d.material === "si" || d.material === "no";

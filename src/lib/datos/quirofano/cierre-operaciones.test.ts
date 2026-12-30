@@ -6,6 +6,7 @@ import {
   cerrarCirugia,
   comoSale,
   decidirResultado,
+  deshacerSuspendidaOperada,
   noRealizada,
   prepararResultado,
 } from "./cierre-operaciones";
@@ -32,6 +33,30 @@ describe("casos de uso de Quirófano con un cliente recibido", () => {
       codigo: "datos",
     });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("«Deshacer» de la suspendida que se cerró sola (1525): qué pasó con su material", async () => {
+    expect(await deshacerSuspendidaOperada(cliente, "x")).toMatchObject({ ok: false });
+    expect(rpc).not.toHaveBeenCalled();
+    for (const [de, a] of [
+      ["igual", "regreso"],
+      ["solicitado", "regreso"],
+      ["otro", "otro"],
+      [null, null],
+    ] as const) {
+      rpc.mockResolvedValue({
+        data: { cirugia_id: ID, material: de, repetido: false },
+        error: null,
+      });
+      expect(await deshacerSuspendidaOperada(cliente, ID)).toEqual({ ok: true, material: a });
+    }
+    expect(rpc.mock.lastCall).toEqual(["fn_deshacer_suspendida_operada", { p_cirugia: ID }]);
+    const mensaje = "El paciente ya egresó: esa cirugía ya no se reprograma";
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: "P0001", message: mensaje, hint: "paciente_egresado" },
+    });
+    expect(await deshacerSuspendidaOperada(cliente, ID)).toMatchObject({ ok: false, mensaje });
   });
 
   it("suspender manda los estudios que faltan, solo si se marcaron", async () => {
@@ -67,6 +92,7 @@ describe("casos de uso de Quirófano con un cliente recibido", () => {
       saleMotivo: null,
       destino: null,
       ingreso: null,
+      suspendida: null,
     });
   });
 
