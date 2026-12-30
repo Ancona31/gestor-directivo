@@ -22,7 +22,7 @@ const dia = (mas = {}) =>
     config: { dias: [1, 2, 3, 4, 5], abre: "08:00", cierra: "11:00", cupo: 20 },
     ...{ cerrados: [], dias: {}, cupo: 20, dados: 7, quedan: 13, abre: false },
     turnos: [turno(4, { llamado_en: ya, entro_en: ya }), turno(5), turno(6), turno(7)],
-    pasaron: [turno(1, { entro_en: ya }), turno(2, { entro_en: ya }), turno(3)],
+    pasaron: [turno(1, { entro_en: ya }), turno(2, { entro_en: ya }), turno(3, { llamado_en: ya })],
     ...mas,
   });
 

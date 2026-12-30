@@ -73,6 +73,7 @@ describe("lo que dice la tele", () => {
         { numero: 11, quien: "Rosa M.", estado: "dentro" },
         { numero: 12, quien: "Iván C.", estado: "espera" },
       ],
+      cupo: 20,
       libres: 6,
       sinTurnos: null,
       anuncios: [{ dibujo: "aviso", titulo: null, texto: null, imagen: "i1" }],
@@ -184,7 +185,7 @@ describe("el jefe", () => {
         { ...turno, numero: 3 },
       ],
       pasaron: [
-        { ...turno, numero: 4 },
+        { ...turno, numero: 4, llamado_en: "2026-12-28T15:00:00Z" },
         { ...turno, numero: 1, entro_en: "2026-12-28T15:00:00Z" },
       ],
     });

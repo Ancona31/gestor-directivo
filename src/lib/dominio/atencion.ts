@@ -284,6 +284,8 @@ export type LoDeLaTele =
       esperan: boolean;
       /** Los turnos de hoy; null, el jefe apagó la lista. */
       lista: TurnoEnLista[] | null;
+      /** Ya no se enseña; lo lee la tele que se quedó abierta con la versión anterior. Se quita en otra entrega. */
+      cupo: number;
       /** Los lugares que se pueden tomar en este momento. */
       libres: number;
       /** Hoy no se dan turnos, todavía no es hora o ya pasó. Que se hayan acabado no cuenta aquí: null, con 0 `libres`. */
@@ -477,7 +479,7 @@ export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => 
     tomado: String(t.tomado_en),
     llamado: siHay(t.llamado_en),
     entro: siHay(t.entro_en),
-    cierre: cerrado ? (t.entro_en ? "paso" : "no_llego") : null,
+    cierre: cerrado ? (t.entro_en || !t.llamado_en ? "paso" : "no_llego") : null,
     caso: t.caso ? leerCaso(objeto(t.caso), hoy, direccion) : null,
   });
   return {
@@ -542,6 +544,7 @@ export function leerTele(datos: unknown, qr: TrazoQR | null): LoDeLaTele {
           estado: ESTADOS_DEL_TURNO.find((e) => e === t.estado) ?? "espera",
         }))
       : null,
+    cupo: hoy.cupo,
     libres: hoy.porAbrir ? 0 : hoy.quedan,
     sinTurnos: sinTurnosEnLaTele(hoy, o.cerrada === true),
     anuncios: lista(o.anuncios).map(leerAnuncio),
