@@ -223,7 +223,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1464 (397, unido); la 1462 no se usa. **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen 391 (1465; trae `develop` por el 411) y 392 (1466), ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1465 (391, unido); la 1462 no se usa. **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen 392 (1466), 393 (1467) y 398 (1468), ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
@@ -243,7 +243,6 @@ La última en `develop` es la 1464 (397, unido); la 1462 no se usa. **Para que l
 | 1474 | 1474 | Piso | PR 361 (pedido 102), sí lleva migración; lo pasa Material en 212b6a9b2, con MCP sí; al final de la fila |
 | 1463 | 1463 | Piso | El «No apto» que podría quedar tapado, primero de los 18 casos; detrás de la 1459 |
 | 1471 | 1472 | Acceso | Cierre de fases 1 y 2: `rol_del_servicio` (1471, revisa Piso) y 13 funciones (1472, revisa Base) |
-| 1465 | 1465 | Acceso | PR 391, suplente de fuera que queda como médico de base; aprobado por Ángel; revisa Administrativo |
 | 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931, con MCP sí; al día con el 389 y en verde en 822b28de8; entra después del 397, el 411 y el 391 |
 | 1467 | 1467 | Administrativo | PR 393, separación entre hospitales, su parte; lo pasa Base en 8d79016c7, con MCP sí |
 | 1468 | 1468 | Administrativo | Lista y pasos del turno en la tele (123), si lleva migración; revisa Acceso |
