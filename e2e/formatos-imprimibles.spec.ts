@@ -13,7 +13,7 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import { imprimirFormato } from "./apoyo/impresion";
+import { imprimirFormato, textoPorHoja } from "./apoyo/impresion";
 import { nssFicticio } from "./apoyo/censo";
 import {
   crearEnlacePersona,
@@ -345,6 +345,16 @@ test("el jefe sube el logo: sale en un formato y en el censo; el residente no ca
   const pdfBlanco = Buffer.from(await blanco.body());
   expect(conImagen(pdfBlanco)).toBe(true);
   expect(textoPDF(pdfBlanco)).toContain("INSTITUCIÓN DE PRUEBA");
+  // Hemoderivados en blanco: tres tantos en dos hojas, dos y uno.
+  const sangre = await page.request.post("/api/formatos", {
+    data: { modo: "blanco", formato: "transfusion" },
+  });
+  expect(sangre.status()).toBe(200);
+  const tantos = await textoPorHoja(Buffer.from(await sangre.body()));
+  expect(tantos.map((t) => t.match(/Tanto \d de 3/g))).toEqual([
+    ["Tanto 1 de 3", "Tanto 2 de 3"],
+    ["Tanto 3 de 3"],
+  ]);
   const censo = await page.request.post("/api/censo/impreso", { data: {} });
   expect(censo.status()).toBe(200);
   const pdfCenso = Buffer.from(await censo.body());
