@@ -1,6 +1,6 @@
 # «Completar protocolo»: la base tampoco guarda encima de lo que no se vio
 
-Va encima de `develop` 422cbf860, que ya trae el #388, el #401, el #385 y el #389.
+Va encima de `develop` abcc61076, que ya trae el #388, el #401, el #385, el #389 y el #411.
 
 ## Qué cambia
 
@@ -50,8 +50,9 @@ Conserva lo del #388: se relee en el servidor antes de escribir, el siguiente to
 
 - `1591_protocolo_lo_visto.sql`: dos hospitales y otro servicio; cinco guardados contra seis cambios ajenos, lo propio, lo anulado, dos tomas del mismo día, claves repetidas, sin lo visto, permisos y firmas únicas.
 - `1591_protocolo_lo_visto.sh`: dos conexiones de verdad, una prueba por función, más el «Apto» desde el pendiente y el ingreso que se reintenta. Con la comparación anulada a propósito, las dos fallan.
-- Con `develop` 422cbf860: `npm run bd:todo` completo, 402 de 402 (en la 1487 no cambió ningún número); unitarias 5234 de 5234, tipos, formato, lint sin errores (2 avisos), `verificar` y `build`.
-- Ensayada junto con «egresar con cirugía», aplicada antes: 18 de 18 pruebas de base de las dos.
+- Con `develop` abcc61076: 143, 145, 591, 593, 985, 999, 1459, 1461, 1463, 1486, 1487, 1488 y 1591, tipos, formato, lint sin errores, `verificar`, unitarias 5234 de 5234 y `build`.
+- Antes, con 422cbf860: `npm run bd:todo` completo, 402 de 402 (en la 1487 no cambió ningún número); unitarias 5234 de 5234, tipos, formato, lint sin errores (2 avisos), `verificar` y `build`.
+- Ensayada junto con «egresar con cirugía», aplicada antes: 19 de 19 pruebas de base de las dos.
 - La prueba de la base entra con la computadora del piso del #385 (`lib/computadora_del_piso.sql`).
 - Firmas al día en 143, 145, 591, 593 y 999: solo se agregó `jsonb` al final.
 - Falta el navegador: `e2e/protocolo-sin-pisar.spec.ts` trae siete pruebas nuevas (cinco con el cambio entre la lectura y el guardado, dos desde el pendiente), aún sin correr.
