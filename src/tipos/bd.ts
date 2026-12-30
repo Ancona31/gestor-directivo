@@ -1328,8 +1328,6 @@ export type Database = {
               "clave": string,"contrato_clave_id": string,"contrato_id": string,"empresa_id": string,"en_extension": boolean
             }[]
                            },
-"corregir_procedimiento":
-{ Args: { "p_cie9": string,"p_clave": string,"p_programacion": string,"p_quien": string,"p_texto": string,"p_unidad": string,"p_visto": Json }; Returns: Json
 "copia_alergias":
 { Args: { "p_programaciones": (string)[],"p_unidad": string }; Returns: Json
                            },
@@ -1341,6 +1339,9 @@ export type Database = {
                            },
 "copia_ve":
 { Args: { "p_cirugia": Json,"s": Json }; Returns: boolean
+                           },
+"corregir_procedimiento":
+{ Args: { "p_cie9": string,"p_clave": string,"p_programacion": string,"p_quien": string,"p_texto": string,"p_unidad": string,"p_visto": Json }; Returns: Json
                            },
 "correo_colegiada":
 { Args: { "p": string,"p_quien": string }; Returns: string
