@@ -21,6 +21,7 @@ import { claveDeIntento } from "./acceso";
 import { clientePrivilegiado } from "./cliente";
 import { cookiesDelHospital } from "./entrada";
 import { esFaltaDePimienta, prehashParaBase } from "./pimienta";
+import { normalizarMatricula } from "@/lib/dominio/plantilla";
 
 /**
  * Registro con un enlace o un QR (1003–1004), con la clave de servicio: quien abre el enlace no
@@ -235,6 +236,8 @@ export async function registrarSolicitud(
       p_servicio_hospital: esDeColegiada(datos.categoria)
         ? (datos.servicioHospital ?? undefined)
         : undefined,
+      p_matricula:
+        datos.categoria === "medico_base" ? normalizarMatricula(datos.matricula ?? "") : undefined,
     });
   // 22023 de la colegiada: un servicio que ya no está, de otra unidad o que solo asiste.
   if (error) return error.code === "22023" && esDeColegiada(datos.categoria) ? "servicio" : "error";

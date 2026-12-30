@@ -1643,7 +1643,7 @@ begin
     ('app.crear_invitacion_registro(uuid, uuid)', '{}'),
     ('app.invitacion_vigente_de_codigo(text)', '{}'),
     ('app.invitacion_de_codigo(text)', '{service_role}'),
-    ('app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea, uuid)', '{service_role}'),
+    ('app.fn_registrar_solicitud(text, uuid, text, text, text, boolean, text, bytea, uuid, text)', '{service_role}'),
     ('app.estado_de_mi_solicitud(text, bytea)', '{service_role}'),
     ('app.fn_retirar_solicitud(text, bytea)', '{service_role}'),
     ('app.jefatura_de_la_sesion()', '{}'),
@@ -1680,6 +1680,7 @@ begin
     -- 1101 · Acceso: registro con enlace, la colegiada.
     ('app.servicios_de_registro(text)', '{service_role}'),
     ('app.renglones_de_solicitudes(uuid, uuid, boolean)', '{}'),
+    ('app.solicitudes_aparte(uuid)', '{}'),
     ('app.dar_alta_solicitud(privado.solicitudes_acceso, uuid)', '{}'),
     -- Guardados de personas con la regla común (1320–1323).
     ('app.fn_cambiar_rotacion(uuid, boolean, date, jsonb, uuid)', '{authenticated}'),
@@ -1700,6 +1701,8 @@ begin
     ('app.fn_nombrar_suplente(uuid, date, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anular_suplencia(uuid)', '{authenticated}'),
     ('app.persona_de_la_jefatura(public.personal, uuid)', '{}'),
+    ('app.exigir_matricula_al_alta()', '{}'),  -- 1493: disparador
+    ('app.matricula_de(uuid, uuid)', '{}'),  -- 1480: la leen las funciones de los formatos
     ('app.fn_editar_persona(uuid, text, text, jsonb, uuid)', '{authenticated}'),
     ('app.cambio_de_activo(uuid)', '{}'),
     ('app.revisar_cambio_de_activo(uuid, bigint)', '{}'),

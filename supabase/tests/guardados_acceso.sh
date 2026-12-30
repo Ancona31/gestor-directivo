@@ -337,9 +337,9 @@ dia() { echo "select app.fn_guardar_dias('${D[3]}', 'quirofano', '{$1}', '{\"dia
 a_la_vez "$(dia 1)" "$(dia 2)"
 caso a-la-vez-dias "cada quien agrega un día y queda uno" "$([[ "$X" != RECHAZO* && "$(dias "${D[3]}")" == 1,2 ]] && echo t || echo f)"
 SOL=("$(uuid)" "$(uuid)")
-q -c "insert into privado.solicitudes_acceso (id, unidad_id, servicio_id, invitacion_id, nombre, nombre_buscable, categoria, equipo)
-  select x, i.unidad_id, i.servicio_id, i.id, 'Solicita Ficticia', 'solicita ficticia', 'medico_base', sha256(convert_to(x::text, 'UTF8'))
-    from privado.invitaciones_registro i, unnest(array['${SOL[0]}', '${SOL[1]}']::uuid[]) x where i.$DE_S and i.revocado_en is null"
+q -c "insert into privado.solicitudes_acceso (id, unidad_id, servicio_id, invitacion_id, nombre, nombre_buscable, categoria, equipo, matricula)
+  select x, i.unidad_id, i.servicio_id, i.id, 'Solicita Ficticia', 'solicita ficticia', 'medico_base', sha256(convert_to(x::text, 'UTF8')), (14819000 + n)::text
+    from privado.invitaciones_registro i, unnest(array['${SOL[0]}', '${SOL[1]}']::uuid[]) with ordinality u(x, n) where i.$DE_S and i.revocado_en is null"
 resolver() { echo "select app.fn_$1_solicitudes(array['$2']::uuid[], '{\"$2\": \"pendiente\"}')"; }
 solicitud() { quedo "select estado = '$2' from privado.solicitudes_acceso where id = '$1'"; }
 a_la_vez "$(resolver rechazar "${SOL[0]}")" "$(resolver autorizar "${SOL[0]}")"
