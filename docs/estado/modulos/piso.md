@@ -83,6 +83,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+    - **RELEVO 30-dic, 22:52 UTC (vale sobre todo lo de abajo):**
+      - **Unido todo lo que estaba en curso:** 445, 452 (149), 439 (97, 1527), 456 (156-A), 455 (154, 1528), 454 («atrás» y «Marcar grave») y 442 (listas).
+      - **156-B:** segunda vuelta de maquetas entregada al PM (https://claude.ai/artifact/YWi6TJHmhVjAtXS4qsdgR8); se recomendó la B. Espera la elección de Ángel; no se construye nada antes.
+      - **97 en Safari:** lo prueba Ángel con la lista marcable; si falla un paso, se corrige enseguida.
+      - **155** (Quirófano, PR 457, 1529): regresado por «Deshacer», que perdía la autorización de programar sin protocolo; corregido en b82c150a0. a9273f185b7d84cc5 revisa solo esa diferencia; luego dictamen a Quirófano y al PM.
+      - **«No se pudo» que se pierde** (pedido del PM para después de los PR): a17e5077e2ec9f4f8 confirma causa y propone corrección, **sin construir**; decide Ángel.
+      - **Después:** la lista de pendientes menores de los bloques de abajo, solo si el PM la pide.
     - **RELEVO 30-dic, 21:22 UTC (vale sobre todo lo de abajo):**
       - **442** (PR en a627ee3d5: 78a076199 + develop 90b85dab2, revisiones de GitHub sin falla): **el PM lo une sin otra revisión** en cuanto pasen en navegador, sobre esa mezcla, las pruebas de listas y las de la hoja de impresión (445 y 97). Las corre a17e5077e2ec9f4f8 en `/home/user/piso-freno`. No escribir al PM hasta tener el sha con eso en verde.
       - **454** («atrás» y «Marcar grave», 35bcf98d9, con develop 90b85dab2): corregido «Continuar» pasados 30 minutos y afirmada la prueba «otra persona lo marcó mientras tanto» (era la prueba). Propias 20 de 20, vecinas 68 de 68. **Falta** el dictamen de Material (solo la diferencia desde 1233f95fa) y el verde; luego REPORTE al PM.
