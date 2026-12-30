@@ -231,7 +231,7 @@ La última en `develop` es la 1466 (392, unido); la 1462 no se usa. **Para que l
 | 1478 | 1478 | Acceso | Pedido 125, PR 407 (58c1b7428, en verde); lo pasa Base, con MCP sí; texto aprobado por Ángel; archivos por ver y su turno |
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1481 | 1483 | Administrativo | Pedido 129: calendario y hora de la cirugía (1481 y 1482; terminado en 2652b3875, lo pasan Acceso y Quirófano; sin PR hasta su turno) y la dirección del QR (1483, 2fb3be4a3; la pasa Acceso y la toma Quirófano para su comprobante); MCP sí. Tras los teléfonos del 128: sin teléfono en la solicitud, no sale el aviso |
-| 1490 | 1491 | Quirófano | Pedido 128: teléfonos, ya también en el detalle (1490; los pasa Material en c5e3fcc5f, con MCP sí; sin PR) y comprobante con QR (1491, después de la 1483 y la 1490) |
+| 1490 | 1491 | Quirófano | Pedido 128: teléfonos, ya también en el detalle (1490; los pasa Material en 1a251eb88, con MCP sí; sin PR) y comprobante con QR (1491, después de la 1483 y la 1490) |
 | 1489 | 1489 | Quirófano | Pedido 128 j, deshacer lo recién programado para hoy; la pasa Material en f8c016d10, con MCP sí; después de la 1485 |
 | 1485 | 1485 | Material | PR 410 (3d2904a25), pedido 130, clave propia del catálogo; la pasa Quirófano, con MCP sí; maqueta aprobada; archivos por ver. El vale a nombre del tratante va en otro PR, tras el 127 y el 132 |
 | 1484 | 1484 | Quirófano | Pedido 131, alerta en una cirugía ya realizada; la pasa Material en e8a6a0aba, con MCP sí; sin PR todavía; detrás de la 1477 |
