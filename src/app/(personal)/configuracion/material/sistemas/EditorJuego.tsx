@@ -274,6 +274,7 @@ export function EditorJuego({
               marcador="Agregar pieza: cortical 3.5…"
             />
             <BuscadorDePiezas
+              conPropias
               texto={texto}
               puestas={puestas}
               alAlternar={(r, puesta) =>

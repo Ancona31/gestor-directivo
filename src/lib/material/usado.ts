@@ -17,6 +17,8 @@ export interface MedidaUsada {
 export interface PiezaParaUsar {
   clave: string;
   nombre: string;
+  /** La agregó la jefatura de este servicio (solo lo dice el buscador). */
+  propia?: boolean;
   medida: string | null;
   /** Qué se anota; null = solo cuántas. */
   pide: PideMedida | null;

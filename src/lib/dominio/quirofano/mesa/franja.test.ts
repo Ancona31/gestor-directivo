@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cuandoFranja, franjaOficial, inicialesPaciente, laDe, msHastaElCambio } from "./franja";
+import {
+  cuandoFranja,
+  franjaOficial,
+  fraseDeCambio,
+  inicialesPaciente,
+  laDe,
+  msHastaElCambio,
+  nombreConIniciales,
+} from "./franja";
 import type { DiaOficial, LecturaOficial } from "./oficial";
 import { filaDePrueba } from "./oficial-de-prueba";
 
@@ -96,14 +104,41 @@ describe("la franja «Liberar la de mañana»", () => {
     const l = { ...base, hasta: JUE, liberados: [MIE, JUE] };
     expect(texto(lectura({ ...l, cambios: { [JUE]: 3 } }))).toEqual([
       "cambio",
-      "3 cambios desde que se liberó",
-      "Jueves 14 · versión 1 · hoy 14:06",
-      "Sacar versión 2",
-      "Versión 2",
+      "La de mañana tiene 3 cambios sin publicar",
+      "Se agregó P. y 2 cambios más. Sigue publicada la versión 1.",
+      "Publicar versión 2",
+      "Publicar",
     ]);
     const dos = franjaOficial(lectura({ ...l, cambios: { [MIE]: 1, [JUE]: 1 } }));
-    expect(dos?.boton).toBe("Sacar versiones nuevas");
+    expect(dos?.boton).toBe("Publicar versiones nuevas");
+    expect(dos?.titulo).toBe("Hoy a jueves tienen 2 cambios sin publicar");
+    expect(dos?.detalle).toContain("Siguen publicadas las versiones de antes.");
     expect(dos?.dias.map((d) => d.fecha)).toEqual([MIE, JUE]);
+  });
+
+  it("qué cambió, en una frase", () => {
+    const c = (de: string, a: string) =>
+      fraseDeCambio(
+        { ...cambio, tipo: "cambio", paciente: "Rosa May Kú", de, a },
+        nombreConIniciales,
+      );
+    const antes = "Sala 1, matutino, 08:00–09:30";
+    expect(c(antes, "Sala 2, matutino, 08:00–09:30")).toBe("Rosa M. K. pasó de Sala 1 a Sala 2");
+    expect(c(antes, "Sala 1, vespertino, 15:00–16:30")).toBe(
+      "Rosa M. K. pasó de matutino a vespertino",
+    );
+    expect(c(antes, "Sala 1, matutino, 08:15–09:45")).toBe(
+      "Rosa M. K. pasó de las 08:00 a las 08:15",
+    );
+    expect(c(antes, "Sala 1, matutino, 08:00–10:00")).toBe("Rosa M. K. cambió de duración");
+    expect(c("cirujano Dr. Uno", "Dra. Dos")).toBe("Cambiaron datos de Rosa M. K.");
+    expect(c(`${antes}; cirujano Dr. Uno`, "Sala 2, matutino, 08:00–09:30; Dra. Dos")).toBe(
+      "Cambiaron datos de Rosa M. K.",
+    );
+    const sin = { ...cambio, paciente: null };
+    expect(fraseDeCambio({ ...sin, tipo: "quitada" }, inicialesPaciente)).toBe(
+      "Ya no va una cirugía sin nombre",
+    );
   });
 
   it("atrasada: ya empezó el día sin liberar", () => {
@@ -158,6 +193,11 @@ describe("la franja «Liberar la de mañana»", () => {
   it("las iniciales, como las de la mesa", () => {
     const de = ["Guadalupe Concepción Prueba de la Fuente", "Rosa May Kú", "Ana Sofía Pech Tzuc"];
     expect([...de, "Óscar"].map(inicialesPaciente)).toEqual(["G.P.F.", "R.M.K.", "A.P.T.", "O."]);
+  });
+
+  it("el primer nombre con las iniciales de los apellidos", () => {
+    const de = ["Guadalupe Concepción Prueba de la Fuente", "Rosa May Kú", "Óscar", ""];
+    expect(de.map(nombreConIniciales)).toEqual(["Guadalupe P. F.", "Rosa M. K.", "Óscar", ""]);
   });
 
   it("los días, en llano", () => {

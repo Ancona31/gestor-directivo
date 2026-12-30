@@ -94,6 +94,8 @@ export interface CirugiaMesa {
   aceptacion: Aceptacion | null;
   porAutorizar: AccionPorAutorizar | null;
   forzada: boolean;
+  /** 1484: ya se operó. Sin requisitos por cumplir, y su lugar ya no se cambia. */
+  operada?: boolean;
   horaFija: boolean;
   turnoCompleto: boolean;
   protocolo: ProtocoloMesa;

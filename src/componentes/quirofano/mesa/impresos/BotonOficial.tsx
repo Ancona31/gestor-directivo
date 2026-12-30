@@ -33,7 +33,7 @@ function comoVa(l: LecturaOficial): { texto: string; pide: boolean } {
   const cambios = s.conCambios.reduce((n, d) => n + d.cambios.length, 0);
   if (s.porLiberar.length) return { texto: `${cuando} · Es hora de liberarla`, pide: true };
   if (cambios)
-    return { texto: `${cuando} · ${contar(cambios, "cambio")} desde que se liberó`, pide: true };
+    return { texto: `${cuando} · ${contar(cambios, "cambio")} sin publicar`, pide: true };
   if (s.liberada)
     return { texto: `${cuando} · Versión ${s.ambito[0]?.versiones[0]?.version ?? 1}`, pide: false };
   return { texto: `${cuando} · Borrador`, pide: false };
@@ -74,7 +74,7 @@ export function BotonOficial({
         <span
           className={`text-subencabezado ${va?.pide ? "font-semibold text-naranja-texto" : "text-texto-secundario"}`}
         >
-          {va?.texto ?? "Ver, liberar e imprimir"}
+          {va?.texto ?? "Ver, publicar e imprimir"}
         </span>
       </span>
       <Icono nombre="chevron-derecha" tamano={16} className="mt-1 flex-none text-texto-terciario" />

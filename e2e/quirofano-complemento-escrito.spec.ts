@@ -278,10 +278,7 @@ test.describe("dónde se ve el lado escrito (1280)", () => {
     await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
     await page.locator("[data-franja-oficial]").getByRole("button").click();
     await page.locator("[data-franja-liberar]").click();
-    await expect(page.locator(`[data-papel-oficial='${e.dia(1)}']`)).toBeVisible({
-      timeout: 30_000,
-    });
-    await page.keyboard.press("Escape");
+    await page.locator("[data-abrir-compartir]:visible").click();
     await page.locator("[data-compartir-dia]").click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/dia\//);
     const url = await page.evaluate(() => navigator.clipboard.readText());

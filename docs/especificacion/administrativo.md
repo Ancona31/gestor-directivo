@@ -21,7 +21,7 @@ Origen de cada punto: `docs/especificacion/origen/administrativo.md` (**O**), `d
 ### Médicos de base
 - El jefe captura a mano las fechas que da Personal, de qué día a qué día. Máximo cuatro periodos al año. (O §2, V)
 - El suplente es «Siempre uno solo», para consulta y quirófano. Puede quedar sin suplente todavía, y se nota. (26-dic)
-- El suplente «A veces es de fuera»: se da de alta como médico de base solo por esas fechas, se le puede programar, y al terminar su acceso se cierra solo sin borrar lo que hizo. (26-dic)
+- El suplente «A veces es de fuera»: se da de alta como médico de base solo por esas fechas, se le puede programar, y al terminar su acceso se cierra solo sin borrar lo que hizo. (26-dic) La matrícula es única en todo el hospital (decisión de Ángel, 29-dic).
 - Quien está ausente sale del rol de tratante y al volver retoma su lugar. (`docs/decisiones/2026-11-28-censo.md`)
 - Avisos como «la siguiente quincena sale de vacaciones el doctor fulano» y «buscar suplencia para tal periodo». El servicio «se rige por quincenas». (O §2 y §3)
 
@@ -60,6 +60,7 @@ Origen de cada punto: `docs/especificacion/origen/administrativo.md` (**O**), `d
 - Al guardar una ausencia sale la lista de sus cirugías, y el jefe cambia cirujano o fecha una por una.
 - El aviso de buscar suplente sale una quincena antes.
 - Los eventos los captura el jefe o su suplente y pueden repetirse cada semana.
+- Un evento lleva nombre, hora en que empieza y cuánto dura. «se pueden crear eventos pero no se puede agregar duracion, ni se puede cambiar el nombre al evento». (Á, 29-dic) El nombre es opcional: sin él se llama como su tipo; en «Otro» es obligatorio. Dura 1 hora si no se cambia, de media en media hora, y termina el mismo día. (Maqueta aprobada por Ángel, 29-dic)
 
 ## 3. Lo que Ángel nunca dijo (confirmar con él antes de construir)
 

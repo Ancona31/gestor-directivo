@@ -402,6 +402,7 @@ export function EditorSistema({
                   </Boton>
                 </div>
                 <BuscadorDePiezas
+                  conPropias
                   texto={textoPieza}
                   puestas={puestas}
                   alAlternar={(p, puesta) =>

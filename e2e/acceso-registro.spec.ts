@@ -307,3 +307,42 @@ test("colegiada: médico de otro servicio elige su servicio de la lista, el jefe
   await expect(t).toHaveURL(/\/colegiada/);
   await telefono.contexto.close();
 });
+
+test("colegiada: «Autorizar a todos» deja esperando la que va por separado, y esa se autoriza sola", async ({
+  page,
+}) => {
+  const j = await sembrarJefatura();
+  psql(`insert into privado.colegiada_anfitrion (unidad_id, servicio_id)
+          select unidad_id, id from public.servicios where id = '${j.servicioId}';
+        insert into public.servicios_hospital (unidad_id, servicio_id, nombre, abreviatura, color, opera)
+          select unidad_id, id, 'Anestesiología E2E', 'ZAE', 1, true from public.servicios where id = '${j.servicioId}'`);
+  await entrarJefe(page, j);
+  await enlaceDeAccesos(page);
+  const sufijo = j.jefe.split(" ").at(-1)!;
+  const aparte = `${j.medicos[0]} Bis`;
+  const nombres = [aparte, `Úrsula Quintal Baas ${sufijo}`, `Hilario Zetina Mex ${sufijo}`];
+  psql(`insert into privado.solicitudes_acceso
+          (id, unidad_id, servicio_id, invitacion_id, nombre, nombre_buscable, categoria, equipo, servicio_hospital_id)
+        select gen_random_uuid(), i.unidad_id, i.servicio_id, i.id, n, app.nombre_normalizado(n), 'colegiada_medico', sha256(convert_to(n, 'UTF8')),
+               (select h.id from public.servicios_hospital h where h.servicio_id = i.servicio_id limit 1)
+          from privado.invitaciones_registro i, unnest(array[${nombres.map((n) => `'${n}'`).join(", ")}]) n
+         where i.servicio_id = '${j.servicioId}'`);
+
+  await page.goto("/colegiada/personas");
+  const bandeja = page.locator("[data-bandeja-colegiada]");
+  const suya = bandeja.locator("[data-solicitud]").filter({ hasText: aparte });
+  await expect(suya).toContainText("Revísala por separado");
+  await expect(bandeja.getByText("Se parece a")).toHaveCount(0);
+  await expect(bandeja.getByText("Revísala por separado")).toHaveCount(1);
+
+  await bandeja.getByRole("button", { name: "Autorizar a todos (2)" }).click();
+  const alerta = page.getByRole("alertdialog");
+  await expect(alerta).toContainText(`${aparte} no se incluye: revísala por separado.`);
+  await alerta.getByRole("button", { name: "Autorizar", exact: true }).click();
+  await expect.poll(() => estadoDe(nombres[1]!), { timeout: 15_000 }).toBe("autorizada");
+  expect(estadoDe(nombres[2]!)).toBe("autorizada");
+  expect(estadoDe(aparte)).toBe("pendiente");
+
+  await suya.getByRole("button", { name: `Autorizar a ${aparte}` }).click();
+  await expect.poll(() => estadoDe(aparte), { timeout: 15_000 }).toBe("autorizada");
+});

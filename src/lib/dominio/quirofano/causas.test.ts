@@ -67,12 +67,12 @@ describe("causas oficiales del IMSS", () => {
     expect(grupoDeCausa("defuncion")).toBeNull();
   });
 
-  it("los motivos del egreso van aparte y son los de app.causas_de_egreso() (1424)", () => {
+  it("los motivos del egreso van aparte y son los de app.causas_de_egreso() (1476)", () => {
     const sql = readFileSync(
-      join(process.cwd(), "supabase/migrations/1424_quirofano_egreso_con_cirugia.sql"),
+      join(process.cwd(), "supabase/migrations/1476_quirofano_registro_por_error.sql"),
       "utf8",
     );
-    const base = [...sql.matchAll(/\('(egreso_[a-z_]+)', '(Egresó: [^']+)'\)/g)];
+    const base = [...sql.matchAll(/\('(egreso_[a-z_]+)', '((?:Egresó: |Registro )[^']+)'\)/g)];
     expect(base.map((m) => ({ clave: m[1], texto: m[2] }))).toEqual(CAUSAS_DE_EGRESO);
     expect(causaConGrupo("egreso_traslado")).toBe("Egresó: traslado a otra unidad");
     for (const c of CAUSAS_DE_EGRESO)
