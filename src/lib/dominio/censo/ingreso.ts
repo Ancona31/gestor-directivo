@@ -837,6 +837,21 @@ export function suspendidasAparte(d: DatosEmbudoIngreso): CirugiaLigable[] {
 export const suspendidaALigar = (d: DatosEmbudoIngreso): CirugiaLigable | null =>
   suspendidasAparte(d).find((c) => c.cirugiaId === d.ligarSuspendida) ?? null;
 
+/** Cambió la persona (NSS o agregado): sus cirugías y lo que se contestó de ellas no se heredan (1528). */
+export function alCambiarDePersona(
+  antes: string,
+  ahora: string,
+): {
+  cambio: Partial<DatosEmbudoIngreso>;
+  previos: { limpiar: string[]; marcar: string[] };
+} | null {
+  if (!antes || antes === ahora) return null;
+  return {
+    cambio: { ligables: null, ligar: undefined, ligarSuspendida: undefined },
+    previos: { limpiar: ["ligar", "suspendida"], marcar: [] },
+  };
+}
+
 /** Tiene una suspendida: falta decir en qué paso se liga, o que no es ninguna, para no crear otra. */
 export function pasoPorLigar(d: DatosEmbudoIngreso): "ligar" | "suspendida" | null {
   if (d.ligar !== "" && !cirugiaALigar(d) && ligablesDelProposito(d).some((c) => c.suspendida))
@@ -1622,8 +1637,7 @@ export type AccionDespues =
   /** Liga su cirugía de Quirófano (app.fn_ligar_cirugia, 0951): la de la consulta externa o su suspendida (1528). */
   | { tipo: "ligar"; cirugiaId: string; version?: number }
   /** ¿Requiere material de osteosíntesis? (0968). */
-  /** `deSuCirugia`: se contesta de la suspendida que se liga, que lo llevaba y ya no lo tiene pedido (1528). */
-  | { tipo: "material"; requiere: boolean; deSuCirugia?: true }
+  | { tipo: "material"; requiere: boolean }
   /**
    * El estudio de imagen (1129): la lesión o el resultado posquirúrgico. Deja listo su pendiente
    * (con o sin protocolo) y, sin estudio o no aplica, lo decide; con fotos, el embudo las sube
@@ -1863,21 +1877,19 @@ export function planDeIngreso(
       });
   }
   // La suspendida (1528), antes del material: contesta también por ella. Elegida y sin lista (un borrador, o la
-  // reprogramaron mientras tanto), se intenta igual: la base decide.
+  // reprogramaron mientras tanto), se intenta igual: la base decide. La que sigue en la lista y ya no se ofrece, porque es lo que
+  // le hicieron, no se liga.
   const externa = d.via === "consulta_externa" ? cirugiaALigar(d) : null;
   const elegida =
     d.via === "consulta_externa" && d.proposito === "cirugia" ? d.ligar : d.ligarSuspendida;
   const suspendida = externa?.suspendida ? externa : suspendidaALigar(d);
   if (suspendida)
     despues.push({ tipo: "ligar", cirugiaId: suspendida.cirugiaId, version: suspendida.version });
-  else if (elegida && !externa) despues.push({ tipo: "ligar", cirugiaId: elegida });
+  else if (elegida && !externa && !d.ligables?.some((c) => c.cirugiaId === elegida && c.suspendida))
+    despues.push({ tipo: "ligar", cirugiaId: elegida });
   // Material (0968): la respuesta explícita; con Sí nace su pendiente.
   if (pideMaterial(d) && (d.material === "si" || d.material === "no"))
-    despues.push({
-      tipo: "material",
-      requiere: d.material === "si",
-      ...(suspendida ? { deSuCirugia: true as const } : {}),
-    });
+    despues.push({ tipo: "material", requiere: d.material === "si" });
   // Al final, la cirugía de Quirófano: así el estado que deja (Programado, posoperado) es el último.
   if (urgenciaSinRegistro(d)) {
     const op = d.operacion;

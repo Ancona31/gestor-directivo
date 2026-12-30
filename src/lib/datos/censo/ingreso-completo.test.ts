@@ -511,4 +511,74 @@ describe("la suspendida del paciente (1528)", () => {
     ]);
     expect(args.fn_material_no_requiere).toMatchObject({ p_visto: { requiere_material: true } });
   });
+  /** Un reintento tras recargar: ya ligada, no sale en la lista. */
+  const reintento = async (
+    rpcs: Parameters<typeof clienteFalso>[0],
+    hechos: string[],
+    d: Partial<DatosEmbudoIngreso> = {},
+  ) => {
+    const c = clienteFalso({ fn_ingresar_paciente: ingresoCreado, ...rpcs });
+    const r = await confirmarIngresoCompleto(c.cliente, "s1", {
+      claves: { ...claves, material: uuid(6) },
+      datos: datos({
+        ligables: undefined,
+        ligarSuspendida: CX,
+        preq: "si",
+        material: "no",
+        ...d,
+      }),
+      hechos,
+    });
+    return { r, ...c };
+  };
+  const choque = (ahora: boolean | null) => ({
+    error: {
+      code: "PT409",
+      message: "Alguien lo cambió",
+      hint: "dato_cambio",
+      details: JSON.stringify({ datos: [{ dato: "requiere_material", ahora, por: null }] }),
+    },
+  });
+
+  it("al reintentar ya ligada, sin salir en la lista, el «No» sigue siendo también de ella", async () => {
+    for (const lista of [{ data: [] }, { error: { message: "sin red" } }]) {
+      const { r, llamadas } = await reintento({ cirugias_ligables: lista }, [`ligar:${CX}`]);
+      expect(r.ok).toBe(true);
+      expect(llamadas).toContain("rpc:fn_material_no_requiere");
+      expect(llamadas).not.toContain("rpc:fn_requiere_material");
+    }
+  });
+  it("con el material ya pedido, el ingreso termina y lo avisa", async () => {
+    const pedido = { error: { code: "P0001", message: "El material ya se pidió", hint: "estado" } };
+    const { r } = await reintento(
+      { cirugias_ligables: { data: [] }, fn_material_no_requiere: pedido },
+      [`ligar:${CX}`],
+    );
+    expect(r).toMatchObject({
+      ok: true,
+      valor: { avisos: ["El material ya se pidió. No se cambió."] },
+    });
+  });
+  it("si su cirugía no decía que sí, queda la respuesta del paciente; si alguien dijo otra cosa, se respeta", async () => {
+    const sola = await reintento({ fn_material_no_requiere: choque(null) }, []);
+    expect(sola.r.ok).toBe(true);
+    expect(sola.args.fn_requiere_material).toMatchObject({ p_requiere: false });
+    const otra = await reintento({ fn_material_no_requiere: choque(true) }, []);
+    expect(otra.r).toMatchObject({ ok: true, valor: { avisos: [expect.any(String)] } });
+    expect(otra.llamadas).not.toContain("rpc:fn_requiere_material");
+  });
+  it("ingresó sin saber que trae una y falló después: al reintentar la pregunta, y el «No» ya guardado vale para ella", async () => {
+    const hechos = ["material"];
+    const falta = await reintento({ cirugias_ligables: { data: [fila()] } }, hechos, {
+      ligarSuspendida: undefined,
+    });
+    expect(falta.r).toMatchObject({ ok: false, ligables: [{ cirugiaId: CX }] });
+    expect(falta.llamadas).toEqual(["rpc:cirugias_ligables"]);
+    const { r, args } = await reintento({ cirugias_ligables: { data: [fila()] } }, hechos);
+    expect(r.ok).toBe(true);
+    expect(args.fn_material_no_requiere).toEqual({
+      p_estancia: ESTANCIA,
+      p_visto: { requiere_material: true },
+    });
+  });
 });

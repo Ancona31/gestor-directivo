@@ -186,6 +186,10 @@ begin
         update public.cirugias set requiere_material = true where id = c;
         perform app.fn_material_no_requiere(e, '{"requiere_material": true}', gen_random_uuid());
         assert not (select requiere_material from public.cirugias where id = c) and not (select requiere_material from public.estancias where id = e), v;
+        -- El paciente ya decía que no y ella que sí (se ligó en el reintento): el «No» también vale para ella.
+        update public.cirugias set requiere_material = true where id = c;
+        perform app.fn_material_no_requiere(e, '{"requiere_material": true}');
+        assert not (select requiere_material from public.cirugias where id = c), v;
         raise exception 'como estaba' using errcode = 'YY001';
       exception when sqlstate 'YY001' then null;
       end;

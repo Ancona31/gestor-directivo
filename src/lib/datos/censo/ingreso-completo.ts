@@ -207,6 +207,21 @@ export interface IngresoHecho {
   estudios?: { lesion?: string; resultado?: string };
 }
 
+/** «No requiere» del recién ingresado y de la cirugía que se le ligó. Si ella no decía que sí, es solo la respuesta del paciente. */
+async function noRequiereConSuCirugia(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  clave: string | undefined,
+): Promise<void> {
+  try {
+    await suCirugiaNoRequiereMaterial(cliente, estanciaId, clave);
+  } catch (e) {
+    const datos = e instanceof ErrorCenso && e.choque?.tipo === "cambio" ? e.choque.datos : [];
+    if (!datos.length || datos.some((x) => x.ahora !== null)) throw e;
+    await contestarMaterial(cliente, estanciaId, false, { visto: { material: null }, clave });
+  }
+}
+
 /** Clave estable de una acción posterior al ingreso (para no repetirla al reintentar). */
 function claveAccion(a: AccionDespues): string {
   switch (a.tipo) {
@@ -306,7 +321,9 @@ export async function confirmarIngresoCompleto(
   if (!nssCapturado.valido) return { ok: false, codigo: "dato", error: nssCapturado.mensaje };
 
   datos = await conSusSuspendidas(cliente, datos);
-  if (!entrada.hechos?.length && pasoPorLigar(datos))
+  // En un reintento también, mientras no se haya ligado ya: si aparece hasta ahora, no pasa callada.
+  const antes = (entrada.hechos ?? []).filter((h) => typeof h === "string");
+  if (!antes.some((h) => h.startsWith("ligar:")) && pasoPorLigar(datos))
     return {
       ok: false,
       codigo: "dato",
@@ -316,7 +333,7 @@ export async function confirmarIngresoCompleto(
 
   let estanciaId: string | null = null;
   let ligada = false;
-  const hechos = new Set((entrada.hechos ?? []).filter((h) => typeof h === "string"));
+  const hechos = new Set(antes);
   const avisos: string[] = [];
   const estudios: NonNullable<IngresoHecho["estudios"]> = {};
   try {
@@ -337,8 +354,14 @@ export async function confirmarIngresoCompleto(
     }
     for (const a of plan.despues) {
       const k = claveAccion(a);
-      // Ligar se repite sin daño, y dice si el material es también de esa cirugía.
-      if (hechos.has(k) && a.tipo !== "ligar") continue;
+      // Ligar se repite sin daño, y dice si el material es también de esa cirugía. El «No» que se guardó antes de ligarla se repite
+      // por ella.
+      const noDeLaRecienLigada =
+        a.tipo === "material" &&
+        !a.requiere &&
+        ligada &&
+        !antes.some((h) => h.startsWith("ligar:"));
+      if (hechos.has(k) && a.tipo !== "ligar" && !noDeLaRecienLigada) continue;
       switch (a.tipo) {
         case "manejo_conjunto":
           // Interconsulta (0556): la marca, origen «ingreso» (el estado lo decidió el ingreso).
@@ -427,14 +450,20 @@ export async function confirmarIngresoCompleto(
           try {
             const clave = UUID.test(String(claves.material)) ? claves.material : undefined;
             // La suspendida ya decía que sí: el «No» es también de ella (1528).
-            if (a.deSuCirugia && ligada && !a.requiere)
-              await suCirugiaNoRequiereMaterial(cliente, estanciaId, clave);
+            // Se sabe por haberla ligado, no por la lista: al reintentar ya no sale en ella.
+            if (ligada && !a.requiere)
+              await noRequiereConSuCirugia(cliente, estanciaId, hechos.has(k) ? undefined : clave);
             else
               await contestarMaterial(cliente, estanciaId, a.requiere, {
                 visto: { material: null },
                 clave,
               });
           } catch (e) {
+            // Ya se pidió: el paciente ya ingresó y repetirlo daría lo mismo. Se avisa y sigue.
+            if (e instanceof ErrorCenso && e.codigo === "regla") {
+              avisos.push(`${e.message}. No se cambió.`);
+              break;
+            }
             const hay = e instanceof ErrorCenso && e.choque?.tipo === "cambio" ? e.choque : null;
             if (!hay) throw e;
             avisos.push(

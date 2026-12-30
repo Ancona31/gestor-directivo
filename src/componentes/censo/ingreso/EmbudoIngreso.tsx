@@ -174,6 +174,7 @@ import {
   TRATAMIENTO_DE_PROPOSITO,
   cirugiaALigar,
   ligablesDelProposito,
+  alCambiarDePersona,
   pasoPorLigar,
   suspendidaALigar,
   suspendidasAparte,
@@ -665,11 +666,12 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     let vigente = true;
     // Otra persona: lo contestado de la anterior no se hereda.
     const quien = `${nssClave}|${agrClave}`;
-    if (deQuienSon.current && deQuienSon.current !== quien)
+    const otra = alCambiarDePersona(deQuienSon.current, quien);
+    if (otra)
       enviar({
         tipo: "cambiar",
-        cambio: (x) => ({ ...x, ligables: null, ligar: undefined, ligarSuspendida: undefined }),
-        previos: { limpiar: ["ligar", "suspendida"], marcar: [] },
+        cambio: (x) => ({ ...x, ...otra.cambio }),
+        previos: otra.previos,
       });
     deQuienSon.current = quien;
     void buscarCirugiasLigables(nssClave, agrClave)

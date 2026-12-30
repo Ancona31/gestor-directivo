@@ -28,6 +28,7 @@ import {
   tratanteOk,
   lineaResuelto,
   cirugiaALigar,
+  alCambiarDePersona,
   ligarOk,
   pasoPorLigar,
   suspendidaALigar,
@@ -1317,6 +1318,12 @@ describe("de la consulta externa: para qué ingresa y su cirugía (E3)", () => {
         expect(suspendidasAparte(operado("79.35", null))).toEqual([]);
         expect(suspendidasAparte(operado(null, "derecho"))).toEqual([]);
         expect(suspendidasAparte(operado("79.35", "izquierdo"))).toHaveLength(1);
+        // Se eligió y, al corregir la operación, resultó ser la que le hicieron: no se liga callada.
+        const corregida = { ...operado("79.35", "derecho"), ligarSuspendida: "s1" };
+        expect(planDeIngreso(corregida).despues.some((a) => a.tipo === "ligar")).toBe(false);
+        expect(
+          planDeIngreso({ ...corregida, ligables: [] }).despues.some((a) => a.tipo === "ligar"),
+        ).toBe(true);
         expect(pasosIngreso(operado("81.51", "derecho"))).toContain("suspendida");
         // De consulta externa: se liga la que le hicieron y, aparte, la que espera.
         const d = para([ligable("c2", "posoperado"), suspendida("s1")], {
@@ -1334,6 +1341,22 @@ describe("de la consulta externa: para qué ingresa y su cirugía (E3)", () => {
         expect(
           planDeIngreso(dos).despues.flatMap((a) => (a.tipo === "ligar" ? [a.cirugiaId] : [])),
         ).toEqual(["s1", "c2"]);
+      });
+      it("al cambiar el NSS o el agregado no se hereda lo contestado de la otra persona", () => {
+        const d = base("urgencias", {
+          ligables: [suspendida("s1")],
+          ligar: "c1",
+          ligarSuspendida: "s1",
+        } as Partial<DatosEmbudoIngreso>);
+        expect(alCambiarDePersona("", "1|A")).toBeNull();
+        expect(alCambiarDePersona("1|A", "1|A")).toBeNull();
+        for (const ahora of ["2|A", "1|B"]) {
+          const r = alCambiarDePersona("1|A", ahora)!;
+          const x = { ...d, ...r.cambio };
+          expect([x.ligables, x.ligar, x.ligarSuspendida]).toEqual([null, undefined, undefined]);
+          expect(suspendidaALigar(x)).toBeNull();
+          expect(r.previos.limpiar).toEqual(["ligar", "suspendida"]);
+        }
       });
       it("la urgencia que Quirófano suspendió no cuenta como la registrada", () => {
         const u = { ...suspendida("u1"), origen: "urgencia" };
