@@ -5,6 +5,9 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 30-dic-2026 | «que la matricula del medico sea obligatoria en el registro asi se evita que salgan vacias» . Para los ya registrados: «sin aviso, no hay medicos aun, todo lo que hay es prueba recuerda». No hay aviso de matrícula faltante | Acceso y Piso |
+| 30-dic-2026 | Entrada de Piso (136): no aprobó la lista por cama. «EN LUGAR DE ESO QUIERO QUE EN RESUMEN DE PISO APAREZCAN CUANTOS PACIENTES TIENEN PENDIENTES HAY O SI HAY PENDIENTES PRIORITARIOS QUE TERMINAR, Y OFRECER ENTRAR A PENDIENTES A HACERLOS». Al entrar, el residente ve todos los del piso; los médicos de base ven la misma vista que el jefe | Piso |
+| 30-dic-2026 | «Aprobar pantallas»: retirar por error y anular ingreso con cirugía (124), https://claude.ai/artifact/8Go11Cn3DEACGqWmsBsyTV | Piso |
+| 30-dic-2026 | «Aprobar textos»: «Sigue publicada la versión 1.», «Siguen publicadas las versiones de antes.», «El enlace, si está encendido, enseña la nueva.» y «El enlace, si está encendido, la enseña.» | Quirófano |
 | 30-dic-2026 | «Corregir así»: en pendientes, tras un toque propio que cambia de paciente o de botón, el siguiente toque cuenta 0.8 s después de que aparece lo nuevo; sin aviso | Piso |
 | 30-dic-2026 | Maqueta de «Pacientes» en Atención a pacientes (135), https://claude.ai/artifact/EdbW3ZDrb1Qn8CZcwwUhtd: «Aprobar pantalla»; «Sí, mostrarlos» (listos y sin fecha, con «Programar», cuando nadie espera); «Sí, mostrarlo» (quién ya pasó y quién no llegó). Se construye cuando él lo diga | Administrativo |
 | 30-dic-2026 | «Aprobar registro»: la matrícula obligatoria al registrarse como médico de base (133) | Acceso |
