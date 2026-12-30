@@ -70,8 +70,11 @@ export function visitaDelEmbudo<T extends object>(inicial: Embudo<T>) {
   let terminado = false;
   let visible = false;
   let habia = false;
-  /** Al volver, Next enseña un instante la pantalla de antes: eso no cuenta como haberla usado. */
-  let asentada = false;
+  /**
+   * Recién abierta, lo que se escribe cuenta desde el principio, aunque se vaya enseguida. Al volver, Next enseña un instante la
+   * pantalla de antes: eso no cuenta como haberla usado.
+   */
+  let asentada = true;
   const clave = (l: LugarDelBorrador) => `${l.espacio} ${l.id}`;
   const quitar = () => {
     const { lugar } = e;

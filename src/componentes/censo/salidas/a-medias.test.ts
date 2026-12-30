@@ -37,7 +37,7 @@ interface Datos {
   sinRespuesta?: boolean;
 }
 /** Un embudo con un campo: lo que se escribe y lo que enseña. */
-function abrir(l = lugar(), ruta = RUTA) {
+function abrir(l = lugar(), ruta = RUTA, seQueda = true) {
   const e = { texto: "" };
   const v = visitaDelEmbudo<Datos>({
     lugar: l,
@@ -48,7 +48,7 @@ function abrir(l = lugar(), ruta = RUTA) {
     alRetomar: (d) => void (e.texto = d.texto),
   });
   v.llegar(ruta);
-  v.conservar();
+  if (seQueda) v.conservar();
   return {
     ...v,
     texto: () => e.texto,
@@ -145,6 +145,13 @@ describe("lo que se deja a medias en un embudo de salida", () => {
     expect(abrir().texto()).toBe("");
     // Pedido a propósito («Continuar» en Resumen), sí.
     expect(leerAMedias(lugar(), true)).toEqual({ texto: "Derrame de prueba" });
+  });
+
+  it("escribir e irse enseguida, sin una pausa: también queda", () => {
+    const a = abrir(lugar(), RUTA, false);
+    a.escribir("Derrame de prueba");
+    a.irse();
+    expect(abrir().texto()).toBe("Derrame de prueba");
   });
 
   it("si se borra lo escrito, no queda nada que retomar", () => {

@@ -271,7 +271,7 @@ for (const ancho of [390, 1280]) {
       await expect(marcada).toHaveCount(0);
       await cual("cronicas")
         .locator("button")
-        .filter({ hasNotText: /Ninguna|Continuar|Seguir después/ })
+        .filter({ hasNotText: /ninguna|Continuar|Seguir después/i })
         .first()
         .click();
       await expect(marcada).toHaveCount(1);
@@ -389,6 +389,9 @@ test.describe("lo que no vuelve, y el bloqueo", () => {
     await page.goto(ruta);
     await escribirGrave(page);
     await ir(page, OTRA_PANTALLA);
+    await expect
+      .poll(() => page.evaluate(() => JSON.stringify({ ...sessionStorage })), T)
+      .toContain(ESCRITO);
     const viejos = await page.evaluate(() => {
       let n = 0;
       for (const k of Object.keys(sessionStorage)) {
