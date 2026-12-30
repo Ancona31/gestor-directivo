@@ -199,6 +199,30 @@ describe("formatos imprimibles: hoja carta vertical", { timeout: 60_000 }, () =>
     }
   });
 
+  // 1512: el otro renglón del 4-30-8, y solo ahí.
+  it("el directivo que autoriza, con su cargo y su matrícula, solo en la referencia", async () => {
+    const jefe = {
+      nombre: "Dr. Directivo De Prueba",
+      matricula: "99000033",
+      tipo: "medico_base",
+      grado: null,
+      suplente: true,
+    } as const;
+    for (const formato of FORMATOS_DE_PISO) {
+      const texto = await textoDe(
+        await pdfDe(
+          [hojaDemo(formato, { datos: { ...datosDemo(), jefe } }) as HojaFormato],
+          `${formato}-autoriza`,
+        ),
+      );
+      if (formato === "referencia")
+        expect(texto).toMatch(
+          /Directivo De Prueba[\s\S]*Encargado de la jefatura · Mat\. 99000033/,
+        );
+      else expect(texto, formato).not.toMatch(/Directivo De Prueba|99000033/);
+    }
+  });
+
   it("NSS como en el papel", () => {
     expect(nssImpreso("00994600123")).toBe("0099 46 0012 3");
     expect(nssImpreso("9900390001")).toBe("9900 39 0001");
