@@ -44,6 +44,17 @@ export function VigilarTarjeta({
   const [texto, setTexto] = useState(() => valor?.texto ?? "");
   const [estado, setEstado] = useState<EstadoGuardado>("nada");
   const [error, setError] = useState<string | null>(null);
+  // Al volver con «atrás» llega primero lo de antes y luego lo guardado: mientras nadie escriba aquí, se sigue lo que llega.
+  const [llego, setLlego] = useState(valor);
+  const [tocada, setTocada] = useState(false);
+  if (JSON.stringify(llego) !== JSON.stringify(valor)) {
+    setLlego(valor);
+    if (!tocada) {
+      setEtiquetas(valor?.etiquetas ?? []);
+      setTexto(valor?.texto ?? "");
+      if (vigilarConAlgo(valor)) setAbierto(true);
+    }
+  }
   const turno = useRef(0);
   const temporizador = useRef<number | null>(null);
   const campo = useRef<HTMLInputElement | null>(null);
@@ -116,11 +127,13 @@ export function VigilarTarjeta({
     if (temporizador.current) window.clearTimeout(temporizador.current);
     temporizador.current = null;
     const nuevas = alternarSugerencia(etiquetas, s);
+    setTocada(true);
     setEtiquetas(nuevas);
     void guardar({ etiquetas: nuevas, texto });
   };
   const escribir = (v: string) => {
     const t = v.slice(0, MAX_TEXTO_VIGILAR);
+    setTocada(true);
     setTexto(t);
     if (temporizador.current) window.clearTimeout(temporizador.current);
     porGuardar.current = () => void guardar({ etiquetas, texto: t });

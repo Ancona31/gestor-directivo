@@ -182,7 +182,8 @@ function useVolver(estanciaId: string) {
 
 /**
  * Con cacheComponents la ruta anterior se conserva oculta (Activity) con su estado: al volver a
- * abrir el mismo embudo debe empezar de cero. Al ocultarse se cambia la llave.
+ * abrir el mismo embudo empieza con lo que hay ahora, y lo que quedó a medias lo retoma `useAMedias`
+ * (lo guardado o cerrado no vuelve). Al ocultarse se cambia la llave.
  */
 export function Reiniciable({ children }: { children: ReactNode }) {
   const [n, setN] = useState(0);
@@ -871,6 +872,15 @@ export function EmbudoActualizar({
         <EmbudoPasos
           borrador={borrador}
           revisa={["estado", "pendientes", "hoy"]}
+          tambien={{
+            hay: !!nota.trim() || !!motivo,
+            valor: { nota, motivo },
+            retomar: (x) => {
+              const g = x as { nota?: string; motivo?: MotivoEscrito | null };
+              setNota(g.nota ?? "");
+              setMotivo(g.motivo ?? null);
+            },
+          }}
           claveDelEnvio={clave}
           alVerElCambio={(v) => setMotivo((m) => motivoYaVisto(m, p.motivo, v.estado.motivo))}
           titulo={() => "Actualizar hoy"}

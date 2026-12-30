@@ -10,7 +10,6 @@
  * última pregunta, sin «Revisa y confirma» (entrevista del 2-dic, punto 7): «Deshacer» va en la
  * barra «Sigue».
  */
-import { usePathname } from "next/navigation";
 import {
   createContext,
   useContext,
@@ -35,12 +34,7 @@ import {
   desmarcarPasos,
   editarDesdeResumen,
   irAPasoFlujo,
-  anotarReanudar,
   estadoFlujoValido,
-  guardarBorrador,
-  leerBorradores,
-  quitarBorrador,
-  tomarReanudar,
   marcarPaso,
   posicionEnFlujo,
   retrocederFlujo,
@@ -62,6 +56,7 @@ import {
 import { tituloDeError, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 import type { LoVistoDelEmbudo } from "@/lib/dominio/censo";
 import { TarjetaDeChoque, type PreguntaDeChoque } from "@/componentes/censo/TarjetaDeChoque";
+import { useAMedias, type LugarDelBorrador } from "./a-medias";
 import { flujoInicial, hayContestado, seguirLoVigente } from "./seguir-lo-vigente";
 import {
   AvisosDeLoVigente,
@@ -173,10 +168,12 @@ export interface PropsEmbudoPasos {
   /** Cerrar sin guardar (✕, Escape, Atrás en el primer paso). */
   alSalir: () => void;
   /**
-   * Borrador en sessionStorage (por persona): si la página se va a medias (bloqueo por
-   * inactividad, recarga), al volver a la misma ruta el embudo reabre en el mismo paso.
+   * Borrador en sessionStorage (por persona): si se va a medias (otra pantalla, «atrás», bloqueo por
+   * inactividad, recarga), al volver a abrirlo el embudo sigue en el mismo paso.
    */
-  borrador?: { espacio: string; id: string; titulo: string; detalle: string };
+  borrador?: LugarDelBorrador;
+  /** Lo que además se escribe en el embudo y no es respuesta de un paso (la nota): va en el mismo borrador. */
+  tambien?: { hay: boolean; valor: unknown; retomar: (guardado: unknown) => void };
   /**
    * Lo que la persona vio al abrir (`useVisto`). Va en el borrador: las respuestas que se retoman se comparan con lo que
    * se veía al contestarlas, no con lo que haya al volver.
@@ -221,8 +218,6 @@ export function useChoqueVisto(choque: ChoqueDelEmbudo | null): () => boolean {
   return () => visto.current === choque;
 }
 
-/** 2: el borrador lleva lo visto al abrir (1419). */
-export const VERSION_BORRADOR_SALIDA = 2;
 interface BorradorSalida {
   a: Respuestas;
   flujo: EstadoFlujo;
@@ -233,6 +228,7 @@ interface BorradorSalida {
   sinRespuesta?: boolean;
   sobre?: PreguntaDe;
   ademas?: string | null;
+  tambien?: unknown;
 }
 
 const OTRA_PREGUNTA = "la pregunta anterior";
@@ -258,6 +254,7 @@ export function EmbudoPasos({
   alGuardar,
   alSalir,
   borrador,
+  tambien,
   visto,
   revisa,
   loMiraLaBase,
@@ -266,7 +263,6 @@ export function EmbudoPasos({
   sobre,
   ademas,
 }: PropsEmbudoPasos) {
-  const ruta = usePathname();
   const [a, setA] = useState<Respuestas>(inicial);
   const lista = useMemo(() => pasos(a), [pasos, a]);
   const def = useMemo<DefinicionFlujo<Respuestas>>(
@@ -324,111 +320,38 @@ export function EmbudoPasos({
   const { ademasVisto } = vigente;
   const { sinRespuesta } = vigente;
 
-  // ── Borrador y reanudación tras una interrupción ──
-  const terminado = useRef(false);
-  useEffect(() => {
-    if (!borrador) return;
-    const id = tomarReanudar(ruta);
-    if (id !== borrador.id) return;
-    const b = leerBorradores<BorradorSalida>(borrador.espacio, VERSION_BORRADOR_SALIDA).find(
-      (x) => x.id === borrador.id,
-    );
-    if (!b || !estadoFlujoValido(b.datos.flujo)) return;
-    vigente.retomar(
-      b.datos.vigente,
-      !!visto && !!b.datos.visto,
-      b.datos.sinRespuesta,
-      b.datos.ademas,
-    );
-    if (sobre && b.datos.sobre?.id !== sobre.id) {
-      quitarBorrador(borrador.espacio, borrador.id);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
-      setEraPara(b.datos.sobre?.texto ?? OTRA_PREGUNTA);
-      return;
-    }
-    setA(b.datos.a);
-    setFlujo(b.datos.flujo);
-    if (b.datos.precargado) setPrecargado(b.datos.precargado);
-    if (b.datos.visto) visto?.retomar(b.datos.visto);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const loVisto = visto?.valor;
-  useEffect(() => {
-    if (!borrador || !hayAlgo || terminado.current) return;
-    const t = window.setTimeout(
-      () =>
-        guardarBorrador<BorradorSalida>(borrador.espacio, {
-          id: borrador.id,
-          version: VERSION_BORRADOR_SALIDA,
-          titulo: borrador.titulo,
-          detalle: borrador.detalle,
-          datos: {
-            a,
-            flujo,
-            visto: loVisto,
-            vigente: loVigente(),
-            precargado,
-            sinRespuesta,
-            sobre: sobreAhora,
-            ademas: ademasVisto(),
-          },
-        }),
-      200,
-    );
-    return () => window.clearTimeout(t);
-  }, [
-    borrador,
-    hayAlgo,
-    a,
-    flujo,
-    loVisto,
-    loVigente,
-    precargado,
-    sinRespuesta,
-    sobreAhora,
-    ademasVisto,
-  ]);
-  useEffect(() => {
-    if (!borrador || !hayAlgo) return;
-    const alIrse = () => {
-      if (terminado.current) return;
-      guardarBorrador<BorradorSalida>(borrador.espacio, {
-        id: borrador.id,
-        version: VERSION_BORRADOR_SALIDA,
-        titulo: borrador.titulo,
-        detalle: borrador.detalle,
-        datos: {
-          a,
-          flujo,
-          visto: loVisto,
-          vigente: loVigente(),
-          precargado,
-          sinRespuesta,
-          sobre: sobreAhora,
-          ademas: ademasVisto(),
-        },
-      });
-      anotarReanudar(ruta, borrador.id);
-    };
-    window.addEventListener("pagehide", alIrse);
-    return () => window.removeEventListener("pagehide", alIrse);
-  }, [
-    borrador,
-    hayAlgo,
-    a,
-    flujo,
-    loVisto,
-    loVigente,
-    precargado,
-    sinRespuesta,
-    sobreAhora,
-    ademasVisto,
-    ruta,
-  ]);
-  const olvidarBorrador = () => {
-    terminado.current = true;
-    if (borrador) quitarBorrador(borrador.espacio, borrador.id);
-  };
+  // ── Lo que se deja a medias (a-medias.ts) ──
+  const aMedias = useAMedias<BorradorSalida>({
+    lugar: borrador,
+    hay: hayAlgo || !!tambien?.hay,
+    datos: () => ({
+      a,
+      flujo,
+      visto: visto?.valor,
+      vigente: loVigente(),
+      precargado,
+      // Si se va mientras guarda, no se sabe si quedó.
+      sinRespuesta: sinRespuesta || enviandoRef.current,
+      sobre: sobreAhora,
+      ademas: ademasVisto(),
+      tambien: tambien?.valor,
+    }),
+    alRetomar: (d) => {
+      if (!estadoFlujoValido(d.flujo)) return;
+      vigente.retomar(d.vigente, !!visto && !!d.visto, d.sinRespuesta, d.ademas);
+      if (sobre && d.sobre?.id !== sobre.id) {
+        aMedias.soltar();
+        setEraPara(d.sobre?.texto ?? OTRA_PREGUNTA);
+        return;
+      }
+      setA(d.a);
+      setFlujo(d.flujo);
+      if (d.precargado) setPrecargado(d.precargado);
+      if (d.visto) visto?.retomar(d.visto);
+      if (d.tambien !== undefined) tambien?.retomar(d.tambien);
+    },
+  });
+  const olvidarBorrador = aMedias.olvidar;
 
   const paso = flujo.actual;
   const actual = lista.find((p) => p.id === paso) ?? null;
@@ -515,10 +438,13 @@ export function EmbudoPasos({
     setError(null);
     setAvisosFijos(vigente.cambios);
     let guardado = false;
+    let contesto = false;
+    const llego = aMedias.empezar();
     try {
       const no = await vigente.revisar(sinMirar);
       const r: ResultadoGuardado = no ? { ok: false, codigo: "dato", error: no } : await hacer();
       guardado = r.ok;
+      contesto = !!no || r.ok || r.codigo !== "red";
       if (!no) vigente.respondio(r.ok || r.codigo !== "red");
       if (r.ok) olvidarBorrador();
       else {
@@ -539,6 +465,7 @@ export function EmbudoPasos({
       return falla;
     } finally {
       enviandoRef.current = false;
+      llego(guardado, contesto ? { sinRespuesta } : undefined);
       setEnviando(false);
       if (!guardado) setAvisosFijos(null);
     }

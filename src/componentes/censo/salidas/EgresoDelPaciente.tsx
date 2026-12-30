@@ -14,7 +14,7 @@ import {
   type MotivoPrevisto,
 } from "@/lib/dominio/censo/egreso-con-cirugia";
 import { BORRADOR_CON_CIRUGIA, EgresoConCirugia } from "./EgresoConCirugia";
-import { VERSION_BORRADOR_SALIDA } from "./EmbudoPasos";
+import { VERSION_BORRADOR_SALIDA } from "./a-medias";
 import { EmbudoEgreso, type PacienteSalida } from "./EmbudosSalida";
 import type { ContextoEgreso } from "./flujo-salidas";
 

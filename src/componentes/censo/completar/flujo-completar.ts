@@ -34,3 +34,19 @@ export function cierreDelRecorrido(
     detalle: [aviso, nombre, listaDeFaltas(faltan) || null].filter(Boolean).join(" · "),
   };
 }
+
+/** Lo escrito en un paso y todavía sin guardar. */
+export interface EscritoAMedias {
+  paso: FaltaIngreso | null;
+  marcadas: string[];
+  otroMotivo: string | null;
+}
+
+/** Al volver: lo escrito, en su paso. Si ese dato ya no falta, otra persona lo contestó y no se vuelve a preguntar. */
+export function retomarCompletar(
+  d: EscritoAMedias,
+  faltan: readonly FaltaIngreso[],
+): (EscritoAMedias & { paso: FaltaIngreso }) | "ya_contestado" | null {
+  if (!d.paso) return null;
+  return faltan.includes(d.paso) ? { ...d, paso: d.paso } : "ya_contestado";
+}

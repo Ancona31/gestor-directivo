@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cierreDelRecorrido, faltaAnterior, siguienteFalta } from "./flujo-completar";
+import {
+  cierreDelRecorrido,
+  faltaAnterior,
+  retomarCompletar,
+  siguienteFalta,
+} from "./flujo-completar";
 
 describe("recorrido de «Completar ingreso»", () => {
   it("avanza solo por lo que falta y termina sin regresar a lo saltado", () => {
@@ -27,5 +32,13 @@ describe("recorrido de «Completar ingreso»", () => {
     expect(cierreDelRecorrido("Paciente Prueba", [], "Quedó Dr. X.").detalle).toBe(
       "Quedó Dr. X. · Paciente Prueba",
     );
+  });
+
+  it("al volver, lo escrito sigue en su paso; si otra persona ya lo contestó, no se pregunta otra vez", () => {
+    const d = { paso: "alergias", marcadas: ["Penicilina"], otroMotivo: null } as const;
+    const escrito = { ...d, marcadas: [...d.marcadas] };
+    expect(retomarCompletar(escrito, ["lado", "alergias"])).toEqual(escrito);
+    expect(retomarCompletar(escrito, ["lado"])).toBe("ya_contestado");
+    expect(retomarCompletar({ ...escrito, paso: null }, ["lado"])).toBeNull();
   });
 });

@@ -214,3 +214,6 @@ export function ladoContradice(
   if (!dicho || lado === "no_aplica" || dicho === lado) return null;
   return `El diagnóstico dice «${ETIQUETA_LADO[dicho].toLowerCase()}». Si es ${ETIQUETA_LADO[lado].toLowerCase()}, corrige el diagnóstico en su tarjeta: el lado queda con él.`;
 }
+
+/** Ese dato ya no falta: lo que se iba a contestar no se guarda. */
+export const YA_LO_CONTESTARON = "Alguien más ya lo contestó. No se cambió nada.";
