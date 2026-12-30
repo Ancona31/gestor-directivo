@@ -108,7 +108,7 @@ export interface PendienteAbierto {
    * la junta desde `app.solicitudes_de_pendientes()`.
    */
   solicitud?: SolicitudPendiente | null;
-  /** Se imprimió y se dijo que no salió (1524): su hoja, con folio, es la que se vuelve a mandar. */
+  /** Se imprimió y se dijo que no salió (1527): su hoja, con folio, es la que se vuelve a mandar. */
   hojaRegresada?: HojaRegresada | null;
   /**
    * Su lugar en el hilo de una valoración (0462): la VPO/VPA viva (su fase, dueño y pelota) o lo

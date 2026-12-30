@@ -1,4 +1,4 @@
--- El vale de material en las listas de Piso (1524): su pendiente cumplido trae la impresión que quien mira puede quitar
+-- El vale de material en las listas de Piso (1527): su pendiente cumplido trae la impresión que quien mira puede quitar
 -- (app.material_impresion_mia, 1414). Dos unidades: A con dos residentes; B, la vecina. Todo inventado.
 begin;
 set constraints all immediate;

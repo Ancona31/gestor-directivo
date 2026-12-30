@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# «No se imprimió» y «Dejar pendiente» (1524): regresa solo la impresión que nombra, la misma hoja se vuelve a marcar con su
+# «No se imprimió» y «Dejar pendiente» (1527): regresa solo la impresión que nombra, la misma hoja se vuelve a marcar con su
 # folio, sin límite de tiempo para quien la imprimió y el jefe, y si algo cambió después no toca nada y dice qué y quién.
-# Uso: BD_LOCAL=<base> supabase/tests/1524_no_se_imprimio.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1527_no_se_imprimio.sh   (la base ya con migraciones)
 # Cada guardado es otra conexión, como `authenticated`. Unidades propias que se borran al terminar. Todo inventado.
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"

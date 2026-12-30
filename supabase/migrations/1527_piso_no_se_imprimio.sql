@@ -1,4 +1,4 @@
--- 1524 · Piso: «No se imprimió» y «Dejar pendiente» (pedido 97). Mandar a imprimir da por pedida la solicitud, y el navegador
+-- 1527 · Piso: «No se imprimió» y «Dejar pendiente» (pedido 97). Mandar a imprimir da por pedida la solicitud, y el navegador
 -- no dice si la persona canceló. Se regresa ESA impresión, por su id: nunca la más reciente del pendiente. La regresa quien
 -- la imprimió o el jefe, sin los 10 minutos de «Deshacer», mientras nada haya cambiado después; si algo cambió, se dice qué
 -- y quién y no se toca nada. Queda en el historial con su nombre. La misma hoja, con su folio, se vuelve a marcar con
@@ -392,7 +392,7 @@ begin
   loop
     def := pg_get_functiondef(c.f);
     if (length(def) - length(replace(def, c.viejo, ''))) / length(c.viejo) <> 1 then
-      raise exception '% cambió: revisa 1524', c.f;
+      raise exception '% cambió: revisa 1527', c.f;
     end if;
     execute replace(def, c.viejo, c.nuevo);
   end loop;
@@ -415,7 +415,7 @@ declare
   def text := pg_get_functiondef(f);
 begin
   if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
-    raise exception 'app.resultado_de_pendiente cambió: revisa 1524';
+    raise exception 'app.resultado_de_pendiente cambió: revisa 1527';
   end if;
   execute replace(def, viejo, $v$jsonb_build_object('folio', x.folio, 'impreso_en', x.impreso_en, 'impresion', app.vale_impreso_mio(x.id))$v$);
 end $$;

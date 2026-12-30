@@ -143,7 +143,7 @@ export async function entregadasSinImprimirAccion(pendientes: PedidoDeVarias[]) 
   return conCaptura((c) => solicitarVariasSinImprimir(c, pendientes), true, true);
 }
 
-/** «No se imprimió»: regresa esas impresiones (o entregas) y nada más (1524). */
+/** «No se imprimió»: regresa esas impresiones (o entregas) y nada más (1527). */
 export async function noSeImprimioAccion(solicitudes: PedidoDeVarias[]) {
   return conCaptura((c) => noSeImprimieron(c, solicitudes), true, true);
 }
