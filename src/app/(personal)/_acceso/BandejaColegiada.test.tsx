@@ -55,6 +55,15 @@ describe("BandejaColegiada", () => {
     expect(html).not.toContain("Residentes");
   });
 
+  it("la que va aparte lo dice sin decir por qué, y no entra en «Autorizar a todos»", async () => {
+    const otras = ["2", "3"].map((id) => ({ ...fila, id, nombre: `Persona ${id}`, aparte: false }));
+    rpc.mockResolvedValue({ data: [{ ...fila, aparte: true }, ...otras], error: null });
+    const html = await pinta();
+    expect(html.match(/Revísala por separado/g)).toHaveLength(1);
+    expect(html).not.toContain("Se parece a");
+    expect(html).toMatch(/Autorizar a todos.*\(.*2.*\)/);
+  });
+
   it("sin moderador (42501) o sin nada que mostrar, nada", async () => {
     rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "Solo el moderador" } });
     expect(await pinta()).toBe("");
