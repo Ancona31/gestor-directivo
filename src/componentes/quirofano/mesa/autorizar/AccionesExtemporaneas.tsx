@@ -7,7 +7,7 @@ import {
   ACCION_TEXTO,
   textoResultadoExtemporaneo,
 } from "@/lib/dominio/quirofano/mesa/extemporanea";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { CirugiaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccion } from "@/lib/navegacion/acciones";
 import { liberarExtemporaneoAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
@@ -31,10 +31,11 @@ export interface PropsAccionesExtemporaneas {
  */
 export function AccionesExtemporaneas({
   cirugia,
-  lectura,
+  lectura: completa,
   alMover,
   alTerminar,
 }: PropsAccionesExtemporaneas) {
+  const lectura = enFecha(completa, cirugia.fecha);
   const router = useRouter();
   const [confirmar, setConfirmar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
