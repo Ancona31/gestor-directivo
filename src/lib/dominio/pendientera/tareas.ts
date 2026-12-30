@@ -89,7 +89,7 @@ export function puntosDe(
   if (TIPOS_URGENTES.includes(p.tipo)) suma("clinica", "urgente", PESOS.urgente);
   if (pac.grave) suma("clinica", "grave", PESOS.grave);
 
-  const delProtocolo = PENDIENTES_PROTOCOLO.includes(p.tipo);
+  const delProtocolo = PENDIENTES_PROTOCOLO.includes(p.tipo) || Boolean(p.detieneProtocolo);
   if (pac.noListo && delProtocolo) {
     suma("cirugia", "para_listo", PESOS.paraListo);
     if (pac.faltan === 1) suma("cirugia", "unico", PESOS.unico);

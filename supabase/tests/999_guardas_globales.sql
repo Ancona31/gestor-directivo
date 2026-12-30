@@ -655,6 +655,7 @@ begin
     ('app.protocolo_es_aviso(text)', '{authenticated,service_role}'),
     ('app.protocolo_avisos(jsonb)', '{authenticated,service_role}'),
     ('app.protocolo_detalle(public.estancias, jsonb, text[])', '{authenticated,service_role}'),
+    ('app.valoraciones_que_faltan(public.estancias)', '{authenticated,service_role}'),
     ('app.protocolo_detenciones(public.estancias)', '{authenticated,service_role}'),
     ('app.protocolo_juicio(public.estancias, jsonb)', '{authenticated}'),
     ('app.motivo_sin_protocolo_texto(text)', '{authenticated,service_role}'),
