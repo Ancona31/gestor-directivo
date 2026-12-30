@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { HojaImprimirPDF } from "@/componentes/impresion/HojaImprimirPDF";
-import { Boton, Icono } from "@/componentes/ui";
+import { Boton, Icono, useZona } from "@/componentes/ui";
 import { ElegirFotoOPdf } from "@/componentes/fotos/ElegirFotoOPdf";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useChoque } from "@/componentes/quirofano/useChoque";
@@ -54,16 +54,15 @@ import "./personas.css";
 export function EnlaceYActas({
   enlace: enlaceInicial,
   actas: actasIniciales,
-  zona,
 }: {
   /** Null si quien mira no modera o no se pudo leer. */
   enlace: EnlaceDia | null;
   actas: Actas | null;
-  zona: string | null;
 }) {
   const [enlace, setEnlace] = useState(enlaceInicial);
   const [actas, setActas] = useState(actasIniciales);
   const { avisar, aviso } = useAviso();
+  const zona = useZona();
   const choque = useChoque(zona);
   /** Cada vez que se abre lee cómo está ahora. */
   const [compartir, setCompartir] = useState(0);
@@ -135,7 +134,6 @@ export function EnlaceYActas({
                 <TarjetaActa
                   key={a.id}
                   a={a}
-                  zona={zona}
                   moderador={actas.moderador}
                   avisar={avisar}
                   alCambiar={recargarActas}
@@ -208,13 +206,11 @@ const SUBIDA_VIGENTE_MS = 25 * 60_000;
 
 function TarjetaActa({
   a,
-  zona,
   moderador,
   avisar,
   alCambiar,
 }: {
   a: ResumenActa;
-  zona: string | null;
   moderador: boolean;
   avisar: (x: { titulo: string; mensaje?: string; tono?: "rojo" }) => void;
   alCambiar: () => Promise<void>;
@@ -232,6 +228,7 @@ function TarjetaActa({
   const vista = elegida?.vista;
   useEffect(() => () => (vista ? URL.revokeObjectURL(vista) : undefined), [vista]);
   const semana = textoSemana(a.desde, a.hasta);
+  const zona = useZona();
   const choque = useChoque(zona);
 
   async function elegir(f: File) {

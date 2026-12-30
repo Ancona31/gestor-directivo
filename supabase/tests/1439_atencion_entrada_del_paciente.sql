@@ -96,7 +96,7 @@ begin
   assert pg_temp.error_de(format('select app.atencion_escribir(%L, %L, ''conflicto'', ''Una queja'', false)', k, m)) = '22023', 'las quejas todavía no';
   -- Lo que lee el paciente, completo.
   r := app.atencion_inicio(k, m);
-  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{abre,cerrados,cirugia,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,quedan,respuesta,telefono,textos,turno}';
+  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{abre,cerrados,cirugia,comprobantes,config,cupo,dados,hoy,medicos,mensaje,nombre,piso,quedan,respuesta,telefono,textos,turno}';
   assert r ->> 'telefono' = '0099' and r::text !~ '5550000|ejemplo\.mx|1234567890' and r -> 'turno' = 'null', 'solo los últimos 4: ' || r;
   -- Por la dirección de otro servicio no es nadie.
   assert app.atencion_inicio(pg_temp.canal('b'), m) is null and app.atencion_inicio(pg_temp.canal('e'), m) is null;
@@ -129,7 +129,9 @@ begin
   assert app.fn_contestar_caso((c ->> 'id')::uuid, 'Venga el martes.', 'Venga el lunes.') = '{"listo": true}';
   assert pg_temp.error_de(format('select app.fn_contestar_caso(%L, ''a'')', c ->> 'id')) = '22023';
   perform app.fn_pasar_turno(null, null);
+  perform app.fn_paso_del_turno(t1, 'entro');
   perform app.fn_pasar_turno(null, t1);
+  perform app.fn_paso_del_turno(t2, 'entro');
   perform app.fn_pasar_turno(null, t2);
   assert (select bool_and(atendido_en is not null) from public.atencion_casos), 'al terminar, los dos quedan atendidos';
   r := app.atencion_del_dia();

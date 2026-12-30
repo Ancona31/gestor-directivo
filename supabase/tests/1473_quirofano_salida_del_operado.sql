@@ -166,6 +166,10 @@ begin
     assert f like '22023|cirujano|Ese médico no suple ese día%', 'la de otro internado, no: ' || coalesce(f, 'pasó');
     f := pg_temp.falla(pg_temp.ingreso(6, 'fuera' || h, now() - interval '2 days'));
     assert f like '22023|cirujano|%', 'dos días después, ya no: ' || f;
+    f := pg_temp.falla(pg_temp.ingreso(7, 'fuera' || h, now() - interval '7 days'));
+    assert f like '22023|cirujano|%', 'el día antes de empezar a suplir, no: ' || coalesce(f, 'pasó');
+    f := pg_temp.falla(pg_temp.ingreso(8, 'ana' || h, now()));
+    assert f is null, 'quien es titular de la jefatura, siempre: ' || f;
     f := pg_temp.falla(pg_temp.ingreso(2, 'base' || h, now()));
     assert f is null, 'los del servicio, siempre: ' || f;
     f := pg_temp.falla(pg_temp.ingreso(3, 'baja' || h, now()));
