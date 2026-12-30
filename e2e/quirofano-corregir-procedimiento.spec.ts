@@ -5,7 +5,7 @@ import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Corregir el procedimiento de una cirugía ya programada (1595; Ángel, 29-dic), con la jefa y su suplente: «Cambiar» en la
+ * Corregir el procedimiento de una cirugía ya programada (1498; Ángel, 29-dic), con la jefa y su suplente: «Cambiar» en la
  * ficha abre el buscador, queda escrito qué decía, quién y cuándo, y avisa si ya había hoja impresa. Igual en la
  * colegiada. Si otra persona ya lo cambió, no se pisa. Datos ficticios; todo es de la semana que viene.
  */

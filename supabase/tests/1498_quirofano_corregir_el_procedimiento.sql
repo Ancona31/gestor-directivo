@@ -1,4 +1,4 @@
--- 1595 · Corregir el procedimiento de una cirugía ya programada. Lo hacen quien la programó, el jefe y su suplente, hasta que se
+-- 1498 · Corregir el procedimiento de una cirugía ya programada. Lo hacen quien la programó, el jefe y su suplente, hasta que se
 -- cierra; queda qué decía, quién y cuándo. En «Mi servicio» y en la mesa. Con dos hospitales (lib/quirofano_dos_personas.sql):
 -- Ana (jefa) y Beto (suplente) en A, con Dora, que modera, y Dani, jefe de Cirugía General; Carla, la vecina, en B. Todo ficticio.
 begin;

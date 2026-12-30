@@ -75,7 +75,7 @@ lo propio vive en `mesa/telefono/`. Reemplaza las pestañas «Lo mío · Me pide
   (quedarse sobre un día lo abre). «Mover» en la ficha hace lo mismo con toques. Reglas y permisos: los de
   pantalla grande (`puedeMover`, `evaluarSoltar`, `revisarLugar` y las mismas operaciones). Soltarla en su
   mismo turno no la mueve. Después del cierre, lo del jefe queda por autorizar.
-- **Corregir el procedimiento** (Ángel, 29-dic; 1595), en computadora y teléfono: «Cambiar» en la ficha, igual que en «Mi
+- **Corregir el procedimiento** (Ángel, 29-dic; 1498), en computadora y teléfono: «Cambiar» en la ficha, igual que en «Mi
   servicio» (`quirofano-mi-servicio.md`). Lo ven el jefe del servicio de la cirugía, su suplente y quien la puso en la mesa,
   hasta que se cierra. La de su sala propia se corrige en «Mi servicio».
 - **Deshacer:** los últimos 10 cambios de esa pantalla (apartar, mover, regresar a la cola, tiempo de

@@ -190,7 +190,7 @@ export async function puedeProgramar(cliente: ClienteSupabase): Promise<boolean 
 }
 
 /**
- * Corrige el procedimiento de una cirugía ya programada (1595), desde «Mi servicio». `visto`: lo que decía al abrir; si otra
+ * Corrige el procedimiento de una cirugía ya programada (1498), desde «Mi servicio». `visto`: lo que decía al abrir; si otra
  * persona ya lo cambió, no se pisa y `choque` dice cuál quedó. Quien la programó, el jefe y su suplente (lo comprueba la base).
  */
 export async function corregirProcedimiento(

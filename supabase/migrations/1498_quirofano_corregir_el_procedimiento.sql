@@ -1,4 +1,4 @@
--- 1595 · Corregir el procedimiento de una cirugía ya programada (pedido 2026-12-29-128; número provisional;
+-- 1498 · Corregir el procedimiento de una cirugía ya programada (pedido 2026-12-29-128;
 -- docs/especificacion/quirofano-mi-servicio.md y quirofano-colegiada-mesa.md). Ángel, 29-dic: lo corrigen quien la programó, el jefe
 -- y su suplente, hasta que se cierra la cirugía; queda escrito qué decía, quién lo cambió y cuándo. Igual en la colegiada.
 --
@@ -184,18 +184,18 @@ declare
 begin
   d := pg_get_functiondef('app.mesa_cirugia_json(public.programaciones_quirofano, boolean)'::regprocedure);
   n := replace(d, '    ''colocadaEn'', p.colocada_en,',
-    '    ''laProgramaste'', coalesce(app.personal_actual() in (p.programada_por, p.colocada_por), false),  -- 1595
+    '    ''laProgramaste'', coalesce(app.personal_actual() in (p.programada_por, p.colocada_por), false),  -- 1498
     ''correccion'', case when p_ver then app.procedimiento_correccion_de(p) end,
     ''revisar'', case when p_ver then app.procedimiento_por_revisar(p) end,
     ''colocadaEn'', p.colocada_en,');
-  if n = d then raise exception '1595: app.mesa_cirugia_json cambió'; end if;
+  if n = d then raise exception '1498: app.mesa_cirugia_json cambió'; end if;
   execute n;
   d := pg_get_functiondef('app.quirofano_version(date, date)'::regprocedure);
   n := replace(d, '    -- Programación oficial (1245)',
-    '    -- El procedimiento corregido (1595): solo se agregan.
+    '    -- El procedimiento corregido (1498): solo se agregan.
     (select count(*)::text from public.procedimiento_correcciones x where x.unidad_id = v_unidad),
     -- Programación oficial (1245)');
-  if n = d then raise exception '1595: app.quirofano_version cambió'; end if;
+  if n = d then raise exception '1498: app.quirofano_version cambió'; end if;
   execute n;
 end $$;
 

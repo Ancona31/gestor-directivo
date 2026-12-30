@@ -1,5 +1,5 @@
 /**
- * Corregir el procedimiento de una cirugía ya programada (1595; Ángel, 29-dic): lo corrigen quien la programó, el jefe y su
+ * Corregir el procedimiento de una cirugía ya programada (1498; Ángel, 29-dic): lo corrigen quien la programó, el jefe y su
  * suplente, hasta que se cierra. Queda escrito qué decía, quién lo cambió y cuándo. Puro; la regla que manda es la de la base.
  */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";

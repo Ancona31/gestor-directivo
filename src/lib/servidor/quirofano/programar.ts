@@ -74,7 +74,7 @@ export async function completarCodigoAccion(
   return conSesion((cliente) => casos.completarCodigo(cliente, cirugiaId, d));
 }
 
-/** 1595: corrige el procedimiento de una cirugía ya programada. */
+/** 1498: corrige el procedimiento de una cirugía ya programada. */
 export async function corregirProcedimientoAccion(
   d: Parameters<typeof casos.corregirProcedimiento>[1],
 ): Promise<Resultado<{ cambio: boolean }>> {

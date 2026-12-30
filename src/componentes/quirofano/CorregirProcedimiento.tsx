@@ -36,7 +36,7 @@ type Corregir = (
 ) => Promise<(Exclude<Resultado, null> & { mensaje?: string }) | null>;
 
 /**
- * El procedimiento de la ficha de una cirugía ya programada (1595), igual en «Mi servicio» y en la colegiada: «Cambiar»
+ * El procedimiento de la ficha de una cirugía ya programada (1498), igual en «Mi servicio» y en la colegiada: «Cambiar»
  * junto a él, lo que decía antes con quién y cuándo, y el buscador de siempre para corregirlo.
  *
  *   const p = useCorregirProcedimiento({ … });   p.boton · p.antes · p.panel

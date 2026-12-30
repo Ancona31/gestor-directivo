@@ -532,7 +532,7 @@ export async function completarCodigo(
   return { ok: true, avisos: [] };
 }
 
-/** 1595: corrige el procedimiento de una cirugía ya programada, desde la mesa (también de quien solo usa la colegiada). */
+/** 1498: corrige el procedimiento de una cirugía ya programada, desde la mesa (también de quien solo usa la colegiada). */
 export async function corregirProcedimiento(
   cliente: ClienteSupabase,
   d: {
