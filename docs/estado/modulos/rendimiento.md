@@ -82,7 +82,9 @@ Usa la app completa y los datos de demostración. Todos los módulos usan sus me
 ## Relevo
 RELEVO 30-dic-2026 (05:21 UTC; manda sobre todo lo de abajo)
 - **Orden nueva del PM, por bloques, antes de las 12:00 UTC:** (1) el bloque A que arma Base, primero que nada: solo los choques resueltos a mano; lo ya pasado no se repite. (2) El 339 de Piso, quizá con el doble toque en «Hecho»: medir solo lo que cambió y lo que marqué. Los dos terminan con «Compatible con MCP: sí / no». (3) Leer la completa de las 07:30 UTC al terminar y decir, de cada falla, si es la prueba o la app.
-- Las copias de la programación ceden el equipo a todo lo anterior.
+- **Bloque A (PR 423, 1bbb6fbf6): pasa**, entregado a Base y PM. La 1486 falló 1 de 22 veces por `app.mesa_acta_datos` (al parecer, listas de `mesa_acta_contenido_1175` sin desempate; no es del bloque). Si sale en rojo en la completa, es eso.
+- **Copias de la programación: en pausa**, ya medidas en su mayoría (`copias/avance.txt`, ayudante a64d8f63d54997fa6). Falta teléfono con Mi servicio 300 y todo lo de 600, corrigiendo antes `red.mjs`. Hallazgos: `colegiada_guardada` abre la copia por cada cirugía desde la 6.ª llamada (600: 283 contra 61 ms); a las 23:59 con 200 servicios de 300 cirugías la tarea tarda 80 s y va en una sola transacción; volver a una copia no cumple 0.3 s; las lecturas de semana, igual que antes.
+- **Base local compartida: en la 1468.** La 1469 choca con dos colegiadas de prueba con la junta el mismo día; quien ponga una rama con 1469 debe saberlo.
 
 RELEVO 30-dic-2026 (03:25 UTC; manda sobre todo lo de abajo)
 - **339 en a93f1e94d: no pasa**, dictamen entregado a Piso y PM. Falta: «Deshacer» de la foto propia en «Por tipo» (toque inmediato cae en otro paciente; también en `develop`) y 5 e2e de `completar-con-circulo` (:242 y :518). Con el sha nuevo se repite solo eso y lo que toque el cambio (ayudante a668e3a1589c2f86e, guiones en `r339c`). Todo lo demás pasa; compatible con MCP.
