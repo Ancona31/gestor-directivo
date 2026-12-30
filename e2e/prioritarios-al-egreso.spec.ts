@@ -1,3 +1,4 @@
+import { avisoVisto } from "./apoyo/avisos";
 import { expect, test, type Page } from "@playwright/test";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso, type ServicioCenso } from "./apoyo/censo";
@@ -174,6 +175,7 @@ test("ningún egreso deja pendientes sin decidir: lo que la pantalla no conocía
   expect(estado(otroId)).toBe("abierto");
   await nuevo.click();
   await expect(pregunta(page)).toHaveText("Pedir resumen clínico");
+  await avisoVisto(page);
   await opcion(page, /^Ya no aplica/).click();
   await page
     .getByRole("dialog")

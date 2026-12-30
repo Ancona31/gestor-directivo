@@ -3,6 +3,8 @@
  * contacto y todo lo que puede leer. Puro. La base vuelve a comprobar cada dato (1439).
  */
 import {
+  cuandoFue,
+  horaCorta,
   leerFaltas,
   horarioCorto,
   leerTurnosDeHoy,
@@ -119,6 +121,8 @@ export interface InicioDelPaciente {
   turno: { numero: number; quien: string; pasa: boolean; antes: number } | null;
   /** Hay turno para hoy y entró con el QR de hoy. */
   haySuTurno: boolean;
+  /** Solo se le contesta con el mensaje general. */
+  general: boolean;
   /** Entró con el QR de hoy. */
   conQr: boolean;
   /** Por qué no puede sacarlo, si no puede. */
@@ -136,6 +140,11 @@ export interface InicioDelPaciente {
     faltan: Falta[];
     /** Hoy ya dijo que la quiere. */
     pidio: boolean;
+  } | null;
+  /** Su paciente en piso; null, no aparece. */
+  piso: {
+    /** Lo de su cirugía; null, no espera ninguna. `actualizado`: «hoy, 7:40». */
+    va: { actualizado: string; ya: Falta[]; faltan: Falta[]; fecha: string | null } | null;
   } | null;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
   horario: string | null;
@@ -160,7 +169,7 @@ export type PeticionDelPaciente = { token: string; sesion: string | null } & (
   | { que: "contacto"; telefono: string; correo: string }
   | { que: "escribir"; texto: string; conTurno: boolean }
   | { que: "comprobante"; tipo: TipoDeComprobante; datos: DatosDelComprobante }
-  | { que: "turno"; opcion: Opcion | "queja" }
+  | { que: "turno"; opcion: Opcion | "queja" | "piso" }
   | { que: "queja"; medico: string; texto: string }
   | { que: "cambio"; texto: string }
   /** Abrió «Mi fecha de cirugía». */
@@ -211,7 +220,7 @@ export function leerPeticion(cuerpo: unknown): PeticionDelPaciente | null {
         },
       };
     case "turno":
-      return esOpcion(o.opcion) || o.opcion === "queja"
+      return esOpcion(o.opcion) || o.opcion === "queja" || o.opcion === "piso"
         ? { ...base, que: "turno", opcion: o.opcion }
         : null;
     case "queja":
@@ -232,6 +241,10 @@ const leerSuQueja = (q: ReturnType<typeof objeto>, direccion: DireccionDeHoja): 
   solicitud: q.version_clave ? direccion(String(q.id), Number(q.version_clave)) : null,
 });
 
+/** El mensaje general, cuando no hay nada que decirle ahí. */
+export const SIN_INFORMACION =
+  "No encontramos información con esos datos. Revíselos o pregunte en jefatura.";
+
 /**
  * Lo que contesta app.atencion_inicio; null, no es de esta dirección. `conQr`: trae el QR de hoy. `direccion`: la que abre
  * cada comprobante. `queja`: lo que contesta app.atencion_su_queja.
@@ -248,6 +261,10 @@ export function leerInicio(
   const r = objeto(o.respuesta);
   const [turno] = lista([o.turno].filter(Boolean));
   const [cirugia] = lista([o.cirugia].filter(Boolean));
+  const [piso] = lista([o.piso].filter(Boolean));
+  // Lo decide la base, y no se dice por qué.
+  const general = o.general === true;
+  const sinTurno = general && o.con_turno !== true;
   return {
     nombre: String(o.nombre),
     telefono: siHay(o.telefono),
@@ -272,12 +289,27 @@ export function leerInicio(
           pidio: cirugia.pidio === true,
         }
       : null,
+    piso: piso
+      ? {
+          va: siHay(piso.estado)
+            ? {
+                actualizado: `${cuandoFue(String(piso.actualizado).slice(0, 10), t.hoy)}, ${horaCorta(String(piso.actualizado).slice(11))}`,
+                ya: leerFaltas(piso.ya),
+                faltan: leerFaltas(piso.faltan),
+                fecha: siHay(piso.fecha),
+              }
+            : null,
+        }
+      : null,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
-    haySuTurno: conQr && !porQueSinTurno(t),
-    sinTurno: !conQr
-      ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
-      : porQueSinTurno(t),
+    general,
+    haySuTurno: conQr && !sinTurno && !porQueSinTurno(t),
+    sinTurno: sinTurno
+      ? SIN_INFORMACION
+      : !conQr
+        ? "Para hablar con el jefe, saque su turno en el hospital, con el QR de la pantalla."
+        : porQueSinTurno(t),
   };
 }
 

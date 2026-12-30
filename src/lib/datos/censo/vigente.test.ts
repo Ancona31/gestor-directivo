@@ -1,7 +1,7 @@
 /** Lo que se compara antes de guardar: se lee entero o no se dice nada. */
 import { describe, expect, it } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { leerVigente } from "./vigente";
+import { leerEnvioAnterior, leerVigente } from "./vigente";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const VPO = "22222222-2222-4222-8222-222222222222";
@@ -14,7 +14,7 @@ function cliente(tablas: Record<string, Partial<Respuesta>>) {
     pedidas.push(tabla);
     const r: Respuesta = { data: null, error: null, ...tablas[tabla] };
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "is", "order", "limit", "or"])
+    for (const m of ["select", "eq", "in", "is", "order", "limit", "or"])
       q[m] = (...a: unknown[]) => {
         if (m === "or" || m === "is") filtros.push(`${tabla}: ${a.join(" ")}`);
         return q;
@@ -88,5 +88,93 @@ describe("leerVigente", () => {
       [tabla]: { data: null, error: { code: "08006", message: "sin red" } },
     });
     await expect(leerVigente(c, ID, VPO)).rejects.toThrow();
+  });
+
+  describe("de «Completar protocolo»", () => {
+    const lab = (id: string, x: object) => ({
+      id,
+      hb: null,
+      tp: null,
+      plaquetas: null,
+      glucosa: null,
+      tsh: null,
+      ...x,
+    });
+    const TODO = {
+      estancias: { data: FILA },
+      valoraciones: {
+        data: [
+          { id: "v2", tipo: "vpo", resultado: "apto", nota: null },
+          { id: "v1", tipo: "vpo", resultado: "no_apto", nota: "Tos" },
+        ],
+      },
+      laboratorios: {
+        data: [lab("l2", { hb: 12 }), lab("l1", { hb: 9, plaquetas: 200000 })],
+      },
+      pendientes: {
+        data: [
+          { id: "a", tipo: "ecg" },
+          { id: "b", tipo: "labs_prequirurgicos" },
+        ],
+      },
+      pendiente_solicitudes: { data: [{ id: "s" }] },
+    };
+    it("lo último de cada cosa y lo que sigue pendiente", async () => {
+      expect(await leerVigente(cliente(TODO).c, ID, null, true)).toMatchObject({
+        vpo: { id: "v2", resultado: "apto", nota: null },
+        vpa: null,
+        labs: {
+          valores: { hb: { id: "l2", valor: 12 }, plaquetas: { id: "l1", valor: 200000 } },
+          pedido: "pedidos",
+        },
+        estudios: [{ id: "a", tipo: "ecg" }],
+      });
+    });
+    it("los demás embudos no lo leen", async () => {
+      const { c, pedidas } = cliente(TODO);
+      expect(await leerVigente(c, ID)).not.toHaveProperty("labs");
+      expect(pedidas).not.toContain("laboratorios");
+    });
+    it.each(["valoraciones", "laboratorios", "pendiente_solicitudes"])(
+      "si no se pudo leer %s, falla entera",
+      async (tabla) => {
+        const mal = { data: null, error: { code: "08006", message: "sin red" } };
+        await expect(
+          leerVigente(cliente({ ...TODO, [tabla]: mal }).c, ID, null, true),
+        ).rejects.toThrow();
+      },
+    );
+  });
+});
+
+describe("leerEnvioAnterior: ¿se guardó lo que quedó sin respuesta?", () => {
+  /** `mia`: la fila con esa clave. `ultima`: la última que no está anulada. */
+  const con = (mia: string | null, ultima: string | null, error: unknown = null) => {
+    const from = () => {
+      let porClave = false;
+      const q: Record<string, unknown> = {};
+      for (const m of ["select", "is", "order", "limit"]) q[m] = () => q;
+      q.eq = (columna: string) => {
+        porClave ||= columna === "clave_idempotencia";
+        return q;
+      };
+      q.maybeSingle = () => q;
+      q.then = (ok: (x: Respuesta) => unknown) => {
+        const fila = (id: string | null) => (id ? { id } : null);
+        const data = porClave ? fila(mia) : [fila(ultima)].filter(Boolean);
+        return Promise.resolve({ data, error }).then(ok);
+      };
+      return q;
+    };
+    return leerEnvioAnterior({ from } as unknown as ClienteSupabase, ID, VPO);
+  };
+  it("sigue como quedó, después alguien actualizó otra vez (o se deshizo), o no llegó", async () => {
+    expect(await con("a", "a")).toBe("vigente");
+    expect(await con("a", "b")).toBe("cambio");
+    expect(await con("a", null)).toBe("cambio");
+    expect(await con(null, "b")).toBeNull();
+  });
+  it("si no se pudo leer, lanza: no se supone nada", async () => {
+    await expect(con("a", "a", { code: "57014", message: "x" })).rejects.toThrow();
   });
 });

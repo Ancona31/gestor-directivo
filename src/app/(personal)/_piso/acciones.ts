@@ -72,6 +72,8 @@ export type Resultado<T = undefined> =
       ok: false;
       error: string;
       sesionVencida?: boolean;
+      /** Rechazado por cómo está ahora el paciente: lo que se ve ya cambió. */
+      regla?: true;
       /** Otra persona ya lo cerró o ya lo avanzó (0591): aviso amable y datos frescos, no error. */
       yaHecho?: YaHecho;
       /** Alguien cambió antes el dato, o hay que confirmar lo que se quita: qué hay, quién y cuándo. */

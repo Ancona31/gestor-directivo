@@ -1,7 +1,7 @@
 "use client";
 
 import { Icono } from "@/componentes/ui";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import type { Turno } from "@/lib/dominio/quirofano/mesa/tipos";
@@ -149,8 +149,8 @@ export function tarjetaMs(
 
 function tarjetaColegiada(c: ColegiadaMs, p: PropsCalendarioMs, corto: boolean): TarjetaCal {
   const zona = p.lectura.zona;
-  const hora = paredEnZona(new Date(c.inicio), zona).slice(11, 16);
-  const fin = paredEnZona(new Date(new Date(c.fin).getTime() - 60_000), zona).slice(11, 16);
+  const hora = paredEn(new Date(c.inicio), zona).slice(11, 16);
+  const fin = paredEn(new Date(new Date(c.fin).getTime() - 60_000), zona).slice(11, 16);
   const apartada = textoMarca(c.apartadaEn, zona);
   const quien = nombreDe(c.paciente);
   const material = c.materialPedido?.estado === "no_requiere" ? undefined : c.materialPedido;

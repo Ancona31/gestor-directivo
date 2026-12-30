@@ -12,8 +12,8 @@ import {
   type ReactNode,
 } from "react";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
-import { Alerta, Icono, Modal, Notificacion } from "@/componentes/ui";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { Alerta, Icono, Modal, Notificacion, useZona } from "@/componentes/ui";
+import { paredEn } from "@/lib/dominio/fechas";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { avisosEnLista } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
@@ -94,8 +94,6 @@ import "./telefono.css";
 export interface PropsMesaTelefono {
   lectura: LecturaMesa;
   cola: ItemCola[];
-  /** Zona IANA de la unidad (para «hoy» y la hora de la junta); sin ella, la de fábrica. */
-  zona?: string | null;
   /** «‹» de vuelta, para quien no tiene más app que /colegiada (los demás llevan su bloque). */
   inicio?: ReactNode;
   /** Vista y día con que abre (los de la dirección). */
@@ -126,11 +124,11 @@ export interface PropsMesaTelefono {
 /** «Junta jue 24, 12:00», «Empezó 12:02», «Semana 28 dic–3 ene»… con su píldora. */
 export function textoMomento(
   lectura: LecturaMesa,
-  zona?: string | null,
+  zona: string,
 ): { pildora: string; texto: string } {
   const c = lectura.ciclo;
   const semana = `Semana ${rangoSemana(lectura.dias[0], lectura.dias[6])}`;
-  const p = c ? paredEnZona(new Date(c.juntaEn), zona) : null;
+  const p = c ? paredEn(new Date(c.juntaEn), zona) : null;
   switch (lectura.fase) {
     case "carga":
       return {
@@ -184,7 +182,6 @@ export function MesaTelefono({
   avisos: avisosLeidos,
   oficial = null,
   cirugias,
-  zona = null,
   inicio,
   vista: vistaInicial,
   dia: diaInicial,
@@ -196,6 +193,7 @@ export function MesaTelefono({
   llegada = 0,
   alSoltarLlegada,
 }: PropsMesaTelefono) {
+  const zona = useZona();
   const semana = useSemana(inicial, zona);
   const { lectura, hoy } = semana;
   const rol = inicial.rol;
@@ -334,7 +332,7 @@ export function MesaTelefono({
 
   /** «Sala 2 · mié 30, 08:00». */
   const dondeQuedo = (l: LugarTel, instante: string) => {
-    const h = instante ? paredEnZona(new Date(instante), zona).slice(11, 16) : "";
+    const h = instante ? paredEn(new Date(instante), zona).slice(11, 16) : "";
     return `${diaCorto(l.fecha)}, ${salas.get(l.salaId)?.nombre ?? "Sala"}${h ? `, ${h}` : ""}`;
   };
 

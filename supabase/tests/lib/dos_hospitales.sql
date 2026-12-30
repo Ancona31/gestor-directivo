@@ -128,7 +128,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('colegiada_solicitudes_cambio', jsonb_build_object('tipo', 'mover', 'motivo', 'Dato ' || h, 'resultado_programacion_id', null)),
     ('contratos_material', jsonb_build_object('anio', 2026)),
     ('entregas_guardia', jsonb_build_object('entrega_por', 5)),
-    ('atencion_personas', jsonb_build_object('nombre', 'Paciente ' || letra, 'nss', '990000000' || n, 'agregado', '1M1980OR',
+    ('atencion_personas', jsonb_build_object('nombre', 'Paciente ' || letra, 'nombre_clave', app.nombre_busqueda('Paciente ' || letra), 'telefono', '5550000014', 'nss', '990000000' || n, 'agregado', '1M1980OR',
        'curp', 'XAXX800101HYNXXX0' || app.digito_verificador_curp('XAXX800101HYNXXX0'))),
     ('atencion_comprobantes', jsonb_build_object('tipo', 'error', 'anio', 2026, 'fecha', current_date, 'vence', current_date + 30, 'detalle', 'Dato ' || h,
        'empresa', 'Empresa ' || h, 'de', null, 'a', null, 'token_hash', sha256(convert_to('comprobante ' || letra, 'UTF8')), 'version_clave', 1)),

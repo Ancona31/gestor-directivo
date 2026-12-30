@@ -71,8 +71,8 @@ insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, per
                                          compartida, origen, recordado)
   select pg_temp.k(n), pg_temp.k(servicio), pg_temp.k(unidad), ambito, pg_temp.k('p-' || n), true, false, 'pin', true
     from quien where not cuenta;
-insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash)
-  select pg_temp.k('e-' || n), pg_temp.k('sa'), pg_temp.k('ua'), a, sha256(convert_to('1339-' || n, 'UTF8'))
+insert into privado.enlaces_acceso (id, servicio_id, unidad_id, ambito, token_hash, revocado_en)
+  select pg_temp.k('e-' || n), pg_temp.k('sa'), pg_temp.k('ua'), a, sha256(convert_to('1339-' || n, 'UTF8')), now()
     from (values ('sin-nombre', 'personal'::ambito_acceso), ('kiosko', 'kiosko'), ('pantalla', 'pantalla')) x(n, a);
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, enlace_id, origen)
   select pg_temp.k(n), pg_temp.k('sa'), pg_temp.k('ua'), a, pg_temp.k('e-' || n), 'enlace'
@@ -163,7 +163,7 @@ begin
   assert app.guardado_quien(pg_temp.k('p-moderador-a')) is null, 'el vecino no sabe quién es';
 end $$;
 
--- 5. Sin permiso: moderación retirada, suplencia terminada, kiosko, pantalla, el piso sin nombre y nadie.
+-- 5. Sin permiso: moderación retirada, suplencia terminada, equipos sin persona (1460) y nadie.
 do $$
 declare x text; f jsonb;
 begin
@@ -172,7 +172,7 @@ begin
   foreach x in array array['moderador-a', 'suplente-a', 'kiosko', 'pantalla', 'nadie', 'sin-nombre'] loop
     perform pg_temp.soy(x);
     f := pg_temp.falla('select app.guardado_ambito()');
-    assert f ->> 'codigo' = '42501' and (f ->> 'pista' = 'sin_nombre') = (x = 'sin-nombre'), format('%s: %s', x, f);
+    assert f ->> 'codigo' = '42501' and f ->> 'pista' = '', format('%s: %s', x, f);
   end loop;
   perform pg_temp.soy('moderador-b');
   assert (app.guardado_ambito()).servicio_id = pg_temp.k('sb'), 'el moderador de B sigue';

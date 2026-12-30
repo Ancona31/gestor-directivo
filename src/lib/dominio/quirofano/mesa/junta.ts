@@ -3,7 +3,7 @@
  * cirugía, su lugar en texto), la junta pasada y los presentes (los tres grupos de la hoja). Puro:
  * sin red ni Next; lo usan las pantallas y las pruebas.
  */
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { abrevTurno, jornadaDe } from "./horario";
 import { diaCorto } from "./textos";
 import type {
@@ -197,10 +197,10 @@ export function gruposPresentes(lista: PresenteMesa[]): GruposPresentes {
 }
 
 /** «11:56» de un instante, en la hora de la unidad (sin zona: la de fábrica). */
-export function horaCorta(iso: string | null | undefined, zona?: string | null): string {
+export function horaCorta(iso: string | null | undefined, zona: string): string {
   if (!iso) return "";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : paredEnZona(d, zona).slice(11, 16);
+  return Number.isNaN(d.getTime()) ? "" : paredEn(d, zona).slice(11, 16);
 }
 
 const TITULOS = /^(dra?|enf|lic|q\.?\s*f\.?\s*b|ing|mtr[oa]|psic)\.?\s+/i;

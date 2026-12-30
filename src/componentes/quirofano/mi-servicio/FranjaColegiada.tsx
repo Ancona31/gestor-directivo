@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Icono } from "@/componentes/ui";
-import { paredEnZona } from "@/lib/dominio/fechas";
+import { paredEn } from "@/lib/dominio/fechas";
 import { etiquetaAlergias } from "@/lib/dominio/quirofano/alergias";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import type { ColegiadaMs } from "@/lib/dominio/quirofano/mi-servicio/tipos";
@@ -15,7 +15,7 @@ import { useMiServicio } from "./contexto";
 
 const hora = (iso: string, zona: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : paredEnZona(d, zona).slice(11, 16);
+  return Number.isNaN(d.getTime()) ? "" : paredEn(d, zona).slice(11, 16);
 };
 
 /**
