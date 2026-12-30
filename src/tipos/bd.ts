@@ -4430,6 +4430,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"mesa_de_su_servicio":
+{ Args: { "p_servicio_argus": string,"p_sh": string,"s": Json }; Returns: boolean
+                           },
 "mesa_diferir":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -4492,6 +4495,9 @@ export type Database = {
                            },
 "mesa_junta_pasada":
 { Args: { "p_ciclo"?: string }; Returns: Json
+                           },
+"mesa_la_toca":
+{ Args: { "c": Json,"p_ref_id": string,"p_ref_tipo": string,"p_servicio_argus": string,"p_sh": string }; Returns: boolean
                            },
 "mesa_liberar_interno":
 { Args: { "antes": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_deshacer"?: boolean,"p_motivo": string,"p_quien": string,"p_unidad": string }; Returns: Database["public"]['Tables']["programaciones_quirofano"]['Row']
@@ -4599,6 +4605,9 @@ export type Database = {
 "mesa_solicitar":
 { Args: { "c": Json,"p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_ciclo": string,"p_propuesta": Json,"p_tipo": string }; Returns: string
                            },
+"mesa_subida":
+{ Args: { "p_ref_id": string,"p_ref_tipo": string,"p_unidad": string }; Returns: boolean
+                           },
 "mesa_terminar":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -4632,6 +4641,9 @@ export type Database = {
 { Args: { "p_desde": string,"p_hasta": string,"p_salas"?: (string)[],"p_solo_reparto"?: boolean,"p_unidad": string }; Returns: {
               "abierto": Json,"fecha": string,"horas": Json,"sala_id": string,"turno": Database["public"]['Enums']["turno_quirurgico"]
             }[]
+                           },
+"mesa_ve":
+{ Args: { "p_ref_id": string,"p_ref_tipo": string,"p_sh": string,"s": Json }; Returns: boolean
                            },
 "mesa_ve_nombre":
 { Args: { "p_sh": string,"s": Json }; Returns: boolean
