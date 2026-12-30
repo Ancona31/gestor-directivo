@@ -17,16 +17,12 @@ export interface PedidoPapel {
   titulo: string;
   dias: string[];
   version?: number | null;
-  /** Se acaba de liberar: abre solo el diálogo de impresión. */
-  solo?: boolean;
-  /** Al cerrar la hoja (tras liberar: la de compartir el enlace). */
-  alCerrar?: () => void;
   /** Deja elegir día, jornada acumulada o semana; el alcance con que abre. */
   elegir?: AlcanceOficial;
 }
 
 /**
- * El papel con su «Imprimir»: lo recién liberado, una versión, o lo que se elija (un día, la jornada
+ * El papel con su «Imprimir»: un día, una versión, o lo que se elija (un día, la jornada
  * acumulada o la semana). Lo que no se ha liberado sale como borrador, y lo dice antes de imprimir.
  */
 export function HojaPapel({
@@ -48,8 +44,6 @@ export function HojaPapel({
   return (
     <HojaImprimirPDF
       abrirAlMontar
-      imprimirAlAbrir={pedido.solo}
-      alCerrar={pedido.alCerrar}
       ruta={rutaPapel(dias, { version: pedido.version })}
       titulo={pedido.titulo}
       orientacion="horizontal"

@@ -1326,6 +1326,7 @@ function MiServicioEscritorio({
         <FranjaLiberar
           inicial={oficial}
           rutaMesa={RUTA_QUIROFANO_COLEGIADA}
+          conNombre
           clave={vueltas}
           quieto={!!arrastre}
         />

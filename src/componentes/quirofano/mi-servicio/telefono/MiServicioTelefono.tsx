@@ -1964,6 +1964,7 @@ export function MiServicioTelefono({
         <FranjaLiberar
           inicial={oficial}
           rutaMesa={RUTA_QUIROFANO_COLEGIADA}
+          conNombre
           clave={datos.version}
           quieto={!!arrastre.activo}
           oculta={telefono && !!(tomada || moviendo)}

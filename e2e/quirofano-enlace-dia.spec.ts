@@ -143,10 +143,8 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
   await expect(franja(page).getByRole("button")).toHaveText("Liberar");
   await franja(page).getByRole("button").click();
   await page.locator("[data-franja-liberar]").click();
-  await expect(page.locator(`[data-papel-oficial='${e.dia(1)}']`)).toBeVisible({ timeout: 30_000 });
-  await page.keyboard.press("Escape");
+  await page.locator("[data-abrir-compartir]:visible").click();
   const hoja = page.locator("[data-hoja-compartir]");
-  await expect(hoja).toContainText("Programación liberada");
   await expect(page.locator("[data-compartir-dia]")).toBeVisible();
   await revisar(page, "390-1-compartir");
   const alto = (await page.locator("dialog[open] [data-elevado]").boundingBox())!.height;
@@ -328,11 +326,11 @@ test("celular: se libera, se comparte y quien lo abre ve solo lo de la maqueta",
 
   // Sale la versión 2: el mismo enlace la enseña, con la marca.
   await page.goto(ruta);
-  await franja(page).getByRole("button").click();
+  await page.locator("[data-abrir-liberar]").click();
   await page.locator("[data-franja-liberar]").click();
-  await expect(page.locator(`[data-papel-oficial='${e.dia(1)}']`)).toBeVisible({ timeout: 30_000 });
-  await page.keyboard.press("Escape");
-  await expect(hoja).toContainText("Versión 2 liberada");
+  await expect(page.getByText("Versión 2 publicada", { exact: true })).toBeVisible();
+  await page.locator("[data-abrir-compartir]:visible").click();
+  await expect(hoja).toBeVisible();
   await otro.page.reload();
   await expect(publico).toContainText("1 cambio contra la versión 1");
   await expect(publico).toContainText(`Antes: ${antes}`);
@@ -590,8 +588,7 @@ test("computadora: con código QR; el del hospital de al lado enseña solo lo su
   await page.goto(`/quirofano/colegiada?semana=${v.lunes}`);
   await franja(page).getByRole("button").click();
   await page.locator("[data-franja-liberar]").click();
-  await expect(page.locator(`[data-papel-oficial='${v.dia(1)}']`)).toBeVisible({ timeout: 30_000 });
-  await page.keyboard.press("Escape");
+  await page.locator("[data-abrir-compartir]:visible").click();
   await expect(page.getByRole("img", { name: "Código QR del enlace" })).toBeVisible();
   await revisar(page, "1366-1-compartir");
   await page.locator("[data-compartir-dia]").click();

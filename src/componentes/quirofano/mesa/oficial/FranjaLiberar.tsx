@@ -6,6 +6,7 @@ import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import {
   franjaOficial,
   inicialesPaciente,
+  nombreConIniciales,
   msHastaElCambio,
   type EstadoFranja,
   type FranjaOficial,
@@ -36,7 +37,8 @@ const ICONO: Record<EstadoFranja, NombreIcono> = {
 /**
  * Cómo va la programación oficial y qué toca hacer, arriba de Mi servicio y de la Colegiada y solo a
  * moderadores (maqueta aprobada por Ángel el 25-dic). Dos toques para liberar: la franja y, viendo
- * cuántas cirugías van y qué les falta, «Liberar e imprimir». Quién modera lo decide la base: a los
+ * cuántas cirugías van y qué les falta (o qué cambió), «Liberar» o «Publicar versión 2». Publicar solo
+ * publica: imprimir y compartir van aparte (Ángel, 30-dic). Quién modera lo decide la base: a los
  * demás no les llega `inicial` y no se pinta nada.
  */
 export function FranjaLiberar({
@@ -51,6 +53,8 @@ export function FranjaLiberar({
   clave?: string | number;
   /** El botón corto, donde el entero no cabe. */
   corta?: boolean;
+  /** El paciente por su primer nombre; si no, solo iniciales (la mesa). */
+  conNombre?: boolean;
   /** Se está arrastrando una cirugía: nada entra, sale ni cambia de alto hasta soltarla. */
   quieto?: boolean;
   /** Se está colocando una cirugía en el teléfono: el calendario ocupa su lugar, para verlo entero. */
@@ -68,6 +72,7 @@ function Franja({
   rutaMesa,
   clave = "",
   corta = false,
+  conNombre = false,
   quieto = false,
   oculta = false,
 }: Omit<Parameters<typeof FranjaLiberar>[0], "inicial"> & { inicial: LecturaOficial }) {
@@ -114,9 +119,17 @@ function Franja({
 
   const guardar = useLiberar(leer);
   const { papel, abrirPapel, compartir, ocupado } = guardar;
-  const f = franjaOficial(l);
+  const f = franjaOficial(l, conNombre ? nombreConIniciales : inicialesPaciente);
   const ruta = (dia: string) => `${rutaMesa}/oficial?dia=${dia}`;
   const boton = f && (corta ? f.botonCorto : f.boton);
+  // Lo publicado: con cambios sale la versión que sigue en el enlace.
+  const imprimir = (dias: DiaOficial[]) =>
+    abrirPapel({
+      titulo: dias.length > 1 ? "Jornada acumulada" : diaLargo(dias[0].fecha),
+      dias: dias.map((d) => d.fecha),
+    });
+  // En el teléfono, con cambios no caben los tres: imprimir y compartir van en su hoja.
+  const aparte = f?.estado === "hecha" || (f?.estado === "cambio" && !corta);
 
   return (
     <>
@@ -127,19 +140,35 @@ function Franja({
             <b>{f.titulo}</b>
             <small>{f.detalle}</small>
           </span>
-          {f.estado === "hecha" ? (
-            <button
-              type="button"
-              className="po-franja-b"
-              data-secundario=""
-              aria-haspopup="dialog"
-              aria-label={`Compartir la programación. ${f.titulo}`}
-              onClick={() => guardar.abrirCompartir({})}
-              data-abrir-compartir=""
-            >
-              {boton}
-            </button>
-          ) : (
+          {aparte ? (
+            <>
+              <button
+                type="button"
+                className="po-franja-b"
+                data-secundario=""
+                data-solo-icono={corta ? "" : undefined}
+                aria-haspopup="dialog"
+                aria-label="Imprimir la programación"
+                onClick={() => imprimir(f.dias)}
+                data-franja-imprimir=""
+              >
+                {corta ? <Icono nombre="imprimir" tamano={20} /> : "Imprimir"}
+              </button>
+              <button
+                type="button"
+                className="po-franja-b"
+                data-secundario=""
+                data-solo-icono={corta ? "" : undefined}
+                aria-haspopup="dialog"
+                aria-label="Compartir la programación"
+                onClick={guardar.abrirCompartir}
+                data-abrir-compartir=""
+              >
+                {corta ? <Icono nombre="compartir" tamano={20} /> : "Compartir"}
+              </button>
+            </>
+          ) : null}
+          {f.estado === "hecha" ? null : (
             <button
               type="button"
               className="po-franja-b"
@@ -165,19 +194,24 @@ function Franja({
             void guardar.liberar(dias.map((d) => d.fecha)).then((ok) => ok && setAbierta(false))
           }
           alSacar={() => void guardar.sacarVersion(f.dias).then((ok) => ok && setAbierta(false))}
-          alBorrador={() => {
+          alImprimir={() => {
             setAbierta(false);
-            abrirPapel({
-              titulo: f.dias.length > 1 ? "Jornada acumulada" : diaLargo(f.dias[0].fecha),
-              dias: f.dias.map((d) => d.fecha),
-            });
+            imprimir(f.dias);
           }}
+          alCompartir={
+            corta && f.estado === "cambio"
+              ? () => {
+                  setAbierta(false);
+                  guardar.abrirCompartir();
+                }
+              : null
+          }
         />
       ) : null}
       {papel ? (
         <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={leida} fecha={papel.dias[0]} />
       ) : null}
-      {compartir ? <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} /> : null}
+      {compartir ? <HojaCompartir key={`enlace-${compartir.n}`} /> : null}
       {guardar.notificacion}
     </>
   );
@@ -196,7 +230,8 @@ function HojaLiberar({
   alCerrar,
   alLiberar,
   alSacar,
-  alBorrador,
+  alImprimir,
+  alCompartir,
 }: {
   abierta: boolean;
   f: FranjaOficial;
@@ -205,7 +240,9 @@ function HojaLiberar({
   alCerrar: () => void;
   alLiberar: (dias: DiaOficial[]) => void;
   alSacar: () => void;
-  alBorrador: () => void;
+  alImprimir: () => void;
+  /** Con cambios y donde la franja no los trae: «Imprimir» y «Compartir» van aquí. */
+  alCompartir: (() => void) | null;
 }) {
   const faltan = faltantes(f.dias);
   const espera = f.estado === "espera";
@@ -224,20 +261,20 @@ function HojaLiberar({
             icono="imprimir"
             variante="gris"
             ancho="movil"
-            onClick={alBorrador}
+            onClick={alImprimir}
             data-franja-borrador=""
           >
             Imprimir borrador
           </Boton>
         ) : (
           <Boton
-            icono="imprimir"
+            icono="cheque"
             ancho="movil"
             cargando={ocupado}
             onClick={() => (cambio ? alSacar() : alLiberar(f.dias))}
             data-franja-liberar=""
           >
-            {cambio ? `${f.boton} e imprimir` : "Liberar e imprimir"}
+            {cambio ? f.boton : "Liberar"}
           </Boton>
         )
       }
@@ -308,6 +345,21 @@ function HojaLiberar({
             <Icono nombre="chevron-derecha" tamano={15} />
           </EnlaceTransicion>
         </div>
+        {alCompartir ? (
+          <div className="po-op" data-franja-aparte="">
+            <button type="button" onClick={alImprimir} data-franja-imprimir="">
+              <span>
+                Imprimir
+                <small>La versión publicada, sin los cambios</small>
+              </span>
+              <Icono nombre="imprimir" tamano={18} />
+            </button>
+            <button type="button" onClick={alCompartir} data-abrir-compartir="">
+              <span>Compartir</span>
+              <Icono nombre="compartir" tamano={18} />
+            </button>
+          </div>
+        ) : null}
         {f.hoyAparte.length ? (
           <div className="po-op" data-hoy-aparte="">
             <div className="po-camb">
@@ -323,7 +375,7 @@ function HojaLiberar({
               onClick={() => alLiberar(f.hoyAparte)}
               data-liberar-hoy=""
             >
-              <span className="text-acento">Liberar la de hoy e imprimir</span>
+              <span className="text-acento">Liberar la de hoy</span>
             </button>
           </div>
         ) : null}
@@ -336,7 +388,7 @@ function HojaLiberar({
                   faltan.length
                     ? "Lo que falta sale en blanco en la hoja. No impide liberar."
                     : "No falta nada."
-                } Queda listo el enlace para compartir.`}
+                } El enlace, si ya lo compartiste, la enseña.`}
         </p>
       </div>
     </Hoja>
