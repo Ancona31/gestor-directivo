@@ -13,3 +13,4 @@ export * from "./columnas";
 export * from "./egresos";
 export * from "./suspendidas";
 export * from "./por-completar";
+export * from "./donadores";

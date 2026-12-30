@@ -28,6 +28,7 @@ import {
   normalizarCatalogos,
   normalizarContenido,
   normalizarDatosFormato,
+  personaDeFormato,
   pendienteAdmiteFormato,
   type CatalogosFormato,
   type Contenido,
@@ -229,6 +230,8 @@ interface FilaEmitida {
   estancia_id: string;
   emitido_en: string;
   reimpresion_de: string | null;
+  /** A nombre de quién salió (1503). */
+  firma: Json | null;
 }
 
 /**
@@ -296,6 +299,8 @@ export async function generarFormato(
   let estanciaId: string;
   let folio: number | null = null;
   let id: string | null = null;
+  /** La que guardó la base con la hoja. */
+  let firma: PersonaFormato | null = null;
   const reimpresion = pedido.modo === "reimprimir" || pedido.modo === "reimprimir_vista";
 
   if (reimpresion) {
@@ -312,11 +317,17 @@ export async function generarFormato(
       // La RLS (formatos_emitidos_leer) solo deja ver las del servicio de la sesión.
       const { data } = await cliente
         .from("formatos_emitidos")
-        .select("id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de")
+        .select("id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de, firma")
         .eq("id", pedido.hojaId)
         .maybeSingle();
       fila = (data as FilaEmitida | null) ?? null;
       if (!fila) throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
+      // La misma que va a quedar al reimprimir.
+      const { data: firma, error } = await cliente
+        .schema("app")
+        .rpc("fn_firma_de_hoja", { p_formato_emitido: pedido.hojaId });
+      if (error) throw errorDeBase(error);
+      fila = { ...fila, firma };
     }
     if (!esFormato(fila.formato)) throw new ErrorFormato(500, "Hoja con un formato desconocido.");
     if (esFormatoRetirado(fila.formato)) throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
@@ -325,6 +336,7 @@ export async function generarFormato(
     estanciaId = fila.estancia_id;
     folio = fila.folio;
     id = fila.id;
+    firma = personaDeFormato(fila.firma);
   } else {
     if (!pedido.formato) throw new ErrorFormato(400, "Formato desconocido.");
     if (!pedido.estanciaId) throw new ErrorFormato(400, "Falta el paciente.");
@@ -361,6 +373,7 @@ export async function generarFormato(
     const fila = data as unknown as FilaEmitida;
     folio = fila.folio;
     id = fila.id;
+    firma = personaDeFormato(fila.firma);
     // Reintento con la misma clave: la hoja ya registrada (mismo folio y contenido).
     if (esFormato(fila.formato)) contenido = normalizarContenido(fila.formato, fila.contenido);
   }
@@ -376,7 +389,8 @@ export async function generarFormato(
 
   const hoja: HojaFormato = {
     formato,
-    datos,
+    // El papel dice lo que quedó registrado, aunque el día haya cambiado en medio.
+    datos: { ...datos, firma: firma ?? datos.firma },
     contenido,
     identidad,
     pie: {
@@ -563,7 +577,7 @@ export async function generarSolicitudesJuntas(
     emitidas.push({ pendienteId: f.id, id: fila.id, folio: fila.folio });
     hojas.push({
       formato,
-      datos,
+      datos: { ...datos, firma: personaDeFormato(fila.firma) ?? datos.firma },
       contenido,
       identidad,
       pie: {

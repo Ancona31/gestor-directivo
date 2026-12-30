@@ -14,6 +14,7 @@ import {
   idCreado,
   inverso,
   MAX_DESHACER,
+  pasosQueSePueden,
   type PasoDeshacer,
 } from "./deshacer";
 import { destinosDeTurno, destinosValidos } from "./destinos";
@@ -371,6 +372,18 @@ describe("Ofrecido", () => {
 
 describe("Deshacer", () => {
   const lugar = { salaId: "s1", fecha: "2027-01-04", turno: "matutino" as Turno, espacio: 1 };
+  it("una recién programada para hoy se ofrece solo mientras sale su aviso", () => {
+    const paso = (fecha: string): PasoDeshacer => ({
+      tipo: "programar",
+      programacionId: fecha,
+      ref: { tipo: "cirugia", id: "c" },
+      lugar: { salaId: "s", fecha, turno: "matutino", espacio: 1, completo: false },
+      duracionMin: 60,
+    });
+    const pila = [paso("2027-01-12"), paso("2027-01-11")];
+    expect(pasosQueSePueden(pila, "2027-01-11", true)).toBe(pila);
+    expect(pasosQueSePueden(pila, "2027-01-11", false)).toEqual([pila[0]]);
+  });
   it("cada paso tiene su inverso", () => {
     const ref = { tipo: "cirugia" as const, id: "c1" };
     const enLaBase = lugarBd(lugar);

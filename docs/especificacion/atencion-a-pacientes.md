@@ -38,7 +38,8 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 ### 3.3 Mi paciente está en piso
 - «Así va …»: qué ya está, qué falta, fecha probable de su cirugía y la hora del último cambio. Sale solo de lo ya capturado; nadie escribe nada extra. (Á)
 - Frases fijas: Estudios de laboratorio, Radiografías, Valoración antes de la cirugía, Material para la cirugía.
-- Si no está en piso: «Hoy no aparece en piso. Pregunte en el módulo de informes».
+- Si no hay nada que mostrar: «Revise bien el nombre y el número», con los que escribió ahí mismo para corregirlos, «Buscar otra vez» y «Si están bien, pregunte en el módulo de informes». (Á) Es igual en todos los casos: no dice por qué ni si esa persona existe. Al corregirlos no se le vuelven a pedir la CURP ni el teléfono que puso en esa página. En «Mi fecha de cirugía», lo mismo.
+- No se actualiza sola: lee al entrar, al abrir esta pantalla o «Mi fecha de cirugía», con «Buscar otra vez» y al recargar. Recargar siempre trae lo último, sin volver a pedir los datos ni contar como otra entrada. (Á) Si no hay internet lo dice, con «Volver a intentar»; no enseña lo de antes.
 - Las dos listas las dicen las reglas de Piso, siempre con lo de su estancia. «Ya está» un grupo solo si en Piso hay un resultado o una valoración de verdad en todo lo que pide. Lo que nadie pidió, quedó en «No aplica» o el jefe dejó pasar no sale en ninguna lista. (PM) Una valoración «no apto» no es «ya está». «Mi fecha de cirugía», si está internado, dice que falta lo mismo y lleva el mismo renglón de informes.
 - Un laboratorio con un valor que detiene la cirugía no sale en ninguna lista. «Pregunte cómo sigue en el módulo de informes» sale siempre, para todos. (PM)
 - Fuera de la unidad, en espera de cama o en cama de otro servicio: solo ese renglón; «Mi fecha» tampoco dice qué falta. (PM)
@@ -72,7 +73,8 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 
 ### 3.6 Mi fecha de cirugía
 - En qué paso va (Solicitud, Estudios, Fecha, Cirugía), qué le falta y la fecha probable, con «Puede cambiar sin previo aviso, incluso un día antes». (Á) Con dos puestas, la más próxima; si su día ya pasó y Quirófano no la ha cerrado ni movido: «Su cirugía estaba programada para el [fecha]. Estamos actualizando su información; vuelva a consultar más tarde», con «Quiero mi fecha».
-- Con fecha: «Esté atento al teléfono… Trabajo social le llamará para confirmar su cirugía». (Á)
+- Con fecha dice también la **hora programada**, aquí y en «Mi paciente está en piso»: «8:00 de la mañana». (Á, 29-dic)
+- Con fecha, y solo si no está internado: «Esté atento al teléfono que le dio a su médico cuando programó su cirugía. Trabajo social le llamará ahí para confirmarla». No enseña el número ni se cambia desde aquí. Al internado no se le llama: no le sale. (Á, 29-dic) Sin teléfono en la solicitud de su cirugía tampoco sale. (Á, 29-dic)
 - Sin fecha: «Quiero mi fecha», una vez al día. (Á)
 - Suspendida: «Jefatura está revisando su caso», luego «Se está reprogramando» y después la fecha nueva. Si depende de él, qué traer y con quién ir. Nunca la causa interna. (Á)
 
@@ -119,7 +121,7 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
   - No se contestan por escrito. (Á)
   - **Descartar**, de un toque y con «Deshacer»: deja de verse y no cuenta en el total ni contra el médico. No se borra de la base. (Á)
 - **Textos:** los de Incapacidad.
-- **Quirófano, ojito** junto al nombre si el paciente ya vio esa fecha; al tocarlo, cuándo. Al mover la cirugía se apaga solo, sin preguntar nada. (Á)
+- **Quirófano, ojito** junto al nombre si el paciente ya vio esa fecha; al tocarlo, cuándo. Al mover la cirugía se apaga solo, sin preguntar nada. (Á) También si solo cambia la hora (Á, 29-dic): cuenta lo último que vio.
 
 ## 6. La tele
 - **Lista de turnos** (Á, maqueta `origen/maquetas/lista-de-turnos-tele.html`; 1468). Ocupa dos tercios de la pantalla: una casilla por turno con su número y «María G.», nunca a qué viene, y las que faltan como «Libre». Cada una dice cómo va: espera, «Pase», «En atención», ya pasó (palomita) o «No llegó».

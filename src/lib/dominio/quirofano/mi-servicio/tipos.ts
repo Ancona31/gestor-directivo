@@ -131,10 +131,34 @@ export interface LecturaMiServicio {
   /** fecha → cuándo se publicó (la última versión). */
   publicados: Record<string, string>;
   faseJunta: FaseMesa;
+  /** Las colegiadas que tocan la semana, cada una con los días que reparte (1469). */
+  ciclos?: { desde: string; hasta: string; fase: FaseMesa }[];
   puedeProgramar: boolean;
   generadoEn: string;
   /** Días publicados de la semana, con su versión y lo que cambió después (S6). */
   publicaciones?: Record<string, PublicacionDia>;
+}
+
+/** Un punto del protocolo en la ficha de la cola (1496). `otro`: electro y radiografías que pide Piso. */
+export interface PuntoFichaCola {
+  punto: "laboratorios" | "vpo" | "vpa" | "otro";
+  estado: "si" | "falta" | "no_pide";
+  fecha: string | null;
+  vence: string | null;
+  /** Por qué falta, con las palabras de Piso o de la suspensión. */
+  textos: string[];
+}
+
+/** Los detalles que se abren desde la cola (app.ms_cola, 1496). */
+export interface FichaCola {
+  agregado: string | null;
+  cie10: string | null;
+  diagnostico: string;
+  puntos: PuntoFichaCola[] | null;
+  /** Paquetes de sangre que se pidieron; null, no se pidió. */
+  sangre: number | null;
+  /** En Piso ya dijeron que están los donadores. */
+  sangreLista?: boolean;
 }
 
 export interface ItemColaMs {
@@ -165,6 +189,10 @@ export interface ItemColaMs {
   posicion: number | null;
   subidaEn: string | null;
   urgente: boolean;
+  /** Externa: la marcó la jefatura (1495). */
+  prioritaria?: boolean;
+  /** Sin ella, una copia guardada de antes de 1496. */
+  ficha?: FichaCola;
   /** Piso: horas del reloj de cadera, si aplica. */
   relojHoras?: number | null;
   /** Suspendidas: cuándo, por qué y qué falta. */

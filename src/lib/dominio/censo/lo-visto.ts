@@ -39,6 +39,34 @@ export interface GraveVisto {
 }
 export type LoVistoDeGrave = Visto<{ grave: GraveVisto }>;
 
+/**
+ * Lo que comparan «¿Va a requerir cirugía?» e «Iniciar protocolo» (1474). null: sin contestar. `estado`: el que guarda la base,
+ * porque al entrar al protocolo se quita.
+ */
+export interface CirugiaYMaterialVistos {
+  cirugia: boolean | null;
+  material: boolean | null;
+  estado: EstadoVisto;
+}
+export type LoVistoDeCirugiaYMaterial = Visto<CirugiaYMaterialVistos>;
+
+/** Como lo compara la base: la pregunta abierta es «sin contestar» y un pendiente de material abierto ya es un «Sí». */
+export function cirugiaYMaterialVistos(f: {
+  requiere_protocolo?: boolean | null;
+  estado: EstadoEstancia;
+  estado_motivo?: string | null;
+  pendientes: readonly { tipo: string }[];
+  /** «¿Requiere material?» de la estancia. */
+  material: boolean | null;
+}): CirugiaYMaterialVistos {
+  const abierto = (t: string) => f.pendientes.some((x) => x.tipo === t);
+  return {
+    cirugia: abierto("preguntar_cirugia") ? null : f.requiere_protocolo === true,
+    material: abierto("material_osteosintesis") ? true : f.material,
+    estado: { estado: f.estado, motivo: f.estado_motivo ?? null },
+  };
+}
+
 type Objeto = Record<string, unknown>;
 const objeto = (x: unknown): Objeto => (x && typeof x === "object" ? (x as Objeto) : {});
 const texto = (x: unknown): string | null => (typeof x === "string" && x.trim() ? x : null);
@@ -74,6 +102,18 @@ export function escribirDatoDeCama(dato: string, valor: unknown): string {
       ? ["Grave", texto(v.motivo)].filter(Boolean).join(": ")
       : "No está grave";
   }
+  if (dato === "cirugia")
+    return typeof valor !== "boolean"
+      ? "Cirugía sin contestar"
+      : valor
+        ? "Sí requiere cirugía"
+        : "No requiere cirugía";
+  if (dato === "material")
+    return typeof valor !== "boolean"
+      ? "Material sin contestar"
+      : valor
+        ? "Sí requiere material"
+        : "No requiere material";
   if (dato === "tratante") return `Médico tratante: ${texto(valor) ?? "sin asignar"}`;
   return texto(valor) ?? "";
 }
@@ -105,6 +145,15 @@ export function estadoVistoValido(x: unknown): { estado: EstadoVisto } | null {
   return { estado: { estado: v.estado as EstadoEstancia, motivo: v.motivo } };
 }
 
+const siNoONada = (x: unknown): x is boolean | null => x === null || typeof x === "boolean";
+
+export function cirugiaYMaterialVistosValidos(x: unknown): CirugiaYMaterialVistos | null {
+  const o = objeto(x);
+  const e = estadoVistoValido(o);
+  if (!e || !siNoONada(o.cirugia) || !siNoONada(o.material)) return null;
+  return { cirugia: o.cirugia, material: o.material, estado: e.estado };
+}
+
 export function graveVistoValido(x: unknown): { grave: GraveVisto } | null {
   const v = objeto(objeto(x).grave);
   if (typeof v.grave !== "boolean" || !motivoValido(v.motivo)) return null;
@@ -126,6 +175,9 @@ export interface Vigente {
   cama: CamaVista;
   estado: EstadoVisto;
   grave: GraveVisto;
+  /** Si requiere cirugía y material, como en `CirugiaYMaterialVistos`. Un borrador de la versión anterior no los trae. */
+  cirugia?: boolean | null;
+  material?: boolean | null;
   /** Sus ids, los abiertos. */
   pendientes: readonly string[];
   /** La última actualización diaria. */
@@ -146,7 +198,7 @@ export interface DecisionVista {
   /** null: sin decidir. «jefe»: se le pasó a la jefatura. */
   decision: DecisionTomada | "jefe" | null;
 }
-type ValoracionVista = { id: string; resultado: ResultadoValoracion; nota: string | null };
+export type ValoracionVista = { id: string; resultado: ResultadoValoracion; nota: string | null };
 export interface LaboratoriosVistos {
   /** Lo último de cada uno, y de qué toma. */
   valores: Partial<Record<"hb" | "tp" | "plaquetas" | "glucosa" | "tsh", LaboratorioVisto>>;
@@ -154,18 +206,54 @@ export interface LaboratoriosVistos {
   pedido: "por_pedir" | "pedidos" | null;
 }
 type LaboratorioVisto = { id: string; valor: number };
-/** El estudio que sigue pendiente. */
-export type EstudioAbierto = { id: string; tipo: "ecg" | "rx_lesion" | "rx_torax" };
+/** El estudio que sigue pendiente. `pedido`: ya se pidió y falta que esté; un borrador de antes no lo dice. */
+export type EstudioAbierto = {
+  id: string;
+  tipo: "ecg" | "rx_lesion" | "rx_torax";
+  pedido?: boolean;
+};
 
 /** De eso, lo que enseña un embudo: va con su guardado, y la base no guarda si otra persona cambió algo (1459). */
 export type LoVistoDelEmbudo = Visto<Partial<Vigente>>;
 
 /** Los nombres que puede traer: los de `Vigente` que la base compara. */
-const COMPARA: readonly (keyof Vigente)[] = ["cama", "estado", "pendientes", "hoy", "valoracion"];
+const COMPARA: readonly (keyof Vigente)[] = [
+  "cama",
+  "estado",
+  "pendientes",
+  "hoy",
+  "valoracion",
+  "vpo",
+  "vpa",
+  "labs",
+  "estudios",
+];
 const soloId = (x: unknown): { id: string } | null => {
   const id = texto(objeto(x).id);
   return id ? { id } : null;
 };
+const LABORATORIOS = ["hb", "tp", "plaquetas", "glucosa", "tsh"] as const;
+function labsVistos(x: unknown): Record<string, unknown> | undefined {
+  const o = objeto(x);
+  const { valores } = o;
+  if (!valores || typeof valores !== "object") return undefined;
+  const pedido = o.pedido === "por_pedir" || o.pedido === "pedidos" ? o.pedido : null;
+  return {
+    valores: Object.fromEntries(
+      LABORATORIOS.flatMap((k) => {
+        const v = soloId((valores as Objeto)[k]);
+        return v ? [[k, v]] : [];
+      }),
+    ),
+    pedido,
+  };
+}
+const estudiosVistos = (x: readonly unknown[]) =>
+  x.flatMap((y) => {
+    const v = soloId(y);
+    const { pedido } = objeto(y);
+    return v ? [{ ...v, ...(typeof pedido === "boolean" && { pedido }) }] : [];
+  });
 
 /**
  * Lo que llega del navegador, con la forma que conoce la base; undefined si no viene nada (una versión anterior): se guarda sin
@@ -180,6 +268,11 @@ export function vistoDelEmbudoValido(x: unknown): Record<string, unknown> | unde
     else if (d === "estado") Object.assign(v, estadoVistoValido(o));
     else if (d === "pendientes") {
       if (Array.isArray(o[d])) v[d] = o[d].filter((p) => typeof p === "string");
+    } else if (d === "labs") {
+      const labs = labsVistos(o[d]);
+      if (labs) v[d] = labs;
+    } else if (d === "estudios") {
+      if (Array.isArray(o[d])) v[d] = estudiosVistos(o[d]);
     } else v[d] = soloId(o[d]);
   }
   return Object.keys(v).length ? v : undefined;
@@ -202,6 +295,8 @@ export function vigenteValido(x: unknown): Vigente | null {
     cama,
     estado,
     grave,
+    ...(siNoONada(o.cirugia) ? { cirugia: o.cirugia } : {}),
+    ...(siNoONada(o.material) ? { material: o.material } : {}),
     pendientes: o.pendientes.filter((p) => typeof p === "string"),
     hoy: o.hoy as Vigente["hoy"],
     valoracion: o.valoracion as Vigente["valoracion"],

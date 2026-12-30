@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { completarCodigo as completarEnLaMesa } from "./mesa/operaciones";
-import { completarCodigo } from "./programar";
+import {
+  completarCodigo as completarEnLaMesa,
+  corregirProcedimiento as corregirEnLaMesa,
+} from "./mesa/operaciones";
+import { completarCodigo, corregirProcedimiento } from "./programar";
+import { vistoDeProcedimiento } from "@/lib/dominio/quirofano/corregir-procedimiento";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const choque = (dato: string, codigo: string) => ({
@@ -58,6 +62,24 @@ describe("el choque de un código trae los nombres del catálogo", () => {
       await completarCodigo(c.bd, ID, { operacion });
       await completarEnLaMesa(c.bd, { ref: { tipo: "cirugia", id: ID }, operacion });
       expect(c.from).not.toHaveBeenCalled();
+    }
+  });
+
+  it("al corregir el procedimiento, igual en «Mi servicio» y en la mesa; sin lo visto no se manda", async () => {
+    const visto = vistoDeProcedimiento({ codigo: "47.09", complemento: "Abierta" });
+    const d = { programacionId: ID, operacion: { codigo: "47.11", complemento: "Otra" }, visto };
+    for (const corregir of [corregirProcedimiento, corregirEnLaMesa]) {
+      const c = cliente(choque("operacion", "47.01"), [
+        { codigo: "47.01", descripcion: "Apendicectomía laparoscópica" },
+      ]);
+      expect(await corregir(c.bd, d)).toMatchObject({
+        ok: false,
+        nombres: { "47.01": "Apendicectomía laparoscópica" },
+      });
+      expect((await corregir(cliente(null).bd, d)).ok).toBe(true);
+      const sinVisto = { ...d, visto: undefined as unknown as typeof visto };
+      expect(await corregir(c.bd, sinVisto)).toMatchObject({ ok: false, codigo: "datos" });
+      expect(await corregir(c.bd, { ...d, programacionId: "x" })).toMatchObject({ ok: false });
     }
   });
 });

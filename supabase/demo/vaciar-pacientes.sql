@@ -113,6 +113,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.pendiente_prioridades', 'vaciar', 'prioritarios del jefe'),
   ('public.pendiente_resultados', 'vaciar', 'resultado con que se cerró cada pendiente (batería o valoración)'),
   ('public.pendiente_resultados_agregados', 'vaciar', 'resultado agregado después al laboratorio especial (quién y cuándo)'),
+  ('public.pendiente_donadores', 'vaciar', 'cuántos paquetes llegaron de los donadores (quién y cuándo)'),
   ('public.pendiente_series', 'vaciar', 'pendientes que se repiten'),
   ('public.pendiente_serie_vueltas', 'vaciar', 'vueltas de los pendientes que se repiten'),
   ('public.pendiente_serie_cambios', 'vaciar', 'cambios de los pendientes que se repiten'),
@@ -142,6 +143,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.archivos', 'vaciar', 'filas de archivos (todas clínicas; objetos: por la API)'),
   -- Quirófano
   ('public.cirugias', 'vaciar', 'cirugías'),
+  ('public.procedimiento_correcciones', 'vaciar', 'procedimientos corregidos: qué decían (Quirófano, 1498)'),
   ('public.cirugia_preparacion', 'vaciar', 'preparación de cirugía'),
   ('public.incapacidades', 'vaciar', 'incapacidades'),
   ('privado.tokens_recurso', 'vaciar', 'tokens de cierre de cirugía y de proveedor'),
@@ -184,6 +186,8 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.material_usado_renglones', 'vaciar', 'piezas usadas en cada cirugía con sus medidas (1288)'),
   ('public.material_usado_costos', 'vaciar', 'contrato y precio del día de cada pieza usada (1288)'),
   ('public.cirugia_urgencias', 'vaciar', 'cirugías de urgencia: registro de la petición y su guardia (Quirófano, 0950)'),
+  ('public.programaciones_guardadas', 'vaciar', 'copia fija de cada día de «Mi servicio», con sus pacientes (1470)'),
+  ('public.colegiadas_guardadas', 'vaciar', 'copia fija de cada colegiada, con sus pacientes (1470)'),
   -- Historial operativo (contadores en cero)
   ('public.entregas_guardia', 'vaciar', 'entregas de guardia'),
   ('public.acuses_entrega', 'vaciar', 'acuses de entrega'),
@@ -215,6 +219,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.configuracion_historial', 'conservar', 'historial de la configuración'),
   ('public.personal', 'conservar', 'personal'),
   ('public.residentes', 'conservar', 'residentes'),
+  ('public.jefes', 'conservar', 'jefes de servicio'),
   ('public.rotaciones_residente', 'conservar', 'periodos anteriores de los residentes'),
   ('public.medicos_base', 'conservar', 'médicos de base'),
   ('public.suplencias_jefatura', 'conservar', 'suplencias del jefe'),
@@ -301,6 +306,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.claves_material_nacional', 'conservar', 'catálogo nacional de claves de material de osteosíntesis (1265–1266)'),
   ('public.claves_material', 'conservar', 'nombre corto y otros nombres de cada clave que puso la jefatura del servicio (1265)'),
   ('public.claves_equivalentes', 'conservar', 'claves que la jefatura declaró la misma pieza (1265)'),
+  ('public.claves_material_propias', 'conservar', 'claves propias que agregó la jefatura del servicio (1485)'),
   -- 1271 · Material: sistemas de osteosíntesis y juegos completos (sin pacientes).
   ('public.juegos_material', 'conservar', 'juegos completos de tornillería de cada servicio (1271)'),
   ('public.juego_claves', 'conservar', 'claves de cada juego completo (1271)'),

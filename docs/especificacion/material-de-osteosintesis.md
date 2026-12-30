@@ -27,6 +27,7 @@ con las palabras de Ángel, está en `origen/material-de-osteosintesis.md` y
 | Cosa | Qué es |
 |---|---|
 | **Catálogo de claves** | El catálogo nacional del IMSS (osteosíntesis y endoprótesis), solo trauma, ortopedia y columna: 548 claves precargadas (`docs/referencias/catalogo-nacional/`). Fuera: maxilofacial, cráneo y otras especialidades. Cada clave: clave de 10 dígitos (060.GGG.EEEE), descripción oficial, **nombre corto**, otros nombres con que se busca, y estado vigente o excluida. No se borran. |
+| **Clave propia del servicio** | La que agrega la jefatura cuando la pieza no está en el catálogo nacional: la clave que usa el servicio (2 a 20 letras, números, puntos, guiones o diagonales) y la descripción del componente. Solo existe en ese servicio y siempre se ve marcada «Propia del servicio». |
 | **Proveedor** | La empresa que trae material. Sus personas entran con nombre y PIN (Acceso). |
 | **Contrato** | De un proveedor: número, año, vigencia desde–hasta, partida (dato opcional), montos mínimo y máximo si se conocen, extensiones anotadas. |
 | **Grupo del contrato** | La agrupación con que viene el Excel del proveedor («Grupo 3 · Placas y tornillos para pequeños fragmentos»). Dato del contrato; el médico no lo ve. |
@@ -42,7 +43,10 @@ Reglas:
   repetir, la app detiene y pregunta: «Pasarlo a este proveedor» o «Dejarlo donde está». El cambio
   cuenta desde la fecha de inicio del contrato nuevo.
 - Los precios nunca se sobrescriben: cada contrato guarda los suyos. Un precio de $1.00 es válido.
-- Solo se puede pedir lo que está en el catálogo. No existe la pieza «sin clave».
+- Solo se puede pedir lo que está en el catálogo: las claves nacionales y las propias del servicio
+  (Ángel, 29-dic-2026; antes, solo las nacionales). No existe la pieza «sin clave».
+- **No puede haber dos claves para la misma pieza** (Ángel). Al agregar una propia, la base no acepta la misma
+  clave ni la misma pieza, y enseña las parecidas antes de dejar agregarla.
 - Sin inteligencia artificial dentro de la app: nombres cortos, otros nombres y sistemas sugeridos
   son datos preparados una vez y revisados por jefatura; el cotejo es por código.
 - No se guardan lotes ni devoluciones (descartado por Ángel).
@@ -128,6 +132,24 @@ nunca una lista de cientos. Ficha: nombre corto (editable), nombre oficial plega
 «Contratada este año · proveedor · precio» o «No contratada este año», sistemas que la llevan,
 equivalentes. Actualizar el catálogo nacional es una carga nueva de datos; una clave que el IMSS
 excluye queda marcada «excluida» y un contrato vivo puede seguir usándola.
+
+**Clave personalizada** (Ángel, 29-dic-2026: «en catalogo de claves se puede añadir, clave personalizada, donde
+se agrege la clave especial y la descripcion del componente»; maqueta aprobada ese día):
+
+- La agrega solo la jefatura (jefe o suplente), con «Agregar clave personalizada», arriba del catálogo o en «Sin
+  resultados», que ya trae puesto lo que se buscó. Pide dos cosas: clave y descripción.
+- Mientras se escribe, compara con las nacionales y las propias, también las que ya no se ofrecen:
+  - la misma clave, sin contar puntos, guiones, espacios ni mayúsculas: «Esa clave ya existe», no se agrega;
+  - la misma pieza con otras palabras: «Esa pieza ya tiene clave», no se agrega;
+  - una parecida: «Se parece a esta». Con «Es esta» se abre la que ya existe y no se agrega nada; con «Es otra
+    pieza: agregarla» sí se agrega.
+- Desde ese momento todo el servicio la encuentra y la pide, y puede ir en sistemas, en juegos y en lo usado.
+  Sale en la categoría «Propias del servicio», la primera.
+- «Deshacer» la quita solo si nadie la ha usado. Después, en su ficha: «Ya no ofrecerla» y «Volver a ofrecerla». Lo que
+  ya se pidió con ella se conserva.
+- Su ficha dice quién la agregó y cuándo. No tiene nombre oficial ni se declara equivalente de otra.
+- Los contratos y el cotejo del Excel siguen solo con las claves nacionales: con una propia, el pedido queda
+  sin proveedor.
 
 ## 6. Sistemas de osteosíntesis
 
@@ -285,7 +307,7 @@ cirujano y mes, y comparar contra el monto máximo y sus extensiones. La captura
 Toda tabla con unidad y servicio obligatorios, seguridad por fila forzada, únicos que incluyen el
 servicio, sin borrado desde la app y prueba con dos unidades. Nombres propuestos:
 
-`claves_material` (catálogo, nombres y búsqueda) · `claves_equivalentes` · `empresas_proveedoras` ·
+`claves_material` (catálogo, nombres y búsqueda) · `claves_material_propias` (las que agrega cada servicio) · `claves_equivalentes` · `empresas_proveedoras` ·
 `contratos_material` · `contrato_extensiones` · `contrato_grupos` · `contrato_claves` (precio y
 datos por clave) · `contrato_discrepancias` · `importaciones_contrato` e `importacion_renglones` ·
 `sistemas_material` y `sistema_renglones` (pieza o juego) · `juegos_material` y `juego_claves`.

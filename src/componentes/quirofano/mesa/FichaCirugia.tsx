@@ -7,7 +7,7 @@ import { Alerta, Boton, clasesBoton, Icono, Modal, useZona } from "@/componentes
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { CirugiaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   decidirDesacuerdoAccion,
@@ -15,7 +15,11 @@ import {
   responderPropuestaAccion,
 } from "@/lib/servidor/quirofano/mesa/mesa";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
+import { puedeCorregir } from "@/lib/dominio/quirofano/corregir-procedimiento";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { corregirProcedimientoAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
+import { useCorregirProcedimiento } from "../CorregirProcedimiento";
 import { AccionesExtemporaneas } from "./autorizar/AccionesExtemporaneas";
 import { ChipServicio } from "./ChipServicio";
 import { CompromisosDeCirugia } from "./compromisos/BotonCompromiso";
@@ -55,7 +59,8 @@ const ESTADO: Record<CirugiaMesa["estado"], string> = {
  * compromisos de la cirugía (P3) y, con la junta cerrada, las acciones extemporáneas (P4: lo que el
  * jefe cambie queda por autorizar; el lugar anterior se guarda).
  */
-export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugia) {
+export function FichaCirugia({ cirugia: c, lectura: completa, alCerrar }: PropsFichaCirugia) {
+  const lectura = enFecha(completa, c.fecha);
   const m = useMesaOpcional();
   const zona = useZona();
   const [confirmarLiberar, setConfirmarLiberar] = useState(false);
@@ -73,7 +78,8 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
     esSuyo: esSuyo || moderador,
     turnoDeSuServicio: false,
   });
-  const pasado = !!m && c.fecha < m.hoy;
+  // Ya operada, su lugar tampoco se cambia aunque sea de hoy.
+  const pasado = !!m && (c.fecha < m.hoy || !!c.operada);
   // S4: la cirugía de un servicio en SU sala propia es de solo lectura en la mesa.
   const dueno = t ? siglasDueno(lectura, t) : null;
   const deSalaPropia = !!t?.propiaDe && t.propiaDe === c.servicioHospitalId;
@@ -262,6 +268,19 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
         </Link>,
       );
   }
+  const procedimiento = useCorregirProcedimiento({
+    cirugia: c,
+    puede:
+      !!m &&
+      !deSalaPropia &&
+      (moderador || lectura.rol === "jefe") &&
+      puedeCorregir(c, { suya: esSuyo, cerrada: c.operada === true }),
+    zona,
+    material: c.revisar?.material === true,
+    hoja: c.revisar?.hoja === true,
+    corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
+    alGuardar: () => m?.refrescar(),
+  });
   const subida = textoMarca(c.subidaEn, zona);
   const colocada = textoMarca(c.colocadaEn, zona);
   // Después del cierre el jefe no cambia la duración (P0); el moderador sí.
@@ -337,6 +356,7 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
         }
       >
         <div className="mesa-hoja" data-mesa-hoja="ficha">
+          {procedimiento.panel}
           <dl className="mesa-dl">
             <dt>Paciente</dt>
             <dd>
@@ -352,8 +372,14 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
             </dd>
             <dt>Procedimiento</dt>
             <dd>
-              {c.codigo ? <span className="mesa-cod">{c.codigo}</span> : null}
-              {c.complemento}
+              <span className="qx-procedimiento">
+                <span>
+                  {c.codigo ? <span className="mesa-cod">{c.codigo}</span> : null}
+                  {c.complemento}
+                </span>
+                {procedimiento.boton}
+              </span>
+              {procedimiento.antes}
             </dd>
             <dt>Lugar</dt>
             <dd>
@@ -428,16 +454,18 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
               </>
             ) : null}
           </dl>
-          <RanuraRequisitos
-            cirugia={c.ref}
-            servicioHospitalId={c.servicioHospitalId}
-            protocolo={c.protocolo}
-            version={c.version}
-            soloLectura={pasado}
-            paciente={pacienteCorto(c.paciente, true)}
-            operacion={c.complemento}
-            cie9={c.codigo}
-          />
+          {c.operada ? null : (
+            <RanuraRequisitos
+              cirugia={c.ref}
+              servicioHospitalId={c.servicioHospitalId}
+              protocolo={c.protocolo}
+              version={c.version}
+              soloLectura={pasado}
+              paciente={pacienteCorto(c.paciente, true)}
+              operacion={c.complemento}
+              cie9={c.codigo}
+            />
+          )}
           {avisos.length ? (
             <section className="mesa-avisos" aria-label="Avisos">
               <h3>Avisos</h3>

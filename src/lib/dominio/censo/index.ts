@@ -13,6 +13,7 @@ export * from "./ya-hecho";
 export * from "./ciclo";
 export * from "./fotos-del-cierre";
 export * from "./material";
+export * from "./donadores";
 export * from "./cirugia-programada";
 export type * from "./fila";
 export * from "./laboratorios";

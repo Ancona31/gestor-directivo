@@ -1,4 +1,4 @@
--- Pruebas de 1594 (Material: el vale sale a nombre del médico tratante). Dos unidades en zonas distintas: A (a1/b1): jefa e1,
+-- Pruebas de 1514 (Material: el vale sale a nombre del médico tratante). Dos unidades en zonas distintas: A (a1/b1): jefa e1,
 -- tratante c5 y su suplente c9, residentes c6 (pide e imprime) y c7; B (a2/b2), la vecina: jefe e2 y residente c8. Todo inventado.
 begin;
 set constraints all immediate;
@@ -18,7 +18,7 @@ begin
   raise exception 'Debió fallar: %', consulta;
 end $$;
 create or replace function pg_temp.u(n text) returns uuid
-language sql immutable as $$ select ('00000000-0000-0000-0000-0000001594' || n)::uuid $$;
+language sql immutable as $$ select ('00000000-0000-0000-0000-0000001514' || n)::uuid $$;
 create or replace function pg_temp.como(n text) returns void
 language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.u(n)::text, true),
@@ -109,7 +109,10 @@ grant execute on all functions in schema pg_temp to public;
 reset role;
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo)
   values (pg_temp.u('c9'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Base Nueve');
+-- Uno de antes de la 1493, sin su matrícula.
+set local session_replication_role = replica;
 insert into public.medicos_base (personal_id, unidad_id, servicio_id) values (pg_temp.u('c9'), pg_temp.u('a1'), pg_temp.u('b1'));
+set local session_replication_role = origin;
 
 -- Pone tratante y ausencia, sin disparadores: tienen sus propias pruebas.
 create function pg_temp.tratante(n text, quien text) returns void language plpgsql security definer as $$

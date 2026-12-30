@@ -95,14 +95,14 @@ async function sembrar(): Promise<Escenario> {
                now() - interval '9 days', now() - interval '8 days', now() - interval '8 days' + interval '3 hours',
                now() - interval '8 days' + interval '1 hour', '${jefeId}'
           from public.colegiada_juntas j where j.unidad_id = '${unidadId}' and j.quitada_en is null
-        on conflict (unidad_id, junta_id, semana) do update
+        on conflict (unidad_id, junta_id, dia_junta) do update
           set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en,
               cerrada_en = excluded.cerrada_en, cerrada_por = excluded.cerrada_por;
         insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
         select '${unidadId}', '${servicioId}', j.id, '${lunes}'::date, daterange('${lunes}'::date, '${lunes}'::date + 7),
                now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
           from public.colegiada_juntas j where j.unidad_id = '${unidadId}' and j.quitada_en is null
-        on conflict (unidad_id, junta_id, semana) do update
+        on conflict (unidad_id, junta_id, dia_junta) do update
           set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en,
               cerrada_en = null;`);
   const ciclo = uuid(

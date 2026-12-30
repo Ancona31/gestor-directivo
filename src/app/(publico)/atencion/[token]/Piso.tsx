@@ -1,26 +1,27 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Boton } from "@/componentes/ui";
-import { diaCompleto } from "@/lib/dominio/atencion";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import {
   Atras,
   Ayuda,
+  Cuando,
   Cuidado,
   Final,
   Informes,
   INFORMES,
   LoSuyo,
   Solo,
-  Tarjeta,
   Titulo,
 } from "./piezas";
+import { SinRed, useAlDia } from "./Revisar";
 import type { Pedir } from "./usePaciente";
 
 /** Cómo va su paciente en piso. Con fecha, abrirla cuenta como que ya la vio. */
 export function Piso({
   inicio: { piso, nombre, turno, haySuTurno, sinTurno },
+  revisar,
   pedir,
   alVolver,
   alVerTurno,
@@ -29,6 +30,8 @@ export function Piso({
   aviso,
 }: {
   inicio: InicioDelPaciente;
+  /** Lo que sale si no hay nada que mostrar. */
+  revisar: ReactNode;
   pedir: Pedir;
   alVolver: () => void;
   alVerTurno: () => void;
@@ -37,17 +40,15 @@ export function Piso({
   aviso: ReactNode;
 }) {
   const fecha = piso?.va?.fecha ?? null;
-  useEffect(() => {
-    if (fecha) void pedir({ que: "fecha" });
-  }, [fecha, pedir]);
+  const hora = piso?.va?.hora ?? null;
+  const { queda, leer } = useAlDia(pedir, fecha && `${fecha} ${hora}`);
 
   const atras = <Atras alVolver={alVolver} />;
-  if (!piso)
+  if (!piso || queda === "sinRed")
     return (
       <>
         {atras}
-        <Titulo>Su paciente en piso</Titulo>
-        <Solo titulo="Hoy no aparece en piso" texto="Pregunte en el módulo de informes." />
+        {queda === "sinRed" ? <SinRed alReintentar={leer} /> : queda === "listo" ? revisar : null}
       </>
     );
   const { va } = piso;
@@ -65,10 +66,7 @@ export function Piso({
           {va.faltan.length ? <LoSuyo titulo="Falta" cuales={va.faltan} /> : null}
           {fecha ? (
             <>
-              <Tarjeta>
-                <p className="text-cuerpo text-texto-secundario">Fecha probable de su cirugía</p>
-                <p className="text-titulo-grande font-bold text-balance">{diaCompleto(fecha)}</p>
-              </Tarjeta>
+              <Cuando que="Fecha probable de su cirugía" fecha={fecha} hora={hora} />
               <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
             </>
           ) : null}

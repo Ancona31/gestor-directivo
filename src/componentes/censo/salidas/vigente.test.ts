@@ -44,6 +44,9 @@ describe("lo de «Completar protocolo»", () => {
       ["Cambiaron sus laboratorios", "Ahora: Hb 9.4"],
       ["Cambiaron sus estudios", "Ahora: ninguno pendiente"],
     ]);
+    expect(dice({ estudios: [{ id: "e", tipo: "ecg", pedido: true }] })).toEqual([
+      ["Cambiaron sus estudios", "Ahora: faltan Electrocardiograma (ya se pidió)"],
+    ]);
     expect(dice({ labs: { valores: {}, pedido: "pedidos" } })).toEqual([
       ["Cambiaron sus laboratorios", "Ahora: ya se pidieron"],
     ]);
@@ -95,6 +98,19 @@ describe("lo que cambió desde que se abrió el embudo", () => {
       ["Ya se decidió", "Ahora: VPO · Se pide la revaloración así"],
     ]);
     expect(JSON.stringify(r)).not.toContain("301");
+  });
+  it("si requiere cirugía y material; un borrador de antes, que no lo trae, no avisa", () => {
+    const abierta = { ...base, cirugia: null, material: null };
+    const contestada = { ...base, cirugia: false, material: true };
+    const datos = ["cirugia", "material"] as const;
+    expect(loQueCambio(abierta, contestada, datos).map((x) => [x.titulo, x.ahora])).toEqual([
+      ["Ya contestaron si requiere cirugía", "Ahora: No requiere cirugía"],
+      ["Ya contestaron si requiere material", "Ahora: Sí requiere material"],
+    ]);
+    expect(loQueCambio(abierta, { ...abierta }, datos)).toEqual([]);
+    expect(loQueCambio(base, contestada, datos)).toEqual([]);
+    expect(vigenteValido(structuredClone(abierta))).toEqual(abierta);
+    expect(vigenteValido(structuredClone(base))).toEqual(base);
   });
   it("los mismos pendientes en otro orden no son un cambio", () => {
     const dos = { ...base, pendientes: ["a", "b"] };

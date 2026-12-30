@@ -260,7 +260,7 @@ test("1280 ficha: con un pendiente nuevo «No, sigue de alta» no cambia nada; �
 });
 
 // ── Donadores con la solicitud de hemoderivados ──────────────────────────────────
-test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar donadores» → «Ya están los donadores»", async ({
+test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar donadores» → cuántos llegaron", async ({
   browser,
 }) => {
   const j = await sembrarJefatura();
@@ -319,10 +319,11 @@ test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar don
     timeout: 20_000,
   });
   await r.click();
-  const cierre = page.getByRole("dialog", { name: /^Confirmar donadores/ });
+  const cierre = page.getByRole("dialog", { name: "¿Cuántos paquetes llegaron?" });
   await expect(cierre).toBeVisible();
   await foto(page, "1280-5-confirmar-donadores");
-  await cierre.getByRole("button", { name: "Ya están los donadores" }).click();
+  await cierre.getByRole("radio", { name: "2", exact: true }).click();
+  await cierre.getByRole("button", { name: "Guardar 2" }).click();
   await expect
     .poll(
       () =>
@@ -331,7 +332,8 @@ test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar don
         ),
       { timeout: 15_000 },
     )
-    .toBe("resuelto · Ya están los donadores");
+    .toBe("resuelto ·");
+  await expect(f.locator("[data-donadores-ficha]")).toHaveText("Donadores: 2");
 
   // Preparado antes de entrar: con la hoja de «Transfundir» ya impresa, los donadores nuevos
   // piden su propia solicitud (0566).

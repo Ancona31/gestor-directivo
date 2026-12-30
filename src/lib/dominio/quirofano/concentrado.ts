@@ -1,7 +1,7 @@
 /**
  * Concentrado de solicitudes de cirugía de la jefatura (E4D; maqueta aprobada
  * docs/maquetas/quirofano-solicitudes-concentrado.html). Lógica sin pantalla: filtros (médico de
- * base, estado, patología CIE-10, RT, EG, vigencia por vencer, buscador), orden, médicos con conteo,
+ * base, estado, patología CIE-10, RT, EG, protocolo, buscador), orden, médicos con conteo,
  * catálogo de patologías agrupado por la categoría de tres caracteres, línea de resumen y el
  * protocolo con las vigencias del servicio.
  *
@@ -62,6 +62,10 @@ export interface SolicitudServicio {
   edad: number;
   nss: string;
   agregado: string;
+  /** De contacto, 10 dígitos (1490); vacío en las solicitudes de antes. */
+  telefonos: string[];
+  /** Del médico para la jefatura; vacías si no escribió nada. */
+  observaciones: string;
   estado: EstadoConcentrado;
   cerradaPor: CerradaPor | null;
   motivo: string | null;
@@ -98,7 +102,10 @@ export interface SolicitudServicio {
   procedimiento: string;
   procedimientoComplemento: string;
   procedimientoCatalogo: string;
+  /** La prioridad que puso el médico al solicitar. */
   prioritaria: boolean;
+  /** Cuándo la marcó la jefatura como prioritaria; null, sin marcar. */
+  prioritariaEn: string | null;
   ruta: "ambulatoria" | "con_ingreso";
   protocolo: Record<PuntoProtocolo, { fecha: string; vence: string }>;
   /** null en las cerradas. */
@@ -126,6 +133,10 @@ export interface TramoConcentrado {
 export const ACTIVAS: readonly EstadoConcentrado[] = ["en_cola", "programada", "suspendida"];
 
 export const esActiva = (s: Pick<SolicitudServicio, "estado">) => ACTIVAS.includes(s.estado);
+
+/** La marcó la jefatura y sigue viva: va primero en consulta externa (1495). */
+export const esPrioritaria = (s: Pick<SolicitudServicio, "estado" | "prioritariaEn">) =>
+  esActiva(s) && s.prioritariaEn !== null;
 
 export const ETIQUETA_ESTADO: Record<EstadoConcentrado, string> = {
   en_cola: "En cola",
@@ -160,6 +171,18 @@ export const OPCIONES_ESTADO: readonly { valor: FiltroEstado; etiqueta: string }
   { valor: "cancelada", etiqueta: "Canceladas" },
 ];
 
+/** "" = todos. Una solicitud puede estar en más de uno: un estudio vencido y otro por vencer. */
+export type FiltroProtocolo = "" | "por_vencer" | "vencido" | "incompleto";
+
+export const OPCIONES_PROTOCOLO: readonly {
+  valor: Exclude<FiltroProtocolo, "">;
+  etiqueta: string;
+}[] = [
+  { valor: "por_vencer", etiqueta: "Por vencer" },
+  { valor: "vencido", etiqueta: "Vencido" },
+  { valor: "incompleto", etiqueta: "Incompleto" },
+];
+
 export interface Filtros {
   /** Id del médico; null = todos. */
   medico: string | null;
@@ -168,8 +191,10 @@ export interface Filtros {
   patologia: string;
   rt: boolean;
   eg: boolean;
-  /** Protocolo vencido o que vence en 30 días o menos. */
-  vence: boolean;
+  /** Cómo está el protocolo; "" = todos. */
+  protocolo: FiltroProtocolo;
+  /** Solo las que marcó la jefatura. */
+  prioritarias: boolean;
   q: string;
 }
 
@@ -179,7 +204,8 @@ export const FILTROS_VACIOS: Filtros = {
   patologia: "",
   rt: false,
   eg: false,
-  vence: false,
+  protocolo: "",
+  prioritarias: false,
   q: "",
 };
 
@@ -191,7 +217,8 @@ export function filtrosActivos(f: Filtros): number {
     Number(!!f.patologia) +
     Number(f.rt) +
     Number(f.eg) +
-    Number(f.vence)
+    Number(!!f.protocolo) +
+    Number(f.prioritarias)
   );
 }
 
@@ -241,12 +268,30 @@ export function coincidePatologia(s: SolicitudServicio, patologia: string): bool
   return s.diagnosticoCie10 === patologia.slice(2);
 }
 
+/**
+ * Por vencer: alguno vence en 30 días o menos. Vencido: alguno ya venció, o vence antes de su
+ * cirugía. Incompleto: falta uno, porque lo pidieron de nuevo al suspenderla o porque, ya internado,
+ * en Piso no hay uno vigente. Cerrada u operada: ninguno.
+ */
+export function coincideProtocolo(
+  s: SolicitudServicio,
+  filtro: FiltroProtocolo,
+  hoy: string,
+): boolean {
+  if (!filtro) return true;
+  const { puntos } = protocoloDe(s, hoy);
+  if (filtro === "por_vencer") return puntos.some((p) => p.estado === "por_vencer");
+  if (filtro === "vencido") return puntos.some((p) => p.estado === "vencido" && !p.falta);
+  const piso = esActiva(s) ? s.estudios?.piso : null;
+  return puntos.some((p) => p.falta || (!!piso && !piso[p.punto]));
+}
+
 /** Los filtros, salvo los que se piden omitir (para contar en los selectores). */
 export function pasaFiltros(
   s: SolicitudServicio,
   f: Filtros,
   hoy: string,
-  omitir: { medico?: boolean; patologia?: boolean } = {},
+  omitir: { medico?: boolean; patologia?: boolean; protocolo?: boolean } = {},
 ): boolean {
   if (!omitir.patologia && !coincidePatologia(s, f.patologia)) return false;
   if (!omitir.medico && f.medico !== null && s.medicoId !== f.medico) return false;
@@ -257,7 +302,8 @@ export function pasaFiltros(
     const t = s.incapacidad?.tipo;
     if (!t || !((f.rt && t === "RT") || (f.eg && t === "EG"))) return false;
   }
-  if (f.vence && !protocoloDe(s, hoy).alerta) return false;
+  if (!omitir.protocolo && !coincideProtocolo(s, f.protocolo, hoy)) return false;
+  if (f.prioritarias && !esPrioritaria(s)) return false;
   return coincideBusqueda(s, f.q);
 }
 
@@ -293,7 +339,7 @@ export function alternarOrden(actual: Orden, clave: "espera" | "incapacidad"): O
   return actual.clave === clave ? { clave, dir: actual.dir === 1 ? -1 : 1 } : { clave, dir: -1 };
 }
 
-/** RT y prolongadas primero; luego EG; luego sin incapacidad (como la cola del tablero). */
+/** Después de las que marcó la jefatura: RT y prolongadas primero; luego EG; luego sin incapacidad (como la cola del tablero). */
 function grupoSugerido(s: SolicitudServicio): number {
   if (!s.incapacidad) return 2;
   return s.incapacidad.tipo === "RT" || s.incapacidad.prolongada ? 0 : 1;
@@ -323,6 +369,7 @@ export function ordenar(
         );
       case "sugerido":
         return (
+          Number(esPrioritaria(b)) - Number(esPrioritaria(a)) ||
           grupoSugerido(a) - grupoSugerido(b) ||
           Number(b.prioritaria) - Number(a.prioritaria) ||
           b.espera - a.espera
@@ -548,8 +595,6 @@ export interface ProtocoloVisto {
   puntos: PuntoVisto[];
   /** El que vence primero. */
   primero: PuntoVisto;
-  /** Vencido o por vencer en 30 días o menos (el filtro «Vigencia por vencer»). */
-  alerta: boolean;
 }
 
 /**
@@ -580,7 +625,6 @@ export function protocoloDe(s: SolicitudServicio, hoy: string): ProtocoloVisto {
   return {
     puntos,
     primero,
-    alerta: puntos.some((p) => p.estado === "vencido" || p.estado === "por_vencer"),
   };
 }
 

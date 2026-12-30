@@ -18,7 +18,7 @@ import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { avisosEnLista } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { deLaCola, YA_NO_ESTA } from "@/lib/dominio/quirofano/mesa/cola";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosDeLaSemana, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { LecturaCirugias } from "@/lib/dominio/quirofano/mesa/cirugias";
 import { diaCorto, noSabemosSi } from "@/lib/dominio/quirofano/mesa/textos";
 import type {
@@ -69,6 +69,7 @@ import { BarraToma, BotonIcono, CabeceraTelefono, PieTelefono } from "../../tele
 import { CalendarioColegiada, type VistaTelefono } from "./CalendarioColegiada";
 import {
   apilarPaso,
+  pasosMesaQueSePueden,
   completarPasoMesa,
   vistoDePaso,
   cambiarId,
@@ -105,6 +106,8 @@ export interface PropsMesaTelefono {
   regreso?: Regreso | null;
   /** A dónde llevan los ajustes del moderador. */
   rutaConfiguracion?: string;
+  /** Las copias guardadas de las colegiadas, según por dónde se entró. */
+  rutaAnteriores: string;
   /** Los avisos sin leer, leídos con la mesa. */
   avisos?: AvisoMesa[];
   /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
@@ -186,6 +189,7 @@ export function MesaTelefono({
   enlaceSubir = null,
   regreso = null,
   rutaConfiguracion,
+  rutaAnteriores,
   programar = null,
   llegada = 0,
   alSoltarLlegada,
@@ -224,7 +228,7 @@ export function MesaTelefono({
     if (!programar) return {};
     const item = deLaCola(cola, programar);
     if (!item) return { aviso: YA_NO_ESTA };
-    const p = permisosMesa(inicial.fase, rol, { esSuyo: true, turnoDeSuServicio: false });
+    const p = permisosDeLaSemana(inicial, rol, { esSuyo: true, turnoDeSuServicio: false });
     if (!item.protocolo.completo || !p.apartar) return { hoja: "colas", aviso: p.motivo };
     return { tomada: { tipo: "cola", item, duracionMin: duracionDe(item), completo: false } };
   };
@@ -245,7 +249,8 @@ export function MesaTelefono({
   // 1185: el código que le falta a la elegida, antes de apartarla.
   const [codigoPara, setCodigoPara] = useState<PideCodigo | null>(null);
   const conCodigo = useRef(new Set<string>());
-  const [pila, setPila] = useState<PasoMesa[]>([]);
+  const [pasos, setPila] = useState<PasoMesa[]>([]);
+  const pila = pasosMesaQueSePueden(pasos, hoy, !!notif?.deshacer);
   const [ocupado, iniciar] = useTransition();
   const copia = useRef<HTMLDivElement>(null);
 
@@ -321,7 +326,7 @@ export function MesaTelefono({
     () => new Map(lectura.turnos.map((t) => [claveTurno(t.salaId, t.fecha, t.turno), t])),
     [lectura],
   );
-  const permisos = permisosMesa(lectura.fase, lectura.rol, {
+  const permisos = permisosDeLaSemana(lectura, lectura.rol, {
     esSuyo: true,
     turnoDeSuServicio: false,
   });
@@ -472,7 +477,10 @@ export function MesaTelefono({
     if (a.tipo === "liberar" && !forzar) {
       setConfirmar({
         titulo: "¿Regresarla a la cola?",
-        mensaje: permisos.extemporaneo
+        mensaje: permisosMesa(enFecha(lectura, c.fecha).fase, lectura.rol, {
+          esSuyo: true,
+          turnoDeSuServicio: false,
+        }).extemporaneo
           ? "Sigue en su lugar hasta que el moderador lo autorice."
           : "Su lugar queda libre para cualquier servicio.",
         etiqueta: "A la cola",
@@ -580,7 +588,7 @@ export function MesaTelefono({
       irADia(donde.fecha);
       return avisar({ titulo: "Abrí su semana: toca «Deshacer» otra vez", tono: "naranja" });
     }
-    const quitar = () => setPila((p) => p.slice(0, -1));
+    const quitar = () => setPila((p) => p.filter((x) => x !== paso));
     // Protegida, la base compara y dice quién la cambió y dónde quedó.
     if (!sigueComoQuedo(paso, c) && !(paso.protegido && (c || paso.tipo === "liberar"))) {
       quitar();
@@ -616,7 +624,7 @@ export function MesaTelefono({
       }
       const nuevo = r.colocada?.programacionId;
       setPila((p) => {
-        const resto = p.slice(0, -1);
+        const resto = p.filter((x) => x !== paso);
         return paso.tipo === "liberar" && nuevo
           ? cambiarId(resto, paso.programacionId, nuevo)
           : resto;
@@ -996,6 +1004,7 @@ export function MesaTelefono({
           enlaceSubir={enlaceSubir}
           propia={!!inicio && !moderador}
           rutaConfiguracion={rutaConfiguracion}
+          rutaAnteriores={rutaAnteriores}
           alCerrar={() => setHoja(null)}
         />
         <HojaColaTelefono

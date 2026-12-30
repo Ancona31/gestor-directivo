@@ -9,6 +9,7 @@ import {
   decidirNoCandidato,
   decidirNoSePudo,
   deshacerDecision,
+  deshacerDonadores,
   deshacerEnCondiciones,
   deshacerPedirRevaloracion,
   pedirRevaloracion,
@@ -24,6 +25,7 @@ import {
   ErrorCenso,
   fallaCenso,
   marcarSolicitudImpresa,
+  registrarDonadores,
   solicitarSinImprimir,
   valoracionNoApta,
   type PedidoDelHilo,
@@ -33,6 +35,7 @@ import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigi
 import { cerrarConFotos } from "@/lib/datos/censo/estudios-de-imagen";
 import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import {
+  MAX_LLEGARON,
   motivoCorregido,
   NOTA_CON_FOTO,
   type LoVistoDelEmbudo,
@@ -139,6 +142,36 @@ export async function cerrarPendienteAccion(
   });
 }
 
+/** «¿Cuántos paquetes llegaron?» de los donadores (1501): con 1 o más se completa; con 0 sigue abierto. */
+export async function registrarDonadoresAccion(
+  pendienteId: string,
+  d: { llegaron: number; comentario?: string; visto?: string | null },
+  clave?: string,
+): Promise<Resultado<Cambio & { registroId: string; cerrado: boolean }>> {
+  if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
+  if (!Number.isInteger(d?.llegaron) || d.llegaron < 0 || d.llegaron > MAX_LLEGARON)
+    return { ok: false, error: `Di cuántos paquetes llegaron (0 a ${MAX_LLEGARON}).` };
+  return conCaptura(async (c) => {
+    const r = await registrarDonadores(c, {
+      pendienteId,
+      llegaron: d.llegaron,
+      comentario: limpio(d.comentario, 300),
+      visto: typeof d.visto === "string" && UUID.test(d.visto) ? d.visto : null,
+      clave: clave && UUID.test(clave) ? clave : undefined,
+    });
+    return { registroId: r.registroId, cerrado: r.cerrado, cambio: !r.repetido };
+  });
+}
+
+/** «Deshacer» de los donadores que se dijeron en 0: el pendiente ya seguía abierto. */
+export async function deshacerDonadoresAccion(registroId: string): Promise<Resultado<undefined>> {
+  if (!UUID.test(registroId)) return { ok: false, error: "Registro desconocido." };
+  return conCaptura(async (c) => {
+    await deshacerDonadores(c, registroId);
+    return undefined;
+  });
+}
+
 /** Hecho con la foto que se acaba de guardar (1406): las dos cosas juntas, para que «Deshacer» regrese las dos. */
 export async function cerrarConSuFotoAccion(
   pendienteId: string,
@@ -226,6 +259,8 @@ export async function capturarValoracionAccion(
   nota?: string,
   pendienteId?: string,
   clave?: string,
+  /** La respuesta que se veía: si ya hay otra, la base no guarda (1502). */
+  visto?: unknown,
 ): Promise<Resultado<{ valoracionId: string }>> {
   if (
     !UUID.test(estanciaId) ||
@@ -247,6 +282,7 @@ export async function capturarValoracionAccion(
       nota: texto,
       clave: claveValida(clave) ?? crypto.randomUUID(),
       pendiente: pendienteId,
+      visto,
     });
     return { valoracionId: v.id };
   });

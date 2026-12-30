@@ -12,6 +12,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { RUTA_ANTERIORES } from "@/lib/dominio/quirofano/copias";
 import { useDireccionPropia } from "@/componentes/navegacion/useDireccionPropia";
 import { Alerta, Boton, Icono, Modal, Notificacion, type ElementoMenu } from "@/componentes/ui";
 import type { CargaMiServicio, VistaMs } from "@/lib/datos/quirofano/mi-servicio/carga";
@@ -36,6 +37,7 @@ import {
 import { textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import {
   apilar,
+  pasosQueSePueden,
   cambiarIdEnPila,
   completarPaso,
   idCreado,
@@ -126,6 +128,7 @@ import {
   mapaTurnos,
   ordenarCola,
   porQueNoSeToma,
+  porQueNoQuedo,
   trasElDobleToque,
   type PestanaCola,
 } from "./util";
@@ -318,7 +321,8 @@ function MiServicioEscritorio({
   };
   const [tomada, setTomada] = useState(tomadaAlLlegar);
   const [hoja, setHoja] = useState<HojaMs | null>(null);
-  const [pila, setPila] = useState<PasoDeshacer[]>([]);
+  const [pasos, setPila] = useState<PasoDeshacer[]>([]);
+  const pila = pasosQueSePueden(pasos, hoy, !!aviso?.deshacer);
   const [ocupado, setOcupado] = useState(false);
   /** Lo que se mandó y no se supo si quedó. */
   const dudas = useRef(new Set<string>());
@@ -705,7 +709,7 @@ function MiServicioEscritorio({
       const motivo =
         deshaciendo && (r.codigo === "ocupado" || r.codigo === "no_cabe")
           ? "Ya no se puede deshacer: ese lugar se ocupó"
-          : r.mensaje;
+          : porQueNoQuedo(r);
       // La que ya se veía en su lugar regresó: el motivo se queda hasta que se lea.
       if (adelanto) avisarFijo(motivo, undefined, deQuien);
       else avisar(motivo, false, deQuien);
@@ -753,7 +757,7 @@ function MiServicioEscritorio({
     if (!paso || deshaciendoYa.current) return;
     deshaciendoYa.current = true;
     const inicio = Date.now();
-    setPila((p) => p.slice(0, -1));
+    setPila((p) => p.filter((x) => x !== paso));
     const inv = inverso(paso);
     // Lo que se deshace ya se había confirmado (festivo).
     await ejecutar(
@@ -1171,6 +1175,11 @@ function MiServicioEscritorio({
           },
         ] satisfies ElementoMenu[])
       : []),
+    {
+      etiqueta: "Programaciones anteriores",
+      icono: "reloj",
+      alElegir: () => router.push(RUTA_ANTERIORES),
+    },
     "separador",
     ...(solicitaExterna
       ? ([
@@ -1319,6 +1328,7 @@ function MiServicioEscritorio({
         <FranjaLiberar
           inicial={oficial}
           rutaMesa={RUTA_QUIROFANO_COLEGIADA}
+          conNombre
           clave={vueltas}
           quieto={!!arrastre}
         />

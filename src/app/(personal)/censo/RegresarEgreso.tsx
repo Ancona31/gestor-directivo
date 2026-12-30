@@ -16,8 +16,10 @@ import {
   textoTipoEgreso,
   type EgresoDeHoy,
 } from "@/lib/dominio/censo";
+import { loQueRegreso } from "@/lib/dominio/censo/egreso-con-cirugia";
 import { guardarAccion } from "@/lib/navegacion/acciones";
 import { usePiso } from "../_piso/contexto";
+import { mostrarResultado } from "../_piso/resultado-egreso";
 import { deshacerEseEgresoAccion } from "./[estancia]/acciones-salidas";
 
 export function useRegresarEgreso(zona: string | null | undefined) {
@@ -81,7 +83,16 @@ export function useRegresarEgreso(zona: string | null | undefined) {
         setOtro(false);
         setMotivo("");
         const perdida = camaQuePerdio(e, r.valor.cama);
-        if (perdida)
+        const cirugia = loQueRegreso(r.valor.cirugias);
+        if (cirugia)
+          mostrarResultado({
+            tipo: "regreso",
+            paciente: e.nombre,
+            cama: r.valor.cama,
+            perdida,
+            cirugia,
+          });
+        else if (perdida)
           avisar(
             "Regresó al censo, sin cama",
             `${e.nombre} quedó en espera de cama: la ${perdida} ya la ocupa otro paciente.`,

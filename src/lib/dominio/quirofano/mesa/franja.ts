@@ -16,6 +16,7 @@ import {
   msHastaLiberar,
   rangoDias,
   situacionOficial,
+  type CambioOficial,
   type DiaOficial,
   type LecturaOficial,
 } from "./oficial";
@@ -49,6 +50,44 @@ export function inicialesPaciente(nombre: string): string {
     .filter((x) => /^[A-Z]/.test(x) && !PARTICULAS.has(x));
   return (w.length > 3 ? [w[0], ...w.slice(-2)] : w).map((x) => `${x[0]}.`).join("");
 }
+
+/** «Rosa M. K.»: el primer nombre entero y la inicial de los apellidos. */
+export function nombreConIniciales(nombre: string): string {
+  const w = nombre
+    .trim()
+    .split(/\s+/)
+    .filter((x) => x && !PARTICULAS.has(x.toUpperCase()));
+  const apellidos = w.length > 3 ? w.slice(-2) : w.slice(1);
+  return [w[0], ...apellidos.map((x) => `${x[0].toUpperCase()}.`)].filter(Boolean).join(" ");
+}
+
+/** «Sala 1, matutino, 08:00–09:30», como lo dice la base (`app.oficial_lugar`). */
+function lugarDe(x: string | null) {
+  const m = /^(.+), ([^,;]+), (\d\d:\d\d)–(\d\d:\d\d)$/.exec(x ?? "");
+  return m && !m[1].includes(";") ? { sala: m[1], turno: m[2], inicio: m[3] } : null;
+}
+
+/** Un cambio en una frase: «Rosa M. K. pasó de Sala 1 a Sala 2». */
+export function fraseDeCambio(c: CambioOficial, nombrar: (nombre: string) => string): string {
+  const quien = c.paciente ? nombrar(c.paciente) : "una cirugía sin nombre";
+  if (c.tipo === "nueva") return `Se agregó ${quien}`;
+  if (c.tipo === "quitada") return `Ya no va ${quien}`;
+  const [de, a] = [lugarDe(c.de), lugarDe(c.a)];
+  if (de && a) {
+    if (de.sala !== a.sala) return `${mayuscula(quien)} pasó de ${de.sala} a ${a.sala}`;
+    if (de.turno !== a.turno) return `${mayuscula(quien)} pasó de ${de.turno} a ${a.turno}`;
+    if (de.inicio !== a.inicio)
+      return `${mayuscula(quien)} pasó de las ${de.inicio} a las ${a.inicio}`;
+    return `${mayuscula(quien)} cambió de duración`;
+  }
+  return `Cambiaron datos de ${quien}`;
+}
+
+/** «Publicar versión 2», o todas las de los días que cambiaron. */
+export const textoPublicar = (dias: readonly DiaOficial[]) =>
+  dias.length === 1
+    ? `Publicar versión ${(dias[0].versiones[0]?.version ?? 1) + 1}`
+    : "Publicar versiones nuevas";
 
 const cirugias = (dias: readonly DiaOficial[]) => dias.reduce((n, d) => n + d.filas.length, 0);
 const nombreDia = (f: string) => fechaLarga(f).split(" ")[0];
@@ -98,9 +137,12 @@ const renglon = (...partes: (string | null)[]) => partes.filter(Boolean).join(" 
 /**
  * Lo que dice la franja, o null si no hay nada que decir (sin cirugías por delante). `l` es la lectura
  * sin día: la de lo que toca. En orden: lo que falta liberar, lo que cambió, lo que espera a las
- * 14:00 y lo ya liberado.
+ * 14:00 y lo ya liberado. `nombrar`: cómo se dice el paciente en la franja (la mesa, solo iniciales).
  */
-export function franjaOficial(l: LecturaOficial): FranjaOficial | null {
+export function franjaOficial(
+  l: LecturaOficial,
+  nombrar: (nombre: string) => string = inicialesPaciente,
+): FranjaOficial | null {
   const de = (fechas: readonly string[]) => l.dias.filter((d) => fechas.includes(d.fecha));
 
   const falta = porLiberarOficial(l);
@@ -147,16 +189,20 @@ export function franjaOficial(l: LecturaOficial): FranjaOficial | null {
   if (cambiados.length) {
     const n = cambiados.reduce((t, d) => t + d.cambios.length, 0);
     const uno = cambiados.length === 1 ? cambiados[0] : null;
-    const boton = uno ? `Sacar versión ${uno.versiones[0].version + 1}` : "Sacar versiones nuevas";
+    const boton = textoPublicar(cambiados);
+    const fechas = cambiados.map((d) => d.fecha);
     return {
       estado: "cambio",
-      titulo: `${contar(n, "cambio")} desde que se liberó`,
-      detalle: renglon(
-        cuandoFranja(cambiados.map((d) => d.fecha)),
-        uno ? versionYHora(l, uno) : null,
-      ),
+      titulo: `${mayuscula(laDe(fechas, l.hoy))} ${uno ? "tiene" : "tienen"} ${contar(n, "cambio")} sin publicar`,
+      detalle: `${fraseDeCambio(cambiados[0].cambios[0], nombrar)}${
+        n > 1 ? ` y ${contar(n - 1, "cambio")} más` : ""
+      }. ${
+        uno
+          ? `Sigue publicada la versión ${uno.versiones[0].version}.`
+          : "Siguen publicadas las versiones de antes."
+      }`,
       boton,
-      botonCorto: uno ? `Versión ${uno.versiones[0].version + 1}` : "Versiones",
+      botonCorto: "Publicar",
       tituloHoja: boton,
       dias: cambiados,
       hoyAparte: [],

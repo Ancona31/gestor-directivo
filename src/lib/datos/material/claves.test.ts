@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { congelar } from "@/lib/dominio/guardado";
-import { guardarClave, marcarEquivalencia } from "./claves";
+import {
+  agregarClavePropia,
+  clavesParecidas,
+  fichaDeClave,
+  guardarClave,
+  marcarEquivalencia,
+} from "./claves";
 import type { ClienteSupabase } from "./comun";
 
 const K = "060.899.0370";
@@ -90,5 +96,61 @@ describe("«Deshacer» regresa a lo que ese guardado reemplazó", () => {
       clave: CLAVE,
     });
     expect(rpc.mock.calls[2][1]).toMatchObject({ p_veredicto: antes });
+  });
+});
+
+describe("claves propias del servicio", () => {
+  it("la agrega como la guarda la base, con las parecidas que se enseñaron", async () => {
+    const { cliente, rpc } = clienteDe({ fn_agregar_clave_propia: { clave: "ORT-001" } });
+    const r = await agregarClavePropia(cliente, " ort-001", "  Arpón   de rodilla ", [OTRA], CLAVE);
+    expect(r.resultado).toEqual({ ok: true, valor: { clave: "ORT-001" } });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("fn_agregar_clave_propia", {
+      p_clave: "ORT-001",
+      p_descripcion: "Arpón de rodilla",
+      p_vistas: [OTRA],
+      p_guardado: CLAVE,
+    });
+  });
+
+  it.each([
+    ["Ñ-1", "Arpón de rodilla", [], CLAVE],
+    ["ORT-001", "Ar", [], CLAVE],
+    ["ORT-001", "Arpón de rodilla", "x", CLAVE],
+    ["ORT-001", "Arpón de rodilla", [], "x"],
+  ])("lo mal escrito no llega a la base: %j, %j, %j, %j", async (c, d, vistas, guardado) => {
+    const { cliente, rpc } = clienteDe({});
+    const r = await agregarClavePropia(cliente, c, d, vistas, guardado);
+    expect(r.resultado.ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("sin nada escrito no pregunta; con algo, dice por qué se parece", async () => {
+    const { cliente, rpc } = clienteDe({
+      claves_parecidas_material: [{ clave: K, nombre: "Tornillo", propia: false, motivo: "misma" }],
+    });
+    expect((await clavesParecidas(cliente, " ", null)).resultado).toEqual({ ok: true, valor: [] });
+    expect(rpc).not.toHaveBeenCalled();
+    expect((await clavesParecidas(cliente, "", "Tornillo")).resultado).toEqual({
+      ok: true,
+      valor: [{ clave: K, nombre: "Tornillo", propia: false, motivo: "misma" }],
+    });
+  });
+
+  it("su ficha dice quién la agregó; la nacional no hace otro viaje", async () => {
+    const propia = clienteDe({
+      clave_material: [{ clave: "ORT-001", categoria: "Propias del servicio" }],
+      clave_propia_material: [{ agregada_por: "Jefa Prueba", agregada_en: "2026-12-12T18:00:00Z" }],
+    });
+    const r = await fichaDeClave(propia.cliente, "ort-001");
+    expect(r.resultado).toMatchObject({
+      ok: true,
+      valor: { clave: "ORT-001", propia: { por: "Jefa Prueba", en: "2026-12-12T18:00:00Z" } },
+    });
+    const nacional = clienteDe({ clave_material: [{ clave: K, categoria: "Placas" }] });
+    expect((await fichaDeClave(nacional.cliente, K)).resultado).toMatchObject({
+      ok: true,
+      valor: { propia: null },
+    });
+    expect(nacional.rpc).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,7 +1,12 @@
 import {
+  CATEGORIA_PROPIA,
+  claveDeMaterial,
   consultaSuficiente,
+  DESCRIPCION_PROPIA_MAX,
+  DESCRIPCION_PROPIA_MIN,
   esCategoria,
   formatearClave,
+  limpiarTexto,
   mensajeDeErrorMaterial,
   normalizarConsulta,
   otrosNombresValidos,
@@ -9,9 +14,11 @@ import {
 } from "@/lib/material/claves";
 import {
   fichaDeFila,
+  parecidaDeFila,
   reemplazoDeClave,
   reemplazoDeVeredicto,
   type CambioClave,
+  type ClaveParecida,
   resultadoDeFila,
   type FichaClave,
   type ReemplazoDeClave,
@@ -20,7 +27,9 @@ import {
   type VistoClave,
 } from "@/lib/material/lectura";
 import {
+  bien,
   errorAlLeer,
+  esId,
   escrito,
   fallo,
   lectura,
@@ -69,7 +78,10 @@ async function leerFicha(cliente: ClienteSupabase, clave: string): Promise<Resul
   if (error) return errorAlLeer(error, NO_LEYO);
   const fila = data?.[0];
   if (!fila) return { ok: false, error: "Esa clave no está en el catálogo." };
-  return { ok: true, valor: fichaDeFila(fila) };
+  if (fila.categoria !== CATEGORIA_PROPIA) return { ok: true, valor: fichaDeFila(fila) };
+  const propia = await cliente.schema("app").rpc("clave_propia_material", { p_clave: clave });
+  if (propia.error) return errorAlLeer(propia.error, NO_LEYO);
+  return { ok: true, valor: fichaDeFila(fila, propia.data?.[0]) };
 }
 
 /** La ficha de una clave (con o sin puntos). */
@@ -77,8 +89,8 @@ export async function fichaDeClave(
   cliente: ClienteSupabase,
   clave: unknown,
 ): Promise<Salida<FichaClave>> {
-  const c = formatearClave(clave);
-  if (!c) return mal("Esa clave no tiene 10 dígitos.");
+  const c = claveDeMaterial(clave);
+  if (!c) return mal("Esa clave no está en el catálogo.");
   return lectura(await leerFicha(cliente, c));
 }
 
@@ -110,8 +122,8 @@ export async function guardarClave(
 ): Promise<Salida<ClaveGuardada>> {
   const g = vistoYClave(guardado);
   if (!g) return mal("Datos inválidos. Recarga la página.");
-  const c = formatearClave(clave);
-  if (!c) return mal("Esa clave no tiene 10 dígitos.");
+  const c = claveDeMaterial(clave);
+  if (!c) return mal("Esa clave no está en el catálogo.");
   if (typeof version !== "number" || !Number.isInteger(version) || version < 0)
     return mal("Datos inválidos. Recarga la página.");
   if (!cambio || typeof cambio !== "object" || typeof cambio.oculta !== "boolean")
@@ -169,4 +181,65 @@ export async function marcarEquivalencia(
   return escrito(
     r.ok ? { ok: true, valor: { ficha: r.valor, reemplazo: reemplazoDeVeredicto(data) } } : r,
   );
+}
+
+/**
+ * Lo que ya existe y se parece a una clave que se quiere agregar: con esa clave, la misma pieza o una parecida. Vacío si todavía
+ * no hay qué comparar.
+ */
+export async function clavesParecidas(
+  cliente: ClienteSupabase,
+  clave: unknown,
+  descripcion: unknown,
+): Promise<Salida<ClaveParecida[]>> {
+  const c = typeof clave === "string" ? limpiarTexto(clave) : "";
+  const d = typeof descripcion === "string" ? limpiarTexto(descripcion) : "";
+  if (!c && !d) return lectura({ ok: true, valor: [] });
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("claves_parecidas_material", { p_clave: c, p_descripcion: d });
+  if (error) return lectura(errorAlLeer(error, NO_LEYO));
+  return lectura({ ok: true, valor: (data ?? []).map((f) => parecidaDeFila(f)) });
+}
+
+/**
+ * Agrega una clave propia del servicio (1485): desde ese momento la pide cualquiera del servicio. `vistas`: las parecidas que se
+ * enseñaron y son otra pieza. `guardado`: la clave contra repetidos. Devuelve la clave como quedó escrita.
+ */
+export async function agregarClavePropia(
+  cliente: ClienteSupabase,
+  clave: unknown,
+  descripcion: unknown,
+  vistas: unknown,
+  guardado: unknown,
+): Promise<Salida<{ clave: string }>> {
+  const c = claveDeMaterial(clave);
+  if (!c) return mal("La clave lleva de 2 a 20 letras o números.");
+  const d = typeof descripcion === "string" ? limpiarTexto(descripcion) : "";
+  if (d.length < DESCRIPCION_PROPIA_MIN || d.length > DESCRIPCION_PROPIA_MAX)
+    return mal(
+      `La descripción lleva de ${DESCRIPCION_PROPIA_MIN} a ${DESCRIPCION_PROPIA_MAX} letras.`,
+    );
+  if (!Array.isArray(vistas) || vistas.some((v) => typeof v !== "string") || !esId(guardado))
+    return mal("Datos inválidos. Recarga la página.");
+  const { error } = await cliente.schema("app").rpc("fn_agregar_clave_propia", {
+    p_clave: c,
+    p_descripcion: d,
+    p_vistas: vistas,
+    p_guardado: guardado,
+  });
+  if (error) return fallo(error, mensajeDeErrorMaterial(error));
+  return bien({ clave: c });
+}
+
+/** «Deshacer» recién agregada; si ya se usó, la base dice que se queda. */
+export async function deshacerClavePropia(
+  cliente: ClienteSupabase,
+  clave: unknown,
+): Promise<Salida<undefined>> {
+  const c = claveDeMaterial(clave);
+  if (!c) return mal("Esa clave no está en el catálogo.");
+  const { error } = await cliente.schema("app").rpc("fn_deshacer_clave_propia", { p_clave: c });
+  if (error) return fallo(error, mensajeDeErrorMaterial(error));
+  return bien(undefined);
 }

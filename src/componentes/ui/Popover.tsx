@@ -23,6 +23,8 @@ export interface PropsPopover {
   ancho?: number;
   /** inicio: borde izquierdo con el ancla · fin: borde derecho con el ancla. Se voltea solo si no cabe. */
   alinear?: "inicio" | "fin";
+  /** abajo (o arriba si no cabe) del ancla · derecha: a su lado, a la misma altura. */
+  lado?: "abajo" | "derecha";
   /**
    * Velo detrás: "menu" (10 % y desenfoque, como el menú contextual del teléfono),
    * "ninguno" (popover de escritorio estilo macOS) o "auto" (menú en pantallas
@@ -54,6 +56,7 @@ export function Popover({
   children,
   ancho = 248,
   alinear = "inicio",
+  lado = "abajo",
   velo = "auto",
   role = "dialog",
   className,
@@ -125,6 +128,15 @@ export function Popover({
       const top = abajo ? caja.bottom + 6 : Math.max(margen, caja.top - 6 - alto);
       m.style.left = `${left}px`;
       m.style.top = `${top}px`;
+      if (lado === "derecha" && caja.right + 12 + w <= window.innerWidth - margen) {
+        const y = Math.max(margen, Math.min(caja.top - 24, window.innerHeight - margen - alto));
+        m.style.left = `${caja.right + 12}px`;
+        m.style.top = `${y}px`;
+        m.style.transformOrigin = `0 ${caja.top + caja.height / 2 - y}px`;
+        r.ir(1, { ...RESORTES.menu, alReposo: () => alAbrir?.(m) });
+        if (prefiereMenosMovimiento()) alAbrir?.(m);
+        return;
+      }
       const ox = Math.min(w, Math.max(0, caja.left + caja.width / 2 - left));
       m.style.transformOrigin = `${ox}px ${abajo ? "0" : "100%"}`;
       r.ir(1, { ...RESORTES.menu, alReposo: () => alAbrir?.(m) });
@@ -144,7 +156,7 @@ export function Popover({
     }
     // alAbrir y obtener son estables a efectos de la animación.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierto, montado, ancho, alinear, velo, ancla]);
+  }, [abierto, montado, ancho, alinear, lado, velo, ancla]);
 
   useEffect(() => {
     if (!abierto) return;

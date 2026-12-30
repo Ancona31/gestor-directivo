@@ -172,7 +172,13 @@ test("«Mis solicitudes»: renovar un estudio con la respuesta perdida conserva 
   const cliente = await dispositivoDe(j.servicioId, j.medicos[0]);
   const punto = { ok: true, fecha: haceDias(20) };
   const { data, error } = await cliente.schema("app").rpc("fn_solicitar_externa", {
-    p_paciente: { nss: "1234567896", agregado: "1F1963OR", nombre: "Paciente Renovar", edad: 63 },
+    p_paciente: {
+      nss: "1234567896",
+      agregado: "1F1963OR",
+      nombre: "Paciente Renovar",
+      edad: 63,
+      telefono: "9990000001",
+    },
     p_cirugia: {
       diagnostico_cie10: "M17.1",
       diagnostico_texto: "Gonartrosis derecha",

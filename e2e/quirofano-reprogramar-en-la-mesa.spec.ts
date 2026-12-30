@@ -34,7 +34,7 @@ async function sembrar(): Promise<Escenario> {
                now() + interval '1 day', now() + interval '27 hours'
           from public.colegiada_juntas j, (select '${e.lunes}'::date as s) x
          where j.unidad_id = '${e.unidadId}' and j.quitada_en is null limit 1
-        on conflict (unidad_id, junta_id, semana) do update
+        on conflict (unidad_id, junta_id, dia_junta) do update
           set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en,
               cerrada_en = null, cerrada_por = null`);
   const jefe = await clienteJefe(e.j);

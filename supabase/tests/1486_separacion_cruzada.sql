@@ -100,11 +100,13 @@ insert into valores values
   ('fn_programar_sin_protocolo', '{"p_motivo": "urgencia"}'),
   ('fn_puede_instalar_cuenta', '{"persona": "$4"}'),
   ('fn_pasar_a_laboratorios', '{"p_fijos": {"hb": 12, "de": {"hb": "Hb 12"}}, "p_otros": []}'),
+  ('fn_prioritaria_externa', '{"p_cirugia": "$2", "p_prioritaria": true}'),
   ('fn_puede_instalar_suplente', '{"persona": "$4"}'),
   ('fn_quitar_espera_colegiada', '{"persona": "$6"}'),
   ('fn_reactivar_rotacion', '{"p_residente": "$9", "p_inicio": "$ayer", "p_fin": "$pasado"}'),
   ('fn_reasignar_medico_tratante', '{"p_medico": "$4"}'),
   ('fn_rechazar_solicitudes_colegiada', '{"p_ids": "{$2}"}'),
+  ('fn_registrar_donadores', '{"p_pendiente": "$5"}'),
   ('fn_registrar_envio', '{"p_persona": "$5"}'),
   ('fn_regresar_a_pendientes', '{"p_programacion": "$2"}'),
   ('fn_renovar_estudios_externa', '{"p_cirugia": "$2", "p_fechas": {"vpo": "2026-12-01"}}'),
@@ -116,7 +118,7 @@ insert into valores values
   ('fn_revisar_compromiso', '{"p_estado": "cumplido"}'),
   ('fn_revocar_enlace_persona', '{"persona": "$5"}'),
   ('fn_se_va_sin_operarse', '{"p_motivo": "alta_voluntaria"}'),
-  ('fn_solicitar_externa', '{"p_paciente": {"nss": "9900000044", "agregado": "1M1980OR", "nombre": "Paciente Ajeno", "edad": "40"}, "p_cirugia": {"diagnostico_cie10": "S72.0", "diagnostico_texto": "Fractura de cadera derecha", "lado": "derecho", "procedimiento_cie9": "79.35", "procedimiento_texto": "Osteosíntesis", "procedimiento_id": "$2", "prioritaria": true, "ruta": "ambulatoria"}, "p_material": {"requiere": false}, "p_incapacidad": {"tiene": false}, "p_protocolo": {"laboratorios": {"ok": true, "fecha": "$ayer"}, "vpo": {"ok": true, "fecha": "$ayer"}, "vpa": {"ok": true, "fecha": "$ayer"}}}'),
+  ('fn_solicitar_externa', '{"p_paciente": {"nss": "9900000044", "agregado": "1M1980OR", "nombre": "Paciente Ajeno", "edad": "40", "telefono": "9990000001"}, "p_cirugia": {"diagnostico_cie10": "S72.0", "diagnostico_texto": "Fractura de cadera derecha", "lado": "derecho", "procedimiento_cie9": "79.35", "procedimiento_texto": "Osteosíntesis", "procedimiento_id": "$2", "prioritaria": true, "ruta": "ambulatoria"}, "p_material": {"requiere": false}, "p_incapacidad": {"tiene": false}, "p_protocolo": {"laboratorios": {"ok": true, "fecha": "$ayer"}, "vpo": {"ok": true, "fecha": "$ayer"}, "vpa": {"ok": true, "fecha": "$ayer"}}}'),
   ('fn_solicitar_urgencia', '{"p_paciente": {"estancia_id": "$1"}, "p_datos": {"entrada_en": "now", "diagnostico_cie10": "S72.0", "procedimiento_cie9": "79.35", "motivo": "infeccion", "diagnostico_texto": "Fractura de cadera derecha", "procedimiento_texto": "Osteosíntesis", "cirujano_id": "$4"}}'),
   ('fn_suspender', '{"p_tipo": "suspendida", "p_causa": "falta_insumos"}'),
   ('fn_usar_cama_apartada', '{"p_de": "$2", "p_cama": "OTRA"}'),
@@ -200,12 +202,13 @@ insert into renglones values
   ('pendientes', '{"id": 3, "tipo": "programar_cirugia", "origen": "manual", "anterior_id": null}'),
   ('pendientes', '{"id": 4, "tipo": "rx_lesion", "origen": "manual", "anterior_id": null, "estado": "cancelado", "cerrado_en": "now",
      "cerrado_por": 5, "cierre_decision": "no_aplica", "cierre_nota": "No requiere", "datos": {"respuesta": {"antes": "abierto"}}}'),
+  ('pendientes', '{"id": 5, "tipo": "donadores", "origen": "manual", "anterior_id": null}'),
   ('pendiente_tomas', '{"id": 2, "pendiente_id": 2, "persona_id": 5, "origen": "modo", "tanda_clave": 2}'),
   ('laboratorios', '{"id": 2, "clave_idempotencia": 2, "hb": 6, "contexto": "prequirurgico"}'),
   ('cat_procedimientos', '{"id": 2, "nombre": "Osteosíntesis de prueba", "cie9mc": "79.35"}'),
-  ('cirugias', '{"id": 2, "origen": "externa", "estado": "en_cola", "estancia_id": null, "programacion_actual_id": null}'),
+  ('cirugias', '{"id": 2, "origen": "externa", "estado": "en_cola", "estancia_id": null, "separada_estancia_id": null, "programacion_actual_id": null}'),
   -- Suspendida, de un paciente que ya entró a la página de atención.
-  ('cirugias', '{"id": 3, "origen": "externa", "estado": "suspendida", "estancia_id": null, "programacion_actual_id": null}'),
+  ('cirugias', '{"id": 3, "origen": "externa", "estado": "suspendida", "estancia_id": null, "separada_estancia_id": null, "programacion_actual_id": null}'),
   ('solicitudes_externa', '{"id": 2, "cirugia_id": 2, "clave_idempotencia": 2}'),
   ('programaciones_quirofano', '{"id": 2, "clave_idempotencia": 2, "cirugia_id": null, "turno": "matutino", "espacio": 2, "estado": "propuesta", "fecha": "tomorrow"}'::jsonb
      -- Empieza al terminar la primera, a cualquier hora que corra la prueba: comparten sala y no se enciman.
@@ -516,15 +519,15 @@ create temp table solo on commit drop as select * from pg_temp.contestan();
 do $$
 declare
   v text;
-  -- Una clave que la base todavía no deja repetir entre servicios (999, regla 18) se rechaza.
-  usada text := '^\w+ · Clave de idempotencia ya usada$|^23505 .*clave_idempotencia\)=';
+  -- La clave de una lista que es de todo el hospital no se repite entre sus servicios: se rechaza.
+  del_hospital_usada text := '^23505 .*\(unidad_id, clave_idempotencia\)=';
 begin
   assert (select array_agg(id order by id) from public.servicios where id::text ~ '^([a-f])\1{7}-0000-4000-8000') = array[pg_temp.id_de('a')], 'sigue ahí otro servicio';
   create temp table distintas on commit drop as
     select z.firma, z.quien, split_part(split_part(z.firma, '.', 2), '(', 1) as nombre, z.falta, z.con, z.sin
-      from (select c.firma, c.quien, 'el otro hospital' as falta, c.r as con, s.r as sin from con_todos c join sin_el_otro s using (firma, quien) where c.r <> s.r and c.r !~ usada
+      from (select c.firma, c.quien, 'el otro hospital' as falta, c.r as con, s.r as sin from con_todos c join sin_el_otro s using (firma, quien) where c.r <> s.r
             union all
-            select c.firma, c.quien, 'el otro servicio', c.r, s.r from sin_el_otro c join solo s using (firma, quien) where c.r <> s.r and c.r !~ usada) z;
+            select c.firma, c.quien, 'el otro servicio', c.r, s.r from sin_el_otro c join solo s using (firma, quien) where c.r <> s.r and c.r !~ del_hospital_usada) z;
   assert (select count(distinct falta) from distintas where firma = 'app.zz_cuenta()') = 2, 'La prueba dejó de detectar la que no filtra';
   select string_agg(z.linea, E'\n  ' order by z.linea) into v
     from (select format('%s [sin %s: %s] %s → %s', firma, falta, string_agg(quien, ', ' order by quien), left(min(con), 200), left(min(sin), 200)) as linea

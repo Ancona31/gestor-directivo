@@ -1,5 +1,5 @@
--- 1594 · Material: el vale sale a nombre del médico tratante (pedido 130; decidido por Ángel, 29 y 30-dic; número provisional).
--- Necesita app.firma_de_formato (Piso, 1593) y app.matricula_de (Acceso, 1480).
+-- 1514 · Material: el vale sale a nombre del médico tratante (pedido 130; decidido por Ángel, 29 y 30-dic).
+-- Necesita app.firma_de_formato (Piso, 1503) y app.matricula_de (Acceso, 1480).
 --
 --  · El papel lleva solo al tratante; si hoy no está, a su suplente; si no hay, al jefe. Externa sin tratante: quien la manda;
 --    urgencia: su cirujano. La regla es de Piso: aquí se llama, no se copia. Quién pidió el material ya no sale en el papel;
@@ -13,7 +13,7 @@
 alter table public.solicitud_material_pedidos
   add column firma jsonb constraint solicitud_material_pedidos_firma check (jsonb_typeof(firma) = 'object');
 comment on column public.solicitud_material_pedidos.firma is
-  'A nombre de quién salió el vale la primera vez (1594, app.firma_de_formato). Nula: no se ha impreso, o se imprimió antes de guardarlo.';
+  'A nombre de quién salió el vale la primera vez (1514, app.firma_de_formato). Nula: no se ha impreso, o se imprimió antes de guardarlo.';
 
 -- La de un folio: la guardada o, si no hay, la que toca hoy.
 create function app.material_firma_del_vale(p_servicio uuid, p_firma jsonb, p_estancia uuid, p_cirugia uuid) returns jsonb
@@ -66,7 +66,7 @@ $d$)) z (funcion, antes, despues)
   loop
     v := pg_get_functiondef(c.funcion::regprocedure);
     if length(v) - length(replace(v, c.antes, '')) <> length(c.antes) then
-      raise exception '1594: % ya no es la que se esperaba', c.funcion;
+      raise exception '1514: % ya no es la que se esperaba', c.funcion;
     end if;
     execute replace(v, c.antes, c.despues);
   end loop;
