@@ -86,15 +86,15 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 30-dic, 20:55 UTC (manda sobre lo de abajo)
-Instaladas en staging: hasta la **1526** (450, 76cbff893, corrida 52814429932; sin 1518, 1520, 1522, 1524 ni 1525, que no se usan). Orden (PM, 18:32 UTC): **1527** (el 97 de Piso, PR 439, que era 1522 y 1524) y **1528** (el 154). Una con número menor que la última instalada, staging la rechaza: comprobado.
+## AHORA: 30-dic, 23:10 UTC (manda sobre lo de abajo)
+Instaladas en staging: hasta la **1528** (1527: PR 439, 7b5ee86d4, corrida 52837077676; 1528: PR 455, 1c7a6ca26, corrida 52841503518; ya reportadas; sin 1518, 1520, 1522, 1524 ni 1525, que no se usan). Una con número menor que la última instalada, staging la rechaza: comprobado.
 - **Unidos:** 446 (325a83649) y 448 de Quirófano, que trae lo de «fin de mes» (444, cerrado).
-- **1527 (439, 5b5e4ab25): pasa**, CI de unir en verde, navegador 75 bien; dictamen a Piso y reporte al PM enviados. Falta que el PM la una.
-- **1528 (PR 455, e3a75e2fe): pasa**, ensayada sobre la 1527 y junto con el 439; dictamen a Quirófano y reporte al PM enviados. Falta Material. Va después de la 1527. Menor avisado: el «No requiere» del ingreso son dos llamadas; convendría una sola función. Si cambia la migración, repetir el ensayo.
-- Después, **1529** (155, Quirófano), cuando lo diga el PM.
+- Menor de la 1528, avisado a Quirófano: el «No requiere» del ingreso son dos llamadas; convendría una sola función.
+- **1529** (155, Quirófano, PR 457, b82c150a0): pasa; ensayada sobre la 1528 con la demo y 45 suspendidas sembradas (`scratchpad/siembra1529.sql` con `ANTES=… ensayo2.sh`); dictamen y reporte enviados. Si cambia la migración, repetir solo la diferencia. Al unirse, leer la corrida.
+- **Trampa:** no correr a la vez dos tandas de pruebas sobre la misma base: las `.sh` dejan funciones temporales y candados, y hacen caer la 999 y otras.
 - **Ensayo en un paso:** `scratchpad/ensayo.sh <último instalado> <archivo.sql>...` (levanta las bases, deja `sb430` hasta ese número, demo y `db push`). Carpeta `scratchpad/r1516` para las pruebas SQL (`BD_LOCAL=b1523`). La 1527 está en `scratchpad/aparte19`.
 - **445 unido** (37850a7dd).
-- **Al unirse 1527 o 1528:** leer la corrida de staging y decirle al PM.
+- **Al unirse la 1529:** leer la corrida de staging y decirle al PM.
 - **Menor, por corregir con el próximo cambio de navegación** (aviso de Piso, 30-dic): en `direccion-de-la-pantalla.ts`, si se toca «atrás» antes de que corra el efecto de la llegada anterior, `anotarLlegada()` gasta el aviso de releer y la pantalla a la que se vuelve se queda con lo de antes. Solo en las que no tienen en vivo; en navegador no salió en 250 vueltas. Arreglo: con `regreso`, no gastarlo si `vigente(verPuesta(), normal(deNext))` no es la de la barra. No basta comparar `deNext` con la barra: una pantalla puede haberla cambiado al montar (`ponerDireccion`). Con prueba unitaria de ese orden.
 - **No empezar hasta que lo diga el PM:** «en vivo» caído con servidor lento, y el 126.
 - **Trampa:** la máquina se reinicia sola cada rato; si algo dice «Connection refused», es eso. Tras reiniciarse, `supabase_db_alinst` puede quedar apagado aunque `levantar.sh` termine («auth 503»): `docker start supabase_db_alinst` y esperar «auth 200».
