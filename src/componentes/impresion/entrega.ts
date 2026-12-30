@@ -39,10 +39,36 @@ export function compartir(archivo: File, titulo: string): Promise<ResultadoCompa
   } catch (e) {
     return Promise.resolve(clasificar(e));
   }
-  return promesa.then(
-    () => "compartido" as const,
-    (e: unknown) => clasificar(e),
-  );
+  const soltar = papelAfuera();
+  return promesa
+    .then(
+      () => "compartido" as const,
+      (e: unknown) => clasificar(e),
+    )
+    .finally(soltar);
+}
+
+/** Hay navegadores que nunca dicen si la hoja de compartir se cerró: pasado esto, se da por cerrada. */
+const COMPARTIR_MAX_MS = 5 * 60_000;
+const AFUERA = "data-compartiendo";
+
+/**
+ * Mientras la hoja de compartir está abierta no hay papel en la página, y recargarla por una versión
+ * nueva perdería la respuesta: saldría en papel sin quedar anotada. Un lugar vacío con la marca de la
+ * impresión detiene la recarga, y solo eso: los datos frescos siguen llegando (momento-seguro.ts).
+ */
+function papelAfuera(): () => void {
+  const lugar = document.createElement("div");
+  lugar.setAttribute(MARCA, "");
+  lugar.setAttribute(AFUERA, "");
+  lugar.setAttribute("aria-hidden", "true");
+  lugar.hidden = true;
+  document.body.append(lugar);
+  const tope = window.setTimeout(() => lugar.remove(), COMPARTIR_MAX_MS);
+  return () => {
+    window.clearTimeout(tope);
+    lugar.remove();
+  };
 }
 
 function clasificar(e: unknown): ResultadoCompartir {
@@ -67,7 +93,38 @@ const MARCA = MARCA_IMPRESION;
 /** Quita lo que dejó una impresión anterior (contenedor y estilo de papel). */
 export function limpiarImpresion() {
   soltarLimpiezaDiferida?.();
-  document.querySelectorAll(`[${MARCA}]`).forEach((n) => n.remove());
+  enElDialogo = false;
+  document.querySelectorAll(`[${MARCA}]:not([${AFUERA}])`).forEach((n) => n.remove());
+}
+
+/** Ya se llamó a `print()` con las hojas que están en la página: el diálogo puede seguir abierto. */
+let enElDialogo = false;
+
+/**
+ * Se cerró la pantalla que imprimía: quita lo que se estaba preparando. Lo que ya pasó al diálogo se
+ * queda (Safari y Firefox lo tienen abierto fuera de `print()` y vuelven a usar sus hojas): se quita
+ * solo cuando la persona vuelve a tocar la página, o en la impresión siguiente.
+ */
+export function soltarImpresion() {
+  if (!enElDialogo) limpiarImpresion();
+}
+
+/**
+ * El papel de una pantalla que se puede cerrar: cerrarla cancela lo que se preparaba. Quien imprime
+ * toma `senal()` antes de esperar nada y la revisa después de cada espera; cancelada, ni imprime ni
+ * escribe en la pantalla, que ya puede ser la de otro paciente. Lo que sí llegó al diálogo salió: eso
+ * se marca aunque la pantalla se haya cerrado.
+ */
+export function controlDePapel() {
+  let turno = new AbortController();
+  return {
+    senal: () => turno.signal,
+    cerrar() {
+      turno.abort();
+      turno = new AbortController();
+      soltarImpresion();
+    },
+  };
 }
 
 let soltarLimpiezaDiferida: (() => void) | null = null;
@@ -173,6 +230,7 @@ export async function imprimirHojas(
   };
   window.addEventListener("beforeprint", alAbrir);
   window.addEventListener("afterprint", despues);
+  enElDialogo = true;
   try {
     window.print();
   } catch (e) {

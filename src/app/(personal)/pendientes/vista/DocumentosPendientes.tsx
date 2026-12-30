@@ -178,6 +178,12 @@ function HojaSolicitudes({
       porPedir.filter((f) => abreMaterial(f.p)).map((f) => [f.p.estanciaId, f] as const),
     ).values(),
   ];
+  const abrirSuHoja = ({ p, vigente }: (typeof porPedir)[number]) => {
+    alCerrar();
+    // También a quien asigna: aquí se vino a imprimir (Ángel, 25 dic) y, al salir la
+    // hoja, el pendiente pasa a «recabar».
+    piso.resolver(vigente.x.id, textoPedido(p), contextoPendiente(vigente.p, vigente.x));
+  };
   return (
     <Hoja
       abierto={abierto}
@@ -186,102 +192,115 @@ function HojaSolicitudes({
       descripcion="Las que faltan por imprimir: todas juntas en un PDF, o una por una con su vista previa. Al imprimirla, el pendiente pasa a «falta recabar»."
       tamano="mediano"
     >
-      <ImprimirTodas
-        abierta={abierto}
-        pendientes={faltan.map(({ p, vigente }) => ({
-          id: vigente.x.id,
-          nombre: `${textoPedido(p)} · ${v.pacienteDe(p.estanciaId)?.nombre ?? "sin nombre"}`,
-        }))}
-        alTerminar={alCerrar}
-      />
-      {faltan.length ? (
-        <ul role="list" className="flex list-none flex-col pl-0" data-solicitudes-por-imprimir="">
-          {faltan.map(({ p, vigente }) => {
+      {/* Con «Falta revisar», al final cabe el aviso de las que salieron: no tapa nada, y al irse nada se mueve. */}
+      <div className="has-data-falta-revisar:pb-44">
+        <ImprimirTodas
+          abierta={abierto}
+          pendientes={faltan.map(({ p, vigente }) => {
             const paciente = v.pacienteDe(p.estanciaId);
-            const contexto = contextoPendiente(vigente.p, vigente.x);
-            const formato = contexto.formato ?? CICLO_DE_SOLICITUD[p.tipo]!.formato;
-            const texto = textoPedido(p);
-            return (
-              <li
-                key={p.id}
-                className="flex min-h-toque items-center gap-3 border-b-[0.5px] border-separador py-2 last:border-b-0"
-              >
-                <span className="min-w-11 rounded-[8px] bg-acento-suave px-1.5 py-1 text-center font-[family-name:var(--font-redondeada)] text-subencabezado font-bold text-acento tabular-nums">
-                  {paciente ? lugarDelPaciente(paciente) : "—"}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <b className="block text-subencabezado font-semibold text-texto">{texto}</b>
-                  <span className="block truncate text-pie text-texto-secundario">
-                    {paciente?.nombre} · {FICHA_FORMATO[formato].nombre}
-                  </span>
-                </span>
-                <Boton
-                  variante="gris"
-                  tamano="compacto"
-                  icono="imprimir"
-                  onClick={() => {
-                    alCerrar();
-                    // También a quien asigna: aquí se vino a imprimir (Ángel, 25 dic) y, al salir la
-                    // hoja, el pendiente pasa a «recabar».
-                    piso.resolver(vigente.x.id, texto, contexto);
-                  }}
-                >
-                  Imprimir
-                </Boton>
-              </li>
-            );
+            return {
+              id: vigente.x.id,
+              nombre: `${textoPedido(p)} · ${paciente?.nombre ?? "sin nombre"}`,
+              corto: [
+                paciente ? `${paciente.cama ? "cama " : ""}${lugarDelPaciente(paciente)}` : null,
+                textoPedido(p),
+              ]
+                .filter(Boolean)
+                .join(", "),
+            };
           })}
-        </ul>
-      ) : (
-        <p className="py-8 text-center text-subencabezado text-texto-secundario">
-          No hay solicitudes por imprimir.
-        </p>
-      )}
-      {sinMaterial.length ? (
-        <section className="mt-4" data-material-por-elegir={sinMaterial.length}>
-          <h3 className="text-subencabezado font-semibold text-texto">
-            {sinMaterial.length === 1
-              ? "1 paciente sin elegir material"
-              : `${sinMaterial.length} pacientes sin elegir material`}
-          </h3>
-          <p className="text-pie text-texto-secundario">
-            No va con las solicitudes: primero se elige y, si quieres, se imprime.
-          </p>
-          <ul role="list" className="flex list-none flex-col pl-0">
-            {sinMaterial.map(({ p, vigente }) => {
+          alTerminar={alCerrar}
+          alRevisar={(id) => {
+            const f = faltan.find((x) => x.vigente.x.id === id);
+            if (f) abrirSuHoja(f);
+          }}
+        />
+        {faltan.length ? (
+          <ul role="list" className="flex list-none flex-col pl-0" data-solicitudes-por-imprimir="">
+            {faltan.map((f) => {
+              const { p, vigente } = f;
               const paciente = v.pacienteDe(p.estanciaId);
+              const contexto = contextoPendiente(vigente.p, vigente.x);
+              const formato = contexto.formato ?? CICLO_DE_SOLICITUD[p.tipo]!.formato;
+              const texto = textoPedido(p);
               return (
                 <li
-                  key={p.estanciaId}
+                  key={p.id}
                   className="flex min-h-toque items-center gap-3 border-b-[0.5px] border-separador py-2 last:border-b-0"
                 >
                   <span className="min-w-11 rounded-[8px] bg-acento-suave px-1.5 py-1 text-center font-[family-name:var(--font-redondeada)] text-subencabezado font-bold text-acento tabular-nums">
                     {paciente ? lugarDelPaciente(paciente) : "—"}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-subencabezado text-texto">
-                    {paciente?.nombre}
+                  <span className="min-w-0 flex-1">
+                    <b className="block text-subencabezado font-semibold text-texto">{texto}</b>
+                    <span className="block truncate text-pie text-texto-secundario">
+                      {paciente?.nombre} · {FICHA_FORMATO[formato].nombre}
+                    </span>
                   </span>
                   <Boton
                     variante="gris"
                     tamano="compacto"
-                    aria-label={`Elegir material: ${paciente?.nombre ?? ""}`}
-                    onClick={() => {
-                      alCerrar();
-                      piso.elegirMaterial({
-                        estanciaId: p.estanciaId,
-                        paciente: paciente?.nombre,
-                        escrito: vigente.x.descripcion,
-                      });
-                    }}
+                    icono="imprimir"
+                    onClick={() => abrirSuHoja(f)}
                   >
-                    Elegir
+                    Imprimir
                   </Boton>
                 </li>
               );
             })}
           </ul>
-        </section>
-      ) : null}
+        ) : (
+          <p className="py-8 text-center text-subencabezado text-texto-secundario">
+            No hay solicitudes por imprimir.
+          </p>
+        )}
+        {sinMaterial.length ? (
+          <section className="mt-4" data-material-por-elegir={sinMaterial.length}>
+            <h3 className="text-subencabezado font-semibold text-texto">
+              {sinMaterial.length === 1
+                ? "1 paciente sin elegir material"
+                : `${sinMaterial.length} pacientes sin elegir material`}
+            </h3>
+            <p className="text-pie text-texto-secundario">
+              No va con las solicitudes: primero se elige y, si quieres, se imprime.
+            </p>
+            <ul role="list" className="flex list-none flex-col pl-0">
+              {sinMaterial.map(({ p, vigente }) => {
+                const paciente = v.pacienteDe(p.estanciaId);
+                return (
+                  <li
+                    key={p.estanciaId}
+                    className="flex min-h-toque items-center gap-3 border-b-[0.5px] border-separador py-2 last:border-b-0"
+                  >
+                    <span className="min-w-11 rounded-[8px] bg-acento-suave px-1.5 py-1 text-center font-[family-name:var(--font-redondeada)] text-subencabezado font-bold text-acento tabular-nums">
+                      {paciente ? lugarDelPaciente(paciente) : "—"}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-subencabezado text-texto">
+                      {paciente?.nombre}
+                    </span>
+                    <Boton
+                      variante="gris"
+                      tamano="compacto"
+                      aria-label={`Elegir material: ${paciente?.nombre ?? ""}`}
+                      onClick={() => {
+                        alCerrar();
+                        piso.elegirMaterial({
+                          estanciaId: p.estanciaId,
+                          paciente: paciente?.nombre,
+                          escrito: vigente.x.descripcion,
+                        });
+                      }}
+                    >
+                      Elegir
+                    </Boton>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+      <div className="sticky bottom-0 z-10 -mx-4 h-0 sm:-mx-5" data-lugar-aviso="" />
     </Hoja>
   );
 }

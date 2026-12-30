@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Boton, Hoja } from "@/componentes/ui";
 import {
   compartir,
+  controlDePapel,
   imprimirHojas,
-  limpiarImpresion,
   puedeCompartir,
 } from "@/componentes/impresion/entrega";
 import { caminoDeEntrega, leerEntorno, type Camino } from "@/componentes/impresion/camino";
@@ -47,6 +47,7 @@ export function HojaDeImpresion({
   );
   const [imprimiendo, setImprimiendo] = useState(false);
   const [camino, setCamino] = useState<Camino>("imprimir");
+  const [papel] = useState(controlDePapel);
   const control = useRef<AbortController | null>(null);
   const paraImprimir = useRef<{ blob: Blob; hojas: Promise<HojaDibujada[]> } | null>(null);
   const urlActual = useRef<string | null>(null);
@@ -61,9 +62,9 @@ export function HojaDeImpresion({
       control.current?.abort();
       if (urlActual.current) URL.revokeObjectURL(urlActual.current);
       soltar();
-      limpiarImpresion();
+      papel.cerrar();
     },
-    [soltar],
+    [soltar, papel],
   );
 
   const hojasDe = useCallback(
@@ -122,18 +123,19 @@ export function HojaDeImpresion({
       setCamino(caminoDeEntrega(leerEntorno(!window.matchMedia("(min-width: 1024px)").matches)));
       setVista(null);
       setEntrega(null);
+      setImprimiendo(false);
     }
   }
   useEffect(() => {
     if (!abierto) {
       control.current?.abort();
-      limpiarImpresion();
+      papel.cerrar();
       return;
     }
     // Fuera del cuerpo del efecto: generar cambia el estado (cargando, vista).
     const t = setTimeout(() => void generar(), 0);
     return () => clearTimeout(t);
-  }, [abierto, generar]);
+  }, [abierto, generar, papel]);
 
   useEffect(() => {
     if (abierto && vista && !cargando && camino === "imprimir")
@@ -143,6 +145,7 @@ export function HojaDeImpresion({
   const entregar = async () => {
     if (!vista || imprimiendo) return;
     const { blob, nombre, url } = vista;
+    const senal = papel.senal();
     if (camino !== "imprimir") {
       const archivo = new File([blob], nombre, { type: "application/pdf" });
       if (!puedeCompartir(archivo)) {
@@ -159,7 +162,7 @@ export function HojaDeImpresion({
       }
       setEntrega(null);
       const r = await compartir(archivo, nombre);
-      if (r === "compartido") return;
+      if (r === "compartido" || senal.aborted) return;
       setEntrega(
         r === "cancelado"
           ? { mensaje: "No se compartió. Toca «Imprimir» cuando quieras.", tono: "info" }
@@ -174,7 +177,8 @@ export function HojaDeImpresion({
     setImprimiendo(true);
     setEntrega(null);
     try {
-      const r = await imprimirHojas(await hojasDe(blob));
+      const r = await imprimirHojas(await hojasDe(blob), senal);
+      if (senal.aborted) return;
       setEntrega(
         r === "abierto"
           ? {
@@ -188,12 +192,13 @@ export function HojaDeImpresion({
             },
       );
     } catch {
+      if (senal.aborted) return;
       setEntrega({
         mensaje: "No se pudo abrir el diálogo de impresión. Ábrela o descárgala para imprimirla:",
         tono: "atencion",
       });
     } finally {
-      setImprimiendo(false);
+      if (!senal.aborted) setImprimiendo(false);
     }
   };
 

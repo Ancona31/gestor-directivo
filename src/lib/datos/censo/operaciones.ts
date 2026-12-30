@@ -55,7 +55,7 @@ import {
   type RenglonTipo,
 } from "@/lib/dominio/censo/protocolo-inicio";
 import { conUnReintento } from "@/lib/datos/errores";
-import { ErrorCenso, errorCenso } from "./errores";
+import { ErrorCenso, errorCenso, sinRespuestaDeLaBase } from "./errores";
 
 type FuncionesApp = Database["app"]["Functions"];
 type Fila<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -1065,6 +1065,38 @@ export async function deshacerBateria(cliente: ClienteSupabase, bateriaId: strin
   await llamar(cliente, "fn_deshacer_bateria", { p_bateria: bateriaId });
 }
 
+/** Un primer tiempo cumplido: cuál impresión (o entrega) quedó y si la puso este toque. */
+export interface PrimerTiempo {
+  pendienteId: string;
+  /** Lo que regresa «No se imprimió» y el «Deshacer» de «Ya la entregué»: esta, no la última (1527). */
+  solicitudId: string;
+  /** Cómo quedó en la base: puede no ser lo de este toque, si la misma persona ya la había pedido. */
+  modo: "impresa" | "sin_imprimir";
+  /** La puso este toque, aunque la respuesta haya llegado al segundo intento. */
+  cambio: boolean;
+}
+
+function primerTiempo(crudo: unknown, clave: string | undefined): PrimerTiempo {
+  const r = crudo as {
+    pendiente_id: string;
+    repetida: boolean;
+    solicitud: {
+      id: string;
+      modo: PrimerTiempo["modo"];
+      clave_idempotencia: string | null;
+      deshecha_en: string | null;
+    };
+  };
+  return {
+    pendienteId: r.pendiente_id,
+    solicitudId: r.solicitud.id,
+    modo: r.solicitud.modo,
+    cambio:
+      !r.repetida ||
+      (!!clave && r.solicitud.clave_idempotencia === clave && !r.solicitud.deshecha_en),
+  };
+}
+
 /**
  * «Ya la entregué sin imprimir» (0401): cumple el primer tiempo de un pendiente de solicitud sin la
  * hoja de Argus; el mismo pendiente pasa a «recabar». `clave`: la del toque (idempotencia).
@@ -1073,32 +1105,118 @@ export async function solicitarSinImprimir(
   cliente: ClienteSupabase,
   pendienteId: string,
   clave?: string,
-): Promise<{ pendienteId: string; repetida: boolean }> {
-  const r = (await llamar(
-    cliente,
-    "fn_pendiente_solicitar",
-    sinVacios({ p_pendiente: pendienteId, p_clave: clave }),
-  )) as { pendiente_id: string; repetida: boolean };
-  return { pendienteId: r.pendiente_id, repetida: Boolean(r.repetida) };
+): Promise<PrimerTiempo> {
+  return primerTiempo(
+    await llamar(
+      cliente,
+      "fn_pendiente_solicitar",
+      sinVacios({ p_pendiente: pendienteId, p_clave: clave }),
+    ),
+    clave,
+  );
 }
 
 /**
  * La hoja emitida de una solicitud SALIÓ (la hoja de compartir del teléfono terminó, o en
  * escritorio se abrió el diálogo de impresión): el primer tiempo del pendiente se cumple con esa hoja y su folio
- * (0540). El pendiente sale de la hoja, en la base; idempotente con la clave.
+ * (0540). El pendiente sale de la hoja, en la base; idempotente con la clave. Con otra clave, la misma
+ * hoja se vuelve a marcar después de «No se imprimió» (1527).
  */
 export async function marcarSolicitudImpresa(
   cliente: ClienteSupabase,
   formatoEmitidoId: string,
   clave?: string,
-): Promise<{ pendienteId: string; repetida: boolean }> {
-  const r = (await llamar(
-    cliente,
-    "fn_marcar_solicitud_impresa",
-    sinVacios({ p_formato_emitido: formatoEmitidoId, p_clave: clave }),
-  )) as { pendiente_id: string; repetida: boolean };
-  return { pendienteId: r.pendiente_id, repetida: Boolean(r.repetida) };
+): Promise<PrimerTiempo> {
+  return primerTiempo(
+    await llamar(
+      cliente,
+      "fn_marcar_solicitud_impresa",
+      sinVacios({ p_formato_emitido: formatoEmitidoId, p_clave: clave }),
+    ),
+    clave,
+  );
 }
+
+/**
+ * «No se imprimió» (1527): regresa ESA impresión (o esa entrega sin imprimir) y el pendiente vuelve a
+ * «Falta pedir» con su hoja y su folio. Quién y hasta cuándo lo decide la base; si algo cambió después,
+ * lo dice con quién y qué, y no toca nada.
+ */
+export async function noSeImprimio(
+  cliente: ClienteSupabase,
+  solicitudId: string,
+  clave: string,
+): Promise<void> {
+  await llamar(cliente, "fn_no_se_imprimio", { p_solicitud: solicitudId, p_clave: clave });
+}
+
+/** Lo que pasó con cada una de varias: una que la base rechaza no detiene a las demás. */
+export interface DeVarias<T> {
+  hechas: T[];
+  fallas: { id: string; error: string }[];
+}
+
+/** Una de varias, con su clave: repetirla no la hace dos veces. */
+export interface PedidoDeVarias {
+  id: string;
+  clave: string;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const esUuid = (x: unknown): x is string => typeof x === "string" && UUID.test(x);
+const MAX_VARIAS = 400;
+
+/** Lo que se pide de varias, limpio. Si una no se entiende, no se hace ninguna. */
+function variasValidas(l: unknown): PedidoDeVarias[] {
+  if (
+    !Array.isArray(l) ||
+    !l.length ||
+    l.length > MAX_VARIAS ||
+    !l.every((x) => esUuid(x?.id) && esUuid(x.clave))
+  )
+    throw new ErrorCenso("dato_invalido", "No se entendió cuáles.");
+  return l.map((x) => ({ id: x.id, clave: x.clave }));
+}
+
+/** Una por una. Sin respuesta de la base se cae: no se sabe en qué quedó y se repite con sus claves. */
+async function cadaUna<T>(
+  pedidos: readonly PedidoDeVarias[],
+  hacer: (p: PedidoDeVarias) => Promise<T>,
+): Promise<DeVarias<T>> {
+  const r: DeVarias<T> = { hechas: [], fallas: [] };
+  for (const p of variasValidas(pedidos)) {
+    try {
+      r.hechas.push(await hacer(p));
+    } catch (e) {
+      if (!(e instanceof ErrorCenso) || sinRespuestaDeLaBase(e)) throw e;
+      r.fallas.push({ id: p.id, error: e.message });
+    }
+  }
+  return r;
+}
+
+/** Las hojas que salieron juntas: `id` es el de la hoja (`marcarSolicitudImpresa`). */
+export const marcarSolicitudesImpresas = (
+  cliente: ClienteSupabase,
+  hojas: readonly PedidoDeVarias[],
+) =>
+  cadaUna(hojas, async (h) => ({
+    hojaId: h.id,
+    ...(await marcarSolicitudImpresa(cliente, h.id, h.clave)),
+  }));
+
+/** «Ya las entregué sin imprimir»: `id` es el del pendiente. */
+export const solicitarVariasSinImprimir = (
+  cliente: ClienteSupabase,
+  pendientes: readonly PedidoDeVarias[],
+) => cadaUna(pendientes, (p) => solicitarSinImprimir(cliente, p.id, p.clave));
+
+/** Las que no salieron: `id` es el de la solicitud (`noSeImprimio`). Regresa los ids que sí volvieron. */
+export const noSeImprimieron = (cliente: ClienteSupabase, solicitudes: readonly PedidoDeVarias[]) =>
+  cadaUna(solicitudes, async (s) => {
+    await noSeImprimio(cliente, s.id, s.clave);
+    return s.id;
+  });
 
 /**
  * Asignar un pendiente abierto a un residente activo del servicio, o dejarlo «a quien lo tome»

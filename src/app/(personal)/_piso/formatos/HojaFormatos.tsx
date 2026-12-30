@@ -46,8 +46,9 @@ function cuando(iso: string): string {
 }
 
 /**
- * «Formatos» de la ficha: emitir cualquiera de los de Piso sin pendiente y reimprimir lo ya emitido
- * (mismo folio, leyenda «Reimpresión»). Hojas en papel que se entregan en mano.
+ * «Formatos» de la ficha: emitir cualquiera de los de Piso y reimprimir lo ya emitido (mismo folio,
+ * leyenda «Reimpresión»). Solo imprime: no mueve ningún pendiente (Ángel, 30 dic). Hojas en papel que se
+ * entregan en mano.
  */
 export function HojaFormatos({
   abierta,
@@ -136,6 +137,9 @@ export function HojaFormatos({
                   colorIcono="gris"
                   titulo={`${FICHA_FORMATO[h.formato].nombre} · folio ${folioImpreso(h.folio)}`}
                   detalle={[
+                    h.reemplazadaPor
+                      ? `Ya no vale: salió otra con el folio ${folioImpreso(h.reemplazadaPor)}`
+                      : null,
                     h.resumen,
                     `${cuando(h.emitidoEn)}${h.emitidoPor ? ` · ${h.emitidoPor}` : ""}`,
                     h.reimpresiones
@@ -144,15 +148,18 @@ export function HojaFormatos({
                   ]
                     .filter(Boolean)
                     .join(" · ")}
-                  valor="Reimprimir"
-                  onClick={() =>
-                    alElegir({
-                      estanciaId: abierta.estanciaId,
-                      formato: h.formato,
-                      paciente: abierta.paciente,
-                      hojaId: h.id,
-                      folio: h.folio,
-                    })
+                  valor={h.reemplazadaPor ? undefined : "Reimprimir"}
+                  onClick={
+                    h.reemplazadaPor
+                      ? undefined
+                      : () =>
+                          alElegir({
+                            estanciaId: abierta.estanciaId,
+                            formato: h.formato,
+                            paciente: abierta.paciente,
+                            hojaId: h.id,
+                            folio: h.folio,
+                          })
                   }
                 />
               ))

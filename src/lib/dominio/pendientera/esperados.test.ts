@@ -112,6 +112,20 @@ describe("cada acto propio justifica un cambio", () => {
     expect(leer(pedido, llevo, impresa, { ...base, "s:1": "12:00" })).toEqual(["mío", "!"]);
     expect(leer(pedido, base, { ...base, "s:2": "11:00" })).toEqual(["!"]);
   });
+  it("«No se imprimió»: se va su solicitud, o llega ya con la que salió de nuevo", () => {
+    const [impresa, otra] = [
+      { ...base, "s:1": "11:00" },
+      { ...base, "s:1": "11:02" },
+    ];
+    const no = con({ acto: "no_salio", id: "1" });
+    const conOtra = con({ acto: "no_salio", id: "1" }, { acto: "pedido", id: "1" });
+    expect(leer(no, impresa, base)).toEqual(["mío"]);
+    expect(leer(no, impresa, { ...base, "t:1": "yo" })).toEqual(["mío"]);
+    expect(leer(conOtra, impresa, base, otra)).toEqual(["mío", "mío"]);
+    expect(leer(conOtra, impresa, otra)).toEqual(["mío"]);
+    expect(leer(no, { ...impresa, "s:2": "11:00" }, impresa)).toEqual(["!"]);
+    expect(leer([], impresa, base)).toEqual(["!"]);
+  });
   it("la foto no la reconoce ningún acto; la que lo deja hecho es parte de lo mismo", () => {
     const con1 = (f: string, p = "301 Uno") => ({ ...base, "p:1": p, "f:1": f, "f:2": "0" });
     const hecho = con({ acto: "hecho", id: "1" });
