@@ -76,6 +76,8 @@ import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
 
 interface EdicionAbierta {
   titulo: string;
+  /** Debajo del título; si no, el nombre de la persona. */
+  descripcion?: string;
   definicion: DefinicionPregunta;
   vaciable?: boolean;
   guardar: (valor: string | number | null | string[]) => void;
@@ -222,6 +224,11 @@ export function FichaPersona({
     const guardarDato = protegidos.dato(p, campo, TITULOS_CAMPO[campo]);
     setEdicion({
       titulo: TITULOS_CAMPO[campo],
+      ...(campo === "turno" && deFuera
+        ? {
+            descripcion: `Con su turno, ${p.nombre} queda como médico de base: conserva su historial y su acceso ya no termina con la suplencia.`,
+          }
+        : {}),
       definicion,
       vaciable: campo === "telegram_usuario" || (campo === "matricula" && !esBase),
       guardar: (valor) => guardarDato(valor === null ? null : String(valor)),
@@ -423,6 +430,7 @@ export function FichaPersona({
           <>
             <FilaLista
               titulo="Turno laboral"
+              detalle={deFuera ? "Al ponérselo queda como médico de base" : undefined}
               valor={p.turno ? TURNOS_LABORALES[p.turno as TurnoLaboral] : "Sin turno"}
               onClick={() => editarCampo("turno")}
             />
@@ -879,7 +887,7 @@ export function FichaPersona({
       <Pregunta
         abierta={edicion !== null}
         titulo={edicion?.titulo ?? ""}
-        descripcion={p.nombre}
+        descripcion={edicion?.descripcion ?? p.nombre}
         definicion={edicion?.definicion ?? null}
         vaciable={edicion?.vaciable}
         alCerrar={() => setEdicion(null)}

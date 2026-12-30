@@ -1750,6 +1750,9 @@ export type Database = {
         isOneToOne: true
         isSetofReturn: false
       } },
+"exigir_matricula_sin_suplente":
+{ Args: { "p_matricula": string,"p_persona": string,"p_servicio": string }; Returns: undefined
+                           },
 "exigir_moderador":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -5079,6 +5082,9 @@ export type Database = {
                            },
 "pase_vistos_de":
 { Args: { "p_estancia": string }; Returns: Json
+                           },
+"paso_a_base_con_su_turno":
+{ Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']> }; Returns: boolean
                            },
 "passkey_para_olvido":
 { Args: { "contador": number,"credencial": string,"sesion": string }; Returns: boolean

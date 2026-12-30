@@ -120,7 +120,8 @@ export async function altaResidente(
 /**
  * Cambia un dato de la ficha (app.fn_editar_persona, 1336). Se compara solo ese dato con el que se
  * veía al abrir: lo que otra persona haya cambiado en lo demás no estorba. `igual`: ya decía eso.
- * `valor`: como quedó guardado, para «Deshacer».
+ * `valor`: como quedó guardado, para «Deshacer». `aBase`: era suplente de fuera y con su turno quedó
+ * como médico de base (1465).
  */
 export async function editarPersona(
   s: SesionJefe,
@@ -128,7 +129,7 @@ export async function editarPersona(
   campo: CampoPersona,
   valor: string | null,
   { visto, clave }: ConLoVisto<CampoVisto>,
-): Promise<SalidaConChoque<{ igual: boolean; valor: string | null }>> {
+): Promise<SalidaConChoque<{ igual: boolean; valor: string | null; aBase?: boolean }>> {
   let limpio = valor === null ? null : valor.trim() || null;
   if (campo === "nombre_completo") {
     limpio = limpiarNombre(valor ?? "");
@@ -151,7 +152,10 @@ export async function editarPersona(
     p_visto: visto,
     p_clave: clave,
   });
-  if (!error) return bien({ igual: (data as unknown as { igual: boolean }).igual, valor: limpio });
+  if (!error) {
+    const { igual, a_base: aBase } = data as unknown as { igual: boolean; a_base?: boolean };
+    return bien({ igual, valor: limpio, ...(aBase ? { aBase } : {}) });
+  }
   const choque = malPorChoque(error);
   if (choque) return campo === "telegram_usuario" ? conElTelegram(s, id, choque) : choque;
   if (error.hint === "solo_titular") return mal("Los datos de un jefe los cambia un jefe titular.");

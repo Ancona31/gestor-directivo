@@ -560,9 +560,11 @@ function Renglon({
               {p.esSolicitud
                 ? "Otra solicitud que espera. Puede ser la misma persona dos veces."
                 : `${[grupo, desde ? `en el servicio desde el ${desde}` : null].filter(Boolean).join(" · ")}. ${
-                    aunNoEntra(el)
-                      ? "Ya está en la lista y aún no entra. Si es la misma persona, no la autorices: mándale otro código y conserva su lugar."
-                      : "Si es la misma persona y olvidó su PIN, no la autorices: restablece su PIN."
+                    el?.fuera !== undefined
+                      ? "Es suplente de fuera. Si es la misma persona, no la autorices: abre su ficha y ponle turno. Queda como médico de base con su historial."
+                      : aunNoEntra(el)
+                        ? "Ya está en la lista y aún no entra. Si es la misma persona, no la autorices: mándale otro código y conserva su lugar."
+                        : "Si es la misma persona y olvidó su PIN, no la autorices: restablece su PIN."
                   }`}
               {ruta ? (
                 <EnlaceTransicion
