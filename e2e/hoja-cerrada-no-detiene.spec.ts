@@ -271,3 +271,33 @@ for (const [caso, titulo, motivo] of [
     expect(impresa(id)).toBe(caso === "la base lo rechaza" ? "0" : "1");
     await ctx.close();
   });
+
+test("computadora: con versión nueva esperando, las hojas del papel no se van hasta volver a tocar", async ({
+  browser,
+}) => {
+  const { j, otraAgrega } = await escenario();
+  const id = await otraAgrega("501");
+  const { ctx, page } = await enPendientes(browser, COMPUTADORA, [simularImpresora], j);
+  await conectado(page, otraAgrega, id);
+  await renglon(page, id).locator("[data-circulo]").click();
+  const boton = hojaDe(page).locator("[data-imprimir-formato]");
+  await expect(boton).toBeEnabled({ timeout: 45_000 });
+  // Con la hoja abierta sale otra versión: la recarga queda esperando a que sea seguro.
+  await page.route("**/api/version", (r) => r.fulfill({ json: { version: "nueva-de-prueba" } }));
+  await page.waitForTimeout(16_000); // antes de 15 s la app no vuelve a preguntar
+  const pregunto = page.waitForResponse("**/api/version");
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await pregunto;
+  await boton.click();
+  // La hoja se cierra y lo de otra persona sigue llegando, con el papel en su sitio.
+  await loDeOtraLlegaSolo(page, otraAgrega, id);
+  await expect(page.locator("div[data-impresion-argus] img").first()).toBeAttached();
+  // Al volver a tocar la página, el diálogo ya se cerró: ahora sí se recarga.
+  const recargo = page.waitForEvent("load");
+  await page.mouse.click(2, 2);
+  await recargo;
+  await expect(renglon(page, id)).toBeVisible({ timeout: 20_000 });
+  await ctx.close();
+});
