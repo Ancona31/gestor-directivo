@@ -30,10 +30,10 @@ insert into public.estancias (id, unidad_id, servicio_id, paciente_id, ingreso_e
     clave_idempotencia, via_ingreso, edad_al_ingreso)
   select pg_temp.guardar('estancia', gen_random_uuid()), pg_temp.k('ua'), pg_temp.k('sa'), p.id, now() - interval '2 days',
          'recien_ingresado', '301', 'Fractura de prueba', true, gen_random_uuid(), 'urgencias', 40 from p;
--- Subidas a la mesa, para que Dora pueda ponerles código.
+-- Subidas a la mesa, para que Dora pueda ponerles código y donadores.
 insert into public.mesa_cirugia_datos (unidad_id, servicio_id, ref_tipo, ref_id, servicio_hospital_id, subida_en, subida_por)
   select h.unidad_id, h.servicio_argus_id, x.tipo, pg_temp.t(x.n), h.id, now(), pg_temp.k('p-ana')
-    from public.servicios_hospital h, (values ('cirugia', 'cx2'), ('estancia', 'estancia')) x(tipo, n)
+    from public.servicios_hospital h, (values ('cirugia', 'cx2'), ('cirugia', 'cx3'), ('estancia', 'estancia')) x(tipo, n)
    where h.unidad_id = pg_temp.k('ua') and h.servicio_argus_id = pg_temp.k('sa');
 select pg_temp.guardar('tercera', app.fn_guardar_sala(null, '{"nombre": "Tercera"}', null));
 insert into public.cirugias_otros_servicios (id, unidad_id, servicio_id, servicio_hospital_id, paciente_nombre)
