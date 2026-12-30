@@ -5,7 +5,11 @@
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { conUnReintento } from "@/lib/datos/errores";
-import { donadoresDesdeBase, type DonadoresPaciente } from "@/lib/dominio/censo";
+import {
+  donadoresDesdeBase,
+  type CuentaDonadores,
+  type DonadoresPaciente,
+} from "@/lib/dominio/censo";
 import { errorCenso } from "./errores";
 
 /**
@@ -25,6 +29,19 @@ export async function leerDonadores(
   } catch {
     return new Map();
   }
+}
+
+/** Lo que se ha contestado de un pendiente, como está ahora. Si no se pudo leer, lo dice. */
+export async function leerCuentasDelPendiente(
+  cliente: ClienteSupabase,
+  estanciaId: string,
+  pendienteId: string,
+): Promise<CuentaDonadores[]> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("donadores_de_pacientes", { p_estancias: [estanciaId] });
+  if (error) throw errorCenso(error);
+  return donadoresDesdeBase(data).get(estanciaId)?.abiertos[pendienteId] ?? [];
 }
 
 export interface LlegaronDonadores {
