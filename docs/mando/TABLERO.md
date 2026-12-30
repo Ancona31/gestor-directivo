@@ -163,7 +163,7 @@ Orden suya: «anótalo en la lista, todavía no mandes a construir nada». La si
 |---|---|---|
 | 1 | Calendario: puede agregar un evento, pero no cuánto dura: «¿de qué me sirve un evento si no puedo agregar cuánto tiempo dura, cuánto tiempo consume?» | Es el 17 de la lista del 29-dic: ya construido y revisado (129, 1481), sin publicar. Al publicarse, que lo pruebe |
 | 2 | Calendario: que al abrirlo la vista de fábrica sea semana en lugar de mes | Nuevo; Administrativo |
-| 3 | Al programar una cirugía desde Quirófano a un médico que está de vacaciones, que avise: «no se puede o que tome en cuenta yo, este médico está de vacaciones, que me avise». No quiere avisos de choque dentro del calendario | Ya estaba decidido el 1-dic (`especificacion/quirurgico.md`, punto 15: avisa y deja confirmar). **Sin comprobar si ya funciona**; preguntarlo a Quirófano cuando Ángel dé la salida |
+| 3 | Al programar una cirugía desde Quirófano a un médico que está de vacaciones, que avise: «no se puede o que tome en cuenta yo, este médico está de vacaciones, que me avise». No quiere avisos de choque dentro del calendario. Aclaró: «quiero que sí deje, solamente que avise, que pues al momento el doctor está de vacaciones y que no tiene suplente. O que se considere conseguir un suplente para esa fecha». No dijo qué sale si ya tiene suplente | Ya estaba decidido el 1-dic (`especificacion/quirurgico.md`, punto 15: avisa y deja confirmar). **Sin comprobar si ya funciona**; preguntarlo a Quirófano cuando Ángel dé la salida |
 
 ## Lista de Ángel del 29-dic: repartida
 
