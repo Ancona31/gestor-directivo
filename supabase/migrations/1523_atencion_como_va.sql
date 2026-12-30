@@ -255,7 +255,9 @@ begin
   if e.requiere_protocolo is false and c.estancia_id = e.id and c.origen <> 'urgencia'
      and exists (select from public.pendientes q where q.estancia_id = e.id and q.servicio_id = e.servicio_id and q.estado = 'cancelado' and q.datos ? 'sin_cirugia'
                     -- La que se pidió después de decidirlo sí se dice.
-                    and q.cerrado_en >= c.creado_en) then
+                    and q.cerrado_en >= c.creado_en
+                    -- Al deshacerlo, el pendiente se abre de nuevo en otro.
+                    and not exists (select from public.pendientes y where y.anterior_id = q.id and y.servicio_id = q.servicio_id)) then
     v_estado := null;
   end if;
   -- De alta solo se dice la que ya tiene día; en evolución, no que espera.

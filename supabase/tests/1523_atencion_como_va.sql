@@ -255,7 +255,14 @@ begin
   perform pg_temp.pone(format('update public.cirugias set creado_en = now() where id = %L', c));
   perform pg_temp.pone(format(est, 'programado', null, e));
   assert pg_temp.dice(h) = '- | - | - | ["don"] | [] | -', pg_temp.dice(h);
+  -- Se deshace, y luego se decide que va sin protocolo: su fecha regresa.
+  assert app.fn_deshacer_sin_operarse(e) ->> 'reabiertos' = '1';
+  perform pg_temp.pone(format(est, 'en_evolucion', 'Reservado', e));
+  perform pg_temp.pone(format('update public.pendientes set estado = ''cancelado'', cierre_decision = ''no_aplica'', cerrado_en = now() where estancia_id = %L and tipo = ''rx_torax'' and estado = ''abierto''', e));
+  perform pg_temp.pone(format('update public.estancias set requiere_protocolo = false where id = %L', e));
+  assert pg_temp.dice(h) = 'evolucion | con_fecha | ' || d || ' | ["don"] | [] | -', pg_temp.dice(h);
   perform pg_temp.pone(format('update public.estancias set requiere_protocolo = true where id = %L', e));
+  perform pg_temp.pone(format(est, 'programado', null, e));
   -- Ya operado: su estado, sin decir que se operó.
   perform pg_temp.pone(format('update public.cirugias set estado = ''realizada'' where id = %L', c));
   assert pg_temp.dice(h) = '- | - | - | ["don"] | [] | -', pg_temp.dice(h);
