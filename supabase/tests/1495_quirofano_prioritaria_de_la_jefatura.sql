@@ -67,12 +67,18 @@ begin
 end $$;
 reset role;
 
--- La médica de base, con su nombre y su PIN, no la marca.
+-- La médica de base, con su nombre y su PIN, no la marca, ni sabe que la suya lo está.
+set local session_replication_role = replica;
+update public.solicitudes_externa set declarado_por = pg_temp.k('p-dora') where cirugia_id = pg_temp.t('x1');
+set local session_replication_role = origin;
 set local role authenticated;
 do $$
+declare f jsonb;
 begin
   perform pg_temp.soy('dora');
   assert pg_temp.marca('x2', true) = '42501', pg_temp.marca('x2', true);
+  select i into f from jsonb_array_elements(app.concentrado_solicitudes(0, true) -> 'filas') i where (i ->> 'cirugia_id')::uuid = pg_temp.t('x1');
+  assert f is not null and f -> 'prioritaria_en' = 'null', coalesce(f::text, 'no está la suya');
 end $$;
 reset role;
 
