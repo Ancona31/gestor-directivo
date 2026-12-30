@@ -92,6 +92,12 @@ abierto o cerrado no se mueve: la colegiada que sigue empieza después del últi
 empalmarse y sin dejar días sin cubrir. Si una semana de la mesa toca dos colegiadas, cada día sigue
 la fase de la suya. [Ángel, 27-dic-2026]
 
+**Copia guardada.** De cada colegiada se guarda sola UNA copia, a las 23:59 del último día que cubre,
+en la hora de su hospital, con cómo quedó al final; aunque nadie la haya cerrado, liberado ni impreso.
+Ya no cambia ni se borra. Se consulta en «Colegiadas anteriores» (el reloj junto a los ajustes; en el
+teléfono, en «Más opciones»), solo para leer. La ve quien ve la mesa, con lo mismo que ya ve en ella:
+los nombres, según la regla de la mesa, y las alergias, solo las de su servicio. [Ángel, 27-dic-2026]
+
 | Momento | Empieza | Quién mueve | Estado de las cirugías |
 |---|---|---|---|
 | **Carga preliminar** | Sola, el día configurado | Cada servicio lo suyo; el moderador todo | Propuestas |

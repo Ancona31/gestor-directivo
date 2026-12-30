@@ -35,6 +35,7 @@ import {
   type TarjetaCal,
   type VistaCal,
 } from "../../telefono";
+import { Tocable } from "../../Tocable";
 import { ContextoCompromisos } from "../compromisos/contexto";
 import { claveTurno, porQueNoAparta, puedeMover, siglasDueno, type Tomada } from "../util";
 import {
@@ -64,7 +65,7 @@ import type { useSemana } from "./useSemana";
 export type VistaTelefono = VistaCal;
 
 export interface PropsCalendarioColegiada {
-  semana: ReturnType<typeof useSemana>;
+  semana: Pick<ReturnType<typeof useSemana>, "lectura" | "hoy" | "cargando" | "error">;
   vista: VistaTelefono;
   dia: string;
   /** Lo que se está moviendo por toques o con el dedo: pinta dónde cabe. */
@@ -77,7 +78,10 @@ export interface PropsCalendarioColegiada {
   alVista: (v: VistaTelefono) => void;
   /** Tocar un «+». Sin él, la mesa es de solo lectura (apoyo, médico de base). */
   alTocarMas?: (t: TurnoMesa, espacio: number) => void;
-  alTocarCirugia: (c: CirugiaMesa) => void;
+  /** Sin él, las cirugías no se tocan. */
+  alTocarCirugia?: (c: CirugiaMesa) => void;
+  /** Una copia guardada (1470): se ve igual, sin nada que tocar ni contar los libres. */
+  copia?: boolean;
 }
 
 const nombreDia = (f: string) => mayuscula(DIAS_SEMANA[diaSemana(f)]);
@@ -131,7 +135,7 @@ export function CalendarioColegiada(props: PropsCalendarioColegiada) {
       ) : lectura.turnos.length === 0 ? (
         <p className="mt-calma">Sin salas abiertas esta semana.</p>
       ) : (
-        <Rejilla {...props} />
+        <RejillaColegiada {...props} />
       )}
     </>
   );
@@ -212,7 +216,7 @@ function useTarjetas({
         "data-estado": c.porAutorizar ? "por_autorizar" : c.estado,
         "data-pediatrico": c.pediatrico ? "" : undefined,
       },
-      alTocar: () => alTocarCirugia(c),
+      alTocar: alTocarCirugia ? () => alTocarCirugia(c) : undefined,
     };
   };
 }
@@ -256,8 +260,18 @@ function LibreQuieto({
 
 // ── Día y Semana ──────────────────────────────────────────────────────────────
 
-function Rejilla(props: PropsCalendarioColegiada) {
-  const { semana, vista, dia, activa = null, alDia, alVista, alTocarMas, alTocarCirugia } = props;
+export function RejillaColegiada(props: PropsCalendarioColegiada) {
+  const {
+    semana,
+    vista,
+    dia,
+    activa = null,
+    alDia,
+    alVista,
+    alTocarMas,
+    alTocarCirugia,
+    copia,
+  } = props;
   const { lectura, hoy } = semana;
   const tarjeta = useTarjetas(props);
   const salas = salasEnOrden(lectura);
@@ -279,10 +293,17 @@ function Rejilla(props: PropsCalendarioColegiada) {
             nodo: (
               <LugarGuardado
                 texto={lugarGuardado(p.e.bloqueo?.programacionId ?? "", p.e)}
-                alTocar={() => {
-                  const c = cirugiaPorProgramacion(lectura, p.e.bloqueo?.programacionId ?? "");
-                  if (c) alTocarCirugia(c);
-                }}
+                alTocar={
+                  alTocarCirugia
+                    ? () => {
+                        const c = cirugiaPorProgramacion(
+                          lectura,
+                          p.e.bloqueo?.programacionId ?? "",
+                        );
+                        if (c) alTocarCirugia(c);
+                      }
+                    : undefined
+                }
               />
             ),
           },
@@ -300,14 +321,20 @@ function Rejilla(props: PropsCalendarioColegiada) {
       if (!p.puede || !alTocarMas) {
         if (fecha < hoy) return [];
         const candado = p.clase === "propia" || p.clase === "candado";
+        const texto = candado ? `De ${dueno}` : (marca ?? `Libre · ${cuanto}`);
         return [
           {
             tipo: "nodo",
             clave: `libre-${espacio}`,
             minutos: 1,
-            nodo: (
+            nodo: copia ? (
+              <span className="mt-quieto" data-tipo="libre">
+                {candado ? <Icono nombre="candado" tamano={15} /> : null}
+                {texto}
+              </span>
+            ) : (
               <LibreQuieto
-                texto={candado ? `De ${dueno}` : (marca ?? `Libre · ${cuanto}`)}
+                texto={texto}
                 motivo={porQueNoAparta(enFecha(lectura, fecha), p.motivo)}
                 candado={candado}
               />
@@ -411,13 +438,15 @@ function Rejilla(props: PropsCalendarioColegiada) {
     : lectura.dias.map((f) => ({
         clave: f,
         titulo: `${cortoDia(f)} ${Number(f.slice(8))}`,
-        sub: f === hoy ? "hoy" : undefined,
-        hoy: f === hoy,
+        sub: f === hoy && !copia ? "hoy" : undefined,
+        hoy: f === hoy && !copia,
         etiqueta: `Abrir ${nombreDia(f).toLowerCase()} ${Number(f.slice(8))}`,
-        alTocar: () => {
-          alDia(f);
-          alVista("dia");
-        },
+        alTocar: copia
+          ? undefined
+          : () => {
+              alDia(f);
+              alVista("dia");
+            },
       }));
   const grupos: GrupoCal[] = enDia
     ? [
@@ -463,12 +492,12 @@ function Rejilla(props: PropsCalendarioColegiada) {
 }
 
 /** El lugar que dejó una cirugía al pedir moverse: nadie lo toma mientras el moderador decide. */
-function LugarGuardado({ texto, alTocar }: { texto: string; alTocar: () => void }) {
+function LugarGuardado({ texto, alTocar }: { texto: string; alTocar?: () => void }) {
   return (
-    <button type="button" className="mt-quieto" data-tipo="bloqueo" onClick={alTocar}>
+    <Tocable quieta={!alTocar} className="mt-quieto" data-tipo="bloqueo" onClick={alTocar}>
       <Icono nombre="candado" tamano={15} />
       <span>{texto}</span>
-    </button>
+    </Tocable>
   );
 }
 
