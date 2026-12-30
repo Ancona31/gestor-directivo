@@ -1,4 +1,4 @@
--- 1514 · Los donadores que cuenta Piso, en la cola de «Mi servicio» y en la mesa: lo mismo que lee Piso. Con dos hospitales
+-- 1515 · Los donadores que cuenta Piso, en la cola de «Mi servicio» y en la mesa: lo mismo que lee Piso. Con dos hospitales
 -- (lib/quirofano_dos_personas.sql): Ana en A y Carla, la vecina, en B. Todo ficticio.
 begin;
 \ir lib/sin_pantalla.sql

@@ -16,7 +16,7 @@ import { pacienteEn } from "./apoyo/salidas";
 import { haySupabase, idDe, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
- * Los donadores que cuenta Piso (1514), junto a los de Quirófano: en los detalles de la cola, en los requisitos de la cirugía y en la
+ * Los donadores que cuenta Piso (1515), junto a los de Quirófano: en los detalles de la cola, en los requisitos de la cirugía y en la
  * mesa de la colegiada. Computadora y teléfono. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);

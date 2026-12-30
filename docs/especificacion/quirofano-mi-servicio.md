@@ -41,7 +41,7 @@
   detenidas y suspendidas. Abre edad, afiliación, diagnóstico, cirugía con su tiempo y el protocolo punto por punto: hasta cuándo
   vale, cuándo venció o por qué falta, con las mismas reglas que deciden si está completo. En computadora flota junto a la cola; en
   celular es una hoja. Tocar el renglón sigue tomándola para programar. «Donadores» cuenta como falta solo si se pidió sangre y no
-  hay ninguno; si en Piso ya dijeron que están, no falta. Junto dice lo que cuenta Piso: «en Piso, 1 de 2» (1514).
+  hay ninguno; si en Piso ya dijeron que están, no falta. Junto dice lo que cuenta Piso: «en Piso, 1 de 2» (1515).
 - **Corregir el procedimiento de una ya programada** (Ángel, 29-dic; 1498): «Cambiar», junto al procedimiento, abre el buscador
   de siempre con el código de ahora ya buscado; el complemento se conserva y también se puede corregir solo. Lo ven quien la
   programó, el jefe y su suplente, hasta que se cierra la cirugía. Debajo queda «Antes: … Lo cambió …», con día y hora; la base

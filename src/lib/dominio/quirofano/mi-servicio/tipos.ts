@@ -160,7 +160,7 @@ export interface FichaCola {
   sangre: number | null;
   /** En Piso ya llegó uno, o los confirmaron sin decir cuántos. */
   sangreLista?: boolean;
-  /** Lo que cuenta Piso (1514); null, no los ha pedido. */
+  /** Lo que cuenta Piso (1515); null, no los ha pedido. */
   donadoresPiso?: DonadoresDePiso | null;
 }
 

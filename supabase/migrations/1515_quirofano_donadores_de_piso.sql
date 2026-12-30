@@ -1,4 +1,4 @@
--- 1514 · Quirófano dice de los donadores lo mismo que Piso (pedido 127 f).
+-- 1515 · Quirófano dice de los donadores lo mismo que Piso (pedido 127 f).
 --
 --  · Lo que llegó lo cuenta app.donadores_cuenta (1501). La mesa y la cola de «Mi servicio» lo enseñan junto a su propio dato, que
 --    no cambia. Solo al servicio del paciente.
@@ -41,7 +41,7 @@ declare
                               'donadores', coalesce(d.donadores, 0), 'material', v_material,$a$;
 begin
   if (length(def) - length(replace(def, antes, ''))) / length(antes) <> 1 then
-    raise exception '1514: % cambió', f;
+    raise exception '1515: % cambió', f;
   end if;
   execute replace(def, antes, antes || $d$
                               'donadoresPiso', case when v_serv = app.servicio_id() then app.quirofano_donadores_de_piso(e.id) end,$d$);
@@ -55,7 +55,7 @@ declare
   antes text := $a$'donadores', coalesce((pr ->> 'donadores')::integer, 0),$a$;
 begin
   if (length(def) - length(replace(def, antes, ''))) / length(antes) <> 1 then
-    raise exception '1514: % cambió', f;
+    raise exception '1515: % cambió', f;
   end if;
   execute replace(def, antes, antes || $d$ 'donadoresPiso', pr -> 'donadoresPiso',$d$);
 end $$;
