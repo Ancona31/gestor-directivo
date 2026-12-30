@@ -130,7 +130,9 @@ con_fecha() { # clave minuto → E, CIRUGIA y SOLICITUD con esa clave, para dent
     select app.fn_resolver_pendiente(id, 'Ya está') from public.pendientes
      where estancia_id = '$E' and estado = 'abierto' and tipo in ('ecg', 'rx_torax', 'rx_lesion');
     select app.fn_capturar_valoracion('$E', 'vpa', 'apto', $HOY, null, null, gen_random_uuid(), null)" >/dev/null
-  guarda "$JEFA" "true; reset role; select app.fn_programar(null, '$E', '$SALA', (($HOY + 3)::timestamp + make_interval(mins => $2)) at time zone 'America/Mexico_City',
+  guarda "$JEFA" "true; reset role;
+\\i $(dirname "$0")/lib/programar_por_hora.sql
+select pg_temp.programar_por_hora(null, '$E', '$SALA', (($HOY + 3)::timestamp + make_interval(mins => $2)) at time zone 'America/Mexico_City',
     30, p_procedimiento_cie9 => '79.36', p_procedimiento_texto => 'RAFI de prueba', p_diagnostico_cie10 => 'S82.2',
     p_diagnostico_texto => 'Fractura de prueba')" >/dev/null
   CIRUGIA="$(uno "id from public.cirugias where estancia_id = '$E' and estado = 'programada'")"

@@ -315,6 +315,10 @@ language sql stable security definer as $$
    where not exists (select from app.festivos_de_unidad(pg_temp.u('a1'), app.dia_de_guardia_de(pg_temp.u('b1'), now()) + k,
                                                         app.dia_de_guardia_de(pg_temp.u('b1'), now()) + k))
 $$;
+create or replace function pg_temp.ese() returns date
+language sql stable security definer as $$
+  select app.dia_de_guardia_de(pg_temp.u('b1'), now()) + pg_temp.dias_faltan()
+$$;
 create or replace function pg_temp.ese_dia() returns jsonb
 language sql stable security definer as $$
   select app.cirugias_de_la_guardia(app.dia_de_guardia_de(pg_temp.u('b1'), now()) + pg_temp.dias_faltan())
@@ -326,6 +330,12 @@ $$;
 create or replace function pg_temp.lugar_vivo(c uuid) returns public.programaciones_quirofano
 language sql stable security definer as $$
   select p from public.programaciones_quirofano p where p.cirugia_id = c and p.liberada_en is null
+$$;
+-- La suspendida vuelve a la cola, como al reprogramarla.
+create or replace function pg_temp.a_la_cola(c uuid) returns void
+language sql security definer as $$
+  update public.cirugias set estado = 'en_cola' where id = c;
+  update public.cirugia_suspensiones set resuelta_en = now() where cirugia_id = c and resuelta_en is null
 $$;
 create or replace function pg_temp.fecha_guardada(c uuid) returns date
 language sql stable security definer as $$ select fecha_cirugia from public.cirugia_preparacion where cirugia_id = c $$;
@@ -346,6 +356,7 @@ declare
   v_mesa uuid := app.fn_guardar_sala(null, '{"nombre": "Sala mesa", "turnos": ["matutino"], "opera_fin_de_semana": true}', null);
   v_propia uuid := app.fn_guardar_sala(null, jsonb_build_object('nombre', 'Sala propia', 'turnos', jsonb_build_array('matutino'),
                      'opera_fin_de_semana', true, 'admite', 'lista', 'permitidos', jsonb_build_array(pg_temp.tyo())), null);
+  v_dia date := pg_temp.ese();
 begin
   foreach v_camino in array array['desprogramar', 'mi_servicio', 'mesa'] loop
     n := n + 1;
@@ -358,8 +369,13 @@ begin
       'procedimiento_texto', 'Osteosíntesis de tibia', 'motivo', 'fractura_expuesta', 'cirujano_id', pg_temp.u('e1')), gen_random_uuid());
     perform app.fn_suspender(c, 'suspendida', 'falta_personal');
     perform app.fn_programar_sin_protocolo(e, 'urgencia');
-    perform app.fn_ms_reprogramar(c, v_propia,
-                               pg_temp.t('b1', make_interval(days => pg_temp.dias_faltan(), hours => 3)), 60, true);
+    if v_camino = 'mesa' then
+      perform pg_temp.a_la_cola(c);
+      perform pg_temp.programar_por_hora(c, null, v_mesa, pg_temp.t('b1', make_interval(days => pg_temp.dias_faltan(), hours => 3)), 60,
+                                         p_sin_protocolo => true);
+    else
+      perform app.fn_ms_reprogramar(c, v_propia, v_dia, 'matutino', 1::smallint, p_sin_protocolo => true, p_festivo_ok => true);
+    end if;
     assert (pg_temp.ese_dia() ->> 'por_operar')::int = 1, v_camino || ', con su lugar: ' || pg_temp.ese_dia()::text;
     p := pg_temp.lugar_vivo(c);
     case v_camino

@@ -3033,9 +3033,6 @@ export type Database = {
 "fn_mover_junta":
 { Args: { "p_ciclo": string,"p_clave"?: string,"p_junta_en": string,"p_version"?: number,"p_visto"?: Json }; Returns: Json
                            },
-"fn_mover_programacion":
-{ Args: { "p_inicio": string,"p_programacion": string,"p_sala": string,"p_version"?: number }; Returns: Json
-                           },
 "fn_ms_cerrar_fecha":
 { Args: { "p_clave"?: string,"p_fecha": string,"p_motivo"?: string,"p_sala": string,"p_turno"?: Database["public"]['Enums']["turno_quirurgico"],"p_visto"?: Json }; Returns: Json
                            },
@@ -3196,9 +3193,6 @@ export type Database = {
                            },
 "fn_programacion_enlace":
 { Args: { "p_accion": string,"p_hash"?: string,"p_id"?: string,"p_movimiento"?: number,"p_que"?: string,"p_version"?: number,"p_visto"?: string }; Returns: Json
-                           },
-"fn_programar":
-{ Args: { "p_cirugia": string,"p_cirujano"?: string,"p_clave"?: string,"p_diagnostico_cie10"?: string,"p_diagnostico_texto"?: string,"p_duracion_min": number,"p_estancia": string,"p_inicio": string,"p_notas"?: string,"p_procedimiento_cie9"?: string,"p_procedimiento_texto"?: string,"p_sala": string,"p_sangre"?: Json,"p_sin_protocolo"?: boolean }; Returns: Json
                            },
 "fn_programar_con_labs_alterados":
 { Args: { "p_clave_idempotencia"?: string,"p_estancia": string,"p_motivo": string,"p_nota"?: string }; Returns: Json
@@ -3368,9 +3362,6 @@ export type Database = {
                            },
 "fn_reponer_clave_contrato":
 { Args: { "p_clave"?: string,"p_fila": string,"p_version": number,"p_visto"?: Json }; Returns: number
-                           },
-"fn_reprogramar":
-{ Args: { "p_cirugia": string,"p_clave"?: string,"p_duracion_min": number,"p_inicio": string,"p_sala": string,"p_sin_protocolo"?: boolean }; Returns: Json
                            },
 "fn_requiere_material":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_requiere": boolean,"p_visto": Json }; Returns: Json

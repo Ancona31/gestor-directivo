@@ -93,7 +93,7 @@ async function pacienteListo(e: Escenario, nombre: string, cama: string): Promis
 }
 
 /**
- * Lo programa como app.fn_programar (sala, inicio = expresión SQL, 2 h). Entre el nocturno (acaba a
+ * Lo programa como lo haría la base (sala, inicio = expresión SQL, 2 h). Entre el nocturno (acaba a
  * las 07:00) y el matutino (abre a las 07:30) no hay turno, y la vista Día acomoda por turno: si la
  * hora relativa cae a las 07:00 (correr de 10:00 a 10:59 con «hace 3 horas»), empieza una hora antes.
  */

@@ -244,6 +244,14 @@ begin
     'opera_fin_de_semana', true, 'fija', pg_temp.sh('a2', 'TyO')), null));
 end $$;
 
+-- Las tres son la sala propia de su servicio: ahí se reprograma por turno (1200).
+reset role;
+insert into public.sala_servicios_permitidos (unidad_id, servicio_id, sala_id, servicio_hospital_id)
+  select s.unidad_id, s.servicio_id, s.id, s.fija_servicio_hospital_id from public.salas s
+   where s.id in (pg_temp.k('s1'), pg_temp.k('s2'), pg_temp.k('sb'));
+update public.salas set admite = 'lista' where id in (pg_temp.k('s1'), pg_temp.k('s2'), pg_temp.k('sb'));
+set local role authenticated;
+
 -- Pacientes: P1–P4 de Piso en A; X1 y X2 de consulta externa en A (los manda el médico de base);
 -- PB de Piso en B.
 do $$

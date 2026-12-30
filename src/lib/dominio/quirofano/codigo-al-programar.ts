@@ -6,7 +6,7 @@
  * complemento ANTES de dar fecha; sin ellos no se programa. Si no falta nada, la hoja queda como
  * siempre. Lo mismo sirve para completar lo que ya se programó sin código (de antes de 1138).
  *
- * Puro: sin DOM ni red. La regla que manda es la de la base (app.fn_programar,
+ * Puro: sin DOM ni red. La regla que manda es la de la base (app.fn_ms_programar,
  * app.fn_completar_codigo); esto es la cortesía de decirlo antes.
  */
 import { errorComplementoDe, type CodigoYComplemento } from "./cie";

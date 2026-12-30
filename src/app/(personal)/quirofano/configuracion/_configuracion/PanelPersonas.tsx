@@ -547,8 +547,8 @@ function Resumen({
         <b>{r.moderadores}</b> {plural(r.moderadores, "moderador", "moderadores")}
       </span>
       <span>
-        <b>{r.reciben}</b> reciben el enlace: <b>{r.porCorreo}</b> por correo,{" "}
-        <b>{r.porTelegram}</b> por Telegram
+        Para cuando se mande el enlace: <b>{r.porCorreo}</b> por correo, <b>{r.porTelegram}</b> por
+        Telegram
       </span>
       {r.conFaltante ? (
         <button type="button" className="pe-falta" onClick={alFaltantes}>

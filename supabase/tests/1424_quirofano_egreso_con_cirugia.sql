@@ -9,6 +9,7 @@
 --  13. Dentro del egreso y del «Deshacer» de verdad de Piso (1376).
 begin;
 \ir lib/quirofano_dos_personas.sql
+\ir lib/programar_por_hora.sql
 
 insert into public.servicios (id, unidad_id, nombre, clave) values (pg_temp.k('sc'), pg_temp.k('ua'), 'Cirugía', 'qx-dos-c');
 insert into public.configuracion_servicio (servicio_id, unidad_id) values (pg_temp.k('sc'), pg_temp.k('ua'));
@@ -396,11 +397,11 @@ begin
       v := pg_temp.caminos(n, h, quien, sala);
       assert v not like '%PASÓ%' and v like '%mesa_dentro:P0001,estado mesa_dentro_paciente:P0002 a_la_cola:P0001,paciente_egresado con_fecha:P0001,paciente_egresado', n || ' ' || v;
       if cierre.letra <> 'Y' then
-        assert v like 'ms_reprogramar:P0001,paciente_egresado reprogramar:P0001,paciente_egresado %', n || ' ' || v;
+        assert v like 'ms_reprogramar:P0001,paciente_egresado %', n || ' ' || v;
       end if;
       -- El otro hospital ni la encuentra.
       v := pg_temp.caminos(n, case h when 'a' then 'b' else 'a' end, case h when 'a' then 'carla' else 'ana' end, case h when 'a' then 'propia-b' else 'propia-a' end);
-      assert v not like '%PASÓ%' and v like 'ms_reprogramar:P0002 reprogramar:P0002 %', n || ' vecino ' || v;
+      assert v not like '%PASÓ%' and v like 'ms_reprogramar:P0002 %', n || ' vecino ' || v;
       -- Deshecho el egreso, otra vez se puede (la ya suspendida se reprograma como siempre).
       perform pg_temp.soy(quien);
       perform pg_temp.deshace(e);
