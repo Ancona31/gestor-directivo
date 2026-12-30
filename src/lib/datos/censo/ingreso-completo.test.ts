@@ -309,6 +309,59 @@ describe("ingreso completo (sin pantalla)", () => {
     });
   });
 
+  it("1594: el agregado no se pudo cambiar: da el aviso, no ingresa a nadie y se repite con lo mismo", async () => {
+    const conAgregadoNuevo = datos({
+      conocido: {
+        nombre: "Paciente Prueba 20",
+        nss: "9900000012",
+        agregado: "2F1990OR",
+        sexo: "F",
+        fechaNacimiento: null,
+        egresoEn: null,
+        dias: null,
+      },
+      agregadoNuevo: "2F1990PE",
+      actualizarAgregado: true,
+    });
+    const escrito = structuredClone(conAgregadoNuevo);
+    const avisos: ErrorBase[] = [
+      // El otro paciente es del mismo servicio.
+      {
+        code: "23505",
+        message:
+          "Ya hay otro paciente con ese NSS y ese agregado: si es la misma persona, elígela de la lista",
+      },
+      // Es de otro servicio.
+      {
+        code: "22023",
+        message: "No se pudo cambiar el agregado. Revisa el NSS y el agregado en su credencial.",
+      },
+    ];
+    for (const error of avisos) {
+      const { cliente, llamadas } = clienteFalso({ fn_actualizar_agregado: { error } });
+      const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+        claves,
+        datos: conAgregadoNuevo,
+      });
+      expect(r).toMatchObject({ ok: false, codigo: "dato", error: error.message });
+      expect(r.ok ? null : r.parcial).toBeUndefined();
+      expect(llamadas).toEqual(["rpc:config_censo", "rpc:fn_actualizar_agregado"]);
+    }
+    // Lo escrito sigue igual: corregido en la base, el mismo envío entra.
+    expect(conAgregadoNuevo).toEqual(escrito);
+    const { cliente, args } = clienteFalso({ fn_ingresar_paciente: ingresoCreado });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves,
+      datos: conAgregadoNuevo,
+    });
+    expect(r.ok).toBe(true);
+    expect(args.fn_actualizar_agregado).toMatchObject({
+      p_clave_idempotencia: claves.ingreso,
+      p_agregado: "2F1990OR",
+      p_agregado_nuevo: "2F1990PE",
+    });
+  });
+
   it("falla a medias: devuelve lo parcial para reintentar", async () => {
     const { cliente } = clienteFalso({
       fn_ingresar_paciente: ingresoCreado,

@@ -399,6 +399,9 @@ export type Database = {
 "avanzar_prealtas":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"avanzar_prealtas_del_servicio":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
 "avisar_egreso":
 { Args: { "p_estancia": string }; Returns: undefined
                            },
@@ -6420,6 +6423,9 @@ export type Database = {
 "sincronizar_programar":
 { Args: { "estancia": string }; Returns: undefined
                            },
+"sincronizar_programar_del_servicio":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
 "sincronizar_programar_todos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -6934,16 +6940,16 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "adjuntos_archivo_id_fkey"
-      columns: ["archivo_id"]
-isOneToOne: true
+      columns: ["archivo_id","servicio_id"]
+isOneToOne: false
       referencedRelation: "archivos"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "adjuntos_bateria_misma_estancia"
-      columns: ["bateria_id","estancia_id"]
+      columns: ["bateria_id","estancia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "baterias_laboratorio"
-      referencedColumns: ["id","estancia_id"]
+      referencedColumns: ["id","estancia_id","servicio_id"]
     },{
       foreignKeyName: "adjuntos_cirugia_del_servicio"
       columns: ["cirugia_id","servicio_id"]
@@ -6964,16 +6970,16 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "adjuntos_paciente_id_fkey"
-      columns: ["paciente_id"]
+      columns: ["paciente_id","unidad_id"]
 isOneToOne: false
       referencedRelation: "pacientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "adjuntos_pendiente_misma_estancia"
-      columns: ["pendiente_id","estancia_id"]
+      columns: ["pendiente_id","estancia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id","estancia_id"]
+      referencedColumns: ["id","estancia_id","servicio_id"]
     },{
       foreignKeyName: "adjuntos_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -7516,10 +7522,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "baterias_laboratorio_cirugia_id_fkey"
-      columns: ["cirugia_id"]
+      columns: ["cirugia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cirugias"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "baterias_laboratorio_estancia_id_servicio_id_fkey"
       columns: ["estancia_id","servicio_id"]
@@ -7618,10 +7624,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "cambios_de_servicio_actualizacion_id_fkey"
-      columns: ["actualizacion_id"]
+      columns: ["actualizacion_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendiente_actualizaciones"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "cambios_de_servicio_creado_por_servicio_id_fkey"
       columns: ["creado_por","servicio_id"]
@@ -7642,16 +7648,16 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "cambios_de_servicio_manejo_id_fkey"
-      columns: ["manejo_id"]
+      columns: ["manejo_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "manejos_conjuntos"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "cambios_de_servicio_pendiente_id_fkey"
-      columns: ["pendiente_id"]
+      columns: ["pendiente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "cambios_de_servicio_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -9806,28 +9812,22 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "estancia_egresos_deshechos_estancia_id_fkey"
-      columns: ["estancia_id"]
+      columns: ["estancia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "estancias"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "estancia_egresos_deshechos_personal_declarado_id_fkey"
-      columns: ["personal_declarado_id"]
+      columns: ["personal_declarado_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "personal"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "estancia_egresos_deshechos_personal_declarado_id_fkey"
-      columns: ["personal_declarado_id"]
-isOneToOne: false
-      referencedRelation: "personal_lista"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "estancia_egresos_deshechos_servicio_id_fkey"
-      columns: ["servicio_id"]
+      columns: ["servicio_id","unidad_id"]
 isOneToOne: false
       referencedRelation: "servicios"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "estancia_egresos_deshechos_unidad_id_fkey"
       columns: ["unidad_id"]
@@ -9888,10 +9888,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "estancia_estados_estancia_id_fkey"
-      columns: ["estancia_id"]
+      columns: ["estancia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "estancias"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "estancia_estados_marcado_por_fk"
       columns: ["marcado_por","servicio_id"]
@@ -9900,10 +9900,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "estancia_estados_servicio_id_fkey"
-      columns: ["servicio_id"]
+      columns: ["servicio_id","unidad_id"]
 isOneToOne: false
       referencedRelation: "servicios"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "estancia_estados_unidad_id_fkey"
       columns: ["unidad_id"]
@@ -9944,10 +9944,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "estancias_ingreso_de_cirugia_paciente"
-      columns: ["ingreso_de_cirugia_id","paciente_id"]
+      columns: ["ingreso_de_cirugia_id","paciente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cirugias"
-      referencedColumns: ["id","paciente_id"]
+      referencedColumns: ["id","paciente_id","servicio_id"]
     },{
       foreignKeyName: "estancias_ingreso_de_cirugia_servicio"
       columns: ["ingreso_de_cirugia_id","servicio_id"]
@@ -9974,10 +9974,10 @@ isOneToOne: false
       referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "estancias_reingreso_de_id_paciente_id_fkey"
-      columns: ["reingreso_de_id","paciente_id"]
+      columns: ["reingreso_de_id","paciente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "estancias"
-      referencedColumns: ["id","paciente_id"]
+      referencedColumns: ["id","paciente_id","servicio_id"]
     },{
       foreignKeyName: "estancias_requiere_material_por"
       columns: ["requiere_material_por","servicio_id"]
@@ -10736,10 +10736,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "laboratorios_bateria_misma_estancia"
-      columns: ["bateria_id","estancia_id"]
+      columns: ["bateria_id","estancia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "baterias_laboratorio"
-      referencedColumns: ["id","estancia_id"]
+      referencedColumns: ["id","estancia_id","servicio_id"]
     },{
       foreignKeyName: "laboratorios_capturado_por_servicio_id_fkey"
       columns: ["capturado_por","servicio_id"]
@@ -10748,10 +10748,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "laboratorios_cirugia_id_fkey"
-      columns: ["cirugia_id"]
+      columns: ["cirugia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cirugias"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "laboratorios_estancia_id_servicio_id_fkey"
       columns: ["estancia_id","servicio_id"]
@@ -10854,10 +10854,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "laboratorios_personalizados_bateria_misma_estancia"
-      columns: ["bateria_id","estancia_id"]
+      columns: ["bateria_id","estancia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "baterias_laboratorio"
-      referencedColumns: ["id","estancia_id"]
+      referencedColumns: ["id","estancia_id","servicio_id"]
     },{
       foreignKeyName: "laboratorios_personalizados_capturado_por_servicio_id_fkey"
       columns: ["capturado_por","servicio_id"]
@@ -10978,10 +10978,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "manejos_conjuntos_pendiente_origen_id_fkey"
-      columns: ["pendiente_origen_id"]
+      columns: ["pendiente_origen_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "manejos_conjuntos_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -11930,10 +11930,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "pacientes_fusionado_en_id_fkey"
-      columns: ["fusionado_en_id"]
+      columns: ["fusionado_en_id","unidad_id"]
 isOneToOne: false
       referencedRelation: "pacientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","unidad_id"]
     },{
       foreignKeyName: "pacientes_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -12080,10 +12080,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_actualizaciones_pendiente_id_fkey"
-      columns: ["pendiente_id"]
+      columns: ["pendiente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_actualizaciones_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -12192,10 +12192,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_asignaciones_pendiente_id_fkey"
-      columns: ["pendiente_id"]
+      columns: ["pendiente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_asignaciones_retirada_por_servicio_id_fkey"
       columns: ["retirada_por","servicio_id"]
@@ -12298,10 +12298,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_prioridades_pendiente_id_fkey"
-      columns: ["pendiente_id"]
+      columns: ["pendiente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_prioridades_retirada_por_servicio_id_fkey"
       columns: ["retirada_por","servicio_id"]
@@ -12342,10 +12342,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "pendiente_resultados_bateria_id_estancia_id_fkey"
-      columns: ["bateria_id","estancia_id"]
+      columns: ["bateria_id","estancia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "baterias_laboratorio"
-      referencedColumns: ["id","estancia_id"]
+      referencedColumns: ["id","estancia_id","servicio_id"]
     },{
       foreignKeyName: "pendiente_resultados_estancia_id_servicio_id_fkey"
       columns: ["estancia_id","servicio_id"]
@@ -12354,10 +12354,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_resultados_pendiente_id_estancia_id_fkey"
-      columns: ["pendiente_id","estancia_id"]
+      columns: ["pendiente_id","estancia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id","estancia_id"]
+      referencedColumns: ["id","estancia_id","servicio_id"]
     },{
       foreignKeyName: "pendiente_resultados_pendiente_id_servicio_id_fkey"
       columns: ["pendiente_id","servicio_id"]
@@ -12416,10 +12416,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_resultados_agregados_pendiente_id_estancia_id_fkey"
-      columns: ["pendiente_id","estancia_id"]
+      columns: ["pendiente_id","estancia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id","estancia_id"]
+      referencedColumns: ["id","estancia_id","servicio_id"]
     },{
       foreignKeyName: "pendiente_resultados_agregados_pendiente_id_servicio_id_fkey"
       columns: ["pendiente_id","servicio_id"]
@@ -12696,10 +12696,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_tomas_pendiente_id_fkey"
-      columns: ["pendiente_id"]
+      columns: ["pendiente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendiente_tomas_persona_id_servicio_id_fkey"
       columns: ["persona_id","servicio_id"]
@@ -12778,10 +12778,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "pendientes_anterior_id_fkey"
-      columns: ["anterior_id"]
+      columns: ["anterior_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendientes_cerrado_por_servicio_id_fkey"
       columns: ["cerrado_por","servicio_id"]
@@ -12808,10 +12808,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendientes_nacio_de_fkey"
-      columns: ["nacio_de"]
+      columns: ["nacio_de","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendientes_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -12852,10 +12852,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "pendientes_vistos_pendiente_id_fkey"
-      columns: ["pendiente_id"]
+      columns: ["pendiente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "pendientes_vistos_personal_id_servicio_id_fkey"
       columns: ["personal_id","servicio_id"]
@@ -12972,10 +12972,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "prioridad_avisos_vistos_prioridad_id_fkey"
-      columns: ["prioridad_id"]
+      columns: ["prioridad_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendiente_prioridades"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "prioridad_avisos_vistos_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -13022,10 +13022,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "prioridad_no_se_pudo_prioridad_id_fkey"
-      columns: ["prioridad_id"]
+      columns: ["prioridad_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendiente_prioridades"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "prioridad_no_se_pudo_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -13272,10 +13272,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "programar_eventos_deshace_id_fkey"
-      columns: ["deshace_id"]
+      columns: ["deshace_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "programar_eventos"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "programar_eventos_estancia_id_servicio_id_fkey"
       columns: ["estancia_id","servicio_id"]
@@ -13284,10 +13284,10 @@ isOneToOne: false
       referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "programar_eventos_pendiente_id_fkey"
-      columns: ["pendiente_id"]
+      columns: ["pendiente_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "pendientes"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "programar_eventos_servicio_id_fkey"
       columns: ["servicio_id"]
@@ -13900,10 +13900,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "salidas_operado_cirugia_id_fkey"
-      columns: ["cirugia_id"]
+      columns: ["cirugia_id","servicio_id"]
 isOneToOne: false
       referencedRelation: "cirugias"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","servicio_id"]
     },{
       foreignKeyName: "salidas_operado_creado_por_servicio_id_fkey"
       columns: ["creado_por","servicio_id"]
