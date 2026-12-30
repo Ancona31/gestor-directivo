@@ -88,7 +88,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 
 ## AHORA: 30-dic, 06:17 UTC (manda sobre lo de abajo)
 - **Bloque A unido** (423, develop f55faa0ea). 399 cerrado.
-- **Staging:** la 1485 no entró (falta cargar `pg_trgm` en la sesión); quedaron aplicadas la 1476 a la 1484. **PR 426** (4c0fc13d3, `base/arregla-1485`, carpeta `scratchpad/r1485`): la corrige en su mismo archivo y amplía `migraciones-sin-superusuario`. Falta: CI en verde, revisión de Material y avisar al PM; lo une él. Después, ver que «Migraciones a staging» termine bien.
+- **Staging:** la 1485 falló una vez (faltaba cargar `pg_trgm`); corregida en el PR 426, unido (develop 4891059c) y aplicada en la corrida 52694933302. Staging al día. El PM puede unir el bloque B; al entrar, revisar la corrida de staging.
 - **Ensayo como en staging** (hacerlo antes de cada bloque): `scratchpad/sb1475` hace `db reset` hasta un número, `scripts/demo.sh simular|sembrar|mesa` contra 56322 y luego `supabase db push --db-url` desde `scratchpad/push2`. Pasan el bloque B (b356c0805) y Piso (1500 a 1504) sobre la 1485 corregida.
 - **125 de Piso** (9cb312bfa): pasa, enviado. Falta que corrija la prueba 1496 en su bloque (decir cuántos paquetes llegaron); al llegar el sha, ver solo eso y avisar al PM que el 125 queda revisado.
 - **Siguiente:** PR chico con los dos menores del 399 y el desempate por id de la lista del acta (coordinar con el PM; necesita número).
