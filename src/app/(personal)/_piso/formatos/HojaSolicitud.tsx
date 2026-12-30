@@ -185,7 +185,7 @@ export function HojaSolicitud({
   abierta,
   alCerrar,
   alImpreso,
-  alNoMarcada,
+  alNoMarcar,
   alSinImprimir,
 }: {
   abierta: SolicitudAbierta | null;
@@ -206,8 +206,11 @@ export function HojaSolicitud({
     /** Lo que salió, por si hay que abrirlo otra vez. */
     papel: Papel;
   }) => void;
-  /** Salió, pero no se marcó y la hoja ya se había cerrado: aquí ya no hay dónde decirlo. */
-  alNoMarcada: (error: string) => void;
+  /**
+   * Salió, pero no quedó marcada y la hoja ya se había cerrado: aquí ya no hay dónde decirlo. `error`
+   * null: no llegó la respuesta; pudo quedar marcada.
+   */
+  alNoMarcar: (r: { paciente?: string; error: string | null }) => void;
   /** «Ya la entregué sin imprimir», del pendiente que la hoja avanza. Devuelve un error o null. */
   alSinImprimir?: (s: SolicitudAbierta) => Promise<string | null>;
 }) {
@@ -446,11 +449,16 @@ export function HojaSolicitud({
     let solicitudId: string | null = null;
     if (e.avanza && e.id) {
       if (!senal.aborted) setFase("marcando");
+      let sinRespuesta = false;
       const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca).catch(
-        siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
+        siFallaLaAccion(() => {
+          sinRespuesta = true;
+          return { ok: false as const, error: SIN_CONEXION };
+        }),
       );
       if (!r.ok) {
-        if (senal.aborted) return alNoMarcada(r.error);
+        if (senal.aborted)
+          return alNoMarcar({ paciente: abierta.paciente, error: sinRespuesta ? null : r.error });
         setError(r.error);
         setFase("reintentar");
         return;

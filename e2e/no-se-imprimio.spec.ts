@@ -10,6 +10,7 @@ import {
 } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
 import { impresiones, simularCompartir, simularImpresora, sinDialogo } from "./apoyo/impresion";
+import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
 import { conLaListaDeAntes, sinEnVivo } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -50,7 +51,14 @@ interface Escenario {
   crear: (cama: string, tipo: string, datos?: Datos) => Promise<string>;
 }
 
-type Datos = { servicio?: string; ambito?: string; paquetes?: number };
+type Datos = {
+  servicio?: string;
+  ambito?: string;
+  paquetes?: number;
+  escrito?: boolean;
+  estudios?: string[];
+  exige_foto?: boolean;
+};
 async function escenario(camas: string[]): Promise<Escenario> {
   const j = await sembrarJefatura();
   const d = await dispositivoDe(j.servicioId, j.residente);
@@ -279,6 +287,7 @@ test("recién deshecho, con la lista de antes: «No se imprimió» regresa la so
   await circulo(page, id).click();
   await renglon(page, id).getByRole("button", { name: "Ya lo recabé" }).click();
   await page.getByRole("button", { name: "Ya está, sin foto" }).click();
+  // Ya contestó que la recabó: no se le vuelve a preguntar si salió la hoja.
   await page.getByRole("button", { name: "Deshacer", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Se deshizo" })).toBeVisible();
   const nuevo = psql(`select id from public.pendientes where anterior_id = '${uuid(id)}'`);
@@ -295,6 +304,37 @@ test("recién deshecho, con la lista de antes: «No se imprimió» regresa la so
   soltar();
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(renglon(page, nuevo)).toBeVisible({ timeout: 60_000 });
+  await ctx.close();
+});
+
+test("laboratorio con foto, recién impreso: contesta una vez si salió la hoja, y tras la foto sigue la captura", async ({
+  browser,
+}) => {
+  const e = await escenario(["418"]);
+  const id = await e.crear("418", "lab_especial", {
+    servicio: "Hb de control",
+    escrito: true,
+    estudios: ["hb"],
+    exige_foto: true,
+  });
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  await imprimirUno(page, id);
+  await aviso(page).press("Escape");
+  await expect(renglon(page, id).locator("[data-no-salio]")).toBeVisible({ timeout: 20_000 });
+  await circulo(page, id).click();
+  await renglon(page, id).getByRole("button", { name: "Ya lo recabé" }).click();
+  const primero = page.locator("[data-hoja-primero-foto]");
+  await expect(primero).toBeVisible();
+  const elegir = page.waitForEvent("filechooser");
+  await primero.locator("[data-foto-reporte]").click();
+  await (
+    await elegir
+  ).setFiles({ name: "f.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) });
+  await usarRecorte(page);
+  await expect(primero).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole("dialog").getByLabel(/^Hb/).first()).toBeVisible();
   await ctx.close();
 });
 

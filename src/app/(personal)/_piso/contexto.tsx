@@ -1208,11 +1208,13 @@ export function ProveedorPiso({
         return;
       }
       // Se acaba de imprimir (10 min) y quien toca la puede regresar: puede que la hoja no haya salido. Con una
-      // cuenta de donadores ya anotada, sí salió.
+      // cuenta de donadores ya anotada, sí salió. «Ya está, sin foto» y la foto que se pedía ya lo contestan.
       if (
         de &&
         tiempo === "recabar" &&
         !opciones?.yaRecabado &&
+        !opciones?.sinFoto &&
+        !opciones?.conSuFoto &&
         !de.donadores?.cuentas.length &&
         recienImpresa(de.solicitud, new Date())
       ) {
@@ -1855,12 +1857,12 @@ export function ProveedorPiso({
             });
           return null;
         }}
-        alNoMarcada={(error) =>
+        alNoMarcar={({ paciente, error }) =>
           mostrar({
-            titulo: "Se imprimió, pero no se marcó",
-            mensaje: error,
+            titulo: error ? "No se anotó como impresa" : "No sabemos si se guardó",
+            mensaje: [paciente, error ?? "Revísalo antes de repetir."].filter(Boolean).join(" · "),
             icono: "atencion",
-            tono: "naranja",
+            tono: "rojo",
           })
         }
         alImpreso={({
