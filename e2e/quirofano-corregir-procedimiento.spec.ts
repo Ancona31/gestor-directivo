@@ -106,6 +106,10 @@ for (const [nombre, viewport] of TAMANOS) {
           select '${e.unidadId}', '${e.servicioId}', '${e.sala3}', 2, 'matutino', 'colegiada'
            where not exists (select from public.sala_semana_tipo x
                               where x.sala_id = '${e.sala3}' and x.dia_semana = 2 and x.turno = 'matutino')`);
+    // Falta elegir su material (no es un pedido) y su hoja ya se imprimió en «Mi servicio».
+    psql(`update public.cirugias set requiere_material = true where id = '${uuid(e.cx.colegiada)}';
+          insert into public.impresos_quirofano (unidad_id, servicio_id, tipo, fecha, cirugia_id, contenido, emitido_por)
+          values ('${e.unidadId}', '${e.servicioId}', 'hoja_quirurgica', '${e.dia(1)}', '${uuid(e.cx.colegiada)}', '{}', '${e.jefePersonal}')`);
     await page.goto(`/quirofano/colegiada?vista=dia&semana=${e.lunes}&dia=${e.dia(1)}`);
     const tarjeta = page.locator(`button[data-programacion='${prog}']`);
     await expect(tarjeta).toBeVisible({ timeout: 30_000 });
@@ -114,6 +118,9 @@ for (const [nombre, viewport] of TAMANOS) {
     const ana = ficha(page, /./);
     await capturar(page, `corregir-mesa-antes-${nombre}`);
     await ana.cambiar.click();
+    await expect(ana.revisar).toHaveText(
+      "Ya se imprimió su hoja: imprímela otra vez con el procedimiento nuevo.",
+    );
     await ana.elegir("81.55");
     await capturar(page, `corregir-mesa-buscador-${nombre}`);
     await ana.guardar.click();

@@ -117,6 +117,8 @@ export interface CirugiaMesa {
   laProgramaste?: boolean;
   /** 1595: lo que decía el procedimiento antes de la última corrección. */
   correccion?: { codigo: string; texto: string; por: string | null; en: string } | null;
+  /** 1595: ya se pidió su material, o ya se imprimió su hoja. */
+  revisar?: { material: boolean; hoja: boolean } | null;
 }
 /** 1204: el préstamo de un espacio de una sala propia (lo presta su dueño a la mesa). */
 export interface PrestamoEspacioMesa {

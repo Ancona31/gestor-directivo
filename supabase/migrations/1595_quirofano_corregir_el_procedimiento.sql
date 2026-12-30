@@ -148,6 +148,23 @@ begin
   return app.corregir_procedimiento(p.id, v_unidad, v_yo, p_procedimiento_cie9, p_procedimiento_texto, p_visto, p_clave);
 end $$;
 
+-- Lo que ya se hizo con el procedimiento de antes: pedir su material o imprimir su hoja. Que falte elegirlo no es un pedido.
+create function app.procedimiento_por_revisar(p public.programaciones_quirofano) returns jsonb
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select jsonb_build_object(
+    'material', exists (select from public.solicitudes_material m
+                         where m.unidad_id = p.unidad_id and m.anulada_en is null
+                           and m.estado::text in ('solicitado', 'confirmado', 'sin_existencia')
+                           and (m.cirugia_id = p.cirugia_id or m.cirugia_otro_id = p.cirugia_otro_id))
+                or (p.cirugia_id is not null
+                    -- El que la espera en Piso, todavía sin ligar.
+                    and coalesce((select (y.m).estado::text in ('solicitado', 'confirmado', 'sin_existencia')
+                                    from public.cirugias c, app.material_destino(c.servicio_id, c.unidad_id, c.id, null) y
+                                   where c.id = p.cirugia_id and c.unidad_id = p.unidad_id), false)),
+    'hoja', exists (select from public.impresos_quirofano i
+                     where i.unidad_id = p.unidad_id and i.tipo = 'hoja_quirurgica' and i.cirugia_id = p.cirugia_id))
+$$;
+
 create function app.procedimiento_correccion_de(p public.programaciones_quirofano) returns jsonb
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select jsonb_build_object('codigo', x.antes_cie9, 'texto', coalesce(x.antes_texto, ''),
@@ -169,6 +186,7 @@ begin
   n := replace(d, '    ''colocadaEn'', p.colocada_en,',
     '    ''laProgramaste'', coalesce(app.personal_actual() in (p.programada_por, p.colocada_por), false),  -- 1595
     ''correccion'', case when p_ver then app.procedimiento_correccion_de(p) end,
+    ''revisar'', case when p_ver then app.procedimiento_por_revisar(p) end,
     ''colocadaEn'', p.colocada_en,');
   if n = d then raise exception '1595: app.mesa_cirugia_json cambió'; end if;
   execute n;
@@ -183,6 +201,7 @@ end $$;
 
 revoke all on function app.corregir_procedimiento(uuid, uuid, uuid, text, text, jsonb, uuid) from public, anon, authenticated;
 revoke all on function app.procedimiento_correccion_de(public.programaciones_quirofano) from public, anon, authenticated;
+revoke all on function app.procedimiento_por_revisar(public.programaciones_quirofano) from public, anon, authenticated;
 revoke all on function app.fn_corregir_procedimiento(uuid, text, text, jsonb, uuid) from public, anon;
 revoke all on function app.fn_mesa_corregir_procedimiento(uuid, text, text, jsonb, uuid) from public, anon;
 grant execute on function app.fn_corregir_procedimiento(uuid, text, text, jsonb, uuid) to authenticated;

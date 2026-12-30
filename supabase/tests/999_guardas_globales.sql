@@ -1795,6 +1795,7 @@ begin
     ('app.fn_mesa_corregir_procedimiento(uuid, text, text, jsonb, uuid)', '{authenticated}'),
     ('app.corregir_procedimiento(uuid, uuid, uuid, text, text, jsonb, uuid)', '{}'),
     ('app.procedimiento_correccion_de(public.programaciones_quirofano)', '{}'),
+    ('app.procedimiento_por_revisar(public.programaciones_quirofano)', '{}'),
     ('app.quirofano_cirugia_vista(public.programaciones_quirofano, uuid)', '{}'),
     ('app.tablero_servicio(date, date)', '{authenticated}'),
     ('app.quirofano_mes(date)', '{authenticated}'),

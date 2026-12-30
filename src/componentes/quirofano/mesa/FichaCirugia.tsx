@@ -274,8 +274,8 @@ export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugi
       (moderador || lectura.rol === "jefe") &&
       puedeCorregir(c, { suya: esSuyo, cerrada: c.operada === true }),
     zona,
-    material: c.protocolo.material !== "no_requiere",
-    hoja: false,
+    material: c.revisar?.material === true,
+    hoja: c.revisar?.hoja === true,
     corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
     alGuardar: () => m?.refrescar(),
   });

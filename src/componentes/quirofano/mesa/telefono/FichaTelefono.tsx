@@ -133,8 +133,8 @@ export function FichaTelefono({
       (moderador || lectura.rol === "jefe") &&
       puedeCorregir(c, { suya, cerrada: c.operada === true }),
     zona,
-    material: !!c && c.protocolo.material !== "no_requiere",
-    hoja: false,
+    material: c?.revisar?.material === true,
+    hoja: c?.revisar?.hoja === true,
     corregir: (d) => corregirProcedimientoAccion(d).catch(fallaDeAccionCallada),
     alGuardar: () => router.refresh(),
   });

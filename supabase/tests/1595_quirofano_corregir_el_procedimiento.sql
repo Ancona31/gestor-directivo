@@ -148,6 +148,26 @@ begin
 end $$;
 reset role;
 
+-- Qué hay que revisar: solo si ya hay pedido, o su hoja ya se imprimió. Que falte elegirlo no cuenta, ni lo de la vecina.
+do $$
+declare nada constant jsonb := '{"hoja": false, "material": false}';
+begin
+  update public.cirugias set requiere_material = true where id in (pg_temp.t('cx3'), pg_temp.t('cxb'));
+  assert pg_temp.ve('m3') -> 'protocolo' -> 'falta' ? 'Falta elegir el material', pg_temp.ve('m3')::text;
+  assert pg_temp.ve('m3') -> 'revisar' = nada and pg_temp.ve('o1') -> 'revisar' = nada, pg_temp.ve('m3')::text;
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, nombre, estado)
+    select c.unidad_id, c.servicio_id, 'externa', c.id, 'Clavos ficticios', 'solicitado' from public.cirugias c where c.id = pg_temp.t('cxb');
+  insert into public.impresos_quirofano (unidad_id, servicio_id, tipo, fecha, cirugia_id, contenido)
+    select c.unidad_id, c.servicio_id, 'hoja_quirurgica', pg_temp.dia('ub'), c.id, '{}' from public.cirugias c where c.id = pg_temp.t('cxb');
+  assert pg_temp.ve('pb') -> 'revisar' = '{"hoja": true, "material": true}' and pg_temp.ve('m3') -> 'revisar' = nada;
+  assert pg_temp.ve('pb', false) -> 'revisar' = 'null', 'solo a quien ve a su paciente';
+  insert into public.solicitudes_material (unidad_id, servicio_id, origen, cirugia_id, nombre, estado, confirmada_en, confirmada_via)
+    select c.unidad_id, c.servicio_id, 'externa', c.id, 'Clavos ficticios', 'confirmado', now(), 'proveedor' from public.cirugias c where c.id = pg_temp.t('cx3');
+  assert pg_temp.ve('m3') -> 'revisar' = '{"hoja": false, "material": true}', pg_temp.ve('m3')::text;
+  update public.solicitudes_material set anulada_en = now() where cirugia_id = pg_temp.t('cx3');
+  assert pg_temp.ve('m3') -> 'revisar' = nada, 'el anulado no cuenta';
+end $$;
+
 -- 4. Hasta que se cierra: operada o suspendida, ya no. Y lo escrito no se cambia.
 set local session_replication_role = replica;
 update public.cirugias set estado = 'realizada', cerrada_en = now() where id = pg_temp.t('cx1');
