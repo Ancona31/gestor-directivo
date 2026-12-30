@@ -60,7 +60,7 @@ RELEVO 30-dic-2026 (quincuagésima quinta parte, 06:50 UTC). Lo más nuevo; si a
 
 - **137, PR 424:** `0454eb7b2`, ya con `develop` hasta el bloque B (`7f499932d`). Se unió solo, sin choques ni otro cambio. Unitarias 5367, tipos y eslint en verde. Navegador local 5 de 5 y `verificar` del CI en verde. **UNIDO** a `develop` (`6be170586`).
 - **`bloque-lista`** `7c435c29a`: Acceso pasó la tele (138 b). `cupo` sigue viajando a la tele **una entrega más** para las que estén abiertas al publicar (se quita después); un turno cerrado sin llamarlo no sale «No llegó». Comprobado con la tele abierta con lo de `develop` y el servidor cambiado sin recargarla. `verificar-guardados --bd` en verde.
-- **`bloque-lista` ahora `120947cde`:** trae `develop` con el B y el 424, y la **139** de Quirófano (`qx-aviso-ausente`, `c9a8eff22`, 1506), revisada y pasada. Unitarias 5373 y SQL en verde; navegador en curso. Le sugerí no nombrar a un suplente que también falta; si lo cambia, manda otra punta. Falta: sí de Ángel a la captura de la 139, 136 y 141 (1507) de Piso, y mi 142 (1508).
+- **`bloque-lista` ahora `49c243216`:** trae `develop` con el B y el 424, y la **139** de Quirófano (`qx-aviso-ausente`, `6711bc657`, 1506), revisada y pasada. Unitarias 5373 y SQL en verde; navegador 10 de 10 (en `9bf0402e2`; repetirlo al final). Ya no nombra a un suplente que también falta. Falta: sí de Ángel a la captura de la 139, 136 y 141 (1507) de Piso, y mi 142 (1508).
 
 RELEVO 30-dic-2026 (quincuagésima cuarta parte, 06:25 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 
