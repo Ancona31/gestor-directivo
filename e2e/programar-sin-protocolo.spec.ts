@@ -264,6 +264,8 @@ for (const [equipo, viewport] of [
       await abrirBloque(f, "acciones");
       const accion = f.getByText("Programar sin protocolo quirúrgico");
       await accion.scrollIntoViewIfNeeded();
+      // El médico de base no da día ni sala: se le dice quién.
+      await expect(f.getByText("la jefatura le da día y sala")).toHaveCount(rol === "base" ? 1 : 0);
       await foto(page, "1-ficha-operado");
       await accion.click();
       await expect(page.getByText("No tiene protocolo quirúrgico completo")).toBeVisible({
@@ -271,7 +273,7 @@ for (const [equipo, viewport] of [
       });
       // Su valoración se cerró sola al operarse: se dice.
       await expect(page.getByRole("region", { name: "Le falta" })).toContainText(
-        "No hay valoración para esta cirugía",
+        "Valoración para esta cirugía",
       );
       await foto(page, "2-advertencia");
       await page.getByRole("button", { name: "Continuar" }).click();
@@ -284,6 +286,7 @@ for (const [equipo, viewport] of [
       f = await ficha(page, operado);
       const marca = f.locator("[data-marca-programar-directo]");
       await expect(marca).toContainText("Programar sin protocolo");
+      await expect(marca).toContainText("Le faltaba: valoración para esta cirugía");
       await expect(marca.getByRole("link", { name: "Darle día y sala" })).toHaveCount(
         rol === "jefe" ? 1 : 0,
       );

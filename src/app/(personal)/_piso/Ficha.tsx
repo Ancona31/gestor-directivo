@@ -1373,7 +1373,9 @@ export function Ficha({
                 detalle={
                   caminoSinProtocolo(p, piso.rol) === "urgencia"
                     ? "Cirugía de urgencia"
-                    : "Directo a darle día y sala"
+                    : piso.esJefe
+                      ? "Directo a darle día y sala"
+                      : "Queda en «Por programar»; la jefatura le da día y sala"
                 }
               />
             ) : null}

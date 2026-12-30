@@ -86,7 +86,13 @@ const FALTA_VALORACION = "falta_valoracion";
  * «Falta hemoglobina» → «hemoglobina»: el título ya dice «Falta» o «Le falta», no se repite.
  */
 export function sinPrefijoFalta(texto: string): string {
-  const limpio = texto.trim().replace(/^(le\s+)?faltan?\s+(el\s+|la\s+|los\s+|las\s+)?/i, "");
+  // 1509: lo que se dice al programar sin protocolo no empieza con «Falta».
+  const anteriores = /^laboratorios de antes de la última cirugía: (.+)$/i.exec(texto.trim());
+  if (anteriores) return `laboratorios posteriores a la última cirugía (${anteriores[1]})`;
+  const limpio = texto
+    .trim()
+    .replace(/^no hay (?=valoración)/i, "")
+    .replace(/^(le\s+)?faltan?\s+(el\s+|la\s+|los\s+|las\s+)?/i, "");
   return limpio || texto.trim();
 }
 
