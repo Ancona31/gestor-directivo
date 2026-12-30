@@ -1,0 +1,195 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { nssFicticio } from "./apoyo/censo";
+import { comparticiones, simularCompartir, simularImpresora } from "./apoyo/impresion";
+import { esperarHidratacion } from "./apoyo/reposo";
+import {
+  crearEnlacePersona,
+  dispositivoDe,
+  haySupabase,
+  ipDePrueba,
+  motivoSinSupabase,
+  psql,
+  sembrarJefatura,
+} from "./apoyo/supabase";
+
+/**
+ * Tras imprimir o compartir una solicitud, la pantalla sigue al día: la hoja cerrada no deja su botón
+ * «cargando», que detenía la puesta al día hasta recargar o cambiar de módulo.
+ * Datos ficticios; nada depende de la hora del día.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.describe.configure({ timeout: 180_000 });
+
+const COMPUTADORA = { width: 1280, height: 860 };
+const TELEFONO = { width: 390, height: 844 };
+
+const uuid = (x: string) => {
+  if (!/^[0-9a-f-]{36}$/.test(x)) throw new Error("id inválido");
+  return x;
+};
+const impresa = (id: string) =>
+  psql(`select count(*) from public.pendiente_solicitudes
+         where pendiente_id = '${uuid(id)}' and deshecha_en is null`);
+
+/** Un servicio con tres pacientes sin pendientes; los pendientes los agrega OTRA persona. */
+async function escenario() {
+  const otra = `Residente Prueba Otra ${randomUUID().slice(0, 6)}`;
+  const j = await sembrarJefatura({
+    otrosResidentes: [{ nombre: otra, grado: "R3", guardia: "B" }],
+  });
+  const d = await dispositivoDe(j.servicioId, otra);
+  const estancias: Record<string, string> = {};
+  for (const cama of ["501", "502", "503"]) {
+    const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: `Paciente Prueba Al Dia ${cama}`,
+      p_via_ingreso: "urgencias",
+      p_nss: nssFicticio(),
+      p_agregado: "1M1960OR",
+      p_diagnostico_cie10: "S52.5",
+      p_diagnostico_texto: "Fractura de radio distal izquierdo",
+      p_lado: "izquierdo",
+      p_cama: cama,
+      p_comorbilidades: [],
+      p_sin_alergias_conocidas: true,
+      p_anticoagulante: false,
+      p_requiere_protocolo: false,
+    } as never);
+    if (error) throw new Error(`ingreso: ${error.message}`);
+    estancias[cama] = (data as { estancia_id: string }).estancia_id;
+  }
+  psql(`update public.pendientes set estado = 'cancelado', cerrado_en = now(),
+               cierre_decision = 'no_aplica'
+         where servicio_id = '${uuid(j.servicioId)}' and estado = 'abierto'`);
+  const otraAgrega = async (cama: string) => {
+    const r = await d.schema("app").rpc("fn_crear_pendiente", {
+      p_estancia: estancias[cama],
+      p_tipo: "actualizar_labs",
+    } as never);
+    if (r.error) throw new Error(`pendiente: ${r.error.message}`);
+    return (r.data as { id: string }).id;
+  };
+  return { j, otraAgrega };
+}
+
+async function enPendientes(
+  browser: Browser,
+  vista: { width: number; height: number },
+  guiones: (() => void)[],
+  j: { servicioId: string; residente: string },
+): Promise<{ ctx: BrowserContext; page: Page }> {
+  const telefono = vista === TELEFONO;
+  const ctx = await browser.newContext({
+    viewport: vista,
+    hasTouch: telefono,
+    isMobile: telefono,
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+    serviceWorkers: "block",
+  });
+  for (const g of guiones) await ctx.addInitScript(g);
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(20_000);
+  await page.goto(`/e/${await crearEnlacePersona(j.servicioId, j.residente)}`);
+  await expect(page).toHaveURL(/\/(hoy|inicio|proteger)$/, { timeout: 20_000 });
+  if (/\/proteger$/.test(page.url())) {
+    await page.getByRole("button", { name: /Crear mi PIN|Prefiero un PIN/ }).click();
+    await page.getByLabel("PIN nuevo").fill("583920");
+    await page.getByLabel("Escríbelo otra vez").fill("583920");
+    await page.getByRole("button", { name: "Guardar PIN" }).click();
+    await expect(page).toHaveURL(/\/(hoy|inicio)$/);
+  }
+  await page.waitForLoadState("load");
+  await page.goto("/pendientes");
+  return { ctx, page };
+}
+
+const renglon = (page: Page, id: string) => page.locator(`[data-vigente="${id}"]:visible`).first();
+const hojaDe = (page: Page) => page.getByRole("dialog", { name: /Imprimir solicitud ·/ });
+
+/** Antes de imprimir, lo de la otra persona ya llega solo: el en vivo está conectado. */
+async function conectado(page: Page, otraAgrega: (cama: string) => Promise<string>, id: string) {
+  await expect(renglon(page, id)).toBeVisible({ timeout: 20_000 });
+  await esperarHidratacion(renglon(page, id).locator("[data-circulo]"));
+  const previo = await otraAgrega("502");
+  await expect(renglon(page, previo)).toBeVisible({ timeout: 20_000 });
+}
+
+async function tocarImprimir(page: Page, id: string) {
+  await renglon(page, id).locator("[data-circulo]").click();
+  const boton = hojaDe(page).locator("[data-imprimir-formato]");
+  await expect(boton).toBeEnabled({ timeout: 45_000 });
+  await boton.click();
+}
+
+/** La hoja ya se cerró y quedó marcada: lo que agregue otra persona llega solo. */
+async function loDeOtraLlegaSolo(
+  page: Page,
+  otraAgrega: (cama: string) => Promise<string>,
+  id: string,
+) {
+  await expect(hojaDe(page)).toBeHidden({ timeout: 45_000 });
+  await expect.poll(() => impresa(id), { timeout: 20_000 }).toBe("1");
+  await expect(page.getByText("Solicitud impresa", { exact: true })).toBeVisible();
+  // La puesta al día propia, por haber marcado, ya pasó: lo que llegue después es por lo de la otra.
+  await page.waitForTimeout(3_000);
+  await page.evaluate(() => {
+    (window as unknown as { __misma: boolean }).__misma = true;
+  });
+  const nuevo = await otraAgrega("503");
+  await expect(renglon(page, nuevo)).toBeVisible({ timeout: 20_000 });
+  // Llegó sin recargar la página.
+  expect(await page.evaluate(() => "__misma" in window)).toBe(true);
+  await expect(page.locator('button[aria-busy="true"]')).toHaveCount(0);
+}
+
+test("computadora: tras imprimir, lo que agrega otra persona aparece sin recargar", async ({
+  browser,
+}) => {
+  const { j, otraAgrega } = await escenario();
+  const id = await otraAgrega("501");
+  const { ctx, page } = await enPendientes(browser, COMPUTADORA, [simularImpresora], j);
+  await conectado(page, otraAgrega, id);
+  await tocarImprimir(page, id);
+  await loDeOtraLlegaSolo(page, otraAgrega, id);
+  await ctx.close();
+});
+
+test("teléfono: tras compartir, lo que agrega otra persona aparece sin recargar", async ({
+  browser,
+}) => {
+  const { j, otraAgrega } = await escenario();
+  const id = await otraAgrega("501");
+  const { ctx, page } = await enPendientes(browser, TELEFONO, [simularCompartir], j);
+  await conectado(page, otraAgrega, id);
+  await tocarImprimir(page, id);
+  await expect.poll(async () => (await comparticiones(page)).llamadas, { timeout: 45_000 }).toBe(1);
+  await loDeOtraLlegaSolo(page, otraAgrega, id);
+  await ctx.close();
+});
+
+/** Una hoja de compartir que no termina hasta que la prueba la suelta. */
+function compartirEnEspera() {
+  const w = window as unknown as { __soltar?: () => void };
+  Object.defineProperty(Navigator.prototype, "canShare", { configurable: true, value: () => true });
+  Object.defineProperty(Navigator.prototype, "share", {
+    configurable: true,
+    value: () => new Promise<void>((listo) => (w.__soltar = listo)),
+  });
+}
+
+test("teléfono: si la hoja se cierra mientras se comparte, tampoco se detiene", async ({
+  browser,
+}) => {
+  const { j, otraAgrega } = await escenario();
+  const id = await otraAgrega("501");
+  const { ctx, page } = await enPendientes(browser, TELEFONO, [compartirEnEspera], j);
+  await conectado(page, otraAgrega, id);
+  await tocarImprimir(page, id);
+  await page.waitForFunction(() => "__soltar" in window, undefined, { timeout: 45_000 });
+  await hojaDe(page).getByLabel("Cerrar").click();
+  await expect(hojaDe(page)).toBeHidden();
+  await page.evaluate(() => (window as unknown as { __soltar: () => void }).__soltar());
+  await loDeOtraLlegaSolo(page, otraAgrega, id);
+  await ctx.close();
+});
