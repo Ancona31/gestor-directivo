@@ -235,7 +235,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1470 (416, unido); la 1462 no se usa. **El «No apto» de Piso no tiene número fijo: se le da al quedar listo.** Siguen 394 (1471) y 395 (1472) de Acceso, ya avisados, y la 1473 de Quirófano; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1472 (395, unido); la 1462 no se usa. **El «No apto» de Piso no tiene número fijo: se le da al quedar listo.** Siguen la 1473 de Quirófano, ya avisada, y luego 361 (1474) y 408 (1475) de Piso; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
@@ -244,7 +244,7 @@ La última en `develop` es la 1470 (416, unido); la 1462 no se usa. **El «No ap
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1481 | 1483 | Administrativo | Pedido 129: calendario y hora de la cirugía (1481 y 1482; terminado en 2652b3875, lo pasan Acceso y Quirófano; sin PR hasta su turno) y la dirección del QR (1483, 2fb3be4a3; la pasa Acceso y la toma Quirófano para su comprobante); MCP sí. Tras los teléfonos del 128: sin teléfono en la solicitud, no sale el aviso |
 | 1494 | 1496 | Quirófano | Pedido 128: observaciones del médico (1494), la pasa Material en 330fcbe2c; prioritaria (1495), la pasa en 2c2df05cf con dos menores; detalles desde la cola (1496), **no pasa** en e7068b308: los donadores completos de un paciente de Piso siguen en rojo; corrige Quirófano. Las tres, MCP sí. Filtro de protocolo y «no requiere» (puntos 11 y 12), PR 417, **unido** |
-| 1493 | 1493 | Acceso | Pedido 133: matrícula obligatoria al registrarse; construido; **captura aprobada por Ángel** (https://claude.ai/artifact/A7bWnTCeZVTYKWWbuWKD4u); falta que Base la revise |
+| 1493 | 1493 | Acceso | Pedido 133: matrícula obligatoria al registrarse; construido; **captura aprobada por Ángel** (https://claude.ai/artifact/A7bWnTCeZVTYKWWbuWKD4u); PR 418 (ffba11be4), lleva dentro el 407 y el 409 y va después de ellos; falta que Base lo revise |
 | 1492 | 1492 | Administrativo | Pedido 129: sin teléfono en la solicitud no sale el aviso; lo pasa Acceso en 62ccb5421, con MCP sí; después de la 1490 |
 | 1490 | 1491 | Quirófano | Pedido 128: teléfonos, ya también en el detalle (1490; los pasa Material en 835ba7327, con MCP sí; una menor a 320 px que no detiene; sin PR); d y e, los pasa Material en 19c0e53c2, con MCP sí (falta que Quirófano reporte y pida número); y comprobante con QR (1491, después de la 1483 y la 1490; lo pasa Material en 726718614, con MCP sí; Acceso pasa lo público en el mismo sha; falta que Quirófano corrija dos avisos que hablan del código cuando no sale) |
 | 1489 | 1489 | Quirófano | Pedido 128 j, deshacer lo recién programado para hoy; la pasa Material en f8c016d10, con MCP sí; después de la 1485 |
@@ -257,7 +257,6 @@ La última en `develop` es la 1470 (416, unido); la 1462 no se usa. **El «No ap
 | 1497 | 1497 | Piso | Su parte del 124 (era la 1476); sin ella, la de Quirófano no se nota; faltan capturas para Ángel; revisa Material |
 | 1474 | 1474 | Piso | PR 361 (pedido 102), sí lleva migración; lo pasa Material en 212b6a9b2, con MCP sí; al final de la fila |
 | 1463 | 1463 | Piso | El «No apto» que podría quedar tapado, primero de los 18 casos; detrás de la 1459 |
-| 1471 | 1472 | Acceso | Cierre de fases 1 y 2: `rol_del_servicio` (1471, revisa Piso) y 13 funciones (1472, revisa Base) |
 | 1466 | 1466 | Material | PR 392, separación entre hospitales, su parte; lo pasa Base en 0474e9931, con MCP sí; al día con el 389 y en verde en 822b28de8; entra después del 397, el 411 y el 391 |
 | 1470 | 1470 | Quirófano | 121: los días que cubre la colegiada (1469, PR 400, **unido**) y la copia de la programación (1470, PR 416, **unido**). La hora del hospital de Quirófano, PR 405, **unido** (6af35fa8), sin migración. Los compromisos, la semana con dos juntas, ya van corregidos en la parte 1 |
 | Por dar | Por dar | Acceso | Quitar la escritura directa, días después de encender |
