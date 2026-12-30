@@ -83,6 +83,15 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+    - **RELEVO 30-dic, 08:52 UTC (vale sobre todo lo de abajo; la meta y las trampas de 08:05 siguen):**
+      - **339** en efbb6e3f3 (no moverlo): mis pruebas y GitHub en verde (las de base, omitidas); solo falta el dictamen de Rendimiento, que lo prueba en vivo desde antes de las 08:34. PM avisado. develop = d3c5ef937.
+      - **429** (donadores, cuenta vigente), d50cba66b: verde y Material lo pasa. Entra después del 339: al unirse, ab2359c456d51fa6d une en local (d02fb5a3b, 50ad9fd64, 708085b91), repite y sube en un solo empuje.
+      - **Punta única `piso/para-bloque-lista`:** aa00c402b, ya con el 429 (ad1d26f630c4e1a03). Base completa 447 de 447 y el SQL no cambió; corren compilación, unitarias y la tanda completa. Al terminar: sha y números a Administrativo (no abre PR hasta que confirme) y al PM, con lo que hay por contar de 136 y 143. La 130 de Material (1514) no va aquí.
+      - **Página para Ángel, entregada al PM:** https://claude.ai/artifact/TnLJE9mVezbNk545a7tfoM (141 y 143).
+      - **Dictámenes nuevos:** Material pasa la 143 y el 429; Piso pasa la 130 de Material (1514, c76daf493).
+      - **Tanda del bloque ya unido (427):** 46 de 46, con 5 pruebas corregidas; la única falla de la app es la del 429.
+      - **Al entrar el 339, además:** a2eddd68355676cff sigue con la foto tras «Deshacer» (`piso/deshacer-al-dia` fdd816bec: falta compilar y navegador) y luego el 97.
+      - **Después de la noche, además:** sin avisos en vivo, la hoja abierta de donadores no se entera de lo que anota otra persona (al guardar sí avisa).
     - **RELEVO 30-dic, 08:05 UTC (vale sobre todo lo de abajo):**
       - **Unidos hoy:** 361, 408, bloque A (1476 a 1485), bloque B (1489 a 1498, con la 124) y **el bloque de Piso, PR 427** (1500 a 1504). develop = 33bf3bb6.
       - **Meta del PM:** todo dentro antes de las 12:00 UTC; su corrida completa sale a las 09:30 UTC a más tardar, con el 339; **antes de las 11:30, UNA página con capturas para Ángel** de 141 y 143 (grave y sin gravedad), por mensaje al PM con su enlace. El orden es 339, 143, 141, 136.
