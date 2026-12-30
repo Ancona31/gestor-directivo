@@ -707,7 +707,9 @@ for (const [aparato, viewport] of [
           );
           const alto = uno.getBoundingClientRect().height;
           const c = filas[donde].querySelector("[data-abrir-pendiente]")!.getBoundingClientRect();
-          const [clientX, clientY] = [c.x + 60, c.y + c.height / 2];
+          // En computadora el grupo se desplaza por dentro: con nombres de dos líneas, el título puede no verse.
+          const fin = uno.closest("section")?.getBoundingClientRect().bottom ?? innerHeight;
+          const [clientX, clientY] = [c.x + 60, Math.min(c.y + c.height / 2, fin - 8)];
           const mirar = () => {
             if (uno.getBoundingClientRect().height < alto + 40)
               return void requestAnimationFrame(mirar);

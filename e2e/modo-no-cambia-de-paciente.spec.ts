@@ -35,7 +35,8 @@ const APARATOS = [
   ["teléfono", TELEFONO],
 ] as const;
 type Aparato = (typeof APARATOS)[number][1];
-const ZONA = (v: Aparato) => (v === COMPUTADORA ? "[data-caja=mio]" : "[data-modo-telefono] main");
+const ZONA = (v: Aparato) =>
+  v.width >= COMPUTADORA.width ? "[data-caja=mio]" : "[data-modo-telefono] main";
 const PRINCIPAL = "[data-hacer], [data-empezar], [data-voy-yo], [data-seguir-con]";
 
 async function modoEn(
@@ -1161,11 +1162,12 @@ for (const que of ["girar", "abrir la hoja"] as const)
       await page.context().close();
     });
 
-/** El dedo que iba al botón de ese renglón: toca ahí `ms` después de que la lista se mueve. */
+const camaDe = (texto: string | null | undefined) => Number(/30([1-5])/.exec(texto ?? "")?.[1]) - 1;
+/** El dedo que iba al botón de ese renglón: toca ahí `ms` después de que la lista se mueve. Dice cuál quedó debajo. */
 async function alMoverse(page: Page, lista: string, i: number, ms: number) {
   await page.evaluate(
     ([lista, i, ms]) => {
-      const w = window as unknown as { __toco?: boolean };
+      const w = window as unknown as { __toco?: boolean; __bajo?: string | null };
       w.__toco = false;
       const caja = () => {
         const li = [...document.querySelectorAll<HTMLElement>(`${lista} li[data-tanda]`)][i];
@@ -1178,7 +1180,9 @@ async function alMoverse(page: Page, lista: string, i: number, ms: number) {
         if (c && c.de === iba.de && Math.abs(c.y - iba.y) < 8)
           return void requestAnimationFrame(mirar);
         setTimeout(() => {
-          document.elementFromPoint(iba.x, iba.y)?.dispatchEvent(
+          const bajo = document.elementFromPoint(iba.x, iba.y);
+          w.__bajo = bajo?.closest("li[data-tanda]")?.textContent;
+          bajo?.dispatchEvent(
             new MouseEvent("click", {
               bubbles: true,
               cancelable: true,
@@ -1200,12 +1204,15 @@ async function alMoverse(page: Page, lista: string, i: number, ms: number) {
       EN_VIVO,
     );
     await page.waitForTimeout(1_500);
+    return camaDe(await page.evaluate(() => (window as unknown as { __bajo?: string }).__bajo));
   };
 }
 
 // Lo que ya se tocó aquí, si después lo cambia otra persona (o la misma en su otro aparato), es ajeno: frena.
 const LA_HOJA = "[data-hoja-todos]";
 const LA_MESA = "[data-modo-escritorio] [data-caja=sigue]";
+/** Aquí lo del jefe baja la mesa un renglón entero; a 1280, unos 22 px, y el dedo sigue sobre el mismo. */
+const ANCHA = { width: 1440, height: 900 };
 for (const [que, cambia] of [
   ["el jefe lo marca prioritario", (e: Escenario) => priorizar(e, [e.pacientes[0]])],
   ["en el otro aparato lo deja para más tarde", (e: Escenario) => e.masTarde(0)],
@@ -1214,6 +1221,7 @@ for (const [que, cambia] of [
     ["iPad, «Ver todos»", IPAD, LA_HOJA, 1],
     ["computadora, «Ver todos»", COMPUTADORA, LA_HOJA, 1],
     ["computadora, «Lo que sigue»", COMPUTADORA, LA_MESA, 2],
+    ["computadora ancha, «Lo que sigue»", ANCHA, LA_MESA, 2],
   ] as const)
     for (const ms of [0, 160, 320, 480])
       test(`${donde}: empezó el de la 301 y ${que}; el toque a los ${ms} ms no toma el de otro`, async ({
@@ -1228,14 +1236,15 @@ for (const [que, cambia] of [
         await expect(zona.locator("[data-hacer]")).toBeEnabled(EN_VIVO);
         if (lista === LA_HOJA) await page.locator("[data-ver-todos]:visible").first().click();
         await page.waitForTimeout(3_500);
-        // El que el dedo buscaba puede quedar otra vez bajo él; los demás, nunca.
-        const iba = page.locator(`${lista} li[data-tanda]`).nth(i);
-        const suya = Number(/30([1-5])/.exec((await iba.textContent())!)![1]) - 1;
+        const suya = camaDe(await page.locator(`${lista} li[data-tanda]`).nth(i).textContent());
         const toco = await alMoverse(page, lista, i, ms);
         await cambia(e);
-        await toco();
-        const otros = [1, 2, 3, 4].filter((n) => n !== suya);
-        expect(otros.map((n) => e.huella(n))).toEqual(Array(3).fill("abierto|0|0"));
+        const bajo = await toco();
+        if (viewport === ANCHA && que === "el jefe lo marca prioritario")
+          expect(bajo).not.toBe(suya);
+        // Si quedó otra vez bajo el dedo el que buscaba, lo toma; si quedó otro, a nadie.
+        const tomados = [1, 2, 3, 4].filter((n) => e.huella(n) !== "abierto|0|0");
+        expect(tomados).toEqual(bajo === suya ? [suya] : []);
         await page.context().close();
       });
 

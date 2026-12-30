@@ -170,7 +170,7 @@ export type Escenario = Awaited<ReturnType<typeof escenario>>;
 export async function contexto(browser: Browser, viewport: { width: number; height: number }) {
   const ctx = await browser.newContext({
     viewport,
-    hasTouch: viewport !== COMPUTADORA,
+    hasTouch: viewport.width < COMPUTADORA.width,
     isMobile: viewport === TELEFONO,
     extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
     serviceWorkers: "block",
