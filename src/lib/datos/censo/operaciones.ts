@@ -9,6 +9,12 @@
  */
 import type { MotivoSinProtocolo } from "@/lib/dominio/censo/sin-protocolo";
 import type { MotivoSinCirugia } from "@/lib/dominio/censo/salidas";
+import type {
+  CirugiaDelPlan,
+  CirugiaDeRegreso,
+  CirugiaQuitada,
+} from "@/lib/dominio/censo/egreso-con-cirugia";
+import { cirugiaParaLaBase, quitadasDe, regresadasDe } from "./egreso-con-cirugia";
 import type { Database, Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { graveVistoValido, vistoDelEmbudoValido } from "@/lib/dominio/censo";
@@ -394,7 +400,7 @@ export async function cambiarEstado(
 export async function seVaSinOperarse(
   cliente: ClienteSupabase,
   estanciaId: string,
-  motivo: "manejo_conservador" | "alta_voluntaria" | "traslado",
+  motivo: MotivoSinCirugia,
 ): Promise<{ cerrados: number; estado: EstadoEstancia }> {
   const r = (await llamar(cliente, "fn_se_va_sin_operarse", {
     p_estancia: estanciaId,
@@ -1428,7 +1434,9 @@ export interface DatosEgreso {
    */
   egresoEn?: string;
   /** Se va sin operarse (0421): cierra el protocolo con ese motivo en el mismo guardado (1376). */
-  sinCirugia?: "manejo_conservador" | "alta_voluntaria" | "traslado";
+  sinCirugia?: MotivoSinCirugia;
+  /** Su cirugía programada (1475): por qué se va y lo que se veía de ella. La base no guarda si cambió. */
+  cirugia?: CirugiaDelPlan;
   /** La misma al repetir el envío: si otra persona ya lo regresó, no lo vuelve a sacar (1376). */
   clave?: string;
   visto?: VistoParaLaBase;
@@ -1454,6 +1462,8 @@ export async function egresar(
   /** Cuál egreso es (su captura, tal como la contesta la base): va en «Deshacer». */
   egreso: string | null;
   registradoDespues: boolean;
+  /** Las cirugías que quitó; null si era repetido: esta vez no quitó nada. */
+  quitadas: CirugiaQuitada[] | null;
 }> {
   // Pasa a otro servicio (0556): su propia función (servicio que lo recibe y su cama, sin medio).
   const r = (d.tipo === "cambio_servicio"
@@ -1471,6 +1481,7 @@ export async function egresar(
           })),
           p_egreso_en: d.egresoEn,
           p_clave: d.clave,
+          p_cirugia: d.cirugia && cirugiaParaLaBase(d.cirugia),
           p_visto: d.visto as unknown as Json | undefined,
         }),
       )
@@ -1491,11 +1502,13 @@ export async function egresar(
           p_egreso_en: d.egresoEn,
           p_sin_cirugia: d.sinCirugia,
           p_clave: d.clave,
+          p_cirugia: d.cirugia && cirugiaParaLaBase(d.cirugia),
           p_visto: d.visto as unknown as Json | undefined,
         }),
       )) as unknown as {
     egresado: boolean;
     repetido: boolean;
+    quirofano?: unknown;
     estado: EstadoEstancia;
     pendientes_cerrados: number;
     egreso_en?: string | null;
@@ -1510,6 +1523,7 @@ export async function egresar(
     egresoEn: r.egreso_en ?? null,
     egreso: r.egreso_capturado_en ?? null,
     registradoDespues: r.registrado_despues === true,
+    quitadas: quitadasDe(r.quirofano),
   };
 }
 
@@ -1574,23 +1588,24 @@ export async function marcarPreparacion(
 /**
  * Deshace ese egreso (`egreso`: cuándo se registró; 1376), cualquiera hasta el siguiente corte de las 07:00; después solo
  * el jefe y con motivo. El que registró otra persona, solo con `deOtraPersona` (se enseñó quién y cuándo, y se confirmó).
- * Si ya se deshizo o hay otro, no cambia nada y lo dice.
+ * Si ya se deshizo o hay otro, no cambia nada y lo dice. En el mismo guardado regresa su cirugía, si su lugar sigue libre (1475).
  */
 export async function deshacerEgreso(
   cliente: ClienteSupabase,
   estanciaId: string,
   d: { egreso: string; motivo?: string; deOtraPersona?: boolean },
-): Promise<Estancia> {
-  return llamar(
+): Promise<{ cama: string | null; cirugias: CirugiaDeRegreso[] }> {
+  const r = (await llamar(
     cliente,
-    "fn_deshacer_egreso",
+    "fn_regresar_al_censo",
     sinVacios({
       p_estancia: estanciaId,
       p_motivo: d.motivo,
       p_egreso: d.egreso,
       p_de_otra_persona: d.deOtraPersona === true,
     }),
-  );
+  )) as unknown as { cama: string | null; quirofano?: unknown };
+  return { cama: r.cama, cirugias: regresadasDe(r.quirofano) };
 }
 
 // ── Ronda 2: pendientes libres, novedad, anular, retiro por error, tratante ────
