@@ -79,6 +79,7 @@ import {
   type OrdenFilas,
   type PestanaCenso,
 } from "@/lib/dominio/censo/vista";
+import { afiliacionParaCopiar } from "@/lib/dominio/censo/afiliacion";
 import type { MiVistaCenso } from "@/lib/datos/censo/vista";
 import { IndicadorActividad } from "@/componentes/ui/Boton";
 import { useEnCaminoDe } from "../_piso/en-camino";
@@ -281,7 +282,7 @@ function crearColumnas(
       ocultable: false,
       copiable: true,
       valor: (p) => p.paciente.nss ?? "",
-      texto: (p) => p.paciente.nss_completo ?? p.paciente.nss ?? "",
+      texto: (p) => afiliacionParaCopiar(p.paciente.nss_completo ?? p.paciente.nss),
       numerica: true,
     },
     {
