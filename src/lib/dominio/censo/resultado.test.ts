@@ -60,6 +60,11 @@ describe("el material elegido (1295)", () => {
       ),
     ).toBe("Vale impreso · M-000005");
   });
+  it("trae la impresión que quien mira puede quitar, si la base la da", () => {
+    const de = (material: object) => leerResultado({ material })?.material?.impresion;
+    expect(de({ folio: 5, impreso_en: "2026-12-23T12:00:00Z", impresion: "i-1" })).toBe("i-1");
+    expect(de({ folio: 5, impreso_en: "2026-12-23T12:00:00Z" })).toBeNull();
+  });
   it("el vale de antes conserva su nota, y lo que escribió alguien no se esconde", () => {
     expect(textoResultado(hecho("Material solicitado", {}))).toBe("Material solicitado");
     expect(notaDelCierre("Lo trae el proveedor", { material: { folio: 5 } })).toBe(

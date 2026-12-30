@@ -24,12 +24,17 @@ import {
   deshacerVuelta,
   ErrorCenso,
   fallaCenso,
+  marcarSolicitudesImpresas,
+  noSeImprimieron,
   leerCuentasDelPendiente,
   marcarSolicitudImpresa,
   registrarDonadores,
   solicitarSinImprimir,
+  solicitarVariasSinImprimir,
   valoracionNoApta,
   type PedidoDelHilo,
+  type PedidoDeVarias,
+  type PrimerTiempo,
   type RespuestaHilo,
 } from "@/lib/datos/censo";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
@@ -98,7 +103,7 @@ const limpio = (x: unknown, max: number) =>
 export async function solicitarSinImprimirAccion(
   pendienteId: string,
   clave?: string,
-): Promise<Resultado<Cambio>> {
+): Promise<Resultado<Cambio & { solicitudId: string }>> {
   if (!UUID.test(pendienteId)) return { ok: false, error: "Pendiente desconocido." };
   return conCaptura(async (c) => {
     const s = await solicitarSinImprimir(
@@ -106,7 +111,7 @@ export async function solicitarSinImprimirAccion(
       pendienteId,
       clave && UUID.test(clave) ? clave : undefined,
     );
-    return { cambio: !s.repetida };
+    return { cambio: s.cambio, solicitudId: s.solicitudId };
   });
 }
 
@@ -117,7 +122,7 @@ export async function solicitarSinImprimirAccion(
 export async function marcarSolicitudImpresaAccion(
   formatoEmitidoId: string,
   clave?: string,
-): Promise<Resultado<Cambio>> {
+): Promise<Resultado<Cambio & Pick<PrimerTiempo, "solicitudId" | "modo">>> {
   if (!UUID.test(formatoEmitidoId)) return { ok: false, error: "Hoja desconocida." };
   return conCaptura(async (c) => {
     const s = await marcarSolicitudImpresa(
@@ -125,8 +130,23 @@ export async function marcarSolicitudImpresaAccion(
       formatoEmitidoId,
       clave && UUID.test(clave) ? clave : undefined,
     );
-    return { cambio: !s.repetida };
+    return { cambio: s.cambio, solicitudId: s.solicitudId, modo: s.modo };
   });
+}
+
+/** Las hojas que salieron juntas: cada pendiente pasa a «recabar». Una que falle no detiene a las demás. */
+export async function marcarImpresasAccion(hojas: PedidoDeVarias[]) {
+  return conCaptura((c) => marcarSolicitudesImpresas(c, hojas), true, true);
+}
+
+/** «Ya las entregué sin imprimir», de varios pendientes. */
+export async function entregadasSinImprimirAccion(pendientes: PedidoDeVarias[]) {
+  return conCaptura((c) => solicitarVariasSinImprimir(c, pendientes), true, true);
+}
+
+/** «No se imprimió»: regresa esas impresiones (o entregas) y nada más (1527). */
+export async function noSeImprimioAccion(solicitudes: PedidoDeVarias[]) {
+  return conCaptura((c) => noSeImprimieron(c, solicitudes), true, true);
 }
 
 /**

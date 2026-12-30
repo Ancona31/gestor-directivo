@@ -394,7 +394,7 @@ test("computadora: en la ficha del que egresó se pliega y se copia; no se corri
   await expect.poll(abiertas).toBeGreaterThan(3);
   const copiado = () => page.evaluate(() => navigator.clipboard.readText());
   await ficha.getByRole("button", { name: /^Copiar NSS/ }).click();
-  await expect.poll(copiado).toMatch(/^\d{10,11}/);
+  await expect.poll(copiado).toMatch(/^\d{10,11}$/);
   for (const nombre of ["Copiar datos del paciente", "Copiar datos"]) {
     await page.evaluate(() => navigator.clipboard.writeText(""));
     await ficha.getByRole("button", { name: nombre, exact: true }).click();

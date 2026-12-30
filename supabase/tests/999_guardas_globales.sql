@@ -451,6 +451,14 @@ begin
     -- 1406 · Completar con foto y su «Deshacer», juntos.
     ('app.fn_cerrar_con_fotos(uuid, uuid[], text, uuid)', '{authenticated}'),
     ('app.fn_deshacer_con_fotos(uuid, uuid)', '{authenticated}'),
+    -- 1527 · «No se imprimió»: regresa una solicitud, por su id.
+    ('app.fn_no_se_imprimio(uuid, uuid)', '{authenticated}'),
+    -- En qué van unas hojas con folio: solo las del servicio de la sesión.
+    ('app.fn_estado_de_hojas(uuid[])', '{authenticated}'),
+    ('app.quien_cambio_tras_pedir(public.pendientes, timestamp with time zone)', '{}'),
+    ('app.solicitud_json(uuid)', '{}'),
+    ('app.hoja_reemplazada_por(uuid, uuid)', '{}'),
+    ('app.exigir_hoja_que_vale(uuid, uuid)', '{}'),
     ('app.pendiente_deshecho(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo(public.pendientes)', '{authenticated}'),
     ('app.pendiente_se_deshizo_json(public.pendientes)', '{}'),
@@ -1653,6 +1661,7 @@ begin
     ('app.material_nombre_de(uuid, text)', '{}'),
     ('app.pedido_material(uuid, uuid)', '{authenticated}'),
     ('app.estados_material(uuid[], uuid[])', '{authenticated}'),
+    ('app.vale_impreso_mio(uuid)', '{authenticated}'),
     ('app.vale_material(uuid, uuid)', '{authenticated}'),
     ('app.fn_marcar_opcion_material(uuid, text, integer, jsonb, uuid)', '{authenticated}'),
     ('app.proveedor_de_la_sesion()', '{}'),

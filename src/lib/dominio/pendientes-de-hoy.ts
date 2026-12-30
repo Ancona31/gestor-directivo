@@ -30,6 +30,7 @@ import {
   type NodoHilo,
   type OrigenPendiente,
   type ProgramarCirugia,
+  type HojaRegresada,
   type SolicitudPendiente,
   type TiempoPendiente,
   type TipoPendiente,
@@ -382,7 +383,9 @@ export function textoPedido(
  */
 export function tiempoDelPedido(
   p: Pick<PedidoDeHoy, "tipo" | "estado" | "solicitud"> &
-    Partial<Pick<PedidoDeHoy, "pedidoEn" | "hilo" | "programar">>,
+    Partial<Pick<PedidoDeHoy, "pedidoEn" | "hilo" | "programar">> & {
+      hojaRegresada?: HojaRegresada | null;
+    },
   zona: string | null | undefined,
   ahora: string | Date = new Date(),
 ): { paso: TiempoPendiente | "espera" | "programar"; texto: string } | null {

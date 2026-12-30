@@ -12,6 +12,7 @@ import { clases } from "@/componentes/ui/clases";
 import { fallaDeAccion } from "@/lib/navegacion/acciones";
 import { fotosGuardadasAccion } from "./acciones-adjuntos";
 import type { PendienteDeHoja, QuitarDesdeHoja } from "./CicloPendiente";
+import { NoSalioLaHoja, type AlNoSalio } from "./formatos/HojaRecienImpresa";
 import type { OrigenFoto } from "./FotoDePendiente";
 
 export interface SalidasDeLaHoja {
@@ -22,6 +23,7 @@ export interface SalidasDeLaHoja {
   /** Con la foto que ya tenía guardada. */
   alCerrarConSuFoto: (p: PendienteDeHoja) => void;
   alReimprimir: (p: PendienteDeHoja) => void;
+  alNoSalio: AlNoSalio;
 }
 
 /**
@@ -73,6 +75,7 @@ export function SalidasDeLaFoto({
   quitar,
   alCerrarSinFoto,
   alReimprimir,
+  alNoSalio,
   deshabilitado = false,
 }: Omit<SalidasDeLaHoja, "alCerrarConSuFoto"> & {
   /** Las que ya tiene (`useFotosQueYaTiene`): con alguna no se ofrece «sin foto». */
@@ -102,6 +105,12 @@ export function SalidasDeLaFoto({
           Reimprimir solicitud
         </Boton>
       ) : null}
+      <NoSalioLaHoja
+        solicitud={p.solicitud}
+        texto={p.texto}
+        alElegir={(reabrir) => alNoSalio(p, reabrir)}
+        deshabilitado={deshabilitado}
+      />
     </div>
   );
 }
