@@ -59,11 +59,11 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 RELEVO 30-dic-2026 (quincuagésima sexta parte, 07:20 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 
 - **137 (PR 424): unido.** `develop` ya trae A, B, 424 y el bloque de Piso (`33bf3bb6a`, 1500 a 1504).
-- **`bloque-lista`** `076ffa413` (copia `wt-lista`, sin PR): `develop` al día + 1505 (135, 138) + 1506 (139 de Quirófano, `6711bc657`, revisada). Unitarias 5420 y SQL en verde.
+- **`bloque-lista`** `4a6acf32b` (copia `wt-lista`, sin PR): `develop` al día + 1505 (135, 138) + 1506 (139 de Quirófano, `6711bc657`, revisada) + 1511 (`qx-colegiada-guardada`, `23a8859ad`, la pasó Rendimiento). Unitarias 5420 antes de la 1511; SQL en verde. La 1486 tarda más de un minuto: no cortarla.
 - **Piso dará UNA sola punta**, `piso/para-bloque-lista`: 136, 127 d, 141 (1507), 143 (1509, quizá 1510 de Quirófano) y 1512. No unir sus ramas por separado ni antes de que la entregue. Sin hora límite del PM.
 - **142 en curso:** rama `adm-valoracion-en-piso` (`97cec0a54`, copia `wt-142`) = `bloque-lista` + los dos commits de la 1507 + **1508**. Al llegar la punta de Piso, pasar a `bloque-lista` solo lo mío (`cherry-pick` de los commits de la 1508).
   - 1508: grupo `int`; `app.atencion_valoraciones` (nombre del catálogo o nulo); `app.atencion_en_piso` agrega `valoraciones` y `listo`; `atencion_cirugia_de` dice `int` también al jefe («Falta: valoración por otro servicio»). Pantalla: `renglonesDeFaltas` en `dominio/atencion.ts`, `piezas.tsx`, `Fecha.tsx`, `Piso.tsx`.
-  - Base local `b7`; `bash $SP/b7.sh 1508 1458 999 …` la rehace y prueba. **Falta:** que pase la prueba 1508, tipos, unitarias, eslint, `verificar`, `verificar-guardados --bd`, `probar-vaciar`, un caso en `e2e/atencion-paciente.spec.ts`, captura para el PM y Ángel antes de publicar, y revisión de Piso y Acceso.
+  - **Hecha** (`1cfabaddc`): SQL, 5423 unitarias, tipos, `verificar`, guardados y navegador 5 de 5. En revisión con Piso y Acceso; capturas al PM. Base local `b7` (`bash $SP/b7.sh 1508 1458 999 …`). Falta `probar-vaciar`.
   - Decir al PM: el catálogo de fábrica tiene 10 servicios y **no trae Neumología** (su ejemplo): saldría «Valoración por otro servicio» hasta que se agregue. Y al ya programado Piso no le cuenta la valoración: no sale en «Falta».
 - **Después:** repetir todo sobre `bloque-lista` completo y armar un solo PR. Falta también el sí de Ángel a la captura de la 139.
 
