@@ -543,6 +543,7 @@ begin
     ('app.atencion_suspendidas()', '{authenticated}'),
     ('app.fn_contestar_suspendida(uuid, uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_enlace_del_paciente(text, uuid, bytea, integer, uuid)', '{authenticated}'),
+    ('app.fn_direccion_para_el_paciente()', '{authenticated}'),
     ('app.fn_contestar_caso(uuid, text, text, uuid)', '{authenticated}'),
     ('app.fn_respuestas_de_atencion(jsonb, jsonb, uuid)', '{authenticated}'),
     -- Archivos (0018)

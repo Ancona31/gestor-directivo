@@ -1,3 +1,4 @@
+import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { Salida, SesionJefe } from "@/lib/datos/jefatura/comun";
 import type { PeticionDelPaciente, RespuestaAlPaciente } from "@/lib/dominio/atencion-paciente";
 import { leerAtencion, quejasDelMes } from "@/lib/datos/atencion";
@@ -10,6 +11,7 @@ import type {
   Quejas,
 } from "@/lib/dominio/atencion";
 import {
+  direccionParaElPaciente as direccionConSuClave,
   enlaceDeLaTele as conSuClave,
   enlaceDelPaciente as delPaciente,
   imagenDeLaTele as imagenConToken,
@@ -74,6 +76,17 @@ export async function enlaceDeLaTele(
   origen: string,
 ): Promise<Salida<EnlaceDeLaTele>> {
   return conSuClave(s, accion, visto, origen);
+}
+
+/**
+ * La dirección de la entrada del paciente, para el QR de un papel del servicio (jefe y personal). Sin el sello del día: con
+ * ella no se saca turno. Null: no se pone QR. Falla si la base no contestó.
+ */
+export async function direccionParaElPaciente(
+  cliente: ClienteSupabase,
+  origen: string,
+): Promise<string | null> {
+  return direccionConSuClave(cliente, origen);
 }
 
 /** Lo mismo, con la dirección que se le da al paciente. */
