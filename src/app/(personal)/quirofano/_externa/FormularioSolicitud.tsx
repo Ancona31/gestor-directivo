@@ -349,8 +349,8 @@ export function FormularioSolicitud({
           titulo={`${enviada.paciente} ya está en la cola de consulta externa`}
           anunciar="cortes"
         >
-          La jefatura le da fecha. Entrégale su comprobante: con él revisa si ya tiene fecha
-          tentativa.
+          La jefatura le da fecha. Entrégale su comprobante: si trae código, con él revisa si ya
+          tiene fecha tentativa.
         </Aviso>
         {enviada.sinSubir.length ? (
           <Aviso tono="atencion" titulo="Algunos archivos no se subieron">

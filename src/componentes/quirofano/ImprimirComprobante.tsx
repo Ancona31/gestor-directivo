@@ -18,7 +18,7 @@ export function ImprimirComprobante({
       titulo="Comprobante del paciente"
       tituloVista="Vista previa del comprobante"
       sujeto="El comprobante"
-      descripcion="Media carta. Entrégaselo al paciente: con él revisa si ya tiene fecha tentativa."
+      descripcion="Media carta. Entrégaselo al paciente: si trae código, con él revisa si ya tiene fecha tentativa."
       orientacion="horizontal"
       archivo="comprobante-de-cirugia.pdf"
       errorGenerico="No se pudo generar el comprobante."
