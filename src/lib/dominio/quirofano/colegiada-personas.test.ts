@@ -179,7 +179,6 @@ describe("lista: filtros y resumen", () => {
       programan: 1,
       asisten: 1,
       moderadores: 1,
-      reciben: 1,
       porCorreo: 1,
       porTelegram: 1,
       conFaltante: 2,

@@ -6,6 +6,7 @@ import {
   altaAlDia,
   altasDesdeBase,
   avisoAlta,
+  avisoSigueDeAlta,
   bloqueosDelAlta,
   detalleParaCuando,
   diasHasta,
@@ -167,4 +168,10 @@ it("«Alta para mañana» pasa a «Alta para hoy» al cambiar el día, sin otra 
   };
   expect(tituloAltaIniciada(altaAlDia(leida, "2026-12-25"))).toBe("Alta para mañana");
   expect(tituloAltaIniciada(altaAlDia(leida, "2026-12-26"))).toBe("Alta para hoy");
+});
+
+it("al deshacer «Diferir alta» se dice si el grave quedó como lo dejó alguien más", () => {
+  expect(avisoSigueDeAlta(null)).toBe("Sigue de alta");
+  expect(avisoSigueDeAlta(true)).toBe("Sigue de alta · Sigue grave");
+  expect(avisoSigueDeAlta(false)).toBe("Sigue de alta · Ya no está grave");
 });
