@@ -14,6 +14,7 @@ import { useAsignados } from "./Asignados";
 import { usePiso } from "./contexto";
 import { useLoEsperado } from "./esperados";
 import { RECIEN_PROPIO_MS } from "@/lib/dominio/pendientera/toque-propio";
+import { loDeslizado, type Salto } from "./recorte";
 import { useEspera } from "./espera-propia";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 
@@ -60,26 +61,19 @@ function medir(raiz: HTMLElement | null, renglon: string): Lugares {
       .map((r) => [r, { de: deQuien(suRenglon(r)), caja: cajaDe(r, vistos) }] as const),
   );
 }
-type Deslizado = Map<Element, readonly [x: number, y: number]>;
-const deslizadoDe = (e: Element) => [e.scrollLeft, e.scrollTop] as const;
 /**
  * Lo que el navegador deslizó junto con el cambio (si arriba se va un renglón, compensa para que lo que se ve siga en
  * su lugar): cada caja pasa a donde estaría hoy el punto de la pantalla que ocupaba.
  */
-function comoSeVeia(habia: Lugares, deslizado: Deslizado): Lugares {
-  const saltos = [...deslizado].flatMap(([d, [x, y]]) => {
-    const [xx, yy] = deslizadoDe(d);
-    deslizado.set(d, [xx, yy]);
-    return xx === x && yy === y ? [] : [[d, xx - x, yy - y] as const];
-  });
+function comoSeVeia(habia: Lugares, saltos: readonly Salto<Element>[]): Lugares {
   if (!saltos.length) return habia;
   return new Map(
     [...habia].map(([n, { de, caja }]) => {
       let [x, y] = caja;
-      for (const [d, dx, dy] of saltos)
-        if (d.contains(n) || !n.isConnected) {
-          x += dx;
-          y += dy;
+      for (const s of saltos)
+        if (s.de.contains(n) || !n.isConnected) {
+          x += s.x;
+          y += s.y;
         }
       return [n, { de, caja: [x, y, caja[2], caja[3]] as const }] as const;
     }),
@@ -129,7 +123,7 @@ export function useRecienMovidos(
   const pintada = useRef(false);
   const crece = useRef<ResizeObserver | null>(null);
   /** Cuánto llevaba deslizado cada parte la última vez que se deslizó. */
-  const deslizado = useRef<Deslizado>(new Map());
+  const [deslizado] = useState(() => loDeslizado<Element>());
   const mirar = useCallback(
     (porque?: "datos" | "confirma") => {
       const previo = antes.current;
@@ -147,12 +141,15 @@ export function useRecienMovidos(
         const era = enPagina.get(n)?.caja;
         return igual(caja, era, 0) && igual(caja, era, 2);
       });
-      if (nadaCambio) {
+      const recorte = deslizado.hayRecorte();
+      if (nadaCambio && !recorte) {
         // De poco en poco también se recorre.
         if (donde.size === enPagina.size) previo.donde = enPagina;
         return;
       }
-      const habia = comoSeVeia(enPagina, deslizado.current);
+      const saltos = deslizado.saltos();
+      const habia = comoSeVeia(enPagina, saltos);
+      const recortes = saltos.filter((s) => s.recorte);
       const cajas = (l: Lugares) => {
         // El mismo pendiente (o el encabezado) puede pintarse de nuevo en su lugar.
         const suyas = new Map(
@@ -161,15 +158,19 @@ export function useRecienMovidos(
         return (n: Element) => l.get(n)?.caja ?? suyas.get(donde.get(n)!.de);
       };
       const [enLaPagina, aLaVista] = [cajas(enPagina), cajas(habia)];
-      // Se movió si cambió de lugar en la página y también a la vista: deslizar o compensar no mueven nada.
+      // Se movió si cambió de lugar en la página y también a la vista: deslizar o compensar no mueven nada. Lo que
+      // el navegador regresó porque ya no cabía se movió aunque en la página siga en su lugar.
       const quieto = (n: Element, desde: number) =>
-        igual(donde.get(n)!.caja, enLaPagina(n), desde) ||
+        (igual(donde.get(n)!.caja, enLaPagina(n), desde) &&
+          !recortes.some((s) => s.de.contains(n))) ||
         igual(donde.get(n)!.caja, aLaVista(n), desde);
       const cambio = [...donde.keys()].filter((n) => !quieto(n, 0) || !quieto(n, 2));
       if (!cambio.length) return;
       const ahora = performance.now();
       cambios.current = [
-        ...cambios.current.filter((c) => ahora < c.hasta),
+        ...cambios.current
+          .filter((c) => ahora < c.hasta)
+          .map((c) => ({ ...c, habia: comoSeVeia(c.habia, recortes) })),
         {
           movidos: new Set(cambio.filter((n) => !quieto(n, 0))),
           habia,
@@ -178,7 +179,7 @@ export function useRecienMovidos(
         },
       ];
     },
-    [raiz, renglon],
+    [raiz, renglon, deslizado],
   );
   useEffect(() => {
     let cuadro = 0;
@@ -204,7 +205,10 @@ export function useRecienMovidos(
     };
     const alDeslizar = (e?: Event) => {
       const d = e?.target instanceof Element ? e.target : document.scrollingElement;
-      if (d) deslizado.current.set(d, deslizadoDe(d));
+      if (!d) return;
+      // El navegador también avisa así cuando lo regresó él.
+      if (deslizado.recortado(d)) mirar();
+      deslizado.apuntar(d);
     };
     alDeslizar();
     const cambia = new MutationObserver(enEsteCuadro);
@@ -236,7 +240,7 @@ export function useRecienMovidos(
       window.removeEventListener("scroll", alDeslizar, { capture: true });
       for (const g of GESTOS) window.removeEventListener(g, alGesto, true);
     };
-  }, [mirar]);
+  }, [mirar, deslizado]);
   useLayoutEffect(() => {
     const previo = antes.current;
     if (!previo) {
@@ -382,31 +386,46 @@ export function BajoElDedo({
   const antes = useRef<{ vista: Vista; hasta: number }[]>([]);
   const abre = useRef(false);
   const pantalla = useRef("");
+  const [deslizado] = useState(() => loDeslizado<Element>());
   const seAcomoda = useRef(Number.NEGATIVE_INFINITY);
-  const mirar = useCallback((hubo?: readonly MutationRecord[], llego = false) => {
-    const t = performance.now();
-    const mide = [innerWidth, innerHeight, visualViewport?.height].join();
-    if (mide !== pantalla.current || hubo?.some((c) => c.attributeName === "open"))
-      seAcomoda.current = Math.max(seAcomoda.current, t + SE_ACOMODA_MS);
-    pantalla.current = mide;
-    const vista: Vista = new Map(
-      [...(raiz.current?.querySelectorAll<HTMLElement>(BOTON) ?? [])]
-        .filter((b) => b.offsetParent)
-        .map((b) => [cual(b), cajaDe(b.closest<HTMLElement>(RENGLON) ?? b)] as const),
-    );
-    const previa = ahora.current;
-    const igual =
-      vista.size === previa.size &&
-      [...vista].every(([b, caja]) => previa.get(b)?.every((n, i) => n === caja[i]));
-    if (igual) return;
-    ahora.current = vista;
-    if (abre.current) antes.current = [];
-    else if (llego || t > seAcomoda.current)
-      antes.current = [
-        ...antes.current.filter((v) => t - v.hasta < DE_PASO_MS),
-        { vista: previa, hasta: t },
-      ];
-  }, []);
+  const mirar = useCallback(
+    (hubo?: readonly MutationRecord[], llego = false) => {
+      const t = performance.now();
+      const mide = [innerWidth, innerHeight, visualViewport?.height].join();
+      if (mide !== pantalla.current || hubo?.some((c) => c.attributeName === "open"))
+        seAcomoda.current = Math.max(seAcomoda.current, t + SE_ACOMODA_MS);
+      pantalla.current = mide;
+      const vista: Vista = new Map(
+        [...(raiz.current?.querySelectorAll<HTMLElement>(BOTON) ?? [])]
+          .filter((b) => b.offsetParent)
+          .map((b) => [cual(b), cajaDe(b.closest<HTMLElement>(RENGLON) ?? b)] as const),
+      );
+      // Si el navegador regresó la página porque ya no cabía, todo bajó a la vista aunque siga en su lugar.
+      let [dx, dy] = [0, 0];
+      for (const s of deslizado.saltos())
+        if (s.recorte && s.de.contains(raiz.current)) {
+          dx += s.x;
+          dy += s.y;
+        }
+      const recorrer = (v: Vista): Vista =>
+        dx || dy ? new Map([...v].map(([b, [x, y, an, al]]) => [b, [x + dx, y + dy, an, al]])) : v;
+      const previa = recorrer(ahora.current);
+      const igual =
+        vista.size === previa.size &&
+        [...vista].every(([b, caja]) => previa.get(b)?.every((n, i) => n === caja[i]));
+      if (igual) return;
+      ahora.current = vista;
+      if (abre.current) antes.current = [];
+      else if (llego || t > seAcomoda.current)
+        antes.current = [
+          ...antes.current
+            .filter((v) => t - v.hasta < DE_PASO_MS)
+            .map((v) => ({ ...v, vista: recorrer(v.vista) })),
+          { vista: previa, hasta: t },
+        ];
+    },
+    [deslizado],
+  );
   // Cada lectura trae otra lista: cuenta si cambió lo que dice.
   const asignados = JSON.stringify(useAsignados().lista);
   const vistos = useRef(propio);
@@ -429,6 +448,14 @@ export function BajoElDedo({
     });
     const crece = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => mirar());
     const mide = () => mirar();
+    const alDeslizar = (e?: Event) => {
+      const d = e?.target instanceof Element ? e.target : document.scrollingElement;
+      if (!d) return;
+      if (deslizado.recortado(d)) mirar();
+      deslizado.apuntar(d);
+    };
+    alDeslizar();
+    window.addEventListener("scroll", alDeslizar, { capture: true, passive: true });
     window.addEventListener("resize", mide);
     window.visualViewport?.addEventListener("resize", mide);
     crece?.observe(document.body);
@@ -436,10 +463,11 @@ export function BajoElDedo({
     return () => {
       cambia.disconnect();
       crece?.disconnect();
+      window.removeEventListener("scroll", alDeslizar, { capture: true });
       window.removeEventListener("resize", mide);
       window.visualViewport?.removeEventListener("resize", mide);
     };
-  }, [mirar]);
+  }, [mirar, deslizado]);
   function alTocar(e: MouseEvent) {
     const b = (e.target as HTMLElement).closest<HTMLElement>(BOTON);
     const yo = raiz.current;

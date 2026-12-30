@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { rutaDelVale, useImprimirVale } from "@/componentes/material";
-import { fuentesDeVale } from "../_material/ImprimirVale";
+import { useFuentesDeVale } from "../_material/ImprimirVale";
 import { BotonesNoSalio } from "./formatos/HojaRecienImpresa";
 
 /** Un vale de material recién impreso que no salió. */
@@ -33,7 +33,7 @@ export function ValeDelPiso({
   const vale = useImprimirVale({
     ruta: rutaDelVale(destino),
     paciente: de.paciente,
-    fuentes: fuentesDeVale(destino),
+    fuentes: useFuentesDeVale(destino),
     alCambiar,
   });
   const hecho = useRef(false);

@@ -1,0 +1,448 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { comoResidente, escenario, sinAvisoTardio, type Escenario } from "./apoyo/otro-paciente";
+import { esperarHidratacion } from "./apoyo/reposo";
+import { haySupabase, motivoSinSupabase } from "./apoyo/supabase";
+
+/**
+ * Con la lista bajada hasta el final, si otra persona quita el último, la página se acorta y el navegador la regresa:
+ * todo baja un renglón bajo el dedo. El toque que ya venía no cae en otro paciente; pasado el momento, sí cuenta. Con
+ * toque real (`click()` de Playwright desliza solo). Datos ficticios.
+ */
+test.skip(!haySupabase, motivoSinSupabase);
+test.describe.configure({ timeout: 180_000 });
+
+const EN_VIVO = { timeout: 30_000 };
+// Bajitos: que nueve pacientes no quepan.
+const APARATOS = [
+  ["teléfono", { width: 390, height: 640 }],
+  ["iPad", { width: 820, height: 560 }],
+  ["computadora", { width: 1280, height: 420 }],
+] as const;
+type Pantalla = { width: number; height: number };
+
+async function pendientes(browser: Browser, e: Escenario, viewport: Pantalla) {
+  // Alguien ya completó uno: «Hechos» ya está abajo y no compensa al que se va.
+  await e.resolver(0);
+  const page = await comoResidente(browser, e, viewport);
+  await page.goto("/pendientes");
+  await sinAvisoTardio(page);
+  const todos = page.locator('[data-filtro="todos"]');
+  await esperarHidratacion(todos);
+  await todos.click();
+  await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+  return page;
+}
+async function censo(browser: Browser, e: Escenario, viewport: Pantalla) {
+  const page = await comoResidente(browser, e, viewport);
+  await page.goto("/censo");
+  await sinAvisoTardio(page);
+  return page;
+}
+
+type Sonda = { cambio: number; toco?: { ms: number; en: string | null } };
+/**
+ * Baja hasta el final todo lo que se desliza, apunta al penúltimo y vigila cuándo se mueve. `renglon` son los de
+ * pacientes; `dentro`, a qué se le toca.
+ */
+async function apuntarAlFinal(
+  page: Page,
+  renglon: string,
+  dentro: string | null,
+  /** Sin bajar: al tercero, y quien se va es el primero de arriba que no es el elegido. */
+  enMedio = false,
+) {
+  await page.waitForTimeout(2_500); // el canal ya escucha
+  if (!enMedio)
+    await page.evaluate((sel) => {
+      const uno = [...document.querySelectorAll<HTMLElement>(sel)]
+        .filter(
+          (r) =>
+            r.offsetParent && (!sel.startsWith("li") || r.innerText.includes("Paciente Prueba")),
+        )
+        .at(-1)!;
+      for (let x: HTMLElement | null = uno; x; x = x.parentElement)
+        if (x.scrollHeight > x.clientHeight) x.scrollTop = x.scrollHeight;
+    }, renglon);
+  await page.waitForTimeout(1_000);
+  return page.evaluate(
+    ([sel, dentro, enMedio]) => {
+      const w = window as unknown as { sonda: Sonda };
+      const letra = (r?: Element | null) => {
+        const t = (r as HTMLElement)?.innerText ?? "";
+        const cama = /\b30(\d)\b/.exec(t)?.[1];
+        return (
+          /Paciente Prueba ([A-Z])/.exec(t)?.[1] ??
+          (cama
+            ? String.fromCharCode(64 + Number(cama))
+            : ("ABCDEF"[
+                [
+                  /curaci/i,
+                  /transfu/i,
+                  /ambulancia/i,
+                  /electro/i,
+                  /tele de/i,
+                  /donador/i,
+                ].findIndex((x) => x.test(t))
+              ] ?? null))
+        );
+      };
+      const filas = [...document.querySelectorAll<HTMLElement>(sel)].filter(
+        (r) => r.offsetParent && letra(r),
+      );
+      const [r, ultimo] = enMedio ? [filas[2], filas[1]] : filas.slice(-2);
+      const c = (dentro ? r.querySelector(dentro)! : r).getBoundingClientRect();
+      const punto = [
+        dentro ? c.x + c.width / 2 : c.x + Math.min(160, c.width / 2),
+        c.y + c.height / 2,
+      ] as const;
+      const alto = r.getBoundingClientRect().top;
+      const s: Sonda = (w.sonda = { cambio: 0 });
+      const mirar = () => {
+        if (Math.abs(r.getBoundingClientRect().top - alto) > 8) s.cambio = performance.now();
+        else requestAnimationFrame(mirar);
+      };
+      mirar();
+      window.addEventListener(
+        "click",
+        (e) => {
+          if (e.isTrusted)
+            s.toco ??= {
+              ms: Math.round(performance.now() - s.cambio),
+              en: letra((e.target as Element).closest(sel)),
+            };
+        },
+        true,
+      );
+      return { punto, iba: letra(r)!, sale: letra(ultimo)! };
+    },
+    [renglon, dentro, enMedio] as const,
+  );
+}
+async function tocarTras(page: Page, [x, y]: readonly [number, number], ms: number, dedo: boolean) {
+  await page.waitForFunction(
+    (ms) => {
+      const { cambio } = (window as unknown as { sonda: Sonda }).sonda;
+      return cambio && performance.now() - cambio >= ms;
+    },
+    ms,
+    { polling: "raf", ...EN_VIVO },
+  );
+  if (dedo) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+  const toco = () =>
+    page.evaluate(() => (window as unknown as { sonda: Sonda }).sonda.toco ?? null);
+  await expect.poll(toco).not.toBeNull();
+  return (await toco())!;
+}
+const cual = (e: Escenario, letra: string) =>
+  e.pacientes.findIndex((p) => p.nombre.startsWith(`Paciente Prueba ${letra} `));
+
+for (const [aparato, viewport] of APARATOS)
+  for (const ms of [100, 220, 400, 540, 1_000]) {
+    const cuenta = ms > 600;
+    test(`Pendientes por tipo en ${aparato}, al final: otra persona completa el último; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no completa a otro"}`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar", "ABCDEFGHI");
+      const page = await pendientes(browser, e, viewport);
+      const { punto, iba, sale } = await apuntarAlFinal(page, "[data-vigente]", "[data-circulo]");
+      const antes = e.pacientes.map((_, n) => e.estado(n));
+      await e.resolver(cual(e, sale));
+      const toco = await tocarTras(page, punto, ms, aparato !== "computadora");
+      expect(toco.en).not.toBe(iba);
+      expect(toco.en).not.toBeNull();
+      await page.waitForTimeout(2_000);
+      const cambiaron = e.pacientes.filter((_, n) => e.estado(n) !== antes[n]).map((p) => p.nombre);
+      expect(cambiaron.map((n) => n.slice(16, 17)).sort()).toEqual(
+        [sale, ...(cuenta ? [toco.en] : [])].sort(),
+      );
+      await page.context().close();
+    });
+
+    test(`Censo en ${aparato}, al final: egresan al último; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no abre a otro"}`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar", "ABCDEFGHI");
+      const page = await censo(browser, e, viewport);
+      const { punto, iba, sale } = await apuntarAlFinal(page, "li, tbody tr", null);
+      await e.egresar(cual(e, sale));
+      const toco = await tocarTras(page, punto, ms, aparato !== "computadora");
+      expect(toco.en).not.toBe(iba);
+      expect(toco.en).not.toBeNull();
+      await page.waitForTimeout(1_500);
+      const ficha = page.locator("[data-tarjeta-paciente]:visible");
+      if (cuenta)
+        await expect(ficha.first()).toHaveAttribute(
+          "data-tarjeta-paciente",
+          e.pacientes[cual(e, toco.en!)].id,
+        );
+      else await expect(ficha).toHaveCount(0);
+      await page.context().close();
+    });
+  }
+
+// Lo que desliza la persona no espera, aunque la lista se detenga en el final y siga moviéndose sola.
+for (const [aparato, viewport] of APARATOS.slice(0, 2))
+  for (const como of ["con el dedo", "con inercia"] as const)
+    test(`Pendientes por tipo en ${aparato}: deslizar ${como} hasta el final no frena el toque siguiente`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar", "ABCDEFGHI");
+      const page = await pendientes(browser, e, viewport);
+      await page.waitForTimeout(2_500);
+      const cdp = await page.context().newCDPSession(page);
+      const x = viewport.width - 24;
+      const dedo = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: y === undefined ? [] : [{ x, y }],
+        });
+      const [de, a, paso] = [viewport.height - 160, 90, como === "con inercia" ? 40 : 12];
+      const baja = () => page.evaluate(() => document.scrollingElement!.scrollTop);
+      for (let antes = -1; antes !== (await baja());) {
+        antes = await baja();
+        await dedo("touchStart", de);
+        for (let y = de; y > a; y -= paso) await dedo("touchMove", y);
+        // Sin inercia: el dedo se queda quieto antes de soltar.
+        if (como === "con el dedo") {
+          for (let i = 0; i < 8; i++) {
+            await dedo("touchMove", a + (i % 2));
+            await page.waitForTimeout(20);
+          }
+        }
+        await dedo("touchEnd");
+        if (como === "con el dedo") continue;
+        // Con inercia, a que casi se detenga.
+        await page.waitForFunction(
+          () => {
+            const w = window as unknown as { ultimo?: number };
+            const y = document.scrollingElement!.scrollTop;
+            const quieto = w.ultimo === y;
+            w.ultimo = y;
+            return quieto;
+          },
+          null,
+          { polling: "raf" },
+        );
+      }
+      expect(await baja()).toBeGreaterThan(100);
+      const {
+        x: cx,
+        y: cy,
+        letra,
+      } = await page.evaluate(() => {
+        const r = [...document.querySelectorAll<HTMLElement>("[data-vigente]")]
+          .filter((r) => r.offsetParent)
+          .at(-2)!;
+        const c = r.querySelector("[data-circulo]")!.getBoundingClientRect();
+        return {
+          x: c.x + c.width / 2,
+          y: c.y + c.height / 2,
+          letra: /Paciente Prueba ([A-Z])/.exec(r.innerText)![1],
+        };
+      });
+      await page.touchscreen.tap(cx, cy);
+      await expect.poll(() => e.estado(cual(e, letra))).toBe("resuelto");
+      await page.context().close();
+    });
+
+// Lo demás del piso que también se puede bajar hasta el final. `cual`: en quién cae; donde no viene el nombre, su cama.
+const TIPOS = [
+  "curacion",
+  "transfundir",
+  "solicitar_ambulancia",
+  "ecg",
+  "rx_torax",
+  "donadores",
+  "tomar_tsh",
+  "rx_control",
+  "consentimiento",
+];
+type Lugar = {
+  donde: string;
+  viewport: Pantalla;
+  tipos?: string[];
+  /** Cuántos pacientes. */
+  son?: number;
+  abrir: (page: Page) => Promise<void>;
+  renglon: string;
+  dentro: string | null;
+  /** Qué prueba que el toque sí contó. */
+  conto: (page: Page, e: Escenario, antes: string[]) => Promise<boolean>;
+};
+const tomo = async (_: Page, e: Escenario, antes: string[]) =>
+  e.pacientes.some((_, n) => /\|0\|1$/.test(e.huella(n)) && !/\|0\|1$/.test(antes[n]));
+const LUGARES: Lugar[] = [
+  ...APARATOS.map(([aparato, viewport]) => ({
+    donde: `modo pendientes, «Ver todos» en ${aparato}`,
+    viewport,
+    tipos: TIPOS,
+    abrir: async (page: Page) => {
+      await page.goto("/pendientes?vista=modo");
+      await sinAvisoTardio(page);
+      const ver = page.locator("[data-ver-todos]:visible").first();
+      await esperarHidratacion(ver);
+      await ver.click();
+    },
+    renglon: "[data-hoja-todos] li[data-tanda]",
+    dentro: "button",
+    conto: tomo,
+  })),
+  {
+    // Enseña seis: con más, el que se va deja su lugar a otro y no se acorta.
+    donde: "modo pendientes, «Lo que sigue» en computadora",
+    son: 6,
+    viewport: APARATOS[2][1],
+    tipos: TIPOS,
+    abrir: async (page: Page) => {
+      await page.goto("/pendientes?vista=modo");
+      await sinAvisoTardio(page);
+      await esperarHidratacion(
+        page.locator("[data-modo-escritorio] [data-caja=sigue] button").first(),
+      );
+    },
+    renglon: "[data-modo-escritorio] [data-caja=sigue] li[data-tanda]",
+    dentro: "button",
+    conto: tomo,
+  },
+];
+for (const { donde, viewport, tipos, son = 9, abrir, renglon, dentro, conto } of LUGARES)
+  for (const ms of [100, 540, 1_000]) {
+    const cuenta = ms > 600;
+    test(`${donde}, al final: egresan al último; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no cae en otro"}`, async ({
+      browser,
+    }) => {
+      const e = tipos
+        ? await escenario(tipos, undefined, "ABCDEFGHI".slice(0, son))
+        : await escenario("otro", "Avisar al familiar", "ABCDEFGHI");
+      if (tipos) await e.actualizados();
+      const page = await comoResidente(browser, e, viewport);
+      await abrir(page);
+      const { punto, iba, sale } = await apuntarAlFinal(page, renglon, dentro);
+      const antes = e.pacientes.map((_, n) => e.huella(n));
+      await e.egresar(cual(e, sale));
+      const toco = await tocarTras(page, punto, ms, viewport.width < 1280);
+      expect(toco.en).not.toBe(iba);
+      await page.waitForTimeout(1_500);
+      expect(await conto(page, e, antes)).toBe(cuenta);
+      await page.context().close();
+    });
+  }
+
+// Con su hoja abierta, el Resumen espera para ponerse al día: ahí la lista solo se acorta con lo que uno completa.
+for (const [aparato, viewport] of APARATOS)
+  test(`Resumen de piso, su lista en ${aparato}, al final: completar el último y tocar otra vez el mismo punto no completa a otro`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar", "ABCDEFGHI");
+    const page = await comoResidente(browser, e, viewport);
+    await page.goto("/hoy");
+    await sinAvisoTardio(page);
+    const grupo = page.locator("[data-grupo=otro] button:visible, [data-grupo] button:visible");
+    await esperarHidratacion(grupo.first());
+    await grupo.first().click();
+    const filas = page.locator("dialog[open] li[data-vigente]");
+    await expect(filas).toHaveCount(9);
+    await page.waitForTimeout(800);
+    await filas.last().evaluate((r) => {
+      for (let x = r.parentElement; x && x.tagName !== "DIALOG"; x = x.parentElement)
+        x.scrollTop = x.scrollHeight;
+    });
+    await page.waitForTimeout(800);
+    const c = (await filas.last().getByRole("button").last().boundingBox())!;
+    const punto = [c.x + c.width / 2, c.y + c.height / 2] as const;
+    const tocar = () =>
+      viewport.width < 1280 ? page.touchscreen.tap(...punto) : page.mouse.click(...punto);
+    await tocar();
+    await page.waitForTimeout(120);
+    await tocar();
+    await expect.poll(() => e.estado(8)).toBe("resuelto");
+    await page.waitForTimeout(1_500);
+    expect(e.pacientes.filter((_, n) => e.estado(n) === "resuelto")).toHaveLength(1);
+    await page.context().close();
+  });
+
+// iPad y ventana angosta en computadora: a la izquierda, la lista de camas. Elegir otra pone a la vista a otro paciente.
+for (const [aparato, viewport, dedo] of [
+  ["iPad", { width: 820, height: 560 }, true],
+  ["computadora", { width: 1100, height: 440 }, false],
+] as const) {
+  const camas = async (browser: Browser, e: Escenario) => {
+    // Uno ya egresó: «Egresados hoy» ya está debajo y no compensa al que se va.
+    await e.egresar(0);
+    const page = await comoResidente(browser, e, viewport);
+    if (!dedo) {
+      // Con ratón: `comoResidente` da dedo a lo angosto.
+      const ctx = await browser.newContext({
+        viewport,
+        storageState: await page.context().storageState(),
+        serviceWorkers: "block",
+      });
+      await page.context().close();
+      const otra = await ctx.newPage();
+      await otra.goto("/pendientes");
+      return prepara(otra);
+    }
+    await page.goto("/pendientes");
+    return prepara(page);
+  };
+  const prepara = async (page: Page) => {
+    await sinAvisoTardio(page);
+    const todos = page.locator('[data-filtro="todos"]');
+    await esperarHidratacion(todos);
+    await todos.click();
+    await expect(page.locator("[data-elegir-grupo]")).toHaveCount(8);
+    return page;
+  };
+  const elegida = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("[data-elegir-grupo]")]
+        .find((x) => x.getAttribute("aria-current") === "true")
+        ?.getAttribute("aria-label"),
+    );
+  for (const donde of ["al final", "en medio"] as const)
+    for (const ms of [100, 400, 540, 1_000]) {
+      const cuenta = ms > 600;
+      test(`Lista de camas en ${aparato}, ${donde}: egresan a otro; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no abre a otro"}`, async ({
+        browser,
+      }) => {
+        const e = await escenario("otro", "Avisar al familiar", "ABCDEFGHI");
+        const page = await camas(browser, e);
+        if (donde === "en medio") await page.setViewportSize({ ...viewport, height: 700 });
+        const antes = await elegida(page);
+        const { punto, iba, sale } = await apuntarAlFinal(
+          page,
+          "[data-elegir-grupo]",
+          null,
+          donde === "en medio",
+        );
+        await e.egresar(cual(e, sale));
+        const toco = await tocarTras(page, punto, ms, dedo);
+        expect(toco.en).not.toBe(iba);
+        expect(toco.en).not.toBeNull();
+        await page.waitForTimeout(1_000);
+        if (cuenta) expect(await elegida(page)).toContain(`Paciente Prueba ${toco.en}`);
+        else expect(await elegida(page)).toBe(antes);
+        await page.context().close();
+      });
+    }
+
+  test(`Lista de camas en ${aparato}: elegir una tras otra cuenta sin esperar`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar", "ABCDEFGHI");
+    const page = await camas(browser, e);
+    // Que quepan las que se tocan, sin nada encima.
+    await page.setViewportSize({ width: viewport.width, height: 900 });
+    await page.waitForTimeout(1_500);
+    for (const n of [1, 2, 3, 1, 2]) {
+      const c = (await page.locator("[data-elegir-grupo]").nth(n).boundingBox())!;
+      const punto = [c.x + c.width / 2, c.y + c.height / 2] as const;
+      if (dedo) await page.touchscreen.tap(...punto);
+      else await page.mouse.click(...punto);
+      await page.waitForTimeout(60);
+      expect(await elegida(page)).toContain(`Paciente Prueba ${"BCDEFGHI"[n]}`);
+    }
+    await page.context().close();
+  });
+}

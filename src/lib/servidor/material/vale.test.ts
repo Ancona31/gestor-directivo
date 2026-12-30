@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 import { firmaDe } from "./vale";
 
 const medico = {
+  persona: "p1",
   nombre: "Dra. Prueba",
   tipo: "medico_base",
   grado: null,

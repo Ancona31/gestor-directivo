@@ -46,8 +46,10 @@ export interface PropsHojaImprimirPDF {
   /** Atributos de datos para las pruebas: el botón «Imprimir» y la vista previa. */
   datosBoton?: Record<`data-${string}`, string>;
   datosVista?: Record<`data-${string}`, string>;
-  /** La hoja salió: se compartió o se abrió el diálogo de impresión (0540). */
-  alImprimir?: () => void;
+  /** Llegó un PDF y es el que se ve: las cabeceras de su respuesta. */
+  alMostrar?: (cabeceras: Headers) => void;
+  /** La hoja salió: se compartió o se abrió el diálogo de impresión (0540). Con las cabeceras del PDF que salió. */
+  alImprimir?: (cabeceras: Headers) => void;
   /** Se llama al cerrar la hoja (p. ej. para volver a leer «Última impresión»). */
   alCerrar?: () => void;
 }
@@ -76,11 +78,17 @@ export function HojaImprimirPDF({
   imprimirAlAbrir = false,
   datosBoton,
   datosVista,
+  alMostrar,
   alImprimir,
   alCerrar,
 }: PropsHojaImprimirPDF) {
   const [abierto, setAbierto] = useState(false);
-  const [vista, setVista] = useState<{ blob: Blob; url: string; nombre: string } | null>(null);
+  const [vista, setVista] = useState<{
+    blob: Blob;
+    url: string;
+    nombre: string;
+    cabeceras: Headers;
+  } | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [entrega, setEntrega] = useState<Aviso | null>(null);
@@ -127,6 +135,8 @@ export function HojaImprimirPDF({
     control.current = c;
     setCargando(true);
     setError(null);
+    // El panel ofrece el PDF anterior: se quita antes de pedir el nuevo, y no vuelve si éste falla.
+    setEntrega(null);
     try {
       const r = await fetch(ruta, { signal: c.signal, cache: "no-store" });
       if (!r.ok) throw new Error((await r.text()) || errorGenerico);
@@ -137,7 +147,8 @@ export function HojaImprimirPDF({
       const url = URL.createObjectURL(blob);
       if (urlActual.current) URL.revokeObjectURL(urlActual.current);
       urlActual.current = url;
-      setVista({ blob, url, nombre });
+      setVista({ blob, url, nombre, cabeceras: r.headers });
+      alMostrar?.(r.headers);
       setEntrega(null);
     } catch (e) {
       if (c.signal.aborted || (e instanceof DOMException && e.name === "AbortError")) return;
@@ -151,7 +162,7 @@ export function HojaImprimirPDF({
     } finally {
       if (control.current === c) setCargando(false);
     }
-  }, [ruta, archivo, errorGenerico]);
+  }, [ruta, archivo, errorGenerico, alMostrar]);
 
   // Cambió lo que se pide con la hoja abierta (otro alcance, o alguien completó o deshizo algo): se vuelve a generar.
   const rutaVista = useRef(ruta);
@@ -187,7 +198,7 @@ export function HojaImprimirPDF({
 
   const entregar = async () => {
     if (!vista || imprimiendo) return;
-    const { blob, nombre, url } = vista;
+    const { blob, nombre, url, cabeceras } = vista;
     const senal = papel.senal();
     if (camino !== "imprimir") {
       const pdf = new File([blob], nombre, { type: "application/pdf" });
@@ -205,7 +216,7 @@ export function HojaImprimirPDF({
       }
       setEntrega(null);
       const r = await compartir(pdf, nombre);
-      if (r === "compartido") return alImprimir?.();
+      if (r === "compartido") return alImprimir?.(cabeceras);
       if (senal.aborted) return;
       setEntrega(
         r === "cancelado"
@@ -222,7 +233,7 @@ export function HojaImprimirPDF({
     setEntrega(null);
     try {
       const r = await imprimirHojas(await hojasDe(blob), senal);
-      if (r === "abierto") alImprimir?.();
+      if (r === "abierto") alImprimir?.(cabeceras);
       if (senal.aborted) return;
       setEntrega(
         r === "abierto"
@@ -315,7 +326,7 @@ export function HojaImprimirPDF({
                   </button>
                 </p>
               ) : null}
-              {entrega && vista ? (
+              {entrega && vista && !cargando ? (
                 <PanelEntrega
                   mensaje={entrega.mensaje}
                   tono={entrega.tono}

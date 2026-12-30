@@ -8,6 +8,7 @@ import {
   leerParaElPanel,
   marcarValeImpreso,
   quitarValeImpreso,
+  valeConOtraPersona,
   noRequiere,
   pedirMaterialDeSolicitud,
 } from "./pedido";
@@ -189,6 +190,33 @@ describe("«No requiere» y el vale impreso", () => {
       p_estancia: null,
       p_clave: ID,
     });
+  });
+  it("si la hoja lleva a otra persona no se anota: hay que imprimirla otra vez", async () => {
+    const { c, rpc } = cliente(
+      {},
+      { data: null, error: { code: "PT409", hint: "conflicto_version" } },
+    );
+    const r = await marcarValeImpreso(c, { cirugiaId: CIRUGIA }, ID, null);
+    expect(r).toMatchObject({ resultado: { ok: false, viejo: true }, refrescar: false });
+    expect(rpc).toHaveBeenCalledWith(
+      "fn_marcar_vale_impreso",
+      expect.objectContaining({ p_visto: { persona: null } }),
+    );
+    await marcarValeImpreso(c, { cirugiaId: CIRUGIA }, ID, "x");
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+  it("dice si el vale que se ve ya sale con otra persona, y con quién", async () => {
+    const responde = (solicita: object | null) =>
+      ({
+        schema: () => ({ rpc: async () => ({ data: { folio: 5, solicita }, error: null }) }),
+      }) as never;
+    const ver = async (solicita: object | null, papel: string | null) =>
+      (await valeConOtraPersona(responde(solicita), { cirugiaId: CIRUGIA }, papel)).resultado;
+    const sale = { persona: ID, nombre: "Base Uno" };
+    expect(await ver(sale, ID)).toEqual({ ok: true, valor: null });
+    expect(await ver(sale, CIRUGIA)).toEqual({ ok: true, valor: { ahora: "Base Uno" } });
+    expect(await ver({ persona: null }, null)).toEqual({ ok: true, valor: null });
+    expect(await ver({ persona: null }, ID)).toEqual({ ok: true, valor: { ahora: "" } });
   });
   it("quitar una impresión dice cómo quedó, o que ya no estaba", async () => {
     const responde = (data: unknown) =>

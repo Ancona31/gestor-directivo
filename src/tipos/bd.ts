@@ -1716,6 +1716,14 @@ export type Database = {
 "es_zona_de_mexico":
 { Args: { "p_zona": string }; Returns: boolean
                            },
+"especialidad_de":
+{ Args: { "p_servicio": string,"p_texto": string }; Returns: string
+                           },
+"especialidades_conocidas":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "nombre": string,"otras": (string)[]
+            }[]
+                           },
 "espera_cama_abierta_json":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
@@ -2894,7 +2902,7 @@ export type Database = {
 { Args: { "p_clave"?: string,"p_formato_emitido": string }; Returns: Json
                            },
 "fn_marcar_vale_impreso":
-{ Args: { "p_cirugia": string,"p_clave"?: string,"p_estancia": string }; Returns: Json
+{ Args: { "p_cirugia": string,"p_clave"?: string,"p_estancia": string,"p_visto"?: Json }; Returns: Json
                            },
 "fn_material_no_requiere":
 { Args: { "p_clave"?: string,"p_estancia": string,"p_visto"?: Json }; Returns: Json
