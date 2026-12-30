@@ -332,7 +332,7 @@ test("1280 donadores: «Imprimir solicitud» (hemoderivados) → «Confirmar don
         ),
       { timeout: 15_000 },
     )
-    .toBe("resuelto · ");
+    .toBe("resuelto ·");
   await expect(f.locator("[data-donadores-ficha]")).toHaveText("Donadores: 2");
 
   // Preparado antes de entrar: con la hoja de «Transfundir» ya impresa, los donadores nuevos

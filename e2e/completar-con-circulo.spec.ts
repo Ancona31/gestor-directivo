@@ -789,6 +789,8 @@ test("recabar la firma: el círculo la completa directo, con «Agregar comentari
   await hoja.getByLabel("Comentario").fill("Firmó su hija");
   await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(hoja).toBeHidden();
+  // Lo hecho queda plegado en «1 hecho».
+  await page.locator("[data-plegados]").click();
   await expect(renglon(page, "consentimiento").first()).toContainText("Firmó su hija");
   await page.context().close();
 });
