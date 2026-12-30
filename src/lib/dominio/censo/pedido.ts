@@ -221,6 +221,7 @@ export const SERVICIOS_DE_FABRICA: readonly string[] = [
   "Medicina física y rehabilitación",
   "Medicina interna",
   "Nefrología",
+  "Neumología",
   "Neurocirugía",
 ];
 
