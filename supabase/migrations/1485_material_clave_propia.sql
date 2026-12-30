@@ -120,6 +120,11 @@ declare
   v_def text;
   v_veces integer;
 begin
+  -- El buscador lleva «set pg_trgm.word_similarity_threshold»: sin superusuario (Supabase alojado), recrearlo exige que pg_trgm
+  -- ya esté cargado en la sesión (igual que 0989 y 1267).
+  execute format('select %I.word_similarity(%L, %L)',
+                 (select n.nspname from pg_extension x join pg_namespace n on n.oid = x.extnamespace
+                   where x.extname = 'pg_trgm'), 'a', 'a');
   for c in select * from (values
       ('app.buscar_claves_material(text,text,integer)', 'public.claves_material_nacional n', 'app.catalogo_material(l.servicio) n', 1),
       ('app.categorias_claves_material()', 'public.claves_material_nacional n', 'app.catalogo_material(l.servicio) n', 1),
