@@ -4,6 +4,10 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 ## Relevo, 30-dic, 14:50 UTC (lo más nuevo; manda sobre lo de abajo)
 
+**Después, 15:15 UTC:**
+- 152: el PM ya tiene, por mensaje, los renglones por decidir en 9 grupos, el punto 4 y lo que la regla ya contesta. Falta la decisión de Ángel. No se construye nada de la página de la familia.
+- 146: al recargar se queda en «Su turno»; recién sacado no vuelve a preguntar. `adm-su-turno-al-recargar`, sin PR: falta que lo pase Rendimiento y el sí de Ángel a los textos.
+
 **151 DETENIDO por el PM (orden de Ángel): no construir ni subir nada más de la página de la familia.** Guardado en `adm-piso-ya-programada`, `d18bf7e0d`, sin PR, con `develop` y la 1517. Ahí está lo de grave, «En programación» para el jefe, y «Quiero mi fecha» que no sale en urgencia ni en grave. Lo pasaron Acceso, Piso y Base (ensayo), los tres con MCP; navegador, Supabase, vaciar y 5544 unitarias en verde; base completa 456 de 456. Decidido para cuando se retome:
 - Grave: «El paciente está delicado. Pase con su médico tratante a recibir informes.» (cambia lo que hoy dice la rama). Nunca manda a jefatura ni al módulo de informes. La respuesta escrita por el jefe se queda aunque esté grave.
 - Si egresa estando grave, ninguna fecha de cirugía; queda el mensaje general.
