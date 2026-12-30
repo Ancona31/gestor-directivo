@@ -90,7 +90,8 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Bloque A unido** (423, develop f55faa0ea). 399 cerrado.
 - **Staging:** la 1485 falló una vez (faltaba cargar `pg_trgm`); corregida en el PR 426, unido (develop 4891059c) y aplicada en la corrida 52694933302. Staging al día. Bloque B unido (7f499932) y sus diez migraciones aplicadas.
 - **Ensayo como en staging** (hacerlo antes de cada bloque): `scratchpad/sb1475` hace `db reset` hasta un número, `scripts/demo.sh simular|sembrar|mesa` contra 56322 y luego `supabase db push --db-url` desde `scratchpad/push2`. Pasan el bloque B (b356c0805) y Piso (1500 a 1504) sobre la 1485 corregida.
-- **125 de Piso:** PR 427 (74d713e5a) pasa, enviado a Piso y al PM. Revisión del 125 terminada en todos los dueños. Al unirse, revisar la corrida de staging (1500 a 1504).
+- **125 cerrado:** PR 427 unido (33bf3bb6) y 1500 a 1504 aplicadas en staging (corrida 52698640405). Separación de claves y llaves completa.
+- **127 d de Piso** (`piso/agregar-abre-la-hoja`, 1cc3b3091, carpeta `scratchpad/r127`): no pasa todavía. Faltan dos: el doble toque en teléfono elige un tipo, y una hoja que regresa por falla pisa lo nuevo del renglón. Al llegar el sha, ver solo eso.
 - **Trampa:** si PostgreSQL local está apagado, buscar «ERROR» en la salida de psql da pruebas buenas falsas; mirar el código de salida.
 - **Siguiente:** PR chico con los dos menores del 399 y el desempate por id de la lista del acta (coordinar con el PM; necesita número).
 
