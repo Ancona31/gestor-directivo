@@ -25,20 +25,39 @@ const SE_ACOMODA_MS = 600;
 const CASI_NADA_PX = 8;
 
 type Caja = readonly [x: number, y: number, ancho: number, alto: number];
-type Lugares = Map<Element, Caja>;
+/** De quién es: su pendiente, o el renglón mismo donde no se sabe. */
+type Lugares = Map<Element, { de: Element | string; caja: Caja }>;
 /** Dónde está en la página, sin contar lo deslizado ni lo que se anima. */
-function cajaDe(e: HTMLElement): Caja {
-  let [x, y] = [0, 0];
-  for (let n: HTMLElement | null = e; n; n = n.offsetParent as HTMLElement | null) {
-    x += n.offsetLeft;
-    y += n.offsetTop;
-  }
-  return [x, y, e.offsetWidth, e.offsetHeight];
+function lugarDe(
+  e: HTMLElement,
+  vistos?: Map<Element, readonly [number, number]>,
+): readonly [number, number] {
+  const ya = vistos?.get(e);
+  if (ya) return ya;
+  const de = e.offsetParent as HTMLElement | null;
+  const [x, y] = de ? lugarDe(de, vistos) : [0, 0];
+  const lugar = [x + e.offsetLeft, y + e.offsetTop] as const;
+  vistos?.set(e, lugar);
+  return lugar;
 }
-const medir = (raiz: HTMLElement | null, renglon: string): Lugares =>
-  new Map(
-    [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])].map((r) => [r, cajaDe(r)] as const),
+const cajaDe = (e: HTMLElement, vistos?: Map<Element, readonly [number, number]>): Caja => [
+  ...lugarDe(e, vistos),
+  e.offsetWidth,
+  e.offsetHeight,
+];
+const suRenglon = (e: HTMLElement) => e.closest<HTMLElement>("[data-vigente]") ?? e;
+function medir(raiz: HTMLElement | null, renglon: string): Lugares {
+  // Lo que comparten los renglones se mide una vez.
+  const vistos = new Map<Element, readonly [number, number]>();
+  return new Map(
+    [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])]
+      .filter((r) => r.offsetHeight)
+      .map((r) => {
+        const suyo = suRenglon(r);
+        return [r, { de: suyo.dataset.vigente ?? suyo, caja: cajaDe(r, vistos) }] as const;
+      }),
   );
+}
 /** El punto del clic, en las medidas de `cajaDe`. */
 function puntoEn(e: MouseEvent, r: HTMLElement): readonly [number, number] {
   const [visto, [x, y]] = [r.getBoundingClientRect(), cajaDe(r)];
@@ -49,82 +68,150 @@ const dentro = ([x, y, ancho, alto]: Caja, [px, py]: readonly [number, number], 
 /** Con el teclado el clic no trae punto. */
 const sinPunto = (e: MouseEvent) => !e.detail && !e.clientX && !e.clientY;
 
+/** Lo que hace la persona en la pantalla. */
+const GESTOS = ["click", "keydown", "input"] as const;
+
 /**
- * Con datos nuevos, por un momento no recibe toques el renglón que cambió de lugar (o acaba de aparecer), ni la
- * parte de otro que creció donde antes había uno distinto; lo que ya era suyo, sí. Lo que mueve la propia persona
- * (abrir una tarjeta, plegar, filtrar) no trae datos nuevos y no espera; tampoco el pendiente que regresa con su
- * «Deshacer», ni el que quedó donde no había ningún renglón: ahí no venía un toque para otro. `datos`: lo que se
- * leyó; cuenta cuando cambia, salvo que `soloConfirma`. Un renglón que crece
- * con una foto cuenta igual sea de quien sea: el dedo iba a lo que estaba en ese punto.
+ * Cuando un renglón cambia de lugar o de alto, por un momento un toque cuenta solo si ese punto era del mismo
+ * pendiente antes y después. Da igual qué lo movió: datos nuevos, una foto que se agrega o se quita, algo que se
+ * vuelve a leer aparte, un error, un aviso arriba, girar, una imagen o la letra que llegan tarde. Solo no espera lo
+ * que se mueve en el mismo instante de un gesto (abrir una tarjeta, plegar, filtrar): eso lo ve quien lo tocó.
+ * Tampoco el pendiente que regresa con su «Deshacer», ni lo que quedó donde no había ningún renglón. `datos`: lo
+ * que se leyó; si con eso algo cambia de lugar cuenta siempre, aunque coincida con un gesto.
  */
 export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
   datos: readonly unknown[],
   renglon: string,
-  /** Entre lo que había y lo de ahora, solo se confirmó lo que se completó aquí. */
+  /** Entre lo que había y lo de ahora, solo se confirmó lo que se completó aquí: el que se recorrió sí recibe lo suyo. */
   soloConfirma?: (antes: readonly unknown[]) => boolean,
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
-  const cambios = useRef<{ movidos: Set<Element>; habia: Lugares; hasta: number }[]>([]);
-  // Lo que se abre o crece dentro de un renglón recorre a los demás sin que esto se vuelva a pintar.
+  const cambios = useRef<
+    { movidos: Set<Element>; habia: Lugares; con?: "datos" | "confirma"; hasta: number }[]
+  >([]);
+  const gesto = useRef(false);
   const crece = useRef<ResizeObserver | null>(null);
+  const mirar = useCallback(
+    (con?: "datos" | "confirma") => {
+      const previo = antes.current;
+      if (!previo) return;
+      const [habia, donde] = [previo.donde, medir(raiz.current, renglon)];
+      previo.donde = donde;
+      for (const r of donde.keys()) if (!habia.has(r)) crece.current?.observe(r);
+      if (gesto.current && !con) return;
+      const igual = (a: Caja, b: Caja | undefined, desde: number) =>
+        b && Math.hypot(a[desde] - b[desde], a[desde + 1] - b[desde + 1]) < CASI_NADA_PX;
+      const cambio = [...donde].filter(([n, { caja }]) => {
+        const era = habia.get(n)?.caja;
+        return !igual(caja, era, 0) || !igual(caja, era, 2);
+      });
+      if (!cambio.length) {
+        // De poco en poco también se recorre.
+        if (donde.size === habia.size) previo.donde = habia;
+        return;
+      }
+      // El mismo pendiente puede pintarse de nuevo en su lugar.
+      const era = new Map(
+        [...habia].map(([n, { de, caja }]) => [
+          (n as HTMLElement).dataset.vigente === de ? de : n,
+          caja,
+        ]),
+      );
+      const ahora = performance.now();
+      cambios.current = [
+        ...cambios.current.filter((c) => ahora < c.hasta),
+        {
+          movidos: new Set(
+            cambio
+              .filter(([n, { de, caja }]) => !igual(caja, habia.get(n)?.caja ?? era.get(de), 0))
+              .map(([n]) => n),
+          ),
+          habia,
+          con,
+          hasta: ahora + DE_PASO_MS,
+        },
+      ];
+    },
+    [raiz, renglon],
+  );
   useEffect(() => {
-    if (typeof ResizeObserver === "undefined") return;
-    const otraVez = () => {
-      if (antes.current) antes.current.donde = medir(raiz.current, renglon);
+    let cuadro = 0;
+    // Antes de que se pinte, y una vez por cuadro.
+    const enEsteCuadro = () => {
+      cuadro ||= requestAnimationFrame(() => {
+        cuadro = 0;
+        mirar();
+      });
     };
-    const o = new ResizeObserver(otraVez);
-    window.addEventListener("resize", otraVez);
+    const alGesto = () => {
+      // Lo que ya había cambiado no es de este gesto.
+      if (!gesto.current) mirar();
+      gesto.current = true;
+      setTimeout(() => {
+        mirar();
+        gesto.current = false;
+      });
+    };
+    const cambia = new MutationObserver(enEsteCuadro);
+    cambia.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributeFilter: ["class", "style", "hidden", "open"],
+    });
+    const o = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => mirar());
     crece.current = o;
-    o.observe(document.body);
-    for (const r of antes.current?.donde.keys() ?? []) o.observe(r);
+    o?.observe(document.body);
+    for (const r of antes.current?.donde.keys() ?? []) o?.observe(r);
+    // Una imagen o la letra que llegan tarde empujan sin que cambie nada en la página.
+    document.addEventListener("load", enEsteCuadro, true);
+    document.fonts?.addEventListener("loadingdone", enEsteCuadro);
+    window.addEventListener("resize", enEsteCuadro);
+    for (const g of GESTOS) window.addEventListener(g, alGesto, true);
     return () => {
+      cancelAnimationFrame(cuadro);
       crece.current = null;
-      o.disconnect();
-      window.removeEventListener("resize", otraVez);
+      cambia.disconnect();
+      o?.disconnect();
+      document.removeEventListener("load", enEsteCuadro, true);
+      document.fonts?.removeEventListener("loadingdone", enEsteCuadro);
+      window.removeEventListener("resize", enEsteCuadro);
+      for (const g of GESTOS) window.removeEventListener(g, alGesto, true);
     };
-  }, [raiz, renglon]);
+  }, [mirar]);
   useLayoutEffect(() => {
-    const donde = medir(raiz.current, renglon);
     const previo = antes.current;
-    for (const r of donde.keys()) if (!previo?.donde.has(r)) crece.current?.observe(r);
-    antes.current = { datos, donde };
-    if (!previo || previo.datos.every((d, i) => Object.is(d, datos[i]))) return;
-    if (soloConfirma?.(previo.datos)) return;
-    const habia = previo.donde;
-    const igual = (n: Element, desde: number, hasta: number) => {
-      const [es, era] = [donde.get(n)!.slice(desde, hasta), habia.get(n)?.slice(desde, hasta)];
-      return era && Math.hypot(es[0] - era[0], es[1] - era[1]) < CASI_NADA_PX;
-    };
-    const renglones = [...donde.keys()];
-    if (renglones.every((n) => igual(n, 0, 2) && igual(n, 2, 4))) return;
-    const ahora = performance.now();
-    cambios.current = [
-      ...cambios.current.filter((c) => ahora < c.hasta),
-      {
-        movidos: new Set(renglones.filter((n) => !igual(n, 0, 2))),
-        habia,
-        hasta: ahora + DE_PASO_MS,
-      },
-    ];
+    if (!previo) {
+      antes.current = { datos, donde: medir(raiz.current, renglon) };
+      return;
+    }
+    const leidos = previo.datos;
+    previo.datos = datos;
+    if (leidos.every((d, i) => Object.is(d, datos[i]))) mirar();
+    else mirar(soloConfirma?.(leidos) ? "confirma" : "datos");
   });
   return useCallback(
     (e: MouseEvent) => {
       const ahora = performance.now();
       const vigentes = cambios.current.filter((c) => ahora < c.hasta);
       const r = (e.target as HTMLElement).closest<HTMLElement>(renglon);
-      if (!r) return;
-      if (!vigentes.length || regreso(r.dataset.vigente)) return;
-      const punto = puntoEn(e, r);
-      const deOtro = vigentes.some(({ movidos, habia }) => {
-        const movido = movidos.has(r);
-        if (sinPunto(e)) return movido;
+      if (!r || !vigentes.length) return;
+      const suyo = suRenglon(r);
+      if (regreso(suyo.dataset.vigente)) return;
+      const [punto, yo] = [puntoEn(e, r), suyo.dataset.vigente ?? suyo];
+      const deOtro = vigentes.some(({ movidos, habia, con }) => {
+        const movido = movidos.has(suyo);
+        // El foco va con su renglón: solo con datos nuevos pudo pasar a otro.
+        if (sinPunto(e)) return movido && con === "datos";
         return [...habia].some(
-          ([n, caja]) =>
+          ([n, { de, caja }]) =>
             dentro(caja, punto) &&
             // El suyo cuenta si se movió: ahí puede haber otro de sus botones. Los que lo contienen, no.
-            (n === r ? movido : !n.contains(r) && (movido || !r.contains(n))),
+            (de === yo
+              ? movido && con !== "confirma"
+              : !n.contains(r) && (movido || !r.contains(n))),
         );
       });
       if (!deOtro) return;

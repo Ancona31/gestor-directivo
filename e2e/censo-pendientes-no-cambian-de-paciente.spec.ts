@@ -765,3 +765,187 @@ for (const [aparato, viewport] of [
       expect(fotosDe(id)).toBe(caso === LAS_DOS ? "2" : "1");
       for (const p of [page, dos]) await p?.context().close();
     });
+
+const fotosVivas = (id: string) =>
+  psql(`select count(*) from public.adjuntos where pendiente_id = '${id}' and anulado_en is null`);
+type Donde =
+  | "el círculo de la 302"
+  | "el texto de la 302"
+  | "el último botón de la 301"
+  | "el texto de la 301"
+  | "la galería de la 301, ya en su lugar"
+  | "lo primero que ahora es de otro";
+/** Toca `ms` después de que el renglón de arriba cambia de alto o de lugar, y dice en cuál cayó. */
+async function tocarAlMoverse(page: Page, donde: Donde, ms: number) {
+  await page.evaluate(
+    ([donde, ms]) => {
+      const w = window as unknown as { __cayo?: string };
+      const filas = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
+        (r) => r.offsetParent && r.querySelector("[data-circulo]"),
+      );
+      const medio = (n: Element) => {
+        const c = n.getBoundingClientRect();
+        return [c.x + Math.min(60, c.width / 2), c.y + c.height / 2] as const;
+      };
+      const galeria = () =>
+        [...filas[0].querySelectorAll("[data-panel-pendiente] button")].find((b) =>
+          b.textContent?.includes("galería"),
+        )!;
+      const fijos: Record<string, () => Element | null> = {
+        "el círculo de la 302": () => filas[1].querySelector("[data-circulo]"),
+        "el texto de la 302": () => filas[1].querySelector("[data-abrir-pendiente]"),
+        "el último botón de la 301": galeria,
+        "el texto de la 301": () => filas[0].querySelector("[data-abrir-pendiente]"),
+      };
+      const fijo = fijos[donde]?.();
+      const punto = fijo && medio(fijo);
+      const deQuien = (x: number, y: number) =>
+        filas.findIndex((r) => r.contains(document.elementFromPoint(x, y)));
+      // Todo lo que se puede tocar en cada renglón, y de quién era.
+      const eran = filas.flatMap((r, n) =>
+        [...r.querySelectorAll("[data-circulo], [data-abrir-pendiente]")].flatMap((b) => {
+          const c = b.getBoundingClientRect();
+          const x = c.x + Math.min(60, c.width / 2);
+          return Array.from({ length: Math.floor(c.height / 4) }, (_, i) => c.y + 2 + i * 4)
+            .filter((y) => deQuien(x, y) === n)
+            .map((y) => ({ x, y, n }));
+        }),
+      );
+      const caja = () => {
+        const c = filas[0].getBoundingClientRect();
+        return [c.y, c.height] as const;
+      };
+      const [y, alto] = caja();
+      const mirar = () => {
+        const [y2, alto2] = caja();
+        if (Math.abs(y2 - y) < 12 && Math.abs(alto2 - alto) < 12)
+          return void requestAnimationFrame(mirar);
+        setTimeout(() => {
+          const otro = eran.find(
+            (p) =>
+              ![-1, p.n].includes(deQuien(p.x, p.y)) &&
+              document.elementFromPoint(p.x, p.y)?.closest("button, a"),
+          );
+          const [clientX, clientY] =
+            punto ??
+            (donde === "lo primero que ahora es de otro"
+              ? [otro?.x ?? -1, otro?.y ?? -1]
+              : medio(galeria()));
+          w.__cayo = String(301 + deQuien(clientX, clientY));
+          document
+            .elementFromPoint(clientX, clientY)
+            ?.dispatchEvent(
+              new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
+            );
+        }, ms);
+      };
+      requestAnimationFrame(mirar);
+    },
+    [donde, ms] as const,
+  );
+  return () => page.evaluate(() => (window as unknown as { __cayo?: string }).__cayo);
+}
+/** «Por tipo», con la 301 abierta. */
+async function conLaPrimeraAbierta(browser: Browser, e: Escenario, viewport: typeof COMPUTADORA) {
+  const page = await aPendientes(browser, e, viewport);
+  await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
+  await page.waitForTimeout(800);
+  const primera = page
+    .locator("[data-vigente]:visible")
+    .filter({ has: page.locator("[data-circulo]:visible") })
+    .first();
+  const id = (await primera.getAttribute("data-vigente"))!;
+  await primera.locator("[data-abrir-pendiente]").click();
+  await expect(primera.locator("[data-panel-pendiente]")).toBeVisible();
+  await page.waitForTimeout(800);
+  return { page, primera, id };
+}
+async function nadaDeOtro(page: Page, e: Escenario, primera: Locator) {
+  await page.waitForTimeout(1_500);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("[data-panel-pendiente]:visible")).toHaveCount(1);
+  await expect(primera.locator("[data-panel-pendiente]")).toBeVisible();
+  expect(e.pacientes.map((_, n) => e.estado(n))).toEqual(Array(3).fill("abierto"));
+}
+
+// Al quitar la foto, los cuadros se van antes de que llegue la lista nueva: el renglón se achica en dos pasos.
+for (const [aparato, viewport] of [
+  ["computadora", COMPUTADORA],
+  ["iPad", IPAD],
+  ["teléfono", TELEFONO],
+] as const)
+  for (const [donde, ms, cuenta] of [
+    ...(
+      ["el círculo de la 302", "el texto de la 302", "el último botón de la 301"] as const
+    ).flatMap((donde) => [0, 160, 350].map((ms) => [donde, ms, false] as const)),
+    ...(["el texto de la 301", "la galería de la 301, ya en su lugar"] as const).flatMap((donde) =>
+      [0, 160, 350].map((ms) => [donde, ms, true] as const),
+    ),
+  ] as const)
+    test(`Pendientes por tipo en ${aparato}: «Deshacer» mi foto achica la 301; el toque en ${donde} a los ${ms} ms ${cuenta ? "sí" : "no"} cuenta`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar");
+      const { page, primera, id } = await conLaPrimeraAbierta(browser, e, viewport);
+      await agregarFoto(page, id);
+      await expect.poll(() => fotosVivas(id)).toBe("1");
+      await expect(primera.locator("[data-fotos-pendiente='1']")).toBeVisible();
+      await page.waitForTimeout(1_000);
+      const cayo = await tocarAlMoverse(page, donde, ms);
+      await page.getByRole("button", { name: "Deshacer", exact: true }).last().click();
+      await expect.poll(cayo, EN_VIVO).toBeTruthy();
+      expect(await cayo()).toBe(
+        donde === "el último botón de la 301" ? "302" : cuenta ? "301" : "303",
+      );
+      if (!cuenta) await nadaDeOtro(page, e, primera);
+      else if (donde === "el texto de la 301")
+        await expect(page.locator("[data-panel-pendiente]:visible")).toHaveCount(0);
+      else await expect(page.getByRole("dialog").first()).toBeVisible();
+      await expect.poll(() => fotosVivas(id)).toBe("0");
+      expect(e.pacientes.map((_, n) => e.estado(n))).toEqual(Array(3).fill("abierto"));
+      await page.context().close();
+    });
+
+// Lo demás que recorre la lista sin que llegue nada nuevo.
+for (const [aparato, viewport] of [
+  ["computadora", COMPUTADORA],
+  ["iPad", IPAD],
+  ["teléfono", TELEFONO],
+] as const)
+  for (const que of ["no se leen sus fotos", "un aviso arriba", "la letra llega tarde"] as const)
+    for (const ms of [0, 160, 350])
+      test(`Pendientes por tipo en ${aparato}: ${que} y recorre la lista; el toque a los ${ms} ms no cae en otro`, async ({
+        browser,
+      }) => {
+        const e = await escenario("otro", "Avisar al familiar");
+        const { page, primera, id } = await conLaPrimeraAbierta(browser, e, viewport);
+        if (que === "no se leen sus fotos") {
+          await agregarFoto(page, id);
+          await expect(primera.locator("[data-fotos-pendiente='1']")).toBeVisible();
+          await page.waitForTimeout(1_000);
+          await page.route("**/*", (r) =>
+            r.request().method() === "POST" && r.request().postData() === JSON.stringify([id])
+              ? r.abort()
+              : r.fallback(),
+          );
+        }
+        const cayo = await tocarAlMoverse(page, "lo primero que ahora es de otro", ms);
+        if (que === "no se leen sus fotos")
+          await page.getByRole("button", { name: "Deshacer", exact: true }).last().click();
+        else
+          await page.evaluate((que) => {
+            // Fuera de un gesto: como llega un aviso o la letra.
+            setTimeout(() => {
+              if (que === "la letra llega tarde") {
+                document.documentElement.style.fontSize = "125%";
+                return;
+              }
+              const aviso = document.createElement("div");
+              aviso.style.height = "64px";
+              document.querySelector("[data-pendientes-de-hoy]")!.before(aviso);
+            }, 100);
+          }, que);
+        await expect.poll(cayo, EN_VIVO).toMatch(/^30[123]$/);
+        await nadaDeOtro(page, e, primera);
+        await page.context().close();
+      });
