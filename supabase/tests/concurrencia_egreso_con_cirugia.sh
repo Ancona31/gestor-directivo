@@ -10,6 +10,7 @@
 #   c) deshacer el egreso a la vez que otra persona programa ahí: nunca quedan dos en el mismo lugar.
 #   d) lo mismo que a) con lo visto y el interruptor encendido (1452 y 1453), y lo que ahí se agregó: tiempo, orden y lote.
 #   e) «Deshacer» de Quirófano no regresa la que quitó un egreso: eso solo lo hace deshacer el egreso.
+#   f) «Registro por error» (1476) a la vez que otra persona mueve la suya, y a la vez que mueve la de consulta externa.
 set -euo pipefail
 
 BD="${BD_LOCAL:-gestor_local}"
@@ -27,7 +28,7 @@ U="$(uuid)"; S="$(uuid)"; CA="$(uuid)"; CB="$(uuid)"; ANA="$(uuid)"; BETO="$(uui
 CORRIDA="egr-${S:0:8}"
 
 limpiar() {
-  q -c "drop function if exists app.prueba_egresar, app.prueba_deshacer" >/dev/null 2>&1 || true
+  q -c "drop function if exists app.prueba_egresar, app.prueba_deshacer, app.prueba_retirar, app.prueba_restituir" >/dev/null 2>&1 || true
   q <<SQL >/dev/null 2>&1 || true
 set session_replication_role = replica;
 delete from auditoria.cambios where cadena_id = '$S';
@@ -241,7 +242,7 @@ no_regresa "deshacer un movimiento" "app.fn_ms_mover('$P', null, '$PROPIA', '$D'
 programado "$PROPIA" "$D" 1
 R="$(como "$CB" "app.fn_ms_desprogramar('$P', null, '$(visto)')")"
 egresa
-no_regresa "deshacer «A la cola»" "app.fn_ms_programar('cirugia', '$C', '$PROPIA', '$D', 'matutino', 1::smallint, p_visto => '{\"lugar\": null}', p_deshacer => '$(dejo antes)')" "en_cola|0"
+no_regresa "deshacer «A la cola»" "app.fn_ms_programar('cirugia', '$C', '$PROPIA', '$D', 'matutino', 1::smallint, p_visto => '{\"lugar\": null}', p_deshacer => '$(dejo antes)')" "cancelada|0"
 programado "$PROPIA" "$D" 1
 egresa
 no_regresa "reprogramarla" "app.fn_ms_reprogramar('$C', '$PROPIA', $M, p_visto => '{\"lugar\": null}')"
@@ -251,5 +252,45 @@ SUSP="$(q -c "insert into public.cirugia_suspensiones (unidad_id, servicio_id, c
   values ('$U', '$S', '$C', '$P', 'suspendida', 'egreso_traslado', '$ANA', 'mano', '$E', now(), '$P') returning id")"
 echo >"$TMP/piso"
 no_regresa "volver a la suspensión de un egreso" "app.fn_ms_desprogramar('$P', null, '$(visto)', p_deshacer => '{\"lugar\": null, \"suspension_id\": \"$SUSP\"}')" "programada|1"
+
+echo "f) registro por error"
+limpia() { q -c "update public.programaciones_quirofano set liberada_en = now(), liberada_motivo = 'anulada' where unidad_id = '$U' and liberada_en is null"; }
+# Lo que hará Piso: retirar o regresar al censo y llamar a Quirófano, en un solo guardado.
+q <<'SQL'
+create function app.prueba_retirar(p uuid) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform app.fn_retirar_por_error(p, 'De prueba');
+  return app.egreso_quitar_cirugias(p, 'registro_error');
+end $$;
+create function app.prueba_restituir(p uuid) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform app.fn_restituir_estancia(p);
+  return app.egreso_regresar_cirugias(p);
+end $$;
+grant execute on function app.prueba_retirar(uuid), app.prueba_restituir(uuid) to authenticated;
+SQL
+RETIRA="select app.prueba_retirar('%E%') is null; commit;"
+RESTITUYE="select app.prueba_restituir('%E%') is null; commit;"
+ligada() { q -c "select coalesce(estancia_id = '$E', false) from public.cirugias where id = '$C'"; }
+limpia; programado "$PROPIA" "$D" 1
+a_la_vez "$RETIRA" "$CB" "app.fn_ms_mover('$P', null, '$PROPIA', $M, p_visto => '$(visto)')"
+revisa "mover la que se pidió dentro del ingreso" "cancelada|0" "RECHAZO"
+limpia; programado "$PROPIA" "$D" 1
+q -c "update public.cirugias set origen = 'externa' where id = '$C'"
+a_la_vez "$RETIRA" "$CB" "app.fn_ms_mover('$P', null, '$PROPIA', $M, p_visto => '$(visto)')"
+revisa "mover la de consulta externa: se separa y se mueve" "programada|1" "lugar|version|fecha|programacion"
+[[ "$(ligada)" == f && "$(q -c "select fecha = '$D'::date + 1 from public.programaciones_quirofano where id = '$P'")" == t ]] \
+  && bien "suelta y en su fecha nueva" || falla "ligada: $(ligada)"
+a_la_vez "$RESTITUYE" "$CB" "app.fn_ms_mover('$P', null, '$PROPIA', '$D'::date + 2, 'matutino', 1::smallint, p_visto => '$(visto)')"
+revisa "regresar al censo a la vez que otra persona la mueve" "programada|1" "lugar|version|fecha|programacion"
+[[ "$(ligada)" == t && "$(q -c "select fecha = '$D'::date + 2 from public.programaciones_quirofano where id = '$P'")" == t ]] \
+  && bien "ligada otra vez, con la fecha que le pusieron" || falla "ligada: $(ligada)"
+[[ "$(q -c "select fecha_cirugia = '$D'::date + 2 from public.cirugia_preparacion where cirugia_id = '$C'")" == t ]] \
+  && bien "su preparación es del día nuevo" || falla "su preparación quedó en otro día"
+limpia; programado "$PROPIA" "$D" 1
+q -c "update public.cirugias set origen = 'externa' where id = '$C'"
+a_la_vez "$RETIRA" "$CB" "app.fn_suspender('$C', 'suspendida', 'falta_insumos')"
+revisa "suspender la de consulta externa" "suspendida|0" "."
+[[ "$(ligada)" == f ]] && bien "suelta, en «Suspendidas»" || falla "siguió ligada"
 
 exit $fallas

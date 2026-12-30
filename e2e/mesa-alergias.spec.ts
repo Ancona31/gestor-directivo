@@ -63,7 +63,7 @@ test.beforeAll(async () => {
         select '${e.unidadId}', '${e.servicioId}', j.id, '${e.lunes}'::date, daterange('${e.lunes}'::date, '${e.lunes}'::date + 7),
                now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
           from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null
-        on conflict (unidad_id, junta_id, semana) do update
+        on conflict (unidad_id, junta_id, dia_junta) do update
           set carga_desde = excluded.carga_desde, junta_en = excluded.junta_en, limite_en = excluded.limite_en`);
   p.tiene = await apartar(externa(e, "pedro"), 0, "matutino", 1, 45);
   p.sinDato = await apartar(externa(e, "karla"), 0, "matutino", 2, 45);

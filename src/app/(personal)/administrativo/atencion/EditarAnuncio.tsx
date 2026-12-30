@@ -9,9 +9,9 @@ import {
   BYTES_DE_LA_IMAGEN,
   DIBUJOS,
   escribirAnuncio,
+  FALTA_EL_ANUNCIO,
   LARGO_ANUNCIO,
   LARGO_SEGUNDA,
-  limpiarAnuncio,
   NOMBRES_DE_ANUNCIO,
   type Anuncio,
   type Dibujo,
@@ -148,14 +148,13 @@ export function EditarAnuncio({
         className="flex flex-col gap-4 pt-1"
         onSubmit={(e) => {
           e.preventDefault();
-          const limpio = limpiarAnuncio(a);
-          const falta = limpio.titulo || limpio.imagen ? null : "Escriba el anuncio";
+          const falta = a.titulo?.trim() || a.imagen ? null : FALTA_EL_ANUNCIO;
           setAviso(falta);
-          if (!falta) mandar(limpio, era && congelar({ contenido: era }));
+          if (!falta) mandar(a, era && congelar({ contenido: era }));
         }}
       >
         <Miniatura
-          contenido={{ ...a, titulo: a.titulo?.trim() ? a.titulo : "Escriba el anuncio" }}
+          contenido={{ ...a, titulo: a.titulo?.trim() ? a.titulo : FALTA_EL_ANUNCIO }}
           src={a.imagen === POR_SUBIR ? url : undefined}
           className="mx-auto aspect-16/10 h-[210px] max-w-full shrink-0 rounded-grupo"
         />

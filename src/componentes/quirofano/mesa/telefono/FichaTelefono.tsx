@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Boton, Hoja, Icono, Interruptor, type NombreIcono } from "@/componentes/ui";
 import { edicionRequisitos } from "@/lib/dominio/quirofano/mesa/configuracion";
 import { puedeLevantar } from "@/lib/dominio/quirofano/mesa/junta";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import { textoMarca } from "@/lib/dominio/quirofano/mi-servicio/fechas";
 import { ETIQUETA_TIEMPO_SALA } from "@/lib/dominio/quirofano/tiempo-sala";
 import { puedeCorregir } from "@/lib/dominio/quirofano/corregir-procedimiento";
@@ -75,7 +75,7 @@ function Accion({
  */
 export function FichaTelefono({
   cirugia,
-  lectura,
+  lectura: completa,
   zona,
   hoy,
   ocupado,
@@ -92,6 +92,7 @@ export function FichaTelefono({
   alAccion: (c: CirugiaMesa, a: AccionFicha) => void;
   alCerrar: () => void;
 }) {
+  const lectura = cirugia ? enFecha(completa, cirugia.fecha) : completa;
   const router = useRouter();
   const [dur, setDur] = useState<{ id: string; min: number } | null>(null);
   const [mas, setMas] = useState(false);

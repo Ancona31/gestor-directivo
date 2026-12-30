@@ -45,6 +45,7 @@ import { Ficha, textoCopia } from "./Ficha";
 import { LecturaDeFicha } from "./LecturaDeFicha";
 import { LimiteFicha } from "./LimiteFicha";
 import { CajaCama } from "./piezas";
+import { useResultadoDeEgreso } from "./resultado-egreso";
 import { anunciarTarjeta, retirarTarjeta } from "./tarjeta-abierta";
 
 /** Lo que dura el doble clic de la fila que la abrió: su segundo clic no toca la tarjeta. */
@@ -92,6 +93,8 @@ export function TarjetaPaciente({
   volverEtiqueta: string;
 }) {
   const abierto = p !== null;
+  // Al deshacer un egreso el paciente regresa al censo y su ficha se abriría sobre lo que quedó: espera a que se cierre.
+  const espera = useResultadoDeEgreso() !== null;
   // Lo último que se mostró: al cerrar, la tarjeta se va con su contenido.
   const [ultimo, setUltimo] = useState(p);
   if (p && p !== ultimo) setUltimo(p);
@@ -149,6 +152,7 @@ export function TarjetaPaciente({
     const r = obtener();
     const saliendo = d.hasAttribute("data-cerrando");
     if (abierto && (!d.open || saliendo)) {
+      if (espera) return;
       if (!saliendo) {
         const activo = document.activeElement;
         quienAbrio.current = activo instanceof HTMLElement && !d.contains(activo) ? activo : null;
@@ -195,7 +199,7 @@ export function TarjetaPaciente({
       d.removeAttribute("data-cerrando");
       setMontado(false);
     }
-  }, [abierto, montado]);
+  }, [abierto, montado, espera]);
 
   // El doble clic en la fila: el primer clic abre la tarjeta y el segundo cae sobre ella. Se lo
   // traga entero (no pulsa el botón o enlace que quedó debajo, no cierra), solo en ese instante.

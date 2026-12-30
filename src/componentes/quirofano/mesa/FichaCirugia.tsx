@@ -7,7 +7,7 @@ import { Alerta, Boton, clasesBoton, Icono, Modal, useZona } from "@/componentes
 import { hhmm, textoHoras } from "@/lib/dominio/quirofano/mesa/cadena";
 import { vistoDeLugar } from "@/lib/dominio/quirofano/lugar";
 import { rotuloTurno } from "@/lib/dominio/quirofano/mesa/horario";
-import { permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
+import { enFecha, permisosMesa } from "@/lib/dominio/quirofano/mesa/permisos";
 import type { CirugiaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import {
   decidirDesacuerdoAccion,
@@ -59,7 +59,8 @@ const ESTADO: Record<CirugiaMesa["estado"], string> = {
  * compromisos de la cirugía (P3) y, con la junta cerrada, las acciones extemporáneas (P4: lo que el
  * jefe cambie queda por autorizar; el lugar anterior se guarda).
  */
-export function FichaCirugia({ cirugia: c, lectura, alCerrar }: PropsFichaCirugia) {
+export function FichaCirugia({ cirugia: c, lectura: completa, alCerrar }: PropsFichaCirugia) {
+  const lectura = enFecha(completa, c.fecha);
   const m = useMesaOpcional();
   const zona = useZona();
   const [confirmarLiberar, setConfirmarLiberar] = useState(false);

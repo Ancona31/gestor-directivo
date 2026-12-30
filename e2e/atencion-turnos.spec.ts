@@ -55,7 +55,10 @@ test("el jefe agrega, llama y termina; la tele lo enseña y al cambiar su direcc
   const sala = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
   const tele = await sala.newPage();
   await tele.goto(vieja);
-  await expect(tele.getByText("En un momento pasa el siguiente")).toBeVisible();
+  await expect(tele.locator("header")).toContainText(
+    "17lugares libresde 20, para hablar hoy con el jefe",
+  );
+  await expect(tele.locator("[data-estado=libre]")).toHaveCount(17);
   await expect(tele.getByText("Rosa M.")).toBeVisible();
   await expect(tele.locator("body")).not.toContainText("Marea");
 
@@ -66,31 +69,54 @@ test("el jefe agrega, llama y termina; la tele lo enseña y al cambiar su direcc
   await anuncio.getByLabel("Anuncio", { exact: true }).fill("Hoy se atiende hasta las 12");
   await anuncio.getByRole("button", { name: "Guardar" }).click();
   await expect(anuncio).toBeHidden();
-  await expect(tele.locator(".tele-marcas i")).toHaveCount(2, { timeout: 15_000 });
+  await expect(tele.locator(".tele-marcas i")).toHaveCount(0, { timeout: 15_000 });
+  await expect(tele.getByText("Hoy se atiende hasta las 12")).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Nuevo anuncio" }).click();
   await anuncio.locator("input[type=file]").setInputFiles("public/iconos/icono-192.png");
   await expect(anuncio.getByRole("button", { name: "Cambiar imagen" })).toBeVisible();
   await anuncio.getByRole("button", { name: "Guardar" }).click();
   await expect(anuncio).toBeHidden();
-  await expect(tele.locator(".tele-marcas i")).toHaveCount(3, { timeout: 15_000 });
-  await page.getByRole("switch", { name: /Quedan/ }).click();
   await expect(tele.locator(".tele-marcas i")).toHaveCount(2, { timeout: 15_000 });
   await expect(tele.getByRole("img", { name: "Anuncio con imagen" })).toBeVisible({
     timeout: 15_000,
   });
 
-  // El que sigue, de un toque; otro, desde su caso; la tele cambia sola.
-  const pase = tele.locator(".tele-pase");
+  // El que sigue, de un toque; «Ya entró» y «Terminó». La tele cambia sola.
+  const llamado = tele.locator(".lista-ahora");
+  const casilla = (quien: string) => tele.locator("li").filter({ hasText: quien });
+  const enLaTele = { timeout: 15_000 };
   await page.getByText("Pacientes", { exact: true }).click({ force: true });
   await page.getByRole("button", { name: "Siguiente paciente" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Rosa Marea" })).toContainText(
-    "Con usted",
-  );
-  await expect(pase).toContainText("Rosa M.", { timeout: 15_000 });
-  await page.getByRole("listitem").filter({ hasText: "Elsa Palma" }).getByRole("button").click();
-  await page.getByRole("button", { name: "Que pase" }).click();
+  const fila = (quien: string) => page.getByRole("listitem").filter({ hasText: quien });
+  await expect(fila("Rosa Marea")).toContainText("Lo llamaste");
+  await expect(llamado).toContainText("Pase, turnoRosa M.", enLaTele);
+  await expect(casilla("Rosa M.")).toContainText("Pase");
+  await page.getByRole("button", { name: "Ya entró" }).click();
+  await expect(fila("Rosa Marea")).toContainText("En atención");
+  await expect(llamado).toContainText("Turno 1 · Rosa M. está con el jefe", enLaTele);
+  await page.getByRole("button", { name: "Terminó" }).click();
   await expect(page.getByText("Rosa Marea Sol")).toHaveCount(0);
-  await expect(pase).toContainText("Elsa P.", { timeout: 15_000 });
+  await expect(llamado).toHaveCount(0, enLaTele);
+  await expect(casilla("Rosa M.").getByRole("img", { name: "Ya pasó" })).toBeVisible();
+
+  // Otro, desde su caso; si no llega, se llama al siguiente.
+  await fila("Elsa Palma").getByRole("button").click();
+  await page.getByRole("button", { name: "Que pase" }).click();
+  await expect(llamado).toContainText("Elsa P.", enLaTele);
+  await page.getByRole("button", { name: "Siguiente paciente" }).click();
+  await expect(llamado).toContainText("Iván C.", enLaTele);
+  await expect(casilla("Elsa P.")).toContainText("No llegó");
+  await expect(page.getByText("No hay nadie más en espera.")).toBeVisible();
+
+  // Con la lista apagada, solo quien pasa.
+  await page.getByText("Tele", { exact: true }).click({ force: true });
+  const lista = page.getByRole("switch", { name: "Sale en la tele: Lista de turnos" });
+  await lista.click();
+  await expect(tele.locator(".tele-pase")).toContainText("Pase, turno2Iván C.", enLaTele);
+  await expect(tele.locator("body")).not.toContainText("Elsa");
+  await expect(lista).toBeEnabled();
+  await lista.click();
+  await expect(casilla("Iván C.")).toBeVisible(enLaTele);
 
   // Otra dirección: la anterior deja de enseñar y la nueva sí enseña.
   await page.getByText("Tele", { exact: true }).click({ force: true });
@@ -101,8 +127,8 @@ test("el jefe agrega, llama y termina; la tele lo enseña y al cambiar su direcc
   await expect(tele.getByText("Esta dirección ya no enseña los turnos")).toBeVisible({
     timeout: 15_000,
   });
-  await expect(tele.locator("body")).not.toContainText("Elsa");
+  await expect(tele.locator("body")).not.toContainText("Iván");
   await tele.goto(nueva);
-  await expect(pase).toContainText("Elsa P.");
+  await expect(llamado).toContainText("Iván C.");
   await sala.close();
 });
