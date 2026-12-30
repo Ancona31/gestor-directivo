@@ -19,6 +19,7 @@ import type { BorradorAMedias, TarjetaAhora } from "@/lib/dominio/hoy/ahora";
 import { buscarPacientes } from "@/lib/dominio/hoy/piso";
 import { camaAjena, formatoDiagnostico } from "@/lib/dominio/censo";
 import { CajaCama, fechaCorta, hora } from "../_piso/piezas";
+import { SinToquesDePaso } from "../_piso/recien-movido";
 import {
   motivoDeSuspension,
   textoReprogramada,
@@ -375,38 +376,40 @@ export function BuscadorPaciente({
               Nadie coincide con «{q.trim()}».
             </p>
           ) : (
-            <ul role="list" className="flex list-none flex-col pl-0">
-              {resultados.map((p) => (
-                <li key={p.estancia_id}>
-                  <button
-                    type="button"
-                    onClick={() => elegir(p.estancia_id)}
-                    className="flex w-full items-center gap-3 px-3 py-2 text-left [@media(hover:hover)]:hover:bg-relleno"
-                  >
-                    <CajaCama
-                      cama={p.cama}
-                      ajena={camaAjena(p)}
-                      fuera={!!p.fuera}
-                      espera={p.espera_cama}
-                      tamano="chico"
-                    />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-encabezado font-semibold text-texto">
-                        {p.paciente.nombre}
+            <SinToquesDePaso datos={pacientes}>
+              <ul role="list" className="flex list-none flex-col pl-0">
+                {resultados.map((p) => (
+                  <li key={p.estancia_id}>
+                    <button
+                      type="button"
+                      onClick={() => elegir(p.estancia_id)}
+                      className="flex w-full items-center gap-3 px-3 py-2 text-left [@media(hover:hover)]:hover:bg-relleno"
+                    >
+                      <CajaCama
+                        cama={p.cama}
+                        ajena={camaAjena(p)}
+                        fuera={!!p.fuera}
+                        espera={p.espera_cama}
+                        tamano="chico"
+                      />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-encabezado font-semibold text-texto">
+                          {p.paciente.nombre}
+                        </span>
+                        <span className="truncate text-pie text-texto-secundario">
+                          {[
+                            p.paciente.nss ? `NSS ${p.paciente.nss}` : null,
+                            formatoDiagnostico(p.diagnostico),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
                       </span>
-                      <span className="truncate text-pie text-texto-secundario">
-                        {[
-                          p.paciente.nss ? `NSS ${p.paciente.nss}` : null,
-                          formatoDiagnostico(p.diagnostico),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </SinToquesDePaso>
           )}
         </div>
       ) : null}

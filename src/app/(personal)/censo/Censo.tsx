@@ -1089,7 +1089,11 @@ function Contenido({
               </div>
             ) : null}
             <AvisoSesionVencida esJefe={esJefe} />
-            {buscando || busqueda.trim() ? null : <FranjaAsignados alAbrir={abrirAsignado} />}
+            {buscando || busqueda.trim() ? null : (
+              <SinToquesDePaso datos={censo}>
+                <FranjaAsignados alAbrir={abrirAsignado} />
+              </SinToquesDePaso>
+            )}
             {buscando || busqueda.trim() ? null : <Contadores censo={censo} />}
             {verEgresos ? (
               <ListaEgresosDeHoy egresos={egresos} busqueda={busqueda} />
@@ -1264,7 +1268,9 @@ function Contenido({
 
         <div className="flex min-w-0 flex-col gap-2">
           <AvisoSesionVencida esJefe={esJefe} />
-          <FranjaAsignados alAbrir={abrirAsignado} />
+          <SinToquesDePaso datos={censo}>
+            <FranjaAsignados alAbrir={abrirAsignado} />
+          </SinToquesDePaso>
           <div className="flex min-h-9 items-center gap-3">
             {pestanas}
             {/* «Mis pacientes» junto a las pestañas: un toque, sin apretar la barra (D6). */}

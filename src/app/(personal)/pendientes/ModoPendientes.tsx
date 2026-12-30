@@ -43,7 +43,13 @@ import {
   useCambioDePrioritarios,
 } from "../_piso/Prioritarios";
 import { FranjaAsignados } from "../_piso/Asignados";
-import { BajoElDedo, useCambios, useRecorrida, type Cambios } from "../_piso/recien-movido";
+import {
+  BajoElDedo,
+  SinToquesDePaso,
+  useCambios,
+  useRecorrida,
+  type Cambios,
+} from "../_piso/recien-movido";
 import {
   GrupoAjustes,
   RejillaDeCasillas,
@@ -524,11 +530,13 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
         ) : null}
         <main className="flex flex-1 flex-col px-4 pt-5 pb-4" id="modo">
           {/* Lo asignado (0595): el título a la vista; la lista, a un toque (una cosa a la vez). */}
-          <FranjaAsignados
-            plegada
-            className="mb-4"
-            alAbrir={(e, p) => router.push(`/censo?paciente=${e}&pendiente=${p}`)}
-          />
+          <SinToquesDePaso datos={censo}>
+            <FranjaAsignados
+              plegada
+              className="mb-4"
+              alAbrir={(e, p) => router.push(`/censo?paciente=${e}&pendiente=${p}`)}
+            />
+          </SinToquesDePaso>
           {interrumpe ? (
             <PantallaPrioritario
               alSeguir={deUnaVez.alSeguir}

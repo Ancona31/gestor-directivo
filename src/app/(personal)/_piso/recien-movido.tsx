@@ -14,7 +14,7 @@ import { useAsignados } from "./Asignados";
 import { usePiso } from "./contexto";
 import { useLoEsperado } from "./esperados";
 import { RECIEN_PROPIO_MS } from "@/lib/dominio/pendientera/toque-propio";
-import { loDeslizado, type Salto } from "./recorte";
+import { esDelGesto, loDeslizado, loDesliza, type Salto } from "./recorte";
 import { useEspera } from "./espera-propia";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 
@@ -28,8 +28,16 @@ const SE_ACOMODA_MS = 600;
 const CASI_NADA_PX = 8;
 
 type Caja = readonly [x: number, y: number, ancho: number, alto: number];
+type Punto = readonly [x: number, y: number];
+type Pegados = ReadonlyMap<HTMLElement, Punto>;
 /** De quién es: su pendiente, el encabezado de la tabla, o el renglón mismo donde no se sabe. */
-type Lugares = Map<Element, { de: Element | string; caja: Caja }>;
+type Lugares = Map<Element, Lugar>;
+interface Lugar {
+  de: Element | string;
+  caja: Caja;
+  /** Lo que se queda pegado a la pantalla al deslizar (la lista de camas) y lo contiene: ahí `caja` va por la pantalla. */
+  pegado: HTMLElement | null;
+}
 /** Dónde está en la página, sin contar lo deslizado ni lo que se anima. */
 function lugarDe(
   e: HTMLElement,
@@ -48,6 +56,40 @@ const cajaDe = (e: HTMLElement, vistos?: Map<Element, readonly [number, number]>
   e.offsetWidth,
   e.offsetHeight,
 ];
+/** Lo pegado cambia de lugar en la página con solo deslizar: no se movió. */
+function pegadoDe(e: HTMLElement, vistos: Map<Element, HTMLElement | null>): HTMLElement | null {
+  const ya = vistos.get(e);
+  if (ya !== undefined) return ya;
+  const de = e.offsetParent as HTMLElement | null;
+  const pegado = getComputedStyle(e).position === "sticky" ? e : de ? pegadoDe(de, vistos) : null;
+  vistos.set(e, pegado);
+  return pegado;
+}
+const correr = ([x, y, ancho, alto]: Caja, dx: number, dy: number): Caja => [
+  x + dx,
+  y + dy,
+  ancho,
+  alto,
+];
+/** De la página a la pantalla. */
+function aLaPantalla(pegado: HTMLElement): Punto {
+  if (!pegado.isConnected) return [-window.scrollX, -window.scrollY];
+  const [[izq, arriba], [x, y]] = [esquina(pegado), lugarDe(pegado)];
+  return [izq - x, arriba - y];
+}
+const esquina = (e: Element): Punto => {
+  const { left, top } = e.getBoundingClientRect();
+  return [left, top];
+};
+/** Dónde está en la pantalla cada parte pegada que tiene renglones. */
+const losPegados = (l: Lugares): Pegados =>
+  new Map([...l.values()].flatMap(({ pegado: p }) => (p ? [[p, esquina(p)] as const] : [])));
+/** Todo en la página, que es donde se busca qué había bajo el dedo. */
+const enPaginaDe = ({ caja, pegado }: Lugar): Caja => {
+  if (!pegado) return caja;
+  const [dx, dy] = aLaPantalla(pegado);
+  return correr(caja, -dx, -dy);
+};
 const suRenglon = (e: HTMLElement) => e.closest<HTMLElement>("[data-vigente]") ?? e;
 /** El encabezado es el mismo aunque la tabla se monte de nuevo al cambiar de vista: ahí se ordena en el acto. */
 const deQuien = (suyo: HTMLElement) =>
@@ -55,10 +97,22 @@ const deQuien = (suyo: HTMLElement) =>
 function medir(raiz: HTMLElement | null, renglon: string): Lugares {
   // Lo que comparten los renglones se mide una vez.
   const vistos = new Map<Element, readonly [number, number]>();
+  const pegados = new Map<Element, HTMLElement | null>();
+  const pantalla = new Map<HTMLElement, Punto>();
   return new Map(
     [...(raiz?.querySelectorAll<HTMLElement>(renglon) ?? [])]
       .filter((r) => r.offsetHeight)
-      .map((r) => [r, { de: deQuien(suRenglon(r)), caja: cajaDe(r, vistos) }] as const),
+      .map((r) => {
+        // Desde el padre, que comparten: ningún renglón es `sticky`; si alguno lo fuera, habría que empezar en él.
+        const padre = r.offsetParent as HTMLElement | null;
+        const pegado = padre && pegadoDe(padre, pegados);
+        let caja = cajaDe(r, vistos);
+        if (pegado) {
+          if (!pantalla.has(pegado)) pantalla.set(pegado, aLaPantalla(pegado));
+          caja = correr(caja, ...pantalla.get(pegado)!);
+        }
+        return [r, { de: deQuien(suRenglon(r)), caja, pegado }] as const;
+      }),
   );
 }
 /**
@@ -68,14 +122,14 @@ function medir(raiz: HTMLElement | null, renglon: string): Lugares {
 function comoSeVeia(habia: Lugares, saltos: readonly Salto<Element>[]): Lugares {
   if (!saltos.length) return habia;
   return new Map(
-    [...habia].map(([n, { de, caja }]) => {
-      let [x, y] = caja;
+    [...habia].map(([n, { de, caja, pegado }]) => {
+      let [dx, dy] = [0, 0];
       for (const s of saltos)
-        if (s.de.contains(n) || !n.isConnected) {
-          x += s.x;
-          y += s.y;
+        if (loDesliza(s.de, n, pegado)) {
+          dx += s.x;
+          dy += s.y;
         }
-      return [n, { de, caja: [x, y, caja[2], caja[3]] as const }] as const;
+      return [n, { de, caja: correr(caja, dx, dy), pegado }] as const;
     }),
   );
 }
@@ -101,7 +155,8 @@ type Motivo = "datos" | "confirma" | "gesto" | "otro";
  * Cuando un renglón cambia de lugar o de alto, por un momento un toque cuenta solo si ese punto era del mismo
  * pendiente antes y después. Da igual qué lo movió: datos nuevos, una foto que se agrega o se quita, algo que se
  * vuelve a leer aparte, un error, un aviso arriba, girar, una imagen o la letra que llegan tarde. Lo que se mueve en
- * el mismo instante de un gesto (abrir una tarjeta, plegar, filtrar) espera menos, y solo donde quedó otro. No
+ * el mismo instante de un gesto (abrir una tarjeta, plegar, filtrar) espera menos, y solo donde quedó otro; igual si
+ * por ese gesto la lista se acorta un momento después (`esDelGesto`). No
  * espera el pendiente que regresa con su «Deshacer», ni lo que quedó donde no había ningún renglón. `datos`: lo
  * que se leyó; si con eso algo cambia de lugar es lo mismo aunque coincida con un gesto.
  */
@@ -113,27 +168,40 @@ export function useRecienMovidos(
   soloConfirma?: (antes: readonly unknown[]) => boolean,
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
-  const antes = useRef<{ datos: readonly unknown[]; donde: Lugares } | null>(null);
+  const antes = useRef<{ datos: readonly unknown[]; donde: Lugares; pegados: Pegados } | null>(
+    null,
+  );
   const cambios = useRef<{ movidos: Set<Element>; habia: Lugares; con: Motivo; hasta: number }[]>(
     [],
   );
   const gesto = useRef(false);
+  /** Cuándo empezó el último gesto, y cuándo cambió algo fuera de un gesto. */
+  const cuando = useRef({ gesto: Number.NEGATIVE_INFINITY, ajeno: Number.NEGATIVE_INFINITY });
   /** Ya se ve como va a quedar. Al cargar, el servidor no sabe si es teléfono o computadora: acomodarse a la
    * pantalla es parte del primer pintado, y antes de eso ningún toque servía. */
   const pintada = useRef(false);
   const crece = useRef<ResizeObserver | null>(null);
+  const cambia = useRef<MutationObserver | null>(null);
+  const anotar = useCallback((c: readonly MutationRecord[]) => {
+    if (!gesto.current && c.some((x) => x.type !== "attributes"))
+      cuando.current.ajeno = performance.now();
+  }, []);
   /** Cuánto llevaba deslizado cada parte la última vez que se deslizó. */
   const [deslizado] = useState(() => loDeslizado<Element>());
   const mirar = useCallback(
     (porque?: "datos" | "confirma") => {
       const previo = antes.current;
       if (!previo) return;
+      // Lo que se acaba de pintar todavía no se avisa.
+      anotar(cambia.current?.takeRecords() ?? []);
+      const ahora = performance.now();
+      if (porque === "datos") cuando.current.ajeno = ahora;
       const donde = medir(raiz.current, renglon);
-      const enPagina = previo.donde;
+      const { donde: enPagina, pegados } = previo;
       previo.donde = donde;
+      previo.pegados = losPegados(donde);
       for (const r of donde.keys()) if (!enPagina.has(r)) crece.current?.observe(r);
       if (!pintada.current) return;
-      const con: Motivo = porque ?? (gesto.current ? "gesto" : "otro");
       const igual = (a: Caja, b: Caja | undefined, desde: number) =>
         b && Math.hypot(a[desde] - b[desde], a[desde + 1] - b[desde + 1]) < CASI_NADA_PX;
       // Casi siempre nada cambió.
@@ -144,7 +212,7 @@ export function useRecienMovidos(
       const recorte = deslizado.hayRecorte();
       if (nadaCambio && !recorte) {
         // De poco en poco también se recorre.
-        if (donde.size === enPagina.size) previo.donde = enPagina;
+        if (donde.size === enPagina.size) Object.assign(previo, { donde: enPagina, pegados });
         return;
       }
       const saltos = deslizado.saltos();
@@ -162,11 +230,24 @@ export function useRecienMovidos(
       // el navegador regresó porque ya no cabía se movió aunque en la página siga en su lugar.
       const quieto = (n: Element, desde: number) =>
         (igual(donde.get(n)!.caja, enLaPagina(n), desde) &&
-          !recortes.some((s) => s.de.contains(n))) ||
+          !recortes.some((s) => loDesliza(s.de, n, donde.get(n)!.pegado))) ||
         igual(donde.get(n)!.caja, aLaVista(n), desde);
       const cambio = [...donde.keys()].filter((n) => !quieto(n, 0) || !quieto(n, 2));
       if (!cambio.length) return;
-      const ahora = performance.now();
+      // Los renglones son los mismos y en su lugar: solo se acortó, y el navegador regresó lo deslizado.
+      const soloRecorte =
+        recorte &&
+        donde.size === enPagina.size &&
+        [...donde].every(([n, { caja }]) =>
+          [enLaPagina(n), aLaVista(n)].some((era) => igual(caja, era, 0) && igual(caja, era, 2)),
+        );
+      const delGesto = esDelGesto({
+        ...cuando.current,
+        ahora,
+        enElGesto: gesto.current,
+        soloRecorte,
+      });
+      const con: Motivo = porque ?? (delGesto ? "gesto" : "otro");
       cambios.current = [
         ...cambios.current
           .filter((c) => ahora < c.hasta)
@@ -179,7 +260,7 @@ export function useRecienMovidos(
         },
       ];
     },
-    [raiz, renglon, deslizado],
+    [raiz, renglon, deslizado, anotar],
   );
   useEffect(() => {
     let cuadro = 0;
@@ -198,6 +279,7 @@ export function useRecienMovidos(
       // Lo que ya había cambiado no es de este gesto.
       if (!gesto.current) mirar();
       gesto.current = true;
+      cuando.current.gesto = performance.now();
       setTimeout(() => {
         mirar();
         gesto.current = false;
@@ -209,10 +291,31 @@ export function useRecienMovidos(
       // El navegador también avisa así cuando lo regresó él.
       if (deslizado.recortado(d)) mirar();
       deslizado.apuntar(d);
+      // Lo pegado que todavía no topa sí va con la página: eso tampoco lo movió nadie más.
+      const previo = antes.current;
+      if (!previo?.pegados.size) return;
+      const ya: Pegados = new Map([...previo.pegados.keys()].map((p) => [p, esquina(p)]));
+      const alDia = (l: Lugares): Lugares =>
+        new Map(
+          [...l].map(([n, x]) => {
+            const [era, es] = [previo.pegados.get(x.pegado!), ya.get(x.pegado!)];
+            return [
+              n,
+              era && es ? { ...x, caja: correr(x.caja, es[0] - era[0], es[1] - era[1]) } : x,
+            ];
+          }),
+        );
+      cambios.current = cambios.current.map((c) => ({ ...c, habia: alDia(c.habia) }));
+      previo.donde = alDia(previo.donde);
+      previo.pegados = ya;
     };
     alDeslizar();
-    const cambia = new MutationObserver(enEsteCuadro);
-    cambia.observe(document.body, {
+    const m = new MutationObserver((c) => {
+      anotar(c);
+      enEsteCuadro();
+    });
+    cambia.current = m;
+    m.observe(document.body, {
       subtree: true,
       childList: true,
       characterData: true,
@@ -232,7 +335,8 @@ export function useRecienMovidos(
       clearTimeout(alPintar);
       cancelAnimationFrame(cuadro);
       crece.current = null;
-      cambia.disconnect();
+      cambia.current = null;
+      m.disconnect();
       o?.disconnect();
       document.removeEventListener("load", enEsteCuadro, true);
       document.fonts?.removeEventListener("loadingdone", enEsteCuadro);
@@ -240,11 +344,12 @@ export function useRecienMovidos(
       window.removeEventListener("scroll", alDeslizar, { capture: true });
       for (const g of GESTOS) window.removeEventListener(g, alGesto, true);
     };
-  }, [mirar, deslizado]);
+  }, [mirar, deslizado, anotar]);
   useLayoutEffect(() => {
     const previo = antes.current;
     if (!previo) {
-      antes.current = { datos, donde: medir(raiz.current, renglon) };
+      const donde = medir(raiz.current, renglon);
+      antes.current = { datos, donde, pegados: losPegados(donde) };
       return;
     }
     const leidos = previo.datos;
@@ -264,7 +369,8 @@ export function useRecienMovidos(
       const b = (e.target as HTMLElement).closest<HTMLElement>(BOTON);
       const deOtro = vigentes.some(({ movidos, habia, con }) => {
         const movido = movidos.has(suyo);
-        const era = habia.get(suyo)?.caja;
+        const suLugar = habia.get(suyo);
+        const era = suLugar && enPaginaDe(suLugar);
         // Del que se movió no cuenta otro de sus botones: donde estaba «Sigue igual» no se abre su ficha. En su tarjeta
         // abierta, que tiene varios, solo cuenta el que ya estaba en ese punto.
         const otroBoton = () => {
@@ -283,10 +389,10 @@ export function useRecienMovidos(
         // El foco va con su renglón: solo con datos nuevos pudo pasar a otro.
         if (sinPunto(e)) return movido && con === "datos";
         return [...habia].some(
-          ([n, { de, caja }]) =>
-            dentro(caja, punto) &&
+          ([n, l]) =>
+            dentro(enPaginaDe(l), punto) &&
             // El suyo cuenta aunque se haya movido. Los que lo contienen no estorban.
-            (de === yo ? movido && otroBoton() : !n.contains(r) && (movido || !r.contains(n))),
+            (l.de === yo ? movido && otroBoton() : !n.contains(r) && (movido || !r.contains(n))),
         );
       });
       if (!deOtro) return;
@@ -458,6 +564,8 @@ export function BajoElDedo({
     window.addEventListener("scroll", alDeslizar, { capture: true, passive: true });
     window.addEventListener("resize", mide);
     window.visualViewport?.addEventListener("resize", mide);
+    // Lo que se ensancha o se angosta con animación (el punto de la cama elegida) termina sin que cambie nada más.
+    document.addEventListener("transitionend", mide, true);
     crece?.observe(document.body);
     if (raiz.current) crece?.observe(raiz.current);
     return () => {
@@ -466,6 +574,7 @@ export function BajoElDedo({
       window.removeEventListener("scroll", alDeslizar, { capture: true });
       window.removeEventListener("resize", mide);
       window.visualViewport?.removeEventListener("resize", mide);
+      document.removeEventListener("transitionend", mide, true);
     };
   }, [mirar, deslizado]);
   function alTocar(e: MouseEvent) {

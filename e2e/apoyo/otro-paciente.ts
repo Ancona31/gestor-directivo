@@ -21,6 +21,8 @@ export async function escenario(
   texto?: string,
   letras = "ABC",
   pedido = false,
+  /** Desde hace días en urgencias, esperando cama. */
+  sinCama = false,
 ) {
   // Solo letras: que nunca parezca una cama.
   const s = randomUUID()
@@ -49,7 +51,8 @@ export async function escenario(
       p_diagnostico_cie10: "S52.5",
       p_diagnostico_texto: "Fractura de prueba",
       p_lado: "izquierdo",
-      p_cama: `30${n + 1}`,
+      p_cama: sinCama ? null : `30${n + 1}`,
+      ...(sinCama ? { p_ingreso_en: new Date(Date.now() - 60 * 3_600_000).toISOString() } : {}),
       p_requiere_protocolo: false,
       p_comorbilidades: [],
       p_sin_alergias_conocidas: true,
@@ -89,8 +92,15 @@ export async function escenario(
       p_origen: "pasa",
       p_clave: randomUUID(),
     });
+  /** Otra persona lo marca grave. */
+  const agravar = (n: number) =>
+    pedir(otra, "fn_marcar_grave", {
+      p_estancia: pacientes[n].id,
+      p_grave: true,
+      p_motivo: "Sangrado activo",
+    });
   /** El jefe asigna su pendiente al otro residente: el renglón dice quién lo pidió y para quién. */
-  const asignar = async (n: number) => {
+  const asignar = async (n: number, para = otro) => {
     const jefe = clienteAnonimo();
     const { error } = await jefe.auth.signInWithPassword({
       email: j.correo,
@@ -100,7 +110,7 @@ export async function escenario(
     await pedir(jefe as unknown as typeof d, "fn_asignar_pendiente", {
       p_pendiente: pacientes[n].pendiente,
       p_para: psql(
-        `select id from public.personal where servicio_id = '${j.servicioId}' and nombre_completo = '${otro}'`,
+        `select id from public.personal where servicio_id = '${j.servicioId}' and nombre_completo = '${para}'`,
       ),
     });
   };
@@ -153,6 +163,7 @@ export async function escenario(
     egresar,
     agregar,
     conjunto,
+    agravar,
     asignar,
     resolver,
     tomarTodos,

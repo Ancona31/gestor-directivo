@@ -6,6 +6,7 @@ import { clases, Icono } from "@/componentes/ui";
 import { useCarril, useLugarEnLista } from "@/componentes/ui/useCarril";
 import { lugarDelPaciente } from "@/lib/dominio/pendientes-de-hoy";
 import type { GrupoDeVista } from "@/lib/dominio/pendientes-vista";
+import { BajoElDedo, useRecorrida } from "../../_piso/recien-movido";
 import { CabeceraGrupo, CuerpoGrupo, EnlaceFicha } from "./GrupoPendientes";
 
 /** Lo que se deja abajo de la tarjeta: el indicador, los puntos y la barra de pestañas. */
@@ -49,12 +50,15 @@ export function Carrusel({ grupos: entran }: { grupos: GrupoDeVista[] }) {
   });
 
   const [vuelta, setVuelta] = useState(0);
+  // Cuántas veces cambiaron las camas sin que nadie las escogiera.
+  const [recorrida, setRecorrida] = useState(0);
   useLayoutEffect(() => {
     if (mismas) return;
     const dejar = alQuedarQuieto(() => setVuelta((v) => v + 1));
     if (dejar) return dejar;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de si el carril se mueve
     setPintados(entran);
+    setRecorrida((n) => n + 1);
   }, [mismas, entran, alQuedarQuieto, vuelta]);
 
   useLayoutEffect(() => {
@@ -72,6 +76,10 @@ export function Carrusel({ grupos: entran }: { grupos: GrupoDeVista[] }) {
   const irA = (n: number) => llevarA(Math.max(0, Math.min(n, grupos.length - 1)));
 
   const actual = grupos[i];
+  const cambios = { ajeno: recorrida, propio: actual?.clave ?? "", ocupado: false };
+  // Las flechas no se mueven, pero llevan a otra cama si cambió la de al lado.
+  const anterior = useRecorrida(grupos[i - 1]?.clave ?? "", cambios);
+  const siguiente = useRecorrida(grupos[i + 1]?.clave ?? "", cambios);
   return (
     <div className="flex flex-col" data-carrusel="">
       <div
@@ -99,11 +107,11 @@ export function Carrusel({ grupos: entran }: { grupos: GrupoDeVista[] }) {
         ))}
       </div>
       {actual ? (
-        <>
+        <BajoElDedo cambios={cambios} className="contents">
           <div className="mt-1 flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => irA(i - 1)}
+              onClick={() => anterior.ajeno() || irA(i - 1)}
               disabled={i === 0}
               aria-label="Cama anterior"
               className="boton-resorte inline-flex size-11 items-center justify-center rounded-full text-acento disabled:text-texto-cuaternario"
@@ -123,7 +131,7 @@ export function Carrusel({ grupos: entran }: { grupos: GrupoDeVista[] }) {
             </p>
             <button
               type="button"
-              onClick={() => irA(i + 1)}
+              onClick={() => siguiente.ajeno() || irA(i + 1)}
               disabled={i === grupos.length - 1}
               aria-label="Cama siguiente"
               data-cama-siguiente=""
@@ -153,7 +161,7 @@ export function Carrusel({ grupos: entran }: { grupos: GrupoDeVista[] }) {
               </button>
             ))}
           </div>
-        </>
+        </BajoElDedo>
       ) : null}
     </div>
   );

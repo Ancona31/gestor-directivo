@@ -27,6 +27,7 @@ import { afiliacionParaCopiar } from "@/lib/dominio/censo/afiliacion";
 import { paredEnZona } from "@/lib/dominio/fechas";
 import { ErrorDeLectura } from "../_piso/HistorialPendientes";
 import { CajaCama, CLASE_TEXTO_CAMA_AJENA, plural } from "../_piso/piezas";
+import { SinToquesDePaso } from "../_piso/recien-movido";
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import { useRegresarEgreso } from "./RegresarEgreso";
 
@@ -206,17 +207,19 @@ export function ListaEgresosDeHoy({
       data-egresos-total={filas.length}
     >
       {filas.length ? null : <Vacio hayBusqueda={busqueda.trim() !== ""} />}
-      {deHoy.length ? (
-        <Lista titulo={`Egresos de hoy · ${deHoy.length}`}>{deHoy.map(fila)}</Lista>
-      ) : null}
-      {antes.length ? (
-        <Lista titulo={`Registrados hoy, salieron antes · ${antes.length}`}>
-          {antes.map(fila)}
-        </Lista>
-      ) : null}
-      {anteriores.length ? (
-        <Lista titulo={`${ANTES_DEL_CORTE} · ${anteriores.length}`}>{anteriores.map(fila)}</Lista>
-      ) : null}
+      <SinToquesDePaso datos={egresos}>
+        {deHoy.length ? (
+          <Lista titulo={`Egresos de hoy · ${deHoy.length}`}>{deHoy.map(fila)}</Lista>
+        ) : null}
+        {antes.length ? (
+          <Lista titulo={`Registrados hoy, salieron antes · ${antes.length}`}>
+            {antes.map(fila)}
+          </Lista>
+        ) : null}
+        {anteriores.length ? (
+          <Lista titulo={`${ANTES_DEL_CORTE} · ${anteriores.length}`}>{anteriores.map(fila)}</Lista>
+        ) : null}
+      </SinToquesDePaso>
       {hoja}
     </div>
   );
@@ -395,31 +398,13 @@ export function TablaEgresosDeHoy({
   if (!egresos) return <FallaEgresos alReintentar={() => router.refresh()} />;
   return (
     <div ref={lugar} tabIndex={-1} className="flex flex-col gap-6 outline-none">
-      {/* Con las dos, cada una lleva su título a la vista: una es de esta guardia y la otra, de la anterior. */}
-      <ConTitulo titulo={anteriores.length ? `Egresos de hoy · ${filas.length}` : null}>
-        <TablaDatos
-          titulo={`Egresos de hoy (datos de prueba) · ${plural(filas.length, "egreso", "egresos")}`}
-          columnas={columnas}
-          filas={filas}
-          claveFila={(e) => e.estancia_id}
-          densidad={densidad}
-          seleccion={seleccion}
-          alCambiarSeleccion={setSeleccion}
-          textoFila={textoFila}
-          encabezadoCopia={ENCABEZADO}
-          alCopiar={alCopiar}
-          etiquetaFila={(e) => `${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, relojDe(egresos))}`}
-          ordenInicial={{ clave: "hora", direccion: "asc" }}
-          altoMaximo="calc(100dvh - 6.75rem)"
-          vacio={<Vacio hayBusqueda={busqueda.trim() !== ""} />}
-        />
-      </ConTitulo>
-      {anteriores.length ? (
-        <ConTitulo titulo={`${ANTES_DEL_CORTE} · ${anteriores.length}`}>
+      <SinToquesDePaso datos={egresos}>
+        {/* Con las dos, cada una lleva su título a la vista: una es de esta guardia y la otra, de la anterior. */}
+        <ConTitulo titulo={anteriores.length ? `Egresos de hoy · ${filas.length}` : null}>
           <TablaDatos
-            titulo={`${ANTES_DEL_CORTE} (datos de prueba) · ${plural(anteriores.length, "egreso", "egresos")}`}
-            columnas={columnasDe(relojDe(egresos), boton)}
-            filas={anteriores}
+            titulo={`Egresos de hoy (datos de prueba) · ${plural(filas.length, "egreso", "egresos")}`}
+            columnas={columnas}
+            filas={filas}
             claveFila={(e) => e.estancia_id}
             densidad={densidad}
             seleccion={seleccion}
@@ -431,10 +416,32 @@ export function TablaEgresosDeHoy({
               `${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, relojDe(egresos))}`
             }
             ordenInicial={{ clave: "hora", direccion: "asc" }}
-            altoMaximo="50dvh"
+            altoMaximo="calc(100dvh - 6.75rem)"
+            vacio={<Vacio hayBusqueda={busqueda.trim() !== ""} />}
           />
         </ConTitulo>
-      ) : null}
+        {anteriores.length ? (
+          <ConTitulo titulo={`${ANTES_DEL_CORTE} · ${anteriores.length}`}>
+            <TablaDatos
+              titulo={`${ANTES_DEL_CORTE} (datos de prueba) · ${plural(anteriores.length, "egreso", "egresos")}`}
+              columnas={columnasDe(relojDe(egresos), boton)}
+              filas={anteriores}
+              claveFila={(e) => e.estancia_id}
+              densidad={densidad}
+              seleccion={seleccion}
+              alCambiarSeleccion={setSeleccion}
+              textoFila={textoFila}
+              encabezadoCopia={ENCABEZADO}
+              alCopiar={alCopiar}
+              etiquetaFila={(e) =>
+                `${e.nombre}, ${textoTipoEgreso(e)} ${horaDe(e, relojDe(egresos))}`
+              }
+              ordenInicial={{ clave: "hora", direccion: "asc" }}
+              altoMaximo="50dvh"
+            />
+          </ConTitulo>
+        ) : null}
+      </SinToquesDePaso>
       {hoja}
     </div>
   );
