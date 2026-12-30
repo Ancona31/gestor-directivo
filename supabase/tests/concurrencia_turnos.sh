@@ -4,7 +4,7 @@
 # También lo corre `scripts/bd-local.sh probar`. Crea datos propios con ids aleatorios y los
 # borra al terminar (como superusuario, sin disparadores).
 #
-#   a) 50 tomas simultáneas desde 5 kioskos con cupo 40: 40 números distintos del 1 al 40, las
+#   a) 50 tomas simultáneas (como el servidor, app.tomar_turno) con cupo 40: 40 números distintos del 1 al 40, las
 #      otras 10 reciben "por hoy ya no hay turnos" (GT002), sin bloqueos mutuos.
 #   b) con el cupo lleno, 3 turnos simultáneos del jefe por la válvula: 41, 42 y 43, marcados.
 set -euo pipefail
@@ -23,7 +23,6 @@ bien() { echo "  ✓ $*"; }
 
 uuid() { q -c "select gen_random_uuid()"; }
 UNIDAD="$(uuid)"; SERVICIO="$(uuid)"; JEFE="$(uuid)"; PJEFE="$(uuid)"
-D=(); for _ in 1 2 3 4 5; do D+=("$(uuid)"); done
 CORRIDA="${SERVICIO:0:8}"
 
 limpiar() {
@@ -40,7 +39,7 @@ delete from public.personal where unidad_id = '$UNIDAD';
 delete from privado.enlaces_acceso where unidad_id = '$UNIDAD';
 delete from public.servicios where unidad_id = '$UNIDAD';
 delete from public.unidades where id = '$UNIDAD';
-delete from auth.users where id in ('${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}', '${D[4]}', '$JEFE');
+delete from auth.users where id in ('$JEFE');
 delete from auditoria.cambios where cadena_id = '$SERVICIO';
 delete from auditoria.cadenas where cadena_id = '$SERVICIO';
 SQL
@@ -62,16 +61,10 @@ insert into public.unidades (id, nombre) values ('$UNIDAD', 'Hospital concurrenc
 insert into public.servicios (id, unidad_id, nombre, clave) values ('$SERVICIO', '$UNIDAD', 'Ortopedia turnos', 'turnos-$CORRIDA');
 insert into public.configuracion_servicio (servicio_id, unidad_id, turnos_atencion) values
   ('$SERVICIO', '$UNIDAD', '{"dias":[1,2,3,4,5,6,7],"abre":"00:00","cierra":"24:00","cupo":40}');
-insert into auth.users (id, is_anonymous)
-  select unnest(array['${D[0]}', '${D[1]}', '${D[2]}', '${D[3]}', '${D[4]}']::uuid[]), true;
 insert into auth.users (id, is_anonymous) values ('$JEFE', false);
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo, auth_user_id)
   values ('$PJEFE', '$UNIDAD', '$SERVICIO', 'jefe', 'Jefe Turnos', '$JEFE');
 SQL
-TOKEN="$(q -c "select app.crear_enlace('$SERVICIO', 'kiosko')")"
-for i in 0 1 2 3 4; do
-  q -c "select (app.canjear_enlace('$TOKEN', '${D[$i]}', 'concurrencia', null)).id" >/dev/null
-done
 CURP="$(q -c "select 'PEPE800101HYNRRR0' || app.digito_verificador_curp('PEPE800101HYNRRR0')")"
 
 BARRERA=$((RANDOM + 300000))
@@ -83,12 +76,9 @@ esperar_barrera() {
 echo "a) 50 tomas simultáneas con cupo 40"
 abrir_barrera_en 1.5; sleep 0.4
 for i in $(seq 50); do
-  d="${D[$(( i % 5 ))]}"
   nss="$(printf '7%09d' "$i")"
   { esperar_barrera; cat <<SQL
-set role authenticated;
-select set_config('request.jwt.claim.sub', '$d', false) is null;
-select numero from app.fn_tomar_turno('$nss', '$CURP', 'Paciente Turno $i', 'duda', 'tablet');
+select numero from app.tomar_turno('$SERVICIO', '$nss', '$CURP', 'Paciente Turno $i', 'duda', 'tablet', false);
 SQL
   } | q_tolerante > "$TMP/a_$i.out" &
 done

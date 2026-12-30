@@ -2,6 +2,7 @@
 -- no cambian nada. Lo propio no se pregunta, lo repetido con su clave se contesta y sin lo visto se guarda como antes. Dos
 -- hospitales y otro servicio del mismo hospital. Todo inventado.
 begin;
+\ir lib/computadora_del_piso.sql
 
 create function pg_temp.k(n text) returns uuid language sql immutable as $$ select md5('1459-' || n)::uuid $$;
 create function pg_temp.soy(n text) returns void language sql as
@@ -43,11 +44,11 @@ declare x record; v text; s text := '';
 begin
   for x in select g.* from gente g order by g.s, g.n loop
     if s <> x.s then
-      v := app.crear_enlace(pg_temp.k(x.s), 'personal');
+      v := app.crear_enlace_piso(pg_temp.k(x.s));
       s := x.s;
     end if;
     perform app.canjear_enlace(v, pg_temp.k(x.n), 'prueba', null);
-    update public.sesiones_dispositivo set personal_declarado_id = pg_temp.k('p-' || x.n) where id = pg_temp.k(x.n);
+    perform pg_temp.entrar_al_piso(pg_temp.k('p-' || x.n), pg_temp.k(x.n));
   end loop;
 end $$;
 

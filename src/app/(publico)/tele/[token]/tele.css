@@ -3,114 +3,127 @@
  * igual una tele que un monitor. En un teléfono, lo mismo en una columna.
  */
 .tele {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
   height: 100dvh;
   overflow: hidden;
   font-size: min(1vw, 1.78vh);
   color: var(--color-texto);
   background: var(--color-superficie);
 }
-.tele-turnos {
+.tele-dos {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  height: 100%;
+}
+.tele-dos[data-sin-lista] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+}
+.tele-lado {
   z-index: 1;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
+  background: var(--color-superficie);
   box-shadow: 0 0 3em rgb(0 0 0 / 0.1);
 }
 .tele-pase {
-  padding: 2.6em 3em;
+  display: grid;
+  align-content: center;
+  padding: 3em;
+  letter-spacing: -0.03em;
   color: var(--color-sobre-acento);
   background: var(--color-acento-solido);
 }
-.tele-pase span,
-.tele-pase b,
-.tele-pase em {
+.tele-pase[data-dentro] {
+  color: var(--color-texto);
+  background: var(--color-acento-suave);
+}
+.tele-pase :is(span, b, em) {
   display: block;
   font-style: normal;
   font-weight: 600;
-  letter-spacing: -0.03em;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 .tele-pase span {
-  font-size: 2.2em;
+  font-size: 2.6em;
 }
 .tele-pase b {
-  font-size: 13em;
+  font-size: 15em;
   font-weight: 700;
-  line-height: 1.02;
+  line-height: 1;
+  letter-spacing: -0.05em;
   font-variant-numeric: tabular-nums;
+}
+.tele-pase[data-dentro] b {
+  color: var(--color-acento);
+}
+.tele-pase[data-dentro] span {
+  font-size: 3.4em;
 }
 .tele-pase em {
-  font-size: 4em;
-  line-height: 1.12;
-}
-.tele-nuevo {
-  animation: tele-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@keyframes tele-entra {
-  from {
-    opacity: 0;
-    transform: translateY(1.5em);
-  }
-}
-.tele-siguen {
-  padding: 1.8em 3em 0;
-  overflow: hidden;
-}
-.tele-siguen h2 {
-  font-size: 1.7em;
-  font-weight: 600;
-  color: var(--color-texto-secundario);
-}
-.tele-siguen ol {
-  margin-top: 0.3em;
-}
-.tele-siguen li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5em;
-  padding: 0.28em 0;
-  font-size: 2.7em;
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  overflow-wrap: anywhere;
-}
-.tele-siguen li + li {
-  border-top: 1px solid var(--color-separador);
-}
-.tele-siguen li b {
-  min-width: 1.65em;
-  color: var(--color-acento);
-  font-variant-numeric: tabular-nums;
+  font-size: 4.4em;
+  text-wrap: balance;
 }
 .tele-qr {
   display: flex;
   align-items: center;
-  gap: 1.8em;
-  padding: 1.2em 3em 1.4em;
-  border-top: 1px solid var(--color-separador);
+  gap: 1.6em;
+  padding: 1.8em 2.2em;
 }
 /* Siempre negro sobre blanco: así lo lee cualquier teléfono. */
 .tele-qr svg {
   flex: none;
-  width: 12em;
-  height: 12em;
+  width: 13em;
+  height: 13em;
   border-radius: 1.2em;
   fill: #000;
   background: #fff;
 }
 .tele-qr p {
-  font-size: 2em;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  font-size: 2.15em;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
   text-wrap: balance;
+}
+.tele-qr small {
+  display: block;
+  margin-top: 0.35em;
+  font-size: 0.8em;
+  font-weight: 500;
+  color: var(--color-texto-secundario);
+}
+/* Sin lugares, el QR es para preguntar: se ve distinto y más grande. */
+[data-sin-lugar] .tele-qr {
+  background: var(--color-naranja-suave);
+}
+[data-sin-lugar] .tele-lado .anuncio svg {
+  width: 17em;
+  height: 17em;
+}
+[data-sin-lugar] .tele-qr small {
+  color: var(--color-texto);
+}
+[data-sin-lugar]:not([data-sin-lista]) .tele-qr {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.2em;
+  padding: 2em 2.4em;
+}
+[data-sin-lugar]:not([data-sin-lista]) .tele-qr svg {
+  width: 15em;
+  height: 15em;
+}
+[data-sin-lugar]:not([data-sin-lista]) .tele-qr p {
+  font-size: 2.5em;
 }
 .tele-anuncios {
   position: relative;
   overflow: hidden;
+}
+/* Junto a la lista queda en un tercio de la pantalla. */
+.tele-lado .tele-anuncios {
+  font-size: 0.7em;
 }
 .tele-anuncio {
   position: absolute;
@@ -143,20 +156,10 @@
   width: 3em;
   opacity: 0.7;
 }
-.tele-qr .tele-agotado {
-  margin-top: 0.5em;
-  padding: 0.625em 0.875em;
-  font-size: 1.6em;
-  font-weight: 600;
-  line-height: 1.3;
-  text-wrap: pretty;
-  border-radius: 0.625em;
-  color: var(--color-naranja-texto);
-  background: var(--color-naranja-suave);
-}
 .tele-solo {
-  grid-column: 1 / -1;
-  align-self: center;
+  display: grid;
+  align-content: center;
+  height: 100%;
   padding: 6em;
   text-align: center;
 }
@@ -173,22 +176,38 @@
   color: var(--color-texto-secundario);
   text-wrap: balance;
 }
+/* En un teléfono, una columna. */
 @media (max-width: 700px) {
   .tele {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(84vw, 1fr);
     height: auto;
     min-height: 100dvh;
     overflow: visible;
     font-size: 2.1vw;
   }
-  .tele-solo {
-    grid-row: 1 / -1;
-    padding: 3em;
+  .tele-dos,
+  .tele-dos[data-sin-lista] {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tele-nuevo {
-    animation-name: tele-funde;
+  .tele .lista-turnos {
+    height: auto;
+  }
+  .tele .lista-turnos ol {
+    grid-template-rows: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 7.5em;
+  }
+  .tele .lista-turnos li {
+    --cabe: 19em;
+  }
+  .tele .lista-turnos[data-sin-turnos] {
+    padding-block: 6em;
+  }
+  .tele-anuncios {
+    min-height: 60vw;
+  }
+  .tele-solo {
+    height: 100dvh;
+    padding: 3em;
   }
 }

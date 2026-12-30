@@ -1,7 +1,7 @@
 /**
  * Fechas de calendario de Quirófano («AAAA-MM-DD», sin hora ni zona). Aritmética pura en UTC: el
  * resultado no depende de la zona del navegador ni de la hora del día. La zona de la unidad solo
- * entra al convertir un instante en fecha (`paredEnZona` de `../fechas`), y eso lo hace quien llama.
+ * entra al convertir un instante en fecha (`paredEn` de `../fechas`), y eso lo hace quien llama.
  */
 
 const FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;

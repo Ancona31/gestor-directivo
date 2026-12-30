@@ -12,7 +12,7 @@ import {
 } from "@playwright/test";
 import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { nssFicticio } from "./apoyo/censo";
-import { capturarPdfs, imprimirFormato, textoDePdf } from "./apoyo/impresion";
+import { capturarPdfs, imprimirFormato, textoDePdf, textoPorHoja } from "./apoyo/impresion";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -414,6 +414,9 @@ test("390 → 1280 donadores: tipo de sangre y paquetes de un toque; «Solicitud
     "true",
     { timeout: 45_000 },
   );
+  await expect(
+    hoja.getByText(/^Salen tres tantos en dos hojas: familiar y trabajo social/).first(),
+  ).toBeAttached();
   await foto(esc, "1280-4-solicitud-de-donacion");
   const pdfDon = await imprimirFormato(esc, hoja);
   fotoPdf(pdfDon, "1280-4b-hoja-solicitud-de-donacion");
@@ -422,7 +425,12 @@ test("390 → 1280 donadores: tipo de sangre y paquetes de un toque; «Solicitud
   expect(texto).toContain(
     "Se requieren 3 paquetes globulares · gestionar donación de sangre · tipo O+",
   );
-  expect(texto).toMatch(/para el familiar/i);
+  // Tres tantos en dos hojas: dos en la primera y el tercero, entero, en la segunda.
+  const hojasDon = await textoPorHoja(pdfDon);
+  expect(hojasDon).toHaveLength(2);
+  expect(hojasDon[0]).toMatch(/para el familiar.*Tanto 1 de 3.*para trabajo social.*Tanto 2 de 3/i);
+  expect(hojasDon[0]).not.toMatch(/para banco de sangre/i);
+  expect(hojasDon[1]).toMatch(/para banco de sangre.*Transfusiones previas.*Firma.*Tanto 3 de 3/i);
   expect(hojaDe(d.id)).toBe("transfusion");
   expect(
     psql(`select f.contenido ->> 'donacion' from public.pendiente_solicitudes s
@@ -433,6 +441,20 @@ test("390 → 1280 donadores: tipo de sangre y paquetes de un toque; «Solicitud
     "Confirmar que llegaron: Donadores para la cirugía del lunes",
     { timeout: 20_000 },
   );
+
+  // La reimpresión sale igual: dos tantos y uno.
+  await f.getByRole("button", { name: "Abrir todo" }).click();
+  await f.getByRole("button", { name: /^Formatos/ }).click();
+  const lista = esc.getByRole("dialog", { name: "Formatos" });
+  await lista.getByRole("button", { name: /folio 000001/ }).click();
+  const re = esc.getByRole("dialog", { name: /^Reimprimir/ });
+  await expect(re).toBeVisible({ timeout: 20_000 });
+  const hojasRe = await textoPorHoja(await imprimirFormato(esc, re));
+  expect(hojasRe.map((t) => t.match(/Tanto \d de 3/g))).toEqual([
+    ["Tanto 1 de 3", "Tanto 2 de 3"],
+    ["Tanto 3 de 3"],
+  ]);
+  expect(hojasRe[0]).toContain("Reimpresión");
   await ctx.close();
 });
 

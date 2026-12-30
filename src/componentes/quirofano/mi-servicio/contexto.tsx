@@ -87,8 +87,6 @@ export interface ContextoMiServicio {
   turnos: Map<string, TurnoMs>;
   /** Jefe o suplente (programa); médicos de base y residentes ven. */
   puede: boolean;
-  /** Una copia guardada (1470): se ve igual, sin nada que tocar. */
-  copia?: boolean;
   tomada: TomadaMs | null;
   hoja: HojaMs | null;
   pilaDeshacer: PasoDeshacer[];

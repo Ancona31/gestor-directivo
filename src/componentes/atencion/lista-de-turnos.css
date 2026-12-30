@@ -1,0 +1,244 @@
+/* La lista de turnos de la tele (maqueta aprobada por Ángel el 27-dic). El tamaño lo da quien la contiene. */
+.lista-turnos {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1.6em;
+  min-height: 0;
+  height: 100%;
+  padding: 2.4em 2.6em 2.2em;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--color-texto);
+  background: var(--color-superficie);
+}
+.lista-turnos header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9em 2em;
+  min-height: 8.4em;
+}
+.lista-turnos header h2 {
+  font-size: 3.7em;
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.lista-turnos header p {
+  font-size: 2em;
+  font-weight: 500;
+  color: var(--color-texto-secundario);
+}
+.lista-turnos header b {
+  font-size: 8.6em;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-acento);
+}
+.lista-libres {
+  display: flex;
+  align-items: center;
+  gap: 1.8em;
+}
+.lista-ahora {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  min-width: 55%;
+  min-height: 8.4em;
+  padding: 1em 1.8em;
+  border-radius: 1.6em;
+  color: var(--color-sobre-acento);
+  background: var(--color-acento-solido);
+}
+.lista-ahora > div {
+  display: flex;
+  align-items: center;
+  gap: 1.6em;
+}
+.lista-turnos .lista-ahora:not([data-dentro]) :is(b, p) {
+  color: inherit;
+}
+.lista-ahora[data-dentro] {
+  color: var(--color-texto);
+  background: var(--color-acento-suave);
+}
+.lista-quedan {
+  text-align: right;
+}
+.lista-turnos .lista-quedan b {
+  font-size: 6em;
+}
+.lista-turnos .lista-quedan p {
+  font-size: 1.75em;
+}
+.lista-fin {
+  color: var(--color-naranja-texto);
+}
+.lista-turnos header > h2.lista-fin {
+  flex: 0 0 100%;
+  font-size: 2.65em;
+}
+.lista-turnos ol {
+  display: grid;
+  grid-template-rows: repeat(var(--renglones), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--columnas), minmax(0, 1fr));
+  gap: 0.75em;
+}
+.lista-turnos li {
+  --grande: 2.5em;
+  --cabe: 23em;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  row-gap: 0.25em;
+  align-content: center;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 1.2em;
+  border: 0.2em solid transparent;
+  border-radius: 1.1em;
+  background: var(--color-acento-suave) border-box;
+}
+.lista-turnos li b {
+  font-size: 2.7em;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-acento);
+}
+/* Un nombre largo se achica: nunca se corta. */
+.lista-turnos li span {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  font-size: min(var(--grande), var(--cabe) / var(--letras, 5));
+  font-weight: 600;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.lista-turnos li :is(i, svg) {
+  justify-self: end;
+}
+.lista-turnos li i {
+  font-size: 1.55em;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.lista-turnos li svg {
+  width: 1.9em;
+  height: 1.9em;
+  fill: none;
+  stroke: var(--color-texto-secundario);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lista-turnos [data-estado="libre"] {
+  border: 0.2em dashed var(--color-separador);
+  background: none;
+}
+.lista-turnos :is([data-estado="paso"], [data-estado="no_llego"]) {
+  background: var(--color-relleno) border-box;
+}
+.lista-turnos
+  :is([data-estado="libre"], [data-estado="paso"], [data-estado="no_llego"])
+  :is(b, span) {
+  font-weight: 500;
+  color: var(--color-texto-secundario);
+}
+.lista-turnos [data-estado="no_llego"] i {
+  font-weight: 600;
+  color: var(--color-naranja-texto);
+}
+.lista-turnos [data-estado="dentro"] {
+  border: 0.32em solid var(--color-acento-solido);
+}
+.lista-turnos [data-estado="dentro"] i {
+  color: var(--color-acento);
+}
+.lista-turnos [data-estado="pasa"] {
+  color: var(--color-sobre-acento);
+  background: var(--color-acento-solido) border-box;
+  box-shadow: 0 0 0 0.45em color-mix(in srgb, var(--color-acento) 40%, transparent);
+}
+.lista-turnos [data-estado="pasa"] b {
+  color: inherit;
+}
+.lista-turnos [data-estado="pasa"] i {
+  padding: 0.22em 0.5em;
+  font-size: 2.1em;
+  line-height: 1;
+  border-radius: 1em;
+  color: #0058b0;
+  background: #fff;
+}
+.lista-turnos[data-muchas] li {
+  --grande: 2.1em;
+  --cabe: 18em;
+  padding: 0 0.9em;
+}
+.lista-turnos[data-muchas] li b {
+  font-size: 2.3em;
+}
+.lista-turnos[data-muchas] li i {
+  font-size: 1.3em;
+  letter-spacing: -0.04em;
+}
+.lista-turnos[data-muchas] [data-estado="pasa"] i {
+  font-size: 1.75em;
+}
+.lista-turnos[data-sin-turnos] {
+  grid-template-rows: auto auto;
+  align-content: center;
+}
+.lista-turnos[data-sin-turnos] h2 {
+  font-size: 7em;
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.lista-turnos[data-sin-turnos] p {
+  font-size: 3.2em;
+  font-weight: 500;
+  color: var(--color-texto-secundario);
+}
+.tele-nuevo {
+  animation: tele-entra 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes tele-entra {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tele-nuevo {
+    animation: none;
+  }
+}
+/* En chico, para el jefe: sin nombres, que no se alcanzan a leer. */
+.lista-mini {
+  position: absolute;
+  inset: 0;
+  font-size: 1.75cqw;
+}
+.lista-mini li :is(span, svg, i) {
+  display: none;
+}
+.lista-mini .lista-turnos {
+  gap: 1.2em;
+}
+.lista-mini .lista-turnos ol {
+  gap: 0.6em;
+}
+.lista-mini .lista-turnos li b {
+  font-size: 2.7em;
+}
+.lista-mini .tele-nuevo {
+  animation: none;
+}

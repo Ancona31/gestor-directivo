@@ -4,6 +4,7 @@
 -- cirugía. Dos unidades: la vecina no ve ni cuenta nada. Vale a cualquier hora: las horas se
 -- calculan del relevo que se entrega ahora.
 begin;
+\ir lib/computadora_del_piso.sql
 -- Como en 331: la franja de 05:00 a 07:00 (la que recibió ya entrega) queda fuera de esta prueba.
 create or replace function app.abre_el_relevo_siguiente(p_servicio uuid, p_dia date) returns timestamptz
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -109,8 +110,8 @@ create temp table esperado as
          (r.corte + time '07:00') at time zone u.zona_horaria as hasta
     from relevos r join public.servicios s on s.id = r.servicio join public.unidades u on u.id = s.unidad_id;
 create temp table tok as
-  select app.crear_enlace('00000000-0000-0000-0000-0000000966b1', 'personal') as a,
-         app.crear_enlace('00000000-0000-0000-0000-0000000966b2', 'personal') as b;
+  select app.crear_enlace_piso('00000000-0000-0000-0000-0000000966b1') as a,
+         app.crear_enlace_piso('00000000-0000-0000-0000-0000000966b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-000000096691', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-000000096692', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
@@ -121,13 +122,13 @@ set local role authenticated;
 
 -- ── B: un egreso suyo, para comprobar que A no lo ve ───────────────────────────
 select pg_temp.como('00000000-0000-0000-0000-000000096692');
-select app.declarar_personal('00000000-0000-0000-0000-0000000966e2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000966e2');
 insert into k values ('veb', pg_temp.ingresar('Vecina', '9660000020', '601', now() - interval '3 hours'));
 select pg_temp.egresar(pg_temp.k('veb'));
 
 -- ── A: criterio 1. Prealta egresada «ahora» desde el censo ⇒ cuenta en la guardia en curso ──
 select pg_temp.como('00000000-0000-0000-0000-000000096691');
-select app.declarar_personal('00000000-0000-0000-0000-0000000966e1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000966e1');
 insert into k values ('pre', pg_temp.ingresar('Prealta', '9660000011', '601', now() - interval '3 hours'));
 select pg_temp.prealta(pg_temp.k('pre'), now() - interval '2 hours');
 do $$
@@ -222,7 +223,7 @@ begin
   fin := least(now(), x.hasta) - interval '1 minute';
   paso := (fin - x.desde) / 5;
   perform pg_temp.prealta(pg_temp.k('pos'), x.desde + 2 * paso);
-  -- Su urgencia se cierra antes: con la cirugía abierta no egresa (1461).
+  -- Su urgencia se cierra antes: con la cirugía abierta no egresa (1590).
   perform app.fn_cerrar_cirugia(pg_temp.k('cx'), jsonb_build_object('fue_la_planeada', true, 'complicaciones', false, 'sangrado_ml', 50,
     'mayor', true, 'herida', 'limpia', 'material', '[]'::jsonb, 'sale', 'prealta', 'cirujano_id', '00000000-0000-0000-0000-0000000966c1',
     'entrada', x.desde + paso / 2, 'salida', x.desde + paso), 'mano', gen_random_uuid());

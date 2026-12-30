@@ -188,7 +188,7 @@ describe("textos", () => {
     expect(momentoCorto("2026-12-10T19:05:00Z", ZONA_HORARIA)).toBe("jue 10 dic 13:05");
     expect(momentoCorto("2026-12-10T19:05:00Z", "America/Tijuana")).toBe("jue 10 dic 11:05");
     expect(momentoNumerico("2026-12-10T19:05:00Z", ZONA_HORARIA)).toBe("10/12/2026 13:05");
-    expect(momentoCorto("no es fecha")).toBe("");
+    expect(momentoCorto("no es fecha", ZONA_HORARIA)).toBe("");
   });
 
   it("el QR lleva la dirección del cierre", () => {

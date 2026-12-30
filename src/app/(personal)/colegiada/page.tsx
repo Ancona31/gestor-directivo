@@ -145,11 +145,7 @@ async function DeLaPersona({
             <div className="max-[699px]:hidden">
               <CicloVivo inicial={ciclo!} controles={false} />
             </div>
-            <MisCompromisos
-              lectura={apoyo[0]}
-              compromisos={apoyo[1]?.actuales ?? []}
-              zona={ciclo!.zona}
-            />
+            <MisCompromisos lectura={apoyo[0]} compromisos={apoyo[1]?.actuales ?? []} />
           </>
         ) : ciclo?.estrenado ? (
           <>

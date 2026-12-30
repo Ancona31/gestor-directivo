@@ -1,5 +1,5 @@
 /**
- * Egresar a un paciente con cirugía programada (docs/especificacion/egresar-con-cirugia.md, 1461): la alerta dice el día y pide el
+ * Egresar a un paciente con cirugía programada (docs/especificacion/egresar-con-cirugia.md, 1590): la alerta dice el día y pide el
  * motivo; el motivo dice qué egreso es. Aquí, lo que no depende de la pantalla: qué se pregunta, qué se manda y qué se dice de lo
  * que quedó. Las reglas son de la base (Quirófano, 1424). Puro.
  */
@@ -9,6 +9,7 @@ import {
   AHORA_EGRESO,
   DESPUES,
   egresaDeVerdad,
+  medioSugerido,
   OTRA,
   planEgreso,
   salePeseAlPrioritario,
@@ -34,7 +35,8 @@ export interface CirugiaDelEgreso {
 }
 
 /** Lo que se veía de cada una al confirmar: si cambió, la base no guarda. */
-export type CirugiaVista = Pick<CirugiaDelEgreso, "id" | "sala" | "fecha" | "hora">;
+export type CirugiaVista = Pick<CirugiaDelEgreso, "id" | "sala" | "fecha" | "hora"> &
+  Partial<Pick<CirugiaDelEgreso, "material">>;
 
 export interface CirugiaQuitada {
   que: string;
@@ -133,11 +135,11 @@ export function textoMotivo(a: Respuestas): string {
 
 /**
  * Las mismas respuestas del egreso de siempre, con lo que el motivo ya contestó: qué egreso es, por qué se va sin operarse y,
- * mientras no se cambie, cómo se va (lo sugerido).
+ * mientras no se cambie, cómo se va (lo que ya se había dicho, o lo sugerido).
  */
 export function conElMotivo(
   a: Respuestas,
-  c: Pick<ContextoEgreso, "ambulanciaSugerida">,
+  c: Pick<ContextoEgreso, "ambulanciaSugerida" | "ambulanciaPedida" | "yaSeFue">,
 ): Respuestas {
   const m = motivoElegido(a);
   if (!m) return a;
@@ -148,9 +150,7 @@ export function conElMotivo(
     tipo,
     hora: a.hora ?? AHORA_EGRESO,
     sin_cirugia: SIN_CIRUGIA_DE[m],
-    medio: sinMedio
-      ? undefined
-      : (a.medio ?? (c.ambulanciaSugerida ? "ambulancia" : "propios_medios")),
+    medio: sinMedio ? undefined : (a.medio ?? medioSugerido(c)),
   };
 }
 
@@ -207,7 +207,7 @@ export const avisoDelPrevisto = (m: MotivoPrevisto, tiene: boolean) => ({
 });
 
 export const loVistoDe = (cs: readonly CirugiaDelEgreso[]): CirugiaVista[] =>
-  cs.map(({ id, sala, fecha, hora }) => ({ id, sala, fecha, hora }));
+  cs.map(({ id, sala, fecha, hora, material }) => ({ id, sala, fecha, hora, material }));
 
 export function planConCirugia(
   a: Respuestas,
@@ -272,6 +272,81 @@ export const avisoCirugiaCambio = (tiene: boolean) => ({
     ? "No se guardó nada. Elige el motivo del egreso."
     : "Cambió mientras lo egresabas. No se guardó nada: vuelve a contestar.",
 });
+
+// ── Lo que se tenía enfrente al contestar ──────────────────────────────────────
+/** Lo que la alerta y la hoja enseñan de su cirugía. Va en el borrador, para comparar al volver. */
+export interface LoVistoDeSuCirugia {
+  cirugias: Pick<CirugiaDelEgreso, "id" | "que" | "sala" | "fecha" | "hora" | "material">[];
+  /** El motivo ya anotado, si esperaba la ambulancia. */
+  motivo: Pick<MotivoPrevisto, "motivo" | "detalle" | "destino"> | null;
+}
+
+export const loVistoDeSuCirugia = (
+  cs: readonly CirugiaDelEgreso[],
+  previsto: MotivoPrevisto | null,
+): LoVistoDeSuCirugia => ({
+  cirugias: cs
+    .map(({ id, que, sala, fecha, hora, material }) => ({ id, que, sala, fecha, hora, material }))
+    .sort((x, y) => (x.id < y.id ? -1 : 1)),
+  motivo: previsto && {
+    motivo: previsto.motivo,
+    detalle: previsto.detalle,
+    destino: previsto.destino,
+  },
+});
+
+const igual = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+const dichaEntera = (c: LoVistoDeSuCirugia["cirugias"][number]) =>
+  [c.que, c.fecha ? fechaLarga(c.fecha) : "por programar", lugar(c)].filter(Boolean).join(", ");
+
+/** Qué cambió de lo que se tenía enfrente, y cómo está ahora. Vacío: nada. */
+export function cambiosDeSuCirugia(
+  antes: LoVistoDeSuCirugia,
+  ahora: LoVistoDeSuCirugia,
+): { dato: string; titulo: string; ahora: string }[] {
+  const cuales = (x: LoVistoDeSuCirugia) =>
+    x.cirugias.map(({ id, que, sala, fecha, hora }) => ({ id, que, sala, fecha, hora }));
+  const material = (x: LoVistoDeSuCirugia) =>
+    x.cirugias
+      .filter((c) => [antes, ahora].every((y) => y.cirugias.some((o) => o.id === c.id)))
+      .map((c) => c.material);
+  const materiales = ahora.cirugias.flatMap((c) =>
+    c.material
+      ? [`${c.material.que}${c.material.confirmado ? ", confirmado por el proveedor" : ""}`]
+      : [],
+  );
+  return [
+    ...(igual(cuales(antes), cuales(ahora))
+      ? []
+      : [
+          {
+            dato: "cirugia",
+            titulo: ahora.cirugias.length ? "Su cirugía cambió" : "Ya no tiene cirugía programada",
+            ahora: ahora.cirugias.length
+              ? `Ahora: ${ahora.cirugias.map(dichaEntera).join("; ")}`
+              : "Cambió mientras lo egresabas",
+          },
+        ]),
+    ...(igual(material(antes), material(ahora))
+      ? []
+      : [
+          {
+            dato: "material",
+            titulo: "Cambió el material de su cirugía",
+            ahora: `Ahora: ${materiales.join("; ") || "sin material pedido"}`,
+          },
+        ]),
+    ...(igual(antes.motivo, ahora.motivo)
+      ? []
+      : [
+          {
+            dato: "motivo",
+            titulo: "Cambió el motivo anotado de su egreso",
+            ahora: `Ahora: ${ahora.motivo ? (ahora.motivo.detalle ?? ETIQUETA_MOTIVO_EGRESO[ahora.motivo.motivo]) : "ninguno"}`,
+          },
+        ]),
+  ];
+}
 
 /** «No cambia nada: sigue programado». */
 export const alCancelar = (c: CirugiaDelEgreso) =>
@@ -423,7 +498,7 @@ export function loQueRegreso(
         clave: "cirugia",
         icono: "calendario",
         titulo: donde ? "Su cirugía quedó por programar" : c.que,
-        detalle: donde ? "El jefe le da nueva fecha" : "Sigue por programar",
+        detalle: donde ? "El jefe le da nueva fecha" : "Espera fecha",
       }),
       ...(m
         ? [clave({ clave: "material", icono: "matraz", titulo: m.que, detalle: m.detalle })]

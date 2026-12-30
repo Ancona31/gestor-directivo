@@ -12,13 +12,9 @@ update privado.solicitudes_acceso set estado = 'pendiente', resuelta_en = null, 
 -- La foto y el censo se toman una vez al día: el último es de hace cinco.
 update public.fotos_ocupacion set fecha = fecha - 5;
 update public.censos_diarios set fecha = fecha - 5;
-update public.programaciones_guardadas set fecha = fecha - 5;
--- La colegiada que ya terminó y todavía no tiene su copia.
-delete from public.colegiadas_guardadas;
-update public.servicios_hospital set quitado_en = null;
 update public.pendiente_serie_vueltas set periodo_desde = now() - interval '3 days', periodo_hasta = now() - interval '2 days';
 update public.programaciones_quirofano set estado = 'propuesta', inicio = now() - interval '3 days', fin = now() - interval '70 hours', fecha = (now() - interval '3 days')::date;
-update public.colegiada_ciclos set semana = app.lunes_de(current_date - 2), rango = daterange(current_date - 8, current_date - 1),
+update public.colegiada_ciclos set semana = app.lunes_de((now() - interval '3 days')::date), rango = daterange(app.lunes_de((now() - interval '3 days')::date), app.lunes_de((now() - interval '3 days')::date) + 7),
        carga_desde = now() - interval '10 days', junta_en = now() - interval '9 days', limite_en = now() - interval '9 days' + interval '1 hour';
 set local session_replication_role = origin;
 

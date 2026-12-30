@@ -2,6 +2,7 @@
 -- Abre uno nuevo encadenado al cerrado, cancela el "¿ya se tomaron?" que abrió el cierre, es
 -- idempotente, solo lo hace quien lo cerró y dentro de 10 minutos, y respeta servicio y sesión.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 -- Alta de personal en dos sentencias (persona y datos propios): se comprueba al confirmar (0171).
 set constraints public.datos_propios deferred;
@@ -55,8 +56,8 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000070e1', '00000000-0000-0000-0000-0000000070a1', '00000000-0000-0000-0000-0000000070b1', 'medico_base', 'Dr. Prueba 70');
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula, turno, orden_rol) values
   ('00000000-0000-0000-0000-0000000070e1', '00000000-0000-0000-0000-0000000070a1', '00000000-0000-0000-0000-0000000070b1', '99007001', null, 1);
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000070b1', 'personal') as a,
-                                app.crear_enlace('00000000-0000-0000-0000-0000000070b2', 'personal') as b;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000070b1') as a,
+                                app.crear_enlace_piso('00000000-0000-0000-0000-0000000070b2') as b;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000070d1', null, null)).id;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000070d2', null, null)).id;
 select (app.canjear_enlace((select b from tok), '00000000-0000-0000-0000-0000000070d3', null, null)).id;
@@ -72,9 +73,9 @@ grant select, insert, update on k to authenticated;
 set local role authenticated;
 -- Dispositivo 1: Residente Uno. Dispositivo 2: Residente Dos.
 select pg_temp.como('00000000-0000-0000-0000-0000000070d2');
-select app.declarar_personal('00000000-0000-0000-0000-0000000070c3');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000070c3');
 select pg_temp.como('00000000-0000-0000-0000-0000000070d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000070c2');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000070c2');
 
 do $$
 declare
@@ -153,6 +154,7 @@ end $$;
 
 -- Otro servicio: no lo encuentra. Sin sesión: no pasa.
 select pg_temp.como('00000000-0000-0000-0000-0000000070d3');
+select pg_temp.entrar_alguien_al_piso();
 do $$
 begin
   assert pg_temp.error_de(format('select app.fn_deshacer_pendiente(%L)', pg_temp.k('rx'))) like 'P0002:%',

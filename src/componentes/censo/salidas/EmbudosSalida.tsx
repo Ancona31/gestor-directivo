@@ -52,6 +52,7 @@ import {
   escribirMotivo,
   motivoQueSeManda,
   motivoTrasAviso,
+  motivoYaVisto,
   type MotivoEscrito,
   type ValorActualizacion,
 } from "@/lib/dominio/censo";
@@ -90,6 +91,7 @@ import {
 import type { SalidaOperado } from "@/lib/dominio/censo/tipos";
 import type { CamaApartada } from "./camas-apartadas";
 import {
+  codigoDe,
   EmbudoPasos,
   useGuardarAparte,
   type ChoqueDelEmbudo,
@@ -158,7 +160,7 @@ export function useBorradorSalida(p: PacienteSalida, clave: string, titulo: stri
 
 const nuevaClave = () => crypto.randomUUID();
 
-/** Un embudo abierto sobre otra pantalla, sin ruta propia: salir es quitarlo (el egreso sobre la ficha, 1461). */
+/** Un embudo abierto sobre otra pantalla, sin ruta propia: salir es quitarlo (el egreso sobre la ficha, 1590). */
 export const SalirDelEmbudo = createContext<(() => void) | null>(null);
 
 /**
@@ -218,7 +220,13 @@ export function Resuelto({ p }: { p: IdentidadSalida }) {
 export const aGuardado = (r: RespuestaSalida<unknown>): ResultadoGuardado =>
   r.ok
     ? { ok: true }
-    : { ok: false, codigo: r.codigo, error: r.error, cambio: cambioLoVisto(r.choque) };
+    : {
+        ok: false,
+        codigo: r.codigo,
+        error: r.error,
+        cambio: cambioLoVisto(r.choque),
+        yaSalio: r.error.startsWith(YA_ESTABA_EGRESADO),
+      };
 export const choqueDe = (r: RespuestaSalida<unknown>): Choque | null =>
   r.ok ? null : (r.choque ?? null);
 /** Lo mismo, con lo que se pregunta si otra persona cambió antes lo mismo (1419). */
@@ -540,17 +548,18 @@ export function EmbudoSalida({
 }
 
 // ── Egreso ─────────────────────────────────────────────────────────────────────
-/** Se quiso egresar y la ambulancia todavía no está: se quedó en alta demorada. `ademas`: qué más no cambió. */
+/** Se quiso egresar y la ambulancia todavía no está: se quedó en alta demorada. `conCirugia`: sigue también su cirugía. */
 export function hechoSinAmbulancia(
   p: PacienteSalida,
   plan: PlanEgreso,
   estado: EstadoVisible,
-  ademas?: string,
+  conCirugia = false,
 ): DatosHecho {
   return {
     titulo: "Alta demorada · sin ambulancia",
     excluir: ["egresar"],
-    detalle: `${p.nombre} sigue en piso${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}${ademas ? `; ${ademas}` : ""}. Cuenta días-cama perdidos.`,
+    // Con cirugía, corto: la barra enseña dos renglones.
+    detalle: `${p.nombre} sigue en piso${conCirugia ? ", con su cirugía" : ""}${plan.ambulancia === "no_solicitada" ? "; quedó «Solicitar ambulancia»" : ""}.${conCirugia ? "" : " Cuenta días-cama perdidos."}`,
     icono: "pausa",
     color: "naranja",
     deshacer:
@@ -573,7 +582,7 @@ export function EmbudoEgreso({
 }: {
   p: PacienteSalida;
   contexto: ContextoEgreso;
-  /** Lo que cambió con su cirugía mientras se egresaba (1461). */
+  /** Lo que cambió con su cirugía mientras se egresaba (1590). */
   aviso?: ReactNode;
 }) {
   const borrador = useBorradorSalida(p, "egreso", "Egreso");
@@ -829,6 +838,8 @@ export function EmbudoActualizar({
         <EmbudoPasos
           borrador={borrador}
           revisa={["estado", "pendientes", "hoy"]}
+          claveDelEnvio={clave}
+          alVerElCambio={(v) => setMotivo((m) => motivoYaVisto(m, p.motivo, v.estado.motivo))}
           titulo={() => "Actualizar hoy"}
           resuelto={<Resuelto p={p} />}
           pasos={pasos}
@@ -895,7 +906,7 @@ export function EmbudoActualizar({
                 ? { ok: true }
                 : {
                     ok: false,
-                    codigo: "dato",
+                    codigo: codigoDe(r),
                     error: r.error,
                     cambio: "choque" in r && cambioLoVisto(r.choque),
                   };

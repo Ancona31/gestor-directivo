@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * El egreso sobre la ficha (1461, maqueta aprobada docs/maquetas/egresar-con-cirugia): a quien tiene cirugía programada, cualquier
+ * El egreso sobre la ficha (1590, maqueta aprobada docs/maquetas/egresar-con-cirugia): a quien tiene cirugía programada, cualquier
  * enlace de su ficha que lleve a su egreso abre la alerta ahí mismo, y al cancelar se sigue en la ficha. Sin cirugía, o si no se
  * pudo leer o algo no lo deja salir, el enlace hace lo de siempre: su página, que también enseña la alerta.
  */
@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { navegarConTransicion } from "@/componentes/ui";
+import { empezarActualizacion } from "@/app/(personal)/_piso/actualizando";
 import { consultaDelEgreso } from "@/lib/dominio/censo";
 import { leerApi } from "@/lib/navegacion/leer-api";
 import type { EgresoSobreLaFicha } from "@/lib/datos/censo/egreso";
@@ -50,10 +51,13 @@ export function useEgresoEnLaFicha(estanciaId: string, conCirugia: boolean, lect
   useEffect(() => {
     if (!consulta) return;
     const c = new AbortController();
+    // Un guardado espera a que esto llegue.
+    const termino = empezarActualizacion();
     leer(consulta, c.signal)
       // Null: ya egresó o algo no lo deja salir. Se queda lo que se veía; al guardar, la base lo dice.
       .then((datos) => datos && setAbierto((x) => x && { ...x, datos }))
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(termino);
     return () => c.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- al abrir ya se leyó: solo cuando la pantalla se relee
   }, [lectura]);

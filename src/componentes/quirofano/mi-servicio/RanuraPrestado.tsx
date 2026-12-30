@@ -22,7 +22,7 @@ export function RanuraPrestado({ prestamo: k, grande }: { prestamo: PrestamoMs; 
         prestamo={k}
         tam={grande ? "dia" : "semana"}
         zona={m.zona}
-        alTocar={m.copia ? undefined : () => m.abrir({ tipo: "prestado", prestamoId: k.id })}
+        alTocar={() => m.abrir({ tipo: "prestado", prestamoId: k.id })}
       />
     </div>
   );

@@ -9,7 +9,6 @@ import { claveDestino } from "@/lib/dominio/quirofano/mi-servicio/filas";
 import { textoDeFalta } from "@/lib/dominio/quirofano/texto-falta";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
 import { PalabrasEnteras } from "../PalabrasEnteras";
-import { Tocable } from "../Tocable";
 import { estiloServicio } from "../mesa/Espacio";
 import { useMiServicio } from "./contexto";
 import { marcaMaterial } from "./marcaMaterial";
@@ -127,8 +126,8 @@ export function ChipMs({
   const icono =
     c.estadoChip === "operada" ? <Icono nombre="cheque" tamano={13} grosor={2.4} /> : null;
   return (
-    <Tocable
-      quieta={m.copia}
+    <button
+      type="button"
       className="ms-chip"
       data-ms-chip={c.programacionId}
       data-estado={c.estadoChip}
@@ -198,7 +197,7 @@ export function ChipMs({
           </span>
         </>
       )}
-    </Tocable>
+    </button>
   );
 }
 
@@ -214,8 +213,8 @@ export function NoRealizadaMs({ cirugia: c }: { cirugia: CirugiaMs }) {
     .filter(Boolean)
     .join(" · ");
   return (
-    <Tocable
-      quieta={m.copia}
+    <button
+      type="button"
       className="ms-nr"
       data-estado={c.estadoChip}
       data-ms-no-realizada={c.programacionId}
@@ -225,6 +224,6 @@ export function NoRealizadaMs({ cirugia: c }: { cirugia: CirugiaMs }) {
     >
       <Icono nombre={c.estadoChip === "cancelada" ? "cruz" : "pausa"} tamano={12} grosor={2.2} />
       <span>{nombreCorto(c)}</span>
-    </Tocable>
+    </button>
   );
 }

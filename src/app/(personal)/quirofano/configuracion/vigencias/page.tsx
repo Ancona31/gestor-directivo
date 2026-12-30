@@ -47,7 +47,6 @@ async function Contenido() {
       puedeEditar={v.puedeEditar}
       prolongada={v.prolongada}
       hoy={v.hoy}
-      zona={v.zona}
     />
   ) : (
     <Aviso tono="error" titulo="No se pudo cargar">

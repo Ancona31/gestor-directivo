@@ -1978,6 +1978,40 @@ export function faltaDelProtocolo(fila: {
   };
 }
 
+/** ¿Hay algo que guardar? «Aún no» deja las cosas como están. */
+export function guardaAlgoDelProtocolo(p: DatosProtocolo): boolean {
+  const contesto = (v: DatosProtocolo["vpo"]) => !!v && v !== "pedir";
+  return (
+    p.ecg === true ||
+    p.rxLesion === true ||
+    p.tele === true ||
+    contesto(p.vpo) ||
+    contesto(p.vpa) ||
+    p.labsModo === "capt" ||
+    p.labsModo === "tomados"
+  );
+}
+
+/**
+ * Lo que falta ahora más lo que ya se contestó: aunque otra persona lo haya capturado entretanto, lo contestado sigue a la vista
+ * para decidir. `labs`: los que faltaban al contestar.
+ */
+export function faltaConLoContestado(
+  ahora: FaltaProtocolo,
+  p: DatosProtocolo,
+  labs: readonly ClaveLab[],
+): FaltaProtocolo {
+  const orden: readonly ClaveLab[] = ["hb", "tp", "plaquetas", "glucosa", "tsh"];
+  return {
+    labs: p.labsModo ? orden.filter((k) => ahora.labs.includes(k) || labs.includes(k)) : ahora.labs,
+    ecg: ahora.ecg || p.ecg !== null,
+    rxLesion: ahora.rxLesion || p.rxLesion !== null,
+    tele: ahora.tele || p.tele !== null,
+    vpo: ahora.vpo || p.vpo !== null,
+    vpa: ahora.vpa || p.vpa !== null,
+  };
+}
+
 /**
  * Renglones de la batería al completar el protocolo: los habituales (Hb, TP, plaquetas, glucosa)
  * y la TSH si la pide el protocolo o el paciente es tiroideo; lo que falta va marcado.

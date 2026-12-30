@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { codigoDeSqlstate, type ErrorDeBase } from "@/lib/datos/errores";
 import {
   descartarFotoActaEnLaBase,
   fotoActaEnLaBase,
@@ -46,21 +45,17 @@ export class ErrorFotoActa extends Error {
   }
 }
 
-function deLaBase(e: ErrorDeBase): ErrorFotoActa {
-  switch (codigoDeSqlstate(e.code)) {
-    case "sin_permiso":
-      return new ErrorFotoActa(403, "Solo el moderador de la colegiada.");
-    case "no_encontrado":
-      return new ErrorFotoActa(404, "Esa acta ya no está.");
-    case "dato_invalido":
-      return new ErrorFotoActa(400, "La foto va en JPG, PNG, WEBP o PDF, de hasta 20 MB.");
-    default:
-      return new ErrorFotoActa(
-        500,
-        "No se pudo subir la foto. Vuelve a intentarlo.",
-        choqueDeError(e),
-      );
-  }
+function deLaBase(e: {
+  code?: string;
+  message?: string;
+  hint?: string;
+  details?: string;
+}): ErrorFotoActa {
+  if (e.code === "42501") return new ErrorFotoActa(403, "Solo el moderador de la colegiada.");
+  if (e.code === "P0002") return new ErrorFotoActa(404, "Esa acta ya no está.");
+  if (e.code === "22023")
+    return new ErrorFotoActa(400, "La foto va en JPG, PNG, WEBP o PDF, de hasta 20 MB.");
+  return new ErrorFotoActa(500, "No se pudo subir la foto. Vuelve a intentarlo.", choqueDeError(e));
 }
 
 const VIGENCIA_FICHA_MS = 30 * 60 * 1000;
@@ -179,7 +174,7 @@ export async function direccionFotoActa(
   actaId: string,
 ): Promise<string | null> {
   const { data, error } = await fotoActaEnLaBase(cliente, actaId);
-  if (error && codigoDeSqlstate(error.code) === "no_encontrado") return null;
+  if (error?.code === "P0002") return null;
   if (error || !data) throw deLaBase(error ?? {});
   const f = data as { bucket: string; ruta: string };
   const { data: firmada, error: e2 } = await clientePrivilegiado()

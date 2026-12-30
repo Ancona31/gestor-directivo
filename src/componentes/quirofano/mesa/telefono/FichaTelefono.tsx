@@ -81,7 +81,7 @@ export function FichaTelefono({
 }: {
   cirugia: CirugiaMesa | null;
   lectura: LecturaMesa;
-  zona: string | null;
+  zona: string;
   hoy: string;
   ocupado: boolean;
   error: string | null;
@@ -122,8 +122,8 @@ export function FichaTelefono({
     !pasada &&
     !cerrada &&
     (!c.protocolo.completo || c.aceptacion === "desacuerdo");
-  const subida = c ? textoMarca(c.subidaEn) : "";
-  const colocada = c ? textoMarca(c.colocadaEn) : "";
+  const subida = c ? textoMarca(c.subidaEn, zona) : "";
+  const colocada = c ? textoMarca(c.colocadaEn, zona) : "";
   const minutos = c && dur?.id === c.programacionId ? dur.min : (c?.duracionMin ?? 0);
   const avisos = c ? avisosNaranjas(c) : [];
   const proponer = !!c && suya && c.aceptacion === "pendiente";

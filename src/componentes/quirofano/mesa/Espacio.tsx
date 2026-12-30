@@ -10,7 +10,6 @@ import { senalDeBloqueo, senalDeCirugia } from "@/lib/dominio/quirofano/mesa/ext
 import type { CirugiaMesa, EspacioMesa, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { enFecha } from "@/lib/dominio/quirofano/mesa/permisos";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
-import { Tocable } from "../Tocable";
 import { datosExtemporaneos, FlechaPorAutorizar } from "./autorizar/MarcaExtemporanea";
 import { ContadorCompromisos } from "./compromisos/ContadorCompromisos";
 import { useMesa, type ContextoMesa } from "./contexto";
@@ -160,8 +159,8 @@ function Bloqueo({ e, grande, lugar }: { e: EspacioMesa; grande: boolean; lugar:
       </span>
     );
   return (
-    <Tocable
-      quieta={m.copia}
+    <button
+      type="button"
       className="mesa-bl"
       data-bloqueo
       data-con-servicio
@@ -173,7 +172,7 @@ function Bloqueo({ e, grande, lugar }: { e: EspacioMesa; grande: boolean; lugar:
       onClick={() => m.abrirFicha(destino)}
     >
       {contenido}
-    </Tocable>
+    </button>
   );
 }
 
@@ -217,15 +216,13 @@ function Libre({
       : permiso.clase === "ofrecido"
         ? `${dueno} ofrece sus espacios libres`
         : null;
-  if (!permiso.ok || m.copia) {
+  if (!permiso.ok) {
     // Libre aunque quien mira no aparte aquí: contorno verde fino, sin «+», con el porqué. En una sala
     // propia, con candado y sus siglas; su dueño va a «Mi servicio» desde aquí.
     const conCandado = permiso.clase === "propia" || permiso.clase === "candado";
-    const pista = m.copia
-      ? `${texto}${dueno ? ` · sala de ${dueno}` : ""}`
-      : conCandado
-        ? `${e.extra ? "Espacio extra libre" : "Libre"} · ${porQueNoAparta(suya, permiso.motivo)}`
-        : `${marca ?? (e.extra ? "Espacio extra libre" : "Libre")} · ${porQueNoAparta(suya, permiso.motivo)}`;
+    const pista = conCandado
+      ? `${e.extra ? "Espacio extra libre" : "Libre"} · ${porQueNoAparta(suya, permiso.motivo)}`
+      : `${marca ?? (e.extra ? "Espacio extra libre" : "Libre")} · ${porQueNoAparta(suya, permiso.motivo)}`;
     const contenido = (
       <>
         {conCandado ? <Icono nombre="candado" tamano={grande ? 15 : 12} /> : null}
@@ -249,7 +246,7 @@ function Libre({
       "data-ofrecido": permiso.clase === "ofrecido" || permiso.clase === "candado" || undefined,
       "data-mesa-pista": pista,
     };
-    if (!m.copia && permiso.motivo === MOTIVO_SALA_PROPIA && turno.fecha >= m.hoy)
+    if (permiso.motivo === MOTIVO_SALA_PROPIA && turno.fecha >= m.hoy)
       return (
         <Link
           {...comunes}
@@ -339,14 +336,12 @@ export function Chip({
     salaPropia ? `sala propia de ${salaPropia}: se cambia en Mi servicio` : "",
     prestadoPor ? `en un espacio de ${prestadoPor}` : "",
   ].filter(Boolean);
-  const movible =
-    !m.copia &&
-    puedeMover(
-      m.lectura,
-      c,
-      c.turno ? m.turnos.get(claveTurno(c.salaId, c.fecha, c.turno)) : undefined,
-      m.hoy,
-    );
+  const movible = puedeMover(
+    m.lectura,
+    c,
+    c.turno ? m.turnos.get(claveTurno(c.salaId, c.fecha, c.turno)) : undefined,
+    m.hoy,
+  );
   // Lo de quien modera se proyecta en la junta: ahí no salen (sí en su detalle).
   const alergias = m.moderador ? undefined : c.alergias;
   const pista = [
@@ -387,8 +382,8 @@ export function Chip({
   const atenuado = (m.resaltar && m.resaltar !== c.servicioHospitalId) || !!m.tomada;
   const senal = senalDeCirugia(c);
   return (
-    <Tocable
-      quieta={m.copia}
+    <button
+      type="button"
       className="mesa-bl"
       data-chip
       {...datosExtemporaneos(senal)}
@@ -443,6 +438,6 @@ export function Chip({
         {c.complemento ? <span className="mesa-bl-proc">{c.complemento}</span> : null}
       </span>
       <ContadorCompromisos programacionId={c.programacionId} className="mesa-bl-comp" />
-    </Tocable>
+    </button>
   );
 }

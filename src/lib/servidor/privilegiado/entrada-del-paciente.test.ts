@@ -9,7 +9,7 @@ const direcciones: string[] = [];
 vi.mock("@/lib/pdf/trazo-qr", () => ({
   trazoQR: (url: string) => (direcciones.push(url), { lado: 1, d: url }),
 }));
-const { atenderAlPaciente, qrDelDia } = await import("./entrada-del-paciente");
+const { atenderAlPaciente, delAparato, qrDelDia } = await import("./entrada-del-paciente");
 
 const CANAL = "11111111-1111-4111-8111-111111111111";
 const OTRO = "22222222-2222-4222-8222-222222222222";
@@ -32,7 +32,9 @@ async function delQr(id: string, dia: string) {
   const url = new URL(direcciones.at(-1)!);
   return { token: url.pathname.split("/")[2], sello: url.searchParams.get("t") };
 }
-const pedir = (p: PeticionDelPaciente) => atenderAlPaciente(p, "10.0.0.1");
+const APARATO = "a".repeat(43);
+const pedir = (p: PeticionDelPaciente, aparato = APARATO) =>
+  atenderAlPaciente(p, "10.0.0.1", aparato);
 async function entrar(token: string, sello: string | null) {
   const { sesion } = await pedir({ que: "abrir", token, sesion: null, sello });
   return pedir({ que: "entrar", token, sesion, datos });
@@ -96,6 +98,18 @@ describe("la entrada del paciente (1439)", () => {
       });
       expect(conTurno()).toBe(sale);
     }
+  });
+
+  it("si ya no está en piso, vuelve a leer cómo va, sin pedirle su teléfono", async () => {
+    const { token, sello } = await delQr(CANAL, HOY);
+    const { sesion } = await entrar(token, sello);
+    const siempre = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (nombre: string) =>
+      nombre === "atencion_turno_piso" ? { data: null, error: { code: "22023" } } : siempre(nombre),
+    );
+    const { lo } = await pedir({ que: "turno", token, sesion, opcion: "piso" });
+    expect(lo).toMatchObject({ estado: "abierta", inicio: { telefono: "0014" } });
+    expect(lo).not.toHaveProperty("error");
   });
 
   it("quien dejó la pestaña abierta de un día para otro ya no saca turno", async () => {
@@ -266,6 +280,22 @@ describe("la entrada del paciente (1439)", () => {
     base = { ...base, hoy: "2026-12-29" };
     const manana = await delQr(CANAL, "2026-12-29");
     expect(suya(await pedir({ ...abrir, sello: manana.sello }))).toBeNull();
+  });
+
+  it("cada aparato tiene su valor; a la base va solo su huella", async () => {
+    const { token } = await delQr(CANAL, HOY);
+    const otro = delAparato(undefined);
+    expect([delAparato(otro), delAparato(APARATO)]).toEqual([otro, APARATO]);
+    for (const malo of ["", "corto", `${APARATO}a`, `${"a".repeat(42)}=`])
+      expect(delAparato(malo)).toMatch(/^[\w-]{43}$/);
+    expect(delAparato("corto")).not.toBe(delAparato("corto"));
+    for (const x of [APARATO, APARATO, otro])
+      await pedir({ que: "entrar", token, sesion: null, datos }, x);
+    const huellas = llamadas("atencion_entrar").map((a) => a.p_aparato);
+    expect(huellas[0]).toMatch(/^\\x[0-9a-f]{64}$/);
+    expect(huellas[1]).toBe(huellas[0]);
+    expect(huellas[2]).not.toBe(huellas[0]);
+    expect(JSON.stringify(rpc.mock.calls)).not.toContain(APARATO);
   });
 
   it("una dirección con otra forma no llega a la base; sin la clave del servidor no hay QR", async () => {

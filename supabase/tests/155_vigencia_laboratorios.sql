@@ -7,6 +7,7 @@
 -- mañana del día de la toma, nunca futura) y la regla pura se prueba con instantes fijos que
 -- cruzan el día 30, la medianoche de Mérida (≠ UTC) y el cambio de mes. Corre con bd-reloj.sh.
 begin;
+\ir lib/computadora_del_piso.sql
 set constraints all immediate;
 set constraints public.datos_propios deferred;  -- persona y datos propios en dos sentencias (0171)
 
@@ -87,7 +88,7 @@ insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) 
   ('00000000-0000-0000-0000-0000000155c1', '00000000-0000-0000-0000-0000000155a1', '00000000-0000-0000-0000-0000000155b1', 'residente', 'Residente Prueba A');
 insert into public.residentes (personal_id, unidad_id, servicio_id, matricula, grado) values
   ('00000000-0000-0000-0000-0000000155c1', '00000000-0000-0000-0000-0000000155a1', '00000000-0000-0000-0000-0000000155b1', null, 'R2');
-create temp table tok as select app.crear_enlace('00000000-0000-0000-0000-0000000155b1', 'personal') as a;
+create temp table tok as select app.crear_enlace_piso('00000000-0000-0000-0000-0000000155b1') as a;
 select (app.canjear_enlace((select a from tok), '00000000-0000-0000-0000-0000000155d1', null, null)).id;
 grant execute on all functions in schema pg_temp to public;
 grant select, insert, update on k to authenticated, service_role;
@@ -135,7 +136,7 @@ end $$;
 -- ── 2. Por vencer: la toma de hace 30 días sigue vigente (vence hoy) ─────────────
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000155d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000155c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000155c1');
 do $$
 declare v jsonb; f jsonb;
 begin
@@ -185,7 +186,7 @@ select pg_temp.guardar('prog_hoy', (pg_temp.prog(pg_temp.k('hoy'))).id);
 -- 3a. EN LA LECTURA (sin que corra ninguna sincronización): ya se ve vencido.
 set local role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000155d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000155c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000155c1');
 do $$
 declare f jsonb; h jsonb; lab jsonb;
 begin
@@ -261,7 +262,7 @@ end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000155f2');
 do $$ begin assert app.programar_json(pg_temp.e(pg_temp.k('hoy'))) is null; end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000155d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000155c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000155c1');
 
 -- ── 4. Recaptura: parcial no basta; completa vuelve a listo con el MISMO nacimiento ─
 do $$
@@ -295,7 +296,7 @@ end $$;
 
 -- ── 6. «Algo lo detiene» (otro): sale de listos con lo escrito como motivo ─────────
 select pg_temp.como('00000000-0000-0000-0000-0000000155d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000155c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000155c1');
 select app.fn_detener_programar(pg_temp.k('prog_hoy'), 'otro', 'Valoración por cardiología') is not null;
 select pg_temp.como('00000000-0000-0000-0000-0000000155f1');
 do $$
@@ -321,7 +322,7 @@ begin
   assert app.fn_configurar_vigencia_labs(30) = 30;
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000155d1');
-select app.declarar_personal('00000000-0000-0000-0000-0000000155c1');
+select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000155c1');
 do $$ begin assert pg_temp.error_de('select app.fn_configurar_vigencia_labs(20)') like '42501:%'; end $$;
 
 -- ── 8. La foto de la hoja nunca sustituye la captura ─────────────────────────────

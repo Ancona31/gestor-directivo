@@ -46,7 +46,6 @@ export function EncabezadoMesa({
   inicio,
   fin,
   rutaConfiguracion = RUTA_CONFIGURACION_MESA_COLEGIADA,
-  rutaAnteriores,
 }: {
   paso: number;
   alPaso(n: number): void;
@@ -54,8 +53,6 @@ export function EncabezadoMesa({
   fin?: ReactNode;
   /** A dónde lleva el engrane (con jefatura, Configuración › Quirófano › Colegiada). */
   rutaConfiguracion?: string;
-  /** Las copias guardadas de las colegiadas, según por dónde se entró. */
-  rutaAnteriores: string;
 }) {
   const m = useMesa();
   const { fase, ciclo } = m.lectura;
@@ -105,16 +102,6 @@ export function EncabezadoMesa({
         </span>
       ) : null}
       {fin}
-      <EnlaceTransicion
-        href={rutaAnteriores}
-        transicion="avanzar"
-        className="mesa-ib"
-        aria-label="Colegiadas anteriores"
-        data-mesa-pista="Colegiadas anteriores"
-        data-mesa-anteriores
-      >
-        <Icono nombre="reloj" tamano={19} />
-      </EnlaceTransicion>
       {m.moderador ? (
         <EnlaceTransicion
           href={rutaConfiguracion}

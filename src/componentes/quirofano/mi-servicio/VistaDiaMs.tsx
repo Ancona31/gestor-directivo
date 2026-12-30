@@ -25,7 +25,7 @@ const en = (col: number | string, fila: number | string): CSSProperties => ({
 /**
  * Día: los días de la semana arriba (con su número de cirugías), la franja del día (Tentativa o
  * Publicada —lo publica la colegiada al liberar la programación oficial—, «Hoja del día» y «Hojas
- * quirúrgicas»; ninguna en una copia guardada) y la rejilla: los turnos que abre
+ * quirúrgicas») y la rejilla: los turnos que abre
  * el día en columnas (divididos por una línea) y una tarjeta por sala propia; el chip grande lleva nombre, edad, código,
  * procedimiento y lo que falta. Abajo, «Fuera de turno» (solo si hay alguna) y «En la colegiada» en lectura.
  */
@@ -168,66 +168,62 @@ export function VistaDiaMs() {
   const hayCirugias = r.cirugias > 0;
   return (
     <div className="ms-dia-v" data-ms-rejilla="dia">
-      {m.copia ? null : (
-        <>
-          <div className="ms-dias" role="group" aria-label="Días de la semana">
-            {l.dias.map((d) => {
-              const x = resumenDia(l, d);
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  aria-pressed={d === f}
-                  data-festivo={l.festivos[d] ? "" : undefined}
-                  data-ms-dia-pastilla={d}
-                  onClick={() => m.irADia(d)}
-                  aria-label={`${fechaTitulo(d)}: ${x.cirugias} ${plural(x.cirugias, "cirugía", "cirugías")}`}
-                >
-                  {diaCortoTitulo(d)} <b>{x.cirugias}</b>
-                </button>
-              );
-            })}
-          </div>
-          <div className="ms-dia-cab" data-ms-dia-cab={f}>
-            <h2>{fechaTitulo(f)}</h2>
-            <EstadoDelDia
-              publicada={publicada}
-              version={publicacion?.version}
-              zona={m.zona}
-              pasado={pasado}
-            />
-            {festivo ? (
-              <span className="ms-tag" data-tono="naranja">
-                {festivo}
-              </span>
-            ) : null}
-            <span className="mesa-gap" />
-            {hayCirugias || publicada ? (
-              <HojaDelDiaMs
-                fecha={f}
-                disparador={
-                  <button type="button" className="ms-boton" data-hoja-dia="">
-                    <Icono nombre="documento" tamano={16} />
-                    Hoja del día
-                  </button>
-                }
-              />
-            ) : null}
-            {m.puede && hayCirugias ? (
-              <HojasQuirurgicasMs
-                fecha={f}
-                disparador={
-                  <button type="button" className="ms-boton" data-hojas-quirurgicas="">
-                    <Icono nombre="imprimir" tamano={16} />
-                    Hojas quirúrgicas
-                  </button>
-                }
-              />
-            ) : null}
-          </div>
-          <CambiosDelDiaMs fecha={f} publicacion={publicacion} puede={m.puede} />
-        </>
-      )}
+      <div className="ms-dias" role="group" aria-label="Días de la semana">
+        {l.dias.map((d) => {
+          const x = resumenDia(l, d);
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={d === f}
+              data-festivo={l.festivos[d] ? "" : undefined}
+              data-ms-dia-pastilla={d}
+              onClick={() => m.irADia(d)}
+              aria-label={`${fechaTitulo(d)}: ${x.cirugias} ${plural(x.cirugias, "cirugía", "cirugías")}`}
+            >
+              {diaCortoTitulo(d)} <b>{x.cirugias}</b>
+            </button>
+          );
+        })}
+      </div>
+      <div className="ms-dia-cab" data-ms-dia-cab={f}>
+        <h2>{fechaTitulo(f)}</h2>
+        <EstadoDelDia
+          publicada={publicada}
+          version={publicacion?.version}
+          zona={m.zona}
+          pasado={pasado}
+        />
+        {festivo ? (
+          <span className="ms-tag" data-tono="naranja">
+            {festivo}
+          </span>
+        ) : null}
+        <span className="mesa-gap" />
+        {hayCirugias || publicada ? (
+          <HojaDelDiaMs
+            fecha={f}
+            disparador={
+              <button type="button" className="ms-boton" data-hoja-dia="">
+                <Icono nombre="documento" tamano={16} />
+                Hoja del día
+              </button>
+            }
+          />
+        ) : null}
+        {m.puede && hayCirugias ? (
+          <HojasQuirurgicasMs
+            fecha={f}
+            disparador={
+              <button type="button" className="ms-boton" data-hojas-quirurgicas="">
+                <Icono nombre="imprimir" tamano={16} />
+                Hojas quirúrgicas
+              </button>
+            }
+          />
+        ) : null}
+      </div>
+      <CambiosDelDiaMs fecha={f} publicacion={publicacion} puede={m.puede} />
       <div
         className="ms-rej"
         data-grande
