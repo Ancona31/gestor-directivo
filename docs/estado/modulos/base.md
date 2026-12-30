@@ -94,7 +94,8 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **1487:** ese PR, el 407, el 409 y el 418 mueven la misma tabla de grupos; quien entre después la vuelve a sacar.
 - **385, unido** (1460). **392:** pasa, enviado.
 - **389, unido** (1461).
-- **399** (f48a106e7, CI en verde; `programar-la-ultima` 90 de 90): lo revisa Rendimiento. Al recibir «pasa» y la línea del conector, avisar al PM con «pasa», MCP y verde. Qué hace «Deshacer» con algo de hoy lo decide Ángel: no cambiar la app.
+- **399** (f48a106e7): pasa con Rendimiento, CI en verde; avisado al PM. Lo une él. Qué hace «Deshacer» con algo de hoy lo decide Ángel: no cambiar la app.
+  - Menores para un PR siguiente: en `programar-la-ultima`, «y se abre sin elegir a nadie» también sale con «atrás» en computadora y en iPad acostado (hoy sale con el enlace y no vigila esos tamaños). Un doble toque muy rápido en «Deshacer» del aviso deja caer el segundo en lo que hay detrás (igual en develop); proponerlo al PM.
 - **409 de Acceso** (f753702b3, 1480): pasa, enviado.
 - **125:** cada dueño ya tiene su lista y yo reviso. **Nada de detalle en GitHub.** Números: grave de Quirófano 1477, Acceso 1478, Administrativo 1479.
   - Quirófano, lo grave: PR 411 (2bb775968, 1477), pasa, enviado.
