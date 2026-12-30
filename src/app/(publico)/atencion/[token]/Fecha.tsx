@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Boton, Icono } from "@/componentes/ui";
 import { diaCompleto } from "@/lib/dominio/atencion";
-import { SIN_INFORMACION, type InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
+import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import {
   Atras,
   Cuando,
@@ -11,11 +11,11 @@ import {
   Final,
   Informes,
   LoSuyo,
-  Solo,
   Tarjeta,
   Titulo,
   useEnvio,
 } from "./piezas";
+import { SinRed, useAlDia } from "./Revisar";
 import type { Pedir } from "./usePaciente";
 
 const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
@@ -23,11 +23,14 @@ const PASOS = ["Solicitud", "Estudios", "Fecha", "Cirugía"];
 /** En qué paso va su cirugía. Con fecha, abrirla cuenta como que ya la vio. */
 export function Fecha({
   cirugia,
+  revisar,
   enPiso,
   pedir,
   alVolver,
 }: {
   cirugia: InicioDelPaciente["cirugia"];
+  /** Lo que sale si no hay nada que mostrar. */
+  revisar: ReactNode;
   /** Internado: cómo va se lo dicen en informes, siempre; si no le falta nada, no se dice. */
   enPiso: boolean;
   pedir: Pedir;
@@ -37,16 +40,14 @@ export function Fecha({
   const fecha = cirugia?.fecha ?? null;
   const hora = cirugia?.hora ?? null;
   const puesta = cirugia?.estado === "con_fecha";
-  useEffect(() => {
-    if (puesta) void pedir({ que: "fecha" });
-  }, [fecha, hora, puesta, pedir]);
+  const { queda, leer } = useAlDia(pedir, puesta ? `${fecha} ${hora}` : null);
 
   const atras = <Atras alVolver={alVolver} />;
-  if (!cirugia)
+  if (!cirugia || queda === "sinRed")
     return (
       <>
         {atras}
-        <Solo titulo="Mi fecha de cirugía" texto={SIN_INFORMACION} />
+        {queda === "sinRed" ? <SinRed alReintentar={leer} /> : queda === "listo" ? revisar : null}
       </>
     );
 

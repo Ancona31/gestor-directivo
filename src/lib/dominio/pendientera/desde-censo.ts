@@ -7,6 +7,7 @@ import { pasoDe } from "../censo/hilo";
 import { textoBasePendiente } from "../censo/etiquetas";
 import { enLugarEspera, esperaPasaDelUmbral } from "../censo/espera";
 import type { FilaCenso } from "../censo/fila";
+import { valoracionesQueFaltan } from "../censo/motivos-protocolo";
 import { camaAjena } from "../censo/reglas";
 import { cirugiaPorCerrar, esPiezaDelProtocolo, type SiguientePaso } from "../censo/siguiente-paso";
 import type { TipoPendiente } from "../censo/tipos";
@@ -63,10 +64,12 @@ export function pacienteParaModo(
 ): PacienteDelPiso {
   const enEspera = p.cama === null && Boolean(p.espera_cama);
   const operado = p.cirugia?.estado === "realizada";
-  const piezas = new Set(
+  // Cada servicio que falta por valorar cuenta aparte (1507).
+  const valoraciones = new Set(valoracionesQueFaltan(p).map((m) => m.pendiente_id));
+  const piezas = new Set<string>(
     p.pendientes
-      .filter((x) => esPiezaDelProtocolo(x.tipo, p.operado))
-      .map((x) => mismaPieza(x.tipo)),
+      .filter((x) => esPiezaDelProtocolo(x.tipo, p.operado) || valoraciones.has(x.id))
+      .map((x) => (valoraciones.has(x.id) ? x.id : mismaPieza(x.tipo))),
   );
   return {
     estanciaId: p.estancia_id,
@@ -95,6 +98,9 @@ export function pacienteParaModo(
     porEgresar: POR_EGRESAR.has(p.estado),
     operado,
     siguientePaso: p.siguientePaso,
-    pendientes: p.pendientes.map(pendienteParaModo),
+    pendientes: p.pendientes.map((x) => ({
+      ...pendienteParaModo(x),
+      ...(valoraciones.has(x.id) ? { detieneProtocolo: true } : {}),
+    })),
   };
 }

@@ -13,6 +13,7 @@ const verla = (enPiso: boolean, llamar = true) =>
         faltan: [],
         pidio: false,
       }}
+      revisar={null}
       enPiso={enPiso}
       pedir={async () => ({ lo: null, error: null })}
       alVolver={() => {}}

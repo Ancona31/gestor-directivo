@@ -248,6 +248,9 @@ test("390 residente: tarjeta sin desplazar, completa, «Visto ›», censo y de 
   await expect(dialogo).toBeVisible();
   await foto(page, "390-3-agregar-pendiente");
   await dialogo.getByRole("textbox", { name: "Pendiente" }).fill("Interconsulta a Hematología");
+  // En el pase el tipo siempre se elige: hasta entonces «Agregar» sigue apagado.
+  await expect(dialogo.getByRole("button", { name: "Agregar", exact: true })).toBeDisabled();
+  await tocar(page, dialogo.locator('[data-categoria="simple"]'), true);
   await tocar(page, dialogo.getByRole("button", { name: "Agregar", exact: true }), true);
   await expect(dialogo).toBeHidden({ timeout: 15_000 });
   await expect

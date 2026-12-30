@@ -102,17 +102,22 @@ end $$;
 comment on function app.programar_directo_vigente(public.estancias) is
   '1509: «Programar sin protocolo quirúrgico» vigente, o nulo: quien, cuando y falta (textos), que usa Quirófano; detenido, id, programada y puede_deshacer, que usa la ficha.';
 
--- Lo que falta, para la advertencia: laboratorios que detienen, lo del protocolo y el material sin elegir. No dice «está en evolución» ni «no requiere protocolo».
+-- Lo que falta, para la advertencia: laboratorios que detienen, lo del protocolo, las valoraciones abiertas (1507) y el material sin elegir o sin contestar. No dice «está en evolución» ni «no requiere protocolo».
 create function app.programar_directo_faltas(e public.estancias) returns jsonb
 language plpgsql stable set search_path = pg_catalog, public, pg_temp as $$
 declare
   s jsonb := app.semaforo_prequirurgico(e);
   m jsonb := app.material_de_estancia(e);
+  d jsonb := app.protocolo_detalle(e, s, app.protocolo_labs_abiertos(e));
 begin
+  -- El juicio solo cuenta la valoración de otra especialidad antes de programar (1507); aquí se dice siempre, una vez.
+  if not d @> '[{"clave": "falta_valoracion"}]' then
+    d := d || app.valoraciones_que_faltan(e);
+  end if;
   return (
     select coalesce(jsonb_agg(f order by o), '[]'::jsonb)
       from jsonb_array_elements((app.protocolo_graves_de(e, s) -> 'sin_cubrir')
-                                || app.protocolo_detalle(e, s, app.protocolo_labs_abiertos(e))
+                                || d
                                 || case when (m ->> 'solicitado')::boolean then '[]'::jsonb
                                         when (m ->> 'requiere')::boolean or (m ->> 'respuesta')::boolean
                                         then '[{"clave": "material", "nivel": "amarillo", "texto": "Falta elegir el material"}]'::jsonb
