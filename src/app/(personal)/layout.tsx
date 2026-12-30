@@ -7,6 +7,7 @@ import { VigiladorSesion } from "./_acceso/VigiladorSesion";
 import { CuidaMemoria } from "./_piso/AlInstante";
 import { AlVolver } from "./_piso/AlVolver";
 import { BarraSigue } from "./_piso/BarraSigue";
+import { ResultadoDelEgreso } from "./_piso/ResultadoDelEgreso";
 import { SubidasEnCurso } from "./_piso/SubidasEnCurso";
 import { PastillaPase } from "./hoy/pase/PastillaPase";
 import { BarrasDeNavegacion, LugarDeLasBarras } from "@/componentes/navegacion/BarrasDeNavegacion";
@@ -50,6 +51,10 @@ export default function LayoutPersonal({ children }: { children: ReactNode }) {
       </Suspense>
       <Suspense fallback={null}>
         <BarraSigue />
+      </Suspense>
+      {/* Lo que quedó al egresar a quien tenía cirugía programada, con «Deshacer». */}
+      <Suspense fallback={null}>
+        <ResultadoDelEgreso />
       </Suspense>
       <Suspense fallback={null}>
         <CuidaMemoria />

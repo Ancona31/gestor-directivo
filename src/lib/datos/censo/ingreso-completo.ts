@@ -44,6 +44,7 @@ import {
 } from "@/lib/datos/quirofano/paso-externa";
 import {
   entradaDeBateria,
+  escribirDatoDeCama,
   loAjenoDelProtocolo,
   problemaBateria,
   protocoloVistoValido,
@@ -51,6 +52,7 @@ import {
   type ProtocoloVisto,
   type YaGuardado,
 } from "@/lib/dominio/censo";
+import { quienYCuando } from "@/lib/dominio/guardado";
 import {
   LUGARES_ESPERA,
   normalizarConfig,
@@ -151,6 +153,8 @@ export interface ClavesIngreso {
   hbpq: string;
   vpo: string;
   vpa: string;
+  /** «¿Requiere material?» (1474). Un borrador de la versión anterior no la trae. */
+  material?: string;
 }
 
 export interface IngresoHecho {
@@ -365,7 +369,23 @@ export async function confirmarIngresoCompleto(
           break;
         }
         case "material":
-          await contestarMaterial(cliente, estanciaId, a.requiere);
+          // Recién ingresado nadie lo ha contestado. Si al reintentar otra persona ya dijo otra cosa, se queda lo suyo (1474).
+          try {
+            await contestarMaterial(cliente, estanciaId, a.requiere, {
+              visto: { material: null },
+              clave: UUID.test(String(claves.material)) ? claves.material : undefined,
+            });
+          } catch (e) {
+            const hay = e instanceof ErrorCenso && e.choque?.tipo === "cambio" ? e.choque : null;
+            if (!hay) throw e;
+            avisos.push(
+              hay.datos
+                .map((x) =>
+                  [escribirDatoDeCama(x.dato, x.ahora), quienYCuando(x)].filter(Boolean).join(": "),
+                )
+                .join(". ") + ". No se cambió.",
+            );
+          }
           break;
         case "urgencia":
           // Registra la urgencia (o liga la que Quirófano ya tenía). La clave del ingreso no se
