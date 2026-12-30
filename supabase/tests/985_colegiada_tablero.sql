@@ -429,12 +429,12 @@ begin
   assert pg_temp.error_de(format('select app.fn_cargar_colegiada(%L, %L, %L)', pg_temp.corta('Paciente Tres', '9800000070', 60),
            pg_temp.k('s2'), pg_temp.t('a1', l, 720))) like '42501:%';
   -- fn_programar (costura de Q4A): en la carga, propuesta con su ciclo.
-  r := app.fn_programar(pg_temp.u('81'), null, pg_temp.k('s2'), pg_temp.t('a1', l, 720), 60);
+  r := pg_temp.programar_por_hora(pg_temp.u('81'), null, pg_temp.k('s2'), pg_temp.t('a1', l, 720), 60);
   assert r ->> 'estado' = 'propuesta', r::text;
   perform pg_temp.guardar('pc1', (r ->> 'programacion_id')::uuid);
   assert (pg_temp.prog(pg_temp.k('pc1'))).ciclo_id = pg_temp.u('a8');
   -- Y en la colegiada cerrada (A1) ya no: el cambio se pide.
-  assert pg_temp.error_de(format('select app.fn_programar(%L, null, %L, %L, 60)', pg_temp.u('82'), pg_temp.k('s2'),
+  assert pg_temp.error_de(format('select pg_temp.programar_por_hora(%L, null, %L, %L, 60)', pg_temp.u('82'), pg_temp.k('s2'),
            pg_temp.t('a1', l - 7, 480))) = 'P0001: La colegiada ya se cerró: el cambio se hace desde el tablero colegiado';
   -- El moderador sin jefatura carga para cualquier servicio, también en la sala ajena (con aviso).
   perform pg_temp.cuenta(pg_temp.u('f7'));
@@ -447,7 +447,7 @@ begin
   perform pg_temp.guardar('pg1', (r ->> 'programacion_id')::uuid);
   -- El hospitalizado de Piso: el jefe lo programa en la sala colegiada y queda programado (no propuesta).
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s2'), pg_temp.t('a1', l + 1, 480), 120,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p1'), pg_temp.k('s2'), pg_temp.t('a1', l + 1, 480), 120,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert r ->> 'estado' = 'programada' and r ->> 'estado_paciente' = 'programado', r::text;
@@ -499,9 +499,9 @@ begin
            pg_temp.k('s2'), pg_temp.t('a1', l + 2, 840))) like 'P0001: Durante la junta%';
   -- «Mi servicio» también pregunta la fase (programar y mover).
   perform pg_temp.cuenta(pg_temp.u('f3'));
-  assert pg_temp.error_de(format('select app.fn_programar(%L, null, %L, %L, 60)', pg_temp.u('82'), pg_temp.k('s2'),
+  assert pg_temp.error_de(format('select pg_temp.programar_por_hora(%L, null, %L, %L, 60)', pg_temp.u('82'), pg_temp.k('s2'),
            pg_temp.t('a1', l + 2, 840))) = 'P0001: Durante la junta solo el moderador agrega y mueve en salas colegiadas.';
-  assert pg_temp.error_de(format('select app.fn_mover_programacion(%L, %L, %L)', pg_temp.k('pc1'), pg_temp.k('s2'),
+  assert pg_temp.error_de(format('select pg_temp.mover_por_hora(%L, %L, %L)', pg_temp.k('pc1'), pg_temp.k('s2'),
            pg_temp.t('a1', l + 2, 840))) like 'P0001: Durante la junta%';
   -- El moderador mueve a cualquier lugar.
   perform pg_temp.cuenta(pg_temp.u('f7'));
@@ -641,7 +641,7 @@ begin
   assert pg_temp.error_de(format('select app.fn_solicitar_cambio(%L, %L, %L, %L)', 'cancelar', pg_temp.k('pg1'), '{}', 'X')) like '42501:%';
   -- La jefa de Cirugía: desde «Mi servicio» tampoco mueve su autorizada.
   perform pg_temp.cuenta(pg_temp.u('f3'));
-  assert pg_temp.error_de(format('select app.fn_mover_programacion(%L, %L, %L)', pg_temp.k('pc1'), pg_temp.k('s2'),
+  assert pg_temp.error_de(format('select pg_temp.mover_por_hora(%L, %L, %L)', pg_temp.k('pc1'), pg_temp.k('s2'),
            pg_temp.t('a1', l + 4, 600))) = 'P0001: La colegiada ya se cerró: el cambio se hace desde el tablero colegiado';
   s := app.fn_solicitar_cambio('cancelar', pg_temp.k('pc1'), '{}', 'Ya no se opera');
   perform pg_temp.guardar('so2', (s ->> 'id')::uuid);
@@ -837,9 +837,9 @@ begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   c := (select x from jsonb_array_elements(app.cola_piso()) x where (x ->> 'estancia_id')::uuid = pg_temp.k('p2'));
   assert c -> 'labs_alterados' = '["Corregir Hb 9.5, menor de 10"]'::jsonb, c::text;
-  assert pg_temp.error_de(format('select app.fn_programar(null, %L, %L, %L, 60)', pg_temp.k('p2'), pg_temp.k('s4'),
+  assert pg_temp.error_de(format('select pg_temp.programar_por_hora(null, %L, %L, %L, 60)', pg_temp.k('p2'), pg_temp.k('s4'),
            pg_temp.t('a1', l + 4, 600))) like 'P0001: Tiene laboratorios alterados%';
-  r := app.fn_programar(null, pg_temp.k('p2'), pg_temp.k('s4'), pg_temp.t('a1', l + 4, 600), 60, null, null, null, true,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p2'), pg_temp.k('s4'), pg_temp.t('a1', l + 4, 600), 60, null, null, null, true,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert r ->> 'estado' = 'programada', r::text;

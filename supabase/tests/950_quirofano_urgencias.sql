@@ -429,9 +429,9 @@ begin
   perform pg_temp.guardar('ext1', pg_temp.cirugia_de(pg_temp.externa('a1', '9500000037', 'Paciente Externa Opera')));
   perform pg_temp.guardar('ext2', pg_temp.cirugia_de(pg_temp.externa('a1', '9500000045', 'Paciente Externa Operado')));
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(pg_temp.k('ext1'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 10, 480), 120);
+  r := pg_temp.programar_por_hora(pg_temp.k('ext1'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 10, 480), 120);
   perform pg_temp.guardar('prog1', (r ->> 'programacion_id')::uuid);
-  r := app.fn_programar(pg_temp.k('ext2'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 12, 480), 90);
+  r := pg_temp.programar_por_hora(pg_temp.k('ext2'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 12, 480), 90);
 end $$;
 reset role;
 -- La segunda ya se operó (el cierre es de Q3B; aquí, directo): realizada y sin puntero.

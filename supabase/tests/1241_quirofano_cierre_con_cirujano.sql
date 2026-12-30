@@ -155,12 +155,12 @@ do $$
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   for i in 1..5 loop
-    perform app.fn_programar(pg_temp.k('x' || i), null, pg_temp.k('s1'),
+    perform pg_temp.programar_por_hora(pg_temp.k('x' || i), null, pg_temp.k('s1'),
                              pg_temp.t('a1', pg_temp.hoy('a1'), 480 + (i - 1) * 90), 60,
                              p_cirujano => case when i = 2 then pg_temp.u('c5') end);
   end loop;
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  perform app.fn_programar(pg_temp.k('xb'), null, pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 60);
+  perform pg_temp.programar_por_hora(pg_temp.k('xb'), null, pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2'), 480), 60);
   assert (pg_temp.cx(pg_temp.k('x1'))).cirujano_id is null and (pg_temp.cx(pg_temp.k('xb'))).cirujano_id is null;
   assert (pg_temp.cx(pg_temp.k('x2'))).cirujano_id = pg_temp.u('c5');
 end $$;

@@ -38,6 +38,7 @@ import {
   lineaDeDemora,
   rutaYaSeFue,
   avisoDiferida,
+  avisoSigueDeAlta,
   MOTIVOS_GRAVE,
   tituloDeAlta,
   type EstadoEstancia,
@@ -503,13 +504,14 @@ export function HojaDiferirAlta({
                   if (piso.revisar(d)) {
                     piso.avisar({
                       titulo: "Se deshizo",
-                      mensaje: `Sigue de alta · ${nombre}`,
+                      mensaje: `${avisoSigueDeAlta(d.valor.graveDeOtro)} · ${nombre}`,
                       icono: "deshacer",
                       tono: "acento",
                       enPagina: true,
                     });
-                    router.refresh();
                   }
+                  // También si no se deshizo: alguien lo cambió, y se ve cómo está.
+                  router.refresh();
                 },
               ),
           },

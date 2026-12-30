@@ -265,7 +265,7 @@ begin
     like 'P0002:%';
 
   -- Se programa con el material solicitado; la solicitud queda en su cirugía.
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 120,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 120,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert r ->> 'estado' = 'programada', r::text;
@@ -284,7 +284,7 @@ declare
   x jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) = 'P0001: Falta elegir el material';
   perform pg_temp.cuenta(pg_temp.u('f4'));
   r := app.fn_pedir_material_simple(pg_temp.k('p3'), 'Placa bloqueada 3.5', pg_temp.u('93'));
@@ -296,7 +296,7 @@ begin
   x := pg_temp.en_cola(pg_temp.k('p3'));
   assert x -> 'detenido' = 'null'::jsonb and (x -> 'material' ->> 'solicitado')::boolean
          and x -> 'material' ->> 'nombre' = 'Placa bloqueada 3.5', x::text;
-  r := app.fn_programar(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 90,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 90,
                         p_procedimiento_cie9 => '81.54', p_procedimiento_texto => 'ATR derecha de prueba',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'Gonartrosis derecha de prueba');
   assert r ->> 'estado' = 'programada', r::text;

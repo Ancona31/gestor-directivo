@@ -137,13 +137,9 @@ grant select on dias to authenticated;
 -- ── 0. Forma ────────────────────────────────────────────────────────────────────────────────────
 do $$
 declare
-  f regprocedure := 'app.fn_programar(uuid, uuid, uuid, timestamptz, integer, uuid, jsonb, text, boolean, uuid, text, text, text, text)';
+  f regprocedure;
 begin
-  -- Una sola fn_programar (sin sobrecarga que haga ambiguas las llamadas de siempre).
-  assert (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'app' and p.proname = 'fn_programar') = 1;
-  assert (select pronargdefaults from pg_proc where oid = f) = 9;
-  foreach f in array array[f, 'app.fn_completar_codigo(uuid, text, text, text, text, jsonb, uuid)'::regprocedure,
+  foreach f in array array['app.fn_completar_codigo(uuid, text, text, text, text, jsonb, uuid)'::regprocedure,
                            'app.cirugias_sin_codigo()'::regprocedure] loop
     assert (select prosecdef from pg_proc where oid = f), f::text;
     assert has_function_privilege('authenticated', f, 'EXECUTE'), f::text;
@@ -221,7 +217,7 @@ declare
   r jsonb;
   c public.cirugias;
   x jsonb;
-  q text := $q$select app.fn_programar(null, %L, %L, %L, 60, p_procedimiento_cie9 => %L, p_procedimiento_texto => %L)$q$;
+  q text := $q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60, p_procedimiento_cie9 => %L, p_procedimiento_texto => %L)$q$;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
   -- La cola dice qué falta: sin código de operación (P1), sin código de diagnóstico (P3).
@@ -232,7 +228,7 @@ begin
   assert pg_temp.en_cola(pg_temp.k('p5')) ->> 'procedimiento_cie9' = '81.52';
 
   -- 1. Sin código: rechazado, sin cirugía nueva y el paciente sigue en la cola.
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480))) like '22023: Falta la operación%';
   assert pg_temp.cirugias_de(pg_temp.k('p1')) = 0;
   assert pg_temp.en_cola(pg_temp.k('p1')) is not null;
@@ -254,7 +250,7 @@ begin
 
   -- 2. Con código y complemento: la cirugía con los dos; el diagnóstico es el de la estancia (lo
   --    que llega de más se ignora).
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 60,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 60,
                         p_procedimiento_cie9 => '8152', p_procedimiento_texto => '  Hemiartroplastia   bipolar derecha ',
                         p_diagnostico_cie10 => 'M17.1', p_diagnostico_texto => 'No se usa');
   assert r ->> 'estado' = 'programada', r::text;
@@ -274,17 +270,17 @@ begin
   assert pg_temp.error_de(format(q, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 600), '81.52', 'Bipolar derecha'))
     like '22023: Falta el diagnóstico%';
   assert pg_temp.sirve(format(
-           $q$select app.fn_programar(null, %L, %L, %L, 60, p_procedimiento_cie9 => '81.52',
+           $q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60, p_procedimiento_cie9 => '81.52',
                 p_procedimiento_texto => 'Bipolar derecha', p_diagnostico_cie10 => 'S72.0',
                 p_diagnostico_texto => 'Fractura del cuello del fémur')$q$,
            pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 600))) = 'sirve';
   assert pg_temp.error_de(format(
-           $q$select app.fn_programar(null, %L, %L, %L, 60, p_procedimiento_cie9 => '81.52',
+           $q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60, p_procedimiento_cie9 => '81.52',
                 p_procedimiento_texto => 'Bipolar derecha', p_diagnostico_cie10 => 'Z99.99',
                 p_diagnostico_texto => 'Algo')$q$,
            pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 600)))
     like '22023: Falta el diagnóstico: búscalo y elígelo%';
-  r := app.fn_programar(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 600), 60,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p3'), pg_temp.k('s1'), pg_temp.t('a1', d, 600), 60,
                         p_procedimiento_cie9 => '81.52', p_procedimiento_texto => 'Bipolar derecha',
                         p_diagnostico_cie10 => 's720', p_diagnostico_texto => 'Fractura subcapital derecha');
   c := pg_temp.cx((r ->> 'cirugia_id')::uuid);
@@ -294,13 +290,13 @@ begin
          'la estancia de Piso no se toca';
 
   -- 4. Ya trae código (de vuelta en la cola con su código): no exige nada.
-  r := app.fn_programar(null, pg_temp.k('p5'), pg_temp.k('s1'), pg_temp.t('a1', d, 720), 60);
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p5'), pg_temp.k('s1'), pg_temp.t('a1', d, 720), 60);
   c := pg_temp.cx((r ->> 'cirugia_id')::uuid);
   assert c.procedimiento_planeado_cie9 = '81.52' and pg_temp.cirugias_de(pg_temp.k('p5')) = 1, to_jsonb(c)::text;
   --    De vuelta en la cola SIN código: lo pide y completa la MISMA cirugía.
-  assert pg_temp.error_de(format($q$select app.fn_programar(null, %L, %L, %L, 60)$q$,
+  assert pg_temp.error_de(format($q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60)$q$,
            pg_temp.k('p4'), pg_temp.k('s1'), pg_temp.t('a1', d, 840))) like '22023: Falta la operación%';
-  r := app.fn_programar(null, pg_temp.k('p4'), pg_temp.k('s1'), pg_temp.t('a1', d, 840), 60,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p4'), pg_temp.k('s1'), pg_temp.t('a1', d, 840), 60,
                         p_procedimiento_cie9 => '79.35', p_procedimiento_texto => 'Clavo cefalomedular derecho');
   c := pg_temp.cx((r ->> 'cirugia_id')::uuid);
   assert pg_temp.cirugias_de(pg_temp.k('p4')) = 1 and c.procedimiento_planeado_cie9 = '79.35'
@@ -314,7 +310,7 @@ declare
   r jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(null, pg_temp.k('p6'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 60,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p6'), pg_temp.k('s1'), pg_temp.t('a1', d, 480), 60,
                         p_procedimiento_cie9 => '81.52', p_procedimiento_texto => 'Bipolar izquierda');
   perform pg_temp.guardar('cx6', (r ->> 'cirugia_id')::uuid);
   perform pg_temp.guardar('pr6', (r ->> 'programacion_id')::uuid);
@@ -336,7 +332,7 @@ begin
   assert l -> 0 ->> 'procedimiento' = 'Hemiartroplastia de cadera' and l -> 0 ->> 'procedimiento_cie9' = ''
          and l -> 0 ->> 'fecha' = d::text and l -> 0 ->> 'paciente' = 'Paciente Seis', l::text;
   -- Moverla no se bloquea por esto.
-  r := app.fn_mover_programacion(pg_temp.k('pr6'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
+  r := pg_temp.mover_por_hora(pg_temp.k('pr6'), pg_temp.k('s1'), pg_temp.t('a1', d, 600));
   assert r ->> 'lote' is not null, r::text;
   -- Completar: sin código, rechazado; con los dos, queda (el complemento puede ser el nombre oficial, 1408).
   assert pg_temp.error_de(format($q$select app.fn_completar_codigo(%L)$q$, pg_temp.k('cx6')))
@@ -353,7 +349,7 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_completar_codigo(%L, '81.52', 'Bipolar izquierda')$q$,
            pg_temp.k('cx6'))) like 'P0002:%';
   assert pg_temp.error_de(format(
-           $q$select app.fn_programar(null, %L, %L, %L, 60, p_procedimiento_cie9 => '81.52',
+           $q$select pg_temp.programar_por_hora(null, %L, %L, %L, 60, p_procedimiento_cie9 => '81.52',
                 p_procedimiento_texto => 'Bipolar derecha')$q$,
            pg_temp.k('p2'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2') + 3, 480))) like 'P0002:%';
   -- El suplente de A sí la completa; la segunda vez no cambia nada.
@@ -369,7 +365,7 @@ begin
   -- B programa lo suyo con su código, sin ver a A.
   perform pg_temp.cuenta(pg_temp.u('f2'));
   assert pg_temp.en_cola(pg_temp.k('p2')) is null;
-  r := app.fn_programar(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2') + 3, 480), 60,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('pb'), pg_temp.k('sb'), pg_temp.t('a2', pg_temp.hoy('a2') + 3, 480), 60,
                         p_procedimiento_cie9 => '81.52', p_procedimiento_texto => 'Bipolar derecha');
   assert r ->> 'estado' = 'programada', r::text;
   assert (pg_temp.cx((r ->> 'cirugia_id')::uuid)).servicio_id = pg_temp.u('b2');

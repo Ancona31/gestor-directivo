@@ -547,8 +547,8 @@ function Resumen({
         <b>{r.moderadores}</b> {plural(r.moderadores, "moderador", "moderadores")}
       </span>
       <span>
-        <b>{r.reciben}</b> reciben el enlace: <b>{r.porCorreo}</b> por correo,{" "}
-        <b>{r.porTelegram}</b> por Telegram
+        Para cuando se mande el enlace: <b>{r.porCorreo}</b> por correo, <b>{r.porTelegram}</b> por
+        Telegram
       </span>
       {r.conFaltante ? (
         <button type="button" className="pe-falta" onClick={alFaltantes}>
@@ -577,9 +577,13 @@ function IconoCorreo() {
 }
 
 const TITULO_CANAL = {
-  correo: { si: "Recibe por correo", falta: "Falta su correo", no: "No recibe por correo" },
+  correo: {
+    si: "Por correo, cuando se mande",
+    falta: "Falta su correo",
+    no: "No recibe por correo",
+  },
   telegram: {
-    si: "Recibe por Telegram",
+    si: "Por Telegram, cuando se mande",
     falta: "Falta su usuario de Telegram",
     no: "No recibe por Telegram",
   },

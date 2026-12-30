@@ -298,7 +298,7 @@ begin
   assert pg_temp.pista_de(format($q$select app.fn_guardar_material_usado(%L, '{"no_se_uso":true}')$q$, pg_temp.u('81'))) = 'P0001:estado',
          'sin fecha todavía no se registra';
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(pg_temp.u('81'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 3, 480), 60);
+  perform pg_temp.programar_por_hora(pg_temp.u('81'), null, pg_temp.k('s1'), pg_temp.t('a1', pg_temp.hoy('a1') + 3, 480), 60);
 end $$;
 reset role;
 update public.programaciones_quirofano set fecha = pg_temp.hoy('a1') where id = pg_temp.prog_de(pg_temp.u('81'));
