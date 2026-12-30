@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { entrarComoResidente, nssFicticio, sembrarCensoIngreso } from "./apoyo/censo";
-import { impresiones, simularCompartir, simularImpresora } from "./apoyo/impresion";
+import {
+  comparticiones,
+  impresiones,
+  modoCompartir,
+  simularCompartir,
+  simularImpresora,
+} from "./apoyo/impresion";
 import { solicitudAbierta } from "./apoyo/material";
 import { dispositivoDe, haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
@@ -107,6 +113,47 @@ for (const [equipo, viewport] of [
       expect(c.papeles).toHaveLength(2);
     });
   });
+
+test.describe("teléfono, sin compartir", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test("el PDF anterior no se queda a la mano mientras llega el nuevo, ni si éste falla", async ({
+    page,
+  }) => {
+    await page.addInitScript(simularCompartir);
+    const c = await conLaHojaAbierta(page);
+    const panel = solicitudAbierta(page).locator("[data-panel-entrega]");
+    const cancelar = async (veces: number) => {
+      await boton(page).click();
+      await expect.poll(async () => (await comparticiones(page)).llamadas).toBe(veces);
+      await expect(panel).toBeVisible();
+    };
+    await modoCompartir(page, "AbortError");
+    await cancelar(1);
+    let soltar = () => {};
+    const detenida = new Promise<void>((r) => (soltar = r));
+    await page.route("**/api/material/vale**", async (r) => {
+      await detenida;
+      await r.fallback();
+    });
+    tratante(c.id, c.dos.id);
+    await expect(cambio(page)).toBeVisible({ timeout: 25_000 });
+    await expect(boton(page)).toBeDisabled();
+    await expect(panel).toHaveCount(0);
+    soltar();
+    await expect(boton(page)).toBeEnabled({ timeout: 45_000 });
+    await expect(panel).toHaveCount(0);
+
+    // Otra vez, y ahora no llega.
+    await cancelar(2);
+    await page.route("**/api/material/vale**", (r) => r.abort());
+    tratante(c.id, c.uno.id);
+    await expect(solicitudAbierta(page).getByRole("alert")).toContainText("Revisa la conexión", {
+      timeout: 25_000,
+    });
+    await expect(panel).toHaveCount(0);
+    expect(folio(c.id)).toBe("0|nadie");
+  });
+});
 
 test.describe("si alcanzó a salir la de antes", () => {
   test.use({ viewport: { width: 1280, height: 900 } });

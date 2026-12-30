@@ -134,6 +134,8 @@ export function HojaImprimirPDF({
     control.current = c;
     setCargando(true);
     setError(null);
+    // El panel ofrece el PDF anterior: se quita antes de pedir el nuevo, y no vuelve si éste falla.
+    setEntrega(null);
     try {
       const r = await fetch(ruta, { signal: c.signal, cache: "no-store" });
       if (!r.ok) throw new Error((await r.text()) || errorGenerico);
@@ -318,7 +320,7 @@ export function HojaImprimirPDF({
                   </button>
                 </p>
               ) : null}
-              {entrega && vista ? (
+              {entrega && vista && !cargando ? (
                 <PanelEntrega
                   mensaje={entrega.mensaje}
                   tono={entrega.tono}
