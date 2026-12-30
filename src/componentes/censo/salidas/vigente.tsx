@@ -56,6 +56,8 @@ const YA_CAMBIO: Record<DatoVigente, string> = {
   cama: "Ya lo cambiaron de cama",
   estado: "Ya cambió su estado",
   grave: "Ya cambiaron si está grave",
+  cirugia: "Ya contestaron si requiere cirugía",
+  material: "Ya contestaron si requiere material",
   pendientes: "Cambiaron sus pendientes",
   hoy: "Ya lo actualizaron",
   valoracion: "Ya contestaron esta valoración",
@@ -139,7 +141,9 @@ export function loQueCambio(
   quizaLoTuyo = false,
 ): { dato: DatoVigente; titulo: string; ahora: string }[] {
   if (!alAbrir || !ahora) return [];
-  return loQueYaNoEsIgual(alAbrir, ahora, datos).map((d) => ({
+  // Un borrador de la versión anterior no dice si se había contestado cirugía o material: de eso no se avisa.
+  const conocidos = datos.filter((d) => alAbrir[d] !== undefined);
+  return loQueYaNoEsIgual(alAbrir, ahora, conocidos).map((d) => ({
     dato: d,
     titulo: (quizaLoTuyo && QUIZA_LO_TUYO[d]) || YA_CAMBIO[d],
     ahora: decirAhora(d, ahora),
