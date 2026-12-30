@@ -756,3 +756,14 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   7. **128 c, publicar, imprimir y compartir por separado, construido:** `wt-publica`, `qx-publicar-aparte` (local, sobre `develop`, sin SQL). Corre `sigue_c.sh`: `cpub.log`, `epub.log` y capturas en `cappub/`, por mirar contra `pag128/c-ms.png` y `c-col.png`. La primera vez sigue diciendo «Liberar». Falta: verde, subir y revisión de Material.
   8. **Para contar al Project Manager:** la marcada sube en la cola sin etiqueta y el médico no ve la marca; en la mesa, quien puso la cirugía puede corregir su procedimiento; si alguien ya la acomodó a mano, vale ese lugar; la franja dice «Rosa M. K.» en Mi servicio y solo iniciales en la Colegiada.
   9. **Después:** 1490 y 1491 en su turno, 1489 detrás de la 1484 y la 1485, y el nombre en los formatos cuando llegue el pedido.
+- **30-dic, 03:30 UTC · resumen para seguir (manda sobre lo anterior; lo no dicho aquí sigue como a las 03:05):**
+  1. **1473: PR 419**, 0c01cc4a5 (orden del Project Manager). `cambios`, `guardas`, `verificar` y `base-de-datos (demo y worker)` en verde; falta `base-de-datos (pruebas)`. Al quedar en verde, avisar al Project Manager con el sha. El navegador no corre en el PR: su caso (`cambio-al-guardar`) corre aquí con `sigue_op.sh` (`eop.log`); si pasa, decirlo en el PR. Al unirse, Piso saca la pantalla de quién operó.
+  2. **128 f (1496, 7983f0d6b) y h (1495, 5822a9a47): subidas. Material pasa las dos**, MCP sí.
+  3. **128 g (1595 provisional), `qx-corregir-procedimiento`, 9d74df104: Material no la pasa.** MCP sí. Corregir y mandarle el sha; revisa solo eso:
+     - `procedimiento_correcciones` va como 'vaciar' en `supabase/demo/vaciar-pacientes.sql` (comprobar con `scripts/probar-vaciar.sh`).
+     - En la Colegiada, «Ya se pidió material» solo si hay pedido: hoy usa `protocolo.material`, que también dice `sin_confirmar` cuando falta elegirlo. Va en `mesa/FichaCirugia.tsx` y `mesa/telefono/FichaTelefono.tsx`.
+     - En la Colegiada, avisar también si su hoja ya se imprimió (hoy fijo en `hoja: false`).
+     - Arreglo elegido: `app.mesa_cirugia_json` trae `revisar: {material, hoja}`, desde una función nueva de la 1595 (registrarla en la 999; recontar grupos). Después: prueba con dos hospitales, unitarias, navegador y `bd:todo` completo (el de antes se detiene porque el SQL cambia).
+     - A Material le cuadra que el aviso no cancele ni cambie el pedido.
+  4. **128 c, `wt-publica`, `qx-publicar-aparte` (local, sin commit):** `cpub.log` en verde (lint, tipos, unitarias, build). Corre `epub.log`; capturas en `cappub/`. Luego commit, subir y revisión de Material.
+  5. **Contestado a Piso:** la clave contra envíos repetidos de lo que se anota en la colegiada es única por hospital a propósito.
