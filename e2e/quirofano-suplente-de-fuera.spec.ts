@@ -8,6 +8,7 @@ import {
   uuid,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
@@ -44,6 +45,8 @@ test("se ofrece solo los días que suple, y lo suyo no cambia", async ({ page })
   // La ficha: el lunes sí; el miércoles no.
   await page.goto(`/quirofano?vista=semana&fecha=${e.lunes}`);
   const abrir = async (k: string) => {
+    // La semana se ve antes de que la página responda: ese clic se perdería.
+    await esperarHidratacion(chip(page, e.prog[k]));
     await chip(page, e.prog[k]).click();
     const datos = page.locator("[data-ms-datos]:visible");
     await datos.locator("[data-ms-cambiar-datos]").click();

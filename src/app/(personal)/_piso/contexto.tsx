@@ -1651,6 +1651,14 @@ export function ProveedorPiso({
       <HojaSolicitud
         abierta={solicitud}
         alCerrar={() => setSolicitud(null)}
+        alNoMarcar={({ paciente, error }) =>
+          mostrar({
+            titulo: error ? "No se anotó como impresa" : "No sabemos si se guardó",
+            mensaje: [paciente, error ?? "Revísalo antes de repetir."].filter(Boolean).join(" · "),
+            icono: "atencion",
+            tono: "rojo",
+          })
+        }
         alSinImprimir={async (x) => {
           if (!x.pendienteId) return null;
           const { pendienteId } = x;

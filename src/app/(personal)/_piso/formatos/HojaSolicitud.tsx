@@ -58,6 +58,7 @@ import {
   SeccionHoja,
 } from "./PiezasDeHoja";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { ocupar } from "@/lib/navegacion/momento-seguro";
 
 /** Qué hoja se va a imprimir. Sin `hojaId`: una nueva; con `hojaId`: reimprimir esa. */
 export interface SolicitudAbierta {
@@ -122,6 +123,8 @@ interface Emitida {
   folio: number | null;
   /** Fila de formatos_emitidos (para cumplir el primer tiempo cuando salió). */
   id: string | null;
+  /** Con la que se marca, también al reintentar: es de esta hoja, no de la que esté abierta. */
+  claveMarca: string;
 }
 
 /**
@@ -165,6 +168,7 @@ export function HojaSolicitud({
   abierta,
   alCerrar,
   alImpreso,
+  alNoMarcar,
   alSinImprimir,
 }: {
   abierta: SolicitudAbierta | null;
@@ -179,6 +183,11 @@ export function HojaSolicitud({
     /** false si ya estaba pedida y no hay nada propio que deshacer. */
     cambio: boolean;
   }) => void;
+  /**
+   * Salió, pero no quedó marcada y la hoja ya se había cerrado: aquí ya no hay dónde decirlo. `error`
+   * null: no llegó la respuesta; pudo quedar marcada.
+   */
+  alNoMarcar: (r: { paciente?: string; error: string | null }) => void;
   /** «Ya la entregué sin imprimir» (solo con `ciclo`). Devuelve un error o null. */
   alSinImprimir?: (s: SolicitudAbierta) => Promise<string | null>;
 }) {
@@ -198,7 +207,6 @@ export function HojaSolicitud({
   // pendiente ni se mete en la de otro paciente (pedido 115).
   const vez = useRef(0);
   const clave = useRef<string>("");
-  const claveMarca = useRef<string>("");
   const temporizador = useRef<number | null>(null);
   const emitidaActual = useRef<Emitida | null>(null);
   const hojasPapel = useRef<{ blob: Blob; hojas: Promise<HojaDibujada[]> } | null>(null);
@@ -256,12 +264,15 @@ export function HojaSolicitud({
   // folios; el folio sale al tocar «Imprimir»).
   useEffect(() => {
     vez.current++;
-    if (!abierta) return;
+    if (!abierta) {
+      // Cerrada sigue en la página: un botón «cargando» detendría la puesta al día de la pantalla.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- al cerrarse, por cualquier camino
+      setFase("captura");
+      return;
+    }
     clave.current = crypto.randomUUID();
-    claveMarca.current = crypto.randomUUID();
     soltarEmitida();
     // Se reinicia la hoja al abrirse (otro paciente u otro formato).
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- por dónde sale en este aparato
     setCamino(caminoDeEntrega(leerEntorno(window.matchMedia("(max-width: 639px)").matches)));
     setPreparado(null);
     setContenido(null);
@@ -327,18 +338,32 @@ export function HojaSolicitud({
     return hojasPapel.current.hojas;
   };
 
-  /** La hoja salió: con `ciclo`, el pendiente pasa a «recabar» (0540); después, `alImpreso`. */
-  const salio = async (e: Emitida) => {
+  /**
+   * La hoja salió: con `ciclo`, el pendiente pasa a «recabar» (0540); después, `alImpreso`. `esta` es
+   * la vez en que se mandó: si se cerró mientras salía, se marca igual, pero ya no cambia la hoja.
+   */
+  const salio = async (e: Emitida, esta: number) => {
     if (!abierta) return;
-    const esta = vez.current;
     let cambio = true;
     if (abierta.ciclo && abierta.pendienteId && !reimpresion && e.id) {
-      setFase("marcando");
-      const r = await marcarSolicitudImpresaAccion(e.id, claveMarca.current).catch(
-        siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })),
-      );
+      if (vez.current === esta) setFase("marcando");
+      let sinRespuesta = false;
+      // Cerrada, su botón ya no dice que va en camino: sin esto, una relectura la descartaría y lo
+      // siguiente que se guarde podría llegar antes. Solo la llamada, no el diálogo de impresión.
+      const soltar = ocupar("envio");
+      const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca)
+        .catch(
+          siFallaLaAccion(() => {
+            sinRespuesta = true;
+            return { ok: false as const, error: SIN_CONEXION };
+          }),
+        )
+        .finally(soltar);
       if (!r.ok) {
-        if (vez.current !== esta) return;
+        if (vez.current !== esta) {
+          alNoMarcar({ paciente: abierta.paciente, error: sinRespuesta ? null : r.error });
+          return;
+        }
         setError(r.error);
         setFase("reintentar");
         return;
@@ -365,7 +390,7 @@ export function HojaSolicitud({
     const esta = vez.current;
     const r = await compartir(archivo, e.nombre);
     if (r === "compartido") {
-      await salio(e);
+      await salio(e, esta);
       return;
     }
     if (vez.current !== esta) return;
@@ -406,7 +431,7 @@ export function HojaSolicitud({
       const hojas = await hojasParaPapel(e);
       if (vez.current !== esta) return;
       if ((await imprimirHojas(hojas)) === "abierto") {
-        await salio(e);
+        await salio(e, esta);
         return;
       }
       if (vez.current !== esta) return;
@@ -469,7 +494,11 @@ export function HojaSolicitud({
       );
       if (vez.current !== esta) return;
       soltarEmitida();
-      const e: Emitida = { ...r, url: URL.createObjectURL(r.blob) };
+      const e: Emitida = {
+        ...r,
+        url: URL.createObjectURL(r.blob),
+        claveMarca: crypto.randomUUID(),
+      };
       emitidaActual.current = e;
       setEmitida(e);
       entregar(e, false);
