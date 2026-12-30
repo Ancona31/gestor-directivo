@@ -13,7 +13,7 @@ Comprobado leyendo el código de `develop` (8c817ed); no se corrió la app ni su
 - Lo del 23 y 24-dic ya está en `develop`: pendientes que se agregan sin esperar, volver a lo ya visto, miniaturas, bloqueo que lleva al PIN. Pasó la batería completa **[doc]**.
 
 ## Qué falta o falla
-- **Censo dice «Sin laboratorios»** si el paciente solo tiene estudios no básicos, como creatinina: `Censo.tsx:400` solo mira Hb, TP, plaquetas, glucosa y TSH. Sin corregir.
+- El Censo ya no dice «Sin laboratorios» si hay estudios no básicos (corregido en el 319).
 - **Teléfonos reales:** falta probar todo, en especial fotos y PDF de varias hojas en iPhone **[doc]**.
 - Las fotos tomadas desde un pendiente suben como antes (no en segundo plano), y en el pase los PDF no tienen miniatura **[doc]**.
 - Si el jefe entró con su cuenta y se bloquea, confirma ahí mismo y lo de atrás no se tapa **[doc]**.
@@ -83,6 +83,19 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+    - **RELEVO 30-dic, 13:30 UTC (vale sobre todo lo de abajo):**
+      - **Unidos:** 430 (a542ef87b), 434 (0cb13d2dc), 433. 431 cerrado. develop = 37be3e481.
+      - **Orden (PM):** 435, 432, listas sin freno, 97, «Marcar grave», 149. El 150 se cerró sin construir (manda lo del 23-dic). Ángel ya aprobó publicar el 435 en cuanto Rendimiento lo pase y el texto del aviso del 432. El PM quiere el sha en verde de cada uno.
+      - **435** (`piso/recorte-al-final`, b56f9e145): verde; ningún toque en otro paciente antes de 0.6 s. Rendimiento: 624 vecinas pasan, 1 falla ya aclarada; solo le falta WebKit para el dictamen (13:45). **Al llegar: REPORTE al PM.** Safari real sin probar.
+      - **La falla aclarada** (`modo-no-cambia-de-paciente` 228, 244 y 252): es la prueba. «Hecho» no recibe toques los primeros 0.8 s tras «Empezar» (339) y la prueba espera justo 800 ms. Arreglo local: 6b8c657c9.
+      - **432** (`piso/deshacer-al-dia`, 4afa9f942, lleva el 435 dentro): verde; Rendimiento lo leyó sin fallas y lo prueba al cerrar el 435. a2eddd68355676cff corre las vecinas de iPad y computadora en `/home/user/piso-deshacer` y tiene el navegador.
+      - **Listas sin freno** (PR aparte): `piso/listas-con-freno` bc41eb47c, local en `/home/user/piso-freno` (a17e5077e2ec9f4f8); guion `scratchpad/freno-turno.sh todo`, unos 60 min; el riel de camas del pase va primero (sin arreglo abre a otro 8 de 8). Al terminar: PR, Rendimiento y PM.
+      - **Gesto propio al final:** tras cerrar uno mismo «N hechos» en iPad («Por cama», en el panel), el toque siguiente se frena 0.6 s. Arreglo local 5805d92cc en `/home/user/piso-gesto` (aa907f125734d2bef), causa sin confirmar: solo se une si sus 8 casos fallan sin él; Rendimiento debe el motivo (`con`).
+      - **97** (PR 439, borrador, 57f460f85, migración 1518, detrás de 1516 y 1517; `/home/user/piso-impresion`, ab2359c456d51fa6d): Quirófano lo pasa con una falla menor de folio, en corrección (tras «Dejar pendiente», «Ya la entregué sin imprimir» y «Deshacer»). Falta: permiso de Base por `Notificacion.tsx`, navegador (`scratchpad/tanda-97/tanda.sh`, 20 min), capturas de lo que cambió y Safari de Ángel (`scratchpad/pasos-safari-97.md`). Por decidir: «Imprimir todas» saca la hoja vieja aunque cambió el diagnóstico; ab2359 propone. Prometido al PM: 16:30 UTC.
+      - **«Marcar grave» y 149** (a9273f185b7d84cc5, dos ramas y dos PR, sin SQL): `piso/atras-conserva-lo-escrito`, en todos los pasos de salida lo escrito vuelve con «atrás» o al abrir de nuevo antes de 30 min; ✕ y guardar lo borran; nunca el de otro paciente o persona; `borradores.ts` pide permiso de Base. `piso/peticion-del-medico`: «Por petición del médico de base» en la salida del operado y al ingresar a quien llega operado, escribiendo la razón; revisa Quirófano. Los dos llevan capturas antes de unir.
+      - **Navegador:** a2eddd → a17e5 → 97 → «Marcar grave» y 149. Comandos pesados con `scratchpad/pesado.sh`; dejar 4 GB de disco (quedan unos 12).
+      - **Contado al PM:** 98 (319, 358), 102 (361), 127 completo (414, 427, 430) y «Sin laboratorios» (319) ya están en develop.
+      - **Trampa:** los números de línea y los títulos sin acento («telefono») dejan pruebas fuera de los filtros.
     - **RELEVO 30-dic, 11:30 UTC (vale sobre todo lo de abajo; lo de 10:02 sigue en lo que aquí no cambia):**
       - **Orden de entrada:** 430, 434, arreglo del final de la lista, 432. El 431 ya va dentro del 430: se cierra al entrar. Une el PM; después Rendimiento repite la completa. develop = 3533f1211.
       - **430** (07488b7aa) y **434** (f0fa6d51f, `piso/encabezado-sin-freno`: el encabezado del Censo ya no se frena al volver a montarse; 1503 y 977): verdes, esperan al PM.
