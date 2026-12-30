@@ -645,5 +645,45 @@ test("Mi paciente está en piso: cómo va, sin cama ni diagnóstico, y su turno 
   await expect(sala.getByText("Es el siguiente")).toBeVisible();
   await page.goto("/administrativo/atencion");
   await expect(page.getByRole("button", { name: "En piso 1" })).toBeVisible();
+
+  // Con todo lo suyo y una interconsulta abierta: dice de qué servicio, nunca lo escrito.
+  const estancia = uuid(
+    psql(`select id from public.estancias where servicio_id = '${servicioId}' and cama = '412'`),
+  );
+  const suyo = "unidad_id, servicio_id, estancia_id";
+  const deEsta = `from public.estancias e where e.id = '${estancia}'`;
+  psql(`insert into public.laboratorios (${suyo}, tomado_en, contexto, hb, tp_seg, plaquetas, glucosa, tsh)
+          select unidad_id, servicio_id, id, now(), 'prequirurgico', 14, 12, 250000, 90, 2 ${deEsta};
+        insert into public.valoraciones (${suyo}, tipo, resultado, fecha)
+          select unidad_id, servicio_id, id, t::public.tipo_valoracion, 'apto', current_date
+            from unnest(array['vpo', 'vpa']) t, public.estancias e where e.id = '${estancia}';
+        update public.pendientes set estado = 'resuelto', cierre_decision = 'hecho', cerrado_en = now()
+         where estancia_id = '${estancia}' and estado = 'abierto' and tipo <> 'programar_cirugia';
+        insert into public.pendientes (${suyo}, tipo, origen, estado, cierre_decision, cerrado_en)
+          select unidad_id, servicio_id, id, t::public.tipo_pendiente, 'manual', 'resuelto', 'hecho', now()
+            from unnest(array['ecg', 'rx_torax', 'rx_lesion']) t, public.estancias e where e.id = '${estancia}';
+        insert into public.cat_servicios_interconsulta (unidad_id, servicio_id, nombre)
+          values ('${unidadId}', '${servicioId}', 'Cardiología') on conflict do nothing;
+        insert into public.pendientes (${suyo}, tipo, origen, descripcion, datos)
+          select unidad_id, servicio_id, id, 'interconsulta', 'manual', 'Soplo por estudiar', '{"servicio": "Cardiología"}' ${deEsta};
+        select app.recalcular_estado('${estancia}')`);
+  const verla = async (cual: RegExp) => {
+    await casa.reload();
+    await casa.getByRole("button", { name: cual }).click();
+  };
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Valoración por Cardiología")).toBeVisible();
+  await expect(casa.getByText(/^Listo, en espera/)).toHaveCount(0);
+  await expect(casa.locator("body")).not.toContainText("Soplo");
+  await verla(/^Mi fecha de cirugía/);
+  await expect(casa.getByText("Valoración por Cardiología")).toBeVisible();
+
+  // La contestan: ya solo espera fecha.
+  psql(`update public.pendientes set estado = 'resuelto', cierre_decision = 'hecho', cerrado_en = now()
+         where estancia_id = '${estancia}' and tipo = 'interconsulta';
+        select app.recalcular_estado('${estancia}')`);
+  await verla(/^Mi paciente está en piso/);
+  await expect(casa.getByText("Listo, en espera de que le asignen fecha")).toBeVisible();
+  await expect(casa.getByText("Valoración por Cardiología")).toHaveCount(0);
   await calle.close();
 });
