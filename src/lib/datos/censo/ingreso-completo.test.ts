@@ -247,6 +247,30 @@ describe("ingreso completo (sin pantalla)", () => {
     expect(r2.ok && r2.valor.avisos?.[0]).toMatch(/estudio de la lesión/);
   });
 
+  it("1502: si otra persona ya contestó la valoración, no se tapa, se avisa y el ingreso termina", async () => {
+    const choque = {
+      code: "PT409",
+      message: "Otra persona ya lo cambió",
+      hint: "dato_cambio",
+      details: JSON.stringify({ datos: [{ dato: "vpo", ahora: null }] }),
+    };
+    const conVpo = datos({
+      agregado: "2F1940OR",
+      estudios: ["vpo"],
+      vpo: "apto",
+    });
+    const { cliente, args } = clienteFalso({
+      fn_ingresar_paciente: ingresoCreado,
+      fn_capturar_valoracion: { error: choque },
+    });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", { claves, datos: conVpo });
+    expect(args.fn_capturar_valoracion).toMatchObject({ p_visto: { vpo: null } });
+    expect(r.ok && r.valor.avisos).toEqual([
+      "No se guardó la VPO: otra persona ya la contestó. Revísala en la ficha.",
+    ]);
+    expect(r.ok && r.valor.hechos).toContain("valoracion:vpo");
+  });
+
   it("con pasos posteriores: los hace en el orden del plan y los devuelve como hechos", async () => {
     const { cliente, llamadas, args } = clienteFalso({ fn_ingresar_paciente: ingresoCreado });
     const r = await confirmarIngresoCompleto(cliente, "servicio-1", { claves, datos: conPasos() });
@@ -297,6 +321,20 @@ describe("ingreso completo (sin pantalla)", () => {
       error: "La cama 12 ya está ocupada.",
       parcial: undefined,
     });
+    // El cirujano que no suplía ese día: dice qué dato es, para regresar a su pregunta.
+    expect(
+      await con({
+        code: "22023",
+        message: "Ese médico no suplía ese día: elige a otro",
+        hint: "cirujano",
+      }),
+    ).toEqual({
+      ok: false,
+      codigo: "dato",
+      error: "Ese médico no suplía ese día: elige a otro",
+      campo: "cirujano",
+      parcial: undefined,
+    });
     expect(await con({ code: "P0001", message: "No se puede." })).toMatchObject({
       ok: false,
       codigo: "regla",
@@ -306,6 +344,59 @@ describe("ingreso completo (sin pantalla)", () => {
       ok: false,
       codigo: "sesion",
       error: expect.stringContaining("Tu sesión terminó."),
+    });
+  });
+
+  it("1504: el agregado no se pudo cambiar: da el aviso, no ingresa a nadie y se repite con lo mismo", async () => {
+    const conAgregadoNuevo = datos({
+      conocido: {
+        nombre: "Paciente Prueba 20",
+        nss: "9900000012",
+        agregado: "2F1990OR",
+        sexo: "F",
+        fechaNacimiento: null,
+        egresoEn: null,
+        dias: null,
+      },
+      agregadoNuevo: "2F1990PE",
+      actualizarAgregado: true,
+    });
+    const escrito = structuredClone(conAgregadoNuevo);
+    const avisos: ErrorBase[] = [
+      // El otro paciente es del mismo servicio.
+      {
+        code: "23505",
+        message:
+          "Ya hay otro paciente con ese NSS y ese agregado: si es la misma persona, elígela de la lista",
+      },
+      // Es de otro servicio.
+      {
+        code: "22023",
+        message: "No se pudo cambiar el agregado. Revisa el NSS y el agregado en su credencial.",
+      },
+    ];
+    for (const error of avisos) {
+      const { cliente, llamadas } = clienteFalso({ fn_actualizar_agregado: { error } });
+      const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+        claves,
+        datos: conAgregadoNuevo,
+      });
+      expect(r).toMatchObject({ ok: false, codigo: "dato", error: error.message });
+      expect(r.ok ? null : r.parcial).toBeUndefined();
+      expect(llamadas).toEqual(["rpc:config_censo", "rpc:fn_actualizar_agregado"]);
+    }
+    // Lo escrito sigue igual: corregido en la base, el mismo envío entra.
+    expect(conAgregadoNuevo).toEqual(escrito);
+    const { cliente, args } = clienteFalso({ fn_ingresar_paciente: ingresoCreado });
+    const r = await confirmarIngresoCompleto(cliente, "servicio-1", {
+      claves,
+      datos: conAgregadoNuevo,
+    });
+    expect(r.ok).toBe(true);
+    expect(args.fn_actualizar_agregado).toMatchObject({
+      p_clave_idempotencia: claves.ingreso,
+      p_agregado: "2F1990OR",
+      p_agregado_nuevo: "2F1990PE",
     });
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Boton } from "@/componentes/ui";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import {
@@ -15,11 +15,13 @@ import {
   Solo,
   Titulo,
 } from "./piezas";
+import { SinRed, useAlDia } from "./Revisar";
 import type { Pedir } from "./usePaciente";
 
 /** Cómo va su paciente en piso. Con fecha, abrirla cuenta como que ya la vio. */
 export function Piso({
   inicio: { piso, nombre, turno, haySuTurno, sinTurno },
+  revisar,
   pedir,
   alVolver,
   alVerTurno,
@@ -28,6 +30,8 @@ export function Piso({
   aviso,
 }: {
   inicio: InicioDelPaciente;
+  /** Lo que sale si no hay nada que mostrar. */
+  revisar: ReactNode;
   pedir: Pedir;
   alVolver: () => void;
   alVerTurno: () => void;
@@ -37,17 +41,14 @@ export function Piso({
 }) {
   const fecha = piso?.va?.fecha ?? null;
   const hora = piso?.va?.hora ?? null;
-  useEffect(() => {
-    if (fecha) void pedir({ que: "fecha" });
-  }, [fecha, hora, pedir]);
+  const { queda, leer } = useAlDia(pedir, fecha && `${fecha} ${hora}`);
 
   const atras = <Atras alVolver={alVolver} />;
-  if (!piso)
+  if (!piso || queda === "sinRed")
     return (
       <>
         {atras}
-        <Titulo>Su paciente en piso</Titulo>
-        <Solo titulo="Hoy no aparece en piso" texto="Pregunte en el módulo de informes." />
+        {queda === "sinRed" ? <SinRed alReintentar={leer} /> : queda === "listo" ? revisar : null}
       </>
     );
   const { va } = piso;

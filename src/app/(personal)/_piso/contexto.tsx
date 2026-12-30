@@ -21,6 +21,7 @@ import {
   CICLO_DE_SOLICITUD,
   avisoDeDeshecho,
   cierreDe,
+  donacionDe,
   deAlta,
   estudiosDePendiente,
   leFaltaResultado,
@@ -37,10 +38,12 @@ import {
   ofreceNoAplica,
   antecedenteDe,
   PREGUNTA_DE_PENDIENTE,
+  preguntaCuantosLlegaron,
   residenteCorto,
   seRecabaConUnToque,
   tiempoDe,
   type AsignacionPendiente,
+  type DonadoresPaciente,
   type EstudiosDelPendiente,
   type NodoHilo,
   type PendienteAbierto,
@@ -58,11 +61,14 @@ import {
   tituloFotoPendiente,
   type ControlFotoPendiente,
   type ObjetivoFoto,
+  type OrigenFoto,
 } from "./FotoDePendiente";
 import { HojaPrimeroLaFoto } from "./FotoDelPendiente";
 import { HojaEstudioDeImagen } from "./HojaEstudioDeImagen";
 import { HojaFotoAlRecabar } from "./HojaFotoAlRecabar";
+import { HojaDonadores, type DonadoresDelPendiente } from "./HojaDonadores";
 import { HojaEvidencia, type ObjetivoEvidencia } from "./HojaEvidencia";
+import { HojaNota } from "./HojaNota";
 import { HojaPregunta, type PreguntaAbierta } from "./HojaPregunta";
 import { useAntecedentesDelPiso, type AntecedentesDelPiso } from "./antecedentes";
 import {
@@ -104,6 +110,7 @@ import {
   agregarResultadoAccion,
   cerrarConSuFotoAccion,
   cerrarPendienteAccion,
+  deshacerDonadoresAccion,
   deshacerValoracionAccion,
   solicitarSinImprimirAccion,
 } from "./acciones-ciclo";
@@ -125,13 +132,20 @@ import { conSuPaciente, partirAviso } from "./de-quien-es";
 import { enCamino } from "./en-camino";
 import { useEnVivoDelPiso } from "./EnVivo";
 
+type AccionConIcono = {
+  etiqueta: string;
+  icono: NombreIcono;
+  texto?: string;
+  alElegir: () => void;
+};
+
 interface AvisoPiso {
   titulo: string;
   mensaje?: string;
   icono: NombreIcono;
   tono: "acento" | "verde" | "naranja" | "rojo";
   accion?: { etiqueta: string; alElegir: () => void };
-  accionIcono?: { etiqueta: string; icono: NombreIcono; texto?: string; alElegir: () => void };
+  accionIcono?: AccionConIcono | readonly AccionConIcono[];
   /**
    * Siempre en la página, aunque haya un diálogo abierto: para avisos que se dan al cerrar una
    * hoja que puede desmontarse con los datos nuevos (p. ej. anular un pendiente). Con la tarjeta
@@ -180,6 +194,8 @@ export interface ContextoPendiente {
   formato?: "servicios" | "referencia";
   /** Vuelta de una serie que pide foto (0599): no se marca hecha sin ella. */
   exigeFoto?: boolean;
+  /** De los donadores: cuántos se pidieron y lo que ya se contestó (1501). */
+  donadores?: DonadoresDelPendiente;
   /** Sus laboratorios ya se capturaron y solo le falta la foto que se pidió (1315). */
   resultadoCapturado?: boolean;
   /**
@@ -416,6 +432,7 @@ export function ProveedorPiso({
     paciente: { nombre: string };
     pendientes: readonly PendienteAbierto[];
     diagnostico?: Parameters<typeof formatoDiagnostico>[0];
+    donadores?: DonadoresPaciente;
   }[];
   /** Rol de quien mira (0401). Sin él, como hasta ahora (el jefe por `esJefe`). */
   rol?: RolPiso;
@@ -755,6 +772,21 @@ export function ProveedorPiso({
     [imagenDe],
   );
   const [cierre, setCierre] = useState<PendienteDeHoja | null>(null);
+  const [llegada, setLlegada] = useState<{
+    hoja: PendienteDeHoja;
+    de: DonadoresDelPendiente;
+  } | null>(null);
+  // «Agregar comentario» del aviso, tras completar de un toque.
+  const [comentarioDe, setComentarioDe] = useState<{ o: ObjetivoFoto; clave: string } | null>(null);
+  const comentar = useCallback(
+    (o: ObjetivoFoto): AccionConIcono => ({
+      etiqueta: `Agregar comentario: ${o.texto ?? ""}`.trim(),
+      texto: "Agregar comentario",
+      icono: "lapiz",
+      alElegir: () => setComentarioDe({ o, clave: crypto.randomUUID() }),
+    }),
+    [],
+  );
   const [unaFoto, setUnaFoto] = useState<PendienteDeHoja | null>(null);
   const [hiloAbierto, setHiloAbierto] = useState<HiloAbierto | null>(null);
   const [otro, setOtro] = useState<PendienteDeHoja | null>(null);
@@ -980,6 +1012,14 @@ export function ProveedorPiso({
         });
         return;
       }
+      // Los donadores siempre preguntan cuántos llegaron, desde donde sea (pedido 127 e).
+      if (de && preguntaCuantosLlegaron(de)) {
+        setLlegada({
+          hoja: hojaDe(pendienteId, texto, de),
+          de: de.donadores ?? { pedidos: null, cuentas: [] },
+        });
+        return;
+      }
       if (de && tiempo === "recabar") {
         // Una imagen: su hoja de fotos, desde donde sea (Ángel, 26 dic).
         const conFoto = opciones?.sinFoto ? null : fotoAlRecabar(de);
@@ -1002,7 +1042,7 @@ export function ProveedorPiso({
           (opciones?.directo && seRecabaConUnToque(de)) ||
           opciones?.sinFoto === "directo"
         ) {
-          // Lo que confirma («Ya llegó el material», «Ya están los donadores») queda como nota, igual que en su hoja.
+          // Lo que confirma («Ya llegó el material») queda como nota, igual que en su hoja.
           const confirma = CICLO_DE_SOLICITUD[de.tipo]?.confirmar;
           ocultar(pendienteId);
           guardarAccion(
@@ -1024,6 +1064,13 @@ export function ProveedorPiso({
                 pendienteId,
                 "cheque",
                 r.valor.cambio,
+                comentar({
+                  pendienteId,
+                  estanciaId: de.estanciaId,
+                  tipo: de.tipo,
+                  texto,
+                  paciente: de.paciente,
+                }),
               );
             },
             () => quitar(pendienteId),
@@ -1135,18 +1182,26 @@ export function ProveedorPiso({
                     paciente: de.paciente,
                   })
               : null;
-          // Cualquier otro (p9): «Evidencia» abre foto (cámara o galería) y la nota que se añade.
-          const evidenciaDeEste = de
-            ? () =>
-                evidencia({
-                  pendienteId,
-                  estanciaId: de.estanciaId,
-                  tipo: de.tipo,
-                  texto,
-                  paciente: de.paciente,
-                  conNota: true,
-                })
-            : null;
+          // Lo que ofrece el aviso: su foto o su solicitud, y siempre «Agregar comentario» (pedido 127 e), con
+          // la foto (cámara o galería) ahí mismo.
+          const iconos: AccionConIcono[] = [];
+          if (de && tipoFoto && tomarFotoDe)
+            iconos.push({
+              etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
+              texto: "Foto",
+              icono: "camara",
+              alElegir: tomarFotoDe,
+            });
+          if (de)
+            iconos.push(
+              comentar({
+                pendienteId,
+                estanciaId: de.estanciaId,
+                tipo: de.tipo,
+                texto,
+                paciente: de.paciente,
+              }),
+            );
           if (de?.enFicha) {
             // Barra «Sigue» (mesa de Piso, paquete 1): lo hecho, «Deshacer» y lo siguiente.
             mostrar(null);
@@ -1154,22 +1209,7 @@ export function ProveedorPiso({
               titulo: "Resuelto",
               detalle: r.valor.siguiente ? `${texto} · sigue "¿ya se tomaron?"` : texto,
               estanciaId: de.estanciaId,
-              conIcono:
-                tipoFoto && tomarFotoDe
-                  ? {
-                      etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
-                      texto: "Foto",
-                      icono: "camara",
-                      alElegir: tomarFotoDe,
-                    }
-                  : !formato && evidenciaDeEste
-                    ? {
-                        etiqueta: `Agregar evidencia: ${texto}`,
-                        texto: "Evidencia",
-                        icono: "clip",
-                        alElegir: evidenciaDeEste,
-                      }
-                    : null,
+              conIcono: iconos,
               imprimir:
                 formato && imprimirDe
                   ? {
@@ -1207,27 +1247,16 @@ export function ProveedorPiso({
             tono: "verde",
             accionIcono:
               !tipoFoto && formato && imprimirDe
-                ? {
-                    etiqueta: `Imprimir solicitud: ${FICHA_FORMATO[formato].nombre}`,
-                    texto: "Imprimir",
-                    icono: "imprimir",
-                    alElegir: imprimirDe,
-                  }
-                : de && tipoFoto && tomarFotoDe
-                  ? {
-                      etiqueta: `Tomar foto: ${tituloFotoPendiente(tipoFoto)}`,
-                      texto: "Foto",
-                      icono: "camara",
-                      alElegir: tomarFotoDe,
-                    }
-                  : !formato && evidenciaDeEste
-                    ? {
-                        etiqueta: `Agregar evidencia: ${texto}`,
-                        texto: "Evidencia",
-                        icono: "clip",
-                        alElegir: evidenciaDeEste,
-                      }
-                    : undefined,
+                ? [
+                    {
+                      etiqueta: `Imprimir solicitud: ${FICHA_FORMATO[formato].nombre}`,
+                      texto: "Imprimir",
+                      icono: "imprimir",
+                      alElegir: imprimirDe,
+                    },
+                    ...iconos,
+                  ]
+                : iconos,
             accion: r.valor.cambio
               ? deshacerPendiente(pendienteId, conSuPaciente(texto, de?.paciente))
               : undefined,
@@ -1250,7 +1279,7 @@ export function ProveedorPiso({
       rolEfectivo,
       registro,
       tomarFoto,
-      evidencia,
+      comentar,
     ],
   );
 
@@ -1443,6 +1472,25 @@ export function ProveedorPiso({
     );
   };
 
+  /** Una nota para lo ya hecho: desde la evidencia o desde «Agregar comentario». */
+  const guardarNota = async (o: ObjetivoFoto, texto: string, clave: string) => {
+    const r = await agregarResultadoAccion(o.pendienteId, texto, clave).catch(noSabemos);
+    if (!r.ok) {
+      if (r.sesionVencida) setSesionVencida(true);
+      return r.error;
+    }
+    mostrar({
+      titulo: "Nota agregada",
+      mensaje: [texto, o.paciente].filter(Boolean).join(" · "),
+      icono: "cheque",
+      tono: "verde",
+    });
+    iniciar(() => router.refresh());
+    return null;
+  };
+  const tomarDe = (o: ObjetivoFoto, origen: OrigenFoto) =>
+    esEstudioConVista(o.tipo) ? setEstudio({ ...o, tipo: o.tipo }) : foto.current?.tomar(o, origen);
+
   /** «Reimprimir solicitud» desde una hoja de cierre: la misma hoja, con su folio. */
   const reimprimir = (p: PendienteDeHoja) => {
     if (p.solicitud?.formatoEmitidoId && p.solicitud.formato)
@@ -1489,7 +1537,9 @@ export function ProveedorPiso({
             tono={aviso?.tono}
             accion={aviso?.accion}
             accionIcono={aviso?.accionIcono}
-            duracion={aviso?.accionIcono ? 9000 : aviso?.accion ? 6000 : 3200}
+            duracion={
+              [aviso?.accionIcono].flat().some(Boolean) ? 9000 : aviso?.accion ? 6000 : 3200
+            }
             posicion={
               destino?.isConnected && !(destino instanceof HTMLDialogElement) ? "abajo" : "pantalla"
             }
@@ -1694,6 +1744,51 @@ export function ProveedorPiso({
             });
         }}
       />
+      <HojaDonadores
+        abierta={llegada?.hoja ?? null}
+        de={llegada?.de ?? null}
+        alCerrar={() => setLlegada(null)}
+        quitar={quitarDe(llegada?.hoja, () => setLlegada(null))}
+        alYaHecho={(r) => {
+          setLlegada(null);
+          revisar(r);
+        }}
+        alReimprimir={(p) => {
+          setLlegada(null);
+          reimprimir(p);
+        }}
+        alGuardado={(p, r) => {
+          setLlegada(null);
+          const mensaje = [r.comentario, p.paciente].filter(Boolean).join(" · ");
+          if (r.cerrado) {
+            ocultar(p.pendienteId);
+            avisarConDeshacer(
+              `Donadores · ${r.cuantos}`,
+              mensaje,
+              p.pendienteId,
+              "cheque",
+              r.cambio,
+            );
+            return;
+          }
+          // Con 0 nada se completó: sigue en la lista.
+          mostrar({
+            titulo: `Donadores · ${r.cuantos}`,
+            mensaje: ["Sigue pendiente", mensaje].filter(Boolean).join(" · "),
+            icono: "reloj",
+            tono: "naranja",
+            accion: r.cambio
+              ? conDeshacer({
+                  nombre: "Deshacer los donadores",
+                  sobre: `pendiente:${p.pendienteId}`,
+                  accion: deshacerDonadoresAccion,
+                  args: () => [r.registroId],
+                  mensaje: p.paciente,
+                })
+              : undefined,
+          });
+        }}
+      />
       <HojaLabEspecial
         abierta={especial}
         alCerrar={() => setEspecial(null)}
@@ -1831,26 +1926,16 @@ export function ProveedorPiso({
         objetivo={evidenciaDe?.o ?? null}
         abierto={evidenciaDe?.abierto ?? false}
         alCerrar={() => setEvidenciaDe((e) => (e ? { ...e, abierto: false } : e))}
-        alTomar={(o, origen) =>
-          esEstudioConVista(o.tipo)
-            ? setEstudio({ ...o, tipo: o.tipo })
-            : foto.current?.tomar(o, origen)
-        }
-        alGuardarNota={async (o, texto, clave) => {
-          const r = await agregarResultadoAccion(o.pendienteId, texto, clave).catch(noSabemos);
-          if (!r.ok) {
-            if (r.sesionVencida) setSesionVencida(true);
-            return r.error;
-          }
-          mostrar({
-            titulo: "Nota agregada",
-            mensaje: [texto, o.paciente].filter(Boolean).join(" · "),
-            icono: "cheque",
-            tono: "verde",
-          });
-          iniciar(() => router.refresh());
-          return null;
-        }}
+        alTomar={tomarDe}
+        alGuardarNota={guardarNota}
+      />
+      <HojaNota
+        objetivo={comentarioDe}
+        titulo="Agregar comentario"
+        etiqueta="Comentario"
+        alCerrar={() => setComentarioDe(null)}
+        alGuardar={guardarNota}
+        alTomar={tomarDe}
       />
       <HojaEstudioDeImagen
         destino={estudio}
@@ -1930,7 +2015,12 @@ export function ProveedorPiso({
  * su asignación y lo que necesitan las hojas del ciclo. Lo usan la ficha y las listas.
  */
 export function contextoPendiente(
-  p: { estancia_id: string; ingreso_en: string; paciente: { nombre: string } },
+  p: {
+    estancia_id: string;
+    ingreso_en: string;
+    paciente: { nombre: string };
+    donadores?: DonadoresPaciente;
+  },
   x: PendienteAbierto,
   enFicha = false,
 ): ContextoPendiente {
@@ -1951,6 +2041,14 @@ export function contextoPendiente(
       : {}),
     ...(enFicha ? { enFicha: true } : {}),
     ...(pideFoto(x.datos) ? { exigeFoto: true } : {}),
+    ...(x.tipo === "donadores"
+      ? {
+          donadores: {
+            pedidos: donacionDe(x.datos)?.paquetes ?? null,
+            cuentas: p.donadores?.abiertos[x.id] ?? [],
+          },
+        }
+      : {}),
     ...(x.datos?.resultado_en ? { resultadoCapturado: true } : {}),
     ...((e) => (e ? { estudios: e } : {}))(estudiosDePendiente(x)),
     ...((c) => (c ? { destino: destinoDePendiente(x, p.estancia_id)!.href } : {}))(

@@ -3,6 +3,7 @@
  * (timestamptz) o AAAA-MM-DD (date). Es el contrato entre la base y las vistas lista, tabla y
  * tablero; las reglas de este directorio derivan lo demás sobre estas filas.
  */
+import type { DonadoresPaciente } from "./donadores";
 import type { QuirofanoEnPiso } from "./quirofano-en-piso";
 import type { Prioritario } from "../prioritarios";
 import type { LabsUltimos } from "../historico-labs";
@@ -405,6 +406,8 @@ export interface FilaCenso {
    * suspensión vigente. La lectura lo junta aparte (`leerQuirofanoEnPiso`).
    */
   quirofano?: QuirofanoEnPiso | null;
+  /** Cuántos donadores llegaron (1501). La lectura lo junta aparte (`leerDonadores`). */
+  donadores?: DonadoresPaciente;
   /**
    * «Por completar»: lo que falta del ingreso que nació al cerrar su cirugía (1263). La lectura lo
    * junta aparte (`leerIngresosPorCompletar`); ausente si no le falta nada.

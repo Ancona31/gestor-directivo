@@ -167,7 +167,9 @@ function accionDe(t: Tarea): AccionTarea {
             ? { texto: "Hecho: transfundido", icono: "gota" }
             : esDeImagen(p.tipo) // abre su hoja de fotos (Ángel, 26 dic)
               ? { texto: "Tomar foto", icono: "camara" }
-              : { texto: "Ya está", icono: "cheque" };
+              : cierreDe(p.tipo) === "donadores" // pregunta cuántos (pedido 127 e)
+                ? { texto: "Decir cuántos llegaron", icono: "gota" }
+                : { texto: "Ya está", icono: "cheque" };
   if (EMBUDO_DE_PENDIENTE[p.tipo]) return { texto: "Abrir", icono: "chevron-derecha" };
   if (PREGUNTA_DE_PENDIENTE[p.tipo]) return { texto: "Contestar", icono: "pregunta" };
   return { texto: "Hecho", icono: "cheque", palomita: true };

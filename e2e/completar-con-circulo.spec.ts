@@ -640,11 +640,23 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   const filas = renglon(page, "Avisar al familiar");
   await expect(filas).toHaveCount(5);
   const puntos = await Promise.all([0, 1, 2, 3].map((i) => circulo(filas.nth(i)).boundingBox()));
-  const alturas = () =>
-    page
-      .locator("[data-pedido-hoy]")
-      .evaluateAll((rs) => rs.map((r) => Math.round(r.getBoundingClientRect().top)).join());
-  const antes = await alturas();
+  // Dónde están los renglones en cada cuadro que se pinta, sin repetir: a la base se le pregunta desde afuera y, con
+  // la máquina cargada, la lista ya se asentó cuando contesta.
+  await page.evaluate(() => {
+    const vistas: string[] = [];
+    const mirar = () => {
+      const renglones = [...document.querySelectorAll("[data-pedido-hoy]")];
+      const alturas = renglones.map((r) => Math.round(r.getBoundingClientRect().top)).join();
+      if (alturas !== vistas.at(-1)) vistas.push(alturas);
+      requestAnimationFrame(mirar);
+    };
+    mirar();
+    Object.assign(window, { vistas });
+  });
+  const vistas = () =>
+    page.evaluate(() => (window as unknown as { vistas: string[] }).vistas.slice());
+  const [antes] = await vistas();
+  expect(antes.split(",")).toHaveLength(5);
   const inicio = Date.now();
   for (const c of puntos) {
     await page.touchscreen.tap(c!.x + c!.width / 2, c!.y + c!.height / 2);
@@ -654,11 +666,10 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
   await expect
     .poll(() => ids.map(cadena).join())
     .toBe("resuelto,resuelto,resuelto,resuelto,abierto");
-  // Nada se movió, tampoco al llegar lo que contestó la base.
-  expect(await alturas()).toBe(antes);
-  // La lista se asienta; en «4 hechos», cada uno el suyo.
+  // La lista se asienta de una vez. Hasta ese momento nada se movió, tampoco al llegar lo que contestó la base.
   await expect(filas).toHaveCount(1);
-  // La lista se acaba de asentar (0.6 s): en ese punto estaba otro de los hechos.
+  expect(await vistas()).toEqual([antes, antes.split(",")[0]]);
+  // En «4 hechos», cada uno el suyo. La lista se acaba de asentar (0.6 s): en ese punto estaba otro.
   await page.waitForTimeout(350);
   await page.locator("[data-plegados]").click();
   await seAlcanzaALeer(page);
@@ -761,11 +772,10 @@ test("si otra persona ya anuló los números, «Deshacer» no dice «Se deshizo�
   await page.context().close();
 });
 
-test("recabar la firma o los donadores: el círculo lo completa directo; su nota queda en la tarjeta", async ({
+test("recabar la firma: el círculo la completa directo, con «Agregar comentario» en el aviso", async ({
   browser,
 }) => {
   const p = await piso({
-    donadores: { tipo: "donadores", pedido: true },
     firma: { tipo: "consentimiento", pedido: true },
   });
   const page = await comoPersona(browser, p, p.j.residente);
@@ -787,9 +797,18 @@ test("recabar la firma o los donadores: el círculo lo completa directo; su nota
   await expect(page.locator("[data-hoja-cierre]")).toBeVisible();
   await page.keyboard.press("Escape");
   expect(cadena(p.ids.firma)).toBe("resuelto,abierto");
-  await circulo(page.locator(`[data-vigente="${p.ids.donadores}"]`)).click();
-  await expect.poll(() => cadena(p.ids.donadores)).toBe("resuelto");
-  await expect(page.locator("[data-ranuras], [data-hoja-una-foto]")).toHaveCount(0);
+  // Completada otra vez, el aviso deja comentar: empieza vacío y se agrega a lo ya hecho.
+  await circulo(page.locator("[data-pedido-hoy]").filter({ hasText: "Recabar firma" })).click();
+  await expect.poll(() => cadena(p.ids.firma)).toBe("resuelto,resuelto");
+  await page.getByRole("button", { name: /^Agregar comentario: Recabar firma/ }).click();
+  const hoja = page.getByRole("dialog", { name: "Agregar comentario" });
+  await expect(hoja.getByLabel("Comentario")).toHaveValue("");
+  await hoja.getByLabel("Comentario").fill("Firmó su hija");
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(hoja).toBeHidden();
+  // Lo hecho queda plegado en «1 hecho».
+  await page.locator("[data-plegados]").click();
+  await expect(renglon(page, "consentimiento").first()).toContainText("Firmó su hija");
   await page.context().close();
 });
 

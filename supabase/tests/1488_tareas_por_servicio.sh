@@ -10,9 +10,9 @@ RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5432}"
 export PGUSER="${PGUSER:-postgres}" PGPASSWORD="${PGPASSWORD:-postgres}"
 
-FALTAN=2
+FALTAN=0
 # Las que 1488_tareas_en_un_servicio.sql no corre, porque no llaman a una función por servicio: tampoco puede subir.
-SIN_CORRER=3
+SIN_CORRER=1
 
 TAREAS="$(grep -rhoE "cron\.schedule\('[^']+', *'[^']+', *'[^']*app\.\w+" "$RAIZ/supabase/migrations" | grep -oE '\w+$' | sort -u | tr '\n' ' ')"
 ALTAS="$(grep -rhE "(perform|select) cron\.schedule\(" "$RAIZ/supabase/migrations" | grep -vcE "cron\.schedule\('[^']+', *'[^']+', *'[^']*app\.\w+" || true)"
