@@ -209,7 +209,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "apartar_internamiento":
-{ Args: { "p_id": string,"p_tipo": string,"p_unidad": string }; Returns: undefined
+{ Args: { "p_id": string,"p_servicio": string,"p_tipo": string,"p_unidad": string }; Returns: undefined
                            },
 "apuntar_camas_por_aclarar":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -4324,6 +4324,9 @@ export type Database = {
 "mesa_acta_datos":
 { Args: { "p_ciclo": string }; Returns: Json
                            },
+"mesa_alcance":
+{ Args: { "c": Json,"p_programacion": string }; Returns: string
+                           },
 "mesa_anestesiologo_de":
 { Args: { "p_en"?: string,"p_fecha": string,"p_programacion": string,"p_sala": string,"p_turno": Database["public"]['Enums']["turno_quirurgico"],"p_unidad": string }; Returns: string
                            },
@@ -5511,7 +5514,7 @@ export type Database = {
 { Args: { "p_hora": string,"p_programacion": string,"p_quien": string,"p_unidad": string }; Returns: undefined
                            },
 "programacion_formar":
-{ Args: { "p_fecha"?: string,"p_programacion": string,"p_sala"?: string,"p_unidad": string }; Returns: undefined
+{ Args: { "p_fecha"?: string,"p_programacion": string,"p_sala"?: string,"p_servicio": string,"p_unidad": string }; Returns: undefined
                            },
 "programacion_foto":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']> }; Returns: Json
