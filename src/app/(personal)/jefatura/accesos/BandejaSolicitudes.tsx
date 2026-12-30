@@ -121,9 +121,10 @@ export function BandejaSolicitudes({
     : pendientes;
   const paraTodos = idsParaTodos(visibles, de);
   const nombresTodos = visibles.filter((s) => paraTodos.includes(s.id)).map((s) => s.nombre);
-  const saltadas = visibles
-    .filter((s) => s.parecido && (de === "colegiada" || s.categoria === "medico_base"))
-    .map((s) => s.nombre);
+  const aparte = visibles.filter(
+    (s) => s.aparte && (de === "colegiada" || s.categoria === "medico_base"),
+  );
+  const saltadas = aparte.map((s) => s.nombre);
 
   function mandar(p: Pendiente) {
     const accion =
@@ -445,7 +446,11 @@ export function BandejaSolicitudes({
         titulo={`¿Autorizar a ${paraTodos.length} personas?`}
         mensaje={`${unirNombres(nombresTodos, 4)} podrán entrar con su nombre y su PIN.${
           saltadas.length
-            ? ` ${unirNombres(saltadas, 3)} no se ${saltadas.length === 1 ? "incluye" : "incluyen"}: se ${saltadas.length === 1 ? "parece" : "parecen"} a alguien que ya está.`
+            ? ` ${unirNombres(saltadas, 3)} no se ${saltadas.length === 1 ? "incluye" : "incluyen"}: ${
+                aparte.every((s) => s.parecido)
+                  ? `se ${saltadas.length === 1 ? "parece" : "parecen"} a alguien que ya está.`
+                  : `${saltadas.length === 1 ? "revísala" : "revísalas"} por separado.`
+              }`
             : ""
         }`}
         acciones={[
@@ -575,6 +580,13 @@ function Renglon({
                 </EnlaceTransicion>
               ) : null}
             </span>
+          </span>
+        </span>
+      ) : s.aparte ? (
+        <span className="col-span-2 mt-1 @[640px]:col-start-2 @[640px]:-col-end-1" data-aparte="">
+          <span className="flex items-start gap-2.5 rounded-[12px] bg-relleno px-3 py-2.5 text-subencabezado text-pretty text-texto">
+            <Icono nombre="info" tamano={18} grosor={2} className="mt-px shrink-0" />
+            <b className="min-w-0 font-semibold">Revísala por separado</b>
           </span>
         </span>
       ) : null}

@@ -2,18 +2,17 @@
 
 import type { ReactNode } from "react";
 import { Boton } from "@/componentes/ui";
-import { diaCompleto } from "@/lib/dominio/atencion";
 import type { InicioDelPaciente } from "@/lib/dominio/atencion-paciente";
 import {
   Atras,
   Ayuda,
+  Cuando,
   Cuidado,
   Final,
   Informes,
   INFORMES,
   LoSuyo,
   Solo,
-  Tarjeta,
   Titulo,
 } from "./piezas";
 import { SinRed, useAlDia } from "./Revisar";
@@ -41,7 +40,8 @@ export function Piso({
   aviso: ReactNode;
 }) {
   const fecha = piso?.va?.fecha ?? null;
-  const { queda, leer } = useAlDia(pedir, fecha);
+  const hora = piso?.va?.hora ?? null;
+  const { queda, leer } = useAlDia(pedir, fecha && `${fecha} ${hora}`);
 
   const atras = <Atras alVolver={alVolver} />;
   if (!piso || queda === "sinRed")
@@ -66,10 +66,7 @@ export function Piso({
           {va.faltan.length ? <LoSuyo titulo="Falta" cuales={va.faltan} /> : null}
           {fecha ? (
             <>
-              <Tarjeta>
-                <p className="text-cuerpo text-texto-secundario">Fecha probable de su cirugía</p>
-                <p className="text-titulo-grande font-bold text-balance">{diaCompleto(fecha)}</p>
-              </Tarjeta>
+              <Cuando que="Fecha probable de su cirugía" fecha={fecha} hora={hora} />
               <Cuidado>Puede cambiar sin previo aviso, incluso un día antes.</Cuidado>
             </>
           ) : null}

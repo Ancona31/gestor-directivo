@@ -13,17 +13,17 @@ import { Ayuda, enfocar, Final, Solo, Titulo, useEnvio } from "./piezas";
 import type { Corregir, Pedir } from "./usePaciente";
 
 /**
- * Al abrir la pantalla pregunta una vez cómo va: pudo cambiar desde que entró. No se actualiza sola. Con `fecha`, además
- * cuenta como que ya la vio.
+ * Al abrir la pantalla pregunta una vez cómo va: pudo cambiar desde que entró. No se actualiza sola. Con `cuando` (su día
+ * y su hora), además cuenta como que ya los vio; si cambian, otra vez.
  */
-export function useAlDia(pedir: Pedir, fecha: string | null) {
+export function useAlDia(pedir: Pedir, cuando: string | null) {
   const [queda, setQueda] = useState<"espera" | "listo" | "sinRed">("espera");
   const leer = useCallback(
     () =>
-      pedir(fecha ? { que: "fecha" } : { que: "abrir", sello: null }).then(({ lo }) =>
+      pedir(cuando ? { que: "fecha" } : { que: "abrir", sello: null }).then(({ lo }) =>
         setQueda(lo ? "listo" : "sinRed"),
       ),
-    [pedir, fecha],
+    [pedir, cuando],
   );
   useEffect(() => void leer(), [leer]);
   return { queda, leer };

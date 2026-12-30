@@ -11,6 +11,7 @@ import {
   motivoAusencia,
   nombreBreve,
   nombreEvento,
+  textoDuracion,
   semanasDelMes,
   sinSuplente,
   textoCirugias,
@@ -173,6 +174,7 @@ function PorOrden({
           color="morado"
           hora={conHora ? e.hora : undefined}
           titulo={conHora ? nombreEvento(e) : `${e.hora} ${nombreEvento(e)}`}
+          detalle={`Dura ${textoDuracion(e.duracion)}`}
         />
       ),
     })),

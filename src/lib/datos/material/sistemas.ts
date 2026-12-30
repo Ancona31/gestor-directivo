@@ -1,4 +1,4 @@
-import { formatearClave, limpiarTexto, normalizarConsulta } from "@/lib/material/claves";
+import { claveDeMaterial, limpiarTexto, normalizarConsulta } from "@/lib/material/claves";
 import {
   CLAVES_JUEGO_MAX,
   detalleSistemaDe,
@@ -213,7 +213,7 @@ export async function guardarJuego(
     return mal("Un juego completo no puede quedar vacío: agrégale al menos una pieza.");
   if (claves.length > CLAVES_JUEGO_MAX)
     return mal(`Caben hasta ${CLAVES_JUEGO_MAX} piezas por juego.`);
-  const lista = claves.map((c) => formatearClave(c));
+  const lista = claves.map((c) => claveDeMaterial(c));
   if (lista.some((c) => c === null)) return mal(DATOS);
   const { data, error } = await cliente.schema("app").rpc("fn_guardar_juego_material", {
     p_id: id as string,
