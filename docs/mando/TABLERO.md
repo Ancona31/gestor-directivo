@@ -147,6 +147,7 @@ Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; de
 |---|---|
 | Corrida completa en verde y encender la protección de guardados, módulo por módulo. Acceso puede ir antes, en cuanto salga la corrida | Rendimiento y Ángel |
 | En el modo pendientes, si «No se pudo» tarda en llegar y enseguida se toca «Hecho», «Hecho» llega primero y el «No se pudo» se pierde (7 de 7 en la prueba; ya estaba en `develop`). Primero causa y corrección; construir cuando Ángel lo diga. De los primeros, porque pierde un guardado | Piso; revisa Rendimiento |
+| En Personas, en computadora, un toque muy rápido al abrir una ficha podría abrir una hoja que se cierra sola; se evita con un enlace directo. Leído por Rendimiento, sin probar | Acceso |
 | Reabrir una copia de la programación en menos de 0.3 s (hoy 0.35 a 0.48): enseñar la ya vista sin volver a pedirla | Quirófano |
 | Copia de la programación, tarea de las 23:59: guardar servicio por servicio, para que un corte no pierda todas. Antes de pasar de tres hospitales (Rendimiento, 30-dic) | Quirófano |
 | Revisión de todo lo construido contra las reglas de MCP (126) | Base; lo de Base, Rendimiento |
