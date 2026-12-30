@@ -409,6 +409,36 @@ begin
   end loop;
 end $$;
 
+-- El pendiente que renació al anular es de la que sigue abierta: si la urgencia se cierra con otra operación, se queda; si es la
+-- misma, se cierran los dos. También con «Deshacer» de por medio, y en los dos hospitales.
+do $$
+declare h text; v_deshacer boolean; n text; r jsonb;
+begin
+  foreach h in array array['a', 'b'] loop
+    foreach v_deshacer in array array[false, true] loop
+      n := 'ren-' || h || v_deshacer;
+      perform pg_temp.suspendida(n, 'Clavo de fémur derecho', h => h);
+      perform pg_temp.hace(n);
+      insert into public.pendientes (unidad_id, servicio_id, estancia_id, tipo, origen, creado_en)
+        select e.unidad_id, e.servicio_id, e.id, 'material_osteosintesis', 'manual', now() - interval '1 day' from public.estancias e where e.id = pg_temp.t('e-' || n);
+      perform pg_temp.urgencia(n, 'Clavo de fémur derecho', h => h);
+      r := pg_temp.cierra(n);
+      assert r #>> '{suspendida,cirugia_id}' = pg_temp.t('c-' || n)::text and pg_temp.pendientes(n, 'material_osteosintesis') = 0, n || r::text;
+      if v_deshacer then
+        perform app.fn_deshacer_suspendida_operada(pg_temp.t('u-' || n));
+      end if;
+      perform app.fn_anular_cierre(pg_temp.t('u-' || n), 'No fue esa operación');
+      assert pg_temp.como_esta(n) = 'suspendida|1|abierta' and pg_temp.pendientes(n, 'material_osteosintesis') = 1, n;
+      r := pg_temp.cierra(n, '{"fue_la_planeada": false, "procedimiento_cie9": "79.32", "procedimiento_texto": "Placa de radio derecho"}');
+      assert pg_temp.como_esta(n) = 'suspendida|1|abierta' and pg_temp.pendientes(n, 'material_osteosintesis') = 1, n || ' con otra: ' || r::text;
+      perform app.fn_anular_cierre(pg_temp.t('u-' || n), 'Sí era la misma');
+      r := pg_temp.cierra(n);
+      assert pg_temp.como_esta(n) = 'cancelada|1|cerrada|operada' and pg_temp.pendientes(n, 'material_osteosintesis') = 0, n || ' con la misma: ' || r::text;
+    end loop;
+  end loop;
+  perform pg_temp.soy('ana');
+end $$;
+
 -- ── 8. «Anular cierre» ───────────────────────────────────────────────────────────────────────────
 do $$
 declare r jsonb; v_antes text;

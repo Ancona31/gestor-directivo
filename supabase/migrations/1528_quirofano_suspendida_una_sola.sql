@@ -172,6 +172,13 @@ begin
   if v_pedido then
     v_material := coalesce(app.material_al_regresar_cirugia(c.id), 'otro');
   end if;
+  -- Vuelve a haber otra cirugía abierta: el pendiente que renació ya no se cancela por cerrar otra vez la urgencia (1343), salvo
+  -- que otra vez sea la misma operación y esta se cierre con ella.
+  if u.estancia_id is not null then
+    update public.pendientes x set datos = x.datos - 'regreso_al_anular'
+     where x.estancia_id = u.estancia_id and x.servicio_id = v_servicio and x.unidad_id = v_unidad
+       and x.tipo = 'material_osteosintesis' and x.estado = 'abierto' and x.datos ->> 'regreso_al_anular' = u.id::text;
+  end if;
   if c.estancia_id is not null then
     -- La autorización de programarlo sin protocolo que se terminó con ella; si hay otra vigente, esa vale.
     select * into d from public.programaciones_directas x
