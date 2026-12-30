@@ -91,6 +91,7 @@ Instaladas en staging: hasta la **1526** (450, 76cbff893, corrida 52814429932; s
 - **Unidos:** 446 (325a83649) y 448 de Quirófano, que trae lo de «fin de mes» (444, cerrado). Piso manda su sha del 439 cuando entre también el 445: ahí se revisa `entrega.ts`, donde se cruzan `MARCA_IMPRESION` y su `controlDePapel`.
 - La 1527 ya se ensayó encima de la 1526 (mismo SQL, otro número). Falta la 1528.
 - **Al unirse 1527 o 1528:** leer la corrida de staging y decirle al PM.
+- **Menor, por corregir con el próximo cambio de navegación** (aviso de Piso, 30-dic): en `direccion-de-la-pantalla.ts`, si se toca «atrás» antes de que corra el efecto de la llegada anterior, `anotarLlegada()` gasta el aviso de releer y la pantalla a la que se vuelve se queda con lo de antes. Solo en las que no tienen en vivo; en navegador no salió en 250 vueltas. Arreglo: con `regreso`, no gastarlo si `vigente(verPuesta(), normal(deNext))` no es la de la barra. No basta comparar `deNext` con la barra: una pantalla puede haberla cambiado al montar (`ponerDireccion`). Con prueba unitaria de ese orden.
 - **No empezar hasta que lo diga el PM:** «en vivo» caído con servidor lento, y el 126.
 - **Trampa:** tras reiniciarse la máquina, `supabase_db_alinst` puede quedar apagado aunque `levantar.sh` termine («auth 503»): `docker start supabase_db_alinst` y esperar «auth 200».
 
