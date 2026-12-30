@@ -4,6 +4,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
+| 30-dic-2026 | Estadística: «las suspendidas únicamente se consideran como tal suspendidas cuando se suspenden dentro del quirófano […] el paciente ya está en sala o ya está dentro de la preanestesia […] cuando el cierre de la cirugía la ponen como suspendida en quirófano, pues que la completan mediante el QR». Quitarla antes («yo el lunes la quito» de un martes) «no cuenta como suspendida». Pide revisar que no choque con lo establecido. Choca con el renglón del 26-dic («Está bien que cuente esa como suspendida», al egresar a un programado) y con la regla del día: se investiga (155) y se confirma con él antes de construir | Quirófano; luego Indicadores y Administrativo |
 | 30-dic-2026 | Entrevista. «Quedan así»: los textos y pantallas de «No se imprimió» (97), «Por petición del médico de base» (149), «Marcar grave» (https://claude.ai/artifact/6YuRxfd3iJRnztSVczdCW4) y cirugías suspendidas (154, https://claude.ai/artifact/W3Ri253KHmqYkGPxt9ypFx) | Piso y Quirófano |
 | 30-dic-2026 | Entrevista. Imprimir desde «Formatos»: «No, que solo imprima». El pendiente sigue en «Falta pedir» hasta marcarlo a mano (cierra lo que el PM había supuesto el 26-dic) | Piso |
 | 30-dic-2026 | Entrevista. «Sí, por cualquiera»: la cirugía suspendida aparece al internar al paciente por cualquier camino, no solo de consulta externa (154) | Quirófano y Piso |
