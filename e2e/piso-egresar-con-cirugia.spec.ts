@@ -239,6 +239,8 @@ test("la movieron mientras esperaba la ambulancia: se pregunta el motivo y sale 
   await page.goto(`/censo/${p.id}/egreso?se_fue=1`);
   await expect(alerta(page)).toContainText("Su cirugía cambió", { timeout: 20_000 });
   await alerta(page).getByRole("button", { name: "Ya no necesita cirugía" }).click();
+  // La tarjeta de la alerta se cierra y sigue el paso de sus pendientes.
+  await expect(alerta(page)).toHaveCount(0);
   await page.getByRole("button", { name: /^Ya se resolvieron/ }).click();
   await expect(hoja(page)).toContainText("Ya se fue en ella");
   await expect(hoja(page).getByRole("button", { name: /^En ambulancia/ })).toHaveAttribute(
