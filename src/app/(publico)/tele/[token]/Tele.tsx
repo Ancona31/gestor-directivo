@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Anuncio } from "@/componentes/atencion/Anuncio";
+import { ListaDeTurnos, YA_NO_HAY } from "@/componentes/atencion/ListaDeTurnos";
 import type { Anuncio as Datos, LoDeLaTele } from "@/lib/dominio/atencion";
 
 const PREGUNTAR_MS = 5_000;
@@ -139,65 +140,94 @@ function Solo({ titulo, texto }: { titulo: string; texto: string }) {
   );
 }
 
-export function Turnos({
-  tele,
-  imagenes = {},
-}: {
-  tele: Extract<LoDeLaTele, { estado: "abierta" }>;
-  imagenes?: Imagenes;
-}) {
-  const { ahora, siguen, anuncios, sinTurnos, qr, quedan } = tele;
+export function Turnos({ tele, imagenes = {} }: { tele: Abierta; imagenes?: Imagenes }) {
+  const { lista, libres } = tele;
+  const anuncios = (
+    <Anuncios
+      anuncios={tele.anuncios.filter((a) => !a.imagen || imagenes[a.imagen])}
+      imagenes={imagenes}
+    />
+  );
+  const sinLugar = libres === 0 || undefined;
+  if (!lista)
+    return (
+      <div className="tele-dos" data-sin-lista data-sin-lugar={sinLugar}>
+        <section className="tele-lado">
+          <Pase tele={tele} />
+          <ElQR tele={tele} aviso={sinLugar && !tele.sinTurnos ? `${YA_NO_HAY}. ` : ""} />
+        </section>
+        {anuncios}
+      </div>
+    );
   return (
-    <>
-      <section className="tele-turnos">
-        <div className="tele-pase" aria-live="polite">
-          {/* Con otro número se vuelve a pintar: el cambio se nota de lejos. */}
-          {ahora ? (
-            <div key={ahora.numero} className="tele-nuevo">
-              <span>Pase, turno</span>
-              <b>{ahora.numero}</b>
-              <em>{ahora.quien}</em>
-            </div>
-          ) : (
-            <em>{siguen.length ? "En un momento pasa el siguiente" : "Nadie en espera"}</em>
-          )}
-        </div>
-        <div className="tele-siguen">
-          {/* Sin nadie, ya lo dijo arriba. */}
-          {ahora || siguen.length ? <h2>Siguen</h2> : null}
-          <ol>
-            {siguen.map((t) => (
-              <li key={t.numero}>
-                <b>{t.numero}</b>
-                {t.quien}
-              </li>
-            ))}
-            {ahora && !siguen.length ? <li>Nadie en espera</li> : null}
-          </ol>
-        </div>
-        {qr || sinTurnos ? (
-          <div className="tele-qr">
-            {qr ? (
-              <svg
-                viewBox={`-3 -3 ${qr.lado + 6} ${qr.lado + 6}`}
-                role="img"
-                aria-label="QR para entrar desde su teléfono"
-              >
-                <path d={qr.d} />
-              </svg>
-            ) : null}
-            <div>
-              {qr ? <p>{quedan ? "Saque su turno aquí" : "Consulte aquí, sin turno"}</p> : null}
-              {sinTurnos ? <p className="tele-agotado">{sinTurnos}</p> : null}
-            </div>
-          </div>
-        ) : null}
+    <div className="tele-dos" data-sin-lugar={sinLugar}>
+      <ListaDeTurnos turnos={{ ...tele, lista }} />
+      <section className="tele-lado">
+        {anuncios}
+        <ElQR tele={tele} />
       </section>
-      <Anuncios
-        anuncios={anuncios.filter((a) => !a.imagen || imagenes[a.imagen])}
-        imagenes={imagenes}
-      />
-    </>
+    </div>
+  );
+}
+
+type Abierta = Extract<LoDeLaTele, { estado: "abierta" }>;
+
+/** Con la lista apagada: solo quien pasa, en grande. */
+function Pase({ tele: { ahora, esperan, sinTurnos } }: { tele: Abierta }) {
+  return (
+    <div className="tele-pase" data-dentro={ahora?.dentro || undefined} aria-live="polite">
+      {/* Con otro número se vuelve a pintar: el cambio se nota de lejos. */}
+      {ahora ? (
+        <div key={ahora.numero} className="tele-nuevo">
+          {ahora.dentro ? null : <span>Pase, turno</span>}
+          <b>{ahora.numero}</b>
+          <em>{ahora.quien}</em>
+          {ahora.dentro ? <span>está con el jefe</span> : null}
+        </div>
+      ) : esperan ? (
+        <em>En un momento pasa el siguiente</em>
+      ) : sinTurnos ? (
+        <div>
+          <em>{sinTurnos.titulo}</em>
+          <span>{sinTurnos.texto}</span>
+        </div>
+      ) : (
+        <em>Nadie en espera</em>
+      )}
+    </div>
+  );
+}
+
+/** El de hoy: con lugares libres, para sacar turno; si no, para preguntar sin turno. */
+function ElQR({ tele: { qr, libres }, aviso = "" }: { tele: Abierta; aviso?: string }) {
+  const dice = libres
+    ? qr
+      ? "Saque su turno aquí"
+      : "Pida su turno en jefatura"
+    : `${aviso}${qr ? "Todavía puede preguntar aquí, sin turno" : ""}`;
+  if (!dice) return null;
+  return (
+    <div className="tele-qr">
+      {qr ? (
+        <svg
+          viewBox={`-3 -3 ${qr.lado + 6} ${qr.lado + 6}`}
+          role="img"
+          aria-label="QR para entrar desde su teléfono"
+        >
+          <path d={qr.d} />
+        </svg>
+      ) : null}
+      <p>
+        {dice}
+        {qr ? (
+          <small>
+            {libres
+              ? "Con la cámara de su teléfono."
+              : "Entre con este código y vea si resuelve su duda."}
+          </small>
+        ) : null}
+      </p>
+    </div>
   );
 }
 
