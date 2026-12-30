@@ -16,7 +16,8 @@ export const YO = "yo";
 export const CERRADO = "cerrado ";
 
 export type Acto =
-  | { acto: "hecho" | "pedido" | "vuelve" | "voy_yo" | "no_se_pudo"; id: string }
+  /** `no_salio`: «No se imprimió», «Dejar pendiente» y el «Deshacer» de lo entregado sin imprimir. */
+  | { acto: "hecho" | "pedido" | "no_salio" | "vuelve" | "voy_yo" | "no_se_pudo"; id: string }
   | { acto: "mas_tarde"; ids: readonly string[] }
   /** `llevaba`: lo que se suelta al empezar otra cosa. */
   | { acto: "empezar"; ids: readonly string[]; llevaba: readonly string[] };
@@ -96,6 +97,12 @@ function produce(e: Acto, c: Cambio, antes: Partes, ahora: Partes, idas: Partes)
     }
     case "pedido":
       return id === e.id && ((clase === "s" && c.antes === undefined && !!c.ahora) || loSuelta(c));
+    case "no_salio":
+      // Se va su solicitud y quien lo llevaba lo recupera. Si se imprimió otra vez antes de leer, llega la nueva.
+      return (
+        id === e.id &&
+        ((clase === "s" && !!c.antes && (!c.ahora || c.ahora > c.antes)) || loToma(c))
+      );
     case "vuelve": {
       const nuevo = regresoComo(e.id, antes, ahora, idas);
       if (!nuevo) return false;

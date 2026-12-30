@@ -2,25 +2,9 @@
 
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import {
-  AVISO_HOJA_QUIRURGICA,
-  AVISO_VALE_DE_MATERIAL,
-  camposFijos,
-  contenidoInicial,
-  esFormato,
-  esFormatoRetirado,
-  resumenContenido,
-  seEmite,
-  type CatalogosFormato,
-  type Contenido,
-  type Formato,
-} from "@/lib/dominio/formatos";
-import {
-  ErrorFormato,
-  leerCatalogos,
-  leerDatosFormato,
-  leerPendienteDeFormato,
-} from "@/lib/servidor/formatos";
+import { esFormato, resumenContenido, type Formato } from "@/lib/dominio/formatos";
+import { ErrorFormato } from "@/lib/servidor/formatos";
+import { prepararFormato, type Preparado } from "@/lib/servidor/preparar-formato";
 
 type Resultado<T> = { ok: true; valor: T } | { ok: false; error: string; sesionVencida?: boolean };
 
@@ -31,64 +15,17 @@ const SIN_SESION = {
   sesionVencida: true,
 };
 
-export interface Preparado {
-  formato: Formato;
-  contenido: Contenido;
-  catalogos: Pick<CatalogosFormato, "laboratorio">;
-  /** Lo que Argus ya sabe, para el encabezado de la hoja de captura. */
-  paciente: { nombre: string; cama: string | null; edad: number | null; diagnostico: string };
-  /** Hay cirugía en curso (consentimiento, hoja quirúrgica, vale). */
-  conCirugia: boolean;
-  /**
-   * Lo que la hoja toma fijo del paciente y no se edita (`camposFijos`, 1137): el diagnóstico y,
-   * con cirugía, el procedimiento proyectado. El servidor lo vuelve a poner al dibujar y al emitir.
-   */
-  fijos: { diagnostico?: string; procedimiento?: string };
-}
-
-/**
- * Lo que la hoja de captura trae marcado de entrada: según el pendiente que la originó, el
- * catálogo del servicio y lo que ya está en la ficha. Con la sesión de quien llama; el pendiente
- * se busca en el paciente (la RLS limita al servicio de la sesión).
- */
+/** Con qué abre la hoja de captura (`prepararFormato`), con la sesión de quien llama. */
 export async function prepararFormatoAccion(
-  estanciaId: unknown,
-  formato: unknown,
-  pendienteId: unknown,
+  estanciaId: string,
+  formato: Formato,
+  pendienteId?: string | null,
 ): Promise<Resultado<Preparado>> {
-  if (typeof estanciaId !== "string" || !UUID.test(estanciaId) || !esFormato(formato))
-    return { ok: false, error: "No se entendió qué imprimir." };
-  // La hoja quirúrgica de Piso se retiró (Q3A): la única es la de Quirófano.
-  if (esFormatoRetirado(formato)) return { ok: false, error: AVISO_HOJA_QUIRURGICA };
-  if (!seEmite(formato)) return { ok: false, error: AVISO_VALE_DE_MATERIAL };
   const s = await capturaVigente();
   if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
   if (!s) return SIN_SESION;
   try {
-    const pendiente =
-      typeof pendienteId === "string" && UUID.test(pendienteId)
-        ? await leerPendienteDeFormato(s.cliente, estanciaId, pendienteId, formato)
-        : null;
-    const [datos, catalogos] = await Promise.all([
-      leerDatosFormato(s.cliente, estanciaId),
-      leerCatalogos(s.cliente),
-    ]);
-    return {
-      ok: true,
-      valor: {
-        formato,
-        contenido: contenidoInicial(formato, datos, catalogos, pendiente),
-        catalogos: { laboratorio: catalogos.laboratorio },
-        paciente: {
-          nombre: datos.paciente.nombre,
-          cama: datos.estancia.cama,
-          edad: datos.paciente.edad,
-          diagnostico: datos.estancia.diagnosticoTexto ?? "",
-        },
-        conCirugia: Boolean(datos.cirugia),
-        fijos: camposFijos(formato, datos),
-      },
-    };
+    return { ok: true, valor: await prepararFormato(s.cliente, estanciaId, formato, pendienteId) };
   } catch (e) {
     return {
       ok: false,
@@ -105,6 +42,8 @@ export interface HojaEmitida {
   emitidoPor: string | null;
   reimpresiones: number;
   resumen: string;
+  /** El folio de la que salió en su lugar: esta ya no vale. */
+  reemplazadaPor: number | null;
 }
 
 /** Las hojas emitidas del paciente (originales), para reimprimir desde «Formatos». */
@@ -133,6 +72,7 @@ export async function hojasEmitidasAccion(estanciaId: unknown): Promise<Resultad
           emitidoPor: typeof o.emitido_por === "string" ? o.emitido_por : null,
           reimpresiones: Number(o.reimpresiones) || 0,
           resumen: resumenContenido(o.formato, o.contenido),
+          reemplazadaPor: Number(o.reemplazada_por) || null,
         },
       ];
     }),

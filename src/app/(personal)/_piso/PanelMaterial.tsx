@@ -30,10 +30,13 @@ const ESPERA_MS = 250;
 export function PanelMaterial({
   de,
   alGuardar,
+  alImprimir,
 }: {
   de: MaterialDePaciente;
   /** Ya quedó guardado (o cambiado) en el paciente; el pendiente lo cierra la base. */
   alGuardar: () => void;
+  /** Se imprimió su solicitud o se quitó esa impresión: las listas lo dicen. */
+  alImprimir: () => void;
 }) {
   const [pedido, setPedido] = useState<PedidoMaterial | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +110,7 @@ export function PanelMaterial({
       abierto={abierto}
       alCerrar={cerrar}
       alPedir={alGuardar}
+      alImprimir={alImprimir}
     />
   );
 }
