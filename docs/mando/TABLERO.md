@@ -222,11 +222,11 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1461 (389, 422cbf86). **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen 411 de Quirófano (1463, f083c202c; archivos vistos, falta `base-de-datos (pruebas)`), 397 (cambia a 1464), 391 (1465, 1e4e6fb2c, listo y con archivos vistos) y 392 (1466), ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1463 (411, unido). **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen 397 (cambia a 1464), 391 (1465, 1e4e6fb2c, listo y con archivos vistos) y 392 (1466), ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
-| 1463 | 1463 | Quirófano | Pedido 125, lo primero, PR 411; lo pasa Base en 2bb775968 (con la 1477), con MCP sí; se adelanta a la 1463, detrás del 397. Sus migraciones siguientes no deben deshacerlo; archivos por ver |
+| 1477 | 1477 | Quirófano | Pedido 125, segundo PR; en sus últimas comprobaciones; revisan Base y Material. **El 400 (1469) y la 1470 no se unen hasta traer la corrección de la 1463 y correr su prueba; Material ve eso** |
 | 1478 | 1478 | Acceso | Pedido 125, PR 407 (58c1b7428, en verde); lo pasa Base, con MCP sí; falta el sí de Ángel a un texto |
 | 1479 | 1479 | Administrativo | Pedido 125, 181a3d744; lo pasa Base, con MCP sí |
 | 1481 | 1483 | Administrativo | Pedido 129: calendario y hora de la cirugía (1481 y 1482; terminado en 2652b3875, lo pasan Acceso y Quirófano; sin PR hasta su turno) y la dirección del QR (1483, 2fb3be4a3; la pasa Acceso y la toma Quirófano para su comprobante); MCP sí. Tras los teléfonos del 128: sin teléfono en la solicitud, no sale el aviso |
