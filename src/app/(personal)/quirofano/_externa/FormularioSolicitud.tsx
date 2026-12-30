@@ -47,6 +47,8 @@ import {
   PASOS_SOLICITUD,
   type PasoSolicitud,
   formularioVacio,
+  telefonoDiez,
+  telefonoVisible,
   puntoConFecha,
   type CargaSolicitud,
   type FormularioExterna,
@@ -514,6 +516,28 @@ export function FormularioSolicitud({
             }}
             data-campo="edad"
           />
+          {(["telefono", "telefono2"] as const).map((campo, n) => (
+            <FilaCampo
+              key={campo}
+              etiqueta={`Teléfono ${n + 1}`}
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              maxLength={20}
+              placeholder={n ? "Opcional" : "10 dígitos"}
+              value={f[campo]}
+              aria-invalid={marca(!telefonoDiez(f[campo]) && !(n && !f[campo].trim())) || undefined}
+              onChange={(e) => {
+                const telefono = e.target.value.replace(/[^\d\s+()-]/g, "");
+                cambiar((x) => ({ ...x, [campo]: telefono }));
+              }}
+              onBlur={() => {
+                if (f[campo] !== telefonoVisible(f[campo]))
+                  cambiar((x) => ({ ...x, [campo]: telefonoVisible(x[campo]) }));
+              }}
+              data-campo={campo}
+            />
+          ))}
         </Lista>
       </div>
 

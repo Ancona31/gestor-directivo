@@ -139,6 +139,7 @@ async function llenarHastaMaterial(page: Page, nss: string, nombre: string) {
   // La edad se propone con el año del agregado.
   await expect(page.locator('[data-campo="edad"]')).not.toHaveValue("");
   await page.locator('[data-campo="nombre"]').fill(nombre);
+  await page.locator('[data-campo="telefono"]').fill("9990000001");
   await irAPaso(page, 1);
   await elegirCie(page, "CIE-10", "fractura radio", "S52");
   await elegirCie(page, "CIE-9", "reduccion abierta radio", "79.");

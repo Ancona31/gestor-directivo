@@ -50,7 +50,9 @@ Dos colas separadas, en pestañas, más las suspendidas:
 
 Formulario corto, lista de ajustes:
 
-- Paciente: NSS y **agregado** (obligatorios), nombre, edad.
+- Paciente: NSS y **agregado** (obligatorios), nombre, edad y **dos teléfonos de contacto** (Ángel,
+  29-dic; 1590): el primero es obligatorio y el segundo puede ir vacío. Se guardan los 10 dígitos, sin
+  la clave del país. Administrativo los usa para llamarle.
 - Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9): código del catálogo y
   complemento opcional del médico (ver quirofano.md, «Código y complemento», 18-dic).
 - Material de osteosíntesis: sí/no; si sí, se elige una **plantilla por cirugía** (p. ej. «DHS») que

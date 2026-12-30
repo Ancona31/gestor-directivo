@@ -122,6 +122,7 @@ async function sembrar(): Promise<Sembrado> {
           agregado: "2F1963OR",
           nombre: CASOS[caso],
           edad: 30 + i,
+          telefono: "9990000001",
         },
         p_cirugia: {
           diagnostico_cie10: cie10,

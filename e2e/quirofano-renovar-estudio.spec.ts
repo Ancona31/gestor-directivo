@@ -57,6 +57,7 @@ async function sembrar() {
       agregado: "1F1963OR",
       nombre: paciente,
       edad: 63,
+      telefono: "9990000001",
     },
     p_cirugia: {
       diagnostico_cie10: "M17.1",

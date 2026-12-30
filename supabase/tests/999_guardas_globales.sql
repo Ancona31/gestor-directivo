@@ -1804,6 +1804,7 @@ begin
     ('app.dias_de_incapacidad(date, date)', '{}'),
     ('app.semaforo_espera(integer, integer)', '{}'),
     ('app.solicitud_externa_fija()', '{}'),  -- disparador
+    ('app.telefono_diez(text)', '{}'),
     ('app.externa_solicitante(uuid)', '{}'),
     ('app.solicitud_externa_estudio_fijo()', '{}'),  -- disparador (1416)
     ('app.suspension_quitar_aviso()', '{}'),  -- disparador (1416)
