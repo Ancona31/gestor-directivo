@@ -2,7 +2,17 @@
 
 Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se abrió la app ni se corrieron pruebas. La fase 11 tiene maqueta aprobada y está en construcción (pedido 117). Lo de la migración 1409 sí se comprobó con sus pruebas en una base local.
 
-## Relevo, 30-dic, 14:50 UTC (lo más nuevo; manda sobre lo de abajo)
+## Relevo, 30-dic, 16:05 UTC (lo más nuevo; manda sobre lo de abajo)
+
+**Después, 16:05 UTC. Vale esto sobre lo que sigue:**
+- **151, en construcción** (`wt-prog`, rama `adm-piso-ya-programada`, subida sin PR; decisiones del 152 abajo). Ya están la migración 1523, sus pruebas, las pantallas (`SuPaciente.tsx`, común a `Piso.tsx` y `Fecha.tsx`), dominio, tipos, especificación §3.3 y e2e. En la versión subida: 5555 unitarias, navegador 5 de 5, 999, 1487 y 690 en verde, y los 104 casos leídos sin error.
+  - Ajuste a medias, sin commit: campo nuevo `completo` en `app.atencion_en_piso`. «Protocolo completo» solo si lo está de verdad (41, 42, 48 a 50, 70, 77, 83); si el jefe lo dejó pasar (40 y 43), solo «Listo, en espera de que le asignen fecha». En evolución ya no sale «Ya está» (57). Faltan ajustar sus aserciones en 1523, 1458 y 1508.
+  - Luego: repetir las capturas (`$SP/fotos151.sh <commit>`, con `$SP/151/zz-151.spec.ts`; ponerle al servicio un nombre sin sufijo), armar la página (`$SP/151/pag.py`, artefacto privado) y mandar el enlace al PM. Con el sí de Ángel: Acceso, Piso, Quirófano y ensayo de Base con MCP; vaciar y base completa.
+  - Decirle al PM: egreso visible 30 días; 82 dice «Protocolo incompleto» aunque esté en evolución, porque así se pidió; 98 y 99, en piso que egresó y en fecha su cirugía; 101, mensaje general; 90, «Ya se puede ir»; 92, prealta; 45, 59 y 102 sin médico.
+  - Quien ya egresó o pasó a otro servicio no saca turno desde «Mi paciente está en piso».
+- **153 (botón de apagado de la página de pacientes), pedido de Ángel, 15:32 UTC.** El punto 1 ya se contestó al PM: cada dirección se renueva en la parte «Tele» y la anterior deja de servir en el acto; los comprobantes siguen con su QR 30 días; nada apaga todo. Falta, después del 146 y del 151: la lista de lo que se abre o manda sin cuenta y qué pasa al apagar; la maqueta (confirmación, quién y cuándo, encender, renovar enlace y QR, lo que lee el paciente, turnos ya sacados; solo jefe y suplente, por servicio); rechazar en el servidor antes de leer pacientes y a costo mínimo, visto con Rendimiento y Acceso; qué frena y qué no, solo por mensaje. No construir hasta el sí de Ángel.
+- **146:** sin cambios; espera el sí de Rendimiento sobre `dda39fbb8`.
+- Trampas: si Docker se cae, `rm -f /var/run/docker.pid; setsid dockerd &` y `scripts/supabase-local.sh arrancar` antes de `nav.sh`. En una prueba SQL, contar en el mismo `assert` que llama a la función que escribe no ve lo escrito. `src/tipos/bd.ts` va en orden alfabético.
 
 **Después, 15:50 UTC. Vale esto sobre lo que sigue:**
 - **Se levantó el alto: 151 en construcción** con las decisiones de Ángel sobre el 152 (mensaje del PM, 15:29 UTC; está completo en `ReadNotifications`/transcripción y resumido aquí). Copia `wt-prog`, rama `adm-piso-ya-programada`, sin PR. Migración **1523** (era 1520). Nunca «urgencia», «sin protocolo» ni el motivo.
