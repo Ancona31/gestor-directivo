@@ -274,6 +274,30 @@ for (const ancho of [390, 639, 640, 1280, 1440]) {
         }
       }
     });
+
+    if (ancho === 390)
+      test("en la pantalla más angosta cada teléfono se toca en su lugar", async ({ page }) => {
+        const d = await sembrado();
+        await page.setViewportSize({ width: 320, height: 700 });
+        await entrar(page, d.j);
+        await una(page, d.id.larga).click({ position: { x: 24, y: 18 } });
+        const enlaces = page.locator("[data-detalle-solicitud] [data-telefonos] a");
+        await expect(enlaces).toHaveCount(2);
+        await enlaces.first().scrollIntoViewIfNeeded();
+        await page.waitForTimeout(350);
+        for (const [i, tel] of ["9990000001", "9990000002"].entries()) {
+          const tocados = await enlaces.nth(i).evaluate((a) => {
+            const r = a.getBoundingClientRect();
+            return [r.top + 1, (r.top + r.bottom) / 2, r.bottom - 1].map((y) =>
+              document
+                .elementFromPoint((r.left + r.right) / 2, y)
+                ?.closest("a")
+                ?.getAttribute("href"),
+            );
+          });
+          expect(tocados).toEqual(Array(3).fill(`tel:${tel}`));
+        }
+      });
   });
 }
 
