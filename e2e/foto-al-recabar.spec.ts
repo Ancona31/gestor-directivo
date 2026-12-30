@@ -894,3 +894,92 @@ test("recién deshecho y sin saber cuál quedó abierto: no actúa con el de ant
   await expect.poll(() => cadena(id)).toBe("resuelto,resuelto");
   await page.context().close();
 });
+
+/**
+ * Toca el círculo a los 0.12 s de que aparece el renglón: por reloj de la página, que el de la prueba llega tarde.
+ * `id`: el que regresa; null, uno que no estaba en `habia`. Contesta si el toque contó.
+ */
+const tocarAlAparecer = (page: Page, id: string | null, habia: string[]) =>
+  page.evaluate(
+    ([id, habia]) => {
+      const ventana = window as unknown as { conto?: Promise<boolean | null> };
+      ventana.conto = new Promise((listo) => {
+        const limite = performance.now() + 20_000;
+        let faltaba = false;
+        const mirar = () => {
+          const renglon = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].find(
+            (r) =>
+              r.offsetHeight &&
+              !r.closest("[data-cerrados]") &&
+              (id ? r.dataset.vigente === id : !habia.includes(r.dataset.vigente!)),
+          );
+          faltaba ||= !renglon;
+          if (performance.now() > limite) return listo(null);
+          if (!renglon || !faltaba) return void requestAnimationFrame(mirar);
+          setTimeout(() => {
+            const circulo = renglon.querySelector<HTMLElement>("[data-circulo]")!;
+            const c = circulo.getBoundingClientRect();
+            const toque = {
+              clientX: c.left + c.width / 2,
+              clientY: c.top + c.height / 2,
+              detail: 1,
+            };
+            listo(
+              circulo.dispatchEvent(
+                new MouseEvent("click", { bubbles: true, cancelable: true, ...toque }),
+              ),
+            );
+          }, 120);
+        };
+        mirar();
+      });
+    },
+    [id, habia] as const,
+  );
+const conto = (page: Page) =>
+  page.evaluate(() => (window as unknown as { conto: Promise<boolean | null> }).conto);
+
+// El que regresa con su «Deshacer» recibe el toque en el acto, también la segunda vez: en la pantalla sigue el
+// renglón con el id de antes.
+for (const t of ["tel", "pc"] as Tam[])
+  for (const cuando of ["al volver", "al llegar la lectura"] as const)
+    test(`${t}: segundo «Deshacer» con la lista de antes; ${cuando}, el toque cuenta`, async ({
+      browser,
+    }) => {
+      const s = await sembrar(t === "tel" ? "F-26" : "F-27", ["torax", "ecg"]);
+      const page = await entrar(browser, s.j, t);
+      await sinEnVivo(page);
+      await aPendientes(page);
+      const soltar = await conLaListaDeAntes(page);
+      // El de arriba: al irse, el otro ocupa su lugar.
+      const habia = await page
+        .locator("[data-vigente]:visible")
+        .evaluateAll((r) => r.map((x) => (x as HTMLElement).dataset.vigente!));
+      const id = habia[0];
+      const cual = id === s.ids.torax ? "torax" : "ecg";
+      const completar = async () => {
+        await sinFoto(page, circulo(page, id), cual);
+        await expect(deshacerEn(page)).toBeVisible();
+        await expect(enLista(page, id)).toHaveCount(0);
+        await page.waitForTimeout(800); // lo que se recorrió al irse ya no detiene ningún toque
+      };
+      await completar();
+      await deshacerEn(page).click();
+      await expect(enLista(page, id)).toBeVisible();
+      // Lo de la primera vez deja de contar a los 10 s: que valga por la segunda.
+      await page.waitForTimeout(cuando === "al volver" ? 1_200 : 10_500);
+      await completar();
+      if (cuando === "al volver") await tocarAlAparecer(page, id, habia);
+      await deshacerEn(page).click();
+      if (cuando !== "al volver") {
+        await expect(enLista(page, id)).toBeVisible();
+        await page.waitForTimeout(1_200);
+        await tocarAlAparecer(page, null, habia);
+        soltar();
+        await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      }
+      expect(await conto(page)).toBe(true);
+      await expect(hoja(page, cual)).toBeVisible();
+      expect(cadena(id)).toBe("resuelto,resuelto,abierto");
+      await page.context().close();
+    });

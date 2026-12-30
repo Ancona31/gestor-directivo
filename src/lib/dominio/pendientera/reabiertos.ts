@@ -18,6 +18,19 @@ export function elDeAhora(reabiertos: Reabiertos, id: string): string | null {
   return ahora;
 }
 
+/** Con qué id está en la pantalla `ahora`: hasta que llegue la lectura, con el de antes de deshacer. */
+export function elQueSeVe(
+  reabiertos: Reabiertos,
+  ahora: string,
+  enPantalla: Pick<ReadonlySet<string>, "has">,
+): string {
+  if (enPantalla.has(ahora)) return ahora;
+  const antes = [...reabiertos.keys()].find(
+    (id) => enPantalla.has(id) && elDeAhora(reabiertos, id) === ahora,
+  );
+  return antes ?? ahora;
+}
+
 /** `nuevo`: el que contestó la base; el mismo id si no se cerró nada. */
 export function alReabrir(
   reabiertos: Reabiertos,

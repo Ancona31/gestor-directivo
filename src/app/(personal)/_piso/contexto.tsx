@@ -96,6 +96,7 @@ import {
   alLeerDeNuevo,
   alReabrir,
   elDeAhora,
+  elQueSeVe,
   type Reabiertos,
 } from "@/lib/dominio/pendientera/reabiertos";
 import { useRegreso } from "./regreso";
@@ -645,8 +646,10 @@ export function ProveedorPiso({
   /** Se tocó «Deshacer»: regresa a la vista cuando la base lo confirma. */
   const deshaciendo = useCallback(
     (id: string) => {
-      const espera = esperados.esperar({ acto: "vuelve", id });
-      const regresa = seDeshizo(id);
+      // Regresa el renglón que se ve: hasta la siguiente lectura, con el id de antes.
+      const visto = elQueSeVe(reabiertos, id, registro);
+      const espera = esperados.esperar({ acto: "vuelve", id: visto });
+      const regresa = seDeshizo(visto);
       return {
         guardado: () => {
           espera.guardado();
@@ -659,7 +662,7 @@ export function ProveedorPiso({
         },
       };
     },
-    [esperados, seDeshizo, quitar],
+    [esperados, seDeshizo, quitar, reabiertos, registro],
   );
   const sePidio = useCallback(
     (id: string) => {
