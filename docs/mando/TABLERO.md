@@ -222,7 +222,7 @@ Las preguntas sin prisa de cada módulo están en su relevo, en `docs/estado/mod
 
 ## Números de migración apartados
 
-La última en `develop` es la 1461 (389, 422cbf86). **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen 397 (1462), 411 de Quirófano (1463), 391 (1465) y 392 (1466), ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
+La última en `develop` es la 1461 (389, 422cbf86). **Para que la fila no se detenga, el 72 y el «No apto» de Piso pierden su número fijo (1464 y 1463): se les da al quedar listos, y detrás del 72 se renumeran la 1475 y la 1476.** Siguen 411 de Quirófano (1463, f083c202c; archivos vistos, falta `base-de-datos (pruebas)`), 397 (cambia a 1464), 391 (1465, 1e4e6fb2c, listo y con archivos vistos) y 392 (1466), ya avisados; la 1417, la 1423, la 1435 y la 1449 no se usan. El número se da al abrir el PR; lo que no está aquí usa uno provisional.
 
 | Del | Al | Sesión | Pedido |
 |---|---|---|---|
