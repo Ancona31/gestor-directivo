@@ -304,7 +304,7 @@ begin
         -- Los dos motivos: manda el último.
         perform pg_temp.pasa_una_hora();
         set constraints all deferred;
-        perform app.fn_mover_programacion(pg_temp.prog('cx_s_' || n), pg_temp.k('sala' || u), pg_temp.mediodia(u, 60 + v_i));
+        perform pg_temp.mover_por_hora(pg_temp.prog('cx_s_' || n), pg_temp.k('sala' || u), pg_temp.mediodia(u, 60 + v_i));
         set constraints all immediate;
         perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), 'solicitado fecha', 'mano, y luego otro día');
         perform pg_temp.a_mano(pg_temp.ver(n));
@@ -356,11 +356,11 @@ begin
       perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case x when 'fnada' then 'solicitado' else 'confirmado' end, x || ' con día');
       perform pg_temp.pasa_una_hora();
       set constraints all deferred;
-      perform app.fn_mover_programacion(pg_temp.prog('cx_' || n), pg_temp.k('sala' || u), pg_temp.mediodia(u, v_i) + interval '5 minutes');
+      perform pg_temp.mover_por_hora(pg_temp.prog('cx_' || n), pg_temp.k('sala' || u), pg_temp.mediodia(u, v_i) + interval '5 minutes');
       set constraints all immediate;
       perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case x when 'fnada' then 'solicitado' else 'confirmado' end, x || ', otra hora');
       set constraints all deferred;
-      perform app.fn_mover_programacion(pg_temp.prog('cx_' || n), pg_temp.k('sala' || u), pg_temp.mediodia(u, 30 + v_i));
+      perform pg_temp.mover_por_hora(pg_temp.prog('cx_' || n), pg_temp.k('sala' || u), pg_temp.mediodia(u, 30 + v_i));
       set constraints all immediate;
       perform pg_temp.es(pg_temp.dice(pg_temp.ver(n)), case x when 'fecha' then 'solicitado fecha' else 'solicitado' end, x || ', otro día');
       perform pg_temp.es(pg_temp.dice(app.pedido_material(pg_temp.k('cx_' || n), null)), case x when 'fecha' then 'solicitado fecha' else 'solicitado' end, x || ', desde su cirugía');

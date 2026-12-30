@@ -230,7 +230,7 @@ declare
   r jsonb;
 begin
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(pg_temp.k('ca'), null, pg_temp.k('s1'), pg_temp.t('a1', d_a, 480), 120);
+  r := pg_temp.programar_por_hora(pg_temp.k('ca'), null, pg_temp.k('s1'), pg_temp.t('a1', d_a, 480), 120);
   perform pg_temp.guardar('pa', (r ->> 'programacion_id')::uuid);
   assert exists (select from jsonb_array_elements(r -> 'avisos') a
                   where a ->> 'clave' = 'vence_antes'
@@ -240,9 +240,9 @@ begin
   assert (select count(*) from jsonb_array_elements(r -> 'avisos') a where a ->> 'clave' = 'vence_antes') = 1, r::text;
   -- La vecina no programa la de A (no existe para ella).
   perform pg_temp.cuenta(pg_temp.u('f2'));
-  assert pg_temp.error_de(format('select app.fn_programar(%L, null, %L, %L, 120)', pg_temp.k('ca'),
+  assert pg_temp.error_de(format('select pg_temp.programar_por_hora(%L, null, %L, %L, 120)', pg_temp.k('ca'),
                                  pg_temp.k('sb'), pg_temp.t('a2', d_b, 480))) = 'P0002';
-  r := app.fn_programar(pg_temp.k('cb'), null, pg_temp.k('sb'), pg_temp.t('a2', d_b, 480), 120);
+  r := pg_temp.programar_por_hora(pg_temp.k('cb'), null, pg_temp.k('sb'), pg_temp.t('a2', d_b, 480), 120);
   assert not exists (select from jsonb_array_elements(r -> 'avisos') a where a ->> 'clave' = 'vence_antes'), r::text;
 end $$;
 

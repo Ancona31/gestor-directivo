@@ -83,7 +83,7 @@ begin
 end $$;
 create or replace function pg_temp.programar(n text, minuto integer) returns uuid
 language sql as $$
-  select (app.fn_programar(case when pg_temp.es_cirugia(n) then pg_temp.k(n) end, case when not pg_temp.es_cirugia(n) then pg_temp.k(n) end,
+  select (pg_temp.programar_por_hora(case when pg_temp.es_cirugia(n) then pg_temp.k(n) end, case when not pg_temp.es_cirugia(n) then pg_temp.k(n) end,
     pg_temp.k('sala'), pg_temp.t(3, minuto), 60, p_procedimiento_cie9 => '79.36', p_procedimiento_texto => 'RAFI de prueba',
     p_diagnostico_cie10 => 'S82.2', p_diagnostico_texto => 'Fractura de prueba')
     ->> 'programacion_id')::uuid

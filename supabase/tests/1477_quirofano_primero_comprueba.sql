@@ -52,7 +52,6 @@ create function pg_temp.guardados(p_sala uuid, p_mesa uuid, p_dia date) returns 
     format('select app.fn_ms_ordenar_turno(%L, %L, ''matutino'', ''[{"id": "%s", "arrastrada": true}]'')', p_sala, p_dia, pg_temp.t('p')),
     format('select app.fn_ms_duracion(%L, null, 45)', pg_temp.t('p')),
     format('select app.fn_ms_desprogramar(%L)', pg_temp.t('p')),
-    format('select app.fn_reprogramar(%L, %L, %L, 60)', pg_temp.t('c'), p_sala, now() + interval '3 days'),
     format('select app.fn_suspender(%L, ''suspendida'', ''falta_insumos'')', pg_temp.t('c')),
     format('select app.fn_mesa_mover(%L, null, %L, %L, ''matutino'', 2::smallint)', pg_temp.t('p'), p_mesa, p_dia),
     format('select app.fn_mesa_duracion(%L, null, 45)', pg_temp.t('p')),

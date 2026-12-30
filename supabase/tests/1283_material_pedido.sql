@@ -380,7 +380,7 @@ begin
      and p #> '{opciones,0,renglones,1,cantidad}' = 'null' and p::text !~* 'ortom|implantes', p::text;
   assert pg_temp.pista_de(format($q$select app.vale_material(%L, null)$q$, pg_temp.u('84'))) = 'P0001:material';
   -- Se programa a 5 días.
-  r := app.fn_programar(pg_temp.u('81'), null, pg_temp.k('s1'), pg_temp.t('a1', h + 5, 480), 90);
+  r := pg_temp.programar_por_hora(pg_temp.u('81'), null, pg_temp.k('s1'), pg_temp.t('a1', h + 5, 480), 90);
   assert r -> 'avisos' @> '[{"clave": "material_sin_confirmar"}]', r::text;
 end $$;
 
@@ -474,7 +474,7 @@ declare
 begin
   -- Otra hora el mismo día: sigue «Confirmado» y el proveedor ve que cambió.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_mover_programacion(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', h + 5, 600));
+  r := pg_temp.mover_por_hora(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', h + 5, 600));
   p := pg_temp.pedido(cx);
   assert p ->> 'estado' = 'confirmado' and p ->> 'inicio_antes' is not null and p -> 'dia_antes' = 'null', p::text;
   l := pg_temp.vista('da', cx);
@@ -484,11 +484,11 @@ begin
   assert pg_temp.vista('da', cx) ->> 'inicio_antes' is null, 'ya la vio';
   -- Regresa a la hora de antes: nada que señalar.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_mover_programacion(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', h + 5, 480));
+  perform pg_temp.mover_por_hora(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', h + 5, 480));
   assert pg_temp.pedido(cx) ->> 'inicio_antes' is null;
   -- Otro día: «Solicitado»; sus marcas le salen puestas, sin contar.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_mover_programacion(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', h + 6, 480));
+  perform pg_temp.mover_por_hora(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', h + 6, 480));
   p := pg_temp.pedido(cx);
   assert p ->> 'estado' = 'solicitado' and p ->> 'dia_antes' = (h + 5)::text and (p ->> 'reconfirmar')::boolean, p::text;
   l := pg_temp.vista('da', cx);
@@ -501,7 +501,7 @@ begin
   -- «No la tengo» también viene puesto al cambiar de día (1289: `contestada`).
   perform pg_temp.responder('da', cx, '{}', 'No llega a tiempo');
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_mover_programacion(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', h + 5, 480));
+  perform pg_temp.mover_por_hora(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', h + 5, 480));
   l := pg_temp.vista('da', cx);
   assert l ->> 'estado' = 'otra_vez' and l ->> 'nota' = 'No llega a tiempo', l::text;
   assert not exists (select from jsonb_array_elements(l -> 'opciones') o cross join jsonb_array_elements(o -> 'renglones') x
@@ -518,7 +518,7 @@ begin
   assert pg_temp.pista_de(format($q$select app.fn_responder_material(%L, null, '{}', '{}')$q$, (pg_temp.sol(cx)).id)) = 'P0001:fuera_de_plazo';
   -- Vuelve a tener fecha, se confirma y se suspende: «Solicitado» otra vez.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(cx, null, pg_temp.k('s1'), pg_temp.t('a1', h + 7, 480), 90);
+  perform pg_temp.programar_por_hora(cx, null, pg_temp.k('s1'), pg_temp.t('a1', h + 7, 480), 90);
   perform pg_temp.responder('da', cx, array['*']);
   assert pg_temp.pedido(cx) ->> 'estado' = 'confirmado';
   perform app.fn_suspender(cx, 'suspendida', 'falta_insumos', null, 'Algo', 'mano');
@@ -545,7 +545,7 @@ begin
   assert pg_temp.pedido(cx) #>> '{opciones,0,a_mano}' = 'Jefa Ortopedia A';
   assert pg_temp.pista_de(format($q$select app.fn_marcar_opcion_material(%L, 'pendiente', %s)$q$, p #>> '{opciones,0,id}', p ->> 'version')) = 'PT409:conflicto_version';
   -- Con otro día, también vuelve a «Solicitado».
-  perform app.fn_programar(cx, null, pg_temp.k('s1'), pg_temp.t('a1', h + 9, 480), 60);
+  perform pg_temp.programar_por_hora(cx, null, pg_temp.k('s1'), pg_temp.t('a1', h + 9, 480), 60);
   assert pg_temp.pedido(cx) ->> 'estado' = 'solicitado';
   -- «Marcar material» del tablero (0902) sigue sirviendo sobre un pedido del panel.
   perform pg_temp.cuenta(pg_temp.u('f1'));
@@ -579,13 +579,13 @@ begin
   perform pg_temp.como(pg_temp.u('d5'));
   perform app.fn_pedir_material(cx, null, '[{"renglones":[{"tipo":"pieza","clave":"060.725.1642","cantidad":3}]}]');
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(cx, null, pg_temp.k('s1'), pg_temp.t('a1', v_mes + 1, 480), 60);
+  perform pg_temp.programar_por_hora(cx, null, pg_temp.k('s1'), pg_temp.t('a1', v_mes + 1, 480), 60);
   assert (pg_temp.pedido(cx) ->> 'mas_de_un_mes')::boolean;
   assert pg_temp.vista('da', cx) is null;
   assert app.solicitudes_del_proveedor(v_mes + 1, v_mes + 5) = '[]'::jsonb, 'no se amplía a mano';
   assert pg_temp.pista_de(format($q$select app.fn_responder_material(%L, %L, '{}', '{}')$q$, (pg_temp.sol(cx)).id, v_mes + 1)) = 'P0001:fuera_de_plazo';
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_mover_programacion(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', v_mes, 480));
+  perform pg_temp.mover_por_hora(pg_temp.prog_de(cx), pg_temp.k('s1'), pg_temp.t('a1', v_mes, 480));
   assert (pg_temp.vista('da', cx) ->> 'respondible')::boolean, 'justo a un mes, sí';
 end $$;
 reset role;
@@ -632,7 +632,7 @@ begin
   perform pg_temp.como(pg_temp.u('d5'));
   perform app.fn_pedir_material(pg_temp.u('84'), null, '[{"renglones":[{"tipo":"pieza","clave":"060.725.1642"}]}]');
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  perform app.fn_programar(pg_temp.u('84'), null, pg_temp.k('s1'), pg_temp.t('a1', h + 1, 480), 60);
+  perform pg_temp.programar_por_hora(pg_temp.u('84'), null, pg_temp.k('s1'), pg_temp.t('a1', h + 1, 480), 60);
   perform pg_temp.responder('da', pg_temp.u('84'), array['*']);
   perform pg_temp.responder('db', pg_temp.u('82'), array['*']);
   assert pg_temp.pedido(pg_temp.u('82')) ->> 'opcion_confirmada' = '2';
@@ -718,7 +718,7 @@ begin
                    and x ->> 'texto' = 'Paciente hospitalizado, esperando cirugía. Todavía no está programado. Solo informativo.');
   -- Al programarlo a h+2 se ata a su cirugía y le toca a quien la trae ese día.
   perform pg_temp.cuenta(pg_temp.u('f1'));
-  r := app.fn_programar(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', h + 2, 720), 60,
+  r := pg_temp.programar_por_hora(null, pg_temp.k('p1'), pg_temp.k('s1'), pg_temp.t('a1', h + 2, 720), 60,
          p_procedimiento_cie9 => '79.36', p_procedimiento_texto => 'RAFI de prueba', p_diagnostico_cie10 => 'S82.2',
          p_diagnostico_texto => 'Fractura de prueba');
   perform pg_temp.guardar('cx_p1', (r ->> 'cirugia_id')::uuid);

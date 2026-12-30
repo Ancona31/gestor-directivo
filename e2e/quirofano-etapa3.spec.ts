@@ -19,7 +19,7 @@ import {
   publicarAlLiberar,
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
-import { porDentro } from "./apoyo/por-dentro";
+import { programarPorHora } from "./apoyo/por-dentro";
 
 /**
  * Etapa 3 de Quirófano de punta a punta (integración I4): lo que Q3A, Q3B y Q3C construyeron por
@@ -100,7 +100,7 @@ async function pacienteListo(e: Escenario, nombre: string, cama: string): Promis
 }
 
 /**
- * La programa en la base como lo deja app.fn_programar, a una hora cualquiera (también pasada: «su
+ * La programa en la base como queda al programarla, a una hora cualquiera (también pasada: «su
  * día ya llegó»), 2 h; el día quirúrgico y el turno los da la base. Como en quirofano-cierre.
  */
 function programarEn(e: Escenario, estancia: string, inicio: string): { cirugia: string } {
@@ -128,13 +128,13 @@ function programarEn(e: Escenario, estancia: string, inicio: string): { cirugia:
   return { cirugia };
 }
 
-/** La programa con app.fn_programar (todas sus reglas), con la cuenta del jefe. */
+/** La programa a una hora exacta (con todas las reglas), con la cuenta del jefe. */
 async function programar(e: Escenario, estancia: string, dia: string, minuto: number) {
   const jefe = await clienteJefe(e.j);
   const { data: inicio } = await jefe
     .schema("app")
     .rpc("instante_quirofano", { p_fecha: dia, p_minuto: minuto });
-  const r = porDentro<{ cirugia_id: string; programacion_id: string }>(e.j.correo, "fn_programar", {
+  const r = programarPorHora(e.j.correo, {
     p_cirugia: null,
     p_estancia: estancia,
     p_sala: e.salaId,
