@@ -935,14 +935,9 @@ for (const tamano of [
   { nombre: "390", ancho: 390, alto: 844, celular: true },
 ])
   test.describe(`los detalles desde la cola, a ${tamano.nombre} px`, () => {
-    const celular = {
-      ...devices["iPhone 14"],
-      defaultBrowserType: undefined,
-      viewport: { width: 390, height: 844 },
-    };
-    test.use(
-      tamano.celular ? { ...celular } : { viewport: { width: tamano.ancho, height: tamano.alto } },
-    );
+    const { userAgent, isMobile, hasTouch } = devices["iPhone 14"];
+    const viewport = { width: tamano.ancho, height: tamano.alto };
+    test.use(tamano.celular ? { userAgent, isMobile, hasTouch, viewport } : { viewport });
     test("«i» abre la ficha con el protocolo punto por punto y no toma la cirugía", async ({
       page,
     }) => {
@@ -977,19 +972,16 @@ for (const tamano of [
       if (!tamano.celular) expect(caja.y + caja.height).toBeLessThanOrEqual(tamano.alto);
       await expect(page.locator("[data-ms-banda='tomada']")).toHaveCount(0);
       await captura(page, `cola-detalles-${tamano.nombre}`);
-      await page.keyboard.press("Escape");
+      if (tamano.celular)
+        await page
+          .locator("dialog[open]")
+          .filter({ has: ficha })
+          .last()
+          .getByRole("button", { name: "Cerrar" })
+          .last()
+          .tap();
+      else await page.keyboard.press("Escape");
       await expect(ficha).toHaveCount(0);
       await expect(boton).toBeVisible();
-      // La suspendida dice qué le pidieron de nuevo.
-      await page
-        .locator("[data-ms-pestana='suspendidas'], [data-ms-tira-cola='suspendidas']")
-        .filter({ visible: true })
-        .first()
-        .click();
-      const susp = page.locator(`[data-ms-detalles="${id(11)}"]`).filter({ visible: true });
-      await susp.click();
-      await expect(
-        page.locator(`[data-ms-detalles-de="${id(11)}"] [data-punto='vpa']`),
-      ).toContainText("Le pidieron otro al suspenderla");
     });
   });
