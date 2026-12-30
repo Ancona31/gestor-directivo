@@ -735,3 +735,10 @@ Orden: terminar 388, revisiones, y luego 130 (ya adelantado mientras corre el 38
 ### 29-dic, 23:50 UTC
 - **410:** en verde en `3d2904a25`; Quirófano: pasa, MCP sí. **Número final 1485** (la 1479 es de Administrativo), detrás de la 1484 y del 392. **No renombrar ni traer `develop` hasta que el PM avise que sigue.** Al hacerlo: migración, prueba y toda mención a «1479» (también en `vaciar-pacientes.sql`); luego 1485, 999, 1265, 1280, 1309, 1387, 1486, 1487 y 1488.
 - **392 (1466)** en `822b28de8`, con `develop` y el 389; «llave» en 77. En verde y avisado al PM (30-dic, 00:06 UTC). Entra después del 397 (1462) y del 391 (1465).
+
+### 30-dic, 00:30 UTC · relevo (la conversación se va a resumir)
+- **En curso, revisión del 128 j de Quirófano:** rama `qx-deshacer-la-de-hoy`, `f8c016d10`, 1577 provisional. Deshacer la recién programada para hoy: solo quien la puso, si nadie la movió, en menos de 30 segundos. Código leído, sin fallas; falta correr su SQL, las de Material y sus 3 de navegador. Contestar a Quirófano y una línea al PM.
+- **392:** en verde en `822b28de8`, avisado; entra tras el 397 y el 391. Al unirse, borrar la copia `sep` y las bases `sepsql` y `sep2`.
+- **410:** lleva la **1485**; esperar el aviso del PM para renombrar y traer `develop`.
+- **Esperando:** sha nuevo del 408 de Piso (72); función de Piso (127) y matrícula de Acceso (PR 409) para el vale, en otro PR.
+- **Trampa:** Postgres local se apaga solo tras un rato: `service postgresql start`.
