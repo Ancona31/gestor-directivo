@@ -971,3 +971,7 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **154 = PR 455**, suscrito; CI en curso. La migración 1528 cambió por el dictamen de Material: al regresar la suspendida, el pendiente de material que renace pierde la marca `regreso_al_anular` (si no, cerrar la urgencia con otra operación lo cancelaba). Prueba nueva en la 1528, con y sin «Deshacer», en dos hospitales; falla sin el arreglo.
   - **Falta:** `bd:todo` sobre la migración nueva (base `q154e`, `bd154e.log`), que Base repita su ensayo, y el pasa de Piso (reintentos) y de Material (este arreglo). Después, sha al Project Manager y empezar el 155 (1529), cuyas reglas están en la entrada de las 19:55.
   - **Trampas:** `q154` no trae la 1526, por eso ahí la 999 falla en `atencion_*`; en `bd:todo` pasa. La pila `qx-selector` tiene la 1528 anterior: volver a crear `app.suspendida_operada_regresa` antes de usar el navegador.
+- **30-dic, 20:25 UTC · resumen para seguir (completa las 20:00):**
+  - **154 = PR 455**, punta e3a75e2fe (trae el 452). Base: pasa, MCP sí, sobre la migración actual. Esperan dictamen: Piso (la respuesta del material al reintentar) y Material (el pendiente que renace). `bd:todo` en curso (`bd154e.log`), sin fallas. Con todo en verde, sha al Project Manager y empezar el 155.
+  - **149 (PR 452):** unido, y `quirofano.md` ya actualizado dentro del 455.
+  - **Anotado, de Piso:** Ángel pidió que «Copiar» la afiliación copie solo el número, sin espacios. Cuando entre el PR 456, usar `afiliacionParaCopiar` en `ProgramacionPublica.tsx`.
