@@ -87,11 +87,11 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
 ## AHORA: 30-dic, 17:25 UTC (manda sobre lo de abajo)
-Instaladas en staging: hasta la **1521** (sin 1518 ni 1520, que no se usan). Orden: 1522 (Piso, PR 439, d190e2a9e, misma migración ya ensayada) y 1523. Una con número menor que la última instalada, staging la rechaza: comprobado. Si la 1523 entra antes, la 1522 se renumera.
-- **PR 446** (`base/en-vivo-boton-cerrado`, fa755b949, en verde, reportado al PM, enviado a Piso; falta su revisión): botón ocupado en hoja cerrada, señal de impresión para la recarga por versión y las 3 pruebas de `pase-en-vivo` (era la prueba). Va **antes que el 445** de Piso.
+Instaladas en staging: hasta la **1521** (sin 1518 ni 1520, que no se usan). Orden (PM, 17:20 UTC): **1523** (Administrativo) y luego **1524** (el 97 de Piso, PR 439, que era 1522; espera la prueba de Ángel). La 1522 queda sin usar. Una con número menor que la última instalada, staging la rechaza: comprobado.
+- **PR 446** (`base/en-vivo-boton-cerrado`, fa755b949, en verde, reportado al PM, enviado a Piso; lo revisa Rendimiento): botón ocupado en hoja cerrada, señal de impresión para la recarga por versión y las 3 pruebas de `pase-en-vivo` (era la prueba). Va **antes que el 445** de Piso.
 - **PR 444** (`base/reloj-fin-de-mes`, a17a41cec, en verde): la prueba de «fin de mes» empieza a las 23:30. El PM quiere que entre en el PR de pruebas de Quirófano; ya se le pasó. **Falta:** su sha y entonces cerrar el 444.
-- **1523 de Administrativo** (151, `adm-piso-ya-programada`, 1f3aadf79): ensayo como en staging con la 1522 delante, 34 pruebas SQL, capas y tipos bien; contestado. Repetir solo si cambia la migración. `sb430` está en 1521 + 1522 + 1523.
-- **Al unirse 1522 o 1523:** leer la corrida de staging y decirle al PM.
+- **1523 de Administrativo** (151, `adm-piso-ya-programada`, 1f3aadf79): pasa en lo de Base, dictamen enviado. Ensayada directo sobre la 1521, y la de Piso encima como 1524. Repetir solo si cambia la migración.
+- **Al unirse 1523 o 1524:** leer la corrida de staging y decirle al PM.
 - **No empezar hasta que lo diga el PM:** «en vivo» caído con servidor lento, y el 126.
 - **Trampa:** tras reiniciarse la máquina, `supabase_db_alinst` puede quedar apagado aunque `levantar.sh` termine («auth 503»): `docker start supabase_db_alinst` y esperar «auth 200».
 
