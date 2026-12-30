@@ -661,7 +661,8 @@ export function EntregaGuardia({
           etiqueta={{ texto: `${t.titulo} · ${actual.i + 1} de ${actual.n}`, color }}
         >
           <VigilarTarjeta
-            key={p.estancia_id}
+            // Distinta de la de las fotos: con la misma llave React enseñaba este botón dos veces.
+            key={`vigilar-${p.estancia_id}`}
             valor={v}
             editable={puedeCerrar}
             alGuardar={async (x) => {
