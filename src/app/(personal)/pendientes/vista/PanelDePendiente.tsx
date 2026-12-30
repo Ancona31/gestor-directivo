@@ -148,7 +148,7 @@ export function PanelDePendiente({
         )
       ) : null}
       {mas.length ? (
-        <div className="-my-1.5 flex flex-wrap gap-x-4">
+        <div className="-mt-1 -mb-1.5 flex flex-wrap gap-x-4">
           {mas.map((m) => (
             <button
               key={m.marca}

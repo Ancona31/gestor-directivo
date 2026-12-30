@@ -423,7 +423,7 @@ export function RenglonPendiente({
               </p>
             ) : null}
             {recienPedida && !desplegada ? (
-              <div className="pt-1.5">
+              <div className="pt-1.5 pb-0.5">
                 <BotonesNoSalio texto={texto} alElegir={noSalio} />
               </div>
             ) : null}
