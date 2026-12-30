@@ -95,8 +95,8 @@ for (const ancho of [390, 1280]) {
       await entrarComoResidente(page, s);
       await page.goto("/hoy");
       await esperarHidratacion(tituloDeSeccion(page, "atencion"));
-      // La tarjeta «Ahora» sigue arriba, fuera de los bloques.
-      await expect(page.locator("[data-ahora]")).toBeVisible();
+      // La entrada a «Pendientes» va arriba, fuera de los bloques.
+      await expect(page.locator("[data-entrada-pendientes]")).toBeVisible();
       await todoALaVista(page);
       await expect(seccion(page, "atencion")).toContainText(nombre);
       await captura(page, `${ancho}-residente`);

@@ -187,9 +187,8 @@ test("alta demorada sin ambulancia: en espera con quién y cuándo; «Ya se fue�
 
   // El residente ya no ve «Egresar» como tarea: ni en «Ahora» ni en el modo pendientes.
   await page.goto("/hoy");
-  await expect(page.locator("[data-ahora]")).toBeVisible();
-  await expect(page.locator("[data-ahora]")).not.toContainText("209");
-  await expect(page.locator("[data-ahora]")).not.toContainText("ya puede irse");
+  await expect(page.locator("[data-entrada-pendientes]")).toBeVisible();
+  await expect(page.locator("[data-ahora]", { hasText: /209|ya puede irse/ })).toHaveCount(0);
   await page.goto("/pendientes?vista=modo");
   await expect(page.locator("main")).not.toContainText("Egresar · la 209");
 

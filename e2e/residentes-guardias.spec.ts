@@ -476,7 +476,7 @@ test("«Recibido» desde la tarjeta «Ahora» de Hoy: un toque, sin abrir la ent
     .toBe(deLaQueRecibe);
   // Dado el acuse, la tarjeta pasa al siguiente escalón y la entrega lo dice.
   await expect(page.locator("[data-recibido]")).toHaveCount(0);
-  await expect(ahora).not.toHaveAttribute("data-ahora", "entrega");
+  await expect(page.locator("[data-ahora=entrega]")).toHaveCount(0);
   await page.goto("/hoy/entrega");
   await expect(page.locator("[data-acuse-entrega='recibida']:visible").first()).toContainText(
     new RegExp(`Recibida por ${deLaQueRecibe} a las \\d{2}:\\d{2}`),
@@ -488,7 +488,7 @@ test("«Recibido» desde la tarjeta «Ahora» de Hoy: un toque, sin abrir la ent
     .newPage({ extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() } });
   await otra.goto(`/e/${await crearEnlacePersona(j.servicioId, quienCierra)}`);
   await expect(otra).toHaveURL(/\/hoy$/);
-  await expect(otra.locator("[data-ahora]")).toBeVisible();
+  await expect(otra.locator("[data-entrada-pendientes]")).toBeVisible();
   await expect(otra.locator("[data-recibido]")).toHaveCount(0);
   await otra.close();
 });

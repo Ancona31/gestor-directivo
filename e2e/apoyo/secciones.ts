@@ -53,7 +53,9 @@ const ROJO_ADENTRO =
  */
 export async function nadaUrgenteEscondido(page: Page) {
   const secciones = page.locator("[data-seccion]");
-  await expect(secciones).toHaveCount(9);
+  // «Pendientes del piso» no sale cuando no hay ninguno.
+  const conPendientes = await page.locator('[data-seccion="pendientes"]').count();
+  await expect(secciones).toHaveCount(8 + conPendientes);
   for (const clave of await secciones.evaluateAll((s) =>
     s.map((x) => x.getAttribute("data-seccion")!),
   )) {

@@ -91,7 +91,7 @@ test("integración de Piso con la demo: capturas", async ({ browser }) => {
       await relojALas(page, servicio, momento === "normal" ? "14:30" : "06:40");
       await entrar(page, servicio, entrega);
       await page.goto("/hoy");
-      await page.locator("[data-ahora]").waitFor();
+      await page.locator("[data-entrada-pendientes]").waitFor();
       await foto(page, `hoy-${momento}-${ancho}`);
       if (ancho === 1280) {
         await page.evaluate(() => window.scrollTo(0, 0));
@@ -177,7 +177,7 @@ test("integración de Piso con la demo: capturas", async ({ browser }) => {
     const page = await ctx.newPage();
     await entrar(page, servicio, medico);
     await page.goto("/hoy");
-    await page.locator("[data-ahora]").waitFor();
+    await page.locator("[data-entrada-pendientes]").waitFor();
     await foto(page, `hoy-medico-de-base-${ancho}`);
     await page.locator("[data-ahora]").getByRole("link", { name: "Ver mis pacientes" }).click();
     await page.waitForURL(/\/censo\?mios=1$/);
@@ -244,7 +244,7 @@ test("integración de Piso con la demo: capturas", async ({ browser }) => {
     await relojEnVentanaEntrega(page, servicio);
     await entrar(page, servicio, recibe);
     await page.goto("/hoy");
-    await page.locator("[data-ahora]").waitFor();
+    await page.locator("[data-entrada-pendientes]").waitFor();
     await foto(page, `hoy-recibido-${ancho}`);
     if (ancho === 1280) {
       await page.goto("/hoy/entrega");
@@ -254,7 +254,7 @@ test("integración de Piso con la demo: capturas", async ({ browser }) => {
       const recibido = page.locator("[data-ahora] [data-recibido]");
       if (await recibido.count()) {
         await recibido.click();
-        await expect(page.locator("[data-ahora]")).not.toHaveAttribute("data-ahora", "entrega");
+        await expect(page.locator("[data-ahora=entrega]")).toHaveCount(0);
         await foto(page, "hoy-tras-recibido-1280");
       }
     }
