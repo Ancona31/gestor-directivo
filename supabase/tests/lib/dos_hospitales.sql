@@ -102,7 +102,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('camas', jsonb_build_object('identificador', 'C-' || letra)),
     ('camas', jsonb_build_object('id', 2, 'identificador', 'D-' || letra)),
     ('pendientes', jsonb_build_object('origen', 'manual', 'anterior_id', null)),
-    ('cirugias', jsonb_build_object('estado', 'programada')),
+    ('cirugias', jsonb_build_object('estado', 'programada', 'separada_en', ahora)),
     ('programaciones_quirofano', jsonb_build_object('inicio', ahora + interval '1 day', 'fin', ahora + interval '26 hours', 'fecha', current_date + 1,
        'turno', 'matutino', 'espacio', 1, 'estado', 'programada', 'cirugia_otro_id', null)),
     ('archivos', jsonb_build_object('tipo', 'estudio', 'bucket', 'evidencia', 'mime', 'image/jpeg', 'ruta', id || '/estudio/2026/12/' || id || '.jpg',

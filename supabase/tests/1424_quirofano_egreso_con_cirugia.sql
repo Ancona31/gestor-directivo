@@ -22,94 +22,7 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado) value
 insert into public.sesiones_dispositivo (id, servicio_id, unidad_id, ambito, personal_declarado_id, nombre_fijo, compartida, origen, recordado)
   values (pg_temp.k('rosa'), pg_temp.k('sa'), pg_temp.k('ua'), 'personal', pg_temp.k('p-rosa'), true, false, 'pin', true);
 
--- ── Lo que hará Piso ─────────────────────────────────────────────────────────────────────────────
-create function pg_temp.egresa(est uuid, motivo text, detalle text default null) returns jsonb language plpgsql as $$
-begin
-  update public.estancias set egreso_en = now(), egreso_tipo = case motivo when 'defuncion' then 'defuncion' when 'traslado' then 'traslado'
-           when 'alta_voluntaria' then 'alta_voluntaria' when 'cambio_servicio' then 'cambio_servicio' else 'alta' end::public.tipo_egreso,
-         egreso_medio = case when motivo not in ('defuncion', 'cambio_servicio') then 'propios_medios'::public.medio_egreso end,
-         egreso_destino = case when motivo in ('traslado', 'cambio_servicio') then 'Destino ficticio' end
-   where id = est;
-  return app.egreso_quitar_cirugias(est, motivo, detalle);
-end $$;
-create function pg_temp.deshace(est uuid) returns jsonb language plpgsql as $$
-begin
-  update public.estancias set egreso_en = null, egreso_tipo = null where id = est;
-  return app.egreso_regresar_cirugias(est);
-end $$;
-
--- ── Un internado con su cirugía en ese lugar (d: días desde pg_temp.dia) ─────────────────────────
-create sequence pg_temp.n;
-create function pg_temp.interna(n text, h text default 'a') returns uuid language plpgsql as $$
-declare v integer := nextval('pg_temp.n'); e uuid;
-begin
-  perform pg_temp.soy(case h when 'a' then 'ana' when 'c' then 'dani' else 'carla' end);
-  e := (app.fn_ingresar_paciente(p_clave_idempotencia => gen_random_uuid(), p_nombre_completo => 'Paciente ' || n, p_via_ingreso => 'urgencias',
-    p_nss => (9801369000 + v)::text, p_agregado => '1M1990OR', p_diagnostico_cie10 => 'T14.2', p_diagnostico_texto => 'Fractura ficticia',
-    p_ingreso_en => now() - interval '2 days', p_comorbilidades => '{}', p_sin_alergias_conocidas => true, p_anticoagulante => false,
-    p_requiere_protocolo => true) ->> 'estancia_id')::uuid;
-  return pg_temp.guardar('e-' || n, e);
-end $$;
-create function pg_temp.cirugia(n text, est uuid, sala text, d integer, turno text, espacio integer, minutos integer default 90,
-                                inicio timestamptz default null, origen text default 'piso') returns uuid language plpgsql as $$
-declare e public.estancias; c uuid; p uuid; v_dia date; v_ini timestamptz; v_h jsonb;
-begin
-  select * into e from public.estancias where id = est;
-  v_dia := pg_temp.dia('u' || split_part(sala, '-', 2)) + d;
-  insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen, procedimiento_planeado_cie9, procedimiento_planeado_texto,
-                               diagnostico_cie10, diagnostico_texto)
-    values (e.unidad_id, e.servicio_id, e.paciente_id, e.id, origen::public.origen_cirugia, '79.35', 'Clavo ' || n, 'S72.0', 'Fractura ficticia')
-    returning id into c;
-  v_h := app.mesa_horas(e.unidad_id, pg_temp.t(sala), v_dia, turno::public.turno_quirurgico,
-                        jsonb_build_object('espacio', espacio, 'duracion_min', minutos));
-  v_ini := coalesce(inicio, app.instante_en_unidad(e.unidad_id, v_dia, (select (x ->> 'inicio_min')::integer
-                                                                           from jsonb_array_elements(v_h -> 'filas') x where (x ->> 'nueva')::boolean)));
-  perform set_config('app.mesa_escribe', '1', true);
-  insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, turno, espacio, inicio, fin,
-                                               cirugia_id, estado, hora_fija, programada_por)
-    values (e.unidad_id, e.servicio_id, (select h.id from public.servicios_hospital h where h.unidad_id = e.unidad_id
-                                            and h.servicio_argus_id = e.servicio_id and h.quitado_en is null), pg_temp.t(sala),
-            case when inicio is null then v_dia else app.hoy_de_la_unidad(e.unidad_id) end, case when inicio is null then turno end::public.turno_quirurgico,
-            case when inicio is null then espacio end, v_ini, v_ini + make_interval(mins => minutos), c, 'programada', inicio is not null,
-            app.personal_actual()) returning id into p;
-  perform set_config('app.mesa_escribe', '', true);
-  update public.cirugias set estado = 'programada', programacion_actual_id = p where id = c;
-  perform app.preparar_cirugia_interna(c, (select fecha from public.programaciones_quirofano where id = p));
-  perform pg_temp.guardar('c-' || n, c);
-  return pg_temp.guardar('p-' || n, p);
-end $$;
-create function pg_temp.programado(n text, sala text, d integer, turno text, espacio integer, h text default 'a', minutos integer default 90)
-returns uuid language plpgsql as $$
-begin
-  perform pg_temp.interna(n, h);
-  perform pg_temp.cirugia(n, pg_temp.t('e-' || n), sala, d, turno, espacio, minutos);
-  return pg_temp.t('e-' || n);
-end $$;
--- Otra persona pone a una de consulta externa ahí, con la función de la pantalla.
-create function pg_temp.ocupa(n text, sala text, d integer, turno text, espacio integer, minutos integer default 90) returns uuid language plpgsql as $$
-begin
-  perform pg_temp.soy('beto');
-  return pg_temp.guardar('p-' || n, (app.fn_ms_programar('cirugia', pg_temp.t('c-' || n), pg_temp.t(sala), pg_temp.dia('ua') + d,
-    turno::public.turno_quirurgico, espacio::smallint, false, minutos, null, null, null, true, true) ->> 'programacion_id')::uuid);
-end $$;
-insert into t select 'c-otra' || x, pg_temp.externa('a', x, '47.09', 'De prueba') from generate_series(1, 6) x;
-
--- «sala|+día|turno|espacio|hora|estado de la cirugía»; «libre» si no tiene lugar.
-create function pg_temp.esta(n text) returns text language sql as $$
-  select case when p.id is null then 'libre' else concat_ws('|', s.nombre, '+' || p.fecha - pg_temp.dia('ua'), p.turno, p.espacio,
-           to_char(p.inicio at time zone app.zona_horaria_unidad(p.unidad_id), 'HH24:MI')) end || '|' || c.estado || '|' || c.veces_suspendida
-    from public.cirugias c left join public.programaciones_quirofano p on p.cirugia_id = c.id and p.liberada_en is null
-    left join public.salas s on s.id = p.sala_id where c.id = pg_temp.t('c-' || n) $$;
-create function pg_temp.paciente(n text) returns text language sql as $$
-  select e.estado || '|' || (select count(*) from public.pendientes x where x.estancia_id = e.id and x.tipo = 'programar_cirugia' and x.estado = 'abierto')
-    from public.estancias e where e.id = pg_temp.t('e-' || n) $$;
-create function pg_temp.aviso(n text) returns text language sql as $$
-  select coalesce(string_agg(x.titulo || ' / ' || x.cuerpo, ' # ' order by x.creado_en, x.clave_dedupe), '-') from public.notificaciones x
-   where x.tipo = 'cirugia_egreso' and x.recurso_id = pg_temp.t('e-' || n) and x.resuelta_en is null and x.leida_en is null $$;
-create function pg_temp.resultado(r jsonb) returns text language sql as $$
-  select coalesce(string_agg(concat_ws('|', x ->> 'resultado', x ->> 'motivo', x ->> 'texto'), ' # '), '-') from jsonb_array_elements(r -> 'cirugias') x $$;
-grant execute on all functions in schema pg_temp to public;
-grant all on t to public;
+\ir lib/egreso_con_cirugia.sql
 
 -- ── 1. Forma ─────────────────────────────────────────────────────────────────────────────────────
 do $$
@@ -174,7 +87,7 @@ begin
       r := pg_temp.deshace(e);
       assert pg_temp.resultado(r) = 'en_su_lugar|Regresó a su lugar', r::text;
       assert pg_temp.esta(n) = antes and pg_temp.paciente(n) = 'programado|0', pg_temp.esta(n) || pg_temp.paciente(n);
-      assert app.egreso_regresar_cirugias(e) = '{"cirugias": [], "ya_suspendidas": []}', 'nada más que regresar';
+      assert app.egreso_regresar_cirugias(e) = '{"cirugias": [], "ya_suspendidas": [], "ligadas": []}', 'nada más que regresar';
       assert pg_temp.aviso(n) = '-', pg_temp.aviso(n);
       perform pg_temp.egresa(e, m.motivo, m.detalle);
       assert pg_temp.esta(n) like 'libre|%' and pg_temp.aviso(n) like '%Quedó libre: %', pg_temp.aviso(n);
@@ -192,8 +105,8 @@ begin
   -- Sin cirugía: no hay alerta ni nada que quitar.
   e := pg_temp.interna('nada');
   assert app.egreso_cirugias(e) = '{"cirugias": [], "por_cerrar": false}';
-  assert pg_temp.egresa(e, 'no_necesita') = '{"quitadas": [], "repetido": false, "ya_suspendidas": []}' and pg_temp.aviso('nada') = '-';
-  assert pg_temp.deshace(e) = '{"cirugias": [], "ya_suspendidas": []}';
+  assert pg_temp.egresa(e, 'no_necesita') = '{"quitadas": [], "repetido": false, "ya_suspendidas": [], "separadas": []}' and pg_temp.aviso('nada') = '-';
+  assert pg_temp.deshace(e) = '{"cirugias": [], "ya_suspendidas": [], "ligadas": []}';
 end $$;
 
 -- ── 4 y 5. Otra persona programa ahí; regresar nunca encima de otra ──────────────────────────────
@@ -281,7 +194,7 @@ begin
   assert pg_temp.resultado(pg_temp.deshace(e)) like 'en_su_lugar|%';
   perform pg_temp.egresa(e, 'alta_voluntaria');
   set local session_replication_role = replica;
-  update public.programaciones_quirofano set inicio = now() - interval '1 minute' where id = pg_temp.t('p-hoy');
+  update public.programaciones_quirofano set inicio = now() - interval '1 minute', liberada_en = now() - interval '5 minutes' where id = pg_temp.t('p-hoy');
   set local session_replication_role = origin;
   assert pg_temp.resultado(pg_temp.deshace(e)) = 'por_programar|ya_paso|Su hora ya pasó: quedó por programar', pg_temp.esta('hoy');
 
@@ -360,7 +273,7 @@ begin
     assert pg_temp.en_lista('S' || m) and app.egreso_cirugias(e) = '{"cirugias": [], "por_cerrar": false}', 'no enseña alerta';
     for i in 1..2 loop
       r := pg_temp.egresa(e, nullif(m, ''));
-      assert r = jsonb_build_object('quitadas', '[]'::jsonb, 'repetido', false, 'ya_suspendidas', jsonb_build_array(jsonb_build_object(
+      assert r = jsonb_build_object('quitadas', '[]'::jsonb, 'repetido', false, 'separadas', '[]'::jsonb, 'ya_suspendidas', jsonb_build_array(jsonb_build_object(
         'cirugia_id', pg_temp.t('c-S' || m), 'que', 'Clavo S' || m, 'motivo', 'Material · falta de insumos', 'material', null, 'resultado', 'fuera'))), r::text;
       assert not pg_temp.en_lista('S' || m) and pg_temp.registro('S' || m) = antes and jsonb_array_length(antes) = 1
          and pg_temp.esta('S' || m) = 'libre|suspendida|1', pg_temp.esta('S' || m);
@@ -371,7 +284,7 @@ begin
       r := pg_temp.deshace(e);
       assert r -> 'cirugias' = '[]' and r #>> '{ya_suspendidas,0,resultado}' = 'en_suspendidas', r::text;
       assert pg_temp.en_lista('S' || m) and pg_temp.registro('S' || m) = antes and pg_temp.esta('S' || m) = 'libre|suspendida|1';
-      assert app.egreso_regresar_cirugias(e) = '{"cirugias": [], "ya_suspendidas": []}'
+      assert app.egreso_regresar_cirugias(e) = '{"cirugias": [], "ya_suspendidas": [], "ligadas": []}'
          and app.cierre_de_cirugia(pg_temp.t('c-S' || m)) #> '{suspension,salio_en}' = 'null'
          and not exists (select from public.notificaciones x where x.recurso_id = e and x.tipo = 'cirugia_egreso');
     end loop;
@@ -397,11 +310,11 @@ begin
   e := pg_temp.t('e-Sdefuncion');
   perform pg_temp.egresa(e, 'traslado');
   update public.cirugia_suspensiones set resuelta_en = now() where cirugia_id = pg_temp.t('c-Sdefuncion');
-  assert pg_temp.deshace(e) = '{"cirugias": [], "ya_suspendidas": []}' and not pg_temp.en_lista('Sdefuncion');
+  assert pg_temp.deshace(e) = '{"cirugias": [], "ya_suspendidas": [], "ligadas": []}' and not pg_temp.en_lista('Sdefuncion');
   e := pg_temp.t('e-Salta_voluntaria');
   perform pg_temp.egresa(e, 'traslado');
   update public.cirugia_suspensiones set anulada_en = now(), anulada_motivo = 'Ficticio' where cirugia_id = pg_temp.t('c-Salta_voluntaria');
-  assert pg_temp.deshace(e) = '{"cirugias": [], "ya_suspendidas": []}';
+  assert pg_temp.deshace(e) = '{"cirugias": [], "ya_suspendidas": [], "ligadas": []}';
 
   -- Una urgencia que perdió su fecha tampoco tiene lugar: se quita sin avisar, ni al deshacer.
   e := pg_temp.interna('SU');
