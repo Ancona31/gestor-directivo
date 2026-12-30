@@ -610,6 +610,15 @@
   background: var(--color-rojo);
   color: var(--color-sobre-rojo);
 }
+.cs-pill[data-tono="prioritaria"] {
+  background: var(--color-rojo-suave);
+  color: var(--color-rojo-texto);
+}
+.cs-c-est .cs-prio {
+  display: flex;
+  width: fit-content;
+  margin-top: 4px;
+}
 .cs-pill[data-tono="sin"] {
   color: var(--color-texto-terciario);
   font-weight: 500;

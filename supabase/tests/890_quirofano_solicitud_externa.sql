@@ -57,7 +57,7 @@ language sql as $$ select h.hoy from hoyes h where h.unidad = $1 $$;
 -- Una solicitud completa y vigente, con lo que se quiera cambiar encima.
 create or replace function pg_temp.paciente(nss text, agregado text, nombre text default 'Paciente Prueba Externa')
 returns jsonb language sql as $$
-  select jsonb_build_object('nss', nss, 'agregado', agregado, 'nombre', nombre, 'edad', 41)
+  select jsonb_build_object('nss', nss, 'agregado', agregado, 'nombre', nombre, 'edad', 41, 'telefono', '9990000001')
 $$;
 create or replace function pg_temp.cirugia(cambios jsonb default '{}') returns jsonb
 language sql as $$

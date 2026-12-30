@@ -81,7 +81,7 @@ create or replace function pg_temp.externa(nss text, dx_texto text, op_texto tex
                                            op_id uuid default null) returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente Código ' || nss, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', 'Paciente Código ' || nss, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', dx, 'diagnostico_texto', dx_texto,
                        'procedimiento_cie9', op, 'procedimiento_texto', op_texto, 'procedimiento_id', op_id,
                        'lado', 'derecho', 'prioritaria', false, 'ruta', 'ambulatoria'),

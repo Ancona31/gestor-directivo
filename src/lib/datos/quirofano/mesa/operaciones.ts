@@ -532,6 +532,42 @@ export async function completarCodigo(
   return { ok: true, avisos: [] };
 }
 
+/** 1498: corrige el procedimiento de una cirugía ya programada, desde la mesa (también de quien solo usa la colegiada). */
+export async function corregirProcedimiento(
+  cliente: ClienteSupabase,
+  d: {
+    programacionId: string;
+    operacion: { codigo: string; complemento: string };
+    /** Lo que decía al abrir. */
+    visto: Visto<CodigosVistos>;
+    clave?: string;
+  },
+): Promise<ResultadoMesa> {
+  const o = d?.operacion;
+  if (
+    !esId(d?.programacionId) ||
+    typeof o?.codigo !== "string" ||
+    o.codigo.length > 12 ||
+    typeof o.complemento !== "string" ||
+    o.complemento.length > 500 ||
+    !codigosVistosValidos(d.visto) ||
+    (d.clave !== undefined && !esId(d.clave))
+  )
+    return DATOS;
+  const { error } = await cliente.schema("app").rpc("fn_mesa_corregir_procedimiento", {
+    p_programacion: d.programacionId,
+    p_procedimiento_cie9: o.codigo,
+    p_procedimiento_texto: o.complemento,
+    p_visto: d.visto as Json,
+    p_clave: d.clave,
+  });
+  if (error) {
+    const f = fallo(error);
+    return f.choque ? { ...f, nombres: await nombresDelChoque(cliente, f.choque, d) } : f;
+  }
+  return { ok: true, avisos: [] };
+}
+
 // ── Presentes ─────────────────────────────────────────────────────────────────
 
 /** Auto-presente: al abrir la mesa durante la junta (no hace nada fuera de ella o si lo quitaron). */

@@ -62,6 +62,7 @@ for (const [equipo, viewport] of [
       await telefono.page.goto(`/r/${codigo}`);
       await telefono.page.getByLabel("Nombre completo").fill(nombre);
       await telefono.page.getByRole("radio", { name: /^Médico de base/ }).click();
+      await telefono.page.getByLabel("Tu matrícula").fill("99001122");
       await telefono.page.getByRole("button", { name: "Continuar" }).click();
       await escribirPin(telefono.page, PIN);
       await expect(telefono.page.getByText("Escríbelo otra vez", { exact: true })).toBeVisible();
@@ -74,6 +75,7 @@ for (const [equipo, viewport] of [
       // La bandeja avisa que ya está aquí, y lleva a su ficha.
       await page.reload();
       const aviso = page.locator("[data-bandeja-solicitudes] [data-parecido]:visible");
+      await expect(aviso).toContainText(`Tiene la matrícula de ${nombre}`);
       await expect(aviso).toContainText("Es suplente de fuera.");
       await aviso.getByRole("link", { name: "Abrir su ficha" }).click();
       const ficha = page.locator("[data-ficha-persona]:visible");

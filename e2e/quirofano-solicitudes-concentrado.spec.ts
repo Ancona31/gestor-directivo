@@ -13,6 +13,7 @@ import {
 } from "./apoyo/supabase";
 import { quitarSesion } from "./apoyo/sesion";
 import { cajaVisible } from "./apoyo/caja-visible";
+import { abrirPorProgramar } from "./apoyo/mi-servicio";
 import { detenerScripts, ponerAlHidratar } from "./apoyo/antes-de-hidratar";
 
 /**
@@ -50,6 +51,10 @@ interface Pedido {
 }
 
 const LARGO = "María de los Ángeles Guadalupe Hernández-Villanueva Sánchez";
+
+/** Del médico para la jefatura, largas y con dos renglones. */
+const OBSERVACIONES =
+  "Vive fuera de la ciudad y no tiene quién lo traiga entre semana.\nSolo puede internarse de lunes a miércoles; llamar antes a su familiar.";
 
 const MEDICO_LARGO = "Dra. Guadalupe de los Ángeles Ficticia Hernández-Villanueva Sánchez";
 const MEDICO_REPETIDO = "Dr. Repetido Ficticio Canto";
@@ -217,7 +222,13 @@ async function sembrar(): Promise<Sembrado> {
   const clientes = await Promise.all(j.medicos.map((m) => dispositivoDe(servicioId, m)));
   for (const [i, p] of lista.entries()) {
     const cuerpo = {
-      p_paciente: { nss: nssFicticio(), agregado: "2F1963OR", nombre: p.paciente, edad: 30 + i },
+      p_paciente: {
+        nss: nssFicticio(),
+        agregado: "2F1963OR",
+        nombre: p.paciente,
+        edad: 30 + i,
+        telefono: "9990000001",
+      },
       p_cirugia: {
         diagnostico_cie10: p.dx[0],
         // 1136: el complemento es obligatorio y no puede ser solo el nombre oficial del código.
@@ -226,6 +237,7 @@ async function sembrar(): Promise<Sembrado> {
         procedimiento_texto: `${p.cx[1]} derecha`,
         lado: "derecho",
         prioritaria: !!p.prioritaria,
+        observaciones: i ? null : OBSERVACIONES,
         ruta: i % 3 ? "ambulatoria" : "con_ingreso",
       },
       p_protocolo: {
@@ -407,6 +419,13 @@ for (const tamano of [
         await page.waitForTimeout(450);
         expect(await colisiones(page)).toEqual([]);
         expect(await colisiones(page, "[data-detalle]")).toEqual([]);
+        // Los teléfonos, en el detalle; en la lista, no.
+        await expect(detalle.locator('[data-telefonos] a[href="tel:9990000001"]')).toHaveText(
+          "999 000 0001",
+        );
+        await expect(page.locator("[data-telefonos]")).toHaveCount(1);
+        await expect(detalle.locator("[data-observaciones]")).toHaveText(OBSERVACIONES);
+        await captura(page, `observaciones-${tamano.nombre}-${tema}`);
         await detalle.getByRole("button", { name: "Cerrar" }).click();
         await expect(detalle).not.toHaveAttribute("data-abierto", "");
 
@@ -844,6 +863,61 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
     );
   });
 
+  test("prioritaria: la jefatura la marca, sube al principio de externa, se filtra y se quita", async ({
+    page,
+  }) => {
+    const d = await sembrado();
+    const nombre = d.nombre(17);
+    const cirugia = d.cirugias.get(nombre)!;
+    const marcada = () =>
+      psql(
+        `select prioritaria_en is not null from public.solicitudes_externa where cirugia_id = '${cirugia}'`,
+      );
+    const primeraEnCola = async () => {
+      await page.goto("/quirofano?vista=semana");
+      await abrirPorProgramar(page, "externa");
+      return page.locator("[data-ms-cola='externa'] [data-ms-cola-item]").first();
+    };
+    await entrarJefe(page, d.j);
+    await expect(await primeraEnCola()).not.toContainText(nombre);
+
+    await page.goto("/quirofano/solicitudes");
+    const fila = filas(page).filter({ hasText: nombre });
+    await expect(fila).toBeVisible();
+    await expect(page.locator("[data-tabla] [data-prioritaria]")).toHaveCount(0);
+    await fila.click();
+    const detalle = page.locator("[data-detalle]");
+    await expect(detalle).toContainText("Prioridad del médico");
+    const marca = detalle.getByRole("switch", { name: "Marcar como prioritaria" });
+    await expect(marca).not.toBeChecked();
+    await marca.click();
+    await expect(detalle.getByText(/^La marcó la jefatura hoy, \d{2}:\d{2}$/)).toBeVisible();
+    await expect(marca).toBeChecked();
+    expect(marcada()).toBe("t");
+    await captura(page, "prioritaria-detalle");
+    await detalle.getByRole("button", { name: "Cerrar" }).click();
+    await expect(fila.locator("[data-prioritaria]")).toHaveText("Prioritaria · Jefatura");
+    await captura(page, "prioritaria-lista");
+
+    const filtro = page.locator("[data-filtros] [data-filtro='prioritarias']");
+    await filtro.click();
+    await expect(filtro).toHaveAttribute("aria-pressed", "true");
+    await expect(filas(page)).toHaveCount(1);
+    await expect(fila).toBeVisible();
+    await filtro.click();
+
+    await expect(await primeraEnCola()).toContainText(nombre);
+
+    await page.goto("/quirofano/solicitudes");
+    await fila.click();
+    await marca.click();
+    await expect(detalle.getByText("Va al principio de consulta externa.")).toBeVisible();
+    await expect(marca).not.toBeChecked();
+    expect(marcada()).toBe("f");
+    await detalle.getByRole("button", { name: "Cerrar" }).click();
+    await expect(page.locator("[data-tabla] [data-prioritaria]")).toHaveCount(0);
+  });
+
   test("médico de base: no ve el destino y la dirección lo regresa", async ({ page }) => {
     const d = await sembrado();
     await quitarSesion(page);
@@ -855,3 +929,60 @@ test.describe("filtros, buscador, quitar de la cola y «Programar»", () => {
     await expect(page.getByRole("link", { name: "Solicitudes", exact: true })).toHaveCount(0);
   });
 });
+
+for (const tamano of [
+  { nombre: "1280", ancho: 1280, alto: 800, celular: false },
+  { nombre: "390", ancho: 390, alto: 844, celular: true },
+])
+  test.describe(`los detalles desde la cola, a ${tamano.nombre} px`, () => {
+    const { userAgent, isMobile, hasTouch } = devices["iPhone 14"];
+    const viewport = { width: tamano.ancho, height: tamano.alto };
+    test.use(tamano.celular ? { userAgent, isMobile, hasTouch, viewport } : { viewport });
+    test("«i» abre la ficha con el protocolo punto por punto y no toma la cirugía", async ({
+      page,
+    }) => {
+      const d = await sembrado();
+      const id = (i: number) => d.cirugias.get(d.nombre(i))!;
+      await entrarJefe(page, d.j);
+      await page.goto("/quirofano?vista=semana");
+      await abrirPorProgramar(page, "externa");
+      const boton = page.locator(`[data-ms-detalles="${id(5)}"]`).filter({ visible: true });
+      await boton.scrollIntoViewIfNeeded();
+      if (tamano.celular) await boton.tap();
+      else await boton.click();
+      const ficha = page.locator(`[data-ms-detalles-de="${id(5)}"]`);
+      await expect(ficha).toBeVisible();
+      await expect(ficha).toContainText("35 años");
+      await expect(ficha).toContainText("2F1963OR");
+      await expect(ficha).toContainText("S83.2 Desgarro de menisco, actual derecha");
+      await expect(ficha).toContainText("80.6 Escisión de menisco de rodilla derecha");
+      await expect(ficha.getByRole("heading", { name: "Protocolo: falta 1" })).toBeVisible();
+      await expect(ficha.locator("[data-punto='laboratorios']")).toHaveAttribute(
+        "data-estado",
+        "falta",
+      );
+      await expect(ficha.locator("[data-punto='laboratorios']")).toContainText(/Vencieron el \d/);
+      await expect(ficha.locator("[data-punto='vpo']")).toContainText(/Vigente hasta el \d/);
+      await expect(ficha.locator("[data-punto='donadores']")).toContainText("No se pidió sangre");
+      // Entra completa en la ventana, y nada quedó tomado.
+      await page.waitForTimeout(500);
+      const caja = (await ficha.boundingBox())!;
+      expect(caja.x).toBeGreaterThanOrEqual(0);
+      expect(caja.x + caja.width).toBeLessThanOrEqual(tamano.ancho);
+      if (!tamano.celular) expect(caja.y + caja.height).toBeLessThanOrEqual(tamano.alto);
+      await expect(page.locator("[data-ms-banda='tomada']")).toHaveCount(0);
+      await captura(page, `cola-detalles-${tamano.nombre}`);
+      if (tamano.celular)
+        await page
+          .locator("dialog[open]")
+          .filter({ has: ficha })
+          .last()
+          .getByRole("button", { name: "Cerrar" })
+          .last()
+          .tap();
+      else await page.keyboard.press("Escape");
+      // En celular la hoja cerrada conserva su contenido, oculto.
+      await expect(ficha).toBeHidden();
+      await expect(boton).toBeVisible();
+    });
+  });
