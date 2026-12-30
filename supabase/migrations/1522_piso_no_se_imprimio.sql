@@ -1,4 +1,4 @@
--- 1518 · Piso: «No se imprimió» y «Dejar pendiente» (pedido 97). Mandar a imprimir da por pedida la solicitud, y el navegador
+-- 1522 · Piso: «No se imprimió» y «Dejar pendiente» (pedido 97). Mandar a imprimir da por pedida la solicitud, y el navegador
 -- no dice si la persona canceló. Se regresa ESA impresión, por su id: nunca la más reciente del pendiente. La regresa quien
 -- la imprimió o el jefe, sin los 10 minutos de «Deshacer», mientras nada haya cambiado después; si algo cambió, se dice qué
 -- y quién y no se toca nada. Queda en el historial con su nombre. La misma hoja, con su folio, se vuelve a marcar con
@@ -126,14 +126,40 @@ comment on function app.fn_no_se_imprimio(uuid, uuid) is
 create function app.hoja_reemplazada_por(p_servicio uuid, p_hoja uuid) returns bigint
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select o.folio::bigint
-    from (select s.* from public.pendiente_solicitudes s
+    from (select s.estancia_id, s.creado_en, s.deshecha_en, app.pendiente_de_ahora(s.pendiente_id, p_servicio) as pendiente
+            from public.pendiente_solicitudes s
            where s.servicio_id = p_servicio and s.formato_emitido_id = p_hoja
            order by s.creado_en desc, s.id limit 1) u
     join public.pendiente_solicitudes o
-      on o.servicio_id = p_servicio and o.pendiente_id = u.pendiente_id and o.modo = 'impresa'
+      on o.servicio_id = p_servicio and o.estancia_id = u.estancia_id and o.modo = 'impresa'
      and o.formato_emitido_id <> p_hoja and o.creado_en > u.creado_en
+     -- El mismo pendiente, aunque entre una y otra se haya cerrado y deshecho: ahí nace otra fila.
+     and app.pendiente_de_ahora(o.pendiente_id, p_servicio) = u.pendiente
    where u.deshecha_en is not null
    order by o.creado_en desc, o.id limit 1
+$$;
+
+-- Lo capturado de una hoja (0391) puede traer `a_mano`: qué partes eran distintas de lo que el pendiente proponía al
+-- imprimirla. Lo pone el servidor; con eso se avisa que «Usar los datos de hoy» no las conserva.
+create or replace function app.contenido_formato_valido(p_formato text, p jsonb) returns boolean
+language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
+  select coalesce(p_formato = any (app.formatos_imprimibles())
+     and jsonb_typeof(p) = 'object'
+     and length(p::text) <= 16000
+     and not exists (select from jsonb_object_keys(p) k
+                      where k <> 'a_mano' and k <> all (app.llaves_contenido_formato(p_formato)))
+     and (not p ? 'a_mano'
+          or jsonb_typeof(p -> 'a_mano') = 'array'
+             and not exists (select from jsonb_path_query(p, 'strict $.a_mano[*]') v
+                              where jsonb_typeof(v) <> 'string' or (v #>> '{}') !~ '^[a-z_]{1,30}$'))
+     -- Ningún texto con caracteres de control salvo el salto de línea, ni más largo de 2400.
+     and not exists (select from jsonb_path_query(p, 'strict $.**') v
+                      where jsonb_typeof(v) = 'string'
+                        and (length(v #>> '{}') > 2400 or (v #>> '{}') ~ '[\x01-\x09\x0b-\x1f\x7f]'))
+     -- Estudios: al menos una de las dos mitades.
+     and (p_formato <> 'estudios'
+          or coalesce(jsonb_typeof(p -> 'laboratorio') = 'object', false)
+          or coalesce(jsonb_typeof(p -> 'rayos') = 'object', false)), false)
 $$;
 
 create function app.exigir_hoja_que_vale(p_servicio uuid, p_hoja uuid) returns void
@@ -228,7 +254,7 @@ $$;
 
 -- Con la solicitud vigente de cada pendiente abierto va, en modo «regresada», la última impresa que volvió a «Falta pedir»
 -- (aunque después se haya dicho «Ya la entregué sin imprimir» y se deshiciera): su hoja ya tiene
--- folio y es la que se vuelve a mandar. La pantalla de antes descarta ese modo.
+-- folio y es la que se vuelve a mandar. También si se regresó y luego el pendiente se cerró y se deshizo. La pantalla de antes descarta ese modo.
 create or replace function app.solicitudes_de_pendientes() returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare v_servicio uuid := app.servicio_id();
@@ -249,21 +275,25 @@ begin
          where s.servicio_id = v_servicio and s.deshecha_en is null and s.contestada_en is null
         union all
         select u.id, u.deshecha_en, jsonb_build_object(
-                 'pendiente_id', u.pendiente_id, 'estancia_id', u.estancia_id, 'modo', 'regresada', 'folio', u.folio,
+                 'pendiente_id', u.pendiente_de_hoy, 'estancia_id', u.estancia_id, 'modo', 'regresada', 'folio', u.folio,
                  'formato', f.formato, 'formato_emitido_id', u.formato_emitido_id, 'desde', u.deshecha_en,
                  'por', jsonb_build_object('id', m.id, 'nombre', m.nombre_completo, 'grado', re.grado))
-          from (select distinct on (s.pendiente_id) s.*
-                  from public.pendiente_solicitudes s
-                  join public.pendientes x on x.id = s.pendiente_id and x.servicio_id = v_servicio and x.estado = 'abierto'
-                 where s.servicio_id = v_servicio and s.modo = 'impresa' and s.deshecha_en is not null
+          from (select distinct on (x.id) x.id as pendiente_de_hoy, s.*
+                  from public.pendientes x
+                 cross join lateral (select case when x.anterior_id is null then array[x.id]
+                                                 else app.pendiente_con_lo_deshecho(x) end as ids) k
+                  join public.pendiente_solicitudes s on s.pendiente_id = any (k.ids) and s.servicio_id = v_servicio
+                 where x.servicio_id = v_servicio and x.estado = 'abierto' and s.modo = 'impresa' and s.deshecha_en is not null
                    -- Ni con otra solicitud vigente, ni si después se contestó una: la siguiente vuelta es otra hoja.
                    and not exists (select 1 from public.pendiente_solicitudes o
-                                    where o.pendiente_id = s.pendiente_id and o.servicio_id = v_servicio and o.deshecha_en is null
-                                      and (o.contestada_en is null or o.creado_en >= s.creado_en))
-                 order by s.pendiente_id, s.creado_en desc, s.id) u
+                                    where o.pendiente_id = any (k.ids) and o.servicio_id = v_servicio and o.deshecha_en is null
+                                      and case when o.contestada_en is null then o.pendiente_id = x.id
+                                               else o.creado_en >= s.creado_en end)
+                 order by x.id, s.creado_en desc, s.id) u
           join public.formatos_emitidos f on f.id = u.formato_emitido_id and f.servicio_id = v_servicio
           left join public.personal m on m.id = u.deshecha_por and m.servicio_id = v_servicio
-          left join public.residentes re on re.personal_id = m.id and re.servicio_id = v_servicio) z), '[]'::jsonb);
+          left join public.residentes re on re.personal_id = m.id and re.servicio_id = v_servicio
+         where app.hoja_reemplazada_por(v_servicio, u.formato_emitido_id) is null) z), '[]'::jsonb);
 end $$;
 
 create or replace function app.con_su_avance(p_lista jsonb) returns jsonb
@@ -362,7 +392,7 @@ begin
   loop
     def := pg_get_functiondef(c.f);
     if (length(def) - length(replace(def, c.viejo, ''))) / length(c.viejo) <> 1 then
-      raise exception '% cambió: revisa 1518', c.f;
+      raise exception '% cambió: revisa 1522', c.f;
     end if;
     execute replace(def, c.viejo, c.nuevo);
   end loop;
@@ -385,7 +415,7 @@ declare
   def text := pg_get_functiondef(f);
 begin
   if (length(def) - length(replace(def, viejo, ''))) / length(viejo) <> 1 then
-    raise exception 'app.resultado_de_pendiente cambió: revisa 1518';
+    raise exception 'app.resultado_de_pendiente cambió: revisa 1522';
   end if;
   execute replace(def, viejo, $v$jsonb_build_object('folio', x.folio, 'impreso_en', x.impreso_en, 'impresion', app.vale_impreso_mio(x.id))$v$);
 end $$;

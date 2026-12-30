@@ -376,10 +376,20 @@ export async function generarFormato(
 
   if (pedido.modo === "emitir") {
     if (!pedido.clave) throw new ErrorFormato(400, "Falta la clave de la impresión.");
+    // Lo que se puso distinto de lo que el pendiente propone: se anota con la hoja. Si no se puede saber, sale igual.
+    const aMano = pedido.pendienteId
+      ? await contraLoDeHoy(
+          cliente,
+          formato,
+          { contenido, estanciaId, pendienteId: pedido.pendienteId },
+          datos,
+          catalogos,
+        ).catch(() => null)
+      : null;
     const { data, error } = await cliente.schema("app").rpc("fn_emitir_formato", {
       p_estancia: estanciaId,
       p_formato: formato,
-      p_contenido: contenido as unknown as Json,
+      p_contenido: (aMano?.length ? { ...contenido, a_mano: aMano } : contenido) as unknown as Json,
       // El pendiente es opcional: null emite desde «Formatos» de la ficha.
       p_pendiente: pedido.pendienteId as string,
       p_clave: pedido.clave,
@@ -529,6 +539,8 @@ export interface HojaPorRevisar {
   id: string;
   folio: number;
   cambio: CampoDeHoja[];
+  /** De `cambio`, lo que se puso a mano al imprimirla: «Usar los datos de hoy» no lo conserva. */
+  aMano: CampoDeHoja[];
 }
 
 export interface SolicitudesJuntas {
@@ -540,7 +552,7 @@ export interface SolicitudesJuntas {
   emitidas: { pendienteId: string; id: string; folio: number }[];
   /** Los pendientes que no se incluyeron (ya no están abiertos o no tienen formato). */
   omitidas: string[];
-  /** Las que cambiaron desde que se imprimieron. No van en el PDF, salvo que se pidan para verlas. */
+  /** Las que ya no dicen lo de hoy. No van en el PDF, salvo que se pidan para verlas. */
   porRevisar: HojaPorRevisar[];
 }
 
@@ -635,7 +647,7 @@ interface EstadoDeHoja {
   reemplazadaPor: number | null;
 }
 
-/** En qué va cada hoja (1518): lo dice la base, solo de las del servicio de la sesión. */
+/** En qué va cada hoja (1522): lo dice la base, solo de las del servicio de la sesión. */
 async function leerEstadoDeHojas(
   cliente: ClienteSupabase,
   ids: readonly string[],
@@ -669,22 +681,22 @@ function exigirQueVale(e: EstadoDeHoja | undefined) {
 
 /**
  * En qué dejó de decir lo de hoy una hoja con folio (Ángel, 30 dic: «Sí, que avise»): lo que guarda contra
- * lo que saldría si se hiciera ahora. Vacío: sale igual.
+ * lo que saldría si se hiciera ahora. Vacío: sale igual. Nulo: no se encontró su pendiente.
  */
-async function queCambio(
+async function contraLoDeHoy(
   cliente: ClienteSupabase,
   formato: Formato,
   hoja: { contenido: unknown; estanciaId: string; pendienteId: string },
   datos: DatosFormato,
   catalogos: CatalogosFormato,
-): Promise<CampoDeHoja[]> {
+): Promise<CampoDeHoja[] | null> {
   const pendiente = await leerPendienteDeFormato(
     cliente,
     hoja.estanciaId,
     hoja.pendienteId,
     formato,
   );
-  if (!pendiente) return ["pedido"];
+  if (!pendiente) return null;
   try {
     const hoy = conCamposFijos(
       formato,
@@ -697,6 +709,15 @@ async function queCambio(
     if (e instanceof ErrorContenido) return ["pedido"];
     throw e;
   }
+}
+
+/** Qué es distinto y qué de eso se puso a mano. Las hojas de antes de guardarlo (1522) no dicen lo segundo. */
+async function queCambio(
+  ...[cliente, formato, hoja, datos, catalogos]: Parameters<typeof contraLoDeHoy>
+): Promise<Pick<HojaPorRevisar, "cambio" | "aMano">> {
+  const cambio = (await contraLoDeHoy(cliente, formato, hoja, datos, catalogos)) ?? ["pedido"];
+  const marca = (hoja.contenido as { a_mano?: unknown } | null)?.a_mano;
+  return { cambio, aMano: Array.isArray(marca) ? cambio.filter((x) => marca.includes(x)) : [] };
 }
 
 /** Hojas ya registradas, por su id: solo originales y, por la RLS, solo del servicio de la sesión. */
@@ -751,7 +772,7 @@ export async function generarOriginales(
       ahora.getTime() - Date.parse(estado!.desde!) < MINUTOS_RECIEN_IMPRESA * 60_000;
     if (ver || !reciente) {
       const pendienteId = estado?.pendienteId ?? f.pendiente_id;
-      const cambio = await queCambio(
+      const { cambio, aMano } = await queCambio(
         cliente,
         f.formato,
         { contenido: f.contenido, estanciaId: f.estancia_id, pendienteId },
@@ -759,7 +780,7 @@ export async function generarOriginales(
         pdf.catalogos,
       );
       if (cambio.length) {
-        porRevisar.push({ pendienteId, id: f.id, folio: f.folio, cambio });
+        porRevisar.push({ pendienteId, id: f.id, folio: f.folio, cambio, aMano });
         if (!ver) continue;
       }
     }
@@ -853,7 +874,7 @@ export async function generarSolicitudesJuntas(
     const datos = await pdf.datosDe(f.estancia_id);
     const conFolio = originales.get(suya(f.id, formato) ?? "");
     if (conFolio) {
-      const cambio = await queCambio(
+      const { cambio, aMano } = await queCambio(
         cliente,
         formato,
         { contenido: conFolio.contenido, estanciaId: f.estancia_id, pendienteId: f.id },
@@ -861,7 +882,13 @@ export async function generarSolicitudesJuntas(
         pdf.catalogos,
       );
       if (cambio.length) {
-        porRevisar.push({ pendienteId: f.id, id: conFolio.id, folio: conFolio.folio, cambio });
+        porRevisar.push({
+          pendienteId: f.id,
+          id: conFolio.id,
+          folio: conFolio.folio,
+          cambio,
+          aMano,
+        });
         continue;
       }
       pdf.agregar(

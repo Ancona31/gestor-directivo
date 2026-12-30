@@ -463,6 +463,39 @@ test("desde la tarjeta, pasados 10 minutos: igual, sale directo; distinta, se re
   await ctx.close();
 });
 
+test("editada a mano: antes de usar los datos de hoy se dice qué no se conserva", async ({
+  browser,
+}) => {
+  const e = await escenario(["422"]);
+  const id = await e.crear("422", "interconsulta", INTERCONSULTA);
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  await esperarHidratacion(circulo(page, id));
+  await circulo(page, id).click();
+  const una = hojaDe(page);
+  await una
+    .getByLabel("Motivo de la solicitud y datos clínicos")
+    .fill("Valorar función pulmonar. Escrito a mano para la prueba.");
+  const imprimir = una.locator("[data-imprimir-formato]");
+  await expect(imprimir).toBeEnabled({ timeout: 45_000 });
+  await imprimir.click();
+  await expect(aviso(page)).toContainText("Solicitud impresa", { timeout: 45_000 });
+  await aviso(page).press("Escape");
+  haceOnceMinutos(id);
+  await page.reload();
+  await esperarHidratacion(circulo(page, id));
+  await renglon(page, id).locator("[data-abrir-pendiente]").click();
+  await renglon(page, id).locator("[data-panel-pendiente] [data-no-se-imprimio]").click();
+  await expect(una.locator("[data-a-mano]")).toHaveText(
+    "no conserva lo que se puso a mano: el motivo",
+    { timeout: 45_000 },
+  );
+  await expect(una.locator("[data-usar-los-de-hoy]")).toBeEnabled({ timeout: 45_000 });
+  await capturar(page, "a-mano");
+  await ctx.close();
+});
+
 test("«Ya las entregué sin imprimir», y «Deshacer» las regresa", async ({ browser }) => {
   const e = await escenario(["408", "409"]);
   const ids = [await e.crear("408", "actualizar_labs"), await e.crear("409", "actualizar_labs")];

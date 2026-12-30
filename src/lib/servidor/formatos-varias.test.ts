@@ -7,7 +7,13 @@ import {
   normalizarCatalogos,
   normalizarDatosFormato,
 } from "@/lib/dominio/formatos";
-import { generarOriginales, generarSolicitudesJuntas, normalizarHojasPedidas } from "./formatos";
+import {
+  generarFormato,
+  generarOriginales,
+  generarSolicitudesJuntas,
+  normalizarHojasPedidas,
+  normalizarPedido,
+} from "./formatos";
 
 const papel = vi.hoisted(() => ({ hojas: [] as unknown[] }));
 vi.mock("@/lib/pdf/renderizar", () => ({
@@ -138,6 +144,7 @@ function base({
     pendiente(3, "Endocrinología"),
   ];
   const emitidas: string[] = [];
+  const contenidos: Record<string, unknown>[] = [];
   const leidas: string[] = [];
   const guardadas = hojas.map((h) => ({
     id: id(h.n + 5),
@@ -174,6 +181,7 @@ function base({
           }));
         case "fn_emitir_formato":
           emitidas.push(String(a.p_pendiente));
+          contenidos.push(a.p_contenido as Record<string, unknown>);
           return { id: id(9), formato: "servicios", folio: 90, contenido: a.p_contenido };
         case "registrar_lectura":
           leidas.push(String(a.objeto_id));
@@ -201,7 +209,7 @@ function base({
       return q;
     },
   } as unknown as ClienteSupabase;
-  return { cliente, emitidas, leidas };
+  return { cliente, emitidas, contenidos, leidas };
 }
 const pedidos = [1, 2, 3].map((n) => ({ pendienteId: id(n), clave: id(n) }));
 
@@ -221,7 +229,7 @@ describe("la hoja con folio, si los datos cambiaron", () => {
     const r = await generarOriginales(b.cliente, [id(6)]);
     expect(r.pdf).toBeNull();
     expect(r.porRevisar).toEqual([
-      { pendienteId: id(1), id: id(6), folio: 1, cambio: ["diagnostico"] },
+      { pendienteId: id(1), id: id(6), folio: 1, cambio: ["diagnostico"], aMano: [] },
     ]);
     expect(b.leidas).toEqual([]);
   });
@@ -242,6 +250,41 @@ describe("la hoja con folio, si los datos cambiaron", () => {
     expect([r.emitidas.length, r.porRevisar[0]?.cambio]).toEqual([1, ["motivo"]]);
     expect(b.leidas).toEqual([ID]);
   });
+  it("lo que se puso a mano se guarda con la hoja, y al revisarla se dice", async () => {
+    const emite = async (contenido: object, n = 1) => {
+      const b = base({ hojas: [] });
+      await generarFormato(
+        b.cliente,
+        normalizarPedido({
+          modo: "emitir",
+          formato: "servicios",
+          estanciaId: ID,
+          pendienteId: id(n),
+          clave: id(9),
+          contenido,
+        }),
+      );
+      return b.contenidos[0];
+    };
+    // El navegador no lo puede decir: lo decide el servidor.
+    expect(await emite({ ...comoSale("Neumología"), a_mano: ["para"] })).not.toHaveProperty(
+      "a_mano",
+    );
+    const contenido = await emite({ ...comoSale("Neumología"), motivo: "Lo que escribí" });
+    expect(contenido.a_mano).toEqual(["motivo"]);
+    // Sin encontrar su pendiente no se sabe: sale igual, sin marca.
+    expect(await emite({ ...comoSale("Neumología"), motivo: "Otro" }, 4)).not.toHaveProperty(
+      "a_mano",
+    );
+
+    const b = base({
+      hojas: [{ n: 1, contenido }],
+      datos: { ...DATOS, estancia: { ...DATOS.estancia, diagnostico_texto: "Fractura de cúbito" } },
+    });
+    const [h] = (await generarOriginales(b.cliente, [id(6)])).porRevisar;
+    expect(h.cambio.toSorted()).toEqual(["diagnostico", "motivo"]);
+    expect(h.aMano).toEqual(["motivo"]);
+  });
   it("si ya salió otra en su lugar, no se manda", async () => {
     const b = base({ hojas: [{ n: 1, contenido: comoSale("Neumología") }], reemplazada: 12 });
     await expect(generarOriginales(b.cliente, [id(6)], { ver: true })).rejects.toThrow(
@@ -260,7 +303,9 @@ describe("la hoja con folio, si los datos cambiaron", () => {
     const r = await generarSolicitudesJuntas(b.cliente, pedidos);
     expect(r.emitidas.map((x) => x.folio)).toEqual([1, 90]);
     expect(b.emitidas).toEqual([id(3)]);
-    expect(r.porRevisar).toEqual([{ pendienteId: id(2), id: id(7), folio: 2, cambio: ["motivo"] }]);
+    expect(r.porRevisar).toEqual([
+      { pendienteId: id(2), id: id(7), folio: 2, cambio: ["motivo"], aMano: [] },
+    ]);
     expect(papel.hojas).toHaveLength(2);
   });
   it("si todas cambiaron, no hay PDF ni error", async () => {

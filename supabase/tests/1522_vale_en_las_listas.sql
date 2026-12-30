@@ -1,9 +1,9 @@
--- El vale de material en las listas de Piso (1518): su pendiente cumplido trae la impresión que quien mira puede quitar
+-- El vale de material en las listas de Piso (1522): su pendiente cumplido trae la impresión que quien mira puede quitar
 -- (app.material_impresion_mia, 1414). Dos unidades: A con dos residentes; B, la vecina. Todo inventado.
 begin;
 set constraints all immediate;
 set constraints public.datos_propios deferred;
-create function pg_temp.u(n text) returns uuid language sql immutable as $$ select ('00000000-0000-0000-0000-0000001518' || n)::uuid $$;
+create function pg_temp.u(n text) returns uuid language sql immutable as $$ select ('00000000-0000-0000-0000-0000001522' || n)::uuid $$;
 create function pg_temp.como(n text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', pg_temp.u(n)::text, true),
          set_config('request.jwt.claims', format('{"session_id": "%s"}', gen_random_uuid()), true) $$;

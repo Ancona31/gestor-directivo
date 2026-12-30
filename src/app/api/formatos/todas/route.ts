@@ -51,6 +51,8 @@ export async function POST(peticion: Request) {
       "X-Formatos-Por-Revisar-De": r.porRevisar.map((x) => x.pendienteId).join(","),
       "X-Formatos-Por-Revisar-Folios": r.porRevisar.map((x) => x.folio).join(","),
       "X-Formatos-Cambio": r.porRevisar.map((x) => x.cambio.join("+")).join(","),
+      // De eso, lo que se puso a mano; «no» si nada, para que cada una quede en su lugar.
+      "X-Formatos-A-Mano": r.porRevisar.map((x) => x.aMano.join("+") || "no").join(","),
     };
     if (!r.pdf) return new Response(null, { status: 204, headers: comunes });
     return new Response(new Uint8Array(r.pdf), {

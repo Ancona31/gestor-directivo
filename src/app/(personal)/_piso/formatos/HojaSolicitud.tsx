@@ -236,6 +236,8 @@ export function HojaSolicitud({
   const original = useRef<{ blob: Blob; nombre: string } | null>(null);
   /** Qué dejó de decir lo de hoy la hoja que ya tenía folio (lo decide el servidor). */
   const [cambio, setCambio] = useState<readonly CampoDeHoja[]>([]);
+  /** De eso, lo que se puso a mano al imprimirla: con los datos de hoy se pierde, y se dice antes. */
+  const [aMano, setAMano] = useState<readonly CampoDeHoja[]>([]);
   /** «¿De cuál pendiente es?», antes de registrar la hoja: nace ligada a su pendiente. */
   const [pregunta, setPregunta] = useState<"imprimir" | "entregada" | null>(null);
   /** De qué pendiente es la hoja, como lo contestó el servidor para lo último que se marcó. */
@@ -269,6 +271,7 @@ export function HojaSolicitud({
           if (!r.blob) throw new Error("No se pudo generar la hoja.");
           original.current = { blob: r.blob, nombre: r.nombre };
           setCambio(r.porRevisar[0]?.cambio ?? []);
+          setAMano(r.porRevisar[0]?.aMano ?? []);
           setVista(r.blob);
           return;
         }
@@ -372,6 +375,7 @@ export function HojaSolicitud({
     setConAvance(false);
     setConPrevia(Boolean(abierta.previa));
     setCambio([]);
+    setAMano([]);
     if (abierta.previa) {
       void generar(null, abierta.previa.id);
       return;
@@ -859,8 +863,16 @@ export function HojaSolicitud({
                         tono="atencion"
                         titulo={`Distinto a lo de hoy: ${textoDeLoQueCambio(cambio)}`}
                       >
-                        «Usar los datos de hoy» hace otra hoja, con folio nuevo. «Imprimir así»
-                        manda esta
+                        «Usar los datos de hoy» hace otra hoja, con folio nuevo
+                        {aMano.length ? (
+                          <>
+                            {", y "}
+                            <strong data-a-mano={aMano.join(" ")}>
+                              no conserva lo que se puso a mano: {textoDeLoQueCambio(aMano)}
+                            </strong>
+                          </>
+                        ) : null}
+                        . «Imprimir así» manda esta
                         {abierta.previa.folio
                           ? `, con su folio ${folioImpreso(abierta.previa.folio)}`
                           : ""}

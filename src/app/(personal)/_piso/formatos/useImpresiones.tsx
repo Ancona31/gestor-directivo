@@ -68,7 +68,7 @@ interface Nota {
   revisar?: () => void;
 }
 
-/** «Falta revisar 1: Interconsulta · Paciente»: cambiaron desde que se imprimieron. */
+/** «Falta revisar 1: Interconsulta · Paciente»: ya no dicen lo de hoy. */
 export const faltaRevisar = (nombres: readonly string[]) =>
   `Falta revisar ${nombres.length}: ${nombres.join("; ")}`;
 
@@ -363,7 +363,7 @@ export function useImpresiones({
       if (!p) {
         if (todas.length === 1 && revisarla) return revisarla();
         return mostrar({
-          titulo: "Cambiaron desde que se imprimieron",
+          titulo: "Distintas a lo de hoy",
           mensaje: [deRevisar, "Están en «Falta pedir»", nota].filter(Boolean).join(" · "),
           icono: "atencion",
           tono: "naranja",

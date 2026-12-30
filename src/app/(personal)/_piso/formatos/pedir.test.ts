@@ -15,6 +15,7 @@ describe("lo que contesta el servidor al pedir varias", () => {
     "X-Formatos-Por-Revisar-De": "p2,p3",
     "X-Formatos-Por-Revisar-Folios": "2,3",
     "X-Formatos-Cambio": "motivo+diagnostico,inventado",
+    "X-Formatos-A-Mano": "no,motivo",
   };
   it("las que salieron y, aparte, las que hay que revisar", async () => {
     contesta(
@@ -30,8 +31,8 @@ describe("lo que contesta el servidor al pedir varias", () => {
     const r = await pedirVarias({ hojas: ["h1", "h2", "h3"] });
     expect(r.hojas).toEqual([{ hojaId: "h1", pendienteId: "p1", folio: 1 }]);
     expect(r.porRevisar).toEqual([
-      { hojaId: "h2", pendienteId: "p2", folio: 2, cambio: ["motivo", "diagnostico"] },
-      { hojaId: "h3", pendienteId: "p3", folio: 3, cambio: [] },
+      { hojaId: "h2", pendienteId: "p2", folio: 2, cambio: ["motivo", "diagnostico"], aMano: [] },
+      { hojaId: "h3", pendienteId: "p3", folio: 3, cambio: [], aMano: ["motivo"] },
     ]);
   });
   it("todas por revisar: sin documento", async () => {

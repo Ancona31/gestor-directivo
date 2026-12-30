@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# «No se imprimió» y «Dejar pendiente» (1518): regresa solo la impresión que nombra, la misma hoja se vuelve a marcar con su
+# «No se imprimió» y «Dejar pendiente» (1522): regresa solo la impresión que nombra, la misma hoja se vuelve a marcar con su
 # folio, sin límite de tiempo para quien la imprimió y el jefe, y si algo cambió después no toca nada y dice qué y quién.
-# Uso: BD_LOCAL=<base> supabase/tests/1518_no_se_imprimio.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1522_no_se_imprimio.sh   (la base ya con migraciones)
 # Cada guardado es otra conexión, como `authenticated`. Unidades propias que se borran al terminar. Todo inventado.
 set -euo pipefail
 source "$(dirname "$0")/lib/completar.sh"
@@ -166,6 +166,35 @@ es "dos hojas y una reimpresión, y una sola solicitud vigente" "$(hojas) $(soli
 S="$VIGENTE"; guarda "$ANA" "$(no_salio)" >/dev/null
 es "si la nueva tampoco salió, es la que se ofrece" "$(ve "$ANA" formato_emitido_id) $(ve "$ANA" folio)" "$H $FOLIO"
 dice "y la de antes sigue sin valer" "$(pide "$ANA" "$(marca "$H1")")" 'ya no vale'
+
+# Entre una hoja y la otra, el pendiente se dio por hecho y se deshizo: nace otra fila, pero es el mismo.
+hecho_y_deshecho() { # → P: la fila nueva; HECHO: la cerrada
+  guarda "$ANA" "$(hecho)" >/dev/null
+  guarda "$ANA" "$(deshaz)" >/dev/null
+  HECHO="$P"; P="$(vigente)"
+}
+pedido; sale
+guarda "$ANA" "$(no_salio)" >/dev/null
+hecho_y_deshecho
+es "regresada, hecho y deshecho: se ofrece la misma hoja" "$(ve "$ANA" modo) $(ve "$ANA" folio) $(ve "$ANA" formato_emitido_id)" "regresada $FOLIO $H"
+es "una sola vez" "$(guarda "$ANA" "count(*) from jsonb_array_elements(app.solicitudes_de_pendientes()) x where x ->> 'formato_emitido_id' = '$H'")" "1"
+otra_hoja; sale
+es "si sale otra, la de antes ya no vale" "$(estado "$ANA" "$H1" reemplazada_por) $(formatos "$H1") $(formatos "$H")" "$FOLIO $FOLIO vale"
+dice "ni se reimprime" "$(pide "$ANA" "$(reimprime "$H1")")" 'ya no vale'
+guarda "$ANA" "$(no_salio)" >/dev/null
+dice "ni se marca, aunque la otra también se regrese" "$(pide "$ANA" "$(marca "$H1")")" 'ya no vale'
+es "se ofrece la nueva" "$(ve "$ANA" formato_emitido_id)" "$H"
+hecho_y_deshecho
+es "y otra vez hecho y deshecho, la nueva" "$(ve "$ANA" formato_emitido_id) $(estado "$ANA" "$H1" reemplazada_por)" "$H $FOLIO"
+
+pedido; sale
+guarda "$ANA" "$(no_salio)" >/dev/null
+hecho_y_deshecho
+dice "la misma hoja sale con su folio" "$(guarda "$ANA" "$(marca)")" "\"folio\": $FOLIO.*\"pendiente_id\": \"$P\""
+es "sin gastar otra" "$(hojas) $(solicitudes) $(solicitudes "$HECHO") $(ve "$ANA" modo)" "0 vigente regresada Ana impresa"
+# Lo que se puso a mano va con la hoja: solo nombres de partes.
+valido() { q -c "select app.contenido_formato_valido('servicios', '{\"para\": \"X\", \"a_mano\": $1}')"; }
+es "la marca de lo que se puso a mano" "$(valido '["motivo"]') $(valido '"motivo"') $(valido '[{"x": 1}]') $(valido '["Un Texto"]')" "t f f f"
 
 pedido; sale
 guarda "$ANA" "$(no_salio)" >/dev/null

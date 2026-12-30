@@ -162,7 +162,7 @@ export function formatoDelPrimerTiempo(p: {
 
 /** El primer tiempo de un pendiente de solicitud, ya cumplido (`app.solicitudes_de_pendientes`). */
 export interface SolicitudPendiente {
-  /** La impresión misma: lo que «No se imprimió» regresa es esta, no la última del pendiente (1518). */
+  /** La impresión misma: lo que «No se imprimió» regresa es esta, no la última del pendiente (1522). */
   id?: string | null;
   /** Quien mira puede decir «No se imprimió»: quien la imprimió o el jefe (lo decide la base). */
   regresa?: boolean;
@@ -177,7 +177,7 @@ export interface SolicitudPendiente {
   por: { id: string; nombre: string; grado: string | null } | null;
 }
 
-/** La hoja con folio de un pendiente que volvió a «Falta pedir»: es la que se vuelve a mandar (1518). */
+/** La hoja con folio de un pendiente que volvió a «Falta pedir»: es la que se vuelve a mandar (1522). */
 export interface HojaRegresada {
   id: string;
   folio: number | null;

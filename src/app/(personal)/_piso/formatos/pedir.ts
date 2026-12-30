@@ -27,6 +27,8 @@ export interface PorRevisar {
   pendienteId: string;
   folio: number | null;
   cambio: CampoDeHoja[];
+  /** De `cambio`, lo que se puso a mano al imprimirla, si se sabe. */
+  aMano: CampoDeHoja[];
 }
 
 export interface VariasHojas {
@@ -65,6 +67,7 @@ export async function pedirVarias(
   const pendientes = lista("X-Formatos-Pendientes");
   const folios = lista("X-Formatos-Folios");
   const cambios = lista("X-Formatos-Cambio");
+  const aMano = lista("X-Formatos-A-Mano");
   const deQuien = lista("X-Formatos-Por-Revisar-De");
   const susFolios = lista("X-Formatos-Por-Revisar-Folios");
   return {
@@ -82,6 +85,7 @@ export async function pedirVarias(
       pendienteId: deQuien[i] ?? "",
       folio: Number(susFolios[i]) || null,
       cambio: (cambios[i] ?? "").split("+").filter(esCampoDeHoja),
+      aMano: (aMano[i] ?? "").split("+").filter(esCampoDeHoja),
     })),
   };
 }

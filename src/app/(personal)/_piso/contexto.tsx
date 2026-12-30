@@ -698,7 +698,7 @@ export function ProveedorPiso({
       const x = pacientes?.flatMap((p) => p.pendientes).find((y) => y.id === h.pendienteId);
       if (!de || !ciclo || !x)
         return mostrar({
-          titulo: "Cambió desde que se imprimió",
+          titulo: "Distinta a lo de hoy",
           mensaje: "Está en «Falta pedir»: ábrela ahí para revisarla.",
           icono: "atencion",
           tono: "naranja",
