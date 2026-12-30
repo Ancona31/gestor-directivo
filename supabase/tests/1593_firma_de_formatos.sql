@@ -108,7 +108,7 @@ begin
   assert pg_temp.f() = '10 titular', 'el cirujano de la urgencia';
   perform pg_temp.falta('a', 10, 0, 0, 4);
   assert pg_temp.f() = '4 suplente';
-  update public.cirugias set estado = 'cancelada' where id = s;
+  update public.cirugias set estado = 'cancelada', programacion_actual_id = null where id = s;
   assert pg_temp.f() = '1 jefe' and pg_temp.f(cx => true) = '4 suplente';
   -- Una externa que todavía no se interna: solo con la cirugía.
   update public.cirugias set estado = 'en_cola', origen = 'externa', estancia_id = null where id = s;
@@ -143,7 +143,6 @@ end $$;
 set local session_replication_role = origin;
 
 -- ── Emitir y reimprimir, con la sesión del residente ───────────────────────────
-grant execute on all functions in schema pg_temp to public;
 create temp table hoja (n text primary key, id uuid, firma jsonb) on commit drop;
 grant all on hoja to authenticated;
 create function pg_temp.emite(nombre text, clave uuid default gen_random_uuid()) returns text language sql as $$
@@ -152,7 +151,6 @@ create function pg_temp.emite(nombre text, clave uuid default gen_random_uuid())
 create function pg_temp.reimprime(nombre text, de text) returns text language sql as $$
   insert into hoja select nombre, x.id, x.firma from hoja h, app.fn_reimprimir_formato(h.id, gen_random_uuid()) x where h.n = de
   returning concat((right(firma ->> 'persona', 4))::int, ' ', firma ->> 'por') $$;
-grant execute on all functions in schema pg_temp to public;
 create function pg_temp.tratante_falta(si boolean) returns void language plpgsql security definer set search_path = pg_catalog, public as $$
 begin
   perform set_config('session_replication_role', 'replica', true);
@@ -160,6 +158,7 @@ begin
   perform set_config('session_replication_role', 'origin', true);
 end $$;
 
+grant execute on all functions in schema pg_temp to public;
 select pg_temp.entrar('a', 'residente');
 set local role authenticated;
 do $$
@@ -194,8 +193,10 @@ update public.medicos_base set matricula = null where personal_id = pg_temp.id_d
 set local session_replication_role = origin;
 set local role authenticated;
 do $$ begin
-  assert pg_temp.emite('sin') = '4 titular' and (select firma -> 'matricula' = 'null' and (firma ->> 'falta_matricula')::boolean from hoja where n = 'sin');
-  assert pg_temp.reimprime('sin-1', 'sin') = '4 titular' and (select firma -> 'matricula' = 'null' from hoja where n = 'sin-1');
+  assert pg_temp.emite('sin') = '4 titular';
+  assert (select firma -> 'matricula' = 'null' and (firma ->> 'falta_matricula')::boolean from hoja where n = 'sin');
+  assert pg_temp.reimprime('sin-1', 'sin') = '4 titular';
+  assert (select firma -> 'matricula' = 'null' from hoja where n = 'sin-1');
   perform pg_temp.reimprime('antes-3', 'antes');
   assert (select firma ->> 'matricula' from hoja where n = 'antes-3') = '99000004';
 end $$;
