@@ -80,6 +80,12 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+RELEVO 30-dic-2026 (03:25 UTC; manda sobre todo lo de abajo)
+- **339 en a93f1e94d: no pasa**, dictamen entregado a Piso y PM. Falta: «Deshacer» de la foto propia en «Por tipo» (toque inmediato cae en otro paciente; también en `develop`) y 5 e2e de `completar-con-circulo` (:242 y :518). Con el sha nuevo se repite solo eso y lo que toque el cambio (ayudante a668e3a1589c2f86e, guiones en `r339c`). Todo lo demás pasa; compatible con MCP.
+- **Pendiente de decisión del PM:** el doble toque propio en «Hecho» del modo pendientes completa también al siguiente paciente, igual en `develop`. Recomendé otro PR.
+- **399 en f48a106e7: reanudado** (ayudante a333601eb5979fb6a, `r399/avance.txt`). Hechos «Deshacer» y `TarjetaModal`, sin fallas nuevas. Dictamen a PM y Base, con respuesta a la pregunta de Base.
+- **Sigue:** copias de la programación (la rama `qx-copia-programacion` ya va en 678ed602d: ver qué cambió desde 2c8aa754d), luego Material. La completa se pide solo cuando el PM avise.
+
 RELEVO 29-dic-2026 (23:59 UTC; manda sobre todo lo de abajo)
 - **339 en dab3fbc6b: no pasa todavía**, dictamen entregado a Piso y PM. Graves, bien. Falta la foto (propia o ajena) en «Por tipo» y 19 pruebas nuevas mal hechas. Al llegar el sha nuevo solo se repite eso y lo que toque el cambio: guiones en `r339c/nuevo.sh` (ayudante a668e3a1589c2f86e). Costos aceptados: el toque al círculo de B antes de 0.6 s y los toques propios muy seguidos.
 - **399 en f48a106e7: corriendo en vivo** (ayudante a333601eb5979fb6a, guiones en `r399/plan.sh`); cede el equipo si llega el 339. Leído: sin fallas, compatible con MCP. Contestar a Base si se perdió una comprobación en «se abre sin elegir a nadie».
