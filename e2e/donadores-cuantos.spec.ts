@@ -30,8 +30,8 @@ const enApp = async (servicioId: string, nombre: string) =>
   (await dispositivoDe(servicioId, nombre)).schema("app");
 
 /** Donadores de `paquetes`, ya con su solicitud entregada: solo falta decir cuántos llegaron. */
-async function pedir(j: Jefatura, estancia: string, paquetes: number) {
-  const d = await enApp(j.servicioId, j.residente);
+async function pedir(j: Jefatura, estancia: string, paquetes: number, quien = j.residente) {
+  const d = await enApp(j.servicioId, quien);
   const r = await d.rpc("fn_crear_pendiente", {
     p_estancia: estancia,
     p_tipo: "donadores",
@@ -98,6 +98,9 @@ const hojaDe = (page: Page) => page.getByRole("dialog", { name: "¿Cuántos paqu
 const numero = (page: Page, n: string) => hojaDe(page).getByRole("radio", { name: n, exact: true });
 const deshacer = (page: Page) => page.getByRole("button", { name: "Deshacer", exact: true });
 const estado = (id: string) => psql(`select estado from public.pendientes where id = '${id}'`);
+const abiertos = (estancia: string) =>
+  psql(`select count(*) from public.pendientes
+         where estancia_id = '${estancia}' and tipo = 'donadores' and estado = 'abierto'`);
 const cuentas = (estancia: string) =>
   psql(`select coalesce(string_agg(llegaron || coalesce(':' || comentario, ''), ',' order by creado_en), '')
           from public.pendiente_donadores where estancia_id = '${estancia}' and anulado_en is null`);
@@ -130,7 +133,8 @@ for (const [equipo, viewport] of [
     await expect(page.getByRole("status").filter({ hasText: "Donadores · 1 de 2" })).toBeVisible();
     await expect(await pastilla(page, c)).toHaveText("Donadores: 1 de 2");
 
-    const otro = await pedir(c.j, c.estancia, 1);
+    // Lo pide otra persona: `entrar` renovó el enlace del residente y el de su primer dispositivo ya no vale.
+    const otro = await pedir(c.j, c.estancia, 1, c.j.medicos[0]);
     await aPendientes(page);
     await circulo(page, otro).click();
     await numero(page, "1").click();
@@ -156,8 +160,15 @@ test("0 de 2: guarda el comentario y sigue abierto; «Deshacer» lo quita; «Má
   await deshacer(page).click();
   await expect.poll(() => cuentas(c.estancia)).toBe("");
 
-  await circulo(page, c.id).click();
-  await expect(hojaDe(page).locator("[data-ultima-cuenta]")).toHaveCount(0);
+  // La hoja enseña lo que la lista ya leyó: se reabre hasta que la lista se entera de lo deshecho.
+  await expect(async () => {
+    const hoja = hojaDe(page);
+    if (await hoja.isVisible()) await hoja.getByRole("button", { name: "Cancelar" }).click();
+    await expect(hoja).toBeHidden({ timeout: 2_000 });
+    await circulo(page, c.id).click({ timeout: 2_000 });
+    await expect(hoja).toBeVisible({ timeout: 2_000 });
+    await expect(hoja.locator("[data-ultima-cuenta]")).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
   await numero(page, "0").click();
   await hojaDe(page).getByLabel("Comentario (opcional)").fill("Vienen el lunes");
   await hojaDe(page).locator("[data-guardar-donadores]").click();
@@ -175,6 +186,8 @@ test("0 de 2: guarda el comentario y sigue abierto; «Deshacer» lo quita; «Má
   await hojaDe(page).getByRole("button", { name: "Guardar 3 de 2" }).click();
   await expect.poll(() => estado(c.id)).toBe("resuelto");
   await deshacer(page).click();
+  // Vuelve en otra fila (1386).
+  await expect.poll(() => abiertos(c.estancia)).toBe("1");
   await expect(await pastilla(page, c)).toHaveText("Donadores: 0 de 2");
   await page.context().close();
 });

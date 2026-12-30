@@ -175,6 +175,15 @@ Formulario corto, lista de ajustes:
   solo. El motivo de la ausencia lo leen la jefatura de su servicio y el propio médico; los demás, «no está ese día».
 - Piso: reglas del 6-dic (bloquean protocolo incompleto o vencido, «no apto» y grave; única salida,
   «programar sin protocolo / de urgencia»). El paciente pasa a «Programado» de inmediato.
+- **«Programar sin protocolo quirúrgico» (pedido 143; Piso 1509, Quirófano 1510).** El jefe o un médico de base lo deja en la
+  ficha de Piso y el paciente entra a la cola de «Mi servicio», también si ya se operó y sigue «En evolución». Su renglón
+  dice «Sin protocolo completo» y sus detalles, quién lo decidió y qué faltaba, sin motivo. No se vuelve a confirmar.
+  Si falta elegir el material se programa y se avisa; si nadie ha contestado si esta cirugía lleva, su renglón y el aviso dicen
+  «Falta decir si lleva material». Lo de la cirugía anterior no cuenta ni se toca: lo que se elige es de la que sigue. Una detención de Piso (piel, infección u otra) sí lo detiene, y si se puso grave después, su cirugía se pide como urgencia.
+  Al programarlo no cambia su «En evolución» ni su cirugía anterior. La colegiada sigue pidiendo el protocolo completo.
+  - Si ya se operó en este internamiento, su renglón dice «Segunda cirugía».
+  - Desde la ficha se llega con `/quirofano?programar=<estancia>` (encuentra también a su suspendida) y, si está grave, con
+    `/quirofano/urgencia?paciente=<estancia>`. La cola y la pantalla de programar siguen siendo de la jefatura.
 - **Código al programar (Ángel, 18-dic: «Pedirlo al programar»; 1138).** Si a la cirugía de un
   paciente de Piso le falta el código CIE-9 de la operación (o la estancia no tiene CIE-10), la hoja
   lo pide arriba, antes de la fecha, con su complemento obligatorio; el texto de Piso es la búsqueda

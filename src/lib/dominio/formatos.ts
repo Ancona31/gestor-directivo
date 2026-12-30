@@ -584,6 +584,7 @@ export interface DatosFormato {
    */
   firma: PersonaFormato | null;
   tratante: PersonaFormato | null;
+  /** El directivo que autoriza la referencia. En una hoja emitida o reimpresa es el que guardó la base (1512). */
   jefe: PersonaFormato | null;
   /** Quien imprime: solo va en el pie. */
   quien: PersonaFormato | null;
@@ -607,6 +608,18 @@ export function personaDeFormato(x: unknown): PersonaFormato | null {
     tipo: uno(o.tipo, ["jefe", "medico_base", "residente"] as const) ?? null,
     grado: texto(o.grado),
     suplente: o.suplente === true,
+  };
+}
+
+/** El papel dice a quien quedó registrado con la hoja, aunque el día haya cambiado en medio (1503, 1512). */
+export function conFirmasGuardadas(
+  datos: DatosFormato,
+  hoja: { firma: unknown; autoriza: unknown } | null,
+): DatosFormato {
+  return {
+    ...datos,
+    firma: personaDeFormato(hoja?.firma) ?? datos.firma,
+    jefe: personaDeFormato(hoja?.autoriza) ?? datos.jefe,
   };
 }
 

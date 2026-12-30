@@ -36,6 +36,7 @@ import {
   cargaUrgencia,
   conPacienteDelCenso,
   faltasUrgencia,
+  formularioConPaciente,
   formularioUrgenciaVacio,
   horaEnZona,
   type FormularioUrgencia as Formulario,
@@ -84,13 +85,17 @@ function cirujanoDeFabrica(base: FormularioUrgenciaBase): string | null {
 export function FormularioUrgencia({
   base,
   esJefe,
+  llega = null,
 }: {
   base: FormularioUrgenciaBase;
+  /** La estancia con la que se abre, desde su ficha: llega ya elegida. */
+  llega?: string | null;
   /** La jefatura ve además quién trae cada pieza. */
   esJefe: boolean;
 }) {
+  const deLaFicha = llega ? (base.censo.find((p) => p.estanciaId === llega) ?? null) : null;
   const [escrito, setF] = useState<Formulario>(() =>
-    formularioUrgenciaVacio(cirujanoDeFabrica(base)),
+    formularioConPaciente(cirujanoDeFabrica(base), deLaFicha),
   );
   // El suplente de fuera solo se ofrece los días que suple: si cambia el día, se vuelve a elegir.
   const dia = (escrito.entrada || horaLocal(base.ahora, base.zona)).slice(0, 10);
@@ -278,6 +283,17 @@ export function FormularioUrgencia({
         <Aviso tono="info" titulo="Elige tu nombre para registrar">
           Las urgencias quedan a nombre de quien las registra.
         </Aviso>
+      ) : null}
+
+      {llega && (!deLaFicha || deLaFicha.urgenciaAbierta) ? (
+        <Aviso
+          tono="atencion"
+          titulo={
+            deLaFicha
+              ? `${deLaFicha.paciente} ya tiene una urgencia sin cerrar`
+              : "Ese paciente ya no está en el censo"
+          }
+        />
       ) : null}
 
       <Lista titulo="Paciente">

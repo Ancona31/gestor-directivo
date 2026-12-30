@@ -18,6 +18,7 @@ import {
   AVISO_HOJA_QUIRURGICA,
   AVISO_VALE_DE_MATERIAL,
   conCamposFijos,
+  conFirmasGuardadas,
   contenidoInicial,
   esFormato,
   esFormatoRetirado,
@@ -28,7 +29,6 @@ import {
   normalizarCatalogos,
   normalizarContenido,
   normalizarDatosFormato,
-  personaDeFormato,
   pendienteAdmiteFormato,
   type CatalogosFormato,
   type Contenido,
@@ -232,6 +232,8 @@ interface FilaEmitida {
   reimpresion_de: string | null;
   /** A nombre de quién salió (1503). */
   firma: Json | null;
+  /** El directivo que autoriza la referencia (1512); nulo en los demás formatos. */
+  autoriza: Json | null;
 }
 
 /**
@@ -299,8 +301,8 @@ export async function generarFormato(
   let estanciaId: string;
   let folio: number | null = null;
   let id: string | null = null;
-  /** La que guardó la base con la hoja. */
-  let firma: PersonaFormato | null = null;
+  /** Lo que guardó la base con la hoja. */
+  let firmas: Pick<FilaEmitida, "firma" | "autoriza"> | null = null;
   const reimpresion = pedido.modo === "reimprimir" || pedido.modo === "reimprimir_vista";
 
   if (reimpresion) {
@@ -317,17 +319,22 @@ export async function generarFormato(
       // La RLS (formatos_emitidos_leer) solo deja ver las del servicio de la sesión.
       const { data } = await cliente
         .from("formatos_emitidos")
-        .select("id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de, firma")
+        .select(
+          "id, formato, folio, contenido, estancia_id, emitido_en, reimpresion_de, firma, autoriza",
+        )
         .eq("id", pedido.hojaId)
         .maybeSingle();
       fila = (data as FilaEmitida | null) ?? null;
       if (!fila) throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
       // La misma que va a quedar al reimprimir.
-      const { data: firma, error } = await cliente
-        .schema("app")
-        .rpc("fn_firma_de_hoja", { p_formato_emitido: pedido.hojaId });
+      const hoja = { p_formato_emitido: pedido.hojaId };
+      const [firma, autoriza] = await Promise.all([
+        cliente.schema("app").rpc("fn_firma_de_hoja", hoja),
+        cliente.schema("app").rpc("fn_autoriza_de_hoja", hoja),
+      ]);
+      const error = firma.error ?? autoriza.error;
       if (error) throw errorDeBase(error);
-      fila = { ...fila, firma };
+      fila = { ...fila, firma: firma.data, autoriza: autoriza.data };
     }
     if (!esFormato(fila.formato)) throw new ErrorFormato(500, "Hoja con un formato desconocido.");
     if (esFormatoRetirado(fila.formato)) throw new ErrorFormato(409, AVISO_HOJA_QUIRURGICA);
@@ -336,7 +343,7 @@ export async function generarFormato(
     estanciaId = fila.estancia_id;
     folio = fila.folio;
     id = fila.id;
-    firma = personaDeFormato(fila.firma);
+    firmas = fila;
   } else {
     if (!pedido.formato) throw new ErrorFormato(400, "Formato desconocido.");
     if (!pedido.estanciaId) throw new ErrorFormato(400, "Falta el paciente.");
@@ -373,7 +380,7 @@ export async function generarFormato(
     const fila = data as unknown as FilaEmitida;
     folio = fila.folio;
     id = fila.id;
-    firma = personaDeFormato(fila.firma);
+    firmas = fila;
     // Reintento con la misma clave: la hoja ya registrada (mismo folio y contenido).
     if (esFormato(fila.formato)) contenido = normalizarContenido(fila.formato, fila.contenido);
   }
@@ -389,8 +396,7 @@ export async function generarFormato(
 
   const hoja: HojaFormato = {
     formato,
-    // El papel dice lo que quedó registrado, aunque el día haya cambiado en medio.
-    datos: { ...datos, firma: firma ?? datos.firma },
+    datos: conFirmasGuardadas(datos, firmas),
     contenido,
     identidad,
     pie: {
@@ -577,7 +583,7 @@ export async function generarSolicitudesJuntas(
     emitidas.push({ pendienteId: f.id, id: fila.id, folio: fila.folio });
     hojas.push({
       formato,
-      datos: { ...datos, firma: personaDeFormato(fila.firma) ?? datos.firma },
+      datos: conFirmasGuardadas(datos, fila),
       contenido,
       identidad,
       pie: {

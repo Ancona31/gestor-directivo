@@ -1,7 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { Aviso, Boton, clases, EnlaceTransicion, Icono, Modal } from "@/componentes/ui";
 import { RUTA_ENTREGA_GUARDIA } from "@/lib/navegacion/bloques";
 import { abreMaterial, destinoDePendiente, esPendienteDeDiagnostico } from "@/lib/dominio/censo";
@@ -28,6 +36,8 @@ import {
   tomarPrioritarioAccion,
   versionPrioritariosAccion,
 } from "./acciones-prioritarios";
+import { parteDelJefe } from "@/lib/dominio/pendientera/esperados";
+import { BajoElDedo, useCambios, useRecorrida, type Cambios } from "./recien-movido";
 import { useLlegando } from "./AlInstante";
 import { useDeshacerALaVista } from "./deshacer-a-la-vista";
 import { usePiso } from "./contexto";
@@ -41,7 +51,8 @@ import {
 /**
  * Prioritarios del jefe en las pantallas del piso (0380; decisiones del 2-dic, puntos 6–9;
  * entrevista del 2-dic, puntos 13 y 14):
- *  - `FranjaPrioritarios`: fija arriba de Resumen de piso. Muestra UNO (el mío; si no, el primero
+ *  - `FranjaPrioritarios`: fija arriba del modo pendientes (en Resumen de piso, lo mismo va dentro de
+ *    `hoy/EntradaPendientes.tsx`). Muestra UNO (el mío; si no, el primero
  *    libre; si no, el más antiguo) y «y N más», que despliega la cola completa con quién tiene cuál.
  *    Cuando a quien mira le toca hacer algo, la franja ES la tarjeta «Ahora» (escalón 1): un solo
  *    botón relleno en la pantalla. Si no, es una línea roja que informa, sin botón relleno.
@@ -60,6 +71,10 @@ export function useAccionesPrioritario(
   alAbrirFicha?: (estanciaId: string, pendienteId?: string) => void,
   /** Desde la ficha: lo hecho sale en su barra «Sigue» (con «Imprimir» si aplica), como el renglón. */
   enFicha = false,
+  /** ¿Lo que se toca es lo que la persona veía? Si acaba de cambiar solo, ninguna acción se hace. */
+  puede: () => boolean = () => true,
+  /** Para saber que se hizo desde esta pantalla (`pendientera/propio.ts`). */
+  { alTocar, alGuardar }: Partial<Record<"alTocar" | "alGuardar", (p: Prioritario) => void>> = {},
 ) {
   const piso = usePiso();
   const router = useRouter();
@@ -67,8 +82,13 @@ export function useAccionesPrioritario(
   const [noSePudo, setNoSePudo] = useState<Prioritario | null>(null);
 
   function tomar(p: Prioritario) {
+    if (!puede()) return;
+    alTocar?.(p);
     iniciar(async () => {
+      const espera = piso.esperados.esperar({ acto: "voy_yo", id: p.pendienteId });
       const r = await tomarPrioritarioAccion(p.id).catch(siFallaLaAccion(() => null));
+      if (r?.ok && r.valor.tomada) espera.guardado();
+      else espera.fallo();
       if (!r) {
         piso.avisar({
           titulo: "No hubo conexión",
@@ -79,6 +99,7 @@ export function useAccionesPrioritario(
         return;
       }
       if (!piso.revisar(r)) return;
+      if (r.valor.tomada) alGuardar?.(p);
       piso.avisar(
         r.valor.tomada
           ? {
@@ -99,6 +120,8 @@ export function useAccionesPrioritario(
 
   /** «Hecho» por el camino de siempre: su embudo, su hoja de respuesta o el toque normal. */
   function hecho(p: Prioritario) {
+    if (!puede()) return;
+    alTocar?.(p);
     // Su embudo o, «Cerrar la cirugía», el cierre de Quirófano (p1: no se palomea).
     const embudo = destinoDePendiente(p, p.estanciaId);
     if (embudo) {
@@ -127,7 +150,10 @@ export function useAccionesPrioritario(
           const p = noSePudo;
           if (!p) return listo(null);
           iniciar(async () => {
+            const espera = piso.esperados.esperar({ acto: "no_se_pudo", id: p.pendienteId });
             const r = await noSePudoAccion(p.id, motivo, nota).catch(siFallaLaAccion(() => null));
+            if (r?.ok) espera.guardado();
+            else espera.fallo();
             if (!r) return listo(TEXTO_SIN_RESPUESTA);
             if (!r.ok) {
               if (r.yaHecho) {
@@ -139,6 +165,7 @@ export function useAccionesPrioritario(
               return listo(r.error);
             }
             setNoSePudo(null);
+            alGuardar?.(p);
             piso.avisar({
               titulo: "Le avisamos al jefe",
               mensaje: "Sigue fijo hasta que él decida qué hacer.",
@@ -152,7 +179,12 @@ export function useAccionesPrioritario(
     />
   );
 
-  return { tomar, hecho, pedirNoSePudo: setNoSePudo, ocupado, hoja, oculto: piso.oculto };
+  const pedirNoSePudo = (p: Prioritario) => {
+    if (!puede()) return;
+    alTocar?.(p);
+    setNoSePudo(p);
+  };
+  return { tomar, hecho, pedirNoSePudo, ocupado, hoja };
 }
 
 export function BotonesPrioritario({
@@ -161,6 +193,7 @@ export function BotonesPrioritario({
   relleno,
   acciones,
   compacto = false,
+  enPanel = false,
 }: {
   p: Prioritario;
   boton: BotonPrioritario;
@@ -168,14 +201,22 @@ export function BotonesPrioritario({
   relleno: boolean;
   acciones: ReturnType<typeof useAccionesPrioritario>;
   compacto?: boolean;
+  /** Dentro del panel rojo del Resumen de piso: blanco con el texto en rojo. */
+  enPanel?: boolean;
 }) {
   if (!boton) return null;
   const clase = clases(
     "boton-resorte inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-semibold disabled:opacity-60",
-    compacto
-      ? "h-9 px-3.5 text-subencabezado"
-      : "h-11 px-5 text-encabezado lg:h-9 lg:px-4 lg:text-subencabezado",
-    relleno ? "bg-acento-solido text-sobre-acento" : "bg-acento-suave text-acento",
+    enPanel
+      ? "h-11 px-[18px] text-subencabezado"
+      : compacto
+        ? "h-9 px-3.5 text-subencabezado"
+        : "h-11 px-5 text-encabezado lg:h-9 lg:px-4 lg:text-subencabezado",
+    enPanel
+      ? "bg-superficie text-rojo-texto"
+      : relleno
+        ? "bg-acento-solido text-sobre-acento"
+        : "bg-acento-suave text-acento",
   );
   // «No se pudo» solo para quien lo tiene o a quien se lo asignaron (la base lo exige igual).
   const puedeNoSePudo = p.loTengo || (p.paraMi && !p.loTiene);
@@ -184,7 +225,15 @@ export function BotonesPrioritario({
   // El material tampoco: se elige en su panel.
   const elige = abreMaterial(p);
   return (
-    <div className="flex flex-wrap items-center gap-2" data-botones-prioritario="">
+    <div
+      className={
+        enPanel
+          ? // El botón principal se queda en su punto, haya o no «No se pudo».
+            "flex shrink-0 flex-col items-end @min-[840px]:flex-row-reverse @min-[840px]:items-center"
+          : "flex flex-wrap items-center gap-2"
+      }
+      data-botones-prioritario=""
+    >
       {boton === "voy_yo" ? (
         <button
           type="button"
@@ -203,18 +252,23 @@ export function BotonesPrioritario({
           data-hecho-prioritario=""
           onClick={() => acciones.hecho(p)}
         >
-          <Icono
-            nombre={destino || elige ? "chevron-derecha" : "cheque"}
-            tamano={16}
-            grosor={2.4}
-          />
+          {enPanel ? null : (
+            <Icono
+              nombre={destino || elige ? "chevron-derecha" : "cheque"}
+              tamano={16}
+              grosor={2.4}
+            />
+          )}
           {destino ? destino.etiqueta : elige ? "Elegir material" : "Hecho"}
         </button>
       )}
       {puedeNoSePudo ? (
         <button
           type="button"
-          className="boton-resorte inline-flex h-9 items-center rounded-full px-3 text-subencabezado font-semibold text-acento"
+          className={clases(
+            "boton-resorte inline-flex items-center rounded-full px-3 text-subencabezado font-semibold",
+            enPanel ? "h-11 text-rojo-texto" : "h-9 text-acento",
+          )}
           onClick={() => acciones.pedirNoSePudo(p)}
           disabled={acciones.ocupado}
         >
@@ -333,24 +387,48 @@ export function MarcaPrioritario({
   );
 }
 
-// ── Franja de Resumen de piso ────────────────────────────────────────────────────
+// ── Franja del modo pendientes ────────────────────────────────────────────────────
 type PropsFranja = {
   lectura: LecturaPrioritarios;
   ahora: string;
   alAbrirFicha: (estanciaId: string, pendienteId?: string) => void;
   /** El jefe la ve en lectura (su acción vive en el tablero y la ficha). */
   soloLectura?: boolean;
+  alTocar?: (p: Prioritario) => void;
 };
 
+/** Lo que cambia de los prioritarios: lo ajeno y lo que se hizo aquí. */
+export function useCambiosPrioritarios(activos: readonly Prioritario[], entrega = "") {
+  const piso = usePiso();
+  const [ocupado, alOcuparse] = useState(false);
+  const cambios = useCambios(
+    Object.fromEntries([
+      ["entrega", entrega],
+      ...activos.flatMap((p) => [
+        [`p:${p.pendienteId}`, `${p.estanciaId} ${p.cama} ${textoDe(p)}`],
+        [`j:${p.pendienteId}`, parteDelJefe(p)],
+      ]),
+    ]),
+    activos
+      .map((p) => p.pendienteId)
+      .filter(piso.oculto)
+      .join(),
+    ocupado,
+  );
+  return { cambios, alOcuparse };
+}
+type CambiosPrioritarios = ReturnType<typeof useCambiosPrioritarios>;
+
 export function FranjaPrioritarios(props: PropsFranja) {
-  const pedida = props.lectura.entregaPedida;
+  const { activos, entregaPedida: pedida } = props.lectura;
+  const { cambios, ...suyos } = useCambiosPrioritarios(activos, pedida?.pedidaEn);
   return (
-    <>
+    <BajoElDedo cambios={cambios} className="contents">
       {pedida ? (
         <FranjaEntregaPedida pedida={pedida} ahora={props.ahora} soloLectura={props.soloLectura} />
       ) : null}
-      <FranjaCola {...props} />
-    </>
+      <FranjaCola {...props} {...suyos} cambios={cambios} />
+    </BajoElDedo>
   );
 }
 
@@ -358,7 +436,7 @@ export function FranjaPrioritarios(props: PropsFranja) {
  * El jefe pidió la entrega (0582): una línea fija, roja, para todos (los residentes y el jefe), que
  * lleva a la entrega. Se quita sola cuando la guardia entrega (o el jefe la da por entregada).
  */
-function FranjaEntregaPedida({
+export function FranjaEntregaPedida({
   pedida,
   ahora,
   soloLectura = false,
@@ -398,13 +476,41 @@ function FranjaEntregaPedida({
   );
 }
 
-function FranjaCola({ lectura, ahora, alAbrirFicha, soloLectura = false }: PropsFranja) {
-  const acciones = useAccionesPrioritario(alAbrirFicha);
+/**
+ * Lo que cambió en su lugar. Sin tocarlo aquí: la lista, o «Voy yo» que pasa a «Hecho» en el mismo punto porque se tocó en
+ * otro aparato. Y lo que trajo el toque propio: el siguiente prioritario, o «Hecho» donde estaba «Voy yo».
+ * `prioritarios`: los que se ven.
+ */
+export const useCambioDePrioritarios = (prioritarios: readonly Prioritario[], cambios: Cambios) =>
+  useRecorrida(
+    prioritarios.map((p) => `${p.pendienteId}${p.loTengo ? ":mío" : ""}`).join(),
+    cambios,
+  );
+
+function FranjaCola({
+  lectura,
+  ahora,
+  alAbrirFicha: abrir,
+  soloLectura = false,
+  alTocar,
+  cambios,
+  alOcuparse,
+}: PropsFranja & CambiosPrioritarios) {
+  const { oculto } = usePiso();
+  const activos = lectura.activos.filter((p) => !oculto(p.pendienteId));
+  const { ajeno, propio } = useCambioDePrioritarios(activos, cambios);
+  const recorrida = () => ajeno() || propio();
+  const alAbrirFicha: PropsFranja["alAbrirFicha"] = (...a) => {
+    if (!recorrida()) abrir(...a);
+  };
+  const acciones = useAccionesPrioritario(alAbrirFicha, false, () => !recorrida(), { alTocar });
+  const { ocupado } = acciones;
+  useLayoutEffect(() => alOcuparse(ocupado), [alOcuparse, ocupado]);
   const [abierta, setAbierta] = useState(false);
   const idCola = useId();
   const visibles = {
     ...lectura,
-    activos: lectura.activos.filter((p) => !acciones.oculto(p.pendienteId)),
+    activos,
     soyResidente: lectura.soyResidente && !soloLectura,
   };
   const sel = elQueSeMuestra(visibles);
@@ -485,6 +591,7 @@ function FranjaCola({ lectura, ahora, alAbrirFicha, soloLectura = false }: Props
     // La franja ES la tarjeta «Ahora» (escalón 1): un solo botón relleno en la pantalla.
     return (
       <section
+        key={p.id}
         data-ahora="prioritario"
         data-franja-prioritarios="tarjeta"
         aria-label="Prioritarios del jefe"
@@ -571,8 +678,13 @@ export function BloquePrioritarioFicha({
   /** Acciones del jefe (quitar prioridad). */
   extremo?: (p: Prioritario) => ReactNode;
 }) {
-  const acciones = useAccionesPrioritario(undefined, true);
-  const visibles = prioritarios.filter((p) => !acciones.oculto(p.pendienteId));
+  const { cambios, alOcuparse } = useCambiosPrioritarios(prioritarios);
+  const { oculto } = usePiso();
+  const visibles = prioritarios.filter((p) => !oculto(p.pendienteId));
+  const { ajeno, propio } = useCambioDePrioritarios(visibles, cambios);
+  const acciones = useAccionesPrioritario(undefined, true, () => !ajeno() && !propio());
+  const { ocupado } = acciones;
+  useLayoutEffect(() => alOcuparse(ocupado), [alOcuparse, ocupado]);
   if (visibles.length === 0) return null;
   return (
     <div className="flex flex-col gap-2" data-prioritarios-ficha="">

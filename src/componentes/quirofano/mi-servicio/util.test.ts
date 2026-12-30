@@ -10,6 +10,7 @@ import {
   anchoDeDia,
   duracionCorta,
   libresDe,
+  marcasItem,
   ordenarCola,
   porQueNoSeToma,
   renglonesDeTurno,
@@ -122,6 +123,20 @@ describe("Mi servicio · tablero", () => {
     expect(
       porQueNoSeToma(item("a", { detenido: { titulo: "Detenido", detalle: "Anticoagulado" } })),
     ).toBe("Detenido · Anticoagulado");
+  });
+
+  it("sin contestar si lleva material: se dice una vez y no detiene (1510)", () => {
+    const i = item("a", {
+      material: "sin_contestar",
+      sinProtocolo: { motivo: null, quien: "Dra. Ficticia", falta: [] },
+      protocolo: {
+        ...item("a").protocolo,
+        completo: false,
+        falta: ["Falta decir si lleva material"],
+      },
+    });
+    expect(porQueNoSeToma(i)).toBeNull();
+    expect(marcasItem(i)).toEqual(["Sin protocolo completo", "Falta decir si lleva material"]);
   });
 
   it("textos y marcas del arrastre", () => {
