@@ -186,7 +186,7 @@ export interface OpcionesSenales {
   textoSoloMientrasSeEscribe?: number;
   /** Una subida en curso no cuenta: los datos frescos no la interrumpen. */
   subidasNoCuentan?: boolean;
-  /** Un botón «cargando» dentro de una hoja ya cerrada no cuenta: releer no interrumpe lo que mandó. */
+  /** Un botón «cargando» dentro de una hoja ya cerrada no cuenta para esperar; para releer en fila, sí (`releer`). */
   botonesDeLoCerradoNoCuentan?: boolean;
   /** El papel que sigue en la página no cuenta: los datos frescos no lo quitan. */
   impresionNoCuenta?: boolean;
