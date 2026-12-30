@@ -137,3 +137,11 @@ lista; y lo del 10-dic de no llevar Mes al teléfono.
   «Más». El médico de base ve Mi servicio, Solicitar, Solicitudes (las suyas) y Más; el residente, Mi
   servicio y Más. El icono de arriba a la izquierda cambia de bloque (sin jefatura: Piso y Quirófano).
 - En ningún lado se muestra el nombre del catálogo: diagnóstico y cirugía son lo que se escribió.
+
+## Programaciones anteriores (1470)
+
+De cada día se guarda sola UNA copia de «Mi servicio», a las 23:59 de la noche anterior, en la hora de
+su hospital, aunque nadie la haya liberado ni impreso. Ya no cambia ni se borra. Se llega por el menú
+«⋯» › «Programaciones anteriores» › el mes › el día, y se pasa al día de junto con un toque. Se ve como
+la vista Día, sin nada que tocar. La ve todo el que ve «Mi servicio» de ese servicio. No se imprime.
+Lo que se guarda al liberar o imprimir sigue igual, aparte. [Ángel, 27-dic-2026]

@@ -1,7 +1,7 @@
 /**
  * Concentrado de solicitudes de cirugía de la jefatura (E4D; maqueta aprobada
  * docs/maquetas/quirofano-solicitudes-concentrado.html). Lógica sin pantalla: filtros (médico de
- * base, estado, patología CIE-10, RT, EG, vigencia por vencer, buscador), orden, médicos con conteo,
+ * base, estado, patología CIE-10, RT, EG, protocolo, buscador), orden, médicos con conteo,
  * catálogo de patologías agrupado por la categoría de tres caracteres, línea de resumen y el
  * protocolo con las vigencias del servicio.
  *
@@ -160,6 +160,18 @@ export const OPCIONES_ESTADO: readonly { valor: FiltroEstado; etiqueta: string }
   { valor: "cancelada", etiqueta: "Canceladas" },
 ];
 
+/** "" = todos. Una solicitud puede estar en más de uno: un estudio vencido y otro por vencer. */
+export type FiltroProtocolo = "" | "por_vencer" | "vencido" | "incompleto";
+
+export const OPCIONES_PROTOCOLO: readonly {
+  valor: Exclude<FiltroProtocolo, "">;
+  etiqueta: string;
+}[] = [
+  { valor: "por_vencer", etiqueta: "Por vencer" },
+  { valor: "vencido", etiqueta: "Vencido" },
+  { valor: "incompleto", etiqueta: "Incompleto" },
+];
+
 export interface Filtros {
   /** Id del médico; null = todos. */
   medico: string | null;
@@ -168,8 +180,8 @@ export interface Filtros {
   patologia: string;
   rt: boolean;
   eg: boolean;
-  /** Protocolo vencido o que vence en 30 días o menos. */
-  vence: boolean;
+  /** Cómo está el protocolo; "" = todos. */
+  protocolo: FiltroProtocolo;
   q: string;
 }
 
@@ -179,7 +191,7 @@ export const FILTROS_VACIOS: Filtros = {
   patologia: "",
   rt: false,
   eg: false,
-  vence: false,
+  protocolo: "",
   q: "",
 };
 
@@ -191,7 +203,7 @@ export function filtrosActivos(f: Filtros): number {
     Number(!!f.patologia) +
     Number(f.rt) +
     Number(f.eg) +
-    Number(f.vence)
+    Number(!!f.protocolo)
   );
 }
 
@@ -241,12 +253,30 @@ export function coincidePatologia(s: SolicitudServicio, patologia: string): bool
   return s.diagnosticoCie10 === patologia.slice(2);
 }
 
+/**
+ * Por vencer: alguno vence en 30 días o menos. Vencido: alguno ya venció, o vence antes de su
+ * cirugía. Incompleto: falta uno, porque lo pidieron de nuevo al suspenderla o porque, ya internado,
+ * en Piso no hay uno vigente. Cerrada u operada: ninguno.
+ */
+export function coincideProtocolo(
+  s: SolicitudServicio,
+  filtro: FiltroProtocolo,
+  hoy: string,
+): boolean {
+  if (!filtro) return true;
+  const { puntos } = protocoloDe(s, hoy);
+  if (filtro === "por_vencer") return puntos.some((p) => p.estado === "por_vencer");
+  if (filtro === "vencido") return puntos.some((p) => p.estado === "vencido" && !p.falta);
+  const piso = esActiva(s) ? s.estudios?.piso : null;
+  return puntos.some((p) => p.falta || (!!piso && !piso[p.punto]));
+}
+
 /** Los filtros, salvo los que se piden omitir (para contar en los selectores). */
 export function pasaFiltros(
   s: SolicitudServicio,
   f: Filtros,
   hoy: string,
-  omitir: { medico?: boolean; patologia?: boolean } = {},
+  omitir: { medico?: boolean; patologia?: boolean; protocolo?: boolean } = {},
 ): boolean {
   if (!omitir.patologia && !coincidePatologia(s, f.patologia)) return false;
   if (!omitir.medico && f.medico !== null && s.medicoId !== f.medico) return false;
@@ -257,7 +287,7 @@ export function pasaFiltros(
     const t = s.incapacidad?.tipo;
     if (!t || !((f.rt && t === "RT") || (f.eg && t === "EG"))) return false;
   }
-  if (f.vence && !protocoloDe(s, hoy).alerta) return false;
+  if (!omitir.protocolo && !coincideProtocolo(s, f.protocolo, hoy)) return false;
   return coincideBusqueda(s, f.q);
 }
 
@@ -548,8 +578,6 @@ export interface ProtocoloVisto {
   puntos: PuntoVisto[];
   /** El que vence primero. */
   primero: PuntoVisto;
-  /** Vencido o por vencer en 30 días o menos (el filtro «Vigencia por vencer»). */
-  alerta: boolean;
 }
 
 /**
@@ -580,7 +608,6 @@ export function protocoloDe(s: SolicitudServicio, hoy: string): ProtocoloVisto {
   return {
     puntos,
     primero,
-    alerta: puntos.some((p) => p.estado === "vencido" || p.estado === "por_vencer"),
   };
 }
 
