@@ -3,6 +3,7 @@
  *  - Piso, sugerido: cadera con reloj (más horas primero) → mayor estancia → niños (< 15) y adultos
  *    mayores (≥ 65); los detenidos, al final. Externa: el sugerido ya viene de la base.
  *  - Acomodo a mano (`cola_orden`): primero los acomodados, en su orden; los recién llegados después.
+ *    La externa que marcó la jefatura va antes que todos, hasta que la acomoden a mano (1495).
  */
 import { congelar, type DatoCambiado, type Visto } from "@/lib/dominio/guardado";
 import type { ColaMs, ItemColaMs } from "./tipos";
@@ -24,9 +25,11 @@ export function compararPisoSugerido(a: ItemColaMs, b: ItemColaMs): number {
 
 /** Aplica el acomodo a mano guardado sobre el orden sugerido. */
 export function conAcomodo(lista: readonly ItemColaMs[]): ItemColaMs[] {
+  const sinLugar = lista.filter((i) => i.posicion === null);
   return [
+    ...sinLugar.filter((i) => i.prioritaria),
     ...lista.filter((i) => i.posicion !== null).sort((a, b) => a.posicion! - b.posicion!),
-    ...lista.filter((i) => i.posicion === null),
+    ...sinLugar.filter((i) => !i.prioritaria),
   ];
 }
 

@@ -73,7 +73,7 @@ create or replace function pg_temp.solicitar(unidad text, nss text, nombre text,
                                              lado text default 'derecho', cie10 text default 'S52.3') returns uuid
 language sql as $$
   select app.fn_solicitar_externa(
-    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41),
+    jsonb_build_object('nss', nss, 'agregado', '1M1985OR', 'nombre', nombre, 'edad', 41, 'telefono', '9990000001'),
     jsonb_build_object('diagnostico_cie10', cie10, 'diagnostico_texto', 'Fractura en tres partes', 'lado', lado,
                        'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI de radio',
                        'prioritaria', false, 'ruta', ruta),
@@ -639,7 +639,7 @@ begin
   end loop;
   -- Lo nuevo no pasa de 300.
   perform pg_temp.como(pg_temp.u('d5'));
-  assert pg_temp.error_de(format($q$select app.fn_solicitar_externa('{"nss": "9000012688", "agregado": "1M1985OR", "nombre": "Largo", "edad": 41}',
+  assert pg_temp.error_de(format($q$select app.fn_solicitar_externa('{"nss": "9000012688", "agregado": "1M1985OR", "nombre": "Largo", "edad": 41, "telefono": "9990000001"}',
     jsonb_build_object('diagnostico_cie10', 'S52.3', 'procedimiento_cie9', '79.32', 'procedimiento_texto', 'RAFI', 'diagnostico_texto', %L::text), '{}', '{}', '{}', gen_random_uuid())$q$, repeat('a', 301)))
     like '22023:diagnostico:%300 letras%';
 

@@ -66,7 +66,7 @@ insert into public.residentes (personal_id, unidad_id, servicio_id, grado, rotan
 insert into public.personal (id, unidad_id, servicio_id, tipo, nombre_completo) values
   (pg_temp.u('c4'), pg_temp.u('a1'), pg_temp.u('b1'), 'medico_base', 'Darío Cuatro');
 insert into public.medicos_base (personal_id, unidad_id, servicio_id, matricula)
-  values (pg_temp.u('c4'), pg_temp.u('a1'), pg_temp.u('b1'), null);
+  values (pg_temp.u('c4'), pg_temp.u('a1'), pg_temp.u('b1'), '80700004');
 insert into privado.pines (personal_id, hash, version, pimienta_version, apagado_en)
   select x, crypt(pg_temp.ph(x, '135792'), gen_salt('bf', 4)), 2, 1,
          case when x = pg_temp.u('c5') then now() end

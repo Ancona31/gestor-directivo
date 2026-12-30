@@ -17,6 +17,7 @@ import {
   avisoAlResolver,
   desdeQueVale,
   idsParaTodos,
+  noSePuedeAutorizar,
   SEGUNDOS_DESHACER,
   esDeColegiada,
   textoCategoria,
@@ -329,7 +330,7 @@ export function BandejaSolicitudes({
                     {s.categoria === "residente" ? null : (
                       <button
                         type="button"
-                        disabled={saliendo.has(s.id)}
+                        disabled={saliendo.has(s.id) || noSePuedeAutorizar(s)}
                         onClick={() =>
                           hacer({
                             ids: [s.id],
@@ -412,7 +413,7 @@ export function BandejaSolicitudes({
                         <Boton
                           variante="tintado"
                           tamano="compacto"
-                          disabled={saliendo.has(s.id)}
+                          disabled={saliendo.has(s.id) || noSePuedeAutorizar(s)}
                           onClick={() =>
                             hacer({
                               ids: [s.id],
@@ -485,9 +486,24 @@ export function BandejaSolicitudes({
   );
 }
 
-/** Al residente se le ve el grado en su botón, no dos veces. */
+/** Al residente se le ve el grado en su botón, no dos veces; al médico de base, su matrícula. */
 const categoriaDe = (s: SolicitudBandeja, servicio: string) =>
-  textoCategoria(s.categoria === "residente" ? { ...s, grado: null } : s, servicio);
+  textoCategoria(s.categoria === "residente" ? { ...s, grado: null } : s, servicio) +
+  (s.matricula ? ` · matrícula ${s.matricula}` : "");
+
+/** Por qué no se puede autorizar, si no es por alguien de su lista (eso lo dice «Tiene la matrícula de»). */
+const faltaDe = (s: SolicitudBandeja): { titulo: string; texto: string } | null =>
+  s.matriculaDe === "otro_servicio"
+    ? {
+        titulo: "Su matrícula ya es de alguien de otro servicio",
+        texto: "Revísala con la persona. Si la escribió mal, no la autorices y que mande otra.",
+      }
+    : s.categoria === "medico_base" && !s.matricula
+      ? {
+          titulo: "No trae su matrícula",
+          texto: "No la autorices y pídele que mande otra con el enlace.",
+        }
+      : null;
 
 function Renglon({
   s,
@@ -511,7 +527,8 @@ function Renglon({
   enUno?: boolean;
 }) {
   const zona = useZona();
-  const p = s.parecido;
+  const falta = faltaDe(s);
+  const p = falta ? null : s.parecido;
   // Su ficha solo si ese nombre es de una sola persona del servicio.
   const suyas = p && !p.esSolicitud ? personas.filter((x) => x.nombre === p.nombre) : [];
   const el = suyas.length === 1 ? suyas[0]! : null;
@@ -561,16 +578,20 @@ function Renglon({
           <span className="flex items-start gap-2.5 rounded-[12px] bg-naranja-suave px-3 py-2.5 text-subencabezado text-pretty text-naranja-texto">
             <Icono nombre="atencion" tamano={18} grosor={2} className="mt-px shrink-0" />
             <span className="min-w-0">
-              <b className="block font-semibold">Se parece a {p.nombre}</b>
+              <b className="block font-semibold">
+                {s.matriculaDe ? "Tiene la matrícula de" : "Se parece a"} {p.nombre}
+              </b>
               {p.esSolicitud
                 ? "Otra solicitud que espera. Puede ser la misma persona dos veces."
                 : `${[grupo, desde ? `en el servicio desde el ${desde}` : null].filter(Boolean).join(" · ")}. ${
-                    el?.fuera !== undefined
-                      ? "Es suplente de fuera. Si es la misma persona, no la autorices: abre su ficha y ponle turno. Queda como médico de base con su historial."
-                      : aunNoEntra(el)
-                        ? "Ya está en la lista y aún no entra. Si es la misma persona, no la autorices: mándale otro código y conserva su lugar."
-                        : "Si es la misma persona y olvidó su PIN, no la autorices: restablece su PIN."
-                  }`}
+                    s.matriculaDe === "baja"
+                      ? "Está de baja. Si es la misma persona, no la autorices: reactívala en su ficha."
+                      : el?.fuera !== undefined
+                        ? "Es suplente de fuera. Si es la misma persona, no la autorices: abre su ficha y ponle turno. Queda como médico de base con su historial."
+                        : aunNoEntra(el)
+                          ? "Ya está en la lista y aún no entra. Si es la misma persona, no la autorices: mándale otro código y conserva su lugar."
+                          : "Si es la misma persona y olvidó su PIN, no la autorices: restablece su PIN."
+                  }${s.matriculaDe ? " Si es otra, escribió mal su matrícula: que mande otra solicitud." : ""}`}
               {ruta ? (
                 <EnlaceTransicion
                   href={ruta}
@@ -579,6 +600,16 @@ function Renglon({
                   Abrir su ficha
                 </EnlaceTransicion>
               ) : null}
+            </span>
+          </span>
+        </span>
+      ) : falta ? (
+        <span className="col-span-2 mt-1 @[640px]:col-start-2 @[640px]:-col-end-1" data-falta="">
+          <span className="flex items-start gap-2.5 rounded-[12px] bg-naranja-suave px-3 py-2.5 text-subencabezado text-pretty text-naranja-texto">
+            <Icono nombre="atencion" tamano={18} grosor={2} className="mt-px shrink-0" />
+            <span className="min-w-0">
+              <b className="block font-semibold">{falta.titulo}</b>
+              {falta.texto}
             </span>
           </span>
         </span>

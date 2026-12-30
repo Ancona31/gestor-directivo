@@ -2,13 +2,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Fecha } from "./Fecha";
 
-const verla = (enPiso: boolean) =>
+const verla = (enPiso: boolean, llamar = true) =>
   renderToStaticMarkup(
     <Fecha
       cirugia={{
         estado: "con_fecha",
         fecha: "2027-01-06",
         hora: "08:00",
+        llamar,
         faltan: [],
         pidio: false,
       }}
@@ -28,8 +29,9 @@ describe("mi fecha de cirugía", () => {
     }
   });
 
-  it("que esté atento al teléfono, solo a quien no está internado", () => {
+  it("que esté atento al teléfono, solo a quien no está internado y dejó uno", () => {
     expect(verla(false)).toContain("Esté atento al teléfono que le dio a su médico");
     expect(verla(true)).not.toContain("teléfono");
+    expect(verla(false, false)).not.toContain("teléfono");
   });
 });

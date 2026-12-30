@@ -109,7 +109,13 @@ test.describe("Cola de consulta externa en «Mi servicio» (1280)", () => {
     // El médico de base la manda con su sesión (la función de Q2B; la pantalla la prueba Q2B).
     const cliente = await dispositivoDe(e.j.servicioId, medico);
     const { data: solicitud, error } = await cliente.schema("app").rpc("fn_solicitar_externa", {
-      p_paciente: { nss: nssFicticio(), agregado: "1M1985OR", nombre: paciente, edad: 41 },
+      p_paciente: {
+        nss: nssFicticio(),
+        agregado: "1M1985OR",
+        nombre: paciente,
+        edad: 41,
+        telefono: "9990000001",
+      },
       p_cirugia: {
         diagnostico_cie10: "S52.3",
         diagnostico_texto: "Fractura de radio derecho",

@@ -37,6 +37,10 @@ Dos colas separadas, en pestañas, más las suspendidas:
   mandó, diagnóstico, operación, material, sangre, ambulatoria o con ingreso, y vigencia del
   protocolo («Vence VPA en 12 días»). Orden sugerido: riesgo de trabajo y prolongados → enfermedad
   general → sin incapacidad; el jefe reacomoda.
+- **Prioritaria de la jefatura** (Ángel, 29-dic; 1495): el jefe o su suplente la marca y la quita en el detalle de la solicitud,
+  en «Solicitudes». Al marcarla sube sola al principio de consulta externa (Piso sigue antes); si después el jefe la acomoda a mano,
+  queda donde la puso. En «Solicitudes» lleva «Prioritaria · Jefatura» y hay un filtro «Prioritarias». La prioridad que puso el
+  médico va aparte, como «Prioridad del médico»; en «Mis solicitudes» la marca de la jefatura no sale.
 - **Ordenar y filtrar dentro de la cola:**
   - Piso: por días de estancia (de más a menos o al revés), además del orden sugerido.
   - Consulta externa: filtros **RT** y **EG** (sin ninguno marcado se ven todos; no hay filtro
@@ -52,7 +56,13 @@ Dos colas separadas, en pestañas, más las suspendidas:
 
 Formulario corto, lista de ajustes:
 
-- Paciente: NSS y **agregado** (obligatorios), nombre, edad.
+- Paciente: NSS y **agregado** (obligatorios), nombre, edad y **dos teléfonos de contacto** (Ángel,
+  29-dic; 1490): el primero es obligatorio y el segundo puede ir vacío. Se guardan los 10 dígitos, sin
+  la clave del país. Administrativo los usa para llamarle. También se ven,
+  y se tocan para llamar, al abrir el detalle de la solicitud, en «Solicitudes» y en «Mis solicitudes»
+  (Ángel, 30-dic); en la lista, no.
+- **Observaciones para la jefatura** (Ángel, 29-dic; 1494), al final: opcional, hasta 500 letras. Las lee la jefatura al abrir el
+  detalle de la solicitud, y quien la mandó en «Mis solicitudes». El proveedor no las ve: lo del material se escribe en Material.
 - Diagnóstico (buscador CIE-10) y operación planeada (buscador CIE-9): código del catálogo y
   complemento opcional del médico (ver quirofano.md, «Código y complemento», 18-dic).
 - Material de osteosíntesis: sí/no; si sí, se elige una **plantilla por cirugía** (p. ej. «DHS») que
@@ -77,6 +87,12 @@ Formulario corto, lista de ajustes:
   meses, preanestésica 3 meses, laboratorios 3 meses. Son más largas que en Piso (laboratorios 30
   días) porque son pacientes programados, no hospitalizados; la de Piso no cambia.
 - El médico ve sus solicitudes y su estado (en cola, programada con fecha, suspendida).
+- **Comprobante del paciente** (Ángel, 29-dic; 1491): al mandar la solicitud, el botón principal es «Imprimir comprobante»: una
+  media carta con el hospital y el servicio, el paciente, la cirugía como la escribió el médico, quién la solicitó y qué día.
+  Sin número de afiliación ni diagnóstico, y dice que no es una fecha de cirugía. Su código QR abre la entrada del paciente de
+  Administrativo (1483), donde revisa si ya tiene fecha tentativa; si el hospital aún no abre esa dirección, sale sin código. Se
+  vuelve a imprimir desde «Mis solicitudes» mientras la cirugía siga pendiente. Lo imprimen quien la mandó y la jefatura, y cada
+  impresión queda en la bitácora.
 - **«Mis solicitudes»** (Ángel, 26-dic): en la computadora (640 o más de ancho) es la misma tabla, los
   mismos filtros y el mismo panel que «Solicitudes» de la jefatura, sin el médico, con «Nueva
   solicitud» y, bajo el estado, lo que necesita del médico. En el teléfono, en grupos (Necesita algo

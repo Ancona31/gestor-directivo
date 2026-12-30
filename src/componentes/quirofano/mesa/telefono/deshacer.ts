@@ -50,6 +50,10 @@ export const MAX_PASOS = 10;
 export const apilarPaso = (pila: readonly PasoMesa[], paso: PasoMesa): PasoMesa[] =>
   [...pila, paso].slice(-MAX_PASOS);
 
+/** Una recién apartada para hoy se deshace solo mientras sale su aviso (1489). */
+export const pasosMesaQueSePueden = (pila: PasoMesa[], hoy: string, conAviso: boolean) =>
+  conAviso ? pila : pila.filter((p) => p.tipo !== "apartar" || p.hacia.fecha > hoy);
+
 /** El lugar que ocupa una cirugía de la mesa (null: sin turno). */
 export function lugarDe(
   c: Pick<CirugiaMesa, "salaId" | "fecha" | "turno" | "espacio" | "turnoCompleto">,

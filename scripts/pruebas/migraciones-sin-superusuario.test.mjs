@@ -10,7 +10,8 @@
 // Regla para las migraciones desde 0989 (las anteriores ya están aplicadas):
 //  - una cláusula `set pg_trgm.…` (en `create function` o `alter function`), o recrear con
 //    pg_get_functiondef una función que la trae, exige antes en el mismo archivo la carga de
-//    pg_trgm: `execute format('select %I.word_similarity(...`, como en 0989;
+//    pg_trgm: `execute format('select %I.word_similarity(...`, como en 0989. Vale también cuando la
+//    función no va escrita en pg_get_functiondef sino en una lista que se recorre (así cayó 1485);
 //  - cualquier otro parámetro con punto (de extensión o inventado) no se fija en funciones.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,7 +24,9 @@ const ENCABEZADO =
   /create\s+(?:or\s+replace\s+)?function\s+([a-z_][\w.]*)\s*\(([\s\S]*?)\bas\s+\$/gi;
 const ALTERAR = /alter\s+function\s+([a-z_][\w.]*)\s*\([^)]*\)\s+set\s+([a-z_]+)\.[a-z_]+/gi;
 const SET_CON_PUNTO = /(?:^|\s)set\s+([a-z_]+)\.[a-z_]+\s*(?:=|to)\s/gi;
-const DEFINICION = /pg_get_functiondef\(\s*'([a-z_][\w.]*)\s*\(/gi;
+const DEFINICION = /pg_get_functiondef\(/i;
+// Una función citada con sus parámetros, dentro de pg_get_functiondef o en una lista: 'app.x(text)'.
+const CITADA = /'([a-z_][\w.]*)\s*\([^()']*\)'/gi;
 
 const nombre = (n) => (n.includes(".") ? n : `public.${n}`).toLowerCase();
 
@@ -44,8 +47,13 @@ export function revisarParametrosDeExtension(migraciones, desde = DESDE) {
         );
       }
     };
-    for (const m of sql.matchAll(DEFINICION)) {
-      if (conTrgm.has(nombre(m[1]))) exigir(m.index, "pg_trgm", `recrear ${m[1]}`);
+    if (DEFINICION.test(sql)) {
+      const vistas = new Set();
+      for (const m of sql.matchAll(CITADA)) {
+        if (!conTrgm.has(nombre(m[1])) || vistas.has(nombre(m[1]))) continue;
+        vistas.add(nombre(m[1]));
+        exigir(m.index, "pg_trgm", `recrear ${m[1]}`);
+      }
     }
     for (const m of sql.matchAll(ENCABEZADO)) {
       const prefijos = [...m[2].matchAll(SET_CON_PUNTO)].map((s) => s[1].toLowerCase());
@@ -100,6 +108,21 @@ describe("migraciones aplicables sin superusuario (Supabase alojado)", () => {
       ]);
     expect(con(antes)).toEqual([]);
     expect(con(despues)).toHaveLength(1);
+  });
+
+  it("detecta el parche de una lista de funciones, como el de 1485", () => {
+    const lista = `do $$ declare c record; begin
+  for c in select * from (values ('app.otra(text)', 'a', 'b'), ('app.buscar(text)', 'a', 'b')) x (f, a, b) loop
+    execute replace(pg_get_functiondef(c.f::regprocedure), c.a, c.b);
+  end loop; end $$;`;
+    const con = (sql) =>
+      revisarParametrosDeExtension([
+        { nombre: "0880_a.sql", sql: BUSCADOR },
+        { nombre: "0990_b.sql", sql },
+      ]);
+    expect(con(lista)).toHaveLength(1);
+    expect(con(lista)[0]).toMatch(/0990_b\.sql: recrear app\.buscar/);
+    expect(con(lista.replace("begin", `begin ${CARGAR}`))).toEqual([]);
   });
 
   it("detecta create y alter function con set pg_trgm.… u otro parámetro con punto", () => {
