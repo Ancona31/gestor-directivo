@@ -19,16 +19,29 @@ export function exigirATiempo(ms: number, cayo: number, limite = LIMITE_MS) {
     );
 }
 
-/** Una prueba que mide un toque: si cayó fuera de su ventana, se mide otra vez desde cero; a la tercera falla como «no válida». */
+/** Si el toque cayó fuera de su ventana, mide otra vez desde cero; a la tercera falla como «no válida». Lo demás, a la primera. */
+export async function repetirSiCaeFuera(
+  medir: () => Promise<void>,
+  alRepetir: (porque: string) => Promise<void>,
+) {
+  for (let vez = 1; ; vez++)
+    try {
+      return await medir();
+    } catch (error) {
+      if (!(error instanceof FueraDeVentana) || vez === VECES) throw error;
+      await alRepetir(error.message);
+    }
+}
+
+/** Una prueba que mide a cuánto cae un toque. */
 export function medida(titulo: string, cuerpo: (a: { browser: Browser }) => Promise<void>) {
-  test(titulo, async ({ browser }) => {
-    for (let vez = 1; ; vez++)
-      try {
-        return await cuerpo({ browser });
-      } catch (error) {
-        if (!(error instanceof FueraDeVentana) || vez === VECES) throw error;
-        test.info().annotations.push({ type: "medición repetida", description: error.message });
+  test(titulo, ({ browser }) =>
+    repetirSiCaeFuera(
+      () => cuerpo({ browser }),
+      async (porque) => {
+        test.info().annotations.push({ type: "medición repetida", description: porque });
         for (const c of browser.contexts()) await c.close();
-      }
-  });
+      },
+    ),
+  );
 }
