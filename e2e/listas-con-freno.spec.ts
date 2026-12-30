@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exigirATiempo, medida } from "./apoyo/a-tiempo";
 import { clienteJefe, uuid } from "./apoyo/mi-servicio-bloques";
 import {
   comoResidente,
@@ -22,7 +23,8 @@ test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });
 
 const EN_VIVO = { timeout: 30_000 };
-const MOMENTOS = [100, 400, 540, 1_000];
+// 500 y no más: ver `a-tiempo.ts`.
+const MOMENTOS = [100, 400, 500, 1_000];
 const TODOS = [
   ["teléfono", TELEFONO],
   ["iPad", IPAD],
@@ -139,11 +141,10 @@ async function tocarTras(page: Page, v: Pantalla, ms: number) {
     .poll(() => page.evaluate(() => (window as unknown as { sonda: Sonda }).sonda.toco))
     .toBe(cruce!.cae);
   expect(cruce!.iba).not.toBe(cruce!.cae);
-  if (ms < 600)
-    expect(
-      await page.evaluate(() => (window as unknown as { sonda: Sonda }).sonda.aLos),
-      "el toque llegó tarde: no prueba nada",
-    ).toBeLessThan(585);
+  exigirATiempo(
+    ms,
+    (await page.evaluate(() => (window as unknown as { sonda: Sonda }).sonda.aLos))!,
+  );
   return cruce!.cae;
 }
 
@@ -469,28 +470,29 @@ for (const l of LISTAS)
   for (const [aparato, viewport] of l.en ?? TODOS)
     for (const ms of MOMENTOS) {
       const cuenta = ms > 600;
-      test(`${l.lista} en ${aparato}: otra persona la mueve; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no abre a otro"}`, async ({
-        browser,
-      }) => {
-        const { e, quitar } = l.preparar
-          ? await l.preparar()
-          : { e: await nuevo(), quitar: undefined };
-        const page = await comoResidente(browser, e, viewport);
-        await l.llegar(page, e);
-        await vigilar(page, l.renglon, l.dentro, l.cae);
-        const antes = await l.abierto(page, e);
-        if (l.renglon === deLaFranja.renglon) {
-          // La completa otra persona: el primero que se ve.
-          const texto = await page.locator(l.renglon).locator("visible=true").first().innerText();
-          const letra = /Paciente Prueba ([A-Z])/.exec(texto)?.[1];
-          const n = letra ? LETRAS.indexOf(letra) : Number(/\b30(\d)\b/.exec(texto)![1]) - 1;
-          await e.resolver(n);
-        } else await (l.pasa ?? ((e: Escenario) => e.egresar(1)))(e, quitar);
-        const cae = await tocarTras(page, viewport, ms);
-        await page.waitForTimeout(2_000);
-        expect(await l.abierto(page, e)).toBe(cuenta ? cae : antes);
-        await page.context().close();
-      });
+      medida(
+        `${l.lista} en ${aparato}: otra persona la mueve; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no abre a otro"}`,
+        async ({ browser }) => {
+          const { e, quitar } = l.preparar
+            ? await l.preparar()
+            : { e: await nuevo(), quitar: undefined };
+          const page = await comoResidente(browser, e, viewport);
+          await l.llegar(page, e);
+          await vigilar(page, l.renglon, l.dentro, l.cae);
+          const antes = await l.abierto(page, e);
+          if (l.renglon === deLaFranja.renglon) {
+            // La completa otra persona: el primero que se ve.
+            const texto = await page.locator(l.renglon).locator("visible=true").first().innerText();
+            const letra = /Paciente Prueba ([A-Z])/.exec(texto)?.[1];
+            const n = letra ? LETRAS.indexOf(letra) : Number(/\b30(\d)\b/.exec(texto)![1]) - 1;
+            await e.resolver(n);
+          } else await (l.pasa ?? ((e: Escenario) => e.egresar(1)))(e, quitar);
+          const cae = await tocarTras(page, viewport, ms);
+          await page.waitForTimeout(2_000);
+          expect(await l.abierto(page, e)).toBe(cuenta ? cae : antes);
+          await page.context().close();
+        },
+      );
     }
 
 // ── «Cama anterior / siguiente»: no se mueven, pero llevan a otra ────────────
@@ -501,50 +503,62 @@ for (const [aparato, viewport, boton, abierto] of [
   for (const lado of [0, 1] as const)
     for (const ms of MOMENTOS) {
       const cuenta = ms > 600;
-      test(`«Cama ${lado ? "siguiente" : "anterior"}» en ${aparato}: egresan a la de al lado; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no lleva a otra"}`, async ({
-        browser,
-      }) => {
-        const e = await nuevo();
-        const page = await comoResidente(browser, e, viewport);
-        await porCama(page);
-        // En la tercera.
-        const tercera =
-          aparato === "iPad"
-            ? page.locator("[data-elegir-grupo]").nth(2)
-            : page.getByRole("button", { name: "Ir a cama 303" });
-        await tercera.click();
-        await expect.poll(() => abierto(page, e)).toBe("C");
-        await page.waitForTimeout(2_500); // el canal ya escucha
-        const c = (await page
-          .getByRole("button", { name: boton[lado], exact: true })
-          .boundingBox())!;
-        const punto = [c.x + c.width / 2, c.y + c.height / 2] as const;
-        await page.evaluate(() => {
-          const w = window as unknown as { cambio: number };
-          const camas = () =>
-            document.querySelectorAll('[aria-label^="Ir a cama"], [data-elegir-grupo]').length;
-          const habia = camas();
-          w.cambio = 0;
-          const mirar = () => {
-            if (camas() !== habia) w.cambio = performance.now();
-            else requestAnimationFrame(mirar);
-          };
-          mirar();
-        });
-        await e.egresar(lado ? 3 : 1);
-        await page.waitForFunction(
-          (ms) => {
-            const { cambio } = window as unknown as { cambio: number };
-            return cambio && performance.now() - cambio >= ms;
-          },
-          ms,
-          { polling: "raf", ...EN_VIVO },
-        );
-        await tocar(page, viewport, ...punto);
-        await page.waitForTimeout(1_500);
-        expect(await abierto(page, e)).toBe(cuenta ? (lado ? "E" : "A") : "C");
-        await page.context().close();
-      });
+      medida(
+        `«Cama ${lado ? "siguiente" : "anterior"}» en ${aparato}: egresan a la de al lado; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no lleva a otra"}`,
+        async ({ browser }) => {
+          const e = await nuevo();
+          const page = await comoResidente(browser, e, viewport);
+          await porCama(page);
+          // En la tercera.
+          const tercera =
+            aparato === "iPad"
+              ? page.locator("[data-elegir-grupo]").nth(2)
+              : page.getByRole("button", { name: "Ir a cama 303" });
+          await tercera.click();
+          await expect.poll(() => abierto(page, e)).toBe("C");
+          await page.waitForTimeout(2_500); // el canal ya escucha
+          const c = (await page
+            .getByRole("button", { name: boton[lado], exact: true })
+            .boundingBox())!;
+          const punto = [c.x + c.width / 2, c.y + c.height / 2] as const;
+          await page.evaluate(() => {
+            const w = window as unknown as { cambio: number; aLos?: number };
+            window.addEventListener(
+              "click",
+              (ev) => {
+                if (ev.isTrusted) w.aLos ??= performance.now() - w.cambio;
+              },
+              true,
+            );
+            const camas = () =>
+              document.querySelectorAll('[aria-label^="Ir a cama"], [data-elegir-grupo]').length;
+            const habia = camas();
+            w.cambio = 0;
+            const mirar = () => {
+              if (camas() !== habia) w.cambio = performance.now();
+              else requestAnimationFrame(mirar);
+            };
+            mirar();
+          });
+          await e.egresar(lado ? 3 : 1);
+          await page.waitForFunction(
+            (ms) => {
+              const { cambio } = window as unknown as { cambio: number };
+              return cambio && performance.now() - cambio >= ms;
+            },
+            ms,
+            { polling: "raf", ...EN_VIVO },
+          );
+          await tocar(page, viewport, ...punto);
+          const aLos = () =>
+            page.evaluate(() => (window as unknown as { aLos?: number }).aLos ?? null);
+          await expect.poll(aLos).not.toBeNull();
+          exigirATiempo(ms, (await aLos())!);
+          await page.waitForTimeout(1_500);
+          expect(await abierto(page, e)).toBe(cuenta ? (lado ? "E" : "A") : "C");
+          await page.context().close();
+        },
+      );
     }
 
 // ── Lo propio no espera ──────────────────────────────────────────────────────
