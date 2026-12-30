@@ -1,4 +1,4 @@
--- 1492 · «Esté atento al teléfono…» sale solo si la solicitud de su cirugía trae alguno (pedido 2026-12-29-129; número provisional,
+-- 1492 · «Esté atento al teléfono…» sale solo si la solicitud de su cirugía trae alguno (pedido 2026-12-29-129,
 -- después de la 1490 de Quirófano). La base dice si hay, nunca cuál: `llamar` en `cirugia` de app.atencion_inicio.
 do $$
 declare

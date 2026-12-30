@@ -120,7 +120,7 @@ async function solicitar(browser: Browser, servicioId: string, medico: string, n
   await campo("agregado").fill("1m1990or");
   await expect(campo("edad")).not.toHaveValue("");
   await campo("nombre").fill(nombre);
-  await campo("telefono").fill("5500000015");
+  await campo("telefono").fill("9990000001");
   for (const [catalogo, texto, codigo] of [
     ["CIE-10", "fractura radio", "S52"],
     ["CIE-9", "reduccion abierta radio", "79."],
