@@ -1670,6 +1670,7 @@ begin
     ('app.fn_nombrar_suplente(uuid, date, date, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anular_suplencia(uuid)', '{authenticated}'),
     ('app.persona_de_la_jefatura(public.personal, uuid)', '{}'),
+    ('app.matricula_de(uuid, uuid)', '{}'),  -- 1480: la leen las funciones de los formatos
     ('app.fn_editar_persona(uuid, text, text, jsonb, uuid)', '{authenticated}'),
     ('app.cambio_de_activo(uuid)', '{}'),
     ('app.revisar_cambio_de_activo(uuid, bigint)', '{}'),

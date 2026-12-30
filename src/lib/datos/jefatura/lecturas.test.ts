@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { SolicitudBandeja } from "@/lib/acceso/registro";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { SesionJefe } from "./comun";
-import { leerAvisosAcceso, leerConfiguracion, leerRol, leerTurnosDeHoy } from "./lecturas";
+import {
+  leerAvisosAcceso,
+  leerConfiguracion,
+  leerMiMatricula,
+  leerRol,
+  leerTurnosDeHoy,
+} from "./lecturas";
 
 /**
  * Lectores de la jefatura sin Next (§6, punto 5) con un cliente falso: el servicio sale de la
@@ -174,5 +180,21 @@ describe("lectores de la jefatura", () => {
     expect(r.total).toBe(3 + 1 + 1);
     expect(r.pinesBloqueados).toBe(2);
     expect(r.dispositivosNuevos).toBe(1);
+  });
+});
+
+describe("leerMiMatricula", () => {
+  const leer = (titular: boolean, tabla: string, data: unknown) => {
+    const { s } = clienteFalso({ [tabla]: [{ data, error: null }] });
+    return leerMiMatricula({ ...s, jefe: { ...s.jefe, titular } });
+  };
+  it("la del titular sale de `jefes`; sin renglón todavía no la escribe", async () => {
+    expect(await leer(true, "jefes", { matricula: "990101" })).toBe("990101");
+    expect(await leer(true, "jefes", null)).toBeNull();
+  });
+  it("la del suplente es la de médico de base; si su ficha no se lee aquí, no se enseña", async () => {
+    expect(await leer(false, "medicos_base", { matricula: "990202" })).toBe("990202");
+    expect(await leer(false, "medicos_base", { matricula: null })).toBeNull();
+    expect(await leer(false, "medicos_base", null)).toBeUndefined();
   });
 });
