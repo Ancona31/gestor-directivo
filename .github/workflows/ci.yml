@@ -308,9 +308,10 @@ jobs:
 
   # La misma suite "como si fueran" las horas traicioneras de Mérida, para que el CI no dependa de
   # la hora a la que corre: justo después del cambio de guardia (07:05), justo después de la
-  # medianoche (00:10) y el último día del mes a las 23:50 (en UTC ya es otro día y otro mes; no
-  # más tarde: de 23:59 a 00:00 los turnos de atención están cerrados por diseño, ver
-  # docs/estado/reportes/f1-pruebas-sin-hora.md). Postgres desechable con libfaketime, sin tocar
+  # medianoche (00:10) y el último día del mes a las 23:30 (en UTC ya es otro día y otro mes; no
+  # más tarde: el reloj sigue corriendo, y la suite, que ha tardado hasta 11 min, debe acabar antes de las
+  # 23:59, cuando se cierran los turnos de atención, y de la medianoche, que le cambiaría el día a media
+  # prueba; ver docs/estado/reportes/f1-pruebas-sin-hora.md). Postgres desechable con libfaketime, sin tocar
   # el esquema: ver scripts/bd-reloj.sh.
   base-de-datos-horas:
     name: base-de-datos-horas (${{ matrix.nombre }})
@@ -326,7 +327,7 @@ jobs:
         include:
           - { nombre: "07:05", accion: todo, horas: "hoy 07:05" }
           - { nombre: "00:10", accion: todo, horas: "hoy 00:10" }
-          - { nombre: fin de mes, accion: todo, horas: "fin_de_mes 23:50" }
+          - { nombre: fin de mes, accion: todo, horas: "fin_de_mes 23:30" }
           # La prueba de la demo (bd:demo:probar: siembra, resiembra, ninguna fecha futura ni anterior al
           # ingreso, retiro) a las mismas horas y a las que la rompieron: 07:02 (la guardia acaba de
           # empezar: el PR 22 se detuvo por eso), 07:47 (aún sembraba laboratorios en el futuro) y el
