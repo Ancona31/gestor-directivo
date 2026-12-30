@@ -1,6 +1,8 @@
 "use client";
 
 import { liberarHojas, type HojaDibujada } from "@/componentes/impresion/pdf";
+import { MINUTOS_RECIEN_IMPRESA } from "@/lib/dominio/censo";
+import { esCampoDeHoja, type CampoDeHoja } from "@/lib/dominio/hoja-al-dia";
 
 /** Resolución del papel en escritorio (ver HojaSolicitud): 300 ppp sin pasar del límite de lienzo de Safari. */
 export const PAPEL = { ppp: 300, maxLado: 4400 } as const;
@@ -19,19 +21,31 @@ export class NoSeGenero extends Error {
 export const porQueNoSeGenero = (e: unknown, sino: string) =>
   e instanceof TypeError ? SIN_CONEXION : e instanceof Error ? e.message : sino;
 
+/** Una hoja con folio que ya no dice lo de hoy: lo decidió el servidor. */
+export interface PorRevisar {
+  hojaId: string;
+  pendienteId: string;
+  folio: number | null;
+  cambio: CampoDeHoja[];
+}
+
 export interface VariasHojas {
-  blob: Blob;
+  /** Nulo si todas quedaron por revisar. */
+  blob: Blob | null;
   nombre: string;
   /** Las hojas registradas, en el orden del PDF. */
   hojas: { hojaId: string; pendienteId: string; folio: number | null }[];
+  porRevisar: PorRevisar[];
 }
 
 /**
  * Un PDF con varias solicitudes: las que faltan (`pendientes`, cada una con su clave) o las que ya tienen
- * su hoja con folio (`hojas`, que se vuelven a mandar sin registrar nada).
+ * su hoja con folio (`hojas`, que se vuelven a mandar sin registrar nada). Las que ya no dicen lo de hoy
+ * vienen aparte; con `ver`, también en el PDF, para mirarlas.
  */
 export async function pedirVarias(
-  cuerpo: { pendientes: { pendienteId: string; clave: string }[] } | { hojas: string[] },
+  cuerpo:
+    { pendientes: { pendienteId: string; clave: string }[] } | { hojas: string[]; ver?: boolean },
 ): Promise<VariasHojas> {
   const r = await fetch("/api/formatos/todas", {
     method: "POST",
@@ -50,8 +64,11 @@ export async function pedirVarias(
     (r.headers.get(cabecera) ?? "").split(",").filter((x) => x !== "");
   const pendientes = lista("X-Formatos-Pendientes");
   const folios = lista("X-Formatos-Folios");
+  const cambios = lista("X-Formatos-Cambio");
+  const deQuien = lista("X-Formatos-Por-Revisar-De");
+  const susFolios = lista("X-Formatos-Por-Revisar-Folios");
   return {
-    blob: await r.blob(),
+    blob: r.status === 204 ? null : await r.blob(),
     nombre:
       /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ??
       "solicitudes.pdf",
@@ -59,6 +76,12 @@ export async function pedirVarias(
       hojaId,
       pendienteId: pendientes[i] ?? "",
       folio: Number(folios[i]) || null,
+    })),
+    porRevisar: lista("X-Formatos-Por-Revisar").map((hojaId, i) => ({
+      hojaId,
+      pendienteId: deQuien[i] ?? "",
+      folio: Number(susFolios[i]) || null,
+      cambio: (cambios[i] ?? "").split("+").filter(esCampoDeHoja),
     })),
   };
 }
@@ -70,9 +93,12 @@ export interface Papel {
   dibujadas: readonly HojaDibujada[] | null;
 }
 
-/** El último papel que salió, solo en memoria: uno a la vez, y el anterior se suelta. */
+/**
+ * El último papel que salió, solo en memoria: uno a la vez, y el anterior se suelta. Vale 10 minutos; después
+ * se vuelve a pedir, y el servidor dice si algo cambió.
+ */
 export function guardaPapel() {
-  let actual: (Papel & { de: string; url: string }) | null = null;
+  let actual: (Papel & { de: string; url: string; en: number }) | null = null;
   const soltar = () => {
     if (!actual) return;
     const { url, dibujadas } = actual;
@@ -93,10 +119,13 @@ export function guardaPapel() {
         return actual;
       }
       soltar();
-      actual = { ...p, de: llave(hojas), url: URL.createObjectURL(p.blob) };
+      actual = { ...p, de: llave(hojas), url: URL.createObjectURL(p.blob), en: Date.now() };
       return actual;
     },
     /** El de exactamente esas hojas, en ese orden. */
-    de: (hojas: readonly { hojaId: string }[]) => (actual?.de === llave(hojas) ? actual : null),
+    de: (hojas: readonly { hojaId: string }[]) =>
+      actual?.de === llave(hojas) && Date.now() - actual.en < MINUTOS_RECIEN_IMPRESA * 60_000
+        ? actual
+        : null,
   };
 }

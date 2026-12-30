@@ -20,7 +20,14 @@ import {
   marcarImpresasAccion,
   noSeImprimioAccion,
 } from "../acciones-ciclo";
-import { guardaPapel, PAPEL, pedirVarias, porQueNoSeGenero, type Papel } from "./pedir";
+import {
+  guardaPapel,
+  PAPEL,
+  pedirVarias,
+  porQueNoSeGenero,
+  type Papel,
+  type PorRevisar,
+} from "./pedir";
 
 /** Una hoja que ya salió: lo que hace falta para regresarla y volver a mandarla. */
 export interface HojaQueSalio {
@@ -55,6 +62,16 @@ export const esperaAlDialogo = () => "userAgentData" in navigator;
 /** Las que salieron juntas la última vez: sobrevive a cambiar de pantalla (solo ids y nombres, en memoria). */
 let ultimasJuntas: readonly HojaQueSalio[] = [];
 
+/** Lo que se agrega al aviso: qué no se tocó, qué falta y, si algo cambió, cómo revisarlo. */
+interface Nota {
+  texto?: string;
+  revisar?: () => void;
+}
+
+/** «Falta revisar 1: Interconsulta · Paciente»: cambiaron desde que se imprimieron. */
+export const faltaRevisar = (nombres: readonly string[]) =>
+  `Falta revisar ${nombres.length}: ${nombres.join("; ")}`;
+
 /** «R1 Tun ya le agregó una foto…»: lo que no se tocó y por qué; varias, con la cuenta. */
 function loQueNoSeToco(fallas: readonly { error: string }[]): string | undefined {
   if (!fallas.length) return undefined;
@@ -71,7 +88,8 @@ function loQueNoSeToco(fallas: readonly { error: string }[]): string | undefined
  *    «Falta pedir» y se dice.
  *  - «Dejar pendiente»: solo regresa.
  * Primero contesta la base: no sale papel de algo que otra persona ya movió. Lo que no se pudo regresar
- * dice quién y qué, y no se imprime.
+ * dice quién y qué, y no se imprime. Pasados 10 minutos, si la hoja ya no dice lo de hoy, no sale: se abre
+ * para revisarla (Ángel, 30 dic). Lo decide el servidor.
  *
  * Es la pieza común para cualquier hoja ligada a un pendiente: `salieron` pone el aviso y `regresar` lo
  * deshace desde donde sea. El vale de material tiene la suya (`useImprimirVale`, de Material), que no
@@ -83,6 +101,7 @@ export function useImpresiones({
   sePidio,
   noSalieron,
   releer,
+  revisarHoja,
 }: {
   mostrar: (a: AvisoDeImpresion) => void;
   revisar: <T>(r: Resultado<T>) => r is { ok: true; valor: T };
@@ -91,6 +110,8 @@ export function useImpresiones({
   /** Lo mismo con lo que regresa a «Falta pedir». */
   noSalieron: (pendienteIds: readonly string[]) => { guardado: () => void; fallo: () => void };
   releer: () => void;
+  /** Abre la hoja con folio que ya no dice lo de hoy, para elegir con cuáles datos sale. */
+  revisarHoja: (h: PorRevisar) => void;
 }) {
   const papel = useRef<ReturnType<typeof guardaPapel>>(null);
   const suPapel = () => (papel.current ??= guardaPapel());
@@ -165,7 +186,7 @@ export function useImpresiones({
     /** Salieron: el aviso con sus salidas. `vez`: desde la segunda, también el documento (Safari puede abrir en blanco). */
     const salieron = (
       items: readonly HojaQueSalio[],
-      o: { papel?: Papel; vez?: number; mensaje?: string; nota?: string } = {},
+      o: { papel?: Papel; vez?: number; mensaje?: string; nota?: Nota } = {},
     ) => {
       const { vez = 1, mensaje, nota } = o;
       if (!items.length) return;
@@ -179,20 +200,21 @@ export function useImpresiones({
       };
       mostrar({
         titulo: una(items, "Solicitud impresa", `${items.length} solicitudes impresas`),
-        mensaje: [mensaje ?? una(items, items[0].nombre, "Ahora a recabar"), nota]
+        mensaje: [mensaje ?? una(items, items[0].nombre, "Ahora a recabar"), nota?.texto]
           .filter(Boolean)
           .join(" · "),
         icono: "imprimir",
         tono: "verde",
         desdeQueVuelve: true,
         acciones: [
+          ...(nota?.revisar ? [{ etiqueta: "Revisar", alElegir: nota.revisar }] : []),
           {
             etiqueta: una(items, "No se imprimió", "Ninguna se imprimió"),
             icono: "imprimir",
             alElegir: regresarlas(true),
           },
           dejar,
-          ...(vez > 1 && p
+          ...(vez > 1 && p && !nota?.revisar
             ? [
                 {
                   etiqueta: "Abrir el documento",
@@ -267,7 +289,7 @@ export function useImpresiones({
       items: readonly HojaQueSalio[],
       p: Papel,
       vez: number,
-      nota?: string,
+      nota?: Nota,
       pedidos = items.map((x) => ({ id: x.hojaId, clave: crypto.randomUUID() })),
     ): Promise<void> => {
       const r = await enviarAccion(
@@ -295,7 +317,7 @@ export function useImpresiones({
         salieron(suyas, {
           papel: suyas.length === items.length ? p : undefined,
           vez,
-          nota: [nota, noSeMarco].filter(Boolean).join(" · ") || undefined,
+          nota: { ...nota, texto: [nota?.texto, noSeMarco].filter(Boolean).join(" · ") },
         });
       else
         mostrar({
@@ -304,42 +326,71 @@ export function useImpresiones({
             "Se imprimió, pero no se marcó",
             "Se imprimieron, pero no se marcaron",
           ),
-          mensaje: noSeMarco ?? "Ya estaba pedida.",
+          mensaje: [noSeMarco ?? "Ya estaba pedida.", nota?.revisar && nota.texto]
+            .filter(Boolean)
+            .join(" · "),
           icono: "atencion",
           tono: "naranja",
+          acciones: nota?.revisar ? [{ etiqueta: "Revisar", alElegir: nota.revisar }] : undefined,
         });
     };
 
     /** Abre la impresión con las hojas que ya tienen folio, sin registrar otra. */
     const abrir = async (todas: readonly HojaQueSalio[], vez: number, nota?: string) => {
-      const [items, ...faltan] = tandasDeSolicitudes(todas);
+      const [tanda, ...faltan] = tandasDeSolicitudes(todas);
+      let items = tanda;
+      let revisar: PorRevisar[] = [];
       const senal = enCamino.senal();
       let p = suPapel().de(items);
       try {
         if (!p) {
           const r = await pedirVarias({ hojas: items.map((x) => x.hojaId) });
           if (senal.aborted) return;
-          p = suPapel().poner(items, { blob: r.blob, nombre: r.nombre, dibujadas: null });
+          revisar = r.porRevisar;
+          items = tanda.filter((x) => !revisar.some((y) => y.hojaId === x.hojaId));
+          if (r.blob)
+            p = suPapel().poner(items, { blob: r.blob, nombre: r.nombre, dibujadas: null });
         }
       } catch (e) {
         return noAbrio(todas, null, vez, porQueNoSeGenero(e, "No se pudo preparar la hoja."));
       }
+      const deRevisar = revisar.length
+        ? faltaRevisar(
+            tanda.filter((x) => !items.includes(x)).map((x) => x.nombre || "una solicitud"),
+          )
+        : undefined;
+      const revisarla = revisar.length ? () => revisarHoja(revisar[0]) : undefined;
+      if (!p) {
+        if (todas.length === 1 && revisarla) return revisarla();
+        return mostrar({
+          titulo: "Cambiaron desde que se imprimieron",
+          mensaje: [deRevisar, "Están en «Falta pedir»", nota].filter(Boolean).join(" · "),
+          icono: "atencion",
+          tono: "naranja",
+          acciones: revisarla ? [{ etiqueta: "Revisar", alElegir: revisarla }] : undefined,
+        });
+      }
       const listo = p;
+      const quedan = todas.filter((x) => !revisar.some((y) => y.hojaId === x.hojaId));
+      const conRevisar = (t: string) => [t, deRevisar].filter(Boolean).join(" ");
       // Más de las que caben en un PDF: donde `print()` no espera, las demás quedan en «Falta pedir».
       const cuantasFaltan = faltan.flat().length;
       const siguen = cuantasFaltan
         ? `Quedan ${cuantasFaltan} en «Falta pedir»: están en «Imprimir solicitudes».`
         : undefined;
-      const conLoQueFalta = [nota, siguen].filter(Boolean).join(" · ") || undefined;
+      const conLoQueFalta: Nota = {
+        texto: [deRevisar, nota, siguen].filter(Boolean).join(" · "),
+        revisar: revisarla,
+      };
       const camino = caminoDeEntrega(leerEntorno(window.matchMedia("(max-width: 639px)").matches));
       if (camino !== "imprimir") {
         const archivo = new File([listo.blob], listo.nombre, { type: "application/pdf" });
         if (!puedeCompartir(archivo))
-          return noAbrio(todas, listo, vez, "Este navegador no deja compartirla.");
+          return noAbrio(quedan, listo, vez, conRevisar("Este navegador no deja compartirla."));
         const compartirla = async () => {
           if ((await compartir(archivo, listo.nombre)) === "compartido")
             return marcar(items, listo, vez, conLoQueFalta);
-          noAbrio(todas, listo, vez, "No se compartió.");
+          noAbrio(quedan, listo, vez, conRevisar("No se compartió."));
         };
         // La hoja de compartir exige un toque: si se gastó esperando a la base, se pide otro.
         if (toqueVigente() === true) return compartirla();
@@ -360,9 +411,14 @@ export function useImpresiones({
       try {
         listo.dibujadas ??= await dibujarHojas(listo.blob, PAPEL);
         if ((await imprimirHojas(listo.dibujadas, senal)) !== "abierto")
-          return noAbrio(todas, listo, vez, "El navegador no abrió la impresión.");
+          return noAbrio(quedan, listo, vez, conRevisar("El navegador no abrió la impresión."));
       } catch {
-        return noAbrio(todas, listo, vez, "No se pudo preparar la hoja para imprimir.");
+        return noAbrio(
+          quedan,
+          listo,
+          vez,
+          conRevisar("No se pudo preparar la hoja para imprimir."),
+        );
       }
       await marcar(items, listo, vez, conLoQueFalta);
     };
@@ -468,7 +524,7 @@ export function useImpresiones({
     };
 
     return { salieron, regresar, entregadas, entregarVarias };
-  }, [deshacer, enCamino, mostrar, recordarJuntas, releer, revisar, sePidio]);
+  }, [deshacer, enCamino, mostrar, recordarJuntas, releer, revisar, revisarHoja, sePidio]);
 
   return useMemo(() => ({ ...impresion, juntas }), [impresion, juntas]);
 }

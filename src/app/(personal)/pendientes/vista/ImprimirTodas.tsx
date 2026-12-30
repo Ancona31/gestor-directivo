@@ -25,7 +25,11 @@ import {
   SIN_CONEXION,
   type Papel,
 } from "../../_piso/formatos/pedir";
-import { esperaAlDialogo, type HojaQueSalio } from "../../_piso/formatos/useImpresiones";
+import {
+  esperaAlDialogo,
+  faltaRevisar,
+  type HojaQueSalio,
+} from "../../_piso/formatos/useImpresiones";
 
 interface Listo {
   blob: Blob;
@@ -34,13 +38,18 @@ interface Listo {
   /** Hojas registradas (formatos_emitidos) y de qué son, para marcarlas impresas cuando salgan. */
   hojas: Emitida[];
   /** Con más de las que caben en un PDF: las tandas de esta vuelta y cuál es esta. */
-  tandas: Hoja[][];
+  tandas: PorImprimir[][];
   cual: number;
 }
 
 interface Hoja {
   id: string;
   nombre: string;
+}
+
+/** Un pendiente que falta: `corto` lo nombra con su lugar («cama 301, Interconsulta»). */
+interface PorImprimir extends Hoja {
+  corto: string;
 }
 
 /** Una hoja con folio: su `id` es el de la hoja. */
@@ -68,8 +77,16 @@ interface Vuelta {
   propias: HojaQueSalio[];
   /** El papel, si salieron todas en uno: abrirlo otra vez no lo vuelve a pedir. */
   papel?: Papel;
+  /** Las que ya no dicen lo de hoy: no salieron. */
+  porRevisar: PorImprimir[];
 }
-const nuevaVuelta = (): Vuelta => ({ salieron: 0, sinMarcar: [], motivo: "", propias: [] });
+const nuevaVuelta = (): Vuelta => ({
+  salieron: 0,
+  sinMarcar: [],
+  motivo: "",
+  propias: [],
+  porRevisar: [],
+});
 
 /**
  * «Imprimir todas» (p9; Ángel, 16 dic): las solicitudes que faltan, en UN PDF (`/api/formatos/todas`:
@@ -82,17 +99,22 @@ const nuevaVuelta = (): Vuelta => ({ salieron: 0, sinMarcar: [], motivo: "", pro
  * nada más (Safari y Firefox, un toque por tanda); en el teléfono, un toque por cada hoja de compartir.
  * El aviso del final trae «Ninguna se imprimió» y «Dejar pendientes» (`useImpresiones`). «Ya las entregué
  * sin imprimir» las pasa a «recabar» sin hoja de Argus.
+ * La que ya tenía folio y ya no dice lo de hoy no sale con las demás: queda en «Falta revisar», con
+ * «Revisar» (Ángel, 30 dic). Lo decide el servidor.
  */
 export function ImprimirTodas({
   pendientes,
   abierta,
   alTerminar,
+  alRevisar,
 }: {
   /** La hoja está a la vista: al cerrarla no sale ninguna tanda más. */
   abierta: boolean;
   /** Los que faltan ahora; con menos de dos no hay «todas». */
-  pendientes: readonly Hoja[];
+  pendientes: readonly PorImprimir[];
   alTerminar: () => void;
+  /** Abre la hoja de ese pendiente, para ver qué cambió y elegir con cuáles datos sale. */
+  alRevisar: (pendienteId: string) => void;
 }) {
   const piso = usePiso();
   const router = useRouter();
@@ -130,6 +152,16 @@ export function ImprimirTodas({
     setAviso(null);
     setError(null);
   }
+
+  // Al volver a abrir se pregunta otra vez: pudo cambiar.
+  const [revisar, setRevisar] = useState<readonly PorImprimir[]>([]);
+  const [estaba, setEstaba] = useState(abierta);
+  if (estaba !== abierta) {
+    setEstaba(abierta);
+    setRevisar([]);
+  }
+  const porRevisar = pendientes.filter((x) => revisar.some((y) => y.id === x.id));
+  const porImprimir = pendientes.filter((x) => !porRevisar.includes(x));
 
   // Cerrar cancela: lo que se preparaba ya no se imprime ni se marca. Cada vuelta lleva su señal (pedido 115).
   const [papel] = useState(controlDePapel);
@@ -179,11 +211,18 @@ export function ImprimirTodas({
   };
   /** Ya salieron todas las tandas, o las que alcanzaron antes de cerrar la hoja. */
   const terminar = (cerrada = false) => {
-    const { salieron: impresas, sinMarcar, motivo, propias, papel: suPapel } = vuelta.current;
+    const v = vuelta.current;
+    const { salieron: impresas, sinMarcar, motivo, propias, papel: suPapel } = v;
+    const nuevas = v.porRevisar.splice(0);
+    if (nuevas.length && !cerrada) setRevisar((l) => [...l, ...nuevas]);
+    // Con la hoja ya cerrada, lo dice el aviso.
+    const nota =
+      nuevas.length && cerrada ? { texto: faltaRevisar(nuevas.map((x) => x.corto)) } : undefined;
     // Las que sí quedaron se pueden regresar aunque otra no se haya marcado.
     if (propias.length)
       piso.impresion.salieron(propias, {
         papel: suPapel && propias.length === impresas ? suPapel : undefined,
+        nota,
       });
     if (sinMarcar.length) {
       setFaltaron(sinMarcar);
@@ -191,10 +230,10 @@ export function ImprimirTodas({
       setFase("faltaron");
       return;
     }
-    if (!propias.length)
+    if (!propias.length && impresas)
       piso.avisar({
         titulo: impresas === 1 ? "Solicitud impresa" : `${impresas} solicitudes impresas`,
-        mensaje: "Ahora a recabar",
+        mensaje: ["Ahora a recabar", nota?.texto].filter(Boolean).join(" · "),
         icono: "imprimir",
         tono: "verde",
       });
@@ -202,7 +241,7 @@ export function ImprimirTodas({
     setFaltaron([]);
     setListo(null);
     setFase("listo");
-    if (!cerrada) alTerminar();
+    if (!cerrada && !nuevas.length && !porRevisar.length) alTerminar();
   };
   /** Salió esta tanda: se marca y sigue la siguiente, sin perder las que ya salieron. */
   const salio = async (
@@ -291,12 +330,12 @@ export function ImprimirTodas({
     vuelta.current = nuevaVuelta();
     setSalidas(new Set());
     setLoteVisto(ids(pendientes));
-    return preparar(tandasDeSolicitudes(pendientes), 0, senal);
+    return preparar(tandasDeSolicitudes(porImprimir), 0, senal);
   };
 
   /** Pide el PDF de una tanda y lo entrega. `dialogo`: la anterior salió con el diálogo de impresión. */
   const preparar = async (
-    tandas: Hoja[][],
+    tandas: PorImprimir[][],
     cual: number,
     senal: AbortSignal,
     dialogo = false,
@@ -313,6 +352,14 @@ export function ImprimirTodas({
           clave: claveDe(claves.current, x.id),
         })),
       });
+      vuelta.current.porRevisar.push(
+        ...estas.filter((x) => r.porRevisar.some((y) => y.pendienteId === x.id)),
+      );
+      if (!r.blob) {
+        if (senal.aborted) return vuelta.current.salieron ? terminar(true) : setFase("listo");
+        if (cual + 1 < tandas.length) return preparar(tandas, cual + 1, senal, dialogo);
+        return terminar();
+      }
       const l: Listo = {
         blob: r.blob,
         url: URL.createObjectURL(r.blob),
@@ -362,31 +409,36 @@ export function ImprimirTodas({
 
   const ocupado = fase === "preparando" || fase === "marcando";
   const n = pendientes.length;
-  if (n < 2 && fase === "listo" && !error) return null;
+  const conBoton = fase !== "listo" || Boolean(error) || (n > 1 && porImprimir.length > 0);
+  if (!conBoton && !porRevisar.length) return null;
   const deCuantas = tanda.de > 1 ? ` · ${tanda.cual + 1} de ${tanda.de}` : "";
   return (
     <div className="flex flex-col gap-2 pb-2" data-imprimir-todas="">
-      <Boton
-        icono={fase === "compartir" ? "compartir" : "imprimir"}
-        ancho="completo"
-        cargando={ocupado}
-        disabled={entregando}
-        textoCargando={`${fase === "marcando" ? "Marcando…" : "Preparando…"}${deCuantas}`}
-        onClick={() => void imprimir()}
-        data-imprimir-todas-boton=""
-      >
-        {fase === "compartir"
-          ? `Compartir o imprimir${deCuantas}`
-          : fase === "siguiente"
-            ? `Imprimir las siguientes${deCuantas}`
-            : fase === "abrir"
-              ? "Abrir el documento"
-              : fase === "reintentar"
-                ? "Imprimir otra vez"
-                : fase === "faltaron"
-                  ? "Marcar las que faltaron"
-                  : `Imprimir todas (${n})`}
-      </Boton>
+      {conBoton ? (
+        <Boton
+          icono={fase === "compartir" ? "compartir" : "imprimir"}
+          ancho="completo"
+          cargando={ocupado}
+          disabled={entregando}
+          textoCargando={`${fase === "marcando" ? "Marcando…" : "Preparando…"}${deCuantas}`}
+          onClick={() => void imprimir()}
+          data-imprimir-todas-boton=""
+        >
+          {fase === "compartir"
+            ? `Compartir o imprimir${deCuantas}`
+            : fase === "siguiente"
+              ? `Imprimir las siguientes${deCuantas}`
+              : fase === "abrir"
+                ? "Abrir el documento"
+                : fase === "reintentar"
+                  ? "Imprimir otra vez"
+                  : fase === "faltaron"
+                    ? "Marcar las que faltaron"
+                    : porRevisar.length
+                      ? `Imprimir las demás (${porImprimir.length})`
+                      : `Imprimir todas (${n})`}
+        </Boton>
+      ) : null}
       {listo && fase !== "listo" && !ocupado && fase !== "faltaron" && fase !== "siguiente" ? (
         <Boton variante="gris" ancho="completo" onClick={() => descargar(listo.url, listo.nombre)}>
           Descargar el PDF
@@ -400,6 +452,42 @@ export function ImprimirTodas({
         >
           {`Preparar las siguientes · ${listo.cual + 2} de ${listo.tandas.length}`}
         </Boton>
+      ) : null}
+      {porRevisar.length && !ocupado ? (
+        <section
+          aria-label="Falta revisar"
+          data-falta-revisar={porRevisar.length}
+          className="rounded-2xl bg-naranja-suave px-4 py-3"
+        >
+          <p role="status" className="text-subencabezado font-semibold text-naranja-texto">
+            {porRevisar.length === 1
+              ? faltaRevisar(porRevisar.map((x) => x.corto))
+              : `Falta revisar ${porRevisar.length}`}
+          </p>
+          <p className="text-pie text-texto-secundario">
+            {porRevisar.length === 1 ? "Su hoja" : "Sus hojas"} con folio ya no{" "}
+            {porRevisar.length === 1 ? "dice" : "dicen"} lo de hoy.
+          </p>
+          <ul role="list" className="flex list-none flex-col gap-2 pt-2 pl-0">
+            {porRevisar.map((x) => (
+              <li key={x.id} className="flex min-h-toque items-center gap-3">
+                {porRevisar.length > 1 ? (
+                  <span className="min-w-0 flex-1 text-subencabezado text-texto">
+                    {x.corto[0].toUpperCase() + x.corto.slice(1)}
+                  </span>
+                ) : null}
+                <Boton
+                  tamano="compacto"
+                  aria-label={`Revisar: ${x.corto}`}
+                  onClick={() => alRevisar(x.id)}
+                  data-revisar={x.id}
+                >
+                  Revisar
+                </Boton>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       {n > 1 && !ocupado && fase !== "faltaron" ? (
         <Boton

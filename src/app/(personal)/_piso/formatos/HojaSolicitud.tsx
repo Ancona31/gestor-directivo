@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Boton, clases, FilaLista, Hoja, IndicadorActividad, Lista, Modal } from "@/componentes/ui";
+import {
+  Aviso,
+  Boton,
+  clases,
+  FilaLista,
+  Hoja,
+  IndicadorActividad,
+  Lista,
+  Modal,
+} from "@/componentes/ui";
 import { haceCuanto, type HojaRegresada } from "@/lib/dominio/censo";
 import type { Avance } from "@/lib/dominio/formatos-pendiente";
 import {
@@ -26,6 +35,7 @@ import {
   type RegionRx,
   type RenglonMaterial,
 } from "@/lib/dominio/formatos";
+import { textoDeLoQueCambio, type CampoDeHoja } from "@/lib/dominio/hoja-al-dia";
 import {
   compartir,
   controlDePapel,
@@ -168,7 +178,8 @@ type Fase = "captura" | "preparando" | "compartir" | "abrir" | "reintentar" | "m
  * Un pendiente de solicitud en su primer tiempo (`ciclo`) abre aquí; «Ya la entregué sin imprimir»
  * también avanza y queda registrado que fue sin hoja de Argus, aunque la hoja ya tenga folio. Desde
  * «Formatos» avanza el pendiente que la hoja cumple; si hay duda, pregunta de cuál es. Si el pendiente
- * volvió a «Falta pedir» porque no se imprimió, sale su misma hoja con su folio. FRONTERA: es una hoja en papel que se entrega en mano.
+ * volvió a «Falta pedir» porque no se imprimió, sale su misma hoja con su folio; si ya no dice lo de hoy, lo
+ * avisa y se elige: «Usar los datos de hoy» (otra hoja) o «Imprimir así» (Ángel, 30 dic). FRONTERA: es una hoja en papel que se entrega en mano.
  */
 export function HojaSolicitud({
   abierta,
@@ -223,6 +234,8 @@ export function HojaSolicitud({
   /** Sale la hoja que ya tenía folio; «Cambiar lo que se pide» la deja y hace otra. */
   const [conPrevia, setConPrevia] = useState(false);
   const original = useRef<{ blob: Blob; nombre: string } | null>(null);
+  /** Qué dejó de decir lo de hoy la hoja que ya tenía folio (lo decide el servidor). */
+  const [cambio, setCambio] = useState<readonly CampoDeHoja[]>([]);
   /** «¿De cuál pendiente es?», antes de registrar la hoja: nace ligada a su pendiente. */
   const [pregunta, setPregunta] = useState<"imprimir" | "entregada" | null>(null);
   /** De qué pendiente es la hoja, como lo contestó el servidor para lo último que se marcó. */
@@ -251,9 +264,11 @@ export function HojaSolicitud({
       setError(null);
       try {
         if (idOriginal) {
-          const r = await pedirVarias({ hojas: [idOriginal] });
+          const r = await pedirVarias({ hojas: [idOriginal], ver: true });
           if (ac.signal.aborted) return;
-          original.current = r;
+          if (!r.blob) throw new Error("No se pudo generar la hoja.");
+          original.current = { blob: r.blob, nombre: r.nombre };
+          setCambio(r.porRevisar[0]?.cambio ?? []);
           setVista(r.blob);
           return;
         }
@@ -309,17 +324,17 @@ export function HojaSolicitud({
 
   /** Lo que la hoja trae marcado de entrada, con su vista previa. */
   const prepararCaptura = useCallback(
-    async (vigente: () => boolean) => {
-      if (!abierta) return;
+    async (vigente: () => boolean, conVista = true): Promise<Contenido | null> => {
+      if (!abierta) return null;
       const r = await prepararFormatoAccion(abierta.estanciaId, abierta.formato, {
         pendienteId: abierta.pendienteId,
         desdeFormatos: Boolean(abierta.desdeFormatos),
         omitir: abierta.desdeFormatos?.omitir,
       }).catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })));
-      if (!vigente()) return;
+      if (!vigente()) return null;
       if (!r.ok) {
         setError(r.error);
-        return;
+        return null;
       }
       const inicial = r.valor.contenido;
       setPreparado(r.valor);
@@ -327,7 +342,8 @@ export function HojaSolicitud({
       setAvance(r.valor.avance);
       setConAvance(true);
       setContenido(inicial);
-      void generar(inicial);
+      if (conVista) void generar(inicial);
+      return inicial;
     },
     [abierta, generar],
   );
@@ -355,6 +371,7 @@ export function HojaSolicitud({
     setAvance(null);
     setConAvance(false);
     setConPrevia(Boolean(abierta.previa));
+    setCambio([]);
     if (abierta.previa) {
       void generar(null, abierta.previa.id);
       return;
@@ -548,7 +565,7 @@ export function HojaSolicitud({
   };
 
   /** Registra la hoja (con su pendiente, si es de alguno) y la entrega. */
-  const registrar = async (avanza: Emitida["avanza"]) => {
+  const registrar = async (avanza: Emitida["avanza"], conEsto = contenido) => {
     if (!abierta || ocupado) return;
     setFase("preparando");
     setError(null);
@@ -563,7 +580,7 @@ export function HojaSolicitud({
               formato: abierta.formato,
               estanciaId: abierta.estanciaId,
               pendienteId: avanza?.id ?? abierta.pendienteId ?? null,
-              contenido,
+              contenido: conEsto,
               clave: clave.current,
             },
       );
@@ -571,6 +588,8 @@ export function HojaSolicitud({
       tomar({ ...r, avanza: reimpresion ? null : avanza });
     } catch (e) {
       if (senal.aborted) return;
+      // Lo que se ve es la hoja de antes: se enseña la que no se pudo registrar.
+      if (conEsto !== contenido) void generar(conEsto);
       setFase("captura");
       setError(porQueNoSeGenero(e, "No se pudo imprimir."));
     }
@@ -592,6 +611,20 @@ export function HojaSolicitud({
     }
     if (suyo || !abierta.desdeFormatos) return void registrar(suyo);
     void segunSuPendiente("imprimir");
+  };
+
+  /** «Usar los datos de hoy»: otra hoja, con folio nuevo; al salir, la de antes deja de valer. */
+  const usarLosDeHoy = async () => {
+    if (!abierta || ocupado) return;
+    setFase("preparando");
+    setError(null);
+    setAviso(null);
+    const senal = papel.senal();
+    const deHoy = await prepararCaptura(() => !senal.aborted, false);
+    if (senal.aborted) return;
+    if (!deHoy) return setFase("captura");
+    setConPrevia(false);
+    void registrar(suyo, deHoy);
   };
 
   /** Desde «Formatos»: sigue con lo que el servidor contestó para lo marcado, o pregunta de cuál es. */
@@ -691,6 +724,32 @@ export function HojaSolicitud({
           onClick={() => abrirHoja(emitida)}
         >
           Abrir el documento
+        </Boton>
+      </>
+    );
+  } else if (conPrevia && cambio.length && !emitida) {
+    acciones = (
+      <>
+        {salida}
+        <Boton
+          variante="gris"
+          ancho="movil"
+          onClick={imprimir}
+          disabled={!vista || cargando || sinImprimir || ocupado}
+          data-imprimir-formato=""
+        >
+          Imprimir así
+        </Boton>
+        <Boton
+          variante="relleno"
+          icono="imprimir"
+          ancho="movil"
+          onClick={() => void usarLosDeHoy()}
+          disabled={!vista || cargando || sinImprimir}
+          cargando={ocupado}
+          data-usar-los-de-hoy=""
+        >
+          Usar los datos de hoy
         </Boton>
       </>
     );
@@ -794,13 +853,29 @@ export function HojaSolicitud({
                 </p>
               ) : conPrevia && abierta.previa ? (
                 <div className="flex flex-col items-start gap-1" data-hoja-previa="">
-                  <p className="text-subencabezado text-texto-secundario">
-                    Es la misma hoja de antes
-                    {abierta.previa.folio
-                      ? `, con su folio ${folioImpreso(abierta.previa.folio)}`
-                      : ""}
-                    . No se gasta otro.
-                  </p>
+                  {cambio.length ? (
+                    <div data-hoja-cambio={cambio.join(" ")}>
+                      <Aviso
+                        tono="atencion"
+                        titulo={`Distinto a lo de hoy: ${textoDeLoQueCambio(cambio)}`}
+                      >
+                        «Usar los datos de hoy» hace otra hoja, con folio nuevo. «Imprimir así»
+                        manda esta
+                        {abierta.previa.folio
+                          ? `, con su folio ${folioImpreso(abierta.previa.folio)}`
+                          : ""}
+                        .
+                      </Aviso>
+                    </div>
+                  ) : (
+                    <p className="text-subencabezado text-texto-secundario">
+                      Es la misma hoja de antes
+                      {abierta.previa.folio
+                        ? `, con su folio ${folioImpreso(abierta.previa.folio)}`
+                        : ""}
+                      . No se gasta otro.
+                    </p>
+                  )}
                   <button
                     type="button"
                     data-cambiar-lo-pedido=""

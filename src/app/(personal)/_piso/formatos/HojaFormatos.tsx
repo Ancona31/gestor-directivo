@@ -148,6 +148,9 @@ export function HojaFormatos({
                   colorIcono="gris"
                   titulo={`${FICHA_FORMATO[h.formato].nombre} · folio ${folioImpreso(h.folio)}`}
                   detalle={[
+                    h.reemplazadaPor
+                      ? `Ya no vale: salió otra con el folio ${folioImpreso(h.reemplazadaPor)}`
+                      : null,
                     h.resumen,
                     `${cuando(h.emitidoEn)}${h.emitidoPor ? ` · ${h.emitidoPor}` : ""}`,
                     h.reimpresiones
@@ -156,15 +159,18 @@ export function HojaFormatos({
                   ]
                     .filter(Boolean)
                     .join(" · ")}
-                  valor="Reimprimir"
-                  onClick={() =>
-                    alElegir({
-                      estanciaId: abierta.estanciaId,
-                      formato: h.formato,
-                      paciente: abierta.paciente,
-                      hojaId: h.id,
-                      folio: h.folio,
-                    })
+                  valor={h.reemplazadaPor ? undefined : "Reimprimir"}
+                  onClick={
+                    h.reemplazadaPor
+                      ? undefined
+                      : () =>
+                          alElegir({
+                            estanciaId: abierta.estanciaId,
+                            formato: h.formato,
+                            paciente: abierta.paciente,
+                            hojaId: h.id,
+                            folio: h.folio,
+                          })
                   }
                 />
               ))

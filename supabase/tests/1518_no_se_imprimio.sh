@@ -143,14 +143,59 @@ a_la_vez "$ANA" "$(marca)" "$BETO" "$(marca)"
 dice "dos la vuelven a mandar a la vez: a la segunda se le dice quién" "$SEGUNDA" 'Ya la imprimió R2 Ana Ficticia'
 es "y queda una vigente" "$(solicitudes)" "regresada Ana, vigente"
 
+# ── Con los datos de hoy: sale otra hoja y la de antes deja de valer ──────────────
+otra_hoja() { # [persona]: el mismo pendiente con otra hoja → H y FOLIO; la de antes, H1 y F1
+  H1="$H"; F1="$FOLIO"
+  read -r H FOLIO <<<"$(guarda "${1:-$ANA}" "f.id || ' ' || f.folio from app.fn_emitir_formato('$E', 'servicios', '$CONTENIDO', '$P', gen_random_uuid(), false) f")"
+}
+estado() { guarda "$1" "coalesce((app.fn_estado_de_hojas(array['$2']::uuid[]) -> 0) ->> '$3', 'nada')"; }
+formatos() { guarda "$ANA" "coalesce((select x ->> 'reemplazada_por' from jsonb_array_elements(app.fn_formatos_de_estancia('$E')) x where x ->> 'id' = '$1'), 'vale')"; }
+reimprime() { echo "(app.fn_reimprimir_formato('$1', gen_random_uuid())).folio"; }
+pedido; sale
+guarda "$ANA" "$(no_salio)" >/dev/null
+es "regresada, su hoja vale" "$(estado "$ANA" "$H" reemplazada_por) $(estado "$ANA" "$H" pendiente_id)" "nada $P"
+otra_hoja
+es "con otra registrada que aún no sale, sigue valiendo" "$(estado "$ANA" "$H1" reemplazada_por)" "nada"
+sale; VIGENTE="$S"
+es "salió la otra: la de antes ya no vale" "$(estado "$ANA" "$H1" reemplazada_por) $(formatos "$H1") $(formatos "$H")" "$FOLIO $FOLIO vale"
+dice "no se vuelve a marcar, aunque un aviso viejo la mande" "$(pide "$ANA" "$(marca "$H1")")" "ya no vale: salió otra con el folio 0*$FOLIO"
+dice "ni la manda otra persona" "$(pide "$BETO" "$(marca "$H1")")" 'ya no vale'
+dice "ni se reimprime" "$(pide "$ANA" "$(reimprime "$H1")")" 'ya no vale'
+es "la nueva sí se reimprime, con su folio" "$(guarda "$ANA" "$(reimprime "$H")")" "$FOLIO"
+es "dos hojas y una reimpresión, y una sola solicitud vigente" "$(hojas) $(solicitudes)" "3 regresada Ana, vigente"
+S="$VIGENTE"; guarda "$ANA" "$(no_salio)" >/dev/null
+es "si la nueva tampoco salió, es la que se ofrece" "$(ve "$ANA" formato_emitido_id) $(ve "$ANA" folio)" "$H $FOLIO"
+dice "y la de antes sigue sin valer" "$(pide "$ANA" "$(marca "$H1")")" 'ya no vale'
+
+pedido; sale
+guarda "$ANA" "$(no_salio)" >/dev/null
+otra_hoja "$BETO"
+a_la_vez "$ANA" "$(marca "$H1")" "$BETO" "$(marca)"
+dice "una manda la de antes y otra la de hoy a la vez: a la segunda se le dice quién" "$SEGUNDA" 'Ya la imprimió R2 Ana Ficticia'
+es "y queda una vigente" "$(solicitudes)" "regresada Ana, vigente"
+pedido; sale
+guarda "$ANA" "$(no_salio)" >/dev/null
+otra_hoja "$BETO"
+a_la_vez "$BETO" "$(marca)" "$ANA" "$(marca "$H1")"
+dice "al revés: la de antes ya no entra" "$SEGUNDA" 'ya no vale'
+es "y queda una vigente" "$(solicitudes)" "regresada Ana, vigente"
+
+pedido; sale
+q -c "update public.pendiente_solicitudes set contestada_en = now(), contestada_por = '$P_ANA' where id = '$S'" >/dev/null
+otra_hoja; sale
+es "la ya contestada sí se usó: vale aunque después salga otra" "$(estado "$ANA" "$H1" reemplazada_por)" "nada"
+
 # ── El otro hospital ─────────────────────────────────────────────────────────────
 pedido; sale; K="$(clave)"
 dice "Carla no regresa lo de Ana" "$(pide "$CARLA" "$(no_salio "$S" "$K")")" 'Solicitud no encontrada'
 es "ni la ve" "$(ve "$CARLA" id)" "nada"
+es "ni sabe en qué van sus hojas" "$(estado "$CARLA" "$H" id) $(estado "$ANA" "$H" id)" "nada $H"
 es "y sigue pedida" "$(solicitudes)" "vigente"
 SA_ANA="$S"; E="$DE_CARLA"
 pedido ecg "$CARLA"; sale "$CARLA"
 guarda "$CARLA" "$(no_salio "$S" "$K")" >/dev/null
 es "Carla regresa la suya" "$(solicitudes)" "regresada Carla"
 dice "la misma clave en otro hospital no estorba" "$(guarda "$ANA" "$(no_salio "$SA_ANA" "$K")")" '"repetida": false'
+es "ni las de ella se mezclan con las de Ana" "$(estado "$ANA" "$H" id) $(estado "$CARLA" "$H" id)" "nada $H"
+dice "ni reimprime la de Ana" "$(pide "$CARLA" "$(reimprime "$H1")")" 'no encontrada'
 exit $fallas

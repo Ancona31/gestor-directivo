@@ -178,6 +178,12 @@ function HojaSolicitudes({
       porPedir.filter((f) => abreMaterial(f.p)).map((f) => [f.p.estanciaId, f] as const),
     ).values(),
   ];
+  const abrirSuHoja = ({ p, vigente }: (typeof porPedir)[number]) => {
+    alCerrar();
+    // También a quien asigna: aquí se vino a imprimir (Ángel, 25 dic) y, al salir la
+    // hoja, el pendiente pasa a «recabar».
+    piso.resolver(vigente.x.id, textoPedido(p), contextoPendiente(vigente.p, vigente.x));
+  };
   return (
     <Hoja
       abierto={abierto}
@@ -188,15 +194,29 @@ function HojaSolicitudes({
     >
       <ImprimirTodas
         abierta={abierto}
-        pendientes={faltan.map(({ p, vigente }) => ({
-          id: vigente.x.id,
-          nombre: `${textoPedido(p)} · ${v.pacienteDe(p.estanciaId)?.nombre ?? "sin nombre"}`,
-        }))}
+        pendientes={faltan.map(({ p, vigente }) => {
+          const paciente = v.pacienteDe(p.estanciaId);
+          return {
+            id: vigente.x.id,
+            nombre: `${textoPedido(p)} · ${paciente?.nombre ?? "sin nombre"}`,
+            corto: [
+              paciente ? `${paciente.cama ? "cama " : ""}${lugarDelPaciente(paciente)}` : null,
+              textoPedido(p),
+            ]
+              .filter(Boolean)
+              .join(", "),
+          };
+        })}
         alTerminar={alCerrar}
+        alRevisar={(id) => {
+          const f = faltan.find((x) => x.vigente.x.id === id);
+          if (f) abrirSuHoja(f);
+        }}
       />
       {faltan.length ? (
         <ul role="list" className="flex list-none flex-col pl-0" data-solicitudes-por-imprimir="">
-          {faltan.map(({ p, vigente }) => {
+          {faltan.map((f) => {
+            const { p, vigente } = f;
             const paciente = v.pacienteDe(p.estanciaId);
             const contexto = contextoPendiente(vigente.p, vigente.x);
             const formato = contexto.formato ?? CICLO_DE_SOLICITUD[p.tipo]!.formato;
@@ -219,12 +239,7 @@ function HojaSolicitudes({
                   variante="gris"
                   tamano="compacto"
                   icono="imprimir"
-                  onClick={() => {
-                    alCerrar();
-                    // También a quien asigna: aquí se vino a imprimir (Ángel, 25 dic) y, al salir la
-                    // hoja, el pendiente pasa a «recabar».
-                    piso.resolver(vigente.x.id, texto, contexto);
-                  }}
+                  onClick={() => abrirSuHoja(f)}
                 >
                   Imprimir
                 </Boton>

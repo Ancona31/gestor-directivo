@@ -6,6 +6,8 @@
 
 -- El historial de un pendiente lee también las que se regresaron; los índices de antes solo traen las vigentes.
 create index pendiente_solicitudes_pendiente on public.pendiente_solicitudes (pendiente_id, creado_en);
+create index pendiente_solicitudes_hoja on public.pendiente_solicitudes (formato_emitido_id, creado_en)
+  where formato_emitido_id is not null;
 
 -- Lo primero que alguien le puso al pendiente después de pedirlo. Lo de quien regresa no estorba, salvo sus resultados y lo que
 -- dijo que llegó: si ya hay resultados o cuenta de donadores, la solicitud sí salió. {por, que}, o vacío.
@@ -119,6 +121,48 @@ end $$;
 comment on function app.fn_no_se_imprimio(uuid, uuid) is
   'guardado: regresa solo la solicitud que nombra, con el renglón apartado; si algo cambió después, dice qué y quién';
 
+-- «Usar los datos de hoy»: la hoja regresada deja de valer cuando su pendiente sale con otra. Es el folio de esa otra; nulo si
+-- la hoja sigue valiendo. La que no se regresó sí se usó: aunque después salga otra, se queda como está.
+create function app.hoja_reemplazada_por(p_servicio uuid, p_hoja uuid) returns bigint
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select o.folio::bigint
+    from (select s.* from public.pendiente_solicitudes s
+           where s.servicio_id = p_servicio and s.formato_emitido_id = p_hoja
+           order by s.creado_en desc, s.id limit 1) u
+    join public.pendiente_solicitudes o
+      on o.servicio_id = p_servicio and o.pendiente_id = u.pendiente_id and o.modo = 'impresa'
+     and o.formato_emitido_id <> p_hoja and o.creado_en > u.creado_en
+   where u.deshecha_en is not null
+   order by o.creado_en desc, o.id limit 1
+$$;
+
+create function app.exigir_hoja_que_vale(p_servicio uuid, p_hoja uuid) returns void
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare v_folio bigint := app.hoja_reemplazada_por(p_servicio, p_hoja);
+begin
+  if v_folio is not null then
+    raise exception 'Esa hoja ya no vale: salió otra con el folio %', lpad(v_folio::text, 6, '0')
+      using errcode = 'P0001', hint = 'hoja_reemplazada';
+  end if;
+end $$;
+
+-- En qué van unas hojas con folio, antes de volver a mandarlas: su pendiente de ahora, cuándo salieron la última vez y si otra
+-- ya las reemplazó. Solo las del servicio de la sesión; de las demás no dice nada.
+create function app.fn_estado_de_hojas(p_hojas uuid[]) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+declare v_servicio uuid := app.exigir_captura();
+begin
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'id', f.id, 'pendiente_id', app.pendiente_de_ahora(f.pendiente_id, v_servicio),
+             'desde', (select s.desde from public.pendiente_solicitudes s
+                        where s.servicio_id = v_servicio and s.formato_emitido_id = f.id
+                        order by s.creado_en desc, s.id limit 1),
+             'reemplazada_por', app.hoja_reemplazada_por(v_servicio, f.id)))
+      from public.formatos_emitidos f
+     where f.servicio_id = v_servicio and f.id = any (p_hojas)), '[]'::jsonb);
+end $$;
+
 -- La hoja que salió cumple su pendiente. Si ese pendiente se cerró y se deshizo, cumple el que siguió abierto: así la misma
 -- hoja se puede volver a mandar después de «No se imprimió».
 create or replace function app.fn_marcar_solicitud_impresa(p_formato_emitido uuid, p_clave uuid default null) returns jsonb
@@ -158,6 +202,7 @@ begin
   if not app.pendiente_de_solicitud(p.tipo) or f.formato <> app.formato_de_primer_tiempo(p) then
     raise exception 'Esa hoja no cumple la solicitud de su pendiente' using errcode = '22023';
   end if;
+  perform app.exigir_hoja_que_vale(v_servicio, f.id);
   if app.solicitud_ya_registrada_por_mi(p) then
     s := app.registrar_solicitud(p, 'impresa', f.id, f.folio, null);
     return jsonb_build_object('pendiente_id', p.id, 'solicitud', to_jsonb(s), 'repetida', true);
@@ -297,9 +342,31 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
 $$;
 
 revoke all on function app.quien_cambio_tras_pedir(public.pendientes, timestamptz),
-  app.fn_no_se_imprimio(uuid, uuid), app.solicitud_json(uuid)
+  app.fn_no_se_imprimio(uuid, uuid), app.solicitud_json(uuid), app.hoja_reemplazada_por(uuid, uuid),
+  app.exigir_hoja_que_vale(uuid, uuid), app.fn_estado_de_hojas(uuid[])
   from public, anon, authenticated, service_role;
-grant execute on function app.fn_no_se_imprimio(uuid, uuid) to authenticated;
+grant execute on function app.fn_no_se_imprimio(uuid, uuid), app.fn_estado_de_hojas(uuid[]) to authenticated;
+
+-- La hoja que ya no vale no se reimprime, y «Formatos» dice cuál la reemplazó.
+do $$
+declare
+  c record;
+  def text;
+begin
+  for c in select * from (values
+    ('app.fn_reimprimir_formato(uuid, uuid)'::regprocedure, '  insert into public.formatos_emitidos',
+     '  perform app.exigir_hoja_que_vale(v_servicio, coalesce(v_orig.reimpresion_de, v_orig.id));' || E'\n'
+     || '  insert into public.formatos_emitidos'),
+    ('app.fn_formatos_de_estancia(uuid)'::regprocedure, $v$'emitido_por', p.nombre_completo,$v$,
+     $v$'emitido_por', p.nombre_completo, 'reemplazada_por', app.hoja_reemplazada_por(v_servicio, f.id),$v$)) x(f, viejo, nuevo)
+  loop
+    def := pg_get_functiondef(c.f);
+    if (length(def) - length(replace(def, c.viejo, ''))) / length(c.viejo) <> 1 then
+      raise exception '% cambió: revisa 1518', c.f;
+    end if;
+    execute replace(def, c.viejo, c.nuevo);
+  end loop;
+end $$;
 
 -- El vale de material (1414) también se corrige desde las listas de Piso: con qué se cumplió su pendiente trae la impresión
 -- que quien mira puede quitar. La regla es la de Material; aquí se busca por su id, dentro del servicio de la sesión.

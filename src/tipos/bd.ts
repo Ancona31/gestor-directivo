@@ -1840,6 +1840,9 @@ export type Database = {
 "exigir_contrato_con":
 { Args: { "p_contrato": string,"p_grupos": Json,"p_servicio": string }; Returns: undefined
                            },
+"exigir_hoja_que_vale":
+{ Args: { "p_hoja": string,"p_servicio": string }; Returns: undefined
+                           },
 "exigir_jefatura_de_material":
 { Args: Record<PropertyKey, never>; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
@@ -2667,6 +2670,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "grupo": string,"nombre": string,"personal_id": string,"requiere_segundo_factor": boolean,"suplencia_vigente": boolean,"tiene_passkey": boolean,"titular": boolean,"verificada": boolean,"zona_horaria": string
             }[]
+                           },
+"fn_estado_de_hojas":
+{ Args: { "p_hojas": (string)[] }; Returns: Json
                            },
 "fn_estado_sesion":
 { Args: { "p_marcar"?: boolean }; Returns: {
@@ -3833,6 +3839,9 @@ export type Database = {
                            },
 "hoja_del_dia_entrada":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_propio": string }; Returns: Json
+                           },
+"hoja_reemplazada_por":
+{ Args: { "p_hoja": string,"p_servicio": string }; Returns: number
                            },
 "hoja_transfusion_vigente":
 { Args: { "p_estancia": string,"p_servicio": string }; Returns: Database["public"]['Tables']["pendiente_solicitudes"]['Row']

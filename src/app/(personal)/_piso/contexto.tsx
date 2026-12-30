@@ -41,6 +41,7 @@ import {
   preguntaCuantosLlegaron,
   residenteCorto,
   seRecabaConUnToque,
+  textoPendiente,
   tiempoDe,
   type AsignacionPendiente,
   type DonadoresPaciente,
@@ -99,6 +100,7 @@ import { useRegreso } from "./regreso";
 import { FICHA_FORMATO, folioImpreso, formatoAlCompletar, seEmite } from "@/lib/dominio/formatos";
 import { porPedirConHoja } from "@/lib/dominio/formatos-pendiente";
 import { HojaSolicitud, type SolicitudAbierta } from "./formatos/HojaSolicitud";
+import type { PorRevisar } from "./formatos/pedir";
 import { useImpresiones, type Impresiones } from "./formatos/useImpresiones";
 import { HojaRecienImpresa, NoSalioLaHoja } from "./formatos/HojaRecienImpresa";
 import { HojaFormatos, type FormatosAbiertos } from "./formatos/HojaFormatos";
@@ -685,17 +687,45 @@ export function ProveedorPiso({
     [esperados],
   );
   const releer = useCallback(() => iniciar(() => router.refresh()), [router]);
+  // Formatos imprimibles: «Imprimir solicitud» tras «Hecho» y «Formatos» de la ficha.
+  const [solicitud, setSolicitud] = useState<SolicitudAbierta | null>(null);
+  const [formatosDe, setFormatosDe] = useState<FormatosAbiertos | null>(null);
+  /** La hoja que ya no dice lo de hoy se abre como la de siempre: ahí se ve y se elige con qué sale. */
+  const revisarHoja = useCallback(
+    (h: PorRevisar) => {
+      const de = registro.get(h.pendienteId);
+      const ciclo = de && CICLO_DE_SOLICITUD[de.tipo];
+      const x = pacientes?.flatMap((p) => p.pendientes).find((y) => y.id === h.pendienteId);
+      if (!de || !ciclo || !x)
+        return mostrar({
+          titulo: "Cambió desde que se imprimió",
+          mensaje: "Está en «Falta pedir»: ábrela ahí para revisarla.",
+          icono: "atencion",
+          tono: "naranja",
+        });
+      const formato = de.formato ?? ciclo.formato;
+      setFormatosDe(null);
+      setSolicitud({
+        estanciaId: de.estanciaId,
+        formato,
+        pendienteId: h.pendienteId,
+        paciente: de.paciente,
+        ciclo: true,
+        previa: { id: h.hojaId, folio: h.folio, formato, por: null, en: "" },
+        texto: textoPendiente(x),
+      });
+    },
+    [mostrar, pacientes, registro],
+  );
   const impresion = useImpresiones({
     mostrar,
     revisar,
     sePidio,
     noSalieron,
     releer,
+    revisarHoja,
   });
 
-  // Formatos imprimibles: «Imprimir solicitud» tras «Hecho» y «Formatos» de la ficha.
-  const [solicitud, setSolicitud] = useState<SolicitudAbierta | null>(null);
-  const [formatosDe, setFormatosDe] = useState<FormatosAbiertos | null>(null);
   // El material de un paciente: `n` lo vuelve a montar en cada apertura.
   const [material, setMaterial] = useState<{ de: MaterialDePaciente; n: number } | null>(null);
   const [versionMaterial, setVersionMaterial] = useState(0);

@@ -331,6 +331,138 @@ test("todas: ninguna, o solo las elegidas, con sus mismos folios", async ({ brow
   await ctx.close();
 });
 
+/** Alguien corrige el diagnóstico en la ficha: la hoja con folio ya no dice lo de hoy. */
+const corregirDiagnostico = (estancia: string) =>
+  psql(`set session_replication_role = replica;
+        update public.estancias set diagnostico_texto = 'Fractura de cúbito y radio izquierdos'
+         where id = '${uuid(estancia)}'`);
+const haceOnceMinutos = (id: string) =>
+  psql(`set session_replication_role = replica;
+        update public.pendiente_solicitudes
+           set desde = desde - interval '11 minutes', creado_en = creado_en - interval '11 minutes'
+         where pendiente_id = '${uuid(id)}'`);
+/** Con CAPTURAS=<carpeta>: la misma pantalla en computadora y en teléfono. */
+async function capturar(page: Page, nombre: string) {
+  if (!process.env.CAPTURAS) return;
+  for (const [width, height] of [
+    [1280, 860],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 860 });
+}
+const INTERCONSULTA = { servicio: "Neumología", ambito: "dentro" };
+
+test("todas: la que ya no dice lo de hoy queda aparte; «Usar los datos de hoy» hace otra y la de antes deja de valer", async ({
+  browser,
+}) => {
+  const e = await escenario(["417", "418", "419"]);
+  const ids: string[] = [];
+  for (const cama of ["417", "418", "419"])
+    ids.push(await e.crear(cama, "interconsulta", INTERCONSULTA));
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  const abrir = page.locator('[data-documento="solicitudes"]');
+  const hoja = page.getByRole("dialog", { name: "Imprimir solicitudes" });
+  const todas = hoja.locator("[data-imprimir-todas-boton]");
+  await esperarHidratacion(abrir);
+  await abrir.click();
+  await todas.click();
+  await expect(aviso(page)).toContainText("3 solicitudes impresas", { timeout: 60_000 });
+  await aviso(page).getByRole("button", { name: "Dejar pendientes" }).click();
+  await expect.poll(() => ids.map(solicitudes).join()).not.toContain("vigente");
+  const folio = (id: string) => solicitudes(id).split(" ").at(-1)!;
+  const antes = ids.map(folio);
+
+  corregirDiagnostico(e.estancias["418"]);
+  await page.reload();
+  await esperarHidratacion(abrir);
+  await abrir.click();
+  await todas.click();
+  const aparte = hoja.locator("[data-falta-revisar]");
+  await expect(aparte).toContainText(/Falta revisar 1: cama 418, Interconsulta/, {
+    timeout: 60_000,
+  });
+  // Las que no cambiaron salieron con su mismo folio y sin un toque de más.
+  expect((await impresiones(page)).hojas).toEqual([2]);
+  await expect.poll(() => solicitudes(ids[0])).toBe(`regresada ${antes[0]}, vigente ${antes[0]}`);
+  expect(solicitudes(ids[2])).toBe(`regresada ${antes[2]}, vigente ${antes[2]}`);
+  expect(solicitudes(ids[1])).toBe(`regresada ${antes[1]}`);
+  await capturar(page, "falta-revisar");
+
+  await aparte.getByRole("button", { name: /^Revisar/ }).click();
+  const una = hojaDe(page);
+  await expect(una.locator("[data-hoja-cambio]")).toHaveAttribute(
+    "data-hoja-cambio",
+    "diagnostico",
+    { timeout: 45_000 },
+  );
+  await expect(una.locator("[data-usar-los-de-hoy]")).toBeEnabled({ timeout: 45_000 });
+  await capturar(page, "revisar");
+  await una.locator("[data-usar-los-de-hoy]").click();
+  await expect(una).toBeHidden({ timeout: 45_000 });
+  await expect.poll(() => solicitudes(ids[1])).toMatch(/^regresada \d+, vigente \d+$/);
+  expect(folio(ids[1])).not.toBe(antes[1]);
+  expect(ids.map(hojasDe)).toEqual(["1", "2", "1"]);
+
+  // En «Formatos» la de antes ya no se reimprime.
+  await page.goto(`/censo?paciente=${e.estancias["418"]}`);
+  const f = page.getByRole("dialog", { name: /Paciente Prueba Sin Salir/ });
+  const todo = f.getByRole("button", { name: "Abrir todo" });
+  await esperarHidratacion(todo);
+  await todo.click();
+  await f.getByRole("button", { name: /^Formatos/ }).click();
+  const formatos = page.getByRole("dialog", { name: "Formatos" });
+  await expect(formatos.getByText(/Ya no vale: salió otra con el folio/)).toBeVisible();
+  await expect(formatos.getByText("Reimprimir")).toHaveCount(1);
+  await ctx.close();
+});
+
+test("desde la tarjeta, pasados 10 minutos: igual, sale directo; distinta, se revisa y «Imprimir así» conserva el folio", async ({
+  browser,
+}) => {
+  const e = await escenario(["420", "421"]);
+  const igual = await e.crear("420", "interconsulta", INTERCONSULTA);
+  const distinta = await e.crear("421", "interconsulta", INTERCONSULTA);
+  const ctx = await contexto(browser);
+  const page = await entrar(ctx, e.j.servicioId, e.j.residente);
+  await page.goto("/pendientes");
+  for (const id of [igual, distinta]) {
+    await imprimirUno(page, id);
+    await aviso(page).press("Escape");
+    haceOnceMinutos(id);
+  }
+  corregirDiagnostico(e.estancias["421"]);
+  await page.reload();
+  const noSalio = async (id: string) => {
+    await esperarHidratacion(circulo(page, id));
+    await renglon(page, id).locator("[data-abrir-pendiente]").click();
+    await renglon(page, id).locator("[data-panel-pendiente] [data-no-se-imprimio]").click();
+  };
+  const van = await cuantasImpresiones(page);
+  await noSalio(igual);
+  await expect.poll(() => cuantasImpresiones(page), { timeout: 45_000 }).toBe(van + 1);
+  await expect.poll(() => solicitudes(igual)).toMatch(/^regresada (\d+), vigente \1$/);
+  await aviso(page).press("Escape");
+
+  await noSalio(distinta);
+  const una = hojaDe(page);
+  await expect(una.locator("[data-hoja-cambio]")).toBeVisible({ timeout: 45_000 });
+  expect(await cuantasImpresiones(page)).toBe(van + 1);
+  const asi = una.getByRole("button", { name: "Imprimir así" });
+  await expect(asi).toBeEnabled({ timeout: 45_000 });
+  await asi.click();
+  await expect
+    .poll(() => solicitudes(distinta), { timeout: 45_000 })
+    .toMatch(/^regresada (\d+), vigente \1$/);
+  expect([igual, distinta].map(hojasDe)).toEqual(["1", "1"]);
+  await ctx.close();
+});
+
 test("«Ya las entregué sin imprimir», y «Deshacer» las regresa", async ({ browser }) => {
   const e = await escenario(["408", "409"]);
   const ids = [await e.crear("408", "actualizar_labs"), await e.crear("409", "actualizar_labs")];

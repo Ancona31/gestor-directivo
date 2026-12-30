@@ -65,6 +65,8 @@ export interface HojaEmitida {
   emitidoPor: string | null;
   reimpresiones: number;
   resumen: string;
+  /** El folio de la que salió en su lugar: esta ya no vale. */
+  reemplazadaPor: number | null;
 }
 
 /** Las hojas emitidas del paciente (originales), para reimprimir desde «Formatos». */
@@ -93,6 +95,7 @@ export async function hojasEmitidasAccion(estanciaId: unknown): Promise<Resultad
           emitidoPor: typeof o.emitido_por === "string" ? o.emitido_por : null,
           reimpresiones: Number(o.reimpresiones) || 0,
           resumen: resumenContenido(o.formato, o.contenido),
+          reemplazadaPor: Number(o.reemplazada_por) || null,
         },
       ];
     }),

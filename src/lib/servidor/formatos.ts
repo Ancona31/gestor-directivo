@@ -38,10 +38,16 @@ import {
   type PersonaFormato,
 } from "@/lib/dominio/formatos";
 import type { Proteccion } from "@/lib/dominio/guardado-personas";
-import { CICLO_DE_SOLICITUD, type NodoHilo, type TipoPendiente } from "@/lib/dominio/censo";
+import {
+  CICLO_DE_SOLICITUD,
+  MINUTOS_RECIEN_IMPRESA,
+  type NodoHilo,
+  type TipoPendiente,
+} from "@/lib/dominio/censo";
 import { redaccionDelHilo } from "@/lib/dominio/censo/hilo";
 import { leerHilos, leerSolicitudesYHojas } from "@/lib/datos/censo/lectura";
 import { leerDetalleYaHecho, mensajeYaHecho, yaHechoDeHint } from "@/lib/dominio/censo/ya-hecho";
+import { queCambioEnLaHoja, type CampoDeHoja } from "@/lib/dominio/hoja-al-dia";
 import { unidadImpresa } from "@/lib/dominio/identidad";
 import { marcaDePie } from "@/lib/marca";
 import { DocumentoFormatos, type HojaFormato } from "@/lib/pdf/plantillas/formatos/hojas";
@@ -113,6 +119,8 @@ export interface FormatoImpreso {
   formato: Formato;
 }
 
+const YA_NO_VALE = "Esa hoja ya no vale: salió otra.";
+
 function errorDeBase(
   e: { code?: string; message?: string; hint?: string; details?: string } | null,
 ): ErrorFormato {
@@ -121,6 +129,7 @@ function errorDeBase(
     const d = leerDetalleYaHecho(e.details);
     return new ErrorFormato(409, d ? mensajeYaHecho(d) : (e.message ?? "Ya lo hizo otra persona."));
   }
+  if (e?.hint === "hoja_reemplazada") return new ErrorFormato(409, e.message ?? YA_NO_VALE);
   if (e?.code === "42501")
     return new ErrorFormato(
       403,
@@ -327,6 +336,7 @@ export async function generarFormato(
         .maybeSingle();
       fila = (data as FilaEmitida | null) ?? null;
       if (!fila) throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
+      exigirQueVale((await leerEstadoDeHojas(cliente, [fila.id])).get(fila.id));
       // La misma que va a quedar al reimprimir.
       const hoja = { p_formato_emitido: pedido.hojaId };
       const [firma, autoriza] = await Promise.all([
@@ -513,14 +523,25 @@ export function normalizarSolicitudesJuntas(crudo: unknown): PedidoSolicitudJunt
   return pedidos;
 }
 
+/** Una hoja con folio que ya no dice lo de hoy: se mira antes de volver a mandarla. */
+export interface HojaPorRevisar {
+  pendienteId: string;
+  id: string;
+  folio: number;
+  cambio: CampoDeHoja[];
+}
+
 export interface SolicitudesJuntas {
-  pdf: Buffer;
+  /** Nulo si no salió ninguna: todas quedaron en `porRevisar`. */
+  pdf: Buffer | null;
   archivo: string;
   hojas: number;
   /** Las hojas registradas (formatos_emitidos), en el orden del PDF. */
   emitidas: { pendienteId: string; id: string; folio: number }[];
   /** Los pendientes que no se incluyeron (ya no están abiertos o no tienen formato). */
   omitidas: string[];
+  /** Las que cambiaron desde que se imprimieron. No van en el PDF, salvo que se pidan para verlas. */
+  porRevisar: HojaPorRevisar[];
 }
 
 /** Lo común a un PDF de varias hojas: identidad, catálogos y los datos de cada paciente, una vez. */
@@ -531,6 +552,7 @@ async function paraVarias(cliente: ClienteSupabase, ahora: Date) {
   ]);
   const marca = marcaDePie();
   const porEstancia = new Map<string, DatosFormato>();
+  const impresos = new Set<string>();
   const hojas: HojaFormato[] = [];
   return {
     catalogos,
@@ -543,6 +565,7 @@ async function paraVarias(cliente: ClienteSupabase, ahora: Date) {
       return datos;
     },
     agregar(formato: Formato, datos: DatosFormato, contenido: Contenido, folio: number) {
+      impresos.add(datos.estancia.id);
       hojas.push({
         formato,
         datos,
@@ -562,7 +585,7 @@ async function paraVarias(cliente: ClienteSupabase, ahora: Date) {
     },
     async pdf() {
       // Queda en la bitácora de lecturas: quién generó el PDF de cada paciente, cuándo y desde dónde.
-      for (const estanciaId of porEstancia.keys()) {
+      for (const estanciaId of impresos) {
         const { error } = await cliente.schema("app").rpc("registrar_lectura", {
           objeto_tipo: "formato_impreso",
           objeto_id: estanciaId,
@@ -604,6 +627,78 @@ async function conSusFirmas<F extends FilaEmitida>(cliente: ClienteSupabase, f: 
   };
 }
 
+interface EstadoDeHoja {
+  /** El pendiente que cumple hoy (si se cerró y se deshizo, el que siguió abierto). */
+  pendienteId: string | null;
+  /** Cuándo salió la última vez. */
+  desde: string | null;
+  reemplazadaPor: number | null;
+}
+
+/** En qué va cada hoja (1518): lo dice la base, solo de las del servicio de la sesión. */
+async function leerEstadoDeHojas(
+  cliente: ClienteSupabase,
+  ids: readonly string[],
+): Promise<Map<string, EstadoDeHoja>> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_estado_de_hojas", { p_hojas: [...ids] });
+  if (error || !Array.isArray(data)) throw new ErrorFormato(500, "No se pudieron leer las hojas.");
+  return new Map(
+    data.map((x) => {
+      const o = x as Record<string, unknown>;
+      return [
+        String(o.id),
+        {
+          pendienteId: uuid(o.pendiente_id),
+          desde: typeof o.desde === "string" ? o.desde : null,
+          reemplazadaPor: Number(o.reemplazada_por) || null,
+        },
+      ];
+    }),
+  );
+}
+
+function exigirQueVale(e: EstadoDeHoja | undefined) {
+  if (e?.reemplazadaPor)
+    throw new ErrorFormato(
+      409,
+      `Esa hoja ya no vale: salió otra con el folio ${folioImpreso(e.reemplazadaPor)}.`,
+    );
+}
+
+/**
+ * En qué dejó de decir lo de hoy una hoja con folio (Ángel, 30 dic: «Sí, que avise»): lo que guarda contra
+ * lo que saldría si se hiciera ahora. Vacío: sale igual.
+ */
+async function queCambio(
+  cliente: ClienteSupabase,
+  formato: Formato,
+  hoja: { contenido: unknown; estanciaId: string; pendienteId: string },
+  datos: DatosFormato,
+  catalogos: CatalogosFormato,
+): Promise<CampoDeHoja[]> {
+  const pendiente = await leerPendienteDeFormato(
+    cliente,
+    hoja.estanciaId,
+    hoja.pendienteId,
+    formato,
+  );
+  if (!pendiente) return ["pedido"];
+  try {
+    const hoy = conCamposFijos(
+      formato,
+      normalizarContenido(formato, contenidoInicial(formato, datos, catalogos, pendiente)),
+      datos,
+    );
+    return queCambioEnLaHoja(formato, normalizarContenido(formato, hoja.contenido), hoy, datos);
+  } catch (e) {
+    // Lo de hoy no alcanza para una hoja: la guardada se llenó a mano.
+    if (e instanceof ErrorContenido) return ["pedido"];
+    throw e;
+  }
+}
+
 /** Hojas ya registradas, por su id: solo originales y, por la RLS, solo del servicio de la sesión. */
 async function leerOriginales(
   cliente: ClienteSupabase,
@@ -628,23 +723,46 @@ async function leerOriginales(
 /**
  * Las hojas ya registradas, otra vez y sin registrar nada: «No se imprimió» (Ángel, 26 dic) vuelve a
  * abrir la impresión con la misma hoja y el mismo folio. No es una reimpresión (no dice «Reimpresión»):
- * ese papel nunca salió.
+ * ese papel nunca salió. La que salió hace más de 10 minutos y ya no dice lo de hoy queda en `porRevisar`
+ * (Ángel, 30 dic). `ver`: es para mirarla, así que siempre viene, y si algo cambió lo dice.
  */
 export async function generarOriginales(
   cliente: ClienteSupabase,
   ids: readonly string[],
-  ahora = new Date(),
+  { ver = false, ahora = new Date() }: { ver?: boolean; ahora?: Date } = {},
 ): Promise<SolicitudesJuntas> {
-  const [filas, pdf] = await Promise.all([
+  const [filas, estados, pdf] = await Promise.all([
     leerOriginales(cliente, ids),
+    leerEstadoDeHojas(cliente, ids),
     paraVarias(cliente, ahora),
   ]);
   const emitidas: SolicitudesJuntas["emitidas"] = [];
+  const porRevisar: HojaPorRevisar[] = [];
+  let archivo = "solicitudes.pdf";
   for (const id of ids) {
     const f = filas.get(id);
     if (!f?.pendiente_id || !esFormato(f.formato) || !seEmite(f.formato))
       throw new ErrorFormato(404, "No se encontró la hoja en tu servicio.");
+    const estado = estados.get(id);
+    exigirQueVale(estado);
     const datos = await pdf.datosDe(f.estancia_id);
+    const reciente =
+      Boolean(estado?.desde) &&
+      ahora.getTime() - Date.parse(estado!.desde!) < MINUTOS_RECIEN_IMPRESA * 60_000;
+    if (ver || !reciente) {
+      const pendienteId = estado?.pendienteId ?? f.pendiente_id;
+      const cambio = await queCambio(
+        cliente,
+        f.formato,
+        { contenido: f.contenido, estanciaId: f.estancia_id, pendienteId },
+        datos,
+        pdf.catalogos,
+      );
+      if (cambio.length) {
+        porRevisar.push({ pendienteId, id: f.id, folio: f.folio, cambio });
+        if (!ver) continue;
+      }
+    }
     pdf.agregar(
       f.formato,
       conFirmasGuardadas(datos, f),
@@ -652,29 +770,29 @@ export async function generarOriginales(
       f.folio,
     );
     emitidas.push({ pendienteId: f.pendiente_id, id: f.id, folio: f.folio });
+    if (ids.length === 1)
+      archivo = `${FICHA_FORMATO[f.formato].archivo}-${folioImpreso(f.folio)}.pdf`;
   }
-  const listo = await pdf.pdf();
-  return {
-    pdf: listo,
-    archivo:
-      emitidas.length === 1
-        ? `${FICHA_FORMATO[filas.get(ids[0])!.formato as Formato].archivo}-${folioImpreso(emitidas[0].folio)}.pdf`
-        : "solicitudes.pdf",
-    hojas: contarHojasPDF(listo),
-    emitidas,
-    omitidas: [],
-  };
+  return { ...(await enUnPDF(pdf, emitidas.length)), archivo, emitidas, omitidas: [], porRevisar };
+}
+
+/** El PDF de lo que sí sale; nada si todo quedó por revisar. */
+async function enUnPDF(p: Awaited<ReturnType<typeof paraVarias>>, cuantas: number) {
+  if (!cuantas) return { pdf: null, hojas: 0 };
+  const pdf = await p.pdf();
+  return { pdf, hojas: contarHojasPDF(pdf) };
 }
 
 /** Las hojas que pide «No se imprimió», ya limpias; null si el pedido es de pendientes. */
-export function normalizarHojasPedidas(crudo: unknown): string[] | null {
-  const lista = (crudo as { hojas?: unknown } | null | undefined)?.hojas;
+export function normalizarHojasPedidas(crudo: unknown): { ids: string[]; ver: boolean } | null {
+  const o = crudo as { hojas?: unknown; ver?: unknown } | null | undefined;
+  const lista = o?.hojas;
   if (!Array.isArray(lista)) return null;
   const ids = [...new Set(lista.flatMap((x) => uuid(x) ?? []))];
   if (!ids.length) throw new ErrorFormato(400, "No hay solicitudes que imprimir.");
   if (ids.length > MAX_SOLICITUDES_JUNTAS)
     throw new ErrorFormato(400, `Hasta ${MAX_SOLICITUDES_JUNTAS} solicitudes a la vez.`);
-  return ids;
+  return { ids, ver: o?.ver === true };
 }
 
 /**
@@ -686,7 +804,7 @@ export function normalizarHojasPedidas(crudo: unknown): string[] | null {
  * Los pendientes se buscan con la sesión de quien pide (la RLS limita al servicio); servicio,
  * unidad y persona salen de la sesión. Lo que ya no está abierto o no tiene hoja se omite,
  * y el material también: se elige en su panel. La que ya tenía su hoja con folio («No se imprimió»)
- * sale con esa misma.
+ * sale con esa misma; si ya no dice lo de hoy, no va en el PDF y queda en `porRevisar` (Ángel, 30 dic).
  */
 export async function generarSolicitudesJuntas(
   cliente: ClienteSupabase,
@@ -714,6 +832,7 @@ export async function generarSolicitudesJuntas(
   );
   const emitidas: SolicitudesJuntas["emitidas"] = [];
   const omitidas: string[] = [];
+  const porRevisar: HojaPorRevisar[] = [];
 
   for (const pedido of pedidos) {
     const f = porId.get(pedido.pendienteId);
@@ -734,6 +853,17 @@ export async function generarSolicitudesJuntas(
     const datos = await pdf.datosDe(f.estancia_id);
     const conFolio = originales.get(suya(f.id, formato) ?? "");
     if (conFolio) {
+      const cambio = await queCambio(
+        cliente,
+        formato,
+        { contenido: conFolio.contenido, estanciaId: f.estancia_id, pendienteId: f.id },
+        datos,
+        pdf.catalogos,
+      );
+      if (cambio.length) {
+        porRevisar.push({ pendienteId: f.id, id: conFolio.id, folio: conFolio.folio, cambio });
+        continue;
+      }
       pdf.agregar(
         formato,
         conFirmasGuardadas(datos, conFolio),
@@ -760,15 +890,14 @@ export async function generarSolicitudesJuntas(
     emitidas.push({ pendienteId: f.id, id: fila.id, folio: fila.folio });
     pdf.agregar(formato, conFirmasGuardadas(datos, fila), contenido, fila.folio);
   }
-  if (!emitidas.length)
+  if (!emitidas.length && !porRevisar.length)
     throw new ErrorFormato(409, "Ya no hay solicitudes por imprimir: se pusieron al día.");
 
-  const listo = await pdf.pdf();
   return {
-    pdf: listo,
+    ...(await enUnPDF(pdf, emitidas.length)),
     archivo: "solicitudes.pdf",
-    hojas: contarHojasPDF(listo),
     emitidas,
     omitidas,
+    porRevisar,
   };
 }
