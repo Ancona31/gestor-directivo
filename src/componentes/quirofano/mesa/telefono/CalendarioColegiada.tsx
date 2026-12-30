@@ -18,6 +18,7 @@ import { senalDeBloqueo } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import { rotuloTurno, TURNOS } from "@/lib/dominio/quirofano/mesa/horario";
 import { lugarTexto } from "@/lib/dominio/quirofano/mesa/textos";
 import type { CirugiaMesa, DiaMes, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
+import { enFecha } from "@/lib/dominio/quirofano/mesa/permisos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerMesaMesAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import {
@@ -307,7 +308,7 @@ function Rejilla(props: PropsCalendarioColegiada) {
             nodo: (
               <LibreQuieto
                 texto={candado ? `De ${dueno}` : (marca ?? `Libre · ${cuanto}`)}
-                motivo={porQueNoAparta(lectura, p.motivo)}
+                motivo={porQueNoAparta(enFecha(lectura, fecha), p.motivo)}
                 candado={candado}
               />
             ),

@@ -44,10 +44,13 @@ import {
   type LoVistoDeCama,
   type LoVistoDeEstado,
   type LoVistoDeGrave,
+  type LoVistoDeCirugiaYMaterial,
+  type CirugiaYMaterialVistos,
   cambioLoVisto,
   escribirDatoDeCama,
   estadoVistoValido,
   graveVistoValido,
+  cirugiaYMaterialVistosValidos,
   type EstadoVisible,
   escribirMotivo,
   motivoQueSeManda,
@@ -72,7 +75,7 @@ import {
   deshacerCambioServicioAccion,
   otroServicioAccion,
   regresaAccion,
-  responderCirugiaAccion,
+  contestarCirugiaAccion,
   registrarTrasladoAccion,
   regresarEstadoAccion,
   type RespuestaSalida,
@@ -259,7 +262,7 @@ export const alDeshacer = (
  * Un dato como se veía al abrir el embudo (1419); va también en el borrador. `alDia()`: tras un rechazo que no se elige en la
  * tarjeta, la hoja sigue a la pantalla, para volver a elegir con lo que hay.
  */
-function useVistoDelEmbudo<T extends object>(
+export function useVistoDelEmbudo<T extends object>(
   estanciaId: string,
   ahora: T,
   valido: (x: unknown) => T | null,
@@ -325,6 +328,36 @@ function preguntarEstado(
       alAbrir: `Al abrir decía ${escribirDatoDeCama("estado", visto.estado)}`,
       textoDejar: dejar?.texto ?? "Dejarlo como está",
       dejar: dejar?.hacer,
+      textoPoner,
+      poner: () => poner(vistoTrasChoque(visto, choque)),
+    },
+  };
+}
+
+/** Otra persona ya contestó si requiere cirugía o material, o le cambió el estado (1474). */
+export function preguntarProtocolo(
+  paciente: string,
+  choque: Choque,
+  visto: LoVistoDeCirugiaYMaterial,
+  tuyo: string,
+  textoPoner: string,
+  poner: (nuevo: LoVistoDeCirugiaYMaterial) => Promise<ResultadoGuardado>,
+): ChoqueDelEmbudo {
+  const comun = { choque, paciente, tuyo };
+  if (choque.tipo === "egresado") return { ...comun, elegir: null };
+  const datos = choque.datos.map((x) => x.dato);
+  return {
+    ...comun,
+    elegir: {
+      titulo: datos.includes("cirugia")
+        ? "Ya contestaron si requiere cirugía"
+        : datos.includes("material")
+          ? "Ya contestaron si requiere material"
+          : "Ya cambió su estado",
+      alAbrir: `Al abrir decía ${datos
+        .map((x) => escribirDatoDeCama(x, visto[x as keyof CirugiaYMaterialVistos]))
+        .join(" · ")}`,
+      textoDejar: "Dejarlo como está",
       textoPoner,
       poner: () => poner(vistoTrasChoque(visto, choque)),
     },
@@ -1549,11 +1582,14 @@ export function EmbudoRegresa({
 export function EmbudoRequiereCirugia({
   p,
   materialContestado,
+  visto,
 }: {
   p: PacienteSalida;
   /** «¿Requiere material?» ya contestado en la estancia (0968): no se vuelve a preguntar. */
   materialContestado: boolean | null;
+  visto: CirugiaYMaterialVistos;
 }) {
+  const v = useVistoDelEmbudo(p.estanciaId, visto, cirugiaYMaterialVistosValidos);
   const borrador = useBorradorSalida(p, "requiere-cirugia", "¿Va a requerir cirugía?");
   const pasos = useCallback(
     (a: Respuestas) => pasosRequiereCirugia(a, materialContestado),
@@ -1562,32 +1598,65 @@ export function EmbudoRequiereCirugia({
   return (
     <ConHecho
       estanciaId={p.estanciaId}
-      render={(listo, salir) => (
-        <EmbudoPasos
-          borrador={borrador}
-          titulo={() => "¿Va a requerir cirugía?"}
-          resuelto={<Resuelto p={p} />}
-          iconoResuelto="tijeras"
-          pasos={pasos}
-          unaPregunta
-          alGuardar={async (a, o) => {
-            const si = (o?.valor ?? a.r) === "si";
-            const material = si && a.material ? a.material === "si" : undefined;
-            const r = await responderCirugiaAccion(p.estanciaId, si, material).catch(noSabemos);
-            if (r.ok)
-              listo({
-                titulo: si ? "Entra al protocolo prequirúrgico" : "Seguimiento diario",
-                detalle: si
-                  ? `${p.nombre} · laboratorios, ECG, radiografías y valoraciones quedan pendientes`
-                  : `${p.nombre} · sin protocolo; pedirá la actualización diaria`,
-                icono: si ? "tijeras" : "actividad",
-                color: si ? "azul" : "gris",
-              });
-            return aGuardado(r);
-          }}
-          alSalir={salir}
-        />
-      )}
+      render={(listo, salir) => {
+        async function contestar(
+          si: boolean,
+          material: boolean | undefined,
+          visto: LoVistoDeCirugiaYMaterial,
+        ): Promise<ResultadoGuardado> {
+          const r = await contestarCirugiaAccion(p.estanciaId, {
+            requiere: si,
+            requiereMaterial: material,
+            visto,
+            clave: v.clave({ si, material, visto }),
+          }).catch(noSabemos);
+          if (!r.ok) {
+            if (!choqueDe(r) && r.codigo === "regla") v.alDia();
+            const tuyo = [
+              escribirDatoDeCama("cirugia", si),
+              material === undefined ? "" : escribirDatoDeCama("material", material),
+            ];
+            return conChoque(r, (c) =>
+              preguntarProtocolo(
+                p.nombre,
+                c,
+                visto,
+                tuyo.filter(Boolean).join(" · "),
+                si ? "Poner que sí" : "Poner que no",
+                (nuevo) => {
+                  v.soltarClave(c);
+                  return contestar(si, material, nuevo);
+                },
+              ),
+            );
+          }
+          listo({
+            titulo: si ? "Entra al protocolo prequirúrgico" : "Seguimiento diario",
+            detalle: si
+              ? `${p.nombre} · laboratorios, ECG, radiografías y valoraciones quedan pendientes`
+              : `${p.nombre} · sin protocolo; pedirá la actualización diaria`,
+            icono: si ? "tijeras" : "actividad",
+            color: si ? "azul" : "gris",
+          });
+          return { ok: true };
+        }
+        return (
+          <EmbudoPasos
+            borrador={borrador}
+            visto={v.enBorrador}
+            titulo={() => "¿Va a requerir cirugía?"}
+            resuelto={<Resuelto p={p} />}
+            iconoResuelto="tijeras"
+            pasos={pasos}
+            unaPregunta
+            alGuardar={(a, o) => {
+              const si = (o?.valor ?? a.r) === "si";
+              return contestar(si, si && a.material ? a.material === "si" : undefined, v.visto);
+            }}
+            alSalir={salir}
+          />
+        );
+      }}
     />
   );
 }
