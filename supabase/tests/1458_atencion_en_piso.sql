@@ -95,7 +95,7 @@ begin
   assert pg_temp.piso('a') = '{"estado": null}', 'en cama de otro servicio';
   update public.estancias set cama_ajena = false where id = a;
   r := pg_temp.piso('a');
-  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{actualizado,estado,faltan,fecha,ya}', r::text;
+  assert (select array_agg(x order by x) from jsonb_object_keys(r) x) = '{actualizado,estado,faltan,fecha,hora,ya}', r::text;
   assert r ->> 'estado' = 'espera' and r -> 'fecha' = 'null' and r -> 'faltan' = '[]' and r -> 'ya' = '[]', 'con excepción del jefe no le falta, pero tampoco está: ' || r::text;
   -- Con la excepción y algo a medias: lo que el jefe dejó pasar no es «ya está».
   perform pg_temp.hecho(a, 'rx_lesion');

@@ -127,6 +127,7 @@ import {
   mapaTurnos,
   ordenarCola,
   porQueNoSeToma,
+  porQueNoQuedo,
   trasElDobleToque,
   type PestanaCola,
 } from "./util";
@@ -706,7 +707,7 @@ function MiServicioEscritorio({
       const motivo =
         deshaciendo && (r.codigo === "ocupado" || r.codigo === "no_cabe")
           ? "Ya no se puede deshacer: ese lugar se ocupó"
-          : r.mensaje;
+          : porQueNoQuedo(r);
       // La que ya se veía en su lugar regresó: el motivo se queda hasta que se lea.
       if (adelanto) avisarFijo(motivo, undefined, deQuien);
       else avisar(motivo, false, deQuien);
@@ -1325,6 +1326,7 @@ function MiServicioEscritorio({
         <FranjaLiberar
           inicial={oficial}
           rutaMesa={RUTA_QUIROFANO_COLEGIADA}
+          conNombre
           clave={vueltas}
           quieto={!!arrastre}
         />

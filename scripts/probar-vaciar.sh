@@ -33,7 +33,7 @@ begin
 end \$f\$;"
 # Las tablas que se conservan (independiente del guion: si el guion vaciara una, la prueba lo ve).
 CONSERVADAS="public.unidades public.servicios public.configuracion_servicio public.configuracion_historial
-  public.personal public.residentes public.rotaciones_residente public.medicos_base public.suplencias_jefatura public.ausentismos
+  public.personal public.jefes public.residentes public.rotaciones_residente public.medicos_base public.suplencias_jefatura public.ausentismos
   public.suplencias_guardia public.eventos_servicio public.fechas_sin_vacaciones public.reglas_residentes public.decisiones_r1
   public.asignaciones_semanales public.camas public.guardias public.guardia_rotaciones public.guardia_asignaciones
   public.cat_diagnosticos public.cat_cie9 public.cat_procedimientos public.cat_servicios_interconsulta public.estancia_esperada
@@ -67,7 +67,7 @@ CONSERVADAS+=" public.colegiada_asistencias"
 # 0990 · Quirófano: el directorio de la colegiada (sin pacientes).
 CONSERVADAS+=" public.colegiada_personas"
 # 1265 · Material: catálogo de claves.
-CONSERVADAS+=" public.claves_material_nacional public.claves_material public.claves_equivalentes"
+CONSERVADAS+=" public.claves_material_nacional public.claves_material public.claves_equivalentes public.claves_material_propias"
 # 1271 · Material: sistemas de osteosíntesis y juegos completos.
 CONSERVADAS+=" public.juegos_material public.juego_claves public.sistemas_material public.sistema_renglones"
 # 1268 · Material: proveedores y contratos.

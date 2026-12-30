@@ -36,6 +36,7 @@ import {
   ponerProcedenciaAccion,
 } from "@/lib/servidor/quirofano/mesa/oficial";
 import { BurbujaAlergias } from "../../alergias/BurbujaAlergias";
+import { textoPublicar } from "@/lib/dominio/quirofano/mesa/franja";
 import {
   HojaAnestesiologo,
   HojaCambios,
@@ -62,8 +63,8 @@ type Detalle =
  * Programación oficial (maqueta aprobada por Ángel el 22-dic): la tira de días con el paquete que se
  * libera hoy resaltado; el día elegido con lo que falta (se señala, no bloquea) y lo que cambió
  * desde que se liberó; las cirugías por sala y turno con su anestesiólogo; y al lado la hoja tal
- * como sale. Un solo botón, el que toca: «Imprimir borrador», «Liberar e imprimir», «Imprimir» o
- * «Sacar versión 2». Solo moderadores (la base manda).
+ * como sale. «Imprimir», «Compartir» y publicar («Liberar» o «Publicar versión 2»), cada uno por su
+ * lado (Ángel, 30-dic). Solo moderadores (la base manda).
  */
 export function ProgramacionOficial({
   lectura: l,
@@ -128,7 +129,7 @@ export function ProgramacionOficial({
   };
 
   const liberar = () => void guardar.liberar(s.porLiberar);
-  const sacarVersion = async () => {
+  const publicar = async () => {
     if (await guardar.sacarVersion(s.conCambios)) setDetalle(null);
   };
   async function ponerNombre(d: DestinoAnestesiologo, nombre: string) {
@@ -187,30 +188,21 @@ export function ProgramacionOficial({
       dias: [f],
       elegir: s.enPaquete && s.ambito.length > 1 ? "jornada" : "dia",
     });
-  const primera = s.conCambios[0]?.versiones[0]?.version;
   const principal = s.porLiberar.length ? (
-    <Boton icono="imprimir" onClick={liberar} cargando={ocupado} data-liberar="">
-      Liberar e imprimir
+    <Boton icono="cheque" onClick={liberar} cargando={ocupado} data-liberar="">
+      Liberar
     </Boton>
-  ) : s.conCambios.length ? (
+  ) : s.conCambios.length && f >= l.hoy ? (
+    // Antes de publicar se ve qué cambió.
     <Boton
-      icono="imprimir"
-      onClick={() => void sacarVersion()}
+      icono="cheque"
+      onClick={() => setDetalle({ tipo: "cambios" })}
       cargando={ocupado}
       data-sacar-version=""
     >
-      {s.conCambios.length > 1 ? "Sacar versiones nuevas" : `Sacar versión ${(primera ?? 1) + 1}`}
+      {textoPublicar(s.conCambios)}
     </Boton>
-  ) : (
-    <Boton
-      icono="imprimir"
-      variante={s.liberada ? "primario" : "gris"}
-      onClick={imprimir}
-      data-imprimir={s.liberada ? "liberada" : "borrador"}
-    >
-      {s.liberada ? "Imprimir" : "Imprimir borrador"}
-    </Boton>
-  );
+  ) : null;
   const acciones = (
     <>
       {s.espera ? (
@@ -219,27 +211,26 @@ export function ProgramacionOficial({
           Se libera hoy a las {l.horaDeLiberar}
         </span>
       ) : null}
-      <span className="po-accs">
+      <span className="po-accs" data-con-principal={principal ? "" : undefined}>
+        <Boton
+          icono="imprimir"
+          variante="gris"
+          onClick={imprimir}
+          aria-label={s.liberada ? "Imprimir" : "Imprimir borrador"}
+          data-imprimir={s.liberada ? "liberada" : "borrador"}
+        >
+          {s.liberada ? "Imprimir" : "Imprimir borrador"}
+        </Boton>
         {dia.versiones.length ? (
-          <button
-            type="button"
-            className="po-otra"
-            onClick={() => guardar.abrirCompartir({})}
+          <Boton
+            icono="compartir"
+            variante="gris"
+            onClick={guardar.abrirCompartir}
             aria-label="Compartir la programación"
             data-abrir-compartir=""
           >
-            <Icono nombre="compartir" tamano={20} />
-          </button>
-        ) : null}
-        {s.porLiberar.length || s.conCambios.length ? (
-          <button
-            type="button"
-            className="po-otra"
-            onClick={imprimir}
-            aria-label="Imprimir otra cosa"
-          >
-            <Icono nombre="documento" tamano={20} />
-          </button>
+            Compartir
+          </Boton>
         ) : null}
         {principal}
       </span>
@@ -328,11 +319,12 @@ export function ProgramacionOficial({
       </div>
       <footer className="po-pie">{acciones}</footer>
 
-      {detalle?.tipo === "cambios" && dia.cambios.length ? (
+      {detalle?.tipo === "cambios" && s.conCambios.length ? (
         <HojaCambios
-          dia={dia}
+          dias={s.conCambios}
           ocupado={ocupado}
-          alSacar={() => void sacarVersion()}
+          alPublicar={f < l.hoy ? null : () => void publicar()}
+          alVersiones={() => setDetalle({ tipo: "versiones" })}
           alCerrar={() => setDetalle(null)}
         />
       ) : null}
@@ -413,7 +405,7 @@ export function ProgramacionOficial({
       ) : null}
       {papel ? <HojaPapel key={`papel-${papel.n}`} pedido={papel} lectura={l} fecha={f} /> : null}
       {choque.tarjeta}
-      {compartir ? <HojaCompartir key={`enlace-${compartir.n}`} pedido={compartir} /> : null}
+      {compartir ? <HojaCompartir key={`enlace-${compartir.n}`} /> : null}
       {guardar.notificacion}
     </div>
   );
@@ -540,7 +532,18 @@ function Resumen({
               : "Sin cirugías"}
           </p>
         </div>
-        {v ? (
+        {v && dia.cambios.length ? (
+          <button
+            type="button"
+            className="po-tag"
+            data-tono="naranja"
+            onClick={alCambios}
+            aria-label={`Versión ${v.version}, liberada ${cuando} por ${v.por}. ${contar(dia.cambios.length, "cambio")} sin publicar. Ver qué cambió`}
+            data-ver-cambios=""
+          >
+            Versión {v.version} · {contar(dia.cambios.length, "cambio")} sin publicar
+          </button>
+        ) : v ? (
           <button
             type="button"
             className="po-tag"
@@ -562,13 +565,6 @@ function Resumen({
           {contar(total, "cirugía")}, {liberada ? "liberada" : "se libera junta"}
           {festivo ? `. El ${diaMes(festivo.fecha)} es festivo.` : ""}
         </p>
-      ) : null}
-      {dia.cambios.length ? (
-        <button type="button" className="po-cambio" onClick={alCambios} data-ver-cambios="">
-          <Icono nombre="lapiz" tamano={18} />
-          <b>{contar(dia.cambios.length, "cambio")} desde que se liberó</b>
-          <Icono nombre="chevron-derecha" tamano={16} />
-        </button>
       ) : null}
       {total && (faltan.length || !liberada) ? (
         <div className="po-chips">

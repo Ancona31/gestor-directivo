@@ -116,6 +116,22 @@ Después: agenda del servicio con ausencias y guardias, estadística por cirujan
   cambió) o `solicitado` (hay que confirmarlo otra vez), en las dos listas; nulo si no había pedido o ya vale otro. Se llaman en todo egreso y al deshacerlo,
   aunque la lectura no traiga ninguna viva; en un egreso «repetido» o que otra persona ya regresó, no.
 
+### Cuando el ingreso fue un error (27-dic)
+
+- «Retirar por error» y «Anular ingreso» no son un egreso: ese ingreso no debió existir.
+- [Ángel] **La que ya venía de consulta externa** conserva su fecha, su sala y su material. Solo se separa del ingreso y
+  vuelve a ser de un paciente externo; si estaba suspendida, sigue en «Suspendidas».
+- **La pedida dentro de ese ingreso, y la urgencia,** quedan canceladas con «Registro por error»: se libera la sala, se
+  cancela el material y se avisa al jefe. No cuentan como suspendidas. No se detiene porque su hora ya haya pasado. La
+  urgencia sale también de la guardia y de la entrega.
+- **Una realizada no se toca.** Al anular el ingreso, la que no se pidió desde Piso se separa, como antes.
+- **Al regresar al censo** vuelve a su lugar si sigue libre y, si no, queda por programar. La que se separó se liga otra vez
+  si nadie la canceló ni la ligó a otro ingreso; si le cambiaron la fecha, conserva la nueva.
+- Todo egreso de verdad sigue quitando también la de consulta externa.
+- **Construcción (1476):** las mismas funciones de arriba, con el motivo `registro_error` y el ingreso ya invalidado. Al quitar,
+  las separadas vienen en `separadas`; al regresar, en `ligadas` (`ligada` o `sin_cambio`). `app.egreso_cirugias` dice el
+  `origen` de cada una (`piso`, `externa` o `urgencia`).
+
 ## Código y complemento (decisión de Ángel, 18-dic)
 
 - [Ángel] «Se guardan dos datos, tanto del diagnóstico como del CIE-9: el código… y aparte el

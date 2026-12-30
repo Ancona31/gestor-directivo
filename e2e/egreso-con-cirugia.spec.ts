@@ -245,7 +245,7 @@ for (const t of [
     await expect(oficial.locator("[data-programacion-oficial]")).toBeVisible({ timeout: 30_000 });
     await expect(
       oficial
-        .getByText(/2 cambios|Sacar versión 2/)
+        .getByText(/2 cambios|Publicar versión 2/)
         .filter({ visible: true })
         .first(),
     ).toBeVisible();

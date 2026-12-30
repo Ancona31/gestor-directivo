@@ -22,6 +22,7 @@ import {
   estadoCirugia,
   habilesDe,
   motivoAusencia,
+  horarioEvento,
   nombreEvento,
   sinSuplente,
   textoCirugias,
@@ -332,7 +333,7 @@ function contenidoDe(e: Elegido, c: Calendario, mirada: Mirada): Contenido | nul
                   </Chip>
                 </div>
                 <p>
-                  {mayuscula(fechaLarga(ev.dia))}, {ev.hora}
+                  {mayuscula(fechaLarga(ev.dia))}, de {horarioEvento(ev)}
                   {ev.semanal ? <Dos> · cada semana</Dos> : null}
                 </p>
               </>
