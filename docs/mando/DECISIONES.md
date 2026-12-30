@@ -5,6 +5,7 @@ La más nueva arriba. Solo escribe el PM. Si una cambia, no se borra: se marca �
 | Fecha | Decisión | A qué afecta |
 |---|---|---|
 | 30-dic-2026 | «que la matricula del medico sea obligatoria en el registro asi se evita que salgan vacias» . Para los ya registrados: «sin aviso, no hay medicos aun, todo lo que hay es prueba recuerda». No hay aviso de matrícula faltante | Acceso y Piso |
+| 30-dic-2026 | Páginas del paciente: «Que no se actualice automático […] el paciente se meta las veces que quiere y le recargue. Siempre y cuando la recarga lo actualice. No vamos a gastar recursos de la aplicación». Rendimiento cuida que no carguen la app. Anula los 30 segundos que había decidido el PM | Administrativo y Rendimiento |
 | 30-dic-2026 | «manda todo […] ya todo mándalo»: se construye toda su lista del 30-dic (termina «todavía no mandes a construir nada»). Se publica junta, en un solo bloque, para cuidar Vercel, como recomendó el PM; el punto 7 sale antes | Administrativo, Quirófano y Piso |
 | 30-dic-2026 | «No quiero despertarme a las 6 de la mañana y ver que sigues en estas […] por comprobaciones […] de GitHub que supuestamente tienen errores y que no son de la […] aplicación». Decidido por el PM con eso: la fila entra en dos bloques, cada uno con un PR y una sola pasada de pruebas rápidas; ninguna prueba se salta | Todas las sesiones |
 | 30-dic-2026 | «Aprobar maqueta»: la entrada de Piso corregida (136), https://claude.ai/artifact/SY1cmoCVQ7vzwSfsausxDU. Se construye cuando él lo diga | Piso |
