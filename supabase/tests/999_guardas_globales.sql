@@ -510,6 +510,9 @@ begin
     ('app.configurar_almacenamiento_anuncios()', '{}'),
     ('app.fn_anuncio(uuid, jsonb, jsonb, uuid)', '{authenticated}'),
     ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
+    -- 1468: la lista de turnos en la tele, «Ya entró» y «Terminó».
+    ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1451: Quejas y cambio de médico.
     ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
@@ -2395,9 +2398,11 @@ begin
     ('app.fn_guardar_reglas_residentes(jsonb,jsonb,uuid)', '{authenticated}'),
     ('app.fn_decidir_r1(integer,text,jsonb,uuid)', '{authenticated}'),
     ('app.agenda_ausencia_datos(ausentismos)', '{}'),
-    -- 1446 · Suplente de fuera: piezas internas.
+    -- 1446 y 1465 · Suplente de fuera: piezas internas.
     ('app.es_de_fuera(uuid)', '{}'),
     ('app.suplente_de_fuera(personal, jsonb)', '{}'),
+    ('app.exigir_matricula_sin_suplente(uuid,uuid,text)', '{}'),
+    ('app.paso_a_base_con_su_turno(personal)', '{}'),
     -- 1448 · Suplente de fuera en Quirófano: piezas internas.
     ('app.opera_ese_dia(uuid, uuid, date)', '{}'),
     ('app.cirujano_para_elegir(personal)', '{}'),
