@@ -333,11 +333,6 @@ function HojaDetalle({
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-subencabezado">
           <dt className="text-texto-secundario">Estado</dt>
           <dd className="text-texto">{textoEstado(s, espera, zona)}</dd>
-          <TelefonosContacto
-            telefonos={s.telefonos}
-            claseTitulo="text-texto-secundario"
-            claseDato="text-texto"
-          />
           <dt className="text-texto-secundario">Diagnóstico</dt>
           <dd className="text-texto" data-diagnostico="">
             <CodigoYTexto codigo={s.diagnosticoCie10} texto={s.diagnostico} />
@@ -350,6 +345,11 @@ function HojaDetalle({
           <dd className="text-texto">{s.prioritaria ? "Prioritario" : "Puede esperar"}</dd>
           <dt className="text-texto-secundario">Ruta</dt>
           <dd className="text-texto">{NOMBRE_RUTA[s.ruta]}</dd>
+          <TelefonosContacto
+            telefonos={s.telefonos}
+            claseTitulo="text-texto-secundario"
+            claseDato="text-texto"
+          />
           <dt className="text-texto-secundario">La mandaste</dt>
           <dd className="text-texto">el {fechaDiaMes(s.enviadaEl)}</dd>
         </dl>
