@@ -125,6 +125,16 @@ export function motivoTrasAviso(
   return { ...m, visto: vistoTrasChoque(m.visto, choque), avisado: true };
 }
 
+/** El aviso de que cambió su estado ya se vio, con su motivo: pasa a ser lo visto. En manejo conjunto no lo dice, y no cambia. */
+export const motivoYaVisto = (
+  m: MotivoEscrito | null,
+  ahora: MotivoPorCorregir | null | undefined,
+  enElAviso: string | null,
+): MotivoEscrito | null =>
+  !m || (ahora?.visto ?? null) !== enElAviso || m.visto.motivo === enElAviso
+    ? m
+    : { ...m, visto: congelar({ motivo: enElAviso }), avisado: true };
+
 /**
  * La frase de quien espera la actualización de hoy: en manejo conjunto, con quién y por qué (manda
  * sobre el estado, como en `siguientePaso`); si no, el motivo de «En evolución».
