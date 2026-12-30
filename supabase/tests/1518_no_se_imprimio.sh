@@ -102,6 +102,18 @@ dice "«Ya la entregué sin imprimir» también se regresa por su id" "$(guarda 
 S="$(guarda "$ANA" "app.fn_pendiente_solicitar('$P', gen_random_uuid()) #>> '{solicitud,id}'")"; hace 11
 dice "con los 10 minutos de siempre" "$(pide "$ANA" "$(no_salio)")" 'Ya pasó el tiempo'
 
+pedido; sale
+guarda "$ANA" "$(no_salio)" >/dev/null
+S="$(guarda "$ANA" "app.fn_pendiente_solicitar('$P', gen_random_uuid()) #>> '{solicitud,id}'")"
+es "entregada sin imprimir, la hoja regresada ya no se ofrece" "$(ve "$ANA" modo)" "sin_imprimir"
+guarda "$ANA" "$(no_salio)" >/dev/null
+es "deshecho, vuelve la hoja que ya tenía folio" "$(ve "$ANA" modo) $(ve "$ANA" folio) $(ve "$ANA" formato_emitido_id)" "regresada $FOLIO $H"
+dice "y sale con ese mismo folio" "$(guarda "$ANA" "$(marca)")" "\"repetida\": false.*\"folio\": $FOLIO"
+es "sin gastar otra hoja" "$(hojas) $(solicitudes)" "1 regresada Ana, regresada Ana, vigente"
+q -c "update public.pendiente_solicitudes set contestada_en = now(), contestada_por = '$P_ANA'
+  where pendiente_id = '$P' and deshecha_en is null" >/dev/null
+es "ya contestada, la siguiente vuelta es otra hoja" "$(ve "$ANA" modo)" "nada"
+
 otro_paciente
 labs '["hb", "glucosa"]'
 S="$(q -c "select id from public.pendiente_solicitudes where pendiente_id = '$P'")"

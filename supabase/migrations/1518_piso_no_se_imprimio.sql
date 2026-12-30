@@ -181,8 +181,9 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     from public.pendiente_solicitudes s where s.id = p_solicitud and s.servicio_id = app.servicio_id()
 $$;
 
--- Con la solicitud vigente de cada pendiente abierto va, en modo «regresada», la última que volvió a «Falta pedir» y nadie ha
--- vuelto a pedir: su hoja ya tiene folio y es la que se vuelve a mandar. La pantalla de antes descarta ese modo.
+-- Con la solicitud vigente de cada pendiente abierto va, en modo «regresada», la última impresa que volvió a «Falta pedir»
+-- (aunque después se haya dicho «Ya la entregué sin imprimir» y se deshiciera): su hoja ya tiene
+-- folio y es la que se vuelve a mandar. La pantalla de antes descarta ese modo.
 create or replace function app.solicitudes_de_pendientes() returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare v_servicio uuid := app.servicio_id();
@@ -209,12 +210,15 @@ begin
           from (select distinct on (s.pendiente_id) s.*
                   from public.pendiente_solicitudes s
                   join public.pendientes x on x.id = s.pendiente_id and x.servicio_id = v_servicio and x.estado = 'abierto'
-                 where s.servicio_id = v_servicio
+                 where s.servicio_id = v_servicio and s.modo = 'impresa' and s.deshecha_en is not null
+                   -- Ni con otra solicitud vigente, ni si después se contestó una: la siguiente vuelta es otra hoja.
+                   and not exists (select 1 from public.pendiente_solicitudes o
+                                    where o.pendiente_id = s.pendiente_id and o.servicio_id = v_servicio and o.deshecha_en is null
+                                      and (o.contestada_en is null or o.creado_en >= s.creado_en))
                  order by s.pendiente_id, s.creado_en desc, s.id) u
           join public.formatos_emitidos f on f.id = u.formato_emitido_id and f.servicio_id = v_servicio
           left join public.personal m on m.id = u.deshecha_por and m.servicio_id = v_servicio
-          left join public.residentes re on re.personal_id = m.id and re.servicio_id = v_servicio
-         where u.modo = 'impresa' and u.deshecha_en is not null) z), '[]'::jsonb);
+          left join public.residentes re on re.personal_id = m.id and re.servicio_id = v_servicio) z), '[]'::jsonb);
 end $$;
 
 create or replace function app.con_su_avance(p_lista jsonb) returns jsonb
