@@ -20,7 +20,6 @@ create table public.pendiente_donadores (
   foreign key (servicio_id, unidad_id) references public.servicios (id, unidad_id),
   foreign key (estancia_id, servicio_id) references public.estancias (id, servicio_id),
   foreign key (pendiente_id, servicio_id) references public.pendientes (id, servicio_id),
-  foreign key (pendiente_id, estancia_id) references public.pendientes (id, estancia_id),
   foreign key (creado_por, servicio_id) references public.personal (id, servicio_id),
   foreign key (anulado_por, servicio_id) references public.personal (id, servicio_id),
   constraint pendiente_donadores_llegaron check (llegaron between 0 and 20),
@@ -222,6 +221,8 @@ begin
 end $$;
 revoke all on function app.fn_registrar_donadores(uuid, integer, text, uuid, uuid) from public, anon, authenticated, service_role;
 grant execute on function app.fn_registrar_donadores(uuid, integer, text, uuid, uuid) to authenticated;
+comment on function app.fn_registrar_donadores(uuid, integer, text, uuid, uuid) is
+  'guardado: solo agrega una cuenta; compara la última que se veía (p_visto) con la vigente y, si otra persona anotó después, no escribe y lo dice. p_clave evita repetirlo.';
 
 -- «Deshacer» de una cuenta de 0, que no cerró nada: 10 minutos, solo la propia. La que cerró se deshace como cualquier hecho.
 create function app.fn_deshacer_donadores(p_registro uuid) returns void
@@ -254,6 +255,8 @@ begin
 end $$;
 revoke all on function app.fn_deshacer_donadores(uuid) from public, anon, authenticated, service_role;
 grant execute on function app.fn_deshacer_donadores(uuid) to authenticated;
+comment on function app.fn_deshacer_donadores(uuid) is
+  'guardado: cada quien anula solo la cuenta que anotó; repetirlo deja lo mismo.';
 
 -- ── Lo que ya existía ───────────────────────────────────────────────────────────
 -- Cada función parte de su versión vigente. Si el texto donde entra lo nuevo ya no está, o está dos veces, se detiene.
