@@ -1,6 +1,6 @@
 # 127 c · A nombre de quién sale cada formato (diseño, sin código)
 
-Leído en develop abcc61076 y en la rama de Acceso `acceso-matricula-del-jefe` f753702b3 (PR 409, migración 1480). Rutas de SQL: `supabase/migrations/`. No se levantó base ni se ejecutó nada.
+Leído en develop abcc61076 y en la rama de Acceso `acceso-matricula-del-jefe` f753702b3, luego confirmado en 5221e514d (PR 409, migración 1480). Rutas de SQL: `supabase/migrations/`. No se levantó base ni se ejecutó nada.
 
 ## 1. La regla
 1. **Titular del formato**, el primero que exista:
@@ -10,6 +10,8 @@ Leído en develop abcc61076 y en la rama de Acceso `acceso-matricula-del-jefe` f
 2. Si el titular está **disponible hoy**, firma él.
 3. Si está ausente por cualquier ausencia vigente del calendario, firma **su suplente**, si está disponible.
 4. Si no hay titular, no tiene suplente o el suplente tampoco está: **el jefe** (quien suple la jefatura hoy, o el jefe). No se busca al suplente del suplente.
+
+**Tratante de baja, o suplente de fuera que ya terminó, con pacientes a su nombre (decidido por el PM):** cuenta como no disponible. Si tiene en el calendario una ausencia vigente con suplente disponible, firma ese suplente; si no, firma el jefe hasta que se reasigne el paciente.
 
 **Disponible:** persona activa, sin ausencia vigente ese día y, si es suplente de fuera, dentro de sus fechas. «Hoy» es el día del hospital.
 Quien imprime **nunca** firma por serlo; sigue en el pie («Impreso… · nombre»).
@@ -44,7 +46,7 @@ app.firma_de_formato(p_servicio uuid, p_estancia uuid, p_cirugia uuid) returns j
 
 `app.persona_de_formato` (0391:375) lee hoy la matrícula de `medicos_base` y `residentes`; en la misma migración pasa a `matricula_de`. Con eso el directivo de la 4-30-8 también sale con la suya.
 
-**OJO, hay que confirmarlo con Acceso.** El aviso decía que `matricula_de` contesta null para el suplente de fuera. En f753702b3 **sí la da**: busca en `medicos_base` por persona y servicio, sin distinguir `de_fuera`, y ahí la guarda `suplente_de_fuera` (1446:107-140), donde es obligatoria. Si se queda así, no falta nada. Su prueba no cubre ese caso: pedirles una aserción. Si lo van a cambiar a null, el suplente de fuera saldría sin matrícula aunque el jefe ya la capturó.
+**Suplente de fuera (confirmado por Acceso):** `matricula_de` da la suya en el servicio donde suple; lo cubre su prueba 1480 (PR 409, 5221e514d). Es null solo si no la puso o si no es de ese servicio.
 
 ## 4. Qué firma en cada formato de Piso
 | Formato | Hoy | Queda |
@@ -98,11 +100,17 @@ El aviso se ve antes de imprimir, junto al botón: HojaSolicitud.tsx:653 (el dat
 ## 8. Migración, MCP y pruebas
 - Una de Piso, después de la 1480: función, columna, `persona_de_formato`, `fn_datos_formato`, `fn_emitir_formato` y `fn_reimprimir_formato` (parten de su versión vigente). Material y Quirófano, cada uno la suya, después.
 - Compatible con MCP: sí. La regla vive en la base, la lectura en `src/lib` y la pantalla solo enseña.
-- Pruebas SQL con **dos unidades en zonas distintas**: tratante; cada tipo de ausencia; primer día, último y el siguiente; suplente; suplente de fuera; suplente ausente; sin suplente; ausencia anulada; sin tratante (externa, urgencia, ninguna); tratante de baja; jefe y jefatura suplida; matrícula nula sin tomar la de otro; reimpresión antes, durante y después de la ausencia; hoja vieja sin firma; la vecina no ve ni toca nada; nadie ejecuta la función desde fuera.
+- Pruebas SQL con **dos unidades en zonas distintas**: tratante; cada tipo de ausencia; primer día, último y el siguiente; suplente; suplente de fuera; suplente ausente; sin suplente; ausencia anulada; sin tratante (externa, urgencia, ninguna); tratante de baja y suplente de fuera terminado, cada uno con y sin ausencia vigente con suplente; jefe y jefatura suplida; matrícula nula sin tomar la de otro; reimpresión antes, durante y después de la ausencia; hoja vieja sin firma; la vecina no ve ni toca nada; nadie ejecuta la función desde fuera.
 - Unitarias: cada formato con un residente imprimiendo no lleva su nombre en la firma y sí en el pie; «Mat. ________»; el suplente del médico no dice «Encargado de la jefatura».
 
 ## 9. Por decidir
-1. **Tratante dado de baja, o suplente de fuera que ya terminó, con pacientes todavía a su nombre.** No está «ausente» en el calendario. Propongo tratarlo como no disponible: firma el jefe hasta que reasigne. (Ángel, por el PM.)
-2. **Vale de Material:** deja de decir en el papel quién lo pidió. ¿Basta con que siga en la app? Propongo sí. (PM con Material.)
+Abierto:
+1. **Vale de Material:** deja de decir en el papel quién lo pidió; seguiría en la app. Propongo sí. (Lo ve Ángel.)
+2. **Texto del aviso de matrícula** (§7). (Lo ve Ángel.)
 3. **Paquete de urgencia:** solo cambia «Solicita», no «Cirujano». (Lo confirma Quirófano.)
-4. **`matricula_de` y el suplente de fuera** (§3): que siga dando la suya. (Lo confirma Acceso.)
+
+Cerrado:
+- Tratante de baja o suplente de fuera que ya terminó: §1. (PM.)
+- `matricula_de` da la del suplente de fuera: §3. (Acceso.)
+
+No se construye hasta que Ángel vea 1 y 2.
