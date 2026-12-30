@@ -278,7 +278,14 @@ const LABS: { clave: EstudioLab; nombre: string; unidad: string; fmt: (v: number
  * que se resuelven con un toque → lo demás plegado en "Más". La misma en la pantalla empujada
  * (teléfono) y en el inspector (escritorio).
  */
-export function Ficha({ p }: { p: PacienteDelCenso }) {
+export function Ficha({
+  p,
+  egresado = false,
+}: {
+  p: PacienteDelCenso;
+  /** Egresó con la ficha abierta (pedido 115): se lee, pero no ofrece qué hacer. */
+  egresado?: boolean;
+}) {
   const piso = usePiso();
   const router = useRouter();
   const detalles = useDetallesPersonal();
@@ -734,13 +741,14 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
   // La barra «Sigue» ofrece lo siguiente de la ficha que está a la vista.
   const resolverRef = useRef<() => void>(() => undefined);
   useEffect(() => {
+    if (egresado) return;
     registrarPaso(p.estancia_id, {
       paso,
       ruta: rutaSiguientePaso(paso.accion, p.estancia_id),
       alTocar: paso.accion === "resolver_pendientes" ? () => resolverRef.current() : undefined,
     });
     return () => registrarPaso(p.estancia_id, null);
-  }, [p.estancia_id, paso]);
+  }, [p.estancia_id, paso, egresado]);
 
   /** Paso "resolver pendientes": uno solo se resuelve en un toque; varios, se va a la lista. */
   function resolverDesdePaso() {
@@ -943,7 +951,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
     );
   }
 
-  const botonPaso = (
+  const botonPaso = egresado ? null : (
     <BotonSiguientePaso
       // El motivo ya está completo arriba, junto al estado: aquí se repetía cortado (Ángel, 26 dic).
       paso={paso.accion === "actualizar_hoy" ? { ...paso, detalle: null } : paso}
@@ -1425,6 +1433,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               icono="copiar"
               variante="tintado"
               ancho="completo"
+              data-solo-lee=""
               onClick={() => void copiar(textoCopia(p), "Datos del paciente copiados")}
             >
               Copiar datos
@@ -1509,6 +1518,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
                   <button
                     type="button"
                     aria-label={`Copiar NSS ${p.paciente.nss}`}
+                    data-solo-lee=""
                     onClick={() =>
                       void copiar(p.paciente.nss_completo ?? p.paciente.nss!, "NSS copiado")
                     }
@@ -1551,14 +1561,18 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             />
             <FilaLista
               titulo="Estado"
-              valor={ETIQUETA_ESTADO[p.estadoEfectivo]}
+              valor={egresado ? "Egresó" : ETIQUETA_ESTADO[p.estadoEfectivo]}
               detalle={
-                [
-                  p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : p.estado_motivo,
-                  `desde ${fechaCorta(p.estado_desde)}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || undefined
+                egresado
+                  ? undefined
+                  : [
+                      p.estado === "alta_demorada"
+                        ? causaDeDemora(p.estado_motivo)
+                        : p.estado_motivo,
+                      `desde ${fechaCorta(p.estado_desde)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || undefined
               }
             />
             {p.estudios_imagen.length > 0 ? (
@@ -1868,24 +1882,26 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
               </div>
             ) : null}
             {/* Las acciones a la mano, bajo el botón azul (como en la ficha de antes). */}
-            <AccionesFicha
-              p={p}
-              // La alta demorada guardada egresa con «Ya se fue» de su tarjeta (un solo botón, p20).
-              egresarEsPrincipal={paso.accion === "egresar" || esDemoraGuardada(p)}
-              alAgregar={() => setModalAgregar(true)}
-              alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
-              alAgregarPrioritario={
-                piso.esJefe
-                  ? () =>
-                      setHojaPrioritario({
-                        tipo: "crear",
-                        estanciaId: p.estancia_id,
-                        p,
-                        operado: p.operado,
-                      })
-                  : undefined
-              }
-            />
+            {egresado ? null : (
+              <AccionesFicha
+                p={p}
+                // La alta demorada guardada egresa con «Ya se fue» de su tarjeta (un solo botón, p20).
+                egresarEsPrincipal={paso.accion === "egresar" || esDemoraGuardada(p)}
+                alAgregar={() => setModalAgregar(true)}
+                alDarDeAlta={darDeAltaALaVista ? () => setParaCuando(true) : undefined}
+                alAgregarPrioritario={
+                  piso.esJefe
+                    ? () =>
+                        setHojaPrioritario({
+                          tipo: "crear",
+                          estanciaId: p.estancia_id,
+                          p,
+                          operado: p.operado,
+                        })
+                    : undefined
+                }
+              />
+            )}
             {/* Debajo de todo, para no mover el botón azul ni las acciones: discreto, no otro botón. */}
             {enlaceActualizarHoy(p, pasoDelDia) ? (
               <EnlaceTransicion
@@ -1942,7 +1958,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
             }
           />
         ) : null}
-        {deAlta(p) ? <TarjetaDeAlta p={p} /> : null}
+        {deAlta(p) ? <TarjetaDeAlta p={p} egresado={egresado} /> : null}
         {p.manejo_conjunto ? <TarjetaManejoConjunto p={p} conjunto={p.manejo_conjunto} /> : null}
         <BloquePrioritarioFicha
           prioritarios={pendientes.flatMap((x) => (x.prioritario ? [x.prioritario] : []))}
@@ -1991,6 +2007,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           <button
             type="button"
             data-plegar-todo=""
+            data-solo-lee=""
             onClick={() => secciones.todas(false, clavesBloques)}
             className="boton-resorte h-8 rounded-full bg-acento-suave px-3 text-pie font-semibold text-acento"
           >
@@ -1999,6 +2016,7 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
           <button
             type="button"
             data-abrir-todo=""
+            data-solo-lee=""
             onClick={() => secciones.todas(true, clavesBloques)}
             className="boton-resorte h-8 rounded-full bg-acento-suave px-3 text-pie font-semibold text-acento"
           >
@@ -2067,9 +2085,24 @@ export function Ficha({ p }: { p: PacienteDelCenso }) {
         pendientes={p.pendientes}
         alCerrar={() => setHojaPrioritario(null)}
       />
-      <AgregarPendiente abierto={modalAgregar} alCerrar={() => setModalAgregar(false)} p={p} />
-      <CorregirDiagnostico abierto={modalDx} alCerrar={() => setModalDx(false)} p={p} />
-      <HojaParaCuando abierto={paraCuando} alCerrar={() => setParaCuando(false)} p={p} />
+      <AgregarPendiente
+        abierto={modalAgregar}
+        alCerrar={() => setModalAgregar(false)}
+        p={p}
+        egresado={egresado}
+      />
+      <CorregirDiagnostico
+        abierto={modalDx}
+        alCerrar={() => setModalDx(false)}
+        p={p}
+        egresado={egresado}
+      />
+      <HojaParaCuando
+        abierto={paraCuando}
+        alCerrar={() => setParaCuando(false)}
+        p={p}
+        egresado={egresado}
+      />
       {piso.esJefe ? (
         <>
           <Reasignar abierto={modalReasignar} alCerrar={() => setModalReasignar(false)} p={p} />

@@ -326,7 +326,8 @@ for (const cual of ["censo", "ficha"] as const)
     const lectura = await conLecturaDetenida(page, cual);
     lectura.detener();
     await hoja.locator("[data-guardar-estudio]").click();
-    await expect.poll(() => estado(estanciaId, "rx_control")).toBe("resuelto");
+    // La foto sube antes de cerrarlo: con la máquina cargada tarda más de 5 s.
+    await expect.poll(() => estado(estanciaId, "rx_control"), { timeout: 30_000 }).toBe("resuelto");
     const choque = page.getByText("Alguien más cambió esta respuesta");
     // Mientras tanto, o no se ofrece contestarla, o lo que se manda es lo que se ve.
     await page.waitForTimeout(3_000);
@@ -355,7 +356,10 @@ for (const cual of ["censo", "ficha"] as const)
     }
     await expect.poll(() => estado(estanciaId, "rx_control")).toBe("cancelado");
     await expect(choque).toHaveCount(0);
-    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    // El de esta respuesta: un momento antes sigue a la vista el aviso de la foto, con el suyo.
+    const contestado = page.getByRole("status").filter({ hasText: /: no aplica/ });
+    await expect(contestado).toBeVisible({ timeout: 15_000 });
+    await contestado.getByRole("button", { name: "Deshacer", exact: true }).click();
     await expect.poll(() => estado(estanciaId, "rx_control")).toBe("resuelto");
     await expect(choque).toHaveCount(0);
 
@@ -365,6 +369,12 @@ for (const cual of ["censo", "ficha"] as const)
               and not exists (select from public.pendientes s where s.anterior_id = p.id)`);
     await expect(mas).toBeVisible();
     await page.waitForTimeout(1_500);
+    // Con la máquina cargada, la lectura del «Deshacer» llegaba ya con lo de la otra persona.
+    await page.route("**/*", (ruta) => {
+      const r = ruta.request();
+      const lee = !!r.headers()["rsc"] || new URL(r.url()).pathname.startsWith("/api/");
+      return r.method() === "GET" && lee ? undefined : ruta.fallback();
+    });
     for (const [aplica, visto] of [
       [false, "resuelto"],
       [true, "cancelado"],
@@ -380,7 +390,7 @@ for (const cual of ["censo", "ficha"] as const)
     }
     await bloque.getByRole("button", { name: "Más: Control, después" }).click();
     await page.getByRole("menuitem", { name: "No aplica" }).click();
-    await expect(choque).toBeVisible();
+    await expect(choque).toBeVisible({ timeout: 15_000 });
     expect(estado(estanciaId, "rx_control")).toBe("resuelto");
     await page.context().close();
   });

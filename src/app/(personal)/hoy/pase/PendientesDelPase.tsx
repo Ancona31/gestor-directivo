@@ -72,6 +72,13 @@ function juntar(antes: readonly Fila[], p: PacienteDelCenso): Fila[] {
   ];
 }
 
+/** Lo leído, para saber si una lectura solo confirma lo que se completó aquí. */
+const partesDe = ({ pendientes, ...resto }: PacienteDelCenso) =>
+  Object.fromEntries([
+    ["", JSON.stringify(resto)],
+    ...pendientes.map((x) => [`p:${x.id}`, JSON.stringify(x)] as const),
+  ]);
+
 /** Los abiertos y, por un momento, lo recién hecho en el mismo lugar (`useSeAsienta`). */
 function useFilas(p: PacienteDelCenso, raiz: RefObject<HTMLElement | null>) {
   const piso = usePiso();
@@ -81,6 +88,9 @@ function useFilas(p: PacienteDelCenso, raiz: RefObject<HTMLElement | null>) {
   const { enSuLugar, props } = useSeAsienta(
     raiz,
     conocidas.filas.map(({ x }) => ({ id: x.id, estado: abierto(x) ? "abierto" : "cerrado" })),
+    piso.oculto,
+    p,
+    partesDe,
   );
   const porId = new Map(conocidas.filas.map((f) => [f.x.id, f]));
   const filas = ordenarPendientesDelPase(

@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { colisiones } from "./apoyo/colisiones";
 import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
-import { esperarHidratacion, esperarTarjetaVisible } from "./apoyo/reposo";
+import { esperarHidratacion, esperarTarjetaVisible, recibeToques } from "./apoyo/reposo";
 import { abrirSeccion } from "./apoyo/secciones";
 import {
   crearEnlacePersona,
@@ -924,6 +924,8 @@ const DONDE_SE_CONTESTA: Record<string, (page: Page, c: Caso) => Promise<Locator
     const t = page.locator("[data-modo-telefono]");
     await esperarHidratacion(t.locator("[data-empezar]"));
     await t.locator("[data-empezar]").click();
+    await expect(t.locator("[data-hacer]")).toBeEnabled({ timeout: 20_000 });
+    await recibeToques(page);
     await t.locator("[data-hacer]").click();
     return enLaHoja(page);
   },
