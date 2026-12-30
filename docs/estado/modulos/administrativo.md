@@ -56,6 +56,16 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 - **Acceso:** personas, ausencias, guardias de cada residente y rol. **Piso:** letras de guardia, entregas y pacientes a cargo. **Quirófano:** cirugías, festivos, salas y el tablero del jefe. **Base:** fechas, zona de cada hospital, avisos en vivo y guardados.
 - De él usarán: Quirófano, la ausencia y el suplente al programar; Piso, quién cubre a un ausente.
 
+RELEVO 30-dic-2026 (quincuagésima segunda parte, 05:50 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
+
+- **Pedido 137, en curso** (Ángel ya dio la orden de construir): «Mi paciente está en piso» cuando no hay nada que mostrar. Rama `claude/piso-corregir-datos`, copia `wt-123`, sobre `3f2b1421e`, sin base. Primer commit `3e488bda5`.
+  - Pieza nueva `Revisar.tsx`: «Revise bien el nombre y el número», con lo que escribió para corregirlo ahí y «Buscar otra vez». Mismo texto en todos los casos. También en «Mi fecha de cirugía», donde pasaba igual. Al abrir y al volver a la página, pregunta otra vez (`useAlDia`).
+  - El número va en la sesión firmada de la pestaña; la CURP y el teléfono solo en memoria: tras recargar, la CURP se vuelve a pedir.
+  - Hecho: tipos, eslint, `verificar` y pruebas de atención. **Falta:** la salida de la suite unitaria completa, el navegador (`e2e/zz-rev.spec.ts` en `wt-e2e`, no se sube; fotos en `cap137`), revisión de Acceso, PR propio, captura para Ángel por el PM y su sí antes de unir.
+  - **Trampa:** choca en `Fecha.tsx` con `2652b3875` (bloque A) y `6b88ab61b` (bloque B). El que entre segundo lo resuelve: se quedan los dos cambios, sin `telefono` ni `alCambiarTelefono`, con `revisar`. Avisar a Base y a Quirófano, o resolverlo aquí si el A entra antes.
+- **Bloques A y B:** ver abajo; ayudar si algo choca va junto con esto.
+- **Pedido 135:** aprobado, guardado y sin construir hasta la orden de Ángel.
+
 RELEVO 30-dic-2026 (quincuagésima primera parte, 01:30 UTC). Lo más nuevo; si algo de abajo no coincide, vale esto.
 - **Pedido en curso (PM, 00:52):** subir el 393 (1467) y, justo detrás, la tele 398 (1468); avisarle en verde con cada sha y sin contestar ese mensaje. Antes entran el 391 (1465) y el 392 (1466).
 - **393 unido** (`bebb8efc0`). **398 unido** (la tele, `563a7f305`); al publicarse, Ángel recarga Atención y la tele.
