@@ -86,6 +86,11 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
+## AHORA: 31-dic, 05:00 UTC, tercera nota (manda sobre las de abajo)
+- **Aviso, PR 464** (81136826145c): en verde y reportado al PM. Sale a los 5 s; con el 462 un guardado normal tarda 0.2 s y con 2 s por viaje, 5.1 a 6.2. Capturas: https://claude.ai/artifact/AXj9G1du8HADPqfXeB5ATo. Falta Rendimiento y el sí de Ángel.
+- **La del pase** (`completar-con-circulo`): es la prueba, reportado. Corregida en el commit local 5343e0f58 del árbol del 462, **sin subir**: medir alturas y `data-quieto` antes de `cadena(ids[i])`. Sube al adaptar el 462 al 460.
+- **Sigue:** al unirse el 460, traer `develop` al 462 y al 464, adaptar, probar (también `entrega-todo-lo-operado`) y avisar los sha. Corrida larga del 462 en marcha: `columnas-tipo-hospital:625` cae solo porque aquí no hay WebKit.
+
 ## AHORA: 31-dic, 04:35 UTC, segunda nota (manda sobre todo lo de abajo; la de «05:30» es anterior a esta)
 - **Pedido 158, PR 1: abierto, 462** (`base/guardados-sin-espera`, 603570ad4; árbol `scratchpad/boton`). CI en verde. Suscrito. Tres commits: A (lecturas), B («atrás») y una prueba de antecedentes. **Todavía no se mandó el sha al PM**: falta terminar la corrida larga y lo que diga Rendimiento.
   - Rendimiento lo leyó sin falla grave a la vista; lo prueba después del 460. Se cruza con el 460 en `HojaDonadores`, `acciones-prioritarios`, `ModoPendientes`, `pendientes/acciones` (y `sin-errores-mudos.test.ts`): **entra primero el 460**; al unirse, traigo `develop`, adapto (lo suyo pasa por `enOrden(accion)(…)`) y Rendimiento ve la mezcla.
