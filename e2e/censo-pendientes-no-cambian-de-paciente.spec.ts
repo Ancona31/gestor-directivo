@@ -1224,9 +1224,10 @@ async function tocarLoQueCambieDeDueno(page: Page) {
 }
 
 // Los demás casos usan nombres del mismo largo. Con uno de dos renglones cambian los altos: caiga donde caiga, nunca es
-// de otro. En iPad la lista es ancha y el nombre siempre cabe en uno.
+// de otro. En iPad la lista es ancha y el nombre siempre cabe en uno. El largo va a la mitad de los que dan dos, con la
+// letra de aquí y con la de GitHub, más angosta: de 20 a 36 en computadora y de 24 a 40 en teléfono.
 for (const [aparato, viewport, largo] of [
-  ["computadora", COMPUTADORA, 19],
+  ["computadora", COMPUTADORA, 28],
   ["teléfono", TELEFONO, 32],
 ] as const)
   for (const que of ["abro la 301", "mi foto la hace crecer", "«Deshacer» la achica"] as const)
