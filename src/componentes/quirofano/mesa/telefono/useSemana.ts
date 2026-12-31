@@ -64,6 +64,8 @@ export function useSemana(lectura: LecturaMesa, zona: string) {
     lectura: actual,
     hoy,
     cargando,
+    /** Llegó la página y la otra semana a la vista todavía es la de antes. */
+    atrasada: actual !== lectura && !error && actual.generadoEn < lectura.generadoEn,
     error,
     anterior: () => irA(sumarDias(actual.lunes, -7)),
     siguiente: () => irA(sumarDias(actual.lunes, 7)),
