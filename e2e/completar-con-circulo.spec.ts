@@ -293,7 +293,8 @@ test("la tarjeta se abre ahí mismo: sus fotos y Completar · Foto; una a la vez
   await expect(page.locator("[data-panel-pendiente]")).toHaveCount(1);
   await expect(panel).toHaveCount(0);
   // Al plegarse la primera, subió a donde estaba ella.
-  await seAlcanzaALeer(page);
+  // Además, al deshacer la foto se fue su tira y también la recorrió: eso espera 0.6 s.
+  await recibeToques(page);
   await abrir(renglon(page, "Avisar al familiar"));
   await expect(page.locator("[data-panel-pendiente]")).toHaveCount(0);
   await page.context().close();

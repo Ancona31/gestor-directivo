@@ -1,7 +1,7 @@
 "use client";
 
 import { usePiso } from "./contexto";
-import { horaDelToque } from "./espera-propia";
+import { alVerse, horaDelToque } from "./espera-propia";
 import { DE_PASO_MS, sinPunto, useRecienMovidos } from "./recien-movido";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 import {
@@ -81,7 +81,10 @@ export function useSeAsienta<L>(
   }
 
   const alturas = useRef<Map<string, number> | null>(null);
-  const movidos = useRef<{ ids: Set<string>; hasta: number }>({ ids: new Set(), hasta: 0 });
+  const movidos = useRef({
+    ids: new Set<string>(),
+    visto: { en: Number.NEGATIVE_INFINITY } as ReturnType<typeof alVerse>,
+  });
   useEffect(() => {
     if (!enSuLugar.size) return;
     const reloj = window.setTimeout(() => {
@@ -97,7 +100,7 @@ export function useSeAsienta<L>(
     if (!salieron) return;
     movidos.current = {
       ids: new Set(renglones(raiz.current).map((r) => r.dataset.vigente!)),
-      hasta: performance.now() + DE_PASO_MS,
+      visto: alVerse(),
     };
   }, [salieron, raiz]);
 
@@ -109,7 +112,7 @@ export function useSeAsienta<L>(
           .map((r) => r.dataset.vigente!)
           .filter((id) => !volvieron.ids.includes(id)),
       ),
-      hasta: performance.now() + DE_PASO_MS,
+      visto: alVerse(),
     };
   }, [volvieron, raiz]);
 
@@ -133,7 +136,7 @@ export function useSeAsienta<L>(
             .filter((r) => habia.get(r.dataset.vigente!) !== r.getBoundingClientRect().top)
             .map((r) => r.dataset.vigente!),
         ),
-        hasta: performance.now() + DE_PASO_MS,
+        visto: alVerse(),
       };
     }
     const p = pasado.current;
@@ -222,9 +225,9 @@ export function useSeAsienta<L>(
       // Por dónde cayó el toque lo mira ahí; lo de abajo es para el teclado, que no apunta a un lugar.
       alMoverseConDatos(e);
       if (!sinPunto(e)) return;
-      const { ids, hasta } = movidos.current;
+      const { ids, visto } = movidos.current;
       const cayo = horaDelToque(e);
-      if (cayo > hasta) return;
+      if (cayo - visto.en >= DE_PASO_MS) return;
       const r = (e.target as HTMLElement).closest<HTMLElement>("[data-vigente]");
       if (!r || !ids.has(r.dataset.vigente!) || regreso(r.dataset.vigente, cayo)) return;
       e.preventDefault();

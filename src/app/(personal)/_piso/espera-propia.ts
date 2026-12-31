@@ -12,6 +12,7 @@ import {
   dedos,
   espera,
   RECIEN_PROPIO_MS,
+  TARDA_EN_LLEGAR_MS,
   type Reloj,
 } from "@/lib/dominio/pendientera/toque-propio";
 
@@ -27,6 +28,35 @@ export const horaDelToque = (e?: MouseEvent | ClicDeReact): number =>
     (e && "nativeEvent" in e ? e.nativeEvent : (e ?? window.event)) ?? {},
     performance.now(),
   );
+
+/**
+ * Desde cuándo se ve lo que acaba de cambiar: `en` es `Infinity` hasta que se pinta ese cuadro. Con el aparato lento
+ * eso pasa decenas de ms después de medirlo. `enCuadro`: el cuadro ya se está armando. Si no llega ninguno (pantalla
+ * oculta), se da por visto.
+ */
+export function alVerse(enCuadro = false, listo?: () => void): { readonly en: number } {
+  const visto = { en: Infinity };
+  const seVio = () => {
+    if (visto.en < Infinity) return;
+    visto.en = performance.now();
+    listo?.();
+  };
+  // Lo que se manda desde el cuadro llega en cuanto acaba de pintarse.
+  const alPintarse = () => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      seVio();
+    };
+    port2.postMessage(null);
+  };
+  if (enCuadro || document.hidden) alPintarse();
+  else {
+    requestAnimationFrame(alPintarse);
+    setTimeout(seVio, TARDA_EN_LLEGAR_MS);
+  }
+  return visto;
+}
 
 const RELOJ: Reloj = {
   ahora: () => performance.now(),
