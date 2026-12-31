@@ -9,6 +9,7 @@ import {
   type Escenario,
 } from "./apoyo/otro-paciente";
 import { esAccion } from "./apoyo/red";
+import { fotoDeHoja } from "./apoyo/recorte";
 import { esperarHidratacion, recibeToques } from "./apoyo/reposo";
 import { clienteAnonimo, dispositivoDe, envejecerSesion, psql, sesionesDe } from "./apoyo/supabase";
 import { randomUUID } from "node:crypto";
@@ -141,6 +142,31 @@ async function prioritarioEnPantalla(
 }
 const enviarPrioritario = (page: Page) =>
   page.getByRole("button", { name: "Avisar al jefe" }).click();
+/** En la ficha del primero, su «No se pudo» al jefe detenido en camino y la hoja ya cerrada. */
+async function fichaEnCamino(page: Page, e: Escenario) {
+  await comoJefe(e, "fn_prioridad_marcar", {
+    p_pendiente: e.pacientes[0].pendiente,
+    p_para: psql(
+      `select id from public.personal where servicio_id = '${e.j.servicioId}' and nombre_completo = '${e.j.residente}'`,
+    ),
+  });
+  await page.goto(`/censo?paciente=${e.pacientes[0].id}`);
+  await sinAvisoTardio(page);
+  const ficha = page.locator("[data-tarjeta-paciente]");
+  await expect(ficha).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(3_000);
+  await ficha.getByRole("button", { name: "No se pudo" }).first().click();
+  const hoja = page.getByRole("dialog", { name: "No se pudo" });
+  await hoja.getByRole("radio", { name: "Falta material o insumo" }).click();
+  await page.getByPlaceholder("Ej. está en tomografía").fill(NOTA);
+  const lento = detenido();
+  const mandados = await envios(page, NOTA, lento.pasar);
+  await hoja.getByRole("button", { name: "Avisar al jefe" }).click();
+  await expect.poll(mandados).toBe(1);
+  await hoja.getByRole("button", { name: "Cerrar", exact: true }).last().click();
+  await expect(hoja).toBeHidden();
+  return { ficha, lento };
+}
 async function cerrarHoja(page: Page) {
   await page.waitForTimeout(300);
   await page.keyboard.press("Escape");
@@ -187,32 +213,11 @@ for (const [aparato, vista] of [
     browser,
   }) => {
     const e = await escenario("otro", "Avisar al familiar");
-    await comoJefe(e, "fn_prioridad_marcar", {
-      p_pendiente: e.pacientes[0].pendiente,
-      p_para: psql(
-        `select id from public.personal where servicio_id = '${e.j.servicioId}' and nombre_completo = '${e.j.residente}'`,
-      ),
-    });
     const page = await comoResidente(browser, e, vista);
-    await page.goto(`/censo?paciente=${e.pacientes[0].id}`);
-    await sinAvisoTardio(page);
-    const ficha = page.locator("[data-tarjeta-paciente]");
-    await expect(ficha).toBeVisible({ timeout: 20_000 });
-    await page.waitForTimeout(3_000);
-    await ficha.getByRole("button", { name: "No se pudo" }).first().click();
-    const hoja = page.getByRole("dialog", { name: "No se pudo" });
-    await hoja.getByRole("radio", { name: "Falta material o insumo" }).click();
-    await page.getByPlaceholder("Ej. está en tomografía").fill(NOTA);
-    const lento = detenido();
-    const mandados = await envios(page, NOTA, lento.pasar);
-    await hoja.getByRole("button", { name: "Avisar al jefe" }).click();
-    const inicio = Date.now();
-    await expect.poll(mandados).toBe(1);
-    await hoja.getByRole("button", { name: "Cerrar", exact: true }).last().click();
-    await expect(hoja).toBeHidden();
+    const { ficha, lento } = await fichaEnCamino(page, e);
     // Avisa que hay algo nuevo con el primero todavía en camino. Se ve hasta que ese termina.
     await e.agregar(0, "otro", "Lo de otra persona");
-    await page.waitForTimeout(Math.max(1_000, 5_000 - (Date.now() - inicio)));
+    await page.waitForTimeout(5_000);
     await ficha.getByRole("button", { name: "Resolver: Avisar al familiar" }).first().click();
     await page.waitForTimeout(1_000);
     expect(e.estado(0)).toBe("abierto");
@@ -222,6 +227,83 @@ for (const [aparato, vista] of [
     await expect(page.getByText("Lo de otra persona").locator("visible=true").first()).toBeVisible({
       timeout: 20_000,
     });
+    await expect(aviso(page)).toHaveCount(0);
+    await page.context().close();
+  });
+
+  test(`${aparato}: el estudio que se cierra con su foto espera a su «No se pudo»`, async ({
+    browser,
+  }) => {
+    const TAC = "TAC de tobillo";
+    const e = await escenario("rx_control", TAC, "A", true);
+    const page = await comoResidente(browser, e, vista);
+    await modoConMotivo(page, telefono);
+    const lento = detenido();
+    const mandados = await envios(page, "sin_material", lento.pasar);
+    await enviarComun(page);
+    await cerrarHoja(page);
+    await ir(page, "/pendientes");
+    await circulo(page, e).click({ timeout: 20_000 });
+    expect(mandados()).toBe(1);
+    const hoja = page.getByRole("dialog", { name: TAC, exact: true });
+    const elegir = page.waitForEvent("filechooser");
+    await hoja.locator("#tarjeta-ap, #tarjeta-corte").click();
+    await (
+      await elegir
+    ).setFiles({ name: "tac.jpg", mimeType: "image/jpeg", buffer: await fotoDeHoja(page) });
+    await expect(hoja.locator("[data-guardar-estudio]")).toBeEnabled({ timeout: 25_000 });
+    await hoja.locator("[data-guardar-estudio]").click();
+    // La foto ya subió; el cierre espera.
+    await expect
+      .poll(() =>
+        psql(`select count(*) from public.adjuntos j join public.archivos a on a.id = j.archivo_id
+               where j.estancia_id = '${e.pacientes[0].id}' and a.subido_en is not null`),
+      )
+      .toBe("1");
+    await page.waitForTimeout(1_500);
+    expect(e.estado(0)).toBe("abierto");
+    lento.soltar();
+    await expect.poll(() => e.estado(0)).toBe("resuelto");
+    expect(comunes(e)).toBe("1 sin_material");
+    await expect(aviso(page)).toHaveCount(0);
+    await page.context().close();
+  });
+
+  test(`${aparato}: «No aplica» espera al «No se pudo» del jefe de ese pendiente`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar");
+    const page = await comoResidente(browser, e, vista);
+    const { ficha, lento } = await fichaEnCamino(page, e);
+    await e.agregar(0, "otro", "Lo de otra persona");
+    await page.waitForTimeout(5_000);
+    await ficha.getByRole("button", { name: "Opciones: Avisar al familiar" }).first().click();
+    await page.getByRole("button", { name: "No aplica", exact: true }).click();
+    await page.getByRole("button", { name: "No lo necesita", exact: true }).click();
+    await page.waitForTimeout(1_500);
+    expect(e.estado(0)).toBe("abierto");
+    lento.soltar();
+    await expect.poll(() => e.estado(0)).toBe("cancelado");
+    expect(delJefe(e)).toBe("1");
+    await expect(aviso(page)).toHaveCount(0);
+    await page.context().close();
+  });
+
+  test(`${aparato}: el egreso, que cierra todos los del paciente, espera a su «No se pudo»`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar");
+    const page = await comoResidente(browser, e, vista);
+    const { lento } = await fichaEnCamino(page, e);
+    await ir(page, `/censo/${e.pacientes[0].id}/egreso?tipo=defuncion`);
+    const registrar = page.getByRole("button", { name: "Registrar defunción" });
+    await esperarHidratacion(registrar);
+    await registrar.click();
+    await page.waitForTimeout(1_500);
+    expect(e.estado(0)).toBe("abierto");
+    lento.soltar();
+    await expect.poll(() => e.estado(0)).toBe("cancelado");
+    expect(delJefe(e)).toBe("1");
     await expect(aviso(page)).toHaveCount(0);
     await page.context().close();
   });

@@ -31,7 +31,10 @@ const ROSA: DeQuien = {
 };
 const agregar = (valor: string): CambioAntecedente => ({ tipo: "agregar", valor });
 
-function montar(respuestas: (Guardado | null | Promise<Guardado>)[]) {
+function montar(
+  respuestas: (Guardado | null | Promise<Guardado>)[],
+  antesDeMandar?: () => Promise<unknown>,
+) {
   const contestar = vi.fn(
     async (...x: Parameters<typeof guardarAntecedenteAccion>): Promise<Guardado> => {
       void x;
@@ -44,6 +47,7 @@ function montar(respuestas: (Guardado | null | Promise<Guardado>)[]) {
   const hay: boolean[] = [];
   const cola = crearColaDeAntecedentes({
     alHaberPendientes: (x) => void hay.push(x),
+    antesDeMandar,
   });
   const pantalla = () => {
     const p = {
@@ -70,6 +74,26 @@ beforeEach(() => {
   olvidarSinRespuesta();
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("con el «No se pudo» de la pregunta en camino", () => {
+  it.each([
+    ["lo contestado se manda cuando termina", false, 1],
+    ["si cambia la sesión, no se manda", true, 0],
+  ])("%s", async (_, cambiaLaSesion, veces) => {
+    let termina = () => {};
+    const { contestar, tocar, cola } = montar(
+      [quedo(["Látex"])],
+      () => new Promise<void>((r) => (termina = r)),
+    );
+    tocar(agregar("Látex"));
+    await quieto();
+    expect(contestar).not.toHaveBeenCalled();
+    if (cambiaLaSesion) cola.soltarTodo();
+    termina();
+    await quieto();
+    expect(contestar).toHaveBeenCalledTimes(veces);
+  });
+});
 
 describe("falla la red y se cambia de pantalla", () => {
   it("lo que falta sigue a la vista con su paciente; desde otra pantalla va con la misma clave", async () => {

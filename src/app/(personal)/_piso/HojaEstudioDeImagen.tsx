@@ -10,6 +10,7 @@
  * tanto otra persona marcó «No aplica», la foto queda en Estudios y documentos, la hoja lo dice y con
  * un toque se deja como la del renglón.
  */
+import { enOrden } from "./cierres-en-orden";
 import { useState } from "react";
 import { Aviso, Boton, Hoja } from "@/componentes/ui";
 import { RanurasDeEstudio, type FotoTomada } from "@/componentes/fotos/RanurasDeEstudio";
@@ -112,7 +113,7 @@ export function HojaEstudioDeImagen({
       { estanciaId: destino.estanciaId, pendienteId },
       fotos,
       async (guardado) => {
-        const c = await cerrarEstudioConFotosAccion(pendienteId, true, guardado).catch(
+        const c = await enOrden(cerrarEstudioConFotosAccion)(pendienteId, true, guardado).catch(
           siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })),
         );
         if (!c.ok) return { ok: false, error: c.error };
@@ -133,7 +134,7 @@ export function HojaEstudioDeImagen({
     if (!destino || !noAplica || usando) return;
     setErrorAlPreparar(null);
     setUsando(true);
-    const r = await responderEstudioAccion({
+    const r = await enOrden(responderEstudioAccion, { de: (d) => d.visto?.pendienteId })({
       estanciaId: destino.estanciaId,
       tipo,
       aplica: true,

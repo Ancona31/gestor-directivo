@@ -41,6 +41,10 @@ export const enCamino = crearEnCamino({
 
 export const antecedentes = crearColaDeAntecedentes({
   alHaberPendientes: protegerMientras("antecedentes"),
+  antesDeMandar: (de) =>
+    noSePudo.esperar(
+      de.pendienteId ?? { estanciaId: de.estanciaId, tipos: [`preguntar_${de.pregunta}`] },
+    ),
 });
 export const useVistaDeAntecedentes = () =>
   useSyncExternalStore(antecedentes.alCambiar, antecedentes.vista, () => SIN_ANTECEDENTES);

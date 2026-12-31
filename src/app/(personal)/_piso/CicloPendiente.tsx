@@ -688,7 +688,7 @@ export function HojaAsignar({
         {
           nombre: "Marcar como prioritario",
           sobre: `pendiente:${abierta.pendienteId}`,
-          accion: marcarPrioritarioAccion,
+          accion: enOrden(marcarPrioritarioAccion, { cierra: false }),
           args: (clave) => [
             abierta.pendienteId,
             {
@@ -710,7 +710,7 @@ export function HojaAsignar({
       {
         nombre: "Asignar el pendiente",
         sobre: `pendiente:${abierta.pendienteId}`,
-        accion: asignarPendienteAccion,
+        accion: enOrden(asignarPendienteAccion, { cierra: false }),
         args: (clave) => [abierta.pendienteId, para, clave],
         repetible: true,
       },

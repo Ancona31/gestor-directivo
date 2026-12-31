@@ -6,6 +6,7 @@
  * equivocó vuelve al embudo con lo capturado. Pasado el plazo desaparece (el jefe usa "Retirar
  * por error"). Con cirugía pedida en ese ingreso, sale antes la tarjeta con lo que se cancela (1497). Pieza para la ficha del recién ingresado y para el aterrizaje tras ingresar.
  */
+import { enOrden, los } from "@/app/(personal)/_piso/cierres-en-orden";
 import { lazy, Suspense, useEffect, useState, useTransition } from "react";
 import { Aviso, Boton } from "@/componentes/ui";
 import { anulableAun } from "@/lib/dominio/censo";
@@ -77,9 +78,10 @@ export function AnularIngreso({
   const anular = (vistas: readonly CirugiaDelEgreso[]) =>
     iniciar(async () => {
       setError(null);
-      const r = await anularIngresoAccion(estanciaId, loVistoDe(vistas)).catch(
-        siFallaLaAccion(() => null),
-      );
+      const r = await enOrden(anularIngresoAccion, { de: los() })(
+        estanciaId,
+        loVistoDe(vistas),
+      ).catch(siFallaLaAccion(() => null));
       if (!r?.ok) setError(r?.error ?? "No hubo conexión. Intenta de nuevo.");
       else if (r.valor.hecho) {
         setAbierta(false);

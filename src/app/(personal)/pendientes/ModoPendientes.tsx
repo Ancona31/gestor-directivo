@@ -1,5 +1,6 @@
 "use client";
 
+import { enOrden } from "../_piso/cierres-en-orden";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Boton, clases, EnlaceTransicion, Hoja, Icono, type NombreIcono } from "@/componentes/ui";
@@ -449,7 +450,11 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
         accion: (pendientes: string[], tanda: string) => {
           setTandas((x) => new Map(x).set(tanda, primero));
           espera = piso.esperados.esperar({ acto: "empezar", ids, llevaba });
-          return tomarTandaAccion(pendientes, tanda);
+          // Suelta lo que llevaba: del prioritario del jefe, solo quien lo tiene dice que no se pudo.
+          const suelta = prioritarios.activos.flatMap((x) =>
+            llevaba.includes(x.pendienteId) ? [x.pendienteId] : [],
+          );
+          return enOrden(tomarTandaAccion, { de: () => suelta, cierra: false })(pendientes, tanda);
         },
         args: (clave) => [ids, clave],
         repetible: true,
@@ -1219,7 +1224,7 @@ function HojaNoAhora({
     const r = await enviarAccion(
       {
         nombre: "No ahora",
-        accion: masTardeAccion,
+        accion: enOrden(masTardeAccion, { de: (a) => a.pendientes, cierra: false }),
         args: (clave) => [{ pendientes, clave }],
         repetible: true,
       },
@@ -1246,6 +1251,11 @@ function HojaNoAhora({
     const r = await noSePudo.decir({
       id: deLaHoja,
       pendientes,
+      cuales: abierta.tareas.flatMap(({ paciente, pendiente }) =>
+        pendiente
+          ? [{ id: pendiente.id, estanciaId: paciente.estanciaId, tipo: pendiente.tipo }]
+          : [],
+      ),
       de: deQuienes(abierta.tareas),
       motivo: motivo === "otro" && escrita ? escrita : MOTIVO_TEXTO[motivo],
       mandar: async ({ pendientes, clave }) => {

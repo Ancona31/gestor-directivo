@@ -13,6 +13,7 @@
  * Sin aviso en el momento de una omisión (Ángel: «no hace falta una alerta»): solo queda registrada,
  * discreta, para cuando se pase visita o se abra la ficha.
  */
+import { enOrden } from "./cierres-en-orden";
 import {
   createContext,
   useCallback,
@@ -677,7 +678,10 @@ function CambiarSerie({
       {
         nombre: "Cambiar lo que se repite",
         sobre: `serie:${serie.id}`,
-        accion: cambiarSerieAccion,
+        accion: enOrden(cambiarSerieAccion, {
+          de: () => serie.vigente?.pendiente_id,
+          cierra: false,
+        }),
         args: (clave) => [serie.id, accion, frecuencia, clave],
         repetible: true,
       },

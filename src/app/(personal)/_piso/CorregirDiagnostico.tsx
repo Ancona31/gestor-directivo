@@ -1,5 +1,6 @@
 "use client";
 
+import { enOrden, los, TIPOS } from "./cierres-en-orden";
 import { useState, useTransition } from "react";
 import { Boton, Campo, FilaLista, Lista, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
@@ -111,7 +112,7 @@ export function CorregirDiagnostico({
       iniciar,
       {
         nombre: "Corregir el diagnóstico",
-        accion: corregirDiagnosticoAccion,
+        accion: enOrden(corregirDiagnosticoAccion, { de: los(TIPOS.diagnostico) }),
         args: () => [
           p.estancia_id,
           {

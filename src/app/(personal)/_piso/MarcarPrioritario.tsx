@@ -1,5 +1,6 @@
 "use client";
 
+import { enOrden } from "./cierres-en-orden";
 import { useEffect, useState, useTransition } from "react";
 import { useUltimo } from "@/componentes/RelojDelHospital";
 import { Alerta, Aviso, Boton, Campo, Modal } from "@/componentes/ui";
@@ -218,7 +219,7 @@ export function HojaPrioritario({
       iniciar,
       {
         nombre: "Marcar como prioritario",
-        accion: marcarPrioritarioAccion,
+        accion: enOrden(marcarPrioritarioAccion, { cierra: false }),
         args: (clave) => [objetivo.pendienteId, { ...opciones, clave }],
         repetible: true,
       },

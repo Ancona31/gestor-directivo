@@ -1,5 +1,6 @@
 "use client";
 
+import { enOrden, los, TIPOS } from "./cierres-en-orden";
 import { useState, useTransition } from "react";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
@@ -115,8 +116,16 @@ export function EditarLab({
         nombre: lab ? "Corregir laboratorio" : "Agregar laboratorio",
         accion: (clave: string) =>
           lab
-            ? corregirLabAccion(lab.id, datos, lab.version)
-            : agregarLabAccion(p.estancia_id, datos, clave),
+            ? enOrden(corregirLabAccion, { de: () => los(["lab_especial"])(p.estancia_id) })(
+                lab.id,
+                datos,
+                lab.version,
+              )
+            : enOrden(agregarLabAccion, { de: los(TIPOS.laboratorios) })(
+                p.estancia_id,
+                datos,
+                clave,
+              ),
         args: (clave) => [clave],
         datos: [p.estancia_id, lab?.id, lab?.version, datos],
         // Al corregir, la versión ya sería otra: repetirlo diría que lo cambió alguien más.

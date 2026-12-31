@@ -27,6 +27,8 @@ export interface NoSePudoDicho {
   /** El mismo para el mismo pendiente (o los mismos): decirlo otra vez reemplaza al anterior. */
   id: string;
   pendientes: readonly string[];
+  /** De qué paciente y tipo es cada uno: lo que cierra por tipo o al egresar no trae su id. */
+  cuales?: readonly { id: string; estanciaId: string; tipo: string }[];
   /** «la 301», o el nombre de quien no tiene cama. */
   de: string;
   motivo: string;
@@ -50,6 +52,9 @@ export interface NoSePudoFallido extends NoSePudoDicho {
   enviando: boolean;
 }
 
+/** A cuáles se espera: ese pendiente, o los de ese paciente (de esos tipos; sin tipos, todos). `todos`: los de quien mira. */
+export type AQuien = string | { estanciaId: string; tipos?: readonly string[] };
+
 /** Cómo terminó, para la hoja donde se dijo. */
 export type ComoTermino = "guardado" | "otra-persona" | NoSePudoFallido;
 
@@ -57,6 +62,8 @@ export function crearColaDeNoSePudo({
   alHaberPendientes = () => {},
 }: { alHaberPendientes?: (hay: boolean) => void } = {}) {
   const enCamino = new Map<string, Set<Promise<unknown>>>();
+  /** De qué paciente y tipo es lo que va en camino. */
+  const cuales = new Map<string, { estanciaId: string; tipo: string }>();
   const hojas = new Set<string>();
   let fallidos: readonly NoSePudoFallido[] = [];
   let aLaVista: readonly NoSePudoFallido[] = [];
@@ -77,15 +84,24 @@ export function crearColaDeNoSePudo({
   }
   const sin = (id: string) => fallidos.filter((x) => x.id !== id);
 
-  function anotar(ids: readonly string[], p: Promise<unknown>) {
+  function anotar(ids: readonly string[], p: Promise<unknown>, dicho: NoSePudoDicho) {
+    for (const x of dicho.cuales ?? []) if (ids.includes(x.id)) cuales.set(x.id, x);
     for (const id of ids) enCamino.set(id, (enCamino.get(id) ?? new Set()).add(p));
   }
   function soltar(ids: readonly string[], p: Promise<unknown>) {
     for (const id of ids) {
       const suyos = enCamino.get(id);
       suyos?.delete(p);
-      if (suyos?.size === 0) enCamino.delete(id);
+      if (suyos?.size === 0) {
+        enCamino.delete(id);
+        cuales.delete(id);
+      }
     }
+  }
+  function esDe(id: string, a: AQuien): boolean {
+    if (typeof a === "string") return a === "todos" || id === a;
+    const x = cuales.get(id);
+    return x?.estanciaId === a.estanciaId && (a.tipos?.includes(x.tipo) ?? true);
   }
 
   const sinSaber = (r: RespuestaNoSePudo | null) =>
@@ -108,7 +124,7 @@ export function crearColaDeNoSePudo({
       // Sin respuesta no se sabe si entró: se pregunta una vez más antes de decir que no.
       return sinSaber(r) && suya === persona ? mandar(true) : r;
     })();
-    anotar(pendientes, trabajo);
+    anotar(pendientes, trabajo, dicho);
     cambio();
     const r = await trabajo;
     if (suya !== persona) return "otra-persona";
@@ -146,10 +162,12 @@ export function crearColaDeNoSePudo({
     descartar(id: string): void {
       cambio(sin(id));
     },
-    /** Espera a que termine lo que va en camino de ese pendiente. false: cambió la persona, ya no se manda. */
-    async esperar(pendienteId: string): Promise<boolean> {
-      const suyos = enCamino.get(pendienteId);
-      if (!suyos) return true;
+    /** Espera a que termine lo que va en camino de esos, y de ninguno más. false: cambió la persona, ya no se manda. */
+    async esperar(...aQuienes: readonly AQuien[]): Promise<boolean> {
+      const suyos = [...enCamino].flatMap(([id, ps]) =>
+        aQuienes.some((a) => esDe(id, a)) ? [...ps] : [],
+      );
+      if (suyos.length === 0) return true;
       const suya = persona;
       let reloj: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([
@@ -185,6 +203,7 @@ export function crearColaDeNoSePudo({
       persona += 1;
       const quedo = enCamino.size > 0 || fallidos.some((x) => x.abiertos.length > 0);
       enCamino.clear();
+      cuales.clear();
       cambio([]);
       return quedo;
     },

@@ -14,6 +14,7 @@
  *   No se anula: no es un error de captura, es que a este paciente no le toca.
  * Tras cualquiera de los dos, el aviso trae «Deshacer».
  */
+import { enOrden } from "./cierres-en-orden";
 import { useState, useTransition } from "react";
 import { Aviso, Boton, Campo, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import {
@@ -204,7 +205,7 @@ function ModalAnular({
       {
         nombre: "Anular pendiente",
         sobre: `pendiente:${p.id}`,
-        accion: anularPendienteAccion,
+        accion: enOrden(anularPendienteAccion),
         args: () => [p.id, motivo, motivo === "otro" ? detalle : undefined],
         repetible: true,
       },
@@ -238,7 +239,7 @@ function ModalAnular({
       {
         nombre: "Marcar «No aplica»",
         sobre: `pendiente:${p.id}`,
-        accion: noAplicaPendienteAccion,
+        accion: enOrden(noAplicaPendienteAccion),
         args: () => [p.id, motivo],
         repetible: true,
       },

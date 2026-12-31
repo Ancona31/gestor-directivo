@@ -149,6 +149,8 @@ export interface PantallaDelPiso {
 export interface Entorno {
   /** Empieza o deja de haber algo tocado que no está guardado. */
   alHaberPendientes: (hay: boolean) => void;
+  /** Contestar cierra la pregunta: primero termina su «No se pudo», si va en camino (cierres-en-orden.ts). */
+  antesDeMandar?: (de: DeQuien) => Promise<unknown>;
 }
 
 export interface VistaDeAntecedentes {
@@ -325,6 +327,8 @@ export function crearColaDeAntecedentes(entorno: Entorno) {
         cambiar(k, (s) => ({
           cola: s.cola.map((y) => (y.cambio === cambio ? { ...y, envio } : y)),
         }));
+      await entorno.antesDeMandar?.(de);
+      if (esta !== sesion) return false;
       const r = await enviarAccion(
         {
           nombre: envio.nombre,

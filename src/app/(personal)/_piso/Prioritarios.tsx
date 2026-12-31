@@ -158,6 +158,7 @@ export function useAccionesPrioritario(
             const r = await colaDeNoSePudo.decir({
               id,
               pendientes: [p.pendienteId],
+              cuales: [{ id: p.pendienteId, estanciaId: p.estanciaId, tipo: p.tipo }],
               de: p.cama ? `la ${p.cama}` : p.paciente,
               motivo:
                 motivo === "otro" && nota
