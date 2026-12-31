@@ -223,3 +223,90 @@ export async function recibeToques(page: Page) {
   );
   await page.waitForTimeout(900);
 }
+
+/** Lo que tarda en soltarse el freno de las listas desde el último movimiento, según `docs/especificacion/censo.md`. */
+const FRENO_MS = { "se movió": 600, "cambió de pestaña": 300 } as const;
+/** Lo que se le perdona, en tiempo quieto (abajo). Un freno de 750 donde van 600, o de 450 donde van 300, no pasa. */
+const MARGEN_MS = 100;
+
+/**
+ * Llámala antes de lo que mueve la lista: apunta dentro de la página cuánto llevan quietos los renglones desde que de
+ * verdad se movieron. De cada cuadro cuenta 34 ms cuando mucho: con la máquina atorada, el freno (que va por reloj) se
+ * suelta antes de que aquí se junte el tiempo, así que la lentitud no se confunde con un freno mal puesto. Se pierde al
+ * cargar otra página.
+ */
+export async function vigilarLista(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { listaQuieta?: () => number };
+    if (w.listaQuieta) return;
+    const numero = new WeakMap<Element, number>();
+    let cuantos = 0;
+    let [quieta, antes, visto] = [0, "", performance.now()];
+    const mirar = () => {
+      const van = [...document.querySelectorAll("li, tr, article")]
+        .filter((e) => e.getClientRects().length)
+        .map((e) => {
+          if (!numero.has(e)) numero.set(e, cuantos++);
+          const { left, top, height } = e.getBoundingClientRect();
+          return [numero.get(e), ...[left, top, height].map(Math.round)].join();
+        })
+        .join(" ");
+      const ahora = performance.now();
+      quieta = van === antes ? quieta + Math.min(34, ahora - visto) : 0;
+      [antes, visto] = [van, ahora];
+      requestAnimationFrame(mirar);
+    };
+    w.listaQuieta = () => quieta;
+    mirar();
+  });
+}
+
+/**
+ * Espera a que el toque en `boton` cuente en su lista (el freno de `recien-movido.tsx`: si la lista se movió, por un
+ * momento no cuenta el que cae donde había otro). No espera un tiempo: le pregunta al freno de verdad por el punto donde
+ * va a caer el toque. Falla si con la lista quieta tarda más de lo que dice `censo.md`, si la lista no tiene freno y en
+ * un botón que abre o pliega algo (ahí, preguntar cambia a la app). No manda ningún clic, que para la app sería un
+ * gesto: el toque de la prueba sigue siendo uno y de verdad. Antes de lo que mueve la lista va `vigilarLista`.
+ */
+export async function elToqueCuenta(boton: Locator, porque: keyof typeof FRENO_MS) {
+  await boton.scrollIntoViewIfNeeded();
+  const resultado = await boton.evaluate(async (b, limite) => {
+    const { listaQuieta } = window as unknown as { listaQuieta?: () => number };
+    if (!listaQuieta) return "falta vigilarLista antes de lo que mueve la lista";
+    if (b.closest("button, a")?.hasAttribute("aria-expanded"))
+      return "no se puede usar en un botón que abre o pliega algo (aria-expanded)";
+    const cuadro = () => new Promise<void>((s) => requestAnimationFrame(() => s()));
+    // Lo que se acaba de pintar se revisa en el siguiente cuadro.
+    await cuadro();
+    await cuadro();
+    const empezo = performance.now();
+    for (;;) {
+      const frenos: ((e: object) => void)[] = [];
+      for (let e = b.parentElement; e; e = e.parentElement) {
+        const clave = Object.keys(e).find((k) => k.startsWith("__reactProps$"));
+        const props = clave && (e as unknown as Record<string, Record<string, unknown>>)[clave];
+        if (props && typeof props.onClickCapture === "function")
+          frenos.push(props.onClickCapture as (e: object) => void);
+      }
+      if (!frenos.length) return "esta lista no tiene freno";
+      const { left, top, width, height } = b.getClientRects()[0] ?? new DOMRect();
+      const [clientX, clientY] = [left + width / 2, top + height / 2];
+      const target = document.elementFromPoint(clientX, clientY);
+      const tapado = !target || !b.contains(target);
+      if (!tapado) {
+        let cuenta = true;
+        const no = () => (cuenta = false);
+        for (const alTocar of frenos)
+          alTocar({ target, clientX, clientY, detail: 1, preventDefault: no, stopPropagation: no });
+        if (cuenta) return "cuenta";
+        const quieta = Math.round(listaQuieta());
+        if (quieta > limite)
+          return `la lista lleva ${quieta} ms quieta y el toque sigue sin contar`;
+      }
+      if (performance.now() - empezo > 10_000)
+        return tapado ? "está tapado" : "la lista no deja de moverse";
+      await cuadro();
+    }
+  }, FRENO_MS[porque] + MARGEN_MS);
+  expect(resultado, `el toque en la lista que ${porque}`).toBe("cuenta");
+}

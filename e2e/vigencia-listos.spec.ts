@@ -23,7 +23,7 @@ import {
   estudioDeImagen,
 } from "./apoyo/censo";
 import { pacienteEn } from "./apoyo/salidas";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { elToqueCuenta, esperarHidratacion, vigilarLista } from "./apoyo/reposo";
 import { fotoDeHoja, usarRecorte } from "./apoyo/recorte";
 import { abrirBloque } from "./apoyo/tarjeta";
 
@@ -321,10 +321,14 @@ test.describe("escritorio", () => {
     // Cada renglón abre la ficha en ese pendiente.
     await page.goto("/hoy");
     // Tablero: nada se recuerda en el aparato; la pestaña «Les falta» se vuelve a elegir.
+    await vigilarLista(page);
     await abrirSeccion(page, "les-falta");
     const cond2 = page.locator('[data-seccion="les-falta"]');
     await esperarHidratacion(cond2.locator("[data-le-falta]").first().getByRole("link"));
-    await cond2.locator(`[data-le-falta="${e.leFalta.estanciaId}"]`).getByRole("link").click();
+    const suyo = cond2.locator(`[data-le-falta="${e.leFalta.estanciaId}"]`).getByRole("link");
+    // Al elegir la pestaña, estos renglones quedaron donde estaban los de la otra.
+    await elToqueCuenta(suyo, "cambió de pestaña");
+    await suyo.click();
     await expect(page).toHaveURL(
       new RegExp(`/censo\\?paciente=${e.leFalta.estanciaId}&pendiente=${e.leFalta.programarId}`),
     );
@@ -369,11 +373,14 @@ test.describe("teléfono del residente", () => {
     await abrirSeccion(page, "les-falta");
     const cond = page.locator('[data-seccion="les-falta"]');
     await expect(cond.locator("[data-le-falta]")).toHaveCount(2, { timeout: 30_000 });
+    await vigilarLista(page);
     await abrirSeccion(page, "listos");
     const listos = page.locator('[data-seccion="listos"]');
     await expect(listos.locator("[data-listo]")).toHaveCount(2);
     const r = listos.locator("[data-listo]").first();
     const id = await r.getAttribute("data-listo");
+    // Al elegir la pestaña, estos renglones quedaron donde estaban los de la otra.
+    await elToqueCuenta(r.getByRole("link"), "cambió de pestaña");
     await r.getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`paciente=${id}`));
     await ctx.close();
