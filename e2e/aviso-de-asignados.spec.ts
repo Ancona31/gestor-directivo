@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { elToqueCuenta, esperarHidratacion, vigilarLista } from "./apoyo/reposo";
 import {
   clienteAnonimo,
   crearEnlacePersona,
@@ -188,6 +188,7 @@ test("el jefe y el médico de base asignan → aviso sin recargar y franja en Re
   await page.keyboard.press("Escape");
 
   // ── El médico de base pide y asigna: igual, nombrándolo ───────────────────────
+  await vigilarLista(page);
   const p3 = await pideElMedico(e, "Revisar herida", e.j.residente);
   await expect(aviso(page)).toContainText("te asignó un pendiente", { timeout: SIN_RECARGAR });
   await expect(aviso(page)).toContainText("Dr. Uno");
@@ -197,7 +198,10 @@ test("el jefe y el médico de base asignan → aviso sin recargar y franja en Re
   );
   await foto(page, "1280-2-franja-de-varios");
   // Un toque en un renglón de la franja: la ficha en ese pendiente.
-  await franja(page).locator(`[data-asignado="${p3}"]`).click();
+  // Llegó solo y recorrió la lista: recibe el toque cuando se asienta.
+  const recienLlegado = franja(page).locator(`[data-asignado="${p3}"]`);
+  await elToqueCuenta(recienLlegado, "se movió");
+  await recienLlegado.click();
   await expect(page.locator(`[id="pendiente-${p3}"]:visible`)).toBeVisible();
   await page.keyboard.press("Escape");
 

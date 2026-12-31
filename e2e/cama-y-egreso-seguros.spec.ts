@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { tarjetaVista } from "./apoyo/avisos";
+import { elToqueCuenta, vigilarLista } from "./apoyo/reposo";
 import {
   dispositivoDe,
   haySupabase,
@@ -574,13 +575,15 @@ for (const quien of ["residente", "jefe"] as const)
       await expect(pregunta).toBeHidden();
       expect(await estancia(b.estanciaId)).toMatchObject({ egreso_tipo: "alta" });
       // Dos toques en total.
+      await vigilarLista(page);
       await deshacerA(page, ajeno).click();
       await pregunta.getByRole("button", { name: "Regresar", exact: true }).click();
       await expect(page.getByText(`${ajeno} · cama 502`)).toBeVisible();
       await expect(deshacerA(page, ajeno)).toHaveCount(0);
       expect(await estancia(b.estanciaId)).toMatchObject({ egreso_en: null, cama: "502" });
 
-      // El propio: un toque, sin pregunta.
+      // El propio: un toque, sin pregunta. Al irse el otro la lista se acomodó.
+      await elToqueCuenta(deshacerA(page, mio), "se movió");
       await deshacerA(page, mio).click();
       await expect(page.getByText(`${mio} · cama 501`)).toBeVisible();
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
