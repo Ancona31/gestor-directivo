@@ -86,6 +86,11 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
+## AHORA: 31-dic, 11:40 UTC, séptima nota (manda sobre las de abajo)
+- **158:** el lugar nuevo del aviso ya está en el 464 y Rendimiento lo pasó (b4e32b68d, MCP sí). El PM pidió bajar el gasto de procesador sin cambiar el lugar: sha 5eb803babfe3cd52e47e739e5261b1296eaa30e4; Rendimiento repite solo eso, con 60 pacientes y equipo lento.
+- **Al pasar:** mandar al PM el sha en verde y revisado. No se une hasta el sí de Ángel al lugar. Límite ya dicho al PM y puesto en la página: con el Censo lleno en teléfono a veces no hay hueco y cubre un renglón.
+- **Trampa:** `pacienteEn` abre un dispositivo por paciente y el enlace se agota; para sembrar 60, un solo `dispositivoDe`.
+
 ## AHORA: 31-dic, 10:05 UTC, sexta nota (manda sobre las de abajo)
 - **Pedido en curso (158), detenido por una respuesta:** Rendimiento pidió en el 464 cambiar solo el lugar del aviso. La corrección está en la rama `base/aviso-lugar-libre` (b4e32b68d), encima de 528e02fa7, sin subir al 464 porque cambia algo visible. Pregunta hecha al PM a las 10:02 UTC con la página de capturas.
 - **Con el sí:** adelantar `base/aviso-sigue-guardando` a esa rama, esperar `cambios`, `guardas` y `verificar`, ajustar el cuerpo del PR, mandar el sha a Rendimiento (repite solo el lugar) y, al pasar, un reporte al PM con el sha. No unir.
