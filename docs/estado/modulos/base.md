@@ -86,6 +86,11 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
+## AHORA: 31-dic, 10:05 UTC, sexta nota (manda sobre las de abajo)
+- **Pedido en curso (158), detenido por una respuesta:** Rendimiento pidió en el 464 cambiar solo el lugar del aviso. La corrección está en la rama `base/aviso-lugar-libre` (b4e32b68d), encima de 528e02fa7, sin subir al 464 porque cambia algo visible. Pregunta hecha al PM a las 10:02 UTC con la página de capturas.
+- **Con el sí:** adelantar `base/aviso-sigue-guardando` a esa rama, esperar `cambios`, `guardas` y `verificar`, ajustar el cuerpo del PR, mandar el sha a Rendimiento (repite solo el lugar) y, al pasar, un reporte al PM con el sha. No unir.
+- **Hecho:** `lugar-libre.ts` y `PildoraLibre.tsx`; «Guardando» sigue la misma regla; `capas-permitidas.json` ya confirmado al PM.
+
 ## AHORA: 31-dic, 09:10 UTC, quinta nota (manda sobre las de abajo)
 - **Pedido en curso (158):** el 462 está unido (56c5493b7). Queda el 464, sha final 528e02fa757cb58d054b400a2417eec74c2f04a4, con el 462 adentro: `cambios`, `guardas` y `verificar` en verde, 9 de 9 en navegador. Rendimiento ya tiene ese sha y lo prueba en vivo.
 - **Lo que sigue:** cuando Rendimiento diga «pasa» y «Compatible con MCP», mandar al PM un solo reporte con el sha y que `scripts/capas-permitidas.json` solo bajó con el 462 (salió `_piso/acciones-en-vivo.ts`, ninguna subió). No contestarle antes. No unir nada.
