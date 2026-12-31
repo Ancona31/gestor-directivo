@@ -87,7 +87,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
 ## AHORA: 31-dic, 05:00 UTC, tercera nota (manda sobre las de abajo)
-- **Aviso, PR 464** (81136826145c): en verde y reportado al PM. Sale a los 5 s; con el 462 un guardado normal tarda 0.2 s y con 2 s por viaje, 5.1 a 6.2. Capturas: https://claude.ai/artifact/AXj9G1du8HADPqfXeB5ATo. Falta Rendimiento y el sí de Ángel.
+- **Aviso, PR 464** (81136826145c): en verde y reportado al PM. Sale a los 5 s; con el 462 un guardado normal tarda 0.2 s y con 2 s por viaje, 5.1 a 6.2. Capturas: https://claude.ai/artifact/AXj9G1du8HADPqfXeB5ATo. **Ángel lo aprobó a las 05:45 UTC: «Sí, dejar el aviso así».** No cambiar texto ni aspecto; si al adaptarlo cambia algo visible, decirlo antes. Orden: 460, 462, 464. Falta la revisión de Rendimiento. No contestar al PM hasta tener el sha final en verde y revisado.
 - **La del pase** (`completar-con-circulo`): es la prueba, reportado. Corregida en el commit local 5343e0f58 del árbol del 462, **sin subir**: medir alturas y `data-quieto` antes de `cadena(ids[i])`. Sube al adaptar el 462 al 460.
 - **Sigue:** al unirse el 460, traer `develop` al 462 y al 464, adaptar, probar (también `entrega-todo-lo-operado`) y avisar los sha. Corrida larga del 462 en marcha: `columnas-tipo-hospital:625` cae solo porque aquí no hay WebKit.
 
