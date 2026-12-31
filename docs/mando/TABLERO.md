@@ -2,7 +2,7 @@
 
 Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra de aquí y vive en el estado del módulo.
 
-**Fase actual:** 1, proteger los guardados que pierden información. El montaje quedó completo. · **Actualizado:** 30-dic-2026, 23:00 UTC. Lo que estaba en curso ya se entregó; quedan el 155, el 156 y la completa · Lo que sigue, paso a paso: `RELEVO-PM.md`
+**Fase actual:** 1, proteger los guardados que pierden información. El montaje quedó completo. · **Actualizado:** 31-dic-2026, 12:20 UTC. Lista cerrada: quedan el 464, el 465, la completa y encender Acceso · Lo que sigue, paso a paso: `RELEVO-PM.md`
 
 ## Sesiones
 
@@ -78,7 +78,7 @@ Cada módulo tiene una sola sesión hasta terminar la aplicación: al llenarse g
 | 2026-12-30-153 · Botón de apagado para todo lo de pacientes, en Atención a pacientes | Administrativo; revisa Acceso | 30-dic-2026 | **Unido y publicado** (450, 1526); falta que Ángel lo pruebe, sin insistir | Ángel |
 | 2026-12-30-154 · Cirugías suspendidas que se quedan abiertas | Quirófano; revisaron Piso, Material y Base | 30-dic-2026 | **Unido y publicado** (455, 1528) | — |
 | 2026-12-30-155 · Qué cuenta como suspendida, y la cirugía al dar de alta | Quirófano; revisan Piso, Base y Material | 30-dic-2026 | **Unido** (457, 1529). Queda una pregunta: si la que ya estaba suspendida se quita sola al egresar | Ángel |
-| 2026-12-30-158 · Guardado que se queda en «Guardando» si una lectura de fondo se cuelga | Base | 31-dic-2026 | **Aprobado el 31-dic. PR 462 (las dos fallas), en verde en 603570ad4: entra después del 460, se adapta y lo prueba Rendimiento; falta aclarar una prueba del pase. El aviso, en otro PR, espera captura.** Incluye `requiere-sin-pisar:221`: al volver con «atrás» casi en el acto, a veces enseña datos viejos sin avisar (menor; la base no dejó pisar nada) | Base |
+| 2026-12-30-158 · Guardado que se queda en «Guardando» si una lectura de fondo se cuelga | Base | 31-dic-2026 | **Aprobado el 31-dic. 462 (las dos fallas), unido. 464 (el aviso): falta el sí de Ángel al lugar nuevo y el sha con menos gasto de procesador.** Incluye `requiere-sin-pisar:221`: al volver con «atrás» casi en el acto, a veces enseña datos viejos sin avisar (menor; la base no dejó pisar nada) | Base |
 | 2026-12-30-157 · «No se pudo» que se pierde sin aviso | Piso; revisa Rendimiento | 30-dic-2026 | **Unido** (460) el 31-dic | Piso |
 | 2026-12-30-156 · Tarjeta del paciente: ordenar solo el texto | Piso, con un agente aparte | 30-dic-2026 | Copiar solo la afiliación: **unido y publicado** (456). Tres maquetas rechazadas; prepara una sola, la de hoy con el texto ordenado. No se construye hasta el sí de Ángel | Piso, luego Ángel |
 | 2026-12-30-152 · Todo lo que lee la familia, caso por caso | Administrativo, Piso y Quirófano | 30-dic-2026 | Terminado: 104 situaciones; de ahí salió el 151 corregido | — |
