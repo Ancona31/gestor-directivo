@@ -23,11 +23,14 @@ export async function escenario(
   pedido = false,
   /** Desde hace días en urgencias, esperando cama. */
   sinCama = false,
+  /** Letras al final del nombre, siempre las mismas: el largo decide en cuántas líneas cabe y dónde queda cada botón. */
+  largo = 12,
 ) {
   // Solo letras: que nunca parezca una cama.
   const s = randomUUID()
-    .replace(/[^a-f]/g, "")
-    .padEnd(6, "x");
+    .replace(/-/g, "")
+    .replace(/\d/g, (n) => "abcdef"[Number(n) % 6])
+    .slice(0, largo);
   const otro = `Residente Dos ${s}`;
   const j = await sembrarJefatura({
     otrosResidentes: [{ nombre: otro, grado: "R1", guardia: "A" }],
