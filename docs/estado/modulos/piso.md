@@ -83,6 +83,11 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+## RELEVO 31-dic, 10:55 UTC
+- **442, hora del dedo → PR 465** (rama `piso/hora-del-dedo`, árbol `/home/user/piso-dedo`), con develop 56c5493b7 mezclado. En revisión de Rendimiento; corren las pantallas vecinas. Falta: verde, revisión y REPORTE al PM con el sha.
+- 460, 462 y 463 unidos. El PM dejó Material y Quirófano (cierran sin esperar al «No se pudo») en la lista, no ahora.
+- **Para la lista:** de 00:00 a 07:00 «Preparar para mañana» usa el día de guardia y «suspendidas de mañana» el del calendario; la prueba «Egresados hoy en computadora, 500 ms» falla a ratos (3 de 190) porque a veces nadie se mueve.
+
 ## RELEVO 31-dic, 07:03 UTC
 
 - **Unidos:** 459, 463 (pruebas a ratos) y **460 (pedido 157)**. Rendimiento aprobó los tres.
