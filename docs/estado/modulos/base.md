@@ -86,6 +86,9 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
+## AHORA: 31-dic, 17:05 UTC, novena nota (manda sobre las de abajo)
+- **158 cerrado:** 462 y 464 unidos (9343159f8). Sin pedido en curso: esperar al PM. Lo que sigue solo con su orden: 126, «En vivo» caído, fase 3.
+
 ## AHORA: 31-dic, 12:30 UTC, octava nota (manda sobre las de abajo)
 - **158:** Rendimiento pasó el 464 en 5eb803babfe3cd52e47e739e5261b1296eaa30e4, MCP sí, en verde. Reporte final mandado al PM. Solo falta el sí de Ángel al lugar; lo une el PM. Sin otro pedido en curso.
 - **Menores, a la lista, sin tocar:** la lista del Censo en teléfono no baja de gasto; al deslizarla con equipo lento hay tareas de hasta 109 ms.
