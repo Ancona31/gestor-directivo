@@ -22,18 +22,22 @@ const OTRA_PERSONA = "Ahora otra persona usa este equipo. Vuelve a intentarlo.";
 let quien: string | null = null;
 
 /**
- * GET a una ruta de la app, nunca de caché y cancelable. Si no contesta bien, `FallaDeLectura`; una
- * ruta que ya no existe es de una versión anterior y pide el aviso «Hay una versión nueva». Cancelar
- * rechaza con el `AbortError` de siempre.
+ * GET a una ruta de la app (POST si contesta un secreto o anota algo), nunca de caché y cancelable. Si
+ * no contesta bien, `FallaDeLectura`; una ruta que ya no existe es de una versión anterior y pide el
+ * aviso «Hay una versión nueva». Cancelar rechaza con el `AbortError` de siempre.
  *
  * Con la sesión bloqueada o terminada, o si la contestaron a nombre de otra persona, además se avisa a
  * quien guarda algo en memoria (sesion-cerrada.ts); bloqueada o terminada, la app sale a desbloquear o a
  * la entrada (VigiladorSesion). «No se pudo comprobar» (503) no es nada de eso: solo falla.
  */
-export async function leerApi(ruta: string, señal?: AbortSignal): Promise<Response> {
+export async function leerApi(
+  ruta: string,
+  señal?: AbortSignal,
+  metodo: "GET" | "POST" = "GET",
+): Promise<Response> {
   let r: Response;
   try {
-    r = await fetch(ruta, { cache: "no-store", signal: señal });
+    r = await fetch(ruta, { method: metodo, cache: "no-store", signal: señal });
   } catch (e) {
     if (señal?.aborted) throw e;
     throw new FallaDeLectura(SIN_RESPUESTA);

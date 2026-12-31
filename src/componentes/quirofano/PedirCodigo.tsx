@@ -12,6 +12,10 @@ import {
 } from "@/lib/servidor/quirofano/programar";
 import { BuscadorCie } from "./BuscadorCie";
 import { BuscadorProcedimiento } from "./BuscadorProcedimiento";
+import { conTope } from "@/lib/navegacion/fila";
+
+const buscarOperacionAlProgramarConTope = conTope(buscarOperacionAlProgramarAccion);
+const buscarDiagnosticoAlProgramarConTope = conTope(buscarDiagnosticoAlProgramarAccion);
 
 /**
  * 1138 (Ángel: «Pedirlo al programar»): el código que le falta a la cirugía de un paciente de Piso.
@@ -66,7 +70,7 @@ export function PedirCodigo({
                         }
                       : undefined
                   }
-                  buscar={buscarOperacionAlProgramarAccion}
+                  buscar={buscarOperacionAlProgramarConTope}
                   busquedaInicial={textoOperacion}
                   codigo={valor.operacion.codigo}
                   texto={valor.operacion.texto}
@@ -93,7 +97,7 @@ export function PedirCodigo({
               <div className="w-full min-w-0">
                 <BuscadorCie
                   catalogo="cie10"
-                  buscar={buscarDiagnosticoAlProgramarAccion}
+                  buscar={buscarDiagnosticoAlProgramarConTope}
                   busquedaInicial={textoDiagnostico}
                   // Solo falta el diagnóstico: la operación ya está escrita y el aviso va aquí.
                   operacionEscrita={falta.operacion ? undefined : textoOperacion}

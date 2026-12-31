@@ -13,6 +13,7 @@ import {
 import { hojasEmitidasAccion, type HojaEmitida } from "./acciones";
 import type { SolicitudAbierta } from "./HojaSolicitud";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const NO_SE_LEYO = { ok: false as const, error: "No hubo conexión. Cierra y vuelve a abrir." };
 
@@ -69,7 +70,7 @@ export function HojaFormatos({
     setEmitidas(null);
     setError(null);
     /* eslint-enable react-hooks/set-state-in-effect */
-    void hojasEmitidasAccion(abierta.estanciaId)
+    void soloLeer(hojasEmitidasAccion, abierta.estanciaId)
       .catch(siFallaLaAccion(() => NO_SE_LEYO))
       .then((r) => {
         if (!vigente) return;

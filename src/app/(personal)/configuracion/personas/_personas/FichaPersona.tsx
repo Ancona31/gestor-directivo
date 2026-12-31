@@ -73,6 +73,7 @@ import { TONO_INSIGNIA } from "../../../jefatura/accesos/tonos";
 import type { GuardiaCatalogo, PersonaFicha } from "../../../jefatura/datos";
 import { CandadoTitular } from "../../_comun/candado";
 import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 interface EdicionAbierta {
   titulo: string;
@@ -179,7 +180,7 @@ export function FichaPersona({
 
   // Sus equipos (la misma lectura que la ficha de Accesos), al abrir la sección.
   function leerEquipos() {
-    void fichaDeAcceso(p.id)
+    void soloLeer(fichaDeAcceso, p.id)
       .catch(noHuboRespuesta)
       .then((r) => {
         if (r.ok) setEquipos(r.equipos);

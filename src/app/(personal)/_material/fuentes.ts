@@ -13,6 +13,7 @@ import {
   sistemaParaPedir,
   sistemasParaPedir,
 } from "./acciones";
+import { conTope, soloLeer } from "@/lib/navegacion/fila";
 
 /** Sin red, el panel lo dice en su lugar con lo escrito a la vista. */
 const conRed =
@@ -21,15 +22,15 @@ const conRed =
     f(...args).catch(siFallaLaAccion(SIN_CONEXION));
 
 const DE_MEDICO: FuentesDePedir = {
-  alAbrir: conRed((que) => leerParaElPanel({ ...que, jefatura: false })),
-  sistemas: conRed(sistemasParaPedir),
-  buscarSistemas: conRed(buscarSistemasParaPedir),
-  sistema: conRed(sistemaParaPedir),
-  piezas: conRed(buscarPiezas),
+  alAbrir: conRed((que) => soloLeer(leerParaElPanel, { ...que, jefatura: false })),
+  sistemas: conRed(conTope(sistemasParaPedir)),
+  buscarSistemas: conRed(conTope(buscarSistemasParaPedir)),
+  sistema: conRed(conTope(sistemaParaPedir)),
+  piezas: conRed(conTope(buscarPiezas)),
 };
 const DE_JEFATURA: FuentesDePedir = {
   ...DE_MEDICO,
-  alAbrir: conRed((que) => leerParaElPanel({ ...que, jefatura: true })),
+  alAbrir: conRed((que) => soloLeer(leerParaElPanel, { ...que, jefatura: true })),
   guardarComoSistema: conRed(guardarComoSistema),
 };
 
@@ -38,8 +39,8 @@ export const fuentesDePedir = (esJefe: boolean): FuentesDePedir =>
   esJefe ? DE_JEFATURA : DE_MEDICO;
 
 export const fuentesDeUsado = (cirugiaId: string): FuentesDeUsado => ({
-  leer: conRed(() => leerMaterialUsado(cirugiaId)),
-  piezas: conRed(buscarPiezasUsadas),
+  leer: conRed(() => soloLeer(leerMaterialUsado, cirugiaId)),
+  piezas: conRed(conTope(buscarPiezasUsadas)),
   guardar: (carga, version, clave, visto) =>
     guardarMaterialUsado(cirugiaId, carga, version, clave, visto).catch(
       siFallaLaAccion((): Resultado<never> => SIN_CONEXION()),

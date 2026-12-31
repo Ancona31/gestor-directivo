@@ -10,6 +10,7 @@ import { leerPedido, marcarOpcion } from "./acciones";
 import { useFuentesDeVale } from "./ImprimirVale";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 import { useReleerPantalla } from "./useReleerPantalla";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** Se ve y se imprime la solicitud, sin pedir ni cambiar; puede depender de lo que ya se pidió. */
 export type SoloLectura = boolean | ((p: PedidoMaterial) => boolean);
@@ -52,7 +53,7 @@ export function MaterialDe({
 
   /** Solo este pedido. */
   async function releer() {
-    const r = await leerPedido(destino).catch(fallaDeAccionCallada);
+    const r = await soloLeer(leerPedido, destino).catch(fallaDeAccionCallada);
     if (r?.ok) setPedido(r.valor);
   }
 

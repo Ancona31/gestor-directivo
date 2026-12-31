@@ -12,6 +12,7 @@ import {
 import type { ClaveParecida } from "@/lib/material/lectura";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { clavesParecidas } from "../acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** Espera breve al teclear antes de comparar con lo que ya existe. */
 const ESPERA_MS = 250;
@@ -67,7 +68,7 @@ export function HojaClavePropia({
     if (!hay) return;
     let vigente = true;
     const t = window.setTimeout(() => {
-      void clavesParecidas(c, d)
+      void soloLeer(clavesParecidas, c, d)
         .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
         .then((r) => {
           if (vigente)

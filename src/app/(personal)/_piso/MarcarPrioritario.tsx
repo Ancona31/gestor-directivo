@@ -27,7 +27,8 @@ import { envioDe, useRegreso } from "./mandar-pendiente";
 import type { PacienteParaDiferir } from "./DarDeAlta";
 import { PieSeRepite, RenglonesSeRepite, useSerieNueva, type SerieEscrita } from "./Series";
 import { GrupoAjustes, RenglonCampo, useRenglonAbierto } from "./AjustesDelPendiente";
-import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * Lo que hace el jefe (o su suplente) desde la ficha (0380):
@@ -122,8 +123,8 @@ export function HojaPrioritario({
   useEffect(() => {
     if (!abierto) return;
     let vigente = true;
-    void prepararPrioritarioAccion()
-      .catch(fallaDeAccion)
+    void soloLeer(prepararPrioritarioAccion)
+      .catch(fallaDeAccionCallada)
       .then((r) => {
         if (!vigente) return;
         setResidentes(r && r.ok ? r.valor.residentes : []);

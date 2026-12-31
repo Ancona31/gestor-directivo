@@ -67,6 +67,7 @@ import {
   useRenglonAbierto,
 } from "./AjustesDelPendiente";
 import { fallaDeAccion, guardarAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * Otra persona ya lo cerró o ya lo avanzó (0591): la hoja se cierra y el piso lo avisa con quién y
@@ -657,7 +658,7 @@ export function HojaAsignar({
   useEffect(() => {
     if (!abierto) return;
     let vigente = true;
-    void residentesParaAsignarAccion()
+    void soloLeer(residentesParaAsignarAccion)
       .catch(fallaDeAccion)
       .then((r) => {
         if (!vigente) return;

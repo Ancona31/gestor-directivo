@@ -14,6 +14,7 @@ import {
   buscarCerradasAnteriores,
   verMasCerradas,
 } from "@/lib/servidor/quirofano/solicitudes-servicio";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** Espera a que se deje de escribir antes de preguntarle a la base. */
 const ESPERA_BUSCAR_MS = 300;
@@ -41,7 +42,7 @@ export function useCerradas(inicial: TramoConcentrado, q: string, mias = false) 
     if (trayendo) return;
     setTrayendo(true);
     setFalloVerMas(false);
-    const r = await verMasCerradas(meses, mias).catch(siFallaLaAccion(() => null));
+    const r = await soloLeer(verMasCerradas, meses, mias).catch(siFallaLaAccion(() => null));
     setTrayendo(false);
     if (!r?.ok) {
       setFalloVerMas(true);
@@ -71,7 +72,7 @@ export function useCerradas(inicial: TramoConcentrado, q: string, mias = false) 
     if (!tambienAntes) return;
     let vigente = true;
     const t = window.setTimeout(async () => {
-      const r = await buscarCerradasAnteriores(buscado, meses, mias).catch(
+      const r = await soloLeer(buscarCerradasAnteriores, buscado, meses, mias).catch(
         siFallaLaAccion(() => null),
       );
       if (!vigente) return;

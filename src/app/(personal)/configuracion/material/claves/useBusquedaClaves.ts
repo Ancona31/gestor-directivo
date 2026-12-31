@@ -9,6 +9,7 @@ import {
 import type { ResultadoClave } from "@/lib/material/lectura";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { buscarClaves } from "../acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** Espera breve al teclear antes de preguntar al servidor (como el buscador de diagnósticos). */
 export const ESPERA_BUSQUEDA_MS = 220;
@@ -45,7 +46,7 @@ export function useBusquedaClaves(
     let vigente = true;
     const id = window.setTimeout(
       () => {
-        void buscarClaves(q, categoria)
+        void soloLeer(buscarClaves, q, categoria)
           .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
           .then((r) => {
             if (!vigente) return;

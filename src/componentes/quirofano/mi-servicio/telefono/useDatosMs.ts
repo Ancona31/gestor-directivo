@@ -21,19 +21,16 @@ import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
 import { ocupacionesEnCurso } from "@/lib/navegacion/momento-seguro";
-import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
-import {
-  leerMiServicioMesAccion,
-  leerMiServicioSemanaAccion,
-  releerMiServicioAccion,
-} from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { leerMiServicioSemanaAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { useEnCurso } from "../useEnCurso";
 import { useVecinas } from "../useVecinas";
+import { leerAparte } from "@/lib/navegacion/fila";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 function transporteDeSiempre(): TransporteQuirofano {
   return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
     ? transporteSoloSondeo
-    : transporteQuirofano(canalQuirofanoAccion);
+    : transporteQuirofano(() => leerAparte("canalDeQuirofano"));
 }
 
 const masNueva = (a: LecturaMiServicio | null, b: LecturaMiServicio | null) =>
@@ -108,7 +105,9 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
       setLunes(l);
       setEnCamino({ lunes: l, memoria: tomarVecina(l)?.lectura ?? null });
       iniciar(async () => {
-        const r = await leerMiServicioSemanaAccion({ lunes: l }).catch(fallaDeAccionCallada);
+        const r = await soloLeer(leerMiServicioSemanaAccion, { lunes: l }).catch(
+          fallaDeAccionCallada,
+        );
         if (pedida.current !== l) return;
         setEnCamino(null);
         if (r) {
@@ -129,11 +128,17 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
     [leerSemana],
   );
 
+  /** Dos lecturas pueden ir a la vez: la que salió antes no pisa a la que salió después. */
+  const salida = useRef(0);
+  const pintada = useRef(0);
   /** Vuelve a leer la semana que se ve y la cola (después de escribir o de un aviso). La semana leída. */
   const recargar = useCallback(async (): Promise<LecturaMiServicio | null> => {
     const l = pedida.current;
-    const d = await releerMiServicioAccion({ lunes: l, programa }).catch(fallaDeAccionCallada);
+    const mia = ++salida.current;
+    const d = await leerAparte("miServicio", { lunes: l, programa }).catch(fallaDeAccionCallada);
     if (!d) return null;
+    if (mia < pintada.current) return d.semana;
+    pintada.current = mia;
     if (d.semana && pedida.current === l) setPropia(d.semana);
     if (d.cola) setColaPropia(d.cola);
     if (d.avisos) setAvisos(d.avisos);
@@ -181,7 +186,9 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
         const l = pedida.current;
         if (!l) return null;
         const r = leida.current?.lunes === l ? leida.current : { desde: l, hasta: sumarDias(l, 6) };
-        return versionQuirofanoAccion(r.desde, r.hasta).catch(sinConexionCallada);
+        return leerAparte("versionDeQuirofano", { desde: r.desde, hasta: r.hasta }).catch(
+          sinConexionCallada,
+        );
       },
       aplicar: () => void recargar().finally(() => alDia.refrescoTermino()),
       calma: 350,
@@ -233,7 +240,7 @@ export function useMesMs(carga: CargaMiServicio, activo: boolean, dia: string, v
     if (ya) return;
     let vivo = true;
     iniciar(async () => {
-      const dias = await leerMiServicioMesAccion({ mes }).catch(fallaDeAccionCallada);
+      const dias = await leerAparte("miServicioMes", { mes }).catch(fallaDeAccionCallada);
       if (vivo && dias) setLeido({ mes, version, dias });
     });
     return () => {

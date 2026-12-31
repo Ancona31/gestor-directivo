@@ -7,11 +7,11 @@ import { porResponsable, resumenCierre } from "@/lib/dominio/quirofano/mesa/acta
 import type { ActaMesa, LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccion, fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { cerrarJuntaMesaAccion } from "@/lib/servidor/quirofano/colegiada";
-import { leerActaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
 import { useLectura } from "../autorizar/usar-lectura";
 import { BotonOficial } from "../impresos/BotonOficial";
 import { VistaPreviaActa } from "../impresos/VistaPreviaActa";
 import "../impresos/impresos.css";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 export interface PropsPasoCierre {
   lectura: LecturaMesa;
@@ -35,7 +35,7 @@ export function PasoCierre({ lectura }: PropsPasoCierre) {
   const [leida, cargar] = useLectura(
     () =>
       ciclo
-        ? leerActaAccion({ cicloId: ciclo.id }).catch(fallaDeAccionCallada)
+        ? leerAparte("actaDeLaMesa", { cicloId: ciclo.id }).catch(fallaDeAccionCallada)
         : Promise.resolve(null),
     moderador,
     `${ciclo?.id}|${lectura.generadoEn}`,

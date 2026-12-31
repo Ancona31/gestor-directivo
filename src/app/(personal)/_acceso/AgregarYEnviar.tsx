@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   useEffect,
   useId,
@@ -35,7 +36,6 @@ import {
 import { horaDe } from "@/lib/acceso/cuando";
 import { iniciales } from "@/lib/dominio/plantilla";
 import {
-  actualizarEnviosPendientes,
   mensajesParaCompartir,
   reintentarPorTelegram,
   type PersonaConCodigo,
@@ -45,6 +45,7 @@ import { useCompartir, VistaCompartir } from "./Compartir";
 import { ImprimirHojaCodigos, type DatosHoja, type TiraCodigo } from "./HojaCodigos";
 import { AvisoFugaz, Encabezado, IconoGrande } from "./PiezasEnvio";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * «Agregar personas» con envío de códigos (maqueta acceso-telegram.html, secciones 1A, 1B, 3, 6A y
@@ -106,6 +107,7 @@ function useEnvios(visible: boolean) {
   const [error, setError] = useState<string | null>(null);
   const [reintentando, setReintentando] = useState(false);
   const compartirApi = useCompartir();
+  const router = useRouter();
 
   // Códigos a la vista: avisar antes de salir de la página (se perderían).
   useEffect(() => {
@@ -125,10 +127,12 @@ function useEnvios(visible: boolean) {
       if (document.visibilityState !== "visible") return;
       veces += 1;
       if (veces > SONDEO_VECES) return window.clearInterval(t);
-      void actualizarEnviosPendientes()
+      void leerAparte("enviosPorConfirmar")
         .catch(siFallaLaAccion(() => ({ estados: [] })))
         .then((r) => {
-          if (!vivo || !r.estados.length) return;
+          if (!r.estados.length) return;
+          router.refresh();
+          if (!vivo) return;
           const ahora = new Date().toISOString();
           setResultado((res) =>
             res
@@ -149,7 +153,7 @@ function useEnvios(visible: boolean) {
       vivo = false;
       window.clearInterval(t);
     };
-  }, [visible, hayPendientes]);
+  }, [visible, hayPendientes, router]);
 
   /**
    * Pone el resultado de una tanda (las personas nuevas, con su código) y pide los mensajes para

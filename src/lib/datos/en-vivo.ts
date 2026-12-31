@@ -1,5 +1,6 @@
 import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
 import { huboLecturaFallida } from "./lecturas-fallidas";
+import type { CanalEnVivo } from "@/lib/en-vivo/tipos";
 import type { clienteServidor } from "./servidor";
 
 type Cliente = Awaited<ReturnType<typeof clienteServidor>>;
@@ -17,6 +18,25 @@ export async function leerHuellaEnVivo(cliente: Cliente): Promise<string | null>
   try {
     const { data, error } = await cliente.schema("app").rpc("en_vivo_version");
     return error || typeof data !== "string" ? null : data;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lo que el navegador necesita para oír los cambios de su servicio: el tema privado (lo decide la base
+ * con la sesión: `app.en_vivo_canal()`, 0590) y el token de quien mira, para que el canal se autorice
+ * con SU sesión (RLS de realtime.messages). Es el mismo que ya vive en sus cookies. Sin sesión: null.
+ */
+export async function leerCanalDelPiso(cliente: Cliente): Promise<CanalEnVivo | null> {
+  try {
+    const [{ data: topico, error }, { data: sesion }] = await Promise.all([
+      cliente.schema("app").rpc("en_vivo_canal"),
+      cliente.auth.getSession(),
+    ]);
+    const s = sesion.session;
+    if (error || typeof topico !== "string" || !topico || !s?.access_token) return null;
+    return { topico, token: s.access_token, expira: (s.expires_at ?? 0) * 1000 };
   } catch {
     return null;
   }

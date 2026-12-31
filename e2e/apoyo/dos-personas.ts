@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { entrarJefe, sembrarMiServicio, uuid, type Escenario } from "./mi-servicio-bloques";
-import { idsDeAcciones } from "./red";
 import { clienteDePruebas, idDe, ipDePrueba, nombrarSuplenteHoy, psql } from "./supabase";
 
 /**
@@ -89,30 +88,20 @@ export async function entrarDosPersonas(
   };
 }
 
-/** Las acciones que la pantalla lanza sola, sin que nadie toque nada: el canal en vivo y las huellas del sondeo. */
-const DE_FONDO = [
-  "canalQuirofanoAccion",
-  "versionQuirofanoAccion",
-  "canalEnVivoAccion",
-  "versionEnVivoAccion",
-  "versionPrioritariosAccion",
-];
+/** Lo que la pantalla lee sola, sin que nadie toque nada: el canal en vivo y las huellas del sondeo. */
+const DE_FONDO =
+  /\/api\/lecturas\/(canalDeQuirofano|versionDeQuirofano|canalDelPiso|versionDelPiso|versionPrioritarios)(\?|$)/;
 
 /**
  * La pantalla se queda con lo que ya leyó aunque otra persona guarde. No basta cortar los avisos en vivo:
  *  - sin canal, compara la huella a los 5 s y luego cada 6 s, y relee sola si algo cambió (`al-dia.ts`);
  *  - cualquier acción que le toque renovar la sesión (cada 30 s de uso en local) trae la página completa.
- * Por eso se cortan las acciones de fondo. Lo que hace la persona, y lo que la app relee al guardar o al dejar lo de
+ * Por eso se cortan las lecturas de fondo. Lo que hace la persona, y lo que la app relee al guardar o al dejar lo de
  * ahora, pasa igual.
  */
 export async function sinEnVivo(page: Page) {
-  const ids = idsDeAcciones(DE_FONDO);
   await page.routeWebSocket(/\/realtime\//, () => undefined);
-  await page.route("**/*", (ruta) =>
-    ids.has(ruta.request().headers()["next-action"] ?? "")
-      ? ruta.abort("internetdisconnected")
-      : ruta.fallback(),
-  );
+  await page.route(DE_FONDO, (ruta) => ruta.abort("internetdisconnected"));
 }
 
 /** La tarjeta de «alguien ya lo cambió» (puede estar dentro de otra hoja). */

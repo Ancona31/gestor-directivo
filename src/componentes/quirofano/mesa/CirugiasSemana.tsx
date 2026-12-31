@@ -25,11 +25,11 @@ import {
 import type { LecturaMesa, ServicioMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { BurbujaAlergias } from "../alergias/BurbujaAlergias";
-import { leerCirugiasMesaAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import { useLectura } from "./autorizar/usar-lectura";
 import { ChipServicio } from "./ChipServicio";
 import { estiloServicio } from "./Espacio";
 import { diaCortoTitulo, duracionTexto, fechaTitulo, plural } from "./util";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /** De dónde se llegó, para regresar con un toque («Mi servicio»). */
 export interface Regreso {
@@ -103,7 +103,7 @@ function useCirugias(
 ): [LecturaCirugias | null | undefined, () => void] {
   const dadas = conLaMesa ? use(conLaMesa) : null;
   const [pedidas, recargar] = useLectura(
-    () => leerCirugiasMesaAccion({ lunes: lectura.lunes }).catch(fallaDeAccionCallada),
+    () => leerAparte("cirugiasDeLaMesa", { lunes: lectura.lunes }).catch(fallaDeAccionCallada),
     !dadas,
     `${lectura.lunes}|${lectura.generadoEn}`,
   );

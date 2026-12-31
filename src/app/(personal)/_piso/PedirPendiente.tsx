@@ -21,8 +21,9 @@ import {
   RenglonElegir,
   type RenglonAbierto,
 } from "./AjustesDelPendiente";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { envioDe } from "./mandar-pendiente";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * «Agregar pendiente» del médico de base (0352; entrevista del 2 dic, punto 17). El diálogo es el
@@ -40,8 +41,8 @@ export function usePedidoMedicoBase(abierto: boolean, paraAlVolver: string | nul
   useEffect(() => {
     if (!abierto) return;
     let vigente = true;
-    void prepararPedidoAccion()
-      .catch(fallaDeAccion)
+    void soloLeer(prepararPedidoAccion)
+      .catch(fallaDeAccionCallada)
       .then((r) => {
         if (!vigente) return;
         // Cada apertura empieza sin residente elegido (salvo que regrese algo que no se guardó).

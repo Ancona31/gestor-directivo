@@ -40,6 +40,7 @@ import { TarjetaDeChoque } from "../proveedores/TarjetaDeChoque";
 import { useAlMomento } from "../_comun/useAlMomento";
 import { BarraInferior } from "../sistemas/piezas";
 import { useBusquedaClaves } from "./useBusquedaClaves";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -198,7 +199,7 @@ export function FichaClave({
   }
   /** Tras «Dejar lo de ahora», un rechazo o un deshacer tardío: la ficha como está. */
   function releer(mandado = sinGuardar ? null : borrador, visto?: NombreSinGuardar) {
-    void fichaDeClave(ficha.clave)
+    void soloLeer(fichaDeClave, ficha.clave)
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
         if (r.ok) ponerAlDia(r.valor, mandado, visto);

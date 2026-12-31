@@ -15,6 +15,7 @@ import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { leerPresentesAccion, marcarPresenteAccion } from "@/lib/servidor/quirofano/mesa/junta";
 import { leerDirectorioJuntaAccion } from "@/lib/servidor/quirofano/colegiada";
 import { AltaEnJunta, type DatosHojaRegistro } from "./AltaEnJunta";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 export interface PropsHojaPresentes {
   cicloId: string;
@@ -50,8 +51,8 @@ export function HojaPresentes({ cicloId, abierta, alCerrar }: PropsHojaPresentes
 
   const leer = useCallback(async () => {
     const [p, d] = await Promise.all([
-      leerPresentesAccion({ cicloId }).catch(fallaDeAccionCallada),
-      leerDirectorioJuntaAccion().catch(fallaDeAccionCallada),
+      soloLeer(leerPresentesAccion, { cicloId }).catch(fallaDeAccionCallada),
+      soloLeer(leerDirectorioJuntaAccion).catch(fallaDeAccionCallada),
     ]);
     setPresentes(p ?? []);
     setPanel(d ? { directorio: d.directorio, hoja: d.hoja } : null);

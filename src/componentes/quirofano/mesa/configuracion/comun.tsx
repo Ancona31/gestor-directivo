@@ -5,8 +5,8 @@ import { BurbujaIcono, Icono, Notificacion, useZona } from "@/componentes/ui";
 import type { SalaConfigurada } from "@/lib/dominio/quirofano/mesa/configuracion";
 import type { ConfiguracionMesa as Config } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { leerConfiguracionCompletaAccion } from "@/lib/servidor/quirofano/mesa/configuracion";
 import { useChoque } from "../../useChoque";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * Lo común de las dos piezas de la configuración del quirófano que leen la mesa (S5): «Salas y
@@ -76,7 +76,7 @@ export function useConfiguracionMesa(inicial: DatosConfiguracionMesa): {
 
   const recargar = useCallback(async () => {
     const mio = ++turno.current;
-    const d = await leerConfiguracionCompletaAccion().catch(fallaDeAccionCallada);
+    const d = await leerAparte("configuracionDeLaMesa").catch(fallaDeAccionCallada);
     if (d?.config && mio === turno.current) setDatos(d);
   }, []);
   const pintada = useRef(inicial);

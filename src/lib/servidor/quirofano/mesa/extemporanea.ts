@@ -2,7 +2,7 @@
 
 import { clienteServidor } from "@/lib/datos/servidor";
 import * as avisos from "@/lib/datos/quirofano/mesa/avisos";
-import * as lecturas from "@/lib/datos/quirofano/mesa/lecturas";
+
 import * as casos from "@/lib/datos/quirofano/mesa/operaciones";
 
 /**
@@ -20,15 +20,7 @@ export async function autorizarAccion(d: Datos<typeof casos.autorizar>) {
 export async function liberarExtemporaneoAccion(d: Datos<typeof casos.liberar>) {
   return casos.liberar(await clienteServidor(), d);
 }
-export async function leerPorAutorizarAccion() {
-  return (await lecturas.leerBandejaMesa(await clienteServidor())).porAutorizar;
-}
-export async function leerAvisosMesaAccion() {
-  return avisos.leerAvisosMesa(await clienteServidor());
-}
+
 export async function marcarAvisosMesaAccion(d: Datos<typeof avisos.marcarAvisosMesa>) {
   return avisos.marcarAvisosMesa(await clienteServidor(), d);
-}
-export async function leerActaAccion(d: Datos<typeof lecturas.leerActaMesa>) {
-  return lecturas.leerActaMesa(await clienteServidor(), d);
 }

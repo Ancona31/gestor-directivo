@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { abrirBloque, tarjetaPaciente } from "./apoyo/tarjeta";
+import { esAccion, esLecturaAparte } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
@@ -23,14 +24,13 @@ test.beforeEach(async ({ context }) => {
 
 const RUTA_FICHA = "/api/censo/ficha";
 const esFicha = (r: Request) => new URL(r.url()).pathname === RUTA_FICHA;
-const esAccion = (r: Request) => r.method() === "POST" && Boolean(r.headers()["next-action"]);
 
 /** Cuenta las lecturas de la ficha y las acciones del servidor (por id) mientras corre `hacer`. */
 async function contarAcciones(page: Page, hacer: () => Promise<void>) {
   const cuenta = new Map<string, number>();
   const anotar = (r: Request) => {
-    if (!esAccion(r) && !esFicha(r)) return;
-    const id = esFicha(r) ? RUTA_FICHA : r.headers()["next-action"];
+    if (!esAccion(r) && !esLecturaAparte(r) && !esFicha(r)) return;
+    const id = esAccion(r) ? r.headers()["next-action"] : new URL(r.url()).pathname;
     cuenta.set(id, (cuenta.get(id) ?? 0) + 1);
   };
   page.on("request", anotar);
@@ -96,7 +96,9 @@ test.describe("sin red", () => {
 
     // Toda acción del servidor y la lectura de la ficha fallan como sin red.
     await page.route("**/*", (r) =>
-      esAccion(r.request()) || esFicha(r.request()) ? r.abort() : r.continue(),
+      esAccion(r.request()) || esLecturaAparte(r.request()) || esFicha(r.request())
+        ? r.abort()
+        : r.continue(),
     );
     await page.getByRole("button", { name: new RegExp(nombre) }).click();
     const errores = page.locator("[data-error-lectura]:visible");

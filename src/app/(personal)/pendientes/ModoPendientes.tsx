@@ -73,12 +73,7 @@ import { noSePudo, useNoSePudoEnHoja } from "../_piso/en-camino";
 import { useLoEsperado } from "../_piso/esperados";
 import { useElegido } from "./usar-elegido";
 import { esDeImagen, umbralEsperaCama } from "@/lib/dominio/censo";
-import {
-  latidoModoAccion,
-  masTardeAccion,
-  noSePudoComunAccion,
-  tomarTandaAccion,
-} from "./acciones";
+import { masTardeAccion, noSePudoComunAccion, tomarTandaAccion } from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
 import {
   enviarAccion,
@@ -87,6 +82,7 @@ import {
   siFallaLaAccion,
   TEXTO_SIN_RESPUESTA,
 } from "@/lib/navegacion/acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * Modo pendientes (Pieza 2; maqueta «modo» de docs/maquetas/pase-de-visita-y-modo-pendientes.html).
@@ -266,7 +262,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
     let vivo = true;
     async function latir() {
       if (document.visibilityState !== "visible") return;
-      const v = await latidoModoAccion(dispositivo).catch(fallaDeAccionCallada);
+      const v = await leerAparte("latidoDelModo", { dispositivo }).catch(fallaDeAccionCallada);
       if (!vivo || v === null) return;
       if (vista.current !== null && v !== vista.current) {
         vista.current = v;

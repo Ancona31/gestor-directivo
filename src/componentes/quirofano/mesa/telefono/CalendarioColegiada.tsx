@@ -20,7 +20,6 @@ import { lugarTexto } from "@/lib/dominio/quirofano/mesa/textos";
 import type { CirugiaMesa, DiaMes, TurnoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { enFecha } from "@/lib/dominio/quirofano/mesa/permisos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { leerMesaMesAccion } from "@/lib/servidor/quirofano/mesa/mesa";
 import {
   BotonIcono,
   CalendarioTelefono,
@@ -61,6 +60,7 @@ import {
 } from "./logica";
 import { quienEs } from "./piezas";
 import type { useSemana } from "./useSemana";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 export type VistaTelefono = VistaCal;
 
@@ -513,7 +513,9 @@ function Mes(props: PropsCalendarioColegiada) {
   useEffect(() => {
     let vivo = true;
     iniciar(async () => {
-      const dias = await leerMesaMesAccion({ mes }).catch(siFallaLaAccion((): DiaMes[] => []));
+      const dias = await leerAparte("mesDeLaMesa", { mes }).catch(
+        siFallaLaAccion((): DiaMes[] => []),
+      );
       if (vivo) setDatos({ mes, dias });
     });
     return () => {

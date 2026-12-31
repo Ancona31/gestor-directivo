@@ -18,7 +18,8 @@ import {
   OPCIONES_EN_VIVO,
 } from "@/lib/navegacion/momento-seguro";
 import { releerPantalla } from "../../_material/acciones";
-import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
+import { leerAparte } from "@/lib/navegacion/fila";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * Quirófano en vivo (lo usan «Mi servicio», la mesa y «Salas y horario»): lo que cambian otros llega por el tema
@@ -28,7 +29,7 @@ import { canalQuirofanoAccion, versionQuirofanoAccion } from "@/lib/servidor/qui
 function transporteDeSiempre(): TransporteQuirofano {
   return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
     ? transporteSoloSondeo
-    : transporteQuirofano(canalQuirofanoAccion);
+    : transporteQuirofano(() => leerAparte("canalDeQuirofano"));
 }
 
 /**
@@ -54,7 +55,8 @@ export function useQuirofanoEnVivo(
       visible: () => document.visibilityState === "visible",
       seguro: () => esMomentoSeguro(senales()),
       pintada: () => huellaRef.current,
-      leerHuella: () => versionQuirofanoAccion(desde, hasta).catch(sinConexionCallada),
+      leerHuella: () =>
+        leerAparte("versionDeQuirofano", { desde, hasta }).catch(sinConexionCallada),
       // Por una acción y no con `router.refresh()`: el marco de Piso escucha el mismo cambio y también
       // refresca. Si la dirección se cambió sin pasar por la página (otra semana, `?programar=`), Next
       // no reconoce lo que llega y, con dos refrescos a la vez, recarga la página entera: se pierde la
@@ -62,7 +64,7 @@ export function useQuirofanoEnVivo(
       aplicar: () =>
         iniciar(async () => {
           if (releer) return releer();
-          await releerPantalla().catch(sinConexionCallada);
+          await soloLeer(releerPantalla).catch(sinConexionCallada);
         }),
       guardando: () => senales().enviosEnCurso > 0,
       pudoSerAqui: toques.recientes,

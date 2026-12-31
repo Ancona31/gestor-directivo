@@ -43,6 +43,7 @@ import { esViejo } from "@/lib/material/guardado";
 import type { ContratoParaGrupos } from "./FichaEmpresa";
 import { FormContrato, FormProveedor, Grupo } from "./piezas";
 import type { ContratoParaExcel } from "./SubirExcel";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -484,7 +485,7 @@ function ElegirGrupos({
   const contratoId = modo.tipo === "grupos" ? modo.contrato.id : null;
   useEffect(() => {
     let vigente = true;
-    void leerGruposDisponibles(desde, hasta, contratoId)
+    void soloLeer(leerGruposDisponibles, desde, hasta, contratoId)
       .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
       .then((r) => {
         if (!vigente) return;

@@ -9,9 +9,6 @@ import * as casos from "@/lib/datos/quirofano/mesa/oficial";
  */
 type Datos<F extends (...a: never[]) => unknown> = Parameters<F>[1];
 
-export async function leerOficialAccion(d: Datos<typeof casos.leerOficial>) {
-  return casos.leerOficial(await clienteServidor(), d);
-}
 export async function liberarOficialAccion(d: Datos<typeof casos.liberarOficial>) {
   return casos.liberarOficial(await clienteServidor(), d);
 }

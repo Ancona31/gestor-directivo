@@ -22,6 +22,7 @@ import { FichaDeEmpresa } from "./FichaEmpresa";
 import { GrupoDelContrato } from "./GrupoDelContrato";
 import { SubirExcel, type ContratoParaExcel } from "./SubirExcel";
 import { PestanasMaterial } from "../_comun/PestanasMaterial";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 type Vista =
   | { tipo: "nada" }
@@ -68,7 +69,7 @@ export function Proveedores({
   useEffect(() => {
     if (!empresaAbierta || fichas[empresaAbierta]) return;
     let vigente = true;
-    void leerFichaEmpresa(empresaAbierta)
+    void soloLeer(leerFichaEmpresa, empresaAbierta)
       .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
       .then((r) => {
         if (!vigente) return;

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { entregaAbierta, hastaElCambio, type VentanaEntrega } from "@/lib/dominio/entrega";
-import { leerVentanaEntregaAccion } from "@/app/(personal)/_piso/acciones-ventana-entrega";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * ¿Se ve el acceso a la entrega de guardia? (ronda de correcciones del 2 dic, punto 3): solo de
@@ -38,7 +38,7 @@ function sembrar(ventana: VentanaEntrega | null) {
 
 function pedir() {
   if (enCurso) return;
-  enCurso = leerVentanaEntregaAccion()
+  enCurso = leerAparte("ventanaDeEntrega")
     .then(sembrar, (e: unknown) => sembrar(fallaDeAccionCallada(e)))
     .finally(() => {
       enCurso = null;

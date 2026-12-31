@@ -34,6 +34,7 @@ import { FichaPropia } from "./FichaPropia";
 import { HojaClavePropia, type ClavePorAgregar } from "./HojaClavePropia";
 import { useBusquedaClaves } from "./useBusquedaClaves";
 import { PestanasMaterial } from "../_comun/PestanasMaterial";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -75,7 +76,7 @@ export function Claves({ total, categorias }: { total: number; categorias: Categ
   useEffect(() => {
     if (!abierta) return;
     let vigente = true;
-    void fichaDeClave(abierta)
+    void soloLeer(fichaDeClave, abierta)
       .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
       .then((r) => {
         if (!vigente) return;

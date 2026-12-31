@@ -20,11 +20,11 @@ import {
   type LecturaOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { leerOficialAccion } from "@/lib/servidor/quirofano/mesa/oficial";
 import { HojaCompartir } from "./HojaCompartir";
 import { HojaPapel } from "./HojaPapel";
 import { useLiberar } from "./usarLiberar";
 import "./oficial.css";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 const ICONO: Record<EstadoFranja, NombreIcono> = {
   espera: "reloj",
@@ -96,7 +96,7 @@ function Franja({
 
   const leer = useCallback(
     () =>
-      void leerOficialAccion({})
+      void leerAparte("oficialDeLaMesa", {})
         .catch(fallaDeAccionCallada)
         .then((r) => {
           if (r && vivo.current) setLeida((a) => masNueva(a, r));

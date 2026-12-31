@@ -13,7 +13,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { BurbujaIcono, Icono, Interruptor, Notificacion, Pantalla, clases } from "@/componentes/ui";
-import { noSabemos } from "@/lib/navegacion/acciones";
+import { noSabemos, siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { SIN_RESPUESTA } from "@/lib/navegacion/leer-api";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { useAdoptarValor } from "@/componentes/ui/useAdoptarValor";
 import { Desplazable } from "@/componentes/quirofano/Desplazable";
@@ -98,6 +99,7 @@ import {
   marcarSolicitudPrioritaria,
   retirarSolicitudExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 export interface PropsConcentrado {
   /** Las abiertas y las cerradas de los últimos 3 meses. */
@@ -1946,11 +1948,13 @@ export function Archivos({ solicitudId, hay }: { solicitudId: string; hay: numbe
   useEffect(() => {
     if (!hay) return;
     let vigente = true;
-    archivosDeSolicitudAccion(solicitudId).then((r) => {
-      if (!vigente) return;
-      if (r.ok) setArchivos(r.valor);
-      else setError(r.error);
-    });
+    soloLeer(archivosDeSolicitudAccion, solicitudId)
+      .catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_RESPUESTA })))
+      .then((r) => {
+        if (!vigente) return;
+        if (r.ok) setArchivos(r.valor);
+        else setError(r.error);
+      });
     return () => {
       vigente = false;
     };
