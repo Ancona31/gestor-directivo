@@ -10,7 +10,10 @@ import {
 } from "./apoyo/otro-paciente";
 import { esAccion } from "./apoyo/red";
 import { esperarHidratacion, recibeToques } from "./apoyo/reposo";
-import { clienteAnonimo, envejecerSesion, psql, sesionesDe } from "./apoyo/supabase";
+import { clienteAnonimo, dispositivoDe, envejecerSesion, psql, sesionesDe } from "./apoyo/supabase";
+import { randomUUID } from "node:crypto";
+import { decirNoSePudo, decirNoSePudoPrioritario } from "../src/lib/datos/pendientera/no-se-pudo";
+import type { ClienteSupabase } from "../src/lib/datos/cookies";
 
 /**
  * «No se pudo» con mala red (pedido 157): lo que cierra un pendiente espera al «No se pudo» de ESE
@@ -180,6 +183,49 @@ for (const [aparato, vista] of [
     await page.context().close();
   });
 
+  test(`${aparato}: en la ficha, llega algo de otra persona y «Resolver» espera al «No se pudo» del jefe`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar");
+    await comoJefe(e, "fn_prioridad_marcar", {
+      p_pendiente: e.pacientes[0].pendiente,
+      p_para: psql(
+        `select id from public.personal where servicio_id = '${e.j.servicioId}' and nombre_completo = '${e.j.residente}'`,
+      ),
+    });
+    const page = await comoResidente(browser, e, vista);
+    await page.goto(`/censo?paciente=${e.pacientes[0].id}`);
+    await sinAvisoTardio(page);
+    const ficha = page.locator("[data-tarjeta-paciente]");
+    await expect(ficha).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(3_000);
+    await ficha.getByRole("button", { name: "No se pudo" }).first().click();
+    const hoja = page.getByRole("dialog", { name: "No se pudo" });
+    await hoja.getByRole("radio", { name: "Falta material o insumo" }).click();
+    await page.getByPlaceholder("Ej. está en tomografía").fill(NOTA);
+    const lento = detenido();
+    const mandados = await envios(page, NOTA, lento.pasar);
+    await hoja.getByRole("button", { name: "Avisar al jefe" }).click();
+    const inicio = Date.now();
+    await expect.poll(mandados).toBe(1);
+    await hoja.getByRole("button", { name: "Cerrar", exact: true }).last().click();
+    await expect(hoja).toBeHidden();
+    // La pantalla se vuelve a leer con el primero todavía en camino.
+    await e.agregar(0, "otro", "Lo de otra persona");
+    await expect(page.getByText("Lo de otra persona").locator("visible=true").first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.waitForTimeout(Math.max(1_000, 5_000 - (Date.now() - inicio)));
+    await ficha.getByRole("button", { name: "Resolver: Avisar al familiar" }).first().click();
+    await page.waitForTimeout(1_000);
+    expect(e.estado(0)).toBe("abierto");
+    lento.soltar();
+    await expect.poll(() => e.estado(0)).toBe("resuelto");
+    expect(delJefe(e)).toBe("1");
+    await expect(aviso(page)).toHaveCount(0);
+    await page.context().close();
+  });
+
   test(`${aparato}: si el «No se pudo» falla, «Hecho» sigue su camino y el motivo se dice sin «Reintentar»`, async ({
     browser,
   }) => {
@@ -289,6 +335,67 @@ test("el común que sí se guardó y se perdió su respuesta: se comprueba solo,
   await expect(aviso(page)).toHaveCount(0);
   expect(mandados()).toBe(2);
   expect(comunes(e)).toBe("1 sin_material");
+  await page.context().close();
+});
+
+test("la base guarda uno solo aunque el mismo envío llegue seis veces, cinco a la vez", async () => {
+  const e = await escenario("solicitar_ambulancia");
+  const yo = (await dispositivoDe(e.j.servicioId, e.j.residente)) as unknown as ClienteSupabase;
+  const persona = psql(
+    `select id from public.personal where servicio_id = '${e.j.servicioId}' and nombre_completo = '${e.j.residente}'`,
+  );
+  const comun = (clave: string) =>
+    decirNoSePudo(yo, {
+      pendientes: [e.pacientes[0].pendiente],
+      motivo: "sin_material",
+      nota: null,
+      clave,
+    });
+  const clave = randomUUID();
+  const cinco = <T>(f: () => Promise<T>) => Promise.all([1, 2, 3, 4, 5].map(f));
+  expect(await comun(clave)).toEqual({ guardado: true });
+  expect(await cinco(() => comun(clave))).toEqual(Array(5).fill({ guardado: true }));
+  expect(comunes(e)).toBe("1 sin_material");
+  // Lo que lo evita es la clave: con otra, es otro.
+  await comun(randomUUID());
+  expect(comunes(e)).toBe("2 sin_material");
+
+  // El del jefe no lleva clave: lo cuida la base mientras no lo atiende.
+  await comoJefe(e, "fn_prioridad_marcar", {
+    p_pendiente: e.pacientes[0].pendiente,
+    p_para: persona,
+  });
+  const desde = psql(`select marcada_en from public.pendiente_prioridades
+                       where id = '${prioridad(e)}'`);
+  const delPrioritario = (desde: string | null) =>
+    decirNoSePudoPrioritario(yo, persona, {
+      prioridadId: prioridad(e),
+      motivo: "falta_material",
+      nota: NOTA,
+      desde,
+    });
+  expect(await delPrioritario(null)).toEqual({ guardado: true });
+  expect(await cinco(() => delPrioritario(desde))).toEqual(Array(5).fill({ guardado: true }));
+  expect(delJefe(e)).toBe("1");
+  await e.resolver(0);
+  // Y si después otra persona lo cerró, lo que sí había entrado se dice guardado.
+  expect(await comun(clave)).toEqual({ guardado: true });
+  expect(comunes(e)).toBe("2 sin_material");
+});
+
+test("el prioritario que sí se guardó y se perdió su respuesta: se comprueba solo, sin aviso ni repetirlo", async ({
+  browser,
+}) => {
+  const e = await escenario("solicitar_ambulancia");
+  const page = await comoResidente(browser, e, TELEFONO);
+  await prioritarioConMotivo(page, e);
+  const mandados = await envios(page, NOTA, seGuardaCallado);
+  await enviarPrioritario(page);
+  await expect.poll(mandados).toBe(2);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await page.waitForTimeout(1_500);
+  await expect(aviso(page)).toHaveCount(0);
+  expect(delJefe(e)).toBe("1");
   await page.context().close();
 });
 
