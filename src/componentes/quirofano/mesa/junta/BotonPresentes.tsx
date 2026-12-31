@@ -5,8 +5,8 @@ import { clases } from "@/componentes/ui";
 import { inicialesDe } from "@/lib/dominio/quirofano/mesa/junta";
 import type { LecturaMesa, PresenteMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { leerPresentesAccion } from "@/lib/servidor/quirofano/mesa/junta";
 import { HojaPresentes } from "./HojaPresentes";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 const PASTELES = [
   "bg-[#0f6e74] text-white",
@@ -92,7 +92,7 @@ export function BotonPresentes({ lectura }: { lectura: LecturaMesa }) {
   useEffect(() => {
     if (!mod || !cicloId) return;
     let vivo = true;
-    void leerPresentesAccion({ cicloId })
+    void leerAparte("presentesDeLaMesa", { cicloId })
       .catch(fallaDeAccionCallada)
       .then((r) => {
         if (vivo && r) setLista(r);

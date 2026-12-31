@@ -51,6 +51,7 @@ import {
   type ArchivoElegido,
 } from "./archivos";
 import "./estudios.css";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 type PorPunto<T> = Partial<Record<PuntoProtocolo, T>>;
 
@@ -117,7 +118,7 @@ export function useEstudios(
   useEffect(() => {
     if (!pedirArchivos) return;
     let vigente = true;
-    archivosDeSolicitudAccion(s.solicitudId)
+    soloLeer(archivosDeSolicitudAccion, s.solicitudId)
       .catch(siFallaLaAccion(() => null))
       .then((r) => {
         if (vigente && r?.ok) setArchivos(r.valor.filter((a) => !a.anulado));

@@ -36,6 +36,7 @@ import { CambiarDatosProveedor } from "./CambiarDatosProveedor";
 import { fichaDeAcceso, type EquipoDePersona, type EventoDePersona } from "./acciones";
 import { TONO_INSIGNIA } from "./tonos";
 import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 export type VistaFicha = "ficha" | "codigo" | "telefono" | "datos";
 
@@ -145,7 +146,7 @@ function Contenido({
 
   useEffect(() => {
     let vivo = true;
-    void fichaDeAcceso(p.id)
+    void soloLeer(fichaDeAcceso, p.id)
       .catch(noHuboRespuesta)
       .then((r) => {
         if (vivo && r.ok) setDatos({ equipos: r.equipos, registro: r.registro });
@@ -159,7 +160,7 @@ function Contenido({
   useEffect(() => {
     if (!tapado || p.grupo === "colegiada") return;
     let vivo = true;
-    void leerTelefono(p.id)
+    void soloLeer(leerTelefono, p.id)
       .catch(noHuboRespuesta)
       .then((r) => {
         if (vivo && r.ok) setTelefono(r.telefono);

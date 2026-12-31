@@ -7,6 +7,7 @@ import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
 import type { Adjunto } from "@/lib/dominio/censo";
 import { gruposDeAdjuntos, type ClaveGrupoAdjuntos } from "@/lib/dominio/entrega";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * Fotos, documentos y radiografías del paciente desde su tarjeta de la entrega (ronda del 2 dic,
@@ -32,7 +33,7 @@ const leidas = new Map<string, Promise<Lectura>>();
 function leer(estanciaId: string): Promise<Lectura> {
   let p = leidas.get(estanciaId);
   if (!p) {
-    p = leerAdjuntosEstancia(estanciaId).catch(
+    p = soloLeer(leerAdjuntosEstancia, estanciaId).catch(
       siFallaLaAccion(
         () => ({ ok: false, error: "No se pudo abrir. Revisa la conexión." }) as const,
       ),

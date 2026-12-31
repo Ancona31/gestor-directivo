@@ -36,6 +36,7 @@ import { BuscarNombre, type PersonaBuscada } from "../_acceso/BuscarNombre";
 import { GrupoAjustes, RenglonCampo } from "../_piso/AjustesDelPendiente";
 import { EnlaceNuevo } from "../jefatura/_componentes/EnlaceNuevo";
 import type { Moderador } from "./Moderacion";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 type Candidato = PersonaBuscada & { servicioId: string; tieneCuenta: boolean };
 
@@ -43,7 +44,7 @@ type Candidato = PersonaBuscada & { servicioId: string; tieneCuenta: boolean };
 async function buscar(
   texto: string,
 ): Promise<{ ok: true; personas: Candidato[] } | { ok: false; error: string }> {
-  const r = await buscarCandidatos(texto).catch(
+  const r = await soloLeer(buscarCandidatos, texto).catch(
     siFallaLaAccion(() => ({
       ok: false as const,
       error: "No hubo conexión. Vuelve a intentarlo.",

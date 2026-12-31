@@ -11,8 +11,8 @@ import {
   type PiezaRegistrada,
 } from "@/lib/material/usado";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { leerMaterialUsado } from "./acciones";
 import { fuentesDeUsado } from "./fuentes";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /** Lee el material usado de una cirugía (null mientras llega). */
 export function useMaterialUsado(cirugiaId: string, inicial: MaterialUsadoVista | null = null) {
@@ -23,7 +23,7 @@ export function useMaterialUsado(cirugiaId: string, inicial: MaterialUsadoVista 
   useEffect(() => {
     if (!lee) return;
     let vivo = true;
-    void leerMaterialUsado(cirugiaId)
+    void leerAparte("materialUsado", { cirugiaId })
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
         if (!vivo) return;

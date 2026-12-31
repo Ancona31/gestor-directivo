@@ -19,7 +19,6 @@ import {
   ErrorCenso,
   fallaCenso,
   leerCargaPorMedico,
-  leerRegistroEstancia,
   marcarPendientesVistos,
   reasignarTratante,
   type CargaPorMedico,
@@ -27,7 +26,6 @@ import {
   marcarGrave,
   marcarPreparacion,
   resolverPendiente,
-  type CambioRegistro,
   darDeAlta,
   cambiarFechaAlta,
   cancelarAlta,
@@ -47,7 +45,6 @@ import {
 } from "@/lib/datos/censo/registro-por-error";
 import { sinRespuestaDeLaBase } from "@/lib/datos/censo/errores";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
-import { leerDetallesDeResidentes } from "@/lib/datos/personal-lista";
 import {
   armarPedido,
   SERVICIOS_DE_FABRICA,
@@ -113,11 +110,6 @@ async function conCaptura<T>(
     }
     return { ok: false, error: "No se pudo guardar. Revisa la conexión y vuelve a intentarlo." };
   }
-}
-
-/** «R2 · Guardia A» de cada residente del servicio, también de quien ya terminó su rotación. Solo lectura. */
-export async function leerDetallesPersonalAccion(): Promise<Resultado<Record<string, string>>> {
-  return conCaptura(leerDetallesDeResidentes, false);
 }
 
 /** Resolver con un toque. Devuelve el encadenado ("¿ya se tomaron?") si se abrió. */
@@ -310,11 +302,6 @@ export async function corregirDiagnosticoAccion(
     });
     return { cambio: r.cambio };
   });
-}
-
-/** Registro de cambios de la ficha ("Más"); solo lectura, no refresca. */
-export async function leerRegistroAccion(estanciaId: string): Promise<Resultado<CambioRegistro[]>> {
-  return conCaptura((c) => leerRegistroEstancia(c, estanciaId), false);
 }
 
 /**

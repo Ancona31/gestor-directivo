@@ -30,12 +30,7 @@ import {
   type MotivoNoSePudo,
   type Prioritario,
 } from "@/lib/dominio/prioritarios";
-import {
-  enteradoAccion,
-  noSePudoAccion,
-  tomarPrioritarioAccion,
-  versionPrioritariosAccion,
-} from "./acciones-prioritarios";
+import { enteradoAccion, noSePudoAccion, tomarPrioritarioAccion } from "./acciones-prioritarios";
 import { parteDelJefe } from "@/lib/dominio/pendientera/esperados";
 import { BajoElDedo, useCambios, useRecorrida, type Cambios } from "./recien-movido";
 import { useLlegando } from "./AlInstante";
@@ -47,6 +42,7 @@ import {
   siFallaLaAccion,
   TEXTO_SIN_RESPUESTA,
 } from "@/lib/navegacion/acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * Prioritarios del jefe en las pantallas del piso (0380; decisiones del 2-dic, puntos 6–9;
@@ -770,7 +766,7 @@ export function VigiaPrioritarios({
     let vivo = true;
     async function preguntar() {
       if (document.visibilityState !== "visible") return;
-      const v = await versionPrioritariosAccion().catch(fallaDeAccionCallada);
+      const v = await leerAparte("versionPrioritarios").catch(fallaDeAccionCallada);
       if (!vivo || v === null) return;
       if (vista.current !== null && v !== vista.current) {
         vista.current = v;

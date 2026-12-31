@@ -49,6 +49,7 @@ import { leerAMedias } from "./a-medias";
 import { EmbudoPasos, type ResultadoGuardado } from "./EmbudoPasos";
 import { ConHecho, type PacienteSalida } from "./EmbudosSalida";
 import { pasosDetener, planDetencion } from "./flujo-salidas";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 type Evidencia = Pick<FilaCenso, "valoraciones"> &
   Partial<Pick<FilaCenso, "vigencia_labs" | "protocolo">>;
@@ -198,7 +199,7 @@ function EstadoProgramar({
   useEffect(() => {
     if (condicion !== "listo") return;
     let vivo = true;
-    void puedoProgramarAccion()
+    void soloLeer(puedoProgramarAccion)
       .catch(siFallaLaAccion(() => null))
       .then((v) => {
         if (vivo) setPrograma(v);

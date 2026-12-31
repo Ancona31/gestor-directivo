@@ -88,6 +88,9 @@ import {
 import { SuspendidaOperada } from "./SuspendidaOperada";
 import "./cierre.css";
 import { NOMBRE_PUNTO, PUNTOS_PROTOCOLO } from "@/lib/dominio/quirofano/vigencias";
+import { conTope, soloLeer } from "@/lib/navegacion/fila";
+
+const buscarPiezasUsadasConTope = conTope(buscarPiezasUsadas);
 
 /**
  * Cierre de una cirugía (quirofano-dia.md §3 y §4; maqueta «Cierre por QR»): el mismo formulario
@@ -242,7 +245,7 @@ export function FormularioCierre({
     if (r.ok) return null;
     // El pedido cambió con esta pantalla abierta y la opción elegida ya no está: «Reintentar» guarda lo mismo en la de ahora.
     const ahora = borrador.opcionId
-      ? await leerMaterialUsado(c.cirugia_id).catch(siFallaLaAccion(SIN_CONEXION))
+      ? await soloLeer(leerMaterialUsado, c.cirugia_id).catch(siFallaLaAccion(SIN_CONEXION))
       : null;
     const vigente = ahora?.ok ? conOpcionVigente(ahora.valor, borrador) : null;
     if (!ahora?.ok || !vigente) return r.error;
@@ -670,7 +673,7 @@ export function FormularioCierre({
               claveUsado.current = null;
               setBorrador(b);
             }}
-            piezas={buscarPiezasUsadas}
+            piezas={buscarPiezasUsadasConTope}
             pedidoEscrito={c.material[0]?.descripcion}
           />
         ) : (

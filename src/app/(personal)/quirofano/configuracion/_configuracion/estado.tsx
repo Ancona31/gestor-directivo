@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Notificacion, type NombreIcono } from "@/componentes/ui";
 import type { ConfiguracionQuirofano } from "@/lib/datos/quirofano/configuracion";
-import { leerConfiguracionQuirofanoAccion } from "@/lib/servidor/quirofano/configuracion";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * La configuración del quirófano que se ve: la que pintó el servidor, puesta al día después de
@@ -16,7 +16,7 @@ export function useConfiguracion(inicial: ConfiguracionQuirofano) {
   const turno = useRef(0);
   const recargar = useCallback(async () => {
     const mio = ++turno.current;
-    const c = await leerConfiguracionQuirofanoAccion().catch(fallaDeAccionCallada);
+    const c = await leerAparte("configuracionDeQuirofano").catch(fallaDeAccionCallada);
     if (c && mio === turno.current) setConfig(c);
   }, []);
   // Lo que pintó el servidor pudo leerse antes del último cambio de aquí y llegar después: se relee.

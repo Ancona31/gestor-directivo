@@ -12,6 +12,7 @@ import { leerTelefono, ponerTelefono } from "@/lib/servidor/envio-codigos";
 import { useTarjetaDeChoque } from "../jefatura/_componentes/useTarjetaDeChoque";
 import { Encabezado } from "./PiezasEnvio";
 import { noHuboRespuesta, guardarAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * «Teléfono de …» (maqueta acceso-telegram.html, sección 5A, «Cambiar teléfono»): el número
@@ -44,7 +45,7 @@ export function CambiarTelefono({
   useEffect(() => {
     if (!tieneTelefono) return;
     let vivo = true;
-    void leerTelefono(persona.id)
+    void soloLeer(leerTelefono, persona.id)
       .catch(noHuboRespuesta)
       .then((r) => {
         if (!vivo) return;

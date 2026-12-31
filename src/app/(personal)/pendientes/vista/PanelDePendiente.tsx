@@ -7,10 +7,11 @@ import { useMiniatura } from "@/componentes/censo/fotos/useMiniatura";
 import { VisorFotos } from "@/componentes/censo/fotos/Galeria";
 import type { Adjunto, SolicitudPendiente } from "@/lib/dominio/censo";
 import { cuadrosDeFotos } from "@/lib/dominio/evolucion-fotos";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { fotosDelPendienteAccion } from "../../_piso/acciones-adjuntos";
 import { BotonesNoSalio, NoSalioLaHoja } from "../../_piso/formatos/HojaRecienImpresa";
 import { usePiso } from "../../_piso/contexto";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** Lo que hace el círculo, y el primer botón de la tarjeta abierta: lo mismo, con el mismo nombre. */
 export interface PasoDePendiente {
@@ -184,8 +185,8 @@ function Fotos({
   useEffect(() => {
     if (!cuantas) return;
     let vigente = true;
-    void fotosDelPendienteAccion(pendienteId)
-      .catch(fallaDeAccion)
+    void soloLeer(fotosDelPendienteAccion, pendienteId)
+      .catch(fallaDeAccionCallada)
       .then((r) => {
         if (vigente) setLeidas({ fotos: r?.ok ? r.valor : [], error: !r?.ok });
       });

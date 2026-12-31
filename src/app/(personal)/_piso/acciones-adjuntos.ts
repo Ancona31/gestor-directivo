@@ -6,7 +6,6 @@ import {
   agregarLaboratorio,
   anularLaboratorioPersonalizado,
   capturarBateria,
-  leerHistoricoLaboratorios,
   corregirLaboratorio,
   ErrorCenso,
   leerLaboratoriosPersonalizados,
@@ -28,7 +27,6 @@ import {
   responderEstudioDeImagen,
   type RespuestaDeImagen,
 } from "@/lib/datos/censo/estudios-de-imagen";
-import type { HistoricoCrudo } from "@/lib/dominio/historico-labs";
 import type {
   Adjunto,
   EntradaBateria,
@@ -115,12 +113,6 @@ export async function leerLabsAccion(
 }
 
 // ── Baterías (0145) ────────────────────────────────────────────────────────────
-/** Histórico de laboratorios (0710): la hoja de gráfica y tabla. */
-export async function leerHistoricoLabsAccion(
-  estanciaId: string,
-): Promise<Resultado<HistoricoCrudo | null>> {
-  return conSesion((c) => leerHistoricoLaboratorios(c, estanciaId));
-}
 
 /**
  * Guarda la batería completa en una sola operación. `clave`: UUID del formulario abierto; el

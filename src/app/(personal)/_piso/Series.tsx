@@ -47,7 +47,7 @@ import {
 } from "@/lib/dominio/pendientes-recurrentes";
 import { suscribirEnVivo } from "@/lib/en-vivo/conexion";
 import { crearRafaga } from "@/lib/en-vivo/rafaga";
-import { cambiarSerieAccion, crearSerieAccion, seriesDelPisoAccion } from "./acciones-series";
+import { cambiarSerieAccion, crearSerieAccion } from "./acciones-series";
 import { usePiso } from "./contexto";
 import { envioDe } from "./mandar-pendiente";
 import { ErrorDeLectura } from "./HistorialPendientes";
@@ -64,6 +64,7 @@ import {
 import { fechaCorta, hora } from "./formato";
 import { transporteDeSiempre } from "./useEnVivo";
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 // ── Pedir: «Se repite» ──────────────────────────────────────────────────────────
 
@@ -401,7 +402,7 @@ export function ProveedorSeries({
     const leer = async () => {
       if (leyendo) return;
       leyendo = true;
-      const l = await seriesDelPisoAccion().catch(fallaDeAccionCallada);
+      const l = await leerAparte("seriesDelPiso").catch(fallaDeAccionCallada);
       leyendo = false;
       if (!vigente || !l || huella(l) === actual.current) return;
       setLista(l);

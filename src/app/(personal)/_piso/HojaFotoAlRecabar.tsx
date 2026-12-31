@@ -9,11 +9,12 @@
 import { useEffect, useState } from "react";
 import { Aviso, Boton, Hoja, Icono } from "@/componentes/ui";
 import { clases } from "@/componentes/ui/clases";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { fotosGuardadasAccion } from "./acciones-adjuntos";
 import type { PendienteDeHoja, QuitarDesdeHoja } from "./CicloPendiente";
 import { NoSalioLaHoja, type AlNoSalio } from "./formatos/HojaRecienImpresa";
 import type { OrigenFoto } from "./FotoDePendiente";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 export interface SalidasDeLaHoja {
   p: PendienteDeHoja;
@@ -35,8 +36,8 @@ export function useFotosQueYaTiene(pendienteId: string | null): number | null {
   useEffect(() => {
     if (!pendienteId) return;
     let vigente = true;
-    void fotosGuardadasAccion(pendienteId)
-      .catch(fallaDeAccion)
+    void soloLeer(fotosGuardadasAccion, pendienteId)
+      .catch(fallaDeAccionCallada)
       .then((r) => {
         if (vigente) setLeidas({ de: pendienteId, n: r?.ok ? r.valor : 0 });
       });

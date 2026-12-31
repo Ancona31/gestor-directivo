@@ -3,8 +3,8 @@
 import { useState } from "react";
 import type { AvisoMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { leerAvisosMesaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
 import { useLectura } from "./usar-lectura";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * Los avisos de la mesa que van arriba del calendario. Nunca lo mueven debajo del dedo: los que ya
@@ -17,7 +17,7 @@ export function useAvisosMesa(
   quieto = false,
 ): [AvisoMesa[], () => void] {
   const [leidos, recargar] = useLectura(
-    () => leerAvisosMesaAccion().catch(fallaDeAccionCallada),
+    () => leerAparte("avisosDeLaMesa").catch(fallaDeAccionCallada),
     true,
     clave,
     inicial,

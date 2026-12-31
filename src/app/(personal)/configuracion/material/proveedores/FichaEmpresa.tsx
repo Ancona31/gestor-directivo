@@ -66,6 +66,7 @@ import {
 import type { ContratoParaExcel } from "./SubirExcel";
 import { TarjetaDeChoque } from "./TarjetaDeChoque";
 import { useDosValores } from "./useDosValores";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -164,7 +165,7 @@ export function FichaDeEmpresa({
   }
   /** Tras «Dejar lo de ahora» o un rechazo: la ficha como quedó. Si no se pudo leer, sigue la que hay (null). */
   function releer(poner = (f: FichaEmpresa) => alCambiar(f)): Promise<FichaEmpresa | null> {
-    return leerFichaEmpresa(ficha.id)
+    return soloLeer(leerFichaEmpresa, ficha.id)
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
         if (!r.ok) return null;

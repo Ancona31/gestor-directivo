@@ -19,12 +19,13 @@ import {
 } from "@/lib/dominio/censo";
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 import type { Resultado } from "./acciones";
-import { cuentasDeDonadoresAccion, registrarDonadoresAccion } from "./acciones-ciclo";
+import { registrarDonadoresAccion } from "./acciones-ciclo";
 import { GrupoAjustes, RenglonCampo } from "./AjustesDelPendiente";
 import { BotonQuitar, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
 import { useCambiosEnVivo } from "./EnVivo";
 import { NoSalioLaHoja, type AlNoSalio } from "./formatos/HojaRecienImpresa";
 import { RecorteDeFoto, RenglonesDeFoto, useFotoDelPendiente } from "./FotoDelPendiente";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /** Lo que se pidió en ese pendiente y lo que ya se había contestado. */
 export interface DonadoresDelPendiente {
@@ -92,7 +93,7 @@ export function HojaDonadores({
   useEffect(() => {
     if (!pendienteId || !estanciaId) return;
     let vigente = true;
-    void cuentasDeDonadoresAccion(estanciaId, pendienteId)
+    void leerAparte("cuentasDeDonadores", { estanciaId, pendienteId })
       .catch(fallaDeAccionCallada)
       .then((r) => {
         if (vigente && r?.ok) setLeidas(r.valor);

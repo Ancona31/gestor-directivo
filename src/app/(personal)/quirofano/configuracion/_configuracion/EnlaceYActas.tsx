@@ -34,6 +34,7 @@ import { fallaDeAccion, fallaDeAccionCallada, siFallaLaAccion } from "@/lib/nave
 import { useAviso } from "./estado";
 import { Pie, Titulo } from "./Piezas";
 import "./personas.css";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * Enlace público y actas de la colegiada (E4C; especificación §6.5–§6.7; maqueta
@@ -68,7 +69,7 @@ export function EnlaceYActas({
   const [compartir, setCompartir] = useState(0);
 
   async function recargarActas() {
-    const a = await leerActasAccion().catch(fallaDeAccion);
+    const a = await soloLeer(leerActasAccion).catch(fallaDeAccion);
     if (a) setActas(a);
   }
 

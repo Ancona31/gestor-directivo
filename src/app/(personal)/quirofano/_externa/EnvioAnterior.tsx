@@ -5,8 +5,8 @@ import { Aviso, clasesBoton } from "@/componentes/ui";
 import { EnlaceTransicion } from "@/componentes/ui/navegacion-transicion";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { RUTA_MIS_SOLICITUDES } from "@/lib/navegacion/bloques";
-import { comprobarEnvioExterna } from "@/lib/servidor/quirofano/solicitud-externa";
 import { envioRecordado, olvidarEnvio } from "./envio-pendiente";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 type Estado = { tipo: "quedo"; paciente: string } | { tipo: "no_quedo" } | { tipo: "sin_saber" };
 
@@ -23,7 +23,7 @@ export function EnvioAnterior({ oculto }: { oculto: boolean }) {
     if (!clave) return;
     let vigente = true;
     async function comprobar(clave: string) {
-      const r = await comprobarEnvioExterna(clave).catch(fallaDeAccionCallada);
+      const r = await leerAparte("envioDeExterna", { clave }).catch(fallaDeAccionCallada);
       if (!vigente) return;
       if (!r?.ok) return setEstado({ tipo: "sin_saber" });
       window.removeEventListener("online", alVolver);

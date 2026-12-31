@@ -23,6 +23,7 @@ import { ChipServicio } from "../ChipServicio";
 import { useCompromisosMesa } from "../compromisos/contexto";
 import { FilaCompromiso, GrupoTarjeta, ServicioApoyo } from "../compromisos/piezas";
 import { rangoSemana } from "../util";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 export interface PropsPasoJuntaPasada {
   lectura: LecturaMesa;
@@ -56,7 +57,7 @@ export function PasoJuntaPasada({ lectura, zona }: PropsPasoJuntaPasada) {
   useEffect(() => {
     if (!mod) return;
     let vivo = true;
-    void leerJuntaPasadaAccion({})
+    void soloLeer(leerJuntaPasadaAccion, {})
       .catch(fallaDeAccionCallada)
       .then((r) => {
         if (vivo) setPasada(r);

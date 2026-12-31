@@ -49,6 +49,7 @@ import {
   PuestaUOpcional,
 } from "./medidas";
 import { BarraInferior, CampoBusqueda, textoContratada } from "./piezas";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** Cuántos resultados se ven a la vez: la idea es buscar, no recorrer el catálogo. */
 const RESULTADOS = 7;
@@ -628,7 +629,7 @@ function ElegirGrupo({
   const [texto, setTexto] = useState("");
   useEffect(() => {
     let vigente = true;
-    void leerGruposDisponibles(null, null, null)
+    void soloLeer(leerGruposDisponibles, null, null, null)
       .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
       .then((r) => {
         if (!vigente) return;

@@ -247,6 +247,9 @@ import {
   noSabemos,
   TEXTO_SIN_RESPUESTA,
 } from "@/lib/navegacion/acciones";
+import { conTope, soloLeer } from "@/lib/navegacion/fila";
+
+const buscarOperacionExternaConTope = conTope(buscarOperacionExterna);
 
 const ESPERA_TOQUE = 170;
 
@@ -593,7 +596,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
     }
     let vigente = true;
     const sinRespuesta = { activo: null, pacientes: [] };
-    void buscarPorNss(nssClave, agrConsulta || undefined)
+    void soloLeer(buscarPorNss, nssClave, agrConsulta || undefined)
       .then((r) => {
         if (!vigente) return;
         setNssInfo({ ...(r.ok ? r.valor : sinRespuesta), nss: nssClave, agregado: agrConsulta });
@@ -659,7 +662,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
   useEffect(() => {
     if (!faltaFamilia) return;
     let vigente = true;
-    void buscarPorNss(nssClave)
+    void soloLeer(buscarPorNss, nssClave)
       .then((r) => {
         if (vigente && r.ok)
           setFamilia({ nss: nssClave, pacientes: conocidosDe({ ...r.valor, nss: nssClave }) });
@@ -687,7 +690,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
         previos: otra.previos,
       });
     deQuienSon.current = quien;
-    void buscarCirugiasLigables(nssClave, agrClave)
+    void soloLeer(buscarCirugiasLigables, nssClave, agrClave)
       .then((r) => {
         if (vigente)
           enviar({ tipo: "cambiar", cambio: (x) => ({ ...x, ligables: r.ok ? r.valor : null }) });
@@ -1739,7 +1742,7 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                   sugerencias), el mismo de «Solicitar cirugía de urgencia». */}
               <BuscadorProcedimiento
                 comoEnPiso
-                buscar={buscarOperacionExterna}
+                buscar={buscarOperacionExternaConTope}
                 codigo={
                   d.operacion
                     ? { codigo: d.operacion.cie9, descripcion: d.operacion.descripcion }

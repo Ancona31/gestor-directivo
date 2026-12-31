@@ -23,6 +23,9 @@ import { buscarOperacionAlProgramarAccion } from "@/lib/servidor/quirofano/progr
 import { BuscadorProcedimiento } from "./BuscadorProcedimiento";
 import { useChoque } from "./useChoque";
 import "./quirofano.css";
+import { conTope } from "@/lib/navegacion/fila";
+
+const buscarOperacionAlProgramarConTope = conTope(buscarOperacionAlProgramarAccion);
 
 export interface DatosDeCorreccion {
   programacionId: string;
@@ -174,7 +177,7 @@ function Panel({
           </p>
           <div className="w-full min-w-0">
             <BuscadorProcedimiento
-              buscar={buscarOperacionAlProgramarAccion}
+              buscar={buscarOperacionAlProgramarConTope}
               busquedaInicial={antes.codigo ?? ""}
               diagnostico={diagnostico ?? undefined}
               codigo={valor.codigo}

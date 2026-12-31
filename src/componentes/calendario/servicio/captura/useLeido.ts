@@ -5,6 +5,7 @@ import { leerMeses, leerParaCapturar } from "@/app/(personal)/administrativo/acc
 import type { Calendario } from "@/lib/dominio/agenda-calendario";
 import { juntarLeido, type Leido, type ParaCapturar } from "@/lib/dominio/agenda-captura";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 export interface Lecturas {
   leido: Leido;
@@ -30,7 +31,7 @@ export function useLeido(calendario: Calendario): Lecturas {
       const faltan = meses.filter((m) => !listos.has(m) && !pedidos.current.has(m));
       if (!faltan.length) return;
       for (const m of faltan) pedidos.current.add(m);
-      void leerMeses(faltan)
+      void soloLeer(leerMeses, faltan)
         .catch(siFallaLaAccion(() => null))
         .then((r) => {
           setFallo(!r);
@@ -60,7 +61,7 @@ export function useParaCapturar(): { para: ParaCapturar | null; fallo: boolean }
   });
   useEffect(() => {
     let vigente = true;
-    void leerParaCapturar()
+    void soloLeer(leerParaCapturar)
       .catch(siFallaLaAccion(() => null))
       .then((para) => {
         if (vigente) setR({ para, fallo: !para });

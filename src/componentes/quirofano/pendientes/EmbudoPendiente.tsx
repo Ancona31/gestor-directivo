@@ -57,6 +57,10 @@ import { CodigoYTexto } from "../CodigoYTexto";
 import { estiloServicio, MarcasPendiente } from "./PiezasPendiente";
 import "../quirofano.css";
 import "./pendientes.css";
+import { conTope } from "@/lib/navegacion/fila";
+
+const buscarCie10ColegiadaConTope = conTope(buscarCie10ColegiadaAccion);
+const buscarCie9ColegiadaConTope = conTope(buscarCie9ColegiadaAccion);
 
 const RUTA_INICIO = "/colegiada";
 const RUTA_TABLERO = "/colegiada/tablero";
@@ -651,7 +655,7 @@ export function EmbudoPendiente({
             <div className="qp-campo">
               <BuscadorCie
                 catalogo="cie10"
-                buscar={buscarCie10ColegiadaAccion}
+                buscar={buscarCie10ColegiadaConTope}
                 codigo={f.dx.codigo}
                 texto={f.dx.texto}
                 alCambiar={(dx) => cambiar({ dx })}
@@ -665,7 +669,7 @@ export function EmbudoPendiente({
             <div className="qp-campo">
               <BuscadorCie
                 catalogo="cie9"
-                buscar={buscarCie9ColegiadaAccion}
+                buscar={buscarCie9ColegiadaConTope}
                 sugerir={sugerirProcedimientoColegiadaAccion}
                 diagnostico={{ codigo: f.dx.codigo?.codigo, texto: f.dx.texto }}
                 codigo={f.op.codigo}

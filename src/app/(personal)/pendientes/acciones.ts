@@ -4,16 +4,8 @@ import { refresh } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { ErrorCenso, fallaCenso } from "@/lib/datos/censo";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
-import {
-  aplazar,
-  latido,
-  leerVersionModo,
-  soltarTanda,
-  tomarTanda,
-  type TandaTomada,
-} from "@/lib/datos/pendientera";
-import { clienteServidor } from "@/lib/datos/servidor";
-import type { Dispositivo, MotivoNoSePudoModo } from "@/lib/dominio/pendientera/tipos";
+import { aplazar, soltarTanda, tomarTanda, type TandaTomada } from "@/lib/datos/pendientera";
+import type { MotivoNoSePudoModo } from "@/lib/dominio/pendientera/tipos";
 import type { Resultado } from "../_piso/acciones";
 
 /**
@@ -91,26 +83,4 @@ export async function aplazarAccion(a: {
     });
     return undefined;
   });
-}
-
-/**
- * Latido del modo (cada 30 s con la pestaña a la vista) y versión para el sondeo (cada 8 s): si
- * cambió, la pantalla pide datos frescos. Sin sesión: null. Lo del compañero se ve con unos 10 s
- * de retraso; sin websockets.
- */
-export async function latidoModoAccion(dispositivo: Dispositivo): Promise<string | null> {
-  if (dispositivo !== "telefono" && dispositivo !== "computadora") return null;
-  try {
-    return await latido(await clienteServidor(), dispositivo);
-  } catch {
-    return null;
-  }
-}
-
-export async function versionModoAccion(): Promise<string | null> {
-  try {
-    return await leerVersionModo(await clienteServidor());
-  } catch {
-    return null;
-  }
 }

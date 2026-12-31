@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Pase de visita" };
  * grande en la computadora. Lee el censo del día (lo mismo que la ficha) y, aparte, los vistos de
  * hoy y lo cerrado en los últimos días (`app.pase_de_visita()`, 0480: el avance del riel). Si esa
  * segunda lectura falla, el pase sirve igual: sin vistos de otros ni avance. El historial completo
- * de cada paciente lo pide la tarjeta a la vista (acciones.ts, `leerHistorialDelPaseAccion`).
+ * de cada paciente lo pide la tarjeta a la vista (`historialDelPase`, en `lecturas-aparte.ts`).
  */
 export default function PaginaPase({ searchParams }: PageProps<"/hoy/pase">) {
   const cargando = (
