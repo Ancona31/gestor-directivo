@@ -210,11 +210,8 @@ for (const [aparato, vista] of [
     await expect.poll(mandados).toBe(1);
     await hoja.getByRole("button", { name: "Cerrar", exact: true }).last().click();
     await expect(hoja).toBeHidden();
-    // La pantalla se vuelve a leer con el primero todavía en camino.
+    // Avisa que hay algo nuevo con el primero todavía en camino. Se ve hasta que ese termina.
     await e.agregar(0, "otro", "Lo de otra persona");
-    await expect(page.getByText("Lo de otra persona").locator("visible=true").first()).toBeVisible({
-      timeout: 20_000,
-    });
     await page.waitForTimeout(Math.max(1_000, 5_000 - (Date.now() - inicio)));
     await ficha.getByRole("button", { name: "Resolver: Avisar al familiar" }).first().click();
     await page.waitForTimeout(1_000);
@@ -222,6 +219,9 @@ for (const [aparato, vista] of [
     lento.soltar();
     await expect.poll(() => e.estado(0)).toBe("resuelto");
     expect(delJefe(e)).toBe("1");
+    await expect(page.getByText("Lo de otra persona").locator("visible=true").first()).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(aviso(page)).toHaveCount(0);
     await page.context().close();
   });
