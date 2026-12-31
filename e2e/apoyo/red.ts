@@ -1,7 +1,22 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, type Request, type Response } from "@playwright/test";
 
 /** ¿Es la llamada a una acción del servidor (POST con su identificador)? */
 export const esAccion = (r: Request) => r.method() === "POST" && !!r.headers()["next-action"];
+
+/** Los ids de esas acciones en la app compilada, que es la que se prueba: van en la cabecera `next-action`. */
+export function idsDeAcciones(nombres: readonly string[]): ReadonlySet<string> {
+  const { node } = JSON.parse(
+    readFileSync(".next/server/server-reference-manifest.json", "utf8"),
+  ) as { node: Record<string, { exportedName?: string }> };
+  const ids = nombres.map((nombre) => {
+    const id = Object.keys(node).find((k) => node[k].exportedName === nombre);
+    if (!id)
+      throw new Error(`No está la acción «${nombre}» en la app compilada: ¿cambió de nombre?`);
+    return id;
+  });
+  return new Set(ids);
+}
 
 /**
  * ¿Esta respuesta trae la página releída? Por `router.refresh()` (GET) o por una acción que la refresca
