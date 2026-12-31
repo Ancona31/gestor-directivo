@@ -89,7 +89,7 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 ## AHORA: 31-dic (manda sobre todo lo de abajo)
 - **1529 instalada en staging** (PR 457, 33cff8de3, corrida 52859638974); reportada al PM.
 - **PR 458** (solo pruebas, 0f1a92423): en verde, Rendimiento: pasa; sha enviado al PM. Lo une el PM.
-- **Pedido 158:** contestado al PM por mensaje, sin detalle aquí. Nada construido: esperar la decisión de Ángel.
+- **Pedido 158, con lo de «atrás» casi en el acto agregado:** contestado al PM en un solo reporte, sin detalle aquí. Nada construido: esperar la decisión de Ángel. El ensayo de lo de «atrás» está en `scratchpad/atras-arreglo.diff`, `orden-ensayo.test.ts` y `tmpatras.spec.ts` (es el menor de `anotarLlegada()` anotado abajo).
 - **Piso (157, PR 460, f256f4740):** le di el sí a `_piso/en-camino.ts` y `_piso/AvisosDeGuardado.tsx`; si cambian, ver solo esa diferencia. El resto lo revisa Rendimiento.
 - Guion para navegador: `scratchpad/e2e.sh <log> <args>` (base 56322 en la 1529, `boton` compilado en develop 33cff8de3).
 
