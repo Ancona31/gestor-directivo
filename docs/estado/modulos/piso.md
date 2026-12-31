@@ -83,6 +83,9 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+## RELEVO 31-dic, 14:50 UTC (el más nuevo)
+- **En curso, 442 (570 ms): el PM pidió terminarlo.** Rama `piso/freno-desde-que-se-ve`, árbol `/home/user/piso-dedo`. Solo dos puntos, en un PR y sin cambio visible: el freno cuenta desde que el cambio se ve, y la espera de `completar-con-circulo`. Medir con listas pesadas a los 570 y 590 ms, y a los 700 ms que no se pierda ningún toque. Revisa Rendimiento cuando acabe la completa. REPORTE con el sha en verde y revisado.
+
 ## RELEVO 31-dic, 14:55 UTC
 - **442, hora del dedo: PR 465 UNIDO**, Rendimiento «pasa», compatible con MCP. Sin pedido en curso.
 - **Para la lista, entre las primeras (decisión del PM, no empezar sin pedido):** a los 570 ms con aparato lento todavía se cuelan toques (Rendimiento, 57 de 260), porque el freno cuenta desde que se mide y no desde que se ve. Arreglo adelantado en la rama `piso/freno-desde-que-se-ve`, sin PR: en «preparar para mañana» bajó de 6 de 60 a 0 de 59, y a los 700 ms cuentan 60 de 60. Falta correr `listas-con-freno`, `modo-no-cambia-de-paciente` y unitarias, y medir `BajoElDedo` y el teclado; 3 de los 6 casos nuevos de 500 ms no detectan la falla.
