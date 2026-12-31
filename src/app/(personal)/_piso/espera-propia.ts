@@ -1,12 +1,37 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { espera, RECIEN_PROPIO_MS, type Reloj } from "@/lib/dominio/pendientera/toque-propio";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ClicDeReact,
+  type RefObject,
+} from "react";
+import {
+  dedos,
+  espera,
+  RECIEN_PROPIO_MS,
+  type Reloj,
+} from "@/lib/dominio/pendientera/toque-propio";
+
+const DEDOS = dedos();
+if (typeof window !== "undefined") {
+  const alInstante = { capture: true, passive: true };
+  window.addEventListener("pointerdown", (e) => DEDOS.cayo(e.pointerId, e.timeStamp), alInstante);
+  window.addEventListener("pointercancel", DEDOS.cancelado, alInstante);
+}
+/** Cuándo cayó el dedo del clic (o la tecla) que se atiende, en el reloj de `performance.now()`. */
+export const horaDelToque = (e?: MouseEvent | ClicDeReact): number =>
+  DEDOS.hora(
+    (e && "nativeEvent" in e ? e.nativeEvent : (e ?? window.event)) ?? {},
+    performance.now(),
+  );
 
 const RELOJ: Reloj = {
   ahora: () => performance.now(),
-  // El clic o la tecla que se atiende: así ningún botón tiene que pasarlo.
-  toque: () => window.event?.timeStamp,
+  // Así ningún botón tiene que pasar su evento.
+  toque: () => horaDelToque(),
   alPintar: (f) => {
     // El primer cuadro es antes de pintar; el segundo, ya pintado.
     let cuadro = requestAnimationFrame(() => (cuadro = requestAnimationFrame(f)));

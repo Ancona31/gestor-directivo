@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { exigirATiempo, medida } from "./apoyo/a-tiempo";
+import { exigirATiempo, medida, ponerMedidor, tocarTrabada, type Medidor } from "./apoyo/a-tiempo";
 import { clienteJefe, uuid } from "./apoyo/mi-servicio-bloques";
 import {
   comoResidente,
@@ -44,7 +44,7 @@ type Sonda = {
   /** Dónde estaba uno y ahora está otro. */
   cruce?: { x: number; y: number; iba: string; cae: string; cuando: number };
   toco?: string | null;
-  /** A cuánto de haberse movido llegó de verdad el toque. */
+  /** A cuánto de haberse movido cayó de verdad el dedo. */
   aLos?: number;
 };
 /**
@@ -66,8 +66,10 @@ async function vigilar(
     .first()
     .evaluate((r) => r.scrollIntoView({ block: "center", inline: "nearest" }));
   await page.waitForTimeout(700);
+  await ponerMedidor(page);
   await page.evaluate(
     ([sel, dentro, cae, abierto]) => {
+      const { medidor } = window as unknown as { medidor: Medidor };
       const cual = (r: HTMLElement) => {
         const t = `${r.getAttribute("aria-label") ?? ""} ${r.innerText}`;
         const cama = /\b30(\d)\b/.exec(t)?.[1];
@@ -110,7 +112,7 @@ async function vigilar(
             )
               continue;
             if (!b.contains(document.elementFromPoint(p.x, p.y))) continue;
-            s.cruce = { ...p, iba: x.de, cae: suyo, cuando: performance.now() };
+            s.cruce = { ...p, iba: x.de, cae: suyo, cuando: medidor.marcar() };
             return;
           }
         }
@@ -123,7 +125,7 @@ async function vigilar(
           const r = (ev.target as Element).closest<HTMLElement>(sel);
           if (!ev.isTrusted || s.toco !== undefined) return;
           s.toco = r && cual(r);
-          s.aLos = performance.now() - s.cruce!.cuando;
+          s.aLos = medidor.aLos(ev);
         },
         true,
       );
@@ -131,19 +133,28 @@ async function vigilar(
     [renglon, dentro, cae, abierto] as const,
   );
 }
-/** El toque que ya venía llega `ms` después de que se movieron. `limite`: hasta cuándo es válida la medición. */
-async function tocarTras(page: Page, v: Pantalla, ms: number, limite?: number) {
+/**
+ * El toque que ya venía cae `ms` después de que se movieron; con `trabada`, la app lo atiende ese tiempo más tarde.
+ * `limite`: hasta cuándo es válida la medición.
+ */
+async function tocarTras(
+  page: Page,
+  v: Pantalla,
+  ms: number,
+  { trabada = 0, limite }: { trabada?: number; limite?: number } = {},
+) {
   const cruce = await page
     .waitForFunction(
       (ms) => {
         const { cruce } = (window as unknown as { sonda: Sonda }).sonda;
         return cruce && performance.now() - cruce.cuando >= ms ? cruce : null;
       },
-      ms,
+      trabada ? 0 : ms,
       { polling: "raf", ...EN_VIVO },
     )
     .then((h) => h.jsonValue());
-  await tocar(page, v, cruce!.x, cruce!.y);
+  if (trabada) await tocarTrabada(page, [cruce!.x, cruce!.y], { ms, trabada, dedo: conDedo(v) });
+  else await tocar(page, v, cruce!.x, cruce!.y);
   // De verdad cayó en otro que al que iba.
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { sonda: Sonda }).sonda.toco))
@@ -267,8 +278,14 @@ async function conCirugia(dias: number, suspendidos: readonly number[] = []) {
                                     fija_servicio_hospital_id, ofrece_huecos)
           values ('${unidad}', '${servicio}', 'Sala 1', '{matutino}', true, '${sh}', false) returning id`),
   );
-  const dia = psql(`select app.hoy_de_la_unidad('${unidad}') + ${dias}`);
+  // De madrugada (antes de las 07:00), «Preparar para mañana» cuenta desde el día de guardia, que aún es el de ayer;
+  // las suspendidas, desde el del calendario.
+  const [deGuardia, deCalendario] = [
+    `app.dia_de_guardia_de('${servicio}', now())`,
+    `app.hoy_de_la_unidad('${unidad}')`,
+  ].map((hoy) => psql(`select ${hoy} + ${dias}`));
   const cirugias = e.pacientes.map((p, n) => {
+    const dia = suspendidos.includes(n) ? deCalendario : deGuardia;
     const cx = uuid(
       psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen,
               procedimiento_planeado_cie9, procedimiento_planeado_texto, diagnostico_cie10, diagnostico_texto)
@@ -478,12 +495,22 @@ const LISTAS: Lista[] = [
   },
 ];
 
+/** Con la pantalla trabada vale cuándo cayó el dedo, no cuándo lo atendió la app. */
+const TRABADAS = ["Pase, riel de camas", "Asignados en Resumen", "Pendientes por cama, los puntos"];
 for (const l of LISTAS)
   for (const [aparato, viewport] of l.en ?? TODOS)
-    for (const ms of MOMENTOS) {
+    for (const [ms, trabada] of [
+      ...MOMENTOS.map((ms) => [ms, 0] as const),
+      ...(TRABADAS.includes(l.lista)
+        ? ([
+            [450, 300],
+            [700, 300],
+          ] as const)
+        : []),
+    ]) {
       const cuenta = ms > 600;
       medida(
-        `${l.lista} en ${aparato}: otra persona la mueve; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no abre a otro"}`,
+        `${l.lista} en ${aparato}: otra persona la mueve${trabada ? " y la pantalla se traba" : ""}; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no abre a otro"}`,
         async ({ browser }) => {
           const { e, quitar } = l.preparar
             ? await l.preparar()
@@ -499,7 +526,7 @@ for (const l of LISTAS)
             const n = letra ? LETRAS.indexOf(letra) : Number(/\b30(\d)\b/.exec(texto)![1]) - 1;
             await e.resolver(n);
           } else await (l.pasa ?? ((e: Escenario) => e.egresar(1)))(e, quitar);
-          const cae = await tocarTras(page, viewport, ms);
+          const cae = await tocarTras(page, viewport, ms, { trabada });
           await page.waitForTimeout(2_000);
           expect(await l.abierto(page, e)).toBe(cuenta ? cae : antes);
           await page.context().close();
@@ -533,12 +560,13 @@ for (const [aparato, viewport, boton, abierto] of [
             .getByRole("button", { name: boton[lado], exact: true })
             .boundingBox())!;
           const punto = [c.x + c.width / 2, c.y + c.height / 2] as const;
+          await ponerMedidor(page);
           await page.evaluate(() => {
-            const w = window as unknown as { cambio: number; aLos?: number };
+            const w = window as unknown as { cambio: number; aLos?: number; medidor: Medidor };
             window.addEventListener(
               "click",
               (ev) => {
-                if (ev.isTrusted) w.aLos ??= performance.now() - w.cambio;
+                if (ev.isTrusted) w.aLos ??= w.medidor.aLos(ev);
               },
               true,
             );
@@ -547,7 +575,7 @@ for (const [aparato, viewport, boton, abierto] of [
             const habia = camas();
             w.cambio = 0;
             const mirar = () => {
-              if (camas() !== habia) w.cambio = performance.now();
+              if (camas() !== habia) w.cambio = w.medidor.marcar();
               else requestAnimationFrame(mirar);
             };
             mirar();
@@ -603,7 +631,7 @@ for (const [aparato, viewport] of [TODOS[0], TODOS[2]]) {
       async ({ browser }) => {
         const { e, page } = await conUnoPropio(browser, viewport);
         await regresarElSuyo(page);
-        const cae = await tocarTras(page, viewport, ms, ms > 300 ? undefined : 275);
+        const cae = await tocarTras(page, viewport, ms, { limite: ms > 300 ? undefined : 295 });
         await page.waitForTimeout(2_000);
         expect(await EGRESADOS.abierto(page, e)).toBe(ms > 300 ? cae : null);
         await page.context().close();

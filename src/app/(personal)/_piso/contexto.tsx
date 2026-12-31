@@ -255,7 +255,7 @@ interface ValorPiso {
   /** Aquí se deshizo: `nuevo`, el que contestó la base. */
   seReabrio: (pendienteId: string, nuevo: string | null | undefined) => void;
   /** ¿Acaba de regresar a la lista porque aquí se tocó «Deshacer»? */
-  regreso: (pendienteId: string | undefined) => boolean;
+  regreso: (pendienteId: string | undefined, cayo: number) => boolean;
   /**
    * Resolver con un toque. Con `de` (tipo y estancia), si es VPO, VPA o ECG el aviso ofrece
    * además "Foto" (opcional; no bloquea nada).

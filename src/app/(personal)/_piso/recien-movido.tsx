@@ -13,9 +13,9 @@ import {
 import { useAsignados } from "./Asignados";
 import { usePiso } from "./contexto";
 import { useLoEsperado } from "./esperados";
-import { RECIEN_PROPIO_MS } from "@/lib/dominio/pendientera/toque-propio";
+import { RECIEN_PROPIO_MS, TARDA_EN_LLEGAR_MS } from "@/lib/dominio/pendientera/toque-propio";
 import { esDelGesto, loDeslizado, loDesliza, type Salto } from "./recorte";
-import { useEspera } from "./espera-propia";
+import { horaDelToque, useEspera } from "./espera-propia";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 
 /** El toque que ya venía en camino cuando otra persona movió la lista no puede caer en otro renglón. */
@@ -278,7 +278,8 @@ export function useRecienMovidos(
       const con: Motivo = porque ?? (delGesto ? "gesto" : siguePropio ? "propio" : "otro");
       cambios.current = [
         ...cambios.current
-          .filter((c) => ahora < c.hasta)
+          // Un toque de antes de `hasta` puede atenderse después.
+          .filter((c) => ahora < c.hasta + TARDA_EN_LLEGAR_MS)
           .map((c) => ({ ...c, habia: comoSeVeia(c.habia, recortes) })),
         {
           cambio: new Set(cambio),
@@ -391,12 +392,12 @@ export function useRecienMovidos(
   });
   return useCallback(
     (e: MouseEvent) => {
-      const ahora = performance.now();
-      const vigentes = cambios.current.filter((c) => ahora < c.hasta);
+      const cayo = horaDelToque(e);
+      const vigentes = cambios.current.filter((c) => cayo < c.hasta);
       const r = (e.target as HTMLElement).closest<HTMLElement>(renglon);
       if (!r || !vigentes.length) return;
       const suyo = suRenglon(r);
-      if (regreso(suyo.dataset.vigente)) return;
+      if (regreso(suyo.dataset.vigente, cayo)) return;
       const [punto, yo] = [puntoEn(e, r), deQuien(suyo)];
       const b = (e.target as HTMLElement).closest<HTMLElement>(BOTON);
       const deOtro = vigentes.some(({ movidos, habia, con }) => {
@@ -565,7 +566,7 @@ export function BajoElDedo({
       else if (llego || t > seAcomoda.current)
         antes.current = [
           ...antes.current
-            .filter((v) => t - v.hasta < DE_PASO_MS)
+            .filter((v) => t - v.hasta < DE_PASO_MS + TARDA_EN_LLEGAR_MS)
             .map((v) => ({ ...v, vista: recorrer(v.vista) })),
           { vista: previa, hasta: t },
         ];
@@ -624,7 +625,7 @@ export function BajoElDedo({
     if (!b || !yo?.contains(b) || b.closest("dialog") !== yo.closest("dialog")) return;
     if (sinPunto(e)) return;
     mirar();
-    const [t, punto, suyo] = [performance.now(), puntoEn(e, b), cual(b)];
+    const [t, punto, suyo] = [horaDelToque(e), puntoEn(e, b), cual(b)];
     const otro = antes.current.some(({ vista, hasta }) => {
       if (t - hasta >= DE_PASO_MS) return false;
       const habia = queHabia(vista, punto);

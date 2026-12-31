@@ -1,13 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { espera, instanteDelToque, loTrajoSuToque, RECIEN_PROPIO_MS } from "./toque-propio";
+import { dedos, espera, instanteDelToque, loTrajoSuToque, RECIEN_PROPIO_MS } from "./toque-propio";
 
 describe("la hora del toque", () => {
   it("vale cuándo se tocó, aunque se procese tarde", () => {
     expect(instanteDelToque(1_000, 1_900)).toBe(1_000);
   });
   it("si no hay hora, o es de otro reloj, vale la de ahora", () => {
-    for (const rara of [undefined, 1_767_000_000_000, 100])
+    for (const rara of [undefined, 0, 1_767_000_000_000, 100])
       expect(instanteDelToque(rara, 9_000)).toBe(9_000);
+  });
+});
+
+describe("cuándo cayó el dedo", () => {
+  const clic = { isTrusted: true, detail: 1, pointerId: 7 };
+  const conDedo = (en: number) => {
+    const d = dedos();
+    d.cayo(7, en);
+    return d;
+  };
+  it("vale cuando cayó: no cuando se levantó ni cuando se atendió", () => {
+    expect(conDedo(1_570).hora({ ...clic, timeStamp: 1_640 }, 1_900)).toBe(1_570);
+  });
+  it("Safari no dice de qué dedo es el clic: es del último", () => {
+    const sinDedo = { ...clic, pointerId: undefined, timeStamp: 1_640 };
+    expect(conDedo(1_570).hora(sinDedo, 1_900)).toBe(1_570);
+  });
+  it("una tecla, un clic hecho por programa y el de otro dedo usan su hora", () => {
+    const d = conDedo(1_570);
+    for (const otro of [{ detail: 0 }, { isTrusted: false }, { pointerId: -1 }])
+      expect(d.hora({ ...clic, ...otro, timeStamp: 1_640 }, 1_900)).toBe(1_640);
+  });
+  it("si el dedo deslizó, o cayó hace mucho, vale la hora del clic", () => {
+    const d = conDedo(1_570);
+    expect(d.hora({ ...clic, timeStamp: 9_000 }, 9_010)).toBe(9_000);
+    d.cancelado();
+    expect(d.hora({ ...clic, timeStamp: 1_640 }, 1_900)).toBe(1_640);
+  });
+  it("con otro reloj, vale la hora en que se atiende", () => {
+    const epoca = 1_767_000_000_000;
+    expect(conDedo(epoca).hora({ ...clic, timeStamp: epoca + 70 }, 9_000)).toBe(9_000);
+    expect(conDedo(0).hora({ ...clic, timeStamp: 0 }, 900)).toBe(900);
+    expect(dedos().hora({}, 900)).toBe(900);
   });
 });
 

@@ -11,10 +11,38 @@ import type { Elegido } from "./elegido";
 export const RECIEN_PROPIO_MS = 800;
 
 /** Un evento más viejo que esto trae otro reloj: vale la hora de ahora, para que nadie se quede sin su botón. */
-const TARDA_EN_LLEGAR_MS = 3_000;
+export const TARDA_EN_LLEGAR_MS = 3_000;
 
 export const instanteDelToque = (toque: number | undefined, ahora: number): number =>
-  toque !== undefined && toque <= ahora && ahora - toque <= TARDA_EN_LLEGAR_MS ? toque : ahora;
+  toque && toque <= ahora && ahora - toque <= TARDA_EN_LLEGAR_MS ? toque : ahora;
+
+/** Lo que se necesita de un clic, una tecla u otro evento. */
+export interface EventoDeToque {
+  timeStamp?: number;
+  isTrusted?: boolean;
+  /** 0 con el teclado. */
+  detail?: number;
+  /** Safari no lo dice en el clic. */
+  pointerId?: number;
+}
+
+/**
+ * Cuándo cayó el dedo, que es cuando la persona escogió: el clic llega al levantarlo, o más tarde si el aparato va
+ * lento. Una tecla, o un clic que no hizo un dedo, usa su propia hora.
+ */
+export function dedos() {
+  let ultimo: { id: number; en: number } | null = null;
+  return {
+    cayo: (id: number, en: number) => void (ultimo = { id, en }),
+    /** Ese ya no toca nada: se volvió deslizar. */
+    cancelado: () => void (ultimo = null),
+    hora: (e: EventoDeToque, ahora: number): number => {
+      const suya = instanteDelToque(e.timeStamp, ahora);
+      const suyo = ultimo && e.isTrusted && e.detail && (e.pointerId ?? ultimo.id) === ultimo.id;
+      return suyo ? instanteDelToque(ultimo!.en, suya) : suya;
+    },
+  };
+}
 
 /** ¿Lo que recibe el siguiente toque cambió, en su mismo lugar, por lo que hizo quien mira? */
 export const loTrajoSuToque = (

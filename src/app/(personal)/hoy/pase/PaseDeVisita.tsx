@@ -71,6 +71,7 @@ import { BotonDarDeAlta, darDeAltaALaVista, HojaParaCuando } from "../../_piso/D
 import { TarjetaPaciente } from "../../_piso/TarjetaPaciente";
 import { SinConexionEnVivo } from "../../_piso/SinConexionEnVivo";
 import { useEnVivoDelPiso } from "../../_piso/EnVivo";
+import { horaDelToque } from "../../_piso/espera-propia";
 import { BajoElDedo, SinToquesDePaso, type Cambios } from "../../_piso/recien-movido";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
 import { guardarRetorno, olvidarRetorno } from "./retorno";
@@ -359,12 +360,11 @@ function PaseDeEstaVisita({
     avanzoVisto.current = false;
   }, [indice]);
   const marcarVisto = useCallback(() => {
-    const ahora = performance.now();
-    if (ahora - entro.current < ENTRA_LA_TARJETA_MS) return;
+    if (horaDelToque() - entro.current < ENTRA_LA_TARJETA_MS) return;
     // Nunca se marca a uno distinto del que se está viendo.
     const seVe = aLaVista();
     if (seVe !== null && seVe !== indice) return;
-    entro.current = ahora;
+    entro.current = performance.now();
     avanzoVisto.current = true;
     const p = lista[indice];
     if (!p) {

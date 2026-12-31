@@ -20,18 +20,18 @@ describe("la medición de un toque", () => {
 
   it("si cae fuera, se limpia y se mide otra vez, y lo que cuenta es la buena", async () => {
     const juicio = vi.fn();
-    const [medir, alRepetir] = [medicion([597, 575, 540], juicio), vi.fn(async () => {})];
+    const [medir, alRepetir] = [medicion([597, 595, 540], juicio), vi.fn(async () => {})];
     await repetirSiCaeFuera(medir, alRepetir);
     expect(medir).toHaveBeenCalledTimes(3);
     expect(juicio).toHaveBeenCalledTimes(1);
     expect(alRepetir.mock.calls.map(([x]) => x)).toEqual([
       expect.stringContaining("cayó a los 597"),
-      expect.stringContaining("cayó a los 575"),
+      expect.stringContaining("cayó a los 595"),
     ]);
   });
 
   it("a la tercera fuera falla como no válida, no como falla de la app", async () => {
-    const medir = medicion([590, 601, 588, 520]);
+    const medir = medicion([598, 601, 595, 520]);
     await expect(repetirSiCaeFuera(medir, async () => {})).rejects.toThrow("Medición no válida");
     expect(medir).toHaveBeenCalledTimes(3);
   });
@@ -45,8 +45,8 @@ describe("la medición de un toque", () => {
   });
 
   it("lo propio tiene su límite, y lo que se pide después de 600 no se juzga por tarde", () => {
-    expect(() => exigirATiempo(200, 290, 280)).toThrow("Medición no válida");
-    expect(() => exigirATiempo(200, 240, 280)).not.toThrow();
+    expect(() => exigirATiempo(200, 296, 295)).toThrow("Medición no válida");
+    expect(() => exigirATiempo(200, 294, 295)).not.toThrow();
     expect(() => exigirATiempo(1_000, 1_300)).not.toThrow();
   });
 });
