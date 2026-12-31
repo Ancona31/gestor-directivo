@@ -80,7 +80,8 @@ lo propio vive en `mesa/telefono/`. Reemplaza las pestañas «Lo mío · Me pide
   hasta que se cierra. La de su sala propia se corrige en «Mi servicio».
 - **Deshacer:** los últimos 10 cambios de esa pantalla (apartar, mover, regresar a la cola, tiempo de
   sala), con la operación contraria: la base vuelve a revisar todo. No se ofrece para lo que quedó por
-  autorizar ni si alguien más ya cambió esa cirugía.
+  autorizar ni si alguien más ya cambió esa cirugía. Tocado mientras la pantalla se actualiza, se hace al
+  terminar; si ya no se puede, lo dice.
 - **Moderador en el teléfono:** iniciar la junta, autorizar, mover, y acta y cierre. Presentes, junta
   pasada, compromisos por lista, proponer espacios, equilibrio y decidir lo que «ya no está lista» se
   llevan en pantalla grande, y la pantalla lo dice. Un compromiso sí se levanta desde la ficha.
