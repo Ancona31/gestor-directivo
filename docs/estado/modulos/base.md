@@ -86,6 +86,13 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
+## AHORA: 31-dic, 07:35 UTC, cuarta nota (manda sobre las de abajo)
+- **Orden del PM (07:01 UTC):** 462 a Rendimiento, luego el 464; «Solo eso. Mándame cada sha en verde y revisado». Los dos, cerrados en su alcance: solo adaptarlos al 460 y corregir lo grave que causen; lo menor, a la lista, sin PR. Lo de quién queda como autor de un guardado, si Rendimiento lo pide: detenido, es de Seguridad.
+- **462:** 3b91b66df, con el 460 adentro, en verde y mandado a Rendimiento. Corren sus pruebas de navegador (`mezcla1.log`).
+- **464:** `develop` ya mezclado en local (d43bb66cd), sin subir: falta correr `sigue-guardando`. Tras unirse el 462, traer `develop` otra vez. Nada visible cambia.
+- **Corrida larga del 462:** de las fallas que no piden WebKit, ninguna es de la app por el 462.
+- **Para la lista del PM (no corregir):** (1) la mesa de Quirófano, «adelante» después de «atrás»: a veces se queda en «Todos» en vez del mes, 2 de 50 con el equipo cargado, igual sin el 462; (2) `quirofano-colegiada-dos-personas:295` cambia la base mientras la pantalla relee: es la prueba, de Quirófano, y cae igual sin el 462; (3) un «No se pudo» lento (460) no enseña «Guardando» ni «Sigue guardando».
+
 ## AHORA: 31-dic, 05:00 UTC, tercera nota (manda sobre las de abajo)
 - **Aviso, PR 464** (81136826145c): en verde y reportado al PM. Sale a los 5 s; con el 462 un guardado normal tarda 0.2 s y con 2 s por viaje, 5.1 a 6.2. Capturas: https://claude.ai/artifact/AXj9G1du8HADPqfXeB5ATo. **Ángel lo aprobó a las 05:45 UTC: «Sí, dejar el aviso así».** No cambiar texto ni aspecto; si al adaptarlo cambia algo visible, decirlo antes. Orden: 460, 462, 464. Falta la revisión de Rendimiento. No contestar al PM hasta tener el sha final en verde y revisado.
 - **La del pase** (`completar-con-circulo`): es la prueba, reportado. Corregida en el commit local 5343e0f58 del árbol del 462, **sin subir**: medir alturas y `data-quieto` antes de `cadena(ids[i])`. Sube al adaptar el 462 al 460.
