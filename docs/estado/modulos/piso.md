@@ -83,6 +83,15 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+## RELEVO 31-dic, 07:03 UTC
+
+- **Unidos:** 459, 463 (pruebas a ratos) y **460 (pedido 157)**. Rendimiento aprobó los tres.
+- **156 cerrado:** Ángel dejó la tarjeta como está. No hacer más maquetas.
+- **En curso, pedido 442:** el freno de las listas debe usar la hora en que cayó el dedo, no la hora en que se atiende el toque. Rama local `piso/hora-del-dedo` (`/home/user/piso-dedo`), sin subir; se mide en navegador con el equipo 4 veces más lento y con la pantalla trabada. Después: PR, verde, Rendimiento con MCP y REPORTE.
+- **Preguntas al Project Manager, sin respuesta:** si Material y Quirófano hacen que sus cierres esperen al «No se pudo»; y si la siembra de `listas-con-freno`, que falla de 00:00 a 07:00 de Mérida, se corrige en ese mismo PR.
+- **Anotadas, sin hacer:** «Reintentar» de varios pide dos toques si otra persona cerró uno; prioritario doble, raro; «Regresó» y «Liberar cama» se ven listos 0.6 s antes.
+- **97 en Safari:** espera la prueba de Ángel.
+
 ## RELEVO 31-dic, 03:06 UTC
 
 - **157 → PR 460**, sha 35f3c0cb6, ya sin borrador, con `develop` dentro. Lleva también el botón de «Egresos de hoy». Base autorizó los dos archivos compartidos. Falta: checks en verde y dictamen de Rendimiento; después, REPORTE al Project Manager. Compatible con MCP: sí.
