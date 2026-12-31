@@ -17,10 +17,20 @@ export type Medidor = {
   /** Cuándo cayó el dedo de ese clic, contado desde el cambio. */
   aLos: (clic: Event) => number;
 };
-/** `tarda`: al irse el primer `renglon`, el cuadro tarda esos ms en pintarse, y se cuenta desde que se ve. */
-export const ponerMedidor = (page: Page, tarda = 0, renglon = "li") =>
+/**
+ * `tarda`: el cuadro en que cambia la lista tarda esos ms en pintarse, y se cuenta desde que se ve. Es cuando se va un
+ * `renglon` o, con `texto`, cuando uno ya lo dice.
+ */
+export const ponerMedidor = (
+  page: Page,
+  {
+    tarda = 0,
+    renglon = "li",
+    texto = "",
+  }: { tarda?: number; renglon?: string; texto?: string } = {},
+) =>
   page.evaluate(
-    ([tarda, renglon]) => {
+    ([tarda, renglon, texto]) => {
       const w = window as unknown as { medidor: Medidor; unDedo?: number };
       let [anterior, este, desde] = [performance.now(), performance.now(), 0];
       const cuadro = () => {
@@ -42,14 +52,17 @@ export const ponerMedidor = (page: Page, tarda = 0, renglon = "li") =>
       const m = new MutationObserver((c) => {
         const suyo = (n: Node) =>
           n instanceof Element && (n.matches(renglon) || !!n.querySelector(renglon));
-        if (!c.some((x) => [...x.removedNodes].some(suyo))) return;
+        const cambio = texto
+          ? [...document.querySelectorAll(renglon)].some((r) => r.textContent!.includes(texto))
+          : c.some((x) => [...x.removedNodes].some(suyo));
+        if (!cambio) return;
         m.disconnect();
         const fin = performance.now() + tarda;
         while (performance.now() < fin);
       });
-      m.observe(document.body, { subtree: true, childList: true });
+      m.observe(document.body, { subtree: true, childList: true, characterData: true });
     },
-    [tarda, renglon] as const,
+    [tarda, renglon, texto] as const,
   );
 
 /**

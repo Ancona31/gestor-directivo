@@ -150,6 +150,9 @@ const RECIEN_ABIERTO_MS = 300;
 const GESTOS = ["click", "keydown", "input"] as const;
 /** Con `gesto` y `confirma`, el que se recorrió recibe siempre lo que ya caía en él. */
 type Motivo = "datos" | "propio" | "confirma" | "gesto" | "otro";
+/** Se cuenta desde que el cambio se ve. */
+const hastaCuando = ({ con, visto }: { con: Motivo; visto: { readonly en: number } }) =>
+  visto.en + (con === "gesto" || con === "propio" ? RECIEN_ABIERTO_MS : DE_PASO_MS);
 /** En el renglón que cambió de lugar, mientras un toque ahí puede no contar: lo suyo no se ve listo antes de estarlo. */
 const DE_PASO = "data-de-paso";
 
@@ -183,8 +186,7 @@ export function useRecienMovidos(
       movidos: Set<Element>;
       habia: Lugares;
       con: Motivo;
-      /** `hasta`: `Infinity` mientras no se ha pintado. */
-      dura: { hasta: number };
+      visto: { readonly en: number };
     }[]
   >([]);
   const gesto = useRef(false);
@@ -201,12 +203,12 @@ export function useRecienMovidos(
     const d = dePaso.current;
     window.clearTimeout(d.reloj);
     const ahora = performance.now();
-    const vigentes = cambios.current.filter((c) => ahora < c.dura.hasta);
+    const vigentes = cambios.current.filter((c) => ahora < hastaCuando(c));
     const esperan = new Set(vigentes.flatMap((c) => [...c.cambio]));
     for (const n of d.marcados) if (!esperan.has(n)) n.removeAttribute(DE_PASO);
     for (const n of esperan) n.setAttribute(DE_PASO, "");
     d.marcados = esperan;
-    const sigue = Math.min(...vigentes.map((c) => c.dura.hasta));
+    const sigue = Math.min(...vigentes.map(hastaCuando));
     if (sigue < Infinity) d.reloj = window.setTimeout(marcar, 1 + sigue - ahora);
   }, []);
   /** Ya se ve como va a quedar. Al cargar, el servidor no sabe si es teléfono o computadora: acomodarse a la
@@ -283,22 +285,17 @@ export function useRecienMovidos(
       // La lista se acortó por lo propio y el navegador la regresó en el cuadro siguiente.
       const siguePropio = soloRecorte && ahora - cuando.current.propio < RECIEN_ABIERTO_MS;
       const con: Motivo = porque ?? (delGesto ? "gesto" : siguePropio ? "propio" : "otro");
-      const dura = { hasta: Infinity };
-      alVerse((en) => {
-        dura.hasta = en + (con === "gesto" || con === "propio" ? RECIEN_ABIERTO_MS : DE_PASO_MS);
-        if (raiz.current) marcar();
-      }, enCuadro);
       cambios.current = [
         ...cambios.current
-          // Un toque de antes de `hasta` puede atenderse después.
-          .filter((c) => ahora < c.dura.hasta + TARDA_EN_LLEGAR_MS)
+          // Un toque de antes de que terminara puede atenderse después.
+          .filter((c) => ahora < hastaCuando(c) + TARDA_EN_LLEGAR_MS)
           .map((c) => ({ ...c, habia: comoSeVeia(c.habia, recortes) })),
         {
           cambio: new Set(cambio),
           movidos: new Set(cambio.filter((n) => !quieto(n, 0))),
           habia,
           con,
-          dura,
+          visto: alVerse(enCuadro, () => raiz.current && marcar()),
         },
       ];
       marcar();
@@ -408,7 +405,7 @@ export function useRecienMovidos(
   return useCallback(
     (e: MouseEvent) => {
       const cayo = horaDelToque(e);
-      const vigentes = cambios.current.filter((c) => cayo < c.dura.hasta);
+      const vigentes = cambios.current.filter((c) => cayo < hastaCuando(c));
       const r = (e.target as HTMLElement).closest<HTMLElement>(renglon);
       if (!r || !vigentes.length) return;
       const suyo = suRenglon(r);
@@ -545,8 +542,8 @@ export function BajoElDedo({
 }) {
   const raiz = useRef<HTMLDivElement>(null);
   const ahora = useRef<Vista>(new Map());
-  /** `se`: cuándo se vio que dejó de estar así; `Infinity` mientras no se ha pintado. */
-  const antes = useRef<{ vista: Vista; se: { vio: number } }[]>([]);
+  /** Lo que había, y cuándo se vio que ya no. */
+  const antes = useRef<{ vista: Vista; visto: { readonly en: number } }[]>([]);
   const abre = useRef(false);
   const pantalla = useRef("");
   const [deslizado] = useState(() => loDeslizado<Element>());
@@ -579,16 +576,13 @@ export function BajoElDedo({
       if (igual) return;
       ahora.current = vista;
       if (abre.current) antes.current = [];
-      else if (llego || t > seAcomoda.current) {
-        const se = { vio: Infinity };
-        alVerse((en) => (se.vio = en), enCuadro);
+      else if (llego || t > seAcomoda.current)
         antes.current = [
           ...antes.current
-            .filter((v) => t - v.se.vio < DE_PASO_MS + TARDA_EN_LLEGAR_MS)
+            .filter((v) => t - v.visto.en < DE_PASO_MS + TARDA_EN_LLEGAR_MS)
             .map((v) => ({ ...v, vista: recorrer(v.vista) })),
-          { vista: previa, se },
+          { vista: previa, visto: alVerse(enCuadro) },
         ];
-      }
     },
     [deslizado],
   );
@@ -648,8 +642,8 @@ export function BajoElDedo({
     if (sinPunto(e)) return;
     mirar();
     const [t, punto, suyo] = [horaDelToque(e), puntoEn(e, b), cual(b)];
-    const otro = antes.current.some(({ vista, se }) => {
-      if (t - se.vio >= DE_PASO_MS) return false;
+    const otro = antes.current.some(({ vista, visto }) => {
+      if (t - visto.en >= DE_PASO_MS) return false;
       const habia = queHabia(vista, punto);
       const caja = vista.get(suyo);
       return habia ? habia !== suyo : !caja || !dentro(caja, punto, CASI_NADA_PX);

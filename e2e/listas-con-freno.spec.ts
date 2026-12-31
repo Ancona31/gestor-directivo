@@ -67,7 +67,7 @@ async function vigilar(
     .first()
     .evaluate((r) => r.scrollIntoView({ block: "center", inline: "nearest" }));
   await page.waitForTimeout(700);
-  await ponerMedidor(page, tarda, renglon);
+  await ponerMedidor(page, { tarda, renglon });
   await page.evaluate(
     ([sel, dentro, cae, abierto]) => {
       const { medidor } = window as unknown as { medidor: Medidor };
@@ -496,8 +496,14 @@ const LISTAS: Lista[] = [
   },
 ];
 
-/** Con la pantalla trabada vale cuándo cayó el dedo, no cuándo lo atendió la app; y se cuenta desde que se ve. */
+/** Con la pantalla trabada vale cuándo cayó el dedo, no cuándo lo atendió la app. */
 const TRABADAS = ["Pase, riel de camas", "Asignados en Resumen", "Pendientes por cama, los puntos"];
+/** Con el aparato lento el cambio tarda en pintarse: se cuenta desde que se ve. */
+const LENTAS = [
+  "Pase, riel de camas",
+  "Resumen, preparar para mañana",
+  "Pendientes por cama, los puntos",
+];
 for (const l of LISTAS)
   for (const [aparato, viewport] of l.en ?? TODOS)
     for (const [ms, trabada, tarda] of [
@@ -506,6 +512,10 @@ for (const l of LISTAS)
         ? ([
             [450, 300, 0],
             [700, 300, 0],
+          ] as const)
+        : []),
+      ...(LENTAS.includes(l.lista)
+        ? ([
             [500, 0, 200],
             [700, 0, 200],
           ] as const)

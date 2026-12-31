@@ -764,11 +764,16 @@ async function cincoRenglones(browser: Browser, texto: string) {
   return { e, page, renombrar, de, nadieLosTomo, empezar };
 }
 
-// Vale cuándo cayó el dedo, no cuándo lo atendió la app.
-for (const ms of [450, 700]) {
+// Vale cuándo cayó el dedo, no cuándo lo atendió la app; y se cuenta desde que el cambio se ve.
+for (const [ms, trabada, tarda] of [
+  [450, 300, 0],
+  [700, 300, 0],
+  [500, 0, 200],
+  [700, 0, 200],
+]) {
   const cuenta = ms > 600;
   medida(
-    `computadora, «Lo que sigue»: un título crece y la pantalla se traba; el clic a los ${ms} ms ${cuenta ? "sí cuenta" : "no toma la de otro"}`,
+    `computadora, «Lo que sigue»: un título crece y ${tarda ? "tarda en pintarse" : "la pantalla se traba"}; el clic a los ${ms} ms ${cuenta ? "sí cuenta" : "no toma la de otro"}`,
     async ({ browser }) => {
       const { e, page, renombrar, de, nadieLosTomo, empezar } = await cincoRenglones(
         browser,
@@ -777,7 +782,7 @@ for (const ms of [450, 700]) {
       const [crece, abajo] = [await de(0), empezar(2)];
       const c = (await abajo.boundingBox())!;
       await page.waitForTimeout(2_500); // el canal ya escucha
-      await ponerMedidor(page);
+      await ponerMedidor(page, { tarda, renglon: "[data-caja=sigue]", texto: "apósito" });
       await page.evaluate(() => {
         const w = window as unknown as { medidor: Medidor; aLos?: number; en?: string | null };
         const caja = document.querySelector<HTMLElement>("[data-caja=sigue]")!;
@@ -814,7 +819,7 @@ for (const ms of [450, 700]) {
         [c.x + c.width / 2, c.y, c.height] as const,
       );
       expect(punto).not.toBeNull();
-      await tocarTrabada(page, punto!, { ms, trabada: 300, dedo: false });
+      await tocarTrabada(page, punto!, { ms, trabada, dedo: false });
       const toco = () =>
         page.evaluate(() => {
           const w = window as unknown as { aLos?: number; en?: string | null };

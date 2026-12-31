@@ -81,12 +81,10 @@ export function useSeAsienta<L>(
   }
 
   const alturas = useRef<Map<string, number> | null>(null);
-  const movidos = useRef<{ ids: Set<string>; hasta: number }>({ ids: new Set(), hasta: 0 });
-  const seMovieron = useCallback((ids: Set<string>) => {
-    const m = { ids, hasta: Infinity };
-    movidos.current = m;
-    alVerse((en) => (m.hasta = en + DE_PASO_MS));
-  }, []);
+  const movidos = useRef({
+    ids: new Set<string>(),
+    visto: { en: Number.NEGATIVE_INFINITY } as ReturnType<typeof alVerse>,
+  });
   useEffect(() => {
     if (!enSuLugar.size) return;
     const reloj = window.setTimeout(() => {
@@ -100,19 +98,23 @@ export function useSeAsienta<L>(
 
   useLayoutEffect(() => {
     if (!salieron) return;
-    seMovieron(new Set(renglones(raiz.current).map((r) => r.dataset.vigente!)));
-  }, [salieron, raiz, seMovieron]);
+    movidos.current = {
+      ids: new Set(renglones(raiz.current).map((r) => r.dataset.vigente!)),
+      visto: alVerse(),
+    };
+  }, [salieron, raiz]);
 
   useLayoutEffect(() => {
     if (!volvieron) return;
-    seMovieron(
-      new Set(
+    movidos.current = {
+      ids: new Set(
         renglones(raiz.current)
           .map((r) => r.dataset.vigente!)
           .filter((id) => !volvieron.ids.includes(id)),
       ),
-    );
-  }, [volvieron, raiz, seMovieron]);
+      visto: alVerse(),
+    };
+  }, [volvieron, raiz]);
 
   /** El foco pasó de estos (hechos por quien mira) a `a`: si uno no se guardó, regresa a él. */
   const pasado = useRef<{ de: string[]; a: string } | null>(null);
@@ -128,13 +130,14 @@ export function useSeAsienta<L>(
     const habia = alturas.current;
     if (habia) {
       alturas.current = null;
-      seMovieron(
-        new Set(
+      movidos.current = {
+        ids: new Set(
           renglones(raiz.current)
             .filter((r) => habia.get(r.dataset.vigente!) !== r.getBoundingClientRect().top)
             .map((r) => r.dataset.vigente!),
         ),
-      );
+        visto: alVerse(),
+      };
     }
     const p = pasado.current;
     if (p && volvieron) {
@@ -222,9 +225,9 @@ export function useSeAsienta<L>(
       // Por dónde cayó el toque lo mira ahí; lo de abajo es para el teclado, que no apunta a un lugar.
       alMoverseConDatos(e);
       if (!sinPunto(e)) return;
-      const { ids, hasta } = movidos.current;
+      const { ids, visto } = movidos.current;
       const cayo = horaDelToque(e);
-      if (cayo > hasta) return;
+      if (cayo - visto.en >= DE_PASO_MS) return;
       const r = (e.target as HTMLElement).closest<HTMLElement>("[data-vigente]");
       if (!r || !ids.has(r.dataset.vigente!) || regreso(r.dataset.vigente, cayo)) return;
       e.preventDefault();

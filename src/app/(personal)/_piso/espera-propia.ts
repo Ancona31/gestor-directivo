@@ -12,6 +12,7 @@ import {
   dedos,
   espera,
   RECIEN_PROPIO_MS,
+  TARDA_EN_LLEGAR_MS,
   type Reloj,
 } from "@/lib/dominio/pendientera/toque-propio";
 
@@ -29,21 +30,32 @@ export const horaDelToque = (e?: MouseEvent | ClicDeReact): number =>
   );
 
 /**
- * Avisa a qué hora se vio lo que acaba de cambiar: en cuanto se pinta ese cuadro. Con el aparato lento pasan decenas de
- * ms desde que se mide. `enCuadro`: ya se está armando el cuadro (al medir tamaños o al deslizar).
- * Con la pestaña oculta no se pinta nada, y nadie está tocando.
+ * Desde cuándo se ve lo que acaba de cambiar: `en` es `Infinity` hasta que se pinta ese cuadro. Con el aparato lento
+ * eso pasa decenas de ms después de medirlo. `enCuadro`: el cuadro ya se está armando. Si no llega ninguno (pantalla
+ * oculta), se da por visto.
  */
-export function alVerse(f: (en: number) => void, enCuadro = false) {
-  const alTerminar = () => {
+export function alVerse(enCuadro = false, listo?: () => void): { readonly en: number } {
+  const visto = { en: Infinity };
+  const seVio = () => {
+    if (visto.en < Infinity) return;
+    visto.en = performance.now();
+    listo?.();
+  };
+  // Lo que se manda desde el cuadro llega en cuanto acaba de pintarse.
+  const alPintarse = () => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {
       port1.close();
-      f(performance.now());
+      seVio();
     };
     port2.postMessage(null);
   };
-  if (enCuadro || document.hidden) alTerminar();
-  else requestAnimationFrame(alTerminar);
+  if (enCuadro || document.hidden) alPintarse();
+  else {
+    requestAnimationFrame(alPintarse);
+    setTimeout(seVio, TARDA_EN_LLEGAR_MS);
+  }
+  return visto;
 }
 
 const RELOJ: Reloj = {
