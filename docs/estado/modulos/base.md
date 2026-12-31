@@ -86,7 +86,14 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 31-dic, 07:35 UTC, cuarta nota (manda sobre las de abajo)
+## AHORA: 31-dic, 09:10 UTC, quinta nota (manda sobre las de abajo)
+- **Pedido en curso (158):** el 462 está unido (56c5493b7). Queda el 464, sha final 528e02fa757cb58d054b400a2417eec74c2f04a4, con el 462 adentro: `cambios`, `guardas` y `verificar` en verde, 9 de 9 en navegador. Rendimiento ya tiene ese sha y lo prueba en vivo.
+- **Lo que sigue:** cuando Rendimiento diga «pasa» y «Compatible con MCP», mandar al PM un solo reporte con el sha y que `scripts/capas-permitidas.json` solo bajó con el 462 (salió `_piso/acciones-en-vivo.ts`, ninguna subió). No contestarle antes. No unir nada.
+- **Decidido:** Ángel aprobó el aviso a los 5 s; texto y aspecto no se tocan. Lo menor va a la lista del PM, sin PR; ya se le mandó: «adelante» en la mesa, la prueba de la colegiada, el «No se pudo» lento sin aviso y Quirófano con más de 8 s por viaje.
+- **Después, solo con orden del PM:** 126 (preparación MCP), «En vivo» caído con servidor lento, fase 3. Al final: PR 11 de la fase 2 y quitar el camino viejo de guardar.
+- **Trampas:** una prueba que cae sola con el equipo cargado se repite muchas veces con y sin el cambio antes de culpar a nadie; en Quirófano la pantalla se relee por GET o por la acción `releerPantalla`, y una prueba debe mirar lo que se ve, no por dónde llegó; las corridas en segundo plano se cortan a las 2 horas; tras un reinicio del equipo, `service postgresql start` y `levantar.sh`.
+
+## AHORA: 31-dic, 07:35 UTC, cuarta nota (anterior)
 - **Orden del PM (07:01 UTC):** 462 a Rendimiento, luego el 464; «Solo eso. Mándame cada sha en verde y revisado». Los dos, cerrados en su alcance: solo adaptarlos al 460 y corregir lo grave que causen; lo menor, a la lista, sin PR. Lo de quién queda como autor de un guardado, si Rendimiento lo pide: detenido, es de Seguridad.
 - **462:** 3b91b66df, con el 460 adentro, en verde y mandado a Rendimiento; 508 de 508 en navegador. **Rendimiento: pasa** (08:55 UTC), MCP sí; reportado al PM, falta que lo una. Menor para la lista: en Quirófano, con más de 8 s por viaje, lo de otra persona no se ve ni se avisa hasta que mejora la red.
 - **464:** d43bb66cd, con el 460, en verde, 26 de 26 y mandado a Rendimiento. Tras unirse el 462, traer `develop` otra vez, repetir `sigue-guardando` y mandar el sha final. Nada visible cambia.
