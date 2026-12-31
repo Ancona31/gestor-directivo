@@ -88,8 +88,8 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 
 ## AHORA: 31-dic, 07:35 UTC, cuarta nota (manda sobre las de abajo)
 - **Orden del PM (07:01 UTC):** 462 a Rendimiento, luego el 464; «Solo eso. Mándame cada sha en verde y revisado». Los dos, cerrados en su alcance: solo adaptarlos al 460 y corregir lo grave que causen; lo menor, a la lista, sin PR. Lo de quién queda como autor de un guardado, si Rendimiento lo pide: detenido, es de Seguridad.
-- **462:** 3b91b66df, con el 460 adentro, en verde y mandado a Rendimiento. Corren sus pruebas de navegador (`mezcla1.log`).
-- **464:** `develop` ya mezclado en local (d43bb66cd), sin subir: falta correr `sigue-guardando`. Tras unirse el 462, traer `develop` otra vez. Nada visible cambia.
+- **462:** 3b91b66df, con el 460 adentro, en verde y mandado a Rendimiento; 508 de 508 en navegador. Falta su dictamen; entonces, avisar al PM.
+- **464:** d43bb66cd, con el 460, en verde, 26 de 26 y mandado a Rendimiento. Tras unirse el 462, traer `develop` otra vez, repetir `sigue-guardando` y mandar el sha final. Nada visible cambia.
 - **Corrida larga del 462:** de las fallas que no piden WebKit, ninguna es de la app por el 462.
 - **Para la lista del PM (no corregir):** (1) la mesa de Quirófano, «adelante» después de «atrás»: a veces se queda en «Todos» en vez del mes, 2 de 50 con el equipo cargado, igual sin el 462; (2) `quirofano-colegiada-dos-personas:295` cambia la base mientras la pantalla relee: es la prueba, de Quirófano, y cae igual sin el 462; (3) un «No se pudo» lento (460) no enseña «Guardando» ni «Sigue guardando».
 
