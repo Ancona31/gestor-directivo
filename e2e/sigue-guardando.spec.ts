@@ -56,6 +56,28 @@ async function vigilar(page: Page) {
   return () => page.evaluate(() => (window as unknown as { salio: boolean }).salio);
 }
 
+/** Los botones y campos que se pueden tocar y el aviso tapa, aunque sea un poco. */
+const tapados = (page: Page) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel)!;
+    const a = el.getBoundingClientRect();
+    if (getComputedStyle(el).visibility !== "visible") return ["(escondido)"];
+    return [
+      ...document.querySelectorAll('button, a[href], input, select, textarea, [role="button"]'),
+    ]
+      .filter((x) => {
+        if (x.matches(':disabled, [aria-disabled="true"]')) return false;
+        const b = x.getBoundingClientRect();
+        if (!b.width || !b.height) return false;
+        if (!(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom))
+          return false;
+        // Lo de la página, con una hoja encima, no se puede tocar.
+        const hoja = el.closest("dialog");
+        return !hoja || hoja.contains(x);
+      })
+      .map((x) => (x.getAttribute("aria-label") ?? x.textContent ?? "").trim().slice(0, 60));
+  }, AVISO);
+
 for (const [equipo, viewport] of [
   ["telefono", { width: 390, height: 844 }],
   ["computadora", { width: 1280, height: 800 }],
@@ -63,7 +85,7 @@ for (const [equipo, viewport] of [
   test.describe(equipo, () => {
     test.use({ viewport });
 
-    test(`un guardado que tarda lo dice a los 5 s, no estorba y se quita solo (${equipo})`, async ({
+    test(`un guardado que tarda lo dice a los 5 s, no tapa botones y se quita solo (${equipo})`, async ({
       page,
     }) => {
       const s = await sembrarCensoIngreso();
@@ -101,13 +123,8 @@ for (const [equipo, viewport] of [
       expect(Date.now() - empezo).toBeGreaterThan(4_500);
       await expect(aviso).toHaveCount(1);
       await capturar(page, equipo);
-      // Los toques lo atraviesan.
+      expect(await tapados(page)).toEqual([]);
       const caja = (await aviso.boundingBox())!;
-      const debajo = await page.evaluate(
-        ([x, y, a]) => !!document.elementFromPoint(x as number, y as number)?.closest(a as string),
-        [caja.x + caja.width / 2, caja.y + caja.height / 2, AVISO],
-      );
-      expect(debajo).toBe(false);
       // Entero en la pantalla.
       expect(caja.x).toBeGreaterThanOrEqual(0);
       expect(caja.x + caja.width).toBeLessThanOrEqual(viewport.width);
@@ -115,6 +132,75 @@ for (const [equipo, viewport] of [
       await expect(aviso).toHaveCount(0, { timeout: 10_000 });
       expect(cuantos("Avisar al familiar")).toBe("1");
     });
+  });
+
+for (const [equipo, viewport] of [
+  ["telefono", { width: 390, height: 844 }],
+  ["telefono-chico", { width: 320, height: 568 }],
+  ["computadora", { width: 1280, height: 800 }],
+] as const)
+  test(`nunca queda encima de un botón, y tocarlo no hace nada (${equipo})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const s = await sembrarCensoIngreso();
+    const nombre = `Paciente Prueba Lugar ${s.sufijo}`;
+    const { estanciaId } = await pacienteEn(s, {
+      nombre,
+      cama: "205",
+      ingresoHaceHoras: 72,
+    });
+    await entrarComoResidente(page, s);
+    await page.goto(`/censo?paciente=${estanciaId}`);
+    const boton = tarjetaPaciente(page, nombre).getByRole("button", {
+      name: "Agregar pendiente",
+      exact: true,
+    });
+    await esperarHidratacion(boton);
+    await demorar(page, "Avisar al familiar", 60_000);
+    const aviso = page.locator(AVISO);
+    const bien = async (donde: string) => {
+      await expect(aviso).toBeVisible({ timeout: 10_000 });
+      // Al cambiar lo que se ve, busca otro lugar en menos de medio segundo.
+      await expect.poll(() => tapados(page), { message: donde, timeout: 2_000 }).toEqual([]);
+      await capturar(page, `${equipo}-${donde}`);
+    };
+    await boton.click();
+    const hoja = page.getByRole("dialog", { name: "Agregar pendiente" });
+    await agregarPendiente(hoja, { texto: "Avisar al familiar" });
+    await bien("ficha");
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(600);
+    await bien("ficha-abajo");
+    await page.mouse.wheel(0, -2_000);
+    await page.waitForTimeout(600);
+    await boton.click();
+    await expect(hoja).toBeVisible();
+    await page.waitForTimeout(600);
+    await bien("hoja");
+    await page.keyboard.press("Escape");
+    await expect(hoja).toBeHidden();
+
+    await page
+      .getByRole("link", { name: /^Egresar/ })
+      .first()
+      .click();
+    await page
+      .getByRole("button", { name: /^Defunción/ })
+      .or(page.getByRole("radio", { name: /^Defunción/ }))
+      .first()
+      .click();
+    await expect(page.getByText("Revisa y confirma").last()).toBeVisible();
+    await page.waitForTimeout(600);
+    await bien("defuncion");
+    const c = (await aviso.boundingBox())!;
+    await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText("Revisa y confirma").last()).toBeVisible();
+    expect(
+      psql(
+        `select count(*) from public.estancias where id = '${estanciaId}' and egreso_en is null`,
+      ),
+    ).toBe("1");
   });
 
 test("también donde el botón ya gira, en Jefatura", async ({ page }) => {
