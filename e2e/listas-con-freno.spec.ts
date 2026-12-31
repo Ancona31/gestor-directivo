@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { exigirATiempo, medida } from "./apoyo/a-tiempo";
 import { clienteJefe, uuid } from "./apoyo/mi-servicio-bloques";
 import {
@@ -131,8 +131,8 @@ async function vigilar(
     [renglon, dentro, cae, abierto] as const,
   );
 }
-/** El toque que ya venía llega `ms` después de que se movieron. */
-async function tocarTras(page: Page, v: Pantalla, ms: number) {
+/** El toque que ya venía llega `ms` después de que se movieron. `limite`: hasta cuándo es válida la medición. */
+async function tocarTras(page: Page, v: Pantalla, ms: number, limite?: number) {
   const cruce = await page
     .waitForFunction(
       (ms) => {
@@ -152,6 +152,7 @@ async function tocarTras(page: Page, v: Pantalla, ms: number) {
   exigirATiempo(
     ms,
     (await page.evaluate(() => (window as unknown as { sonda: Sonda }).sonda.aLos))!,
+    limite,
   );
   return cruce!.cae;
 }
@@ -202,6 +203,9 @@ async function censo(page: Page) {
 }
 async function egresados(page: Page, e: Escenario) {
   for (const n of [0, 1, 2, 3]) await e.egresar(n);
+  await abrirEgresados(page);
+}
+async function abrirEgresados(page: Page) {
   await censo(page);
   const chip = page.locator('[data-chips-rapidos]:visible [data-chip="egresos"]');
   if (page.viewportSize()!.width < 1024) await chip.click();
@@ -568,6 +572,71 @@ for (const [aparato, viewport, boton, abierto] of [
         },
       );
     }
+
+// ── «Egresos de hoy»: lo que regresa quien mira ──────────────────────────────
+const EGRESADOS = LISTAS.find((l) => l.lista === "Egresados hoy")!;
+/** Cuatro egresados; al segundo lo egresó quien mira: «Deshacer» es de un toque. */
+async function conUnoPropio(browser: Browser, v: Pantalla) {
+  const e = await nuevo();
+  const page = await comoResidente(browser, e, v);
+  for (const n of [0, 1, 2, 3]) await e.egresar(n);
+  psql(`begin; alter table public.estancias disable trigger estancia_egreso_sello;
+    update public.estancias set egreso_registrado_por = (select id from public.personal
+      where servicio_id = '${uuid(e.j.servicioId)}' and nombre_completo = '${e.j.residente}')
+     where id = '${uuid(e.pacientes[1].id)}';
+    alter table public.estancias enable trigger estancia_egreso_sello; commit`);
+  await abrirEgresados(page);
+  await expect(page.locator('[data-deshacer-egreso="directo"]:visible')).toHaveCount(1);
+  await vigilar(page, EGRESADOS.renglon, EGRESADOS.dentro);
+  return { e, page };
+}
+/** Quien mira regresa al suyo. Sin toque de verdad: la sonda apunta el primero, que es el que se mide. */
+const regresarElSuyo = (page: Page) =>
+  page
+    .locator('[data-deshacer-egreso="directo"]:visible')
+    .evaluate((b) => (b as HTMLButtonElement).click());
+
+for (const [aparato, viewport] of [TODOS[0], TODOS[2]]) {
+  for (const ms of [100, 400])
+    medida(
+      `Egresados hoy en ${aparato}: lo regresa quien mira; a los ${ms} ms el toque ${ms > 300 ? "sí cuenta" : "no abre a otro"}`,
+      async ({ browser }) => {
+        const { e, page } = await conUnoPropio(browser, viewport);
+        await regresarElSuyo(page);
+        const cae = await tocarTras(page, viewport, ms, ms > 300 ? undefined : 275);
+        await page.waitForTimeout(2_000);
+        expect(await EGRESADOS.abierto(page, e)).toBe(ms > 300 ? cae : null);
+        await page.context().close();
+      },
+    );
+
+  for (const quien of ["quien mira", "otra persona"])
+    test(`Egresados hoy en ${aparato}: lo regresa ${quien}; en cuanto «Deshacer» se ve listo, el toque cuenta`, async ({
+      browser,
+    }) => {
+      const { e, page } = await conUnoPropio(browser, viewport);
+      if (quien === "quien mira") await regresarElSuyo(page);
+      else await EGRESADOS.pasa!(e);
+      const cruce = await page
+        .waitForFunction(
+          () => {
+            const { cruce } = (window as unknown as { sonda: Sonda }).sonda;
+            const b =
+              cruce &&
+              document
+                .elementFromPoint(cruce.x, cruce.y)
+                ?.closest<HTMLButtonElement>("[data-deshacer-egreso]");
+            return b && !b.disabled && getComputedStyle(b).opacity === "1" ? cruce : null;
+          },
+          undefined,
+          { polling: "raf", ...EN_VIVO },
+        )
+        .then((h) => h.jsonValue());
+      await tocar(page, viewport, cruce!.x, cruce!.y);
+      await expect.poll(() => EGRESADOS.abierto(page, e)).toBe(cruce!.cae);
+      await page.context().close();
+    });
+}
 
 // ── Lo propio no espera ──────────────────────────────────────────────────────
 async function tocarEn(page: Page, v: Pantalla, sel: string, n = 0) {

@@ -149,7 +149,9 @@ const RECIEN_ABIERTO_MS = 300;
 /** Lo que hace la persona en la pantalla. */
 const GESTOS = ["click", "keydown", "input"] as const;
 /** Con `gesto` y `confirma`, el que se recorrió recibe siempre lo que ya caía en él. */
-type Motivo = "datos" | "confirma" | "gesto" | "otro";
+type Motivo = "datos" | "propio" | "confirma" | "gesto" | "otro";
+/** En el renglón que cambió de lugar, mientras un toque ahí puede no contar: lo suyo no se ve listo antes de estarlo. */
+const DE_PASO = "data-de-paso";
 
 /**
  * Cuando un renglón cambia de lugar o de alto, por un momento un toque cuenta solo si ese punto era del mismo
@@ -164,19 +166,42 @@ export function useRecienMovidos(
   raiz: RefObject<HTMLElement | null>,
   datos: readonly unknown[],
   renglon: string,
-  /** Entre lo que había y lo de ahora, solo se confirmó lo que se completó aquí: el que se recorrió sí recibe lo suyo. */
-  soloConfirma?: (antes: readonly unknown[]) => boolean,
+  /**
+   * Lo que cambió entre lo que había y lo de ahora. `confirma`: solo se confirmó lo que se completó aquí, y el que se
+   * recorrió sí recibe lo suyo. `propio`: solo lo que hizo quien mira en esta lista; espera como un gesto.
+   */
+  origen?: (antes: readonly unknown[]) => "confirma" | "propio" | null,
 ): (e: MouseEvent) => void {
   const { regreso } = usePiso();
   const antes = useRef<{ datos: readonly unknown[]; donde: Lugares; pegados: Pegados } | null>(
     null,
   );
-  const cambios = useRef<{ movidos: Set<Element>; habia: Lugares; con: Motivo; hasta: number }[]>(
-    [],
-  );
+  const cambios = useRef<
+    /** `cambio`: de lugar o de tamaño. `movidos`: de lugar. */
+    { cambio: Set<Element>; movidos: Set<Element>; habia: Lugares; con: Motivo; hasta: number }[]
+  >([]);
   const gesto = useRef(false);
   /** Cuándo empezó el último gesto, y cuándo cambió algo fuera de un gesto. */
-  const cuando = useRef({ gesto: Number.NEGATIVE_INFINITY, ajeno: Number.NEGATIVE_INFINITY });
+  const cuando = useRef({
+    gesto: Number.NEGATIVE_INFINITY,
+    ajeno: Number.NEGATIVE_INFINITY,
+    /** Lo último que se leyó, si solo traía lo que hizo quien mira. */
+    propio: Number.NEGATIVE_INFINITY,
+  });
+  const dePaso = useRef<{ marcados: Set<Element>; reloj?: number }>({ marcados: new Set() });
+  /** Marca lo que todavía espera, y vuelve cuando termine el que sigue. */
+  const marcar = useCallback(function marcar() {
+    const d = dePaso.current;
+    window.clearTimeout(d.reloj);
+    const ahora = performance.now();
+    const vigentes = cambios.current.filter((c) => ahora < c.hasta);
+    const esperan = new Set(vigentes.flatMap((c) => [...c.cambio]));
+    for (const n of d.marcados) if (!esperan.has(n)) n.removeAttribute(DE_PASO);
+    for (const n of esperan) n.setAttribute(DE_PASO, "");
+    d.marcados = esperan;
+    if (vigentes.length)
+      d.reloj = window.setTimeout(marcar, 1 + Math.min(...vigentes.map((c) => c.hasta)) - ahora);
+  }, []);
   /** Ya se ve como va a quedar. Al cargar, el servidor no sabe si es teléfono o computadora: acomodarse a la
    * pantalla es parte del primer pintado, y antes de eso ningún toque servía. */
   const pintada = useRef(false);
@@ -189,13 +214,14 @@ export function useRecienMovidos(
   /** Cuánto llevaba deslizado cada parte la última vez que se deslizó. */
   const [deslizado] = useState(() => loDeslizado<Element>());
   const mirar = useCallback(
-    (porque?: "datos" | "confirma") => {
+    (porque?: "datos" | "confirma" | "propio") => {
       const previo = antes.current;
       if (!previo) return;
       // Lo que se acaba de pintar todavía no se avisa.
       anotar(cambia.current?.takeRecords() ?? []);
       const ahora = performance.now();
       if (porque === "datos") cuando.current.ajeno = ahora;
+      if (porque) cuando.current.propio = porque === "propio" ? ahora : Number.NEGATIVE_INFINITY;
       const donde = medir(raiz.current, renglon);
       const { donde: enPagina, pegados } = previo;
       previo.donde = donde;
@@ -247,23 +273,28 @@ export function useRecienMovidos(
         enElGesto: gesto.current,
         soloRecorte,
       });
-      const con: Motivo = porque ?? (delGesto ? "gesto" : "otro");
+      // La lista se acortó por lo propio y el navegador la regresó en el cuadro siguiente.
+      const siguePropio = soloRecorte && ahora - cuando.current.propio < RECIEN_ABIERTO_MS;
+      const con: Motivo = porque ?? (delGesto ? "gesto" : siguePropio ? "propio" : "otro");
       cambios.current = [
         ...cambios.current
           .filter((c) => ahora < c.hasta)
           .map((c) => ({ ...c, habia: comoSeVeia(c.habia, recortes) })),
         {
+          cambio: new Set(cambio),
           movidos: new Set(cambio.filter((n) => !quieto(n, 0))),
           habia,
           con,
-          hasta: ahora + (con === "gesto" ? RECIEN_ABIERTO_MS : DE_PASO_MS),
+          hasta: ahora + (con === "gesto" || con === "propio" ? RECIEN_ABIERTO_MS : DE_PASO_MS),
         },
       ];
+      marcar();
     },
-    [raiz, renglon, deslizado, anotar],
+    [raiz, renglon, deslizado, anotar, marcar],
   );
   useEffect(() => {
     let cuadro = 0;
+    const suyos = dePaso.current;
     const alPintar = setTimeout(() => {
       mirar();
       pintada.current = true;
@@ -333,6 +364,7 @@ export function useRecienMovidos(
     for (const g of GESTOS) window.addEventListener(g, alGesto, true);
     return () => {
       clearTimeout(alPintar);
+      clearTimeout(suyos.reloj);
       cancelAnimationFrame(cuadro);
       crece.current = null;
       cambia.current = null;
@@ -355,7 +387,7 @@ export function useRecienMovidos(
     const leidos = previo.datos;
     previo.datos = datos;
     if (leidos.every((d, i) => Object.is(d, datos[i]))) mirar();
-    else mirar(soloConfirma?.(leidos) ? "confirma" : "datos");
+    else mirar(origen?.(leidos) ?? "datos");
   });
   return useCallback(
     (e: MouseEvent) => {
@@ -404,20 +436,28 @@ export function useRecienMovidos(
 }
 
 /** Lo mismo, alrededor de una lista. También cuenta lo que se asigna, que empuja desde arriba. */
-export function SinToquesDePaso({
+export function SinToquesDePaso<D>({
   datos,
   renglon = "li, tr",
+  propio,
   children,
 }: {
-  datos: unknown;
+  datos: D;
   renglon?: string;
+  /** ¿Lo único que cambió en `datos` lo hizo quien mira en esta lista? */
+  propio?: (antes: D, ahora: D) => boolean;
   children: ReactNode;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
   const { lista } = useAsignados();
   // Lo que uno completa se quita de la lista sin esperar a la base: también recorre a los demás.
   const { oculto } = usePiso();
-  const alTocar = useRecienMovidos(raiz, [datos, lista, oculto], renglon);
+  // `lista` y `oculto` cambian con cada lectura aunque digan lo mismo; ocultar es siempre de quien mira.
+  const alTocar = useRecienMovidos(raiz, [datos, lista, oculto], renglon, (antes) =>
+    propio?.(antes[0] as D, datos) && JSON.stringify(antes[1]) === JSON.stringify(lista)
+      ? "propio"
+      : null,
+  );
   return (
     <div ref={raiz} className="contents" onClickCapture={alTocar}>
       {children}

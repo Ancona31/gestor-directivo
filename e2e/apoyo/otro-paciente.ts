@@ -23,11 +23,14 @@ export async function escenario(
   pedido = false,
   /** Desde hace días en urgencias, esperando cama. */
   sinCama = false,
+  /** Letras al final del nombre, siempre las mismas: el largo decide en cuántas líneas cabe y dónde queda cada botón. */
+  largo = 12,
 ) {
   // Solo letras: que nunca parezca una cama.
   const s = randomUUID()
-    .replace(/[^a-f]/g, "")
-    .padEnd(6, "x");
+    .replace(/-/g, "")
+    .replace(/\d/g, (n) => "abcdef"[Number(n) % 6])
+    .slice(0, largo);
   const otro = `Residente Dos ${s}`;
   const j = await sembrarJefatura({
     otrosResidentes: [{ nombre: otro, grado: "R1", guardia: "A" }],
@@ -99,6 +102,12 @@ export async function escenario(
       p_grave: true,
       p_motivo: "Sangrado activo",
     });
+  /** Otra persona hace la actualización de hoy: el modo ya no la propone antes que el pendiente. */
+  const actualizar = (n: number) =>
+    pedir(otra, "fn_actualizacion_diaria", {
+      p_estancia: pacientes[n].id,
+      p_valor: "sigue_igual",
+    });
   /** El jefe asigna su pendiente al otro residente: el renglón dice quién lo pidió y para quién. */
   const asignar = async (n: number, para = otro) => {
     const jefe = clienteAnonimo();
@@ -164,6 +173,7 @@ export async function escenario(
     agregar,
     conjunto,
     agravar,
+    actualizar,
     asignar,
     resolver,
     tomarTodos,

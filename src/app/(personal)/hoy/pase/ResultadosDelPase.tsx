@@ -210,6 +210,7 @@ export function SeccionResultados({
 
       {datos.labs ? (
         <AnotadosComoTexto
+          estanciaId={estanciaId}
           textos={datos.labs.en_texto ?? []}
           ingresoEn={datos.labs.ingreso_en}
           paciente={paciente}

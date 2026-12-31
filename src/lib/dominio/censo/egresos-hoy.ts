@@ -85,6 +85,34 @@ export interface EgresosDeHoy {
   antes_del_corte?: EgresoDeHoy[];
 }
 
+/** Cuál egreso es, no solo de quién: el mismo paciente puede volver a egresar. */
+export const claveEgreso = (
+  e: Pick<EgresoDeHoy, "estancia_id" | "egreso_capturado_en" | "egreso_en">,
+): string => `${e.estancia_id} ${egresoVisto(e)}`;
+
+/**
+ * Entre dos lecturas, ¿lo único que cambió es que se fueron los que regresó quien mira (`mios`, por `claveEgreso`)? Si
+ * con ellos cambió, llegó o se fue otro, no: es ajeno.
+ */
+export function soloSeFueronLosMios(
+  antes: EgresosDeHoy | null,
+  ahora: EgresosDeHoy | null,
+  mios: ReadonlySet<string>,
+): boolean {
+  if (!antes || !ahora) return false;
+  let seFue = false;
+  const quedan = (lista: readonly EgresoDeHoy[] = []) =>
+    lista.filter((e) => {
+      const mio = mios.has(claveEgreso(e));
+      seFue ||= mio;
+      return !mio;
+    });
+  const eran = [quedan(antes.egresos), quedan(antes.antes_del_corte)];
+  return (
+    seFue && JSON.stringify(eran) === JSON.stringify([ahora.egresos, ahora.antes_del_corte ?? []])
+  );
+}
+
 /**
  * «Alta», «Traslado a otra unidad · HGR 1», «Alta voluntaria», «Defunción», «Pasa a Medicina
  * Interna · cama MI-214».

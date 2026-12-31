@@ -19,6 +19,7 @@ import {
   guardarAccion,
   identidad,
 } from "@/lib/navegacion/acciones";
+import { conTope } from "./cola-de-no-se-pudo";
 import { guardarAntecedenteAccion, deshacerPreguntaAccion, type Resultado } from "./acciones";
 
 /**
@@ -149,6 +150,8 @@ export interface PantallaDelPiso {
 export interface Entorno {
   /** Empieza o deja de haber algo tocado que no está guardado. */
   alHaberPendientes: (hay: boolean) => void;
+  /** Contestar cierra la pregunta: primero termina su «No se pudo», si va en camino (cierres-en-orden.ts). */
+  antesDeMandar?: (de: DeQuien) => Promise<unknown>;
 }
 
 export interface VistaDeAntecedentes {
@@ -325,6 +328,9 @@ export function crearColaDeAntecedentes(entorno: Entorno) {
         cambiar(k, (s) => ({
           cola: s.cola.map((y) => (y.cambio === cambio ? { ...y, envio } : y)),
         }));
+      // Pase lo que pase con esa espera (falla, lanza o no contesta), lo contestado sigue su camino.
+      if (entorno.antesDeMandar) await conTope((async () => entorno.antesDeMandar!(de))());
+      if (esta !== sesion) return false;
       const r = await enviarAccion(
         {
           nombre: envio.nombre,

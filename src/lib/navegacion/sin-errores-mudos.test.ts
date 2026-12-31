@@ -106,9 +106,14 @@ function origen(n: ts.Expression): ts.Expression {
   }
 }
 
+/** `enOrden(accion, …)` (_piso/cierres-en-orden.ts) devuelve la misma acción, que espera su turno: se revisa igual. */
+function laDeEnOrden(n: ts.Node): ts.Expression | null {
+  return ts.isCallExpression(n) && n.expression.getText() === "enOrden" ? n.arguments[0] : null;
+}
+
 function nombreLlamado(e: ts.Expression): string | null {
   if (!ts.isCallExpression(e)) return null;
-  const c = e.expression;
+  const c = laDeEnOrden(e.expression) ?? e.expression;
   if (!ts.isIdentifier(c)) return null;
   // `soloLeer(accion, …)` es llamar a la acción.
   const [accion] = e.arguments;
@@ -164,6 +169,7 @@ describe("acciones de servidor sin errores mudos", () => {
       "  marcarVistosAccion().then(() => 1, () => 2);",
       "  const c = await marcarVistosAccion().catch((e) => e);",
       "  const d = await marcarVistosAccion().catch((_e) => null);",
+      "  await enOrden(marcarVistosAccion)().catch(() => null);",
       "  return [a, b, c, d];",
       "}",
     ].join("\n");
@@ -172,6 +178,7 @@ describe("acciones de servidor sin errores mudos", () => {
       "src/app/(personal)/_piso/ejemplo-sembrado.tsx:7 marcarVistosAccion(…).catch(() => …)",
       "src/app/(personal)/_piso/ejemplo-sembrado.tsx:8 marcarVistosAccion(…).then(() => …)",
       "src/app/(personal)/_piso/ejemplo-sembrado.tsx:10 marcarVistosAccion(…).catch(() => …)",
+      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:11 marcarVistosAccion(…).catch(() => …)",
     ]);
   });
 });
@@ -363,10 +370,11 @@ export function llamadasSinCaptura(ruta: string, texto: string): string[] {
     }
     return null;
   };
-  /** La llamada que hace la acción: `accion(…)` o `(si ? una : otra)(…)`. */
+  /** La llamada que hace la acción: `accion(…)`, `(si ? una : otra)(…)` o `enOrden(accion)(…)`. */
   const llamada = (n: ts.Node): ts.CallExpression | null => {
     let e = n;
     for (let p = e.parent; p; e = p, p = p.parent) {
+      if (laDeEnOrden(p) === e) continue;
       if (ts.isCallExpression(p))
         return p.expression === e || (p.expression.getText() === "soloLeer" && p.arguments[0] === e)
           ? p
@@ -433,6 +441,10 @@ describe("acciones de servidor capturadas", () => {
       "  await a();",
       "  return <Lista alTocar={marcarVistosAccion} />;",
       "}",
+      "async function enSuTurno() {",
+      "  await enOrden(marcarVistosAccion)();",
+      "  await enOrden(marcarVistosAccion, { de: 1 })().catch(noSabemos);",
+      "}",
       "async function bien(si: boolean) {",
       "  await marcarVistosAccion().catch(noSabemos);",
       "  void marcarVistosAccion().then((x) => x).catch(noSabemos);",
@@ -452,6 +464,7 @@ describe("acciones de servidor capturadas", () => {
       "6 marcarVistosAccion",
       "7 marcarVistosAccion",
       "10 marcarVistosAccion",
+      "13 marcarVistosAccion",
       "9 a",
     ]);
   });

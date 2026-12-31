@@ -1,5 +1,6 @@
 "use client";
 
+import { enOrden } from "../../_piso/cierres-en-orden";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aviso, Boton } from "@/componentes/ui";
@@ -190,9 +191,10 @@ export function ImprimirTodas({
     setAviso(null);
     // Con la hoja cerrada el botón ya no dice que va en camino (como en `HojaSolicitud`).
     const soltar = ocupar("envio");
-    const r = await marcarImpresasAccion(
-      hojas.map((h) => ({ id: h.id, clave: claveDe(clavesMarca.current, h.id) })),
-    )
+    const r = await enOrden(marcarImpresasAccion, {
+      de: () => hojas.map((h) => h.pendienteId),
+      cierra: false,
+    })(hojas.map((h) => ({ id: h.id, clave: claveDe(clavesMarca.current, h.id) })))
       .catch(siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION })))
       .finally(soltar);
     const v = vuelta.current;

@@ -237,6 +237,7 @@ export function HistoricoLaboratorios({
           )}
           {h ? (
             <AnotadosComoTexto
+              estanciaId={estanciaId}
               textos={h.enTexto}
               ingresoEn={h.ingresoEn}
               paciente={nombre}

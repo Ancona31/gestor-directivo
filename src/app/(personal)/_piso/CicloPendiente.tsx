@@ -17,7 +17,7 @@
  * Todas se abren desde `piso.resolver` (contexto.tsx), así que valen igual en la ficha, Resumen de
  * piso y las listas. Un solo botón relleno por hoja.
  */
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import {
   cambioLoVisto,
@@ -48,6 +48,7 @@ import {
   cerrarPendienteAccion,
   residentesParaAsignarAccion,
 } from "./acciones-ciclo";
+import { enOrden, useGuardarEnOrden } from "./cierres-en-orden";
 import { marcarPrioritarioAccion } from "./acciones-prioritarios";
 import { RecorteDeFoto, RenglonesDeFoto, useFotoDelPendiente } from "./FotoDelPendiente";
 import { esFraseACompletar, fraseDeLaNota, FRASES_OTRO, textoDeFrase } from "./frases-del-cierre";
@@ -189,7 +190,7 @@ export function HojaCierre({
     "apto" | "apto_con_recomendaciones" | "no_apto" | null
   >(null);
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const [de, setDe] = useState<string | null>(null);
   if ((abierta?.pendienteId ?? null) !== de) {
     setDe(abierta?.pendienteId ?? null);
@@ -234,7 +235,7 @@ export function HojaCierre({
       {
         nombre: "Guardar la valoración",
         sobre: `pendiente:${p.pendienteId}`,
-        accion: capturarValoracionAccion,
+        accion: enOrden(capturarValoracionAccion, { de: 4, cierra: false }),
         args: (clave) => [
           p.estanciaId,
           tipo,
@@ -282,7 +283,7 @@ export function HojaCierre({
       {
         nombre: "Cerrar el pendiente",
         sobre: `pendiente:${abierta.pendienteId}`,
-        accion: cerrarPendienteAccion,
+        accion: enOrden(cerrarPendienteAccion),
         args: () => [abierta.pendienteId, texto || undefined],
         repetible: true,
       },
@@ -473,7 +474,7 @@ export function HojaOtro({
 }) {
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const foto = useFotoDelPendiente(abierta);
   const campoNota = useRef<HTMLInputElement>(null);
   const [de, setDe] = useState<string | null>(null);
@@ -495,7 +496,7 @@ export function HojaOtro({
       {
         nombre: "Cerrar el pendiente",
         sobre: `pendiente:${abierta.pendienteId}`,
-        accion: cerrarPendienteAccion,
+        accion: enOrden(cerrarPendienteAccion),
         args: () => [abierta.pendienteId, nota.trim() || undefined],
         repetible: true,
       },
@@ -644,7 +645,7 @@ export function HojaAsignar({
   const [prioritario, setPrioritario] = useState(false);
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const abierto = abierta !== null;
   // Se conserva mientras la hoja sale: sus botones no cambian de golpe.
   const [alElegirGuarda, setAlElegirGuarda] = useState(guardaAlElegir);
@@ -688,7 +689,7 @@ export function HojaAsignar({
         {
           nombre: "Marcar como prioritario",
           sobre: `pendiente:${abierta.pendienteId}`,
-          accion: marcarPrioritarioAccion,
+          accion: enOrden(marcarPrioritarioAccion, { cierra: false }),
           args: (clave) => [
             abierta.pendienteId,
             {
@@ -710,7 +711,7 @@ export function HojaAsignar({
       {
         nombre: "Asignar el pendiente",
         sobre: `pendiente:${abierta.pendienteId}`,
-        accion: asignarPendienteAccion,
+        accion: enOrden(asignarPendienteAccion, { cierra: false }),
         args: (clave) => [abierta.pendienteId, para, clave],
         repetible: true,
       },

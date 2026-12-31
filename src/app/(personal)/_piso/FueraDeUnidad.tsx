@@ -11,6 +11,7 @@
  * · TarjetaFuera: en la ficha, la marca con "Regresó", "Regresó antes" (otra hora) y, si su cama
  *   sigue apartada, "Liberar su cama" con confirmación en la misma tarjeta (0191).
  */
+import { enOrden, los, TIPOS, useGuardarEnOrden } from "./cierres-en-orden";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
@@ -110,7 +111,7 @@ export function MarcaFuera({
 export function useRegresar() {
   const piso = usePiso();
   const router = useRouter();
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useGuardarEnOrden();
   const regresar = useCallback(
     (p: {
       estanciaId: string;
@@ -128,7 +129,7 @@ export function useRegresar() {
         {
           nombre: "Regresó a la unidad",
           sobre: `fuera:${p.estanciaId}`,
-          accion: registrarRegresoAccion,
+          accion: enOrden(registrarRegresoAccion, { de: los(TIPOS.cama) }),
           args: (clave) => [p.estanciaId, null, clave],
           repetible: true,
         },
@@ -182,7 +183,7 @@ export function useRegresar() {
         },
       );
     },
-    [piso, router],
+    [piso, router, iniciar],
   );
   return { regresar, ocupado };
 }

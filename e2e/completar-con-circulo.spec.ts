@@ -656,8 +656,12 @@ test("varios seguidos en puntos distintos: ninguno se frena, y cada uno trae su 
     mirar();
     Object.assign(window, { vistas });
   });
+  // Lo que ya está en la página se apunta hasta el siguiente cuadro: se pregunta después de que pasó.
   const vistas = () =>
-    page.evaluate(() => (window as unknown as { vistas: string[] }).vistas.slice());
+    page.evaluate(async () => {
+      for (let n = 0; n < 2; n++) await new Promise((r) => requestAnimationFrame(r));
+      return (window as unknown as { vistas: string[] }).vistas.slice();
+    });
   const [antes] = await vistas();
   expect(antes.split(",")).toHaveLength(5);
   const inicio = Date.now();

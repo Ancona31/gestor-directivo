@@ -1,5 +1,6 @@
 "use client";
 
+import { enOrden } from "../cierres-en-orden";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Aviso, Boton, clases, Hoja, IndicadorActividad } from "@/componentes/ui";
 import type { HojaRegresada } from "@/lib/dominio/censo";
@@ -404,7 +405,10 @@ export function HojaSolicitud({
       // Cerrada, su botón ya no dice que va en camino: sin esto, una relectura la descartaría y lo
       // siguiente que se guarde podría llegar antes. Solo la llamada, no el diálogo de impresión.
       const soltar = ocupar("envio");
-      const r = await marcarSolicitudImpresaAccion(e.id, e.claveMarca)
+      const r = await enOrden(marcarSolicitudImpresaAccion, {
+        de: () => suyo.id,
+        cierra: false,
+      })(e.id, e.claveMarca)
         .catch(
           siFallaLaAccion(() => {
             sinRespuesta = true;

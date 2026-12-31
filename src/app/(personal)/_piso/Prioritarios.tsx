@@ -22,6 +22,7 @@ import {
   haceCuanto,
   lineaAviso,
   MOTIVOS_NO_SE_PUDO,
+  TEXTO_MOTIVO,
   textoDe,
   tituloAvisos,
   type AvisoPrioritario,
@@ -36,8 +37,10 @@ import { BajoElDedo, useCambios, useRecorrida, type Cambios } from "./recien-mov
 import { useLlegando } from "./AlInstante";
 import { useDeshacerALaVista } from "./deshacer-a-la-vista";
 import { usePiso } from "./contexto";
+import { noSePudo as colaDeNoSePudo, useNoSePudoEnHoja } from "./en-camino";
 import { GrupoAjustes, ListaDeOpciones, RenglonCampo, TituloDeGrupo } from "./AjustesDelPendiente";
 import {
+  enSegundoPlano,
   fallaDeAccionCallada,
   siFallaLaAccion,
   TEXTO_SIN_RESPUESTA,
@@ -74,7 +77,9 @@ export function useAccionesPrioritario(
 ) {
   const piso = usePiso();
   const router = useRouter();
-  const [ocupado, iniciar] = useTransition();
+  const [tomando, iniciar] = useTransition();
+  const [mandando, setMandando] = useState(false);
+  const ocupado = tomando || mandando;
   const [noSePudo, setNoSePudo] = useState<Prioritario | null>(null);
 
   function tomar(p: Prioritario) {
@@ -145,22 +150,39 @@ export function useAccionesPrioritario(
         new Promise<string | null>((listo) => {
           const p = noSePudo;
           if (!p) return listo(null);
-          iniciar(async () => {
+          setMandando(true);
+          // Con la red caída no detiene a la navegación: una transición sí (`enSegundoPlano`).
+          enSegundoPlano(async () => {
             const espera = piso.esperados.esperar({ acto: "no_se_pudo", id: p.pendienteId });
-            const r = await noSePudoAccion(p.id, motivo, nota).catch(siFallaLaAccion(() => null));
-            if (r?.ok) espera.guardado();
+            const id = `prioritario:${p.id}`;
+            const desde = piso.versionCenso ?? p.marcadaEn;
+            const r = await colaDeNoSePudo.decir({
+              id,
+              pendientes: [p.pendienteId],
+              cuales: [{ id: p.pendienteId, estanciaId: p.estanciaId, tipo: p.tipo }],
+              de: p.cama ? `la ${p.cama}` : p.paciente,
+              motivo:
+                motivo === "otro" && nota
+                  ? nota
+                  : [TEXTO_MOTIVO[motivo], nota].filter(Boolean).join(" · "),
+              mandar: async ({ otraVez }) => {
+                const x = await noSePudoAccion(p.id, motivo, nota, otraVez ? desde : null).catch(
+                  siFallaLaAccion(() => null),
+                );
+                if (x && !x.ok && x.sesionVencida) piso.revisar({ ...x, ok: false });
+                return x;
+              },
+            });
+            setMandando(false);
+            if (r === "guardado") espera.guardado();
             else espera.fallo();
-            if (!r) return listo(TEXTO_SIN_RESPUESTA);
-            if (!r.ok) {
-              if (r.yaHecho) {
-                setNoSePudo(null);
-                piso.revisar(r);
-                return listo(null);
-              }
-              if (r.sesionVencida) piso.revisar(r);
-              return listo(r.error);
-            }
-            setNoSePudo(null);
+            if (r === "otra-persona") return listo(null);
+            if (r !== "guardado" && r.abiertos.length && colaDeNoSePudo.hojaAbierta(id))
+              return listo(r.razon ?? TEXTO_SIN_RESPUESTA);
+            // La hoja se pudo cerrar antes de que contestara la base, y abrirse la de otro.
+            setNoSePudo((x) => (x?.id === p.id ? null : x));
+            // No se guardó y su hoja ya no está, o ya lo cerró otra persona: lo dice el aviso.
+            if (r !== "guardado") return listo(null);
             alGuardar?.(p);
             piso.avisar({
               titulo: "Le avisamos al jefe",
@@ -290,6 +312,7 @@ function HojaNoSePudo({
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [de, setDe] = useState<string | null>(null);
+  useNoSePudoEnHoja(p ? `prioritario:${p.id}` : null);
   if ((p?.id ?? null) !== de) {
     setDe(p?.id ?? null);
     setMotivo(null);

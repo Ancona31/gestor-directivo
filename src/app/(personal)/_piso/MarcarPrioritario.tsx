@@ -1,5 +1,6 @@
 "use client";
 
+import { enOrden, useGuardarEnOrden } from "./cierres-en-orden";
 import { useEffect, useState, useTransition } from "react";
 import { useUltimo } from "@/componentes/RelojDelHospital";
 import { Alerta, Aviso, Boton, Campo, Modal } from "@/componentes/ui";
@@ -93,7 +94,7 @@ export function HojaPrioritario({
   const [escrito, setEscrito] = useState<EstadoEscrito>(ESCRITO_INICIAL);
   const servicios = useServicios(abierto);
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   // «Se repite» (0599): el prioritario marca la vuelta de ahora; las siguientes nacen normales.
   const serie = useSerieNueva(abierto && objetivo?.tipo === "crear", antes?.serie);
   // Lista de ajustes (z1): el mismo orden que «Agregar pendiente», un renglón abierto a la vez.
@@ -219,7 +220,7 @@ export function HojaPrioritario({
       iniciar,
       {
         nombre: "Marcar como prioritario",
-        accion: marcarPrioritarioAccion,
+        accion: enOrden(marcarPrioritarioAccion, { cierra: false }),
         args: (clave) => [objetivo.pendienteId, { ...opciones, clave }],
         repetible: true,
       },

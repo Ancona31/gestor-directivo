@@ -56,9 +56,9 @@ function tomarCopiaDeHoy(servicioId: string, hoy: string | null = null): string 
   const cual = hoy ? ` and fecha >= '${fechaSql(hoy)}'` : "";
   return psql(`begin;
     lock table public.censos_diarios in share row exclusive mode;
-    alter table public.censos_diarios disable trigger fijo;
+    set local session_replication_role = replica;
     delete from public.censos_diarios where servicio_id = '${id}'${cual};
-    alter table public.censos_diarios enable trigger fijo;
+    set local session_replication_role = origin;
     select app.tomar_censo_diario_servicio('${id}');
     commit;`)
     .split("\n")

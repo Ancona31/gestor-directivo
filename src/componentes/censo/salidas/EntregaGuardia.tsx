@@ -17,6 +17,7 @@
  * Fuera del horario se recorre en lectura, con la última entrega y su acuse. Ya cerrada, alguien
  * de la guardia que recibe toca «Recibido» (un acuse aparte: no cierra ni bloquea nada).
  */
+import { enOrden } from "@/app/(personal)/_piso/cierres-en-orden";
 import { RUTA_GUARDIAS } from "@/lib/navegacion/configuracion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -594,7 +595,7 @@ export function EntregaGuardia({
     if (cerrando) return;
     setCerrando(true);
     setErrorCierre(null);
-    const r = await entregarGuardiaAccion(
+    const r = await enOrden(entregarGuardiaAccion, { de: () => "todos", cierra: false })(
       clave.current,
       total,
       Object.fromEntries(conteo),
