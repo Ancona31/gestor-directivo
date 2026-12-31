@@ -2,7 +2,12 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
-import { anotarLlegada, releer, yaSeLeyo } from "@/lib/navegacion/direccion-de-la-pantalla";
+import {
+  anotarLlegada,
+  devolverRelectura,
+  releer,
+  yaSeLeyo,
+} from "@/lib/navegacion/direccion-de-la-pantalla";
 import { sinRed } from "@/lib/navegacion/sin-red";
 import { RUTA_VERSION } from "@/lib/navegacion/version-nueva";
 import { empezarActualizacion } from "./actualizando";
@@ -31,7 +36,8 @@ const hayConexion = () =>
  */
 export function AlVolver() {
   const router = useRouter();
-  const direccion = `${usePathname()}?${useSearchParams()}`;
+  const ruta = usePathname();
+  const direccion = `${ruta}?${useSearchParams()}`;
   const [releyendo, iniciar] = useTransition();
   const terminar = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -40,9 +46,14 @@ export function AlVolver() {
     terminar.current = fin;
     let desde = Date.now();
     let vigente = true;
+    let atendida = false;
     let t: ReturnType<typeof setTimeout>;
+    const listo = () => {
+      atendida = true;
+      fin();
+    };
     const mirar = async () => {
-      if (hayEnVivo()) return fin();
+      if (hayEnVivo()) return listo();
       // Next no la tenía guardada y la está pidiendo: al llegar se sabe si tiene en vivo.
       const falta = llegando();
       if (falta && sinRed()) desde = Date.now();
@@ -50,11 +61,13 @@ export function AlVolver() {
         t = setTimeout(mirar, LLEGANDO_MS);
         return;
       }
-      if (yaSeLeyo()) return fin();
+      if (yaSeLeyo()) return listo();
       const conexion = await hayConexion();
       if (!vigente) return;
-      if (conexion) iniciar(() => void releer(router));
-      else t = setTimeout(mirar, SIN_CONEXION_MS);
+      if (conexion) {
+        atendida = true;
+        iniciar(() => void releer(router));
+      } else t = setTimeout(mirar, SIN_CONEXION_MS);
     };
     // Después de los efectos de la pantalla que vuelve: su en vivo ya se anotó.
     t = setTimeout(mirar, 0);
@@ -62,8 +75,9 @@ export function AlVolver() {
       vigente = false;
       clearTimeout(t);
       fin();
+      if (!atendida && window.location.pathname === ruta) devolverRelectura();
     };
-  }, [direccion, router]);
+  }, [direccion, ruta, router]);
   useEffect(() => {
     if (!releyendo) return;
     return () => terminar.current?.();
