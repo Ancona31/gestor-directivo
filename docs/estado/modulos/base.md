@@ -86,7 +86,25 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 31-dic, 03:45 UTC (manda sobre todo lo de abajo)
+## AHORA: 31-dic, 05:30 UTC (manda sobre todo lo de abajo)
+- **Pedido 158, PR 1 en obra** (`scratchpad/boton`, rama `base/guardados-sin-espera`, subida; todavía sin PR ni CI). El pedido completo está en la sección de abajo.
+- **Hecho (parte A, primera mitad):** `src/lib/navegacion/fila.ts` (`leerAparte`, `lectura`, `conTope`, `vigilarFila`), `ruta-de-lectura.ts`, `src/lib/servidor/lecturas-aparte.ts` (la lista de lecturas, con el cliente como primer parámetro) y `src/app/api/lecturas/[cual]/route.ts`. Ya cambiadas todas las lecturas automáticas; tipos en verde.
+- **Decidido:**
+  - `leerAparte` espera a los guardados en camino y repite (hasta 3 veces) si uno terminó mientras leía: se pinta lo mismo que cuando iba en la fila. El canal no espera.
+  - El canal y el latido, por POST (uno trae el token, el otro anota); lo demás, por GET. Siempre contesta `{ valor }`; 404 si la ruta ya no existe (sale «versión nueva»).
+  - En `useDatosMs` y `useSemana` se agregó un turno: la lectura que salió antes no pisa a la que salió después.
+  - `releerMsAccion`, `leerPeriodoMsAccion`, la semana y la cola de `conComprobacion` y `releerPantalla` se quedan en la fila, con tope.
+- **Falta:**
+  1. Borrar las acciones que ya nadie usa (lista: la de abajo; `node ../usos.cjs` en `boton` dice quién usa cada una) y bajar `capas-permitidas.json` (`acciones-en-vivo.ts`).
+  2. `lectura(accion, …)` en las lecturas de un toque que se quedan (hojas, buscadores, material, mesa, calendario); `conTope(accion)` a nivel de módulo para los buscadores que se pasan como propiedad. No ponerlo a lo que escribe ni a la entrada, huellas y códigos.
+  3. Callar el aviso en `PedirPendiente`, `PedirDelJefe`, `MarcarPrioritario`, `CicloPendiente`, `PedidoConPreguntas`, `FotoDelPendiente`, `HojaFotoAlRecabar` y `PanelDePendiente` (`fallaDeAccion` → `fallaDeAccionCallada`), solo donde la pantalla ya sigue sin él.
+  4. `sin-errores-mudos.test.ts`: que también mire lo que va dentro de `lectura(…)`. Usa `misAsignadosAccion` en su caso sembrado.
+  5. Pruebas viejas por poner al día porque cuentan esas acciones: `e2e/apoyo/dos-personas.ts` y `e2e/al-instante.spec.ts`; `hoy/pase/page.tsx` la nombra en un comentario.
+  6. Pruebas: unitarias de `fila.ts` (tope, marca, espera, repetición) y de la ruta (GET y POST, nombre desconocido); comprobar que ninguna lectura devuelve `Date`, `Map` ni `Set` (ahora viaja en JSON); de navegador, con red colgada y lenta: guardado una vez y en orden, también en Jefatura y Administrativo.
+  7. Commit B («atrás») y sus ocho pasos. Después, verificar, traer el 460 si ya entró, PR y revisión de Rendimiento.
+- Luego el PR 2 (el aviso).
+
+## AHORA: 31-dic, 03:45 UTC (anterior; el pedido sigue vigente)
 - **458 unido** (b25c8146a). **1529 instalada** y reportada. **460 de Piso** ya no es borrador (35f3c0cb6); le di el sí en f256f4740 a `_piso/en-camino.ts` y `_piso/AvisosDeGuardado.tsx`: ver solo lo que cambió en esos dos.
 - **Pedido 158, a construir** (PM, 31-dic 03:24; Ángel dijo que sí a las tres cosas). **Dos PR, sin SQL.** Revisa Rendimiento (red colgada y lenta, «Compatible con MCP»). Mandar al PM el sha en verde de cada uno. Si coincide con el 460 en un archivo, entra primero el 460 (coincide en `Prioritarios.tsx`, `acciones-prioritarios.ts`, `pendientes/acciones.ts`, `ModoPendientes.tsx` y `AvisosDeGuardado.tsx`).
   1. **PR 1, dos commits, ningún texto nuevo.** A: las lecturas automáticas salen de la fila de guardados en todas las pantallas (también Jefatura y Administrativo, que faltó probar); tope de 8 s a las que se queden; callar el «No se pudo completar…» junto a un guardado bueno. Los guardados conservan fila, clave y orden. B: «atrás» casi en el acto relee; con prueba en los ocho pasos del censo.
