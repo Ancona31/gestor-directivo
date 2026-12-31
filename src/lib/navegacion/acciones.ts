@@ -278,13 +278,15 @@ export function olvidarSinRespuesta() {
 const dudosos = new Set<string>();
 
 /** Los envíos en camino, para decir «Guardando» mientras la base no contesta (AvisosDeGuardado). */
-let enCamino: readonly symbol[] = [];
+let enCamino: readonly { desde: number }[] = [];
 const oyentesDeCamino = new Set<() => void>();
-function ponerEnCamino(lista: readonly symbol[]) {
+function ponerEnCamino(lista: typeof enCamino) {
   enCamino = lista;
   for (const f of oyentesDeCamino) f();
 }
 export const hayEnviosEnCamino = () => enCamino.length > 0;
+/** Cuándo se mandó el que más lleva esperando; null si no hay ninguno. */
+export const esperandoDesde = () => enCamino[0]?.desde ?? null;
 export function alCambiarEnviosEnCamino(f: () => void): () => void {
   oyentesDeCamino.add(f);
   return () => oyentesDeCamino.delete(f);
@@ -345,7 +347,7 @@ export async function desenlaceDe<A extends unknown[], R>(
   if (sinRespuesta.some((x) => x.id === id))
     ponerSinRespuesta(sinRespuesta.map((x) => (x.id === id ? { ...x, enviando: true } : x)));
   const soltar = ocupar("envio");
-  const este = Symbol(p.nombre);
+  const este = { desde: Date.now() };
   if (!p.sinValor) ponerEnCamino([...enCamino, este]);
   let d: Desenlace<R>;
   try {
