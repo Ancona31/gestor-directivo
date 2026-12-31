@@ -5,6 +5,7 @@ import {
   descartarSinRespuesta,
   enviarAccion,
   enviosSinRespuesta,
+  esperandoDesde,
   EVENTO_FALLO_ACCION,
   fallaDeAccion,
   fallaDeAccionCallada,
@@ -269,5 +270,31 @@ describe("guardar sin dudas", () => {
     expect(e.error).toContain("No llegó la respuesta");
     expect(e.correo).toBe("jefa@ejemplo.test");
     expect(e).not.toHaveProperty("contrasena");
+  });
+});
+
+describe("desde cuándo espera el que más lleva", () => {
+  it("es el primero que sigue en camino: varios cortos seguidos no cuentan como uno largo", async () => {
+    vi.useFakeTimers({ now: 1_000 });
+    const soltar: (() => void)[] = [];
+    const manda = (nombre: string) =>
+      desenlaceDe({
+        nombre,
+        accion: () => new Promise<{ ok: true }>((r) => soltar.push(() => r({ ok: true }))),
+        args: () => [],
+        repetible: false,
+      });
+    expect(esperandoDesde()).toBeNull();
+    const uno = manda("Uno");
+    vi.setSystemTime(4_000);
+    const dos = manda("Dos");
+    expect(esperandoDesde()).toBe(1_000);
+    soltar[0]();
+    await uno;
+    expect(esperandoDesde()).toBe(4_000);
+    soltar[1]();
+    await dos;
+    expect(esperandoDesde()).toBeNull();
+    vi.useRealTimers();
   });
 });

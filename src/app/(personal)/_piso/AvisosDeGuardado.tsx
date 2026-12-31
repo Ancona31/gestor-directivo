@@ -3,7 +3,9 @@
 /**
  * Lo que los avisos de toda la app (SubidasEnCurso.tsx) dicen de lo que se guarda y se lee:
  *  - «Guardando»: algo sigue en camino a la base y nada en la pantalla lo dice ya (su botón girando o
- *    su renglón). Solo si tarda: con buena red no parpadea. No estorba: los toques lo atraviesan.
+ *    su renglón). Solo si tarda: con buena red no parpadea. Nunca encima de un botón (PildoraLibre.tsx).
+ *  - «Sigue guardando. No cierres la app.»: un guardado lleva mucho más de lo normal. Se dice en toda la app, aunque
+ *    su botón ya gire, porque lo que se pide es no cerrarla. Se quita solo al contestar la base.
  *  - «Actualizando»: se ve lo último de este módulo mientras llega lo de ahora.
  *  - «No se guardó», con lo escrito: no se quita solo. «Reintentar» manda lo mismo con la misma clave.
  *  - «Falta guardar: Penicilina», con su paciente: alergias, crónicas y anticoagulante cuyo renglón no está a la vista.
@@ -14,10 +16,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Aviso, Boton } from "@/componentes/ui";
 import { IndicadorActividad } from "@/componentes/ui/Boton";
-import { alCambiarEnviosEnCamino, hayEnviosEnCamino } from "@/lib/navegacion/acciones";
+import {
+  alCambiarEnviosEnCamino,
+  esperandoDesde,
+  hayEnviosEnCamino,
+} from "@/lib/navegacion/acciones";
 import { alCambiarLaRed, sinRed } from "@/lib/navegacion/sin-red";
 import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import { useActualizando } from "./actualizando";
+import { PildoraLibre } from "./PildoraLibre";
 import { AvisoNoSePudo } from "./AvisoNoSePudo";
 import { AntecedenteSinRenglon, useAntecedentesSinRenglon } from "./AntecedenteSinGuardar";
 import {
@@ -34,6 +41,8 @@ export const PILDORA =
 
 /** Lo que tarda menos no se dice. */
 const GUARDANDO_TRAS_MS = 400;
+/** Un guardado normal tarda menos de 1 s, y con red lenta, unos 3: a los 5 ya no es lo de siempre. */
+const SIGUE_TRAS_MS = 5_000;
 const ACTUALIZANDO_TRAS_MS = 150;
 /** Quien ya lo dice en su lugar. */
 const YA_LO_DICE = 'button[aria-busy="true"], [data-en-camino]';
@@ -49,6 +58,18 @@ function useTras(ms: number, activo: boolean): boolean {
     return () => window.clearTimeout(t);
   }, [ms, activo]);
   return activo && listo;
+}
+
+/** ¿El que más lleva esperando ya pasó de lo normal? Varios cortos seguidos no cuentan como uno largo. */
+function useSigueGuardando(): boolean {
+  const desde = useSyncExternalStore(alCambiarEnviosEnCamino, esperandoDesde, () => null);
+  const [tardo, setTardo] = useState<number | null>(null);
+  useEffect(() => {
+    if (desde === null) return;
+    const t = window.setTimeout(() => setTardo(desde), desde + SIGUE_TRAS_MS - Date.now());
+    return () => window.clearTimeout(t);
+  }, [desde]);
+  return desde !== null && tardo === desde;
 }
 
 /** ¿Hay algo a la vista que ya diga que se guarda? Se mira de vez en cuando, solo mientras se guarda. */
@@ -94,8 +115,10 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
   );
 
   const guardando = tarda && !seDice;
+  const sigue = useSigueGuardando() && !entrando;
   if (
     !guardando &&
+    !sigue &&
     !actualizando &&
     fallidos.length === 0 &&
     noSePudieron.length === 0 &&
@@ -105,7 +128,7 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
     return null;
   return (
     <>
-      {guardando || actualizando || porGuardar.length > 0 ? (
+      {actualizando || porGuardar.length > 0 ? (
         // Abajo, sobre las pestañas y la barra de acciones: arriba tapaba botones de la pantalla y, en la ficha de otro
         // paciente, su nombre.
         <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+min(7rem,112px)+var(--alto-sin-respuesta,0px))] flex max-h-[min(50dvh,calc(53dvh-var(--alto-sin-respuesta,0px)))] flex-col items-center gap-2 overflow-y-auto px-4 in-[dialog]:bottom-[calc(env(safe-area-inset-bottom)+1rem+var(--alto-sin-respuesta,0px))]">
@@ -118,12 +141,6 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
               <AntecedenteSinRenglon {...x} />
             </div>
           ))}
-          {guardando ? (
-            <p role="status" data-guardando="" className={PILDORA}>
-              <IndicadorActividad />
-              <span className="font-semibold">Guardando</span>
-            </p>
-          ) : null}
           {actualizando ? (
             <p role="status" data-actualizando="" className={PILDORA}>
               <IndicadorActividad />
@@ -131,6 +148,17 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
             </p>
           ) : null}
         </div>
+      ) : null}
+      {sigue ? (
+        <PildoraLibre key="sigue" data-sigue-guardando="" className={PILDORA}>
+          <IndicadorActividad />
+          <span className="font-semibold">Sigue guardando. No cierres la app.</span>
+        </PildoraLibre>
+      ) : guardando ? (
+        <PildoraLibre key="guardando" data-guardando="" className={PILDORA}>
+          <IndicadorActividad />
+          <span className="font-semibold">Guardando</span>
+        </PildoraLibre>
       ) : null}
       {fallidos.map((x) => (
         <div

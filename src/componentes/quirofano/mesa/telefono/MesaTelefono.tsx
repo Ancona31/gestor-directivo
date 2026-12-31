@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -252,6 +253,8 @@ export function MesaTelefono({
   const [pasos, setPila] = useState<PasoMesa[]>([]);
   const pila = pasosMesaQueSePueden(pasos, hoy, !!notif?.deshacer);
   const [ocupado, iniciar] = useTransition();
+  /** «Deshacer» tocado mientras la pantalla se actualizaba: ESE paso, que se deshace al terminar. */
+  const [porDeshacer, setPorDeshacer] = useState<PasoMesa | null>(null);
   const copia = useRef<HTMLDivElement>(null);
 
   // Llegó la mesa con el cambio: lo que se soltó ya está en su lugar.
@@ -577,9 +580,10 @@ export function MesaTelefono({
     else avisar({ titulo: "No se pudo", mensaje, tono: "rojo" });
   };
 
-  const deshacer = () => {
-    const paso = pila.at(-1);
-    if (!paso || ocupado || semana.cargando) return;
+  const actualizando = ocupado || semana.cargando || semana.atrasada;
+  const deshacer = (paso = pila.at(-1)) => {
+    if (!paso) return;
+    if (actualizando) return setPorDeshacer(paso);
     const c = cirugia(paso.programacionId);
     // Lo que se deshace puede ser de otra semana: primero se abre la suya.
     const donde =
@@ -633,6 +637,16 @@ export function MesaTelefono({
       semana.refrescar();
     });
   };
+
+  const deshacerElQueEspera = useEffectEvent((paso: PasoMesa) => {
+    setPorDeshacer(null);
+    deshacer(paso);
+  });
+  useEffect(() => {
+    if (!porDeshacer || actualizando) return;
+    const t = setTimeout(() => deshacerElQueEspera(porDeshacer), 0);
+    return () => clearTimeout(t);
+  }, [porDeshacer, actualizando]);
 
   const responderPeticion = (p: PeticionMesa, acepta: boolean) =>
     iniciar(async () => {
@@ -909,7 +923,7 @@ export function MesaTelefono({
             posicion="abajo"
             accion={
               notif?.deshacer && pila.length
-                ? { etiqueta: "Deshacer", alElegir: deshacer }
+                ? { etiqueta: "Deshacer", alElegir: () => deshacer() }
                 : undefined
             }
           />
@@ -928,7 +942,7 @@ export function MesaTelefono({
               icono="deshacer"
               etiqueta="Deshacer el último cambio"
               disabled={!pila.length || ocupado || semana.cargando}
-              onClick={deshacer}
+              onClick={() => deshacer()}
               data-deshacer=""
             />
             <button
