@@ -419,18 +419,38 @@ test("todo lo que se operó: dos del mismo paciente, quien no se internó y la q
          cross join lateral (select app.dia_de_guardia_de(s.id, now()) - 1 as dia) d
          where s.id = '${j.servicioId}'`);
   await operar(fuera("Ficticio Que Cruza"), "Lavado de rodilla", -24.5, { destino: "casa" });
-  // De la guardia de hoy: una realizada y una suspendida.
+  // De la guardia de hoy: una realizada y dos suspendidas. Solo cuenta la programada: la urgencia no (1529).
   await operar(fuera("Ficticio De Hoy"), "Lavado de codo", 0.5, { destino: "casa" });
-  const suspendida = await operar(fuera("Ficticio Suspendido"), "Lavado de mano", 1, null);
-  expect(
-    (
-      await app.rpc("fn_suspender", {
-        p_cirugia: suspendida,
-        p_tipo: "suspendida",
-        p_causa: "falta_personal",
-      })
-    ).error,
-  ).toBeNull();
+  const urgencia = await operar(fuera("Ficticio Suspendido"), "Lavado de mano", 1, null);
+  const programada = psql(`
+    with sv as (select id, unidad_id from public.servicios where id = '${j.servicioId}'),
+         sa as (insert into public.salas (unidad_id, servicio_id, nombre, turnos)
+                select unidad_id, id, 'Sala ficticia', '{matutino}' from sv returning id),
+         sh as (insert into public.servicios_hospital (unidad_id, servicio_id, servicio_argus_id, nombre, abreviatura, color, opera)
+                select unidad_id, id, id, 'Servicio ficticio', 'FIC', 1, true from sv returning id),
+         pa as (insert into public.pacientes (unidad_id, servicio_id, nombre_completo, nss, agregado)
+                select unidad_id, id, 'Ficticio Programado', '1371710098', '1M1980OR' from sv returning id),
+         ci as (insert into public.cirugias (unidad_id, servicio_id, paciente_id, origen, diagnostico_cie10, diagnostico_texto,
+                                             procedimiento_planeado_cie9, procedimiento_planeado_texto, cirujano_id)
+                select sv.unidad_id, sv.id, pa.id, 'externa', 'S82.6', 'Fractura de tobillo', '78.67', 'Retiro de placa', '${cirujano}'
+                  from sv, pa returning id)
+    insert into public.programaciones_quirofano (unidad_id, servicio_id, servicio_hospital_id, sala_id, fecha, inicio, fin,
+                                                 cirugia_id, estado)
+    select sv.unidad_id, sv.id, sh.id, sa.id, app.hoy_de_la_unidad(sv.unidad_id), '${en(1)}', '${en(2)}', ci.id, 'programada'
+      from sv, sh, sa, ci
+    returning cirugia_id`);
+  psql(`update public.cirugias c set estado = 'programada', programacion_actual_id = p.id
+          from public.programaciones_quirofano p where p.cirugia_id = c.id and c.id = '${programada}'`);
+  for (const cirugia of [urgencia, programada])
+    expect(
+      (
+        await app.rpc("fn_suspender", {
+          p_cirugia: cirugia,
+          p_tipo: "suspendida",
+          p_causa: "falta_personal",
+        })
+      ).error,
+    ).toBeNull();
 
   await entrar(page, j, quien[debe]);
   // «Cómo va la guardia» enseña la que se debe: tres.
@@ -469,7 +489,7 @@ test("todo lo que se operó: dos del mismo paciente, quien no se internó y la q
   await expect(anterior).toContainText(`De la guardia ${antes} del `);
   await fotos(page, "5-revision-final", () => anterior.scrollIntoViewIfNeeded());
 
-  // «Cirugías hoy» del jefe: la de la guardia en curso, con la suspendida aparte.
+  // «Cirugías hoy» del jefe: la de la guardia en curso, con la suspendida que cuenta aparte.
   await page.context().clearCookies();
   await page.goto("/entrar");
   await page.getByLabel("Correo").fill(j.correo);
