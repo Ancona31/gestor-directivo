@@ -3,6 +3,7 @@
 import { useCallback, useTransition } from "react";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { releerPantalla } from "./acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * Vuelve a leer la pantalla por detrás, ya confirmado el cambio: lo que sale del pedido fuera de su
@@ -15,7 +16,7 @@ export function useReleerPantalla(): () => void {
   return useCallback(
     () =>
       iniciar(async () => {
-        await releerPantalla().catch(fallaDeAccionCallada);
+        await soloLeer(releerPantalla).catch(fallaDeAccionCallada);
       }),
     [],
   );

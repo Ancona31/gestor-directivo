@@ -21,6 +21,7 @@ import { leerDirectorioJuntaAccion } from "@/lib/servidor/quirofano/colegiada";
 import { ChipServicio } from "../ChipServicio";
 import { IconoServicio } from "../iconos/IconoServicio";
 import { useCompromisosMesa } from "./contexto";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 export interface PropsHojaCompromiso {
   /** null = compromiso «General» (solo desde la vista Compromisos). */
@@ -66,7 +67,7 @@ export function HojaCompromiso({ cirugia, lectura, alCerrar }: PropsHojaCompromi
 
   useEffect(() => {
     let vivo = true;
-    void leerDirectorioJuntaAccion()
+    void soloLeer(leerDirectorioJuntaAccion)
       .catch(fallaDeAccionCallada)
       .then((r) => {
         if (vivo) setPersonas(r?.directorio.personas ?? []);

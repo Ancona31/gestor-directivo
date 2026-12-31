@@ -12,6 +12,7 @@ import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { marcarPresenteAccion, servicioOtroAccion } from "@/lib/servidor/quirofano/mesa/junta";
 import { leerDirectorioJuntaAccion } from "@/lib/servidor/quirofano/colegiada";
 import { agregarPersonasAccion } from "@/lib/servidor/quirofano/personas-colegiada";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** Los datos de la hoja de códigos de Acceso (los mismos de «Agregar personas»). */
 export interface DatosHojaRegistro {
@@ -98,7 +99,7 @@ export function AltaEnJunta({
         : null;
       if (!alta) {
         // Ya estaba en el directorio (mismo nombre y servicio): se marca presente igual.
-        const d = await leerDirectorioJuntaAccion().catch(fallaDeAccionCallada);
+        const d = await soloLeer(leerDirectorioJuntaAccion).catch(fallaDeAccionCallada);
         const p = d?.directorio.personas.find(
           (x) =>
             x.nombre.toLowerCase() === nombreLimpio.toLowerCase() &&

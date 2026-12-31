@@ -23,6 +23,7 @@ import type { Proteccion } from "@/lib/dominio/guardado-personas";
 import { leer, NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR, SIN_LEER } from "@/lib/acceso/sin-comprobar";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { agregarALaColegiada, type PersonaDeLaHoja } from "@/lib/servidor/colegiada";
+import { enLotes, ENVIOS_A_LA_VEZ } from "@/lib/servidor/envios-por-confirmar";
 import { origenPublico } from "@/lib/servidor/origen";
 import { agregarProveedores, type ProveedorAgregado } from "@/lib/servidor/proveedores";
 import { comprobarCodigosParaModerador } from "@/lib/servidor/privilegiado/codigos-colegiada";
@@ -36,7 +37,6 @@ import {
   type DuenoSello,
 } from "@/lib/servidor/privilegiado/sello-codigo";
 import {
-  estadoDelEnvio,
   mandarCodigoPorTelegram,
   telegramConfigurado,
   type EstadoTelegram,
@@ -99,8 +99,6 @@ type Hecho = { ok: true } | { ok: false; error: string };
 const SIN_PERMISO = "Tu sesión terminó o no puedes hacer esto. Vuelve a entrar.";
 const NO_SE_PUDO = "No se pudo. Vuelve a intentarlo.";
 const INTENTOS_23505 = 3;
-/** Envíos a Telegram a la vez en un alta en bloque. */
-const ENVIOS_A_LA_VEZ = 4;
 
 function tapado(telefono: TelefonoLeido): string | null {
   return telefono && telefono !== SIN_LEER ? `···· ${telefono.slice(-4)}` : null;
@@ -182,18 +180,6 @@ async function mandarYApuntar(
 /** El código se muestra solo si no se entregó (o no se intentó). */
 function mostrarCodigo(estado: EstadoEnvioCodigo): boolean {
   return estado !== "entregado" && estado !== "pendiente";
-}
-
-/** Corre `tarea` sobre cada elemento, de `cuantos` en `cuantos`, en orden. */
-async function enLotes<T, R>(
-  lista: T[],
-  cuantos: number,
-  tarea: (x: T) => Promise<R>,
-): Promise<R[]> {
-  const salida: R[] = [];
-  for (let i = 0; i < lista.length; i += cuantos)
-    salida.push(...(await Promise.all(lista.slice(i, i + cuantos).map(tarea))));
-  return salida;
 }
 
 /** Revisa los teléfonos de una lista (10 números o vacío); error con el renglón. */
@@ -815,41 +801,4 @@ export async function mensajesParaCompartir(
 /** ¿Está configurado el envío por Telegram? (si no, la pantalla ofrece compartir o imprimir). */
 export async function telegramDisponible(): Promise<boolean> {
   return telegramConfigurado();
-}
-
-/**
- * Pregunta a Telegram por los envíos 'pendiente' de la última hora (de la jefatura o del
- * moderador que llama) y apunta los que ya se entregaron o fallaron. Devuelve cuántos cambiaron y
- * el estado nuevo de cada persona que cambió (para la pantalla de «Enviados»).
- */
-export async function actualizarEnviosPendientes(): Promise<{
-  actualizados: number;
-  estados: { personaId: string; estado: EstadoTelegram }[];
-}> {
-  if (!telegramConfigurado()) return { actualizados: 0, estados: [] };
-  const cliente = await clienteServidor();
-  const app = cliente.schema("app");
-  const [piso, colegiada] = await Promise.all([
-    app.rpc("envios_del_servicio", { p_limite: 100 }),
-    app.rpc("envios_de_la_colegiada", { p_limite: 100 }),
-  ]);
-  const desde = Date.now() - 60 * 60 * 1000;
-  const pendientes = [...(piso.data ?? []), ...(colegiada.data ?? [])]
-    .filter(
-      (e) =>
-        e.canal === "telegram" &&
-        e.estado === "pendiente" &&
-        e.proveedor_id &&
-        Date.parse(e.creado_en) >= desde,
-    )
-    .slice(0, 50);
-  const estados: { personaId: string; estado: EstadoTelegram }[] = [];
-  await enLotes(pendientes, ENVIOS_A_LA_VEZ, async (e) => {
-    const estado = await estadoDelEnvio(e.proveedor_id as string);
-    if (!estado || estado === "pendiente") return;
-    const { data } = await app.rpc("fn_actualizar_envio", { p_envio: e.id, p_estado: estado });
-    if (data) estados.push({ personaId: e.personal_id, estado });
-  });
-  if (estados.length) refresh();
-  return { actualizados: estados.length, estados };
 }

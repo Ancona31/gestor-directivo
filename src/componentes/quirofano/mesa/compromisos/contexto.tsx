@@ -13,7 +13,7 @@ import {
 import { compromisosPorCirugia, type CompromisoJunta } from "@/lib/dominio/quirofano/mesa/junta";
 import type { LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { leerCompromisosJuntaAccion } from "@/lib/servidor/quirofano/mesa/junta";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * Los compromisos de la junta, una sola lectura para toda la mesa (P3). P6 envuelve la mesa con
@@ -44,7 +44,7 @@ function useCarga(activo: boolean, clave: string | null | undefined): EstadoComp
   const turno = useRef(0);
   const recargar = useCallback(async () => {
     const mio = ++turno.current;
-    const r = await leerCompromisosJuntaAccion({}).catch(fallaDeAccionCallada);
+    const r = await leerAparte("compromisosDeLaJunta").catch(fallaDeAccionCallada);
     if (mio !== turno.current || !r) return;
     setDatos(r);
   }, []);

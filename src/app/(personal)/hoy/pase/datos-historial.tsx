@@ -20,7 +20,7 @@ import {
 } from "@/lib/dominio/pase/historial";
 import { usePiso } from "../../_piso/contexto";
 import { useEnVivoDelPiso } from "../../_piso/EnVivo";
-import { leerHistorialDelPaseAccion, leerPaginaHistorialAccion } from "./acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 interface EstadoLectura {
   datos: DatosHistorialPase | null;
@@ -92,7 +92,7 @@ export function ProveedorHistorialPase({
     const id = estanciaId;
     if (pedidas.current.get(id) === version) return;
     pedidas.current.set(id, version);
-    void leerHistorialDelPaseAccion(id)
+    void leerAparte("historialDelPase", { estanciaId: id })
       .catch(fallaDeAccionCallada)
       .then((r) => {
         if (pedidas.current.get(id) !== version) return;
@@ -118,7 +118,7 @@ export function ProveedorHistorialPase({
     const id = estanciaId;
     if (pedidasHistorial.current.get(id) === version) return;
     pedidasHistorial.current.set(id, version);
-    void leerPaginaHistorialAccion(id, null)
+    void leerAparte("paginaDelHistorial", { estanciaId: id, antes: null })
       .catch(fallaDeAccionCallada)
       .then((r) => {
         if (pedidasHistorial.current.get(id) !== version) return;
@@ -163,7 +163,7 @@ export function ProveedorHistorialPase({
       const x = m.get(id);
       return x ? new Map(m).set(id, { ...x, cargandoMas: true }) : m;
     });
-    void leerPaginaHistorialAccion(id, antes)
+    void leerAparte("paginaDelHistorial", { estanciaId: id, antes })
       .catch(fallaDeAccionCallada)
       .then((r) => {
         masEnCamino.current.delete(id);

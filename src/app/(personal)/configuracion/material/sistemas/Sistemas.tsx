@@ -46,6 +46,7 @@ import { EditorSistema } from "./EditorSistema";
 import { CrearSistema, type Creacion } from "./CrearSistema";
 import { CampoBusqueda } from "./piezas";
 import { PestanasMaterial } from "../_comun/PestanasMaterial";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const ESPERA_BUSQUEDA_MS = 220;
 
@@ -116,7 +117,7 @@ function ListaYEditor({
   useEffect(() => {
     if (!abierto || (detalles[abierto]?.version ?? -1) >= versionEnLista) return;
     let vigente = true;
-    void leerSistema(abierto)
+    void soloLeer(leerSistema, abierto)
       .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
       .then((r) => {
         if (!vigente) return;
@@ -632,7 +633,7 @@ function useBusquedaSistemas(texto: string): {
     if (!q) return;
     let vigente = true;
     const id = window.setTimeout(() => {
-      void buscarSistemas(q)
+      void soloLeer(buscarSistemas, q)
         .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
         .then((r) => {
           if (!vigente) return;

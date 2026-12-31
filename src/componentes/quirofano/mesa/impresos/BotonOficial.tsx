@@ -11,9 +11,9 @@ import {
   type LecturaOficial,
 } from "@/lib/dominio/quirofano/mesa/oficial";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { leerOficialAccion } from "@/lib/servidor/quirofano/mesa/oficial";
 import { useLectura } from "../autorizar/usar-lectura";
 import "./impresos.css";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 export interface PropsBotonOficial {
   /** Lunes de la semana que se ve en la mesa («AAAA-MM-DD»). */
@@ -49,7 +49,7 @@ export function BotonOficial({
   const href = `${usePathname()}/oficial?semana=${lunes}`;
   const conTarjeta = variante === "tarjeta" && moderador;
   const [l] = useLectura(
-    () => leerOficialAccion({ semana: lunes }).catch(fallaDeAccionCallada),
+    () => leerAparte("oficialDeLaMesa", { semana: lunes }).catch(fallaDeAccionCallada),
     conTarjeta,
     lunes,
   );

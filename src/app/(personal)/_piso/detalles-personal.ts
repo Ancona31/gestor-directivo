@@ -3,7 +3,7 @@
 import { unstable_isUnrecognizedActionError } from "next/navigation";
 import { useEffect, useState } from "react";
 import { avisarVersionNueva, esClienteDesactualizado } from "@/lib/navegacion/version-nueva";
-import { leerDetallesPersonalAccion } from "./acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * "R2 · Guardia A" por persona, para acompañar el nombre de un residente en la ficha (quién
@@ -18,7 +18,7 @@ let guardado: { en: number; promesa: Promise<Detalles> } | null = null;
 
 function leer(): Promise<Detalles> {
   if (guardado && Date.now() - guardado.en < VIGENCIA_MS) return guardado.promesa;
-  const promesa = leerDetallesPersonalAccion().then(
+  const promesa = leerAparte("detallesDelPersonal").then(
     (r) => (r.ok ? r.valor : {}),
     (e: unknown) => {
       // De un despliegue anterior: el aviso de versión nueva (como cualquier otra lectura).

@@ -8,7 +8,7 @@ import {
   type TransporteQuirofano,
 } from "@/lib/en-vivo/conexion";
 import { esMomentoSeguro, leerSenales, OPCIONES_EN_VIVO } from "@/lib/navegacion/momento-seguro";
-import { canalQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /** Ráfaga: varios avisos seguidos (una sala que cambia en tres tablas) dan una sola lectura. */
 const RAFAGA_MS = 400;
@@ -20,7 +20,7 @@ const SONDEO_MS = 30_000;
 function transporte(): TransporteQuirofano {
   return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
     ? transporteSoloSondeo
-    : transporteQuirofano(canalQuirofanoAccion);
+    : transporteQuirofano(() => leerAparte("canalDeQuirofano"));
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   leerColaMiServicioAccion,
   leerMiServicioSemanaAccion,
 } from "@/lib/servidor/quirofano/mi-servicio/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * Guardar en «Mi servicio» sin afirmar lo que no se sabe. Si la respuesta se pierde, la base pudo
@@ -108,14 +109,15 @@ export async function conComprobacion<T extends object>({
   const mirar = async (): Promise<Comprobacion> => {
     const nada = siFallaLaAccion(() => null);
     if (op.op === "ordenarCola") {
-      const ya = await leerColaMiServicioAccion().catch(nada);
+      const ya = await soloLeer(leerColaMiServicioAccion).catch(nada);
       return ya ? comprobarCola(op, ya) : { quedo: "no_se_sabe" };
     }
     const fecha = fechaParaComprobar(op, antes, pista);
     if (!fecha) return { quedo: "no_se_sabe" };
-    const ahora = await leerMiServicioSemanaAccion({ lunes: lunesDe(fecha) }).catch(nada);
+    const ahora = await soloLeer(leerMiServicioSemanaAccion, { lunes: lunesDe(fecha) }).catch(nada);
     if (!ahora) return { quedo: "no_se_sabe" };
-    const cola = op.op === "desprogramar" ? await leerColaMiServicioAccion().catch(nada) : null;
+    const cola =
+      op.op === "desprogramar" ? await soloLeer(leerColaMiServicioAccion).catch(nada) : null;
     return comprobar(op, antes, ahora, cola, pista);
   };
   const quedo = (datos: QuedoMs): ResultadoMs<QuedoMs> => {

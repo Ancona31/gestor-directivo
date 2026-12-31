@@ -113,13 +113,14 @@ test("la mesa: un cambio que avisan los dos canales tampoco recarga la página",
   const vistas = page.getByRole("group", { name: "Vista" });
   await vistas.getByRole("button", { name: "Día" }).click();
   await expect.poll(() => direccion(page).get("vista")).toBe("dia");
+  const lienzo = page.locator("[data-mesa-lienzo]:visible");
+  await lienzo.getByText(/^Mié/).first().click();
+  await expect(lienzo).toContainText("Miércoles");
   const documentos = await lecturasLentas(page);
-  const relee = page.waitForResponse(
-    (r) => /\/quirofano\/colegiada/.test(r.url()) && r.request().method() === "GET",
-    T,
-  );
+  await expect(lienzo).not.toContainText("RAFI de prueba");
   await otroProgramaAlDePiso(esc, esc.dia(2));
-  await relee;
+  // Cada canal relee a su modo; si uno ya trajo el cambio, el otro no lo repite. Cuenta que se vea.
+  await expect(lienzo).toContainText("RAFI de prueba", T);
   await page.waitForTimeout(3_000);
   await page.waitForLoadState("networkidle");
   expect(documentos).toEqual([]);

@@ -52,9 +52,8 @@ import {
 import { empezarActualizacion } from "./actualizando";
 import { useLlegando } from "./AlInstante";
 import { vieneRefrescoAjeno } from "./memoria-de-modulos";
-import { canalEnVivoAccion, versionEnVivoAccion } from "./acciones-en-vivo";
-import { pacientesEnQuirofanoAccion } from "@/lib/servidor/quirofano/en-vivo";
 import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /** Cuánto sin canal antes de decir «Sin conexión en vivo». */
 const GRACIA_MS = 5_000;
@@ -67,7 +66,7 @@ const VACIO: ReadonlyMap<string, number> = new Map();
 export function transporteDeSiempre(): TransporteEnVivo {
   return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
     ? transporteSoloSondeo
-    : transporteSupabase(canalEnVivoAccion);
+    : transporteSupabase(() => leerAparte("canalDelPiso"));
 }
 
 /** Pantallas a la vista que se ponen al día solas (al ocultarse, sus efectos se quitan). */
@@ -167,7 +166,7 @@ export function useEnVivo({
       seguro: modo === "directo" ? () => true : momentoSeguroEnVivo,
       pintada: () => huellaRef.current,
       leerHuella: async () => {
-        const h = await versionEnVivoAccion().catch(sinConexionCallada);
+        const h = await leerAparte("versionDelPiso").catch(sinConexionCallada);
         // El servidor contestó sin huella: no se pudo leer, o la sesión se bloqueó.
         if (h === null) pedirRevisarSesion();
         return h;
@@ -203,7 +202,8 @@ export function useEnVivo({
       ? crearFiltroQuirofano({
           visible: () => document.visibilityState === "visible",
           enPantalla: () => idsRef.current?.() ?? null,
-          preguntar: (e) => pacientesEnQuirofanoAccion(e).catch(fallaDeAccionCallada),
+          preguntar: (e) =>
+            leerAparte("pacientesEnQuirofano", { estancias: e }).catch(fallaDeAccionCallada),
           pasar: alDia.aviso,
         })
       : null;

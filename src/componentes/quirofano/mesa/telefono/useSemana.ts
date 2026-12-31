@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { paredEn } from "@/lib/dominio/fechas";
 import type { LecturaMesa } from "@/lib/dominio/quirofano/mesa/tipos";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
-import { leerMesaSemanaAccion } from "@/lib/servidor/quirofano/mesa/mesa";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /**
  * La semana que se ve en el teléfono: la que trajo la página (se refresca sola con el servidor) u
@@ -20,13 +20,15 @@ export function useSemana(lectura: LecturaMesa, zona: string) {
   const [cargando, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const pedida = useRef(lectura.lunes);
+  const turno = useRef(0);
 
   const leer = useCallback(
     (l: string) =>
       iniciar(async () => {
         pedida.current = l;
-        const r = await leerMesaSemanaAccion({ lunes: l }).catch(fallaDeAccion);
-        if (pedida.current !== l) return;
+        const mio = ++turno.current;
+        const r = await leerAparte("semanaDeLaMesa", { lunes: l }).catch(fallaDeAccionCallada);
+        if (pedida.current !== l || mio !== turno.current) return;
         if (r) {
           setOtra(r);
           setLunes(l);

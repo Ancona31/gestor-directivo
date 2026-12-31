@@ -313,7 +313,8 @@ test("en la ficha: «Ninguna» con un toque, «Sí» suma sin confirmar, quitar 
   await boton(confirma, "Quitar").click();
   await expect(dice(alergias)).toHaveText("Látex");
   await expect.poll(() => enBase(c)).toBe("Látex|false||-");
-  // Vuelve a su mismo lugar de la lista.
+  // Vuelve a su mismo lugar de la lista. El aviso ya es el de lo que se quitó: antes, «Deshacer» es del anterior.
+  await expect(page.getByText("Se quitó Penicilina")).toBeVisible();
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect.poll(() => enBase(c)).toBe("Penicilina,Látex|false||-");
   await boton(alergias, "Listo: alergias").click();

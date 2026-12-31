@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
-import { esAccion, idsDeAcciones, perderLaSiguienteRespuesta } from "./apoyo/red";
+import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
 import {
@@ -464,12 +464,11 @@ for (const tarda of [false, true])
     // Al entrar, la pantalla compara su huella con la base. Si la sesión se bloqueara antes de esa
     // lectura, la app saldría sola a desbloquear (y volvería a /censo); aquí se prueba el toque.
     // Solo esa lectura: los prioritarios contestan una huella igual.
-    const deEnVivo = idsDeAcciones(["versionEnVivoAccion"]);
     const comparada = page.waitForResponse(
       (r) =>
         r.ok() &&
-        new URL(r.url()).pathname === "/censo" &&
-        deEnVivo.has(r.request().headers()["next-action"] ?? ""),
+        new URL(r.url()).pathname === "/api/lecturas/versionDelPiso" &&
+        new URL(page.url()).pathname === "/censo",
       { timeout: 30_000 },
     );
     await pestana(page, "/censo").click();

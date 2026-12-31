@@ -16,6 +16,7 @@ import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { leerFichaEmpresa } from "./acciones";
 import { deshacerCarga } from "./acciones-excel";
 import { Grupo } from "./piezas";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -62,7 +63,7 @@ export function DiscrepanciasResueltas({
       async () => {
         const r = await deshacerCarga(c.id, c.version).catch(siFallaLaAccion(SIN_CONEXION));
         if (!r.ok) return r;
-        return leerFichaEmpresa(empresaId).catch(siFallaLaAccion(SIN_CONEXION));
+        return soloLeer(leerFichaEmpresa, empresaId).catch(siFallaLaAccion(SIN_CONEXION));
       },
       (f) => {
         alCambiar(f, "Se deshizo la carga del Excel: el contrato quedó como antes.");

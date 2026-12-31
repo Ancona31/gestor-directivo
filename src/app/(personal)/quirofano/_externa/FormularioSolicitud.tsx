@@ -88,6 +88,7 @@ import { Eleccion } from "./Eleccion";
 import { EnvioAnterior } from "./EnvioAnterior";
 import { olvidarEnvio, recordarEnvio } from "./envio-pendiente";
 import { PuntoTelefono } from "./PuntoTelefono";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 type Archivos = Record<PuntoProtocolo, ArchivoElegido[]>;
 /** Cuántos archivos se suben a la vez al enviar. */
@@ -286,7 +287,7 @@ export function FormularioSolicitud({
     // Cambió algo después de un envío en duda: con la misma clave la base regresaría el de antes
     // como si fuera este. Primero se averigua qué pasó con aquel.
     if (enDuda.current !== null && enDuda.current !== firma) {
-      const c = await comprobarEnvioExterna(clave.current).catch(
+      const c = await soloLeer(comprobarEnvioExterna, clave.current).catch(
         siFallaLaAccion(() => ({ ok: false as const, error: SIN_CONEXION().error })),
       );
       if (!c.ok) return noSeEnvio({ error: c.error });

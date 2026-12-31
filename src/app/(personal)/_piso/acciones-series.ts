@@ -3,15 +3,14 @@
 import { refresh } from "next/cache";
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { ErrorCenso } from "@/lib/datos/censo";
-import { capturaConNombre, capturaVigente } from "@/lib/datos/censo/exigir-captura";
-import { cambiarSerie, crearSerie, leerSeriesDelPiso, type AccionSerie } from "@/lib/datos/series";
+import { capturaConNombre } from "@/lib/datos/censo/exigir-captura";
+import { cambiarSerie, crearSerie, type AccionSerie } from "@/lib/datos/series";
 import { armarPedido, type PedidoPendiente } from "@/lib/dominio/censo";
 import {
   faltaEnOpciones,
   FRECUENCIAS,
   type FrecuenciaSerie,
   type OpcionesSerie,
-  type ResumenSerie,
 } from "@/lib/dominio/pendientes-recurrentes";
 import type { Resultado } from "./acciones";
 
@@ -86,11 +85,4 @@ export async function cambiarSerieAccion(
   } catch (e) {
     return falla(e);
   }
-}
-
-/** Las series vivas del piso (marcas del pase y del censo, tablero del jefe). */
-export async function seriesDelPisoAccion(): Promise<ResumenSerie[] | null> {
-  const s = await capturaVigente();
-  if (!s || s === SIN_COMPROBAR) return null;
-  return leerSeriesDelPiso(s.cliente).catch(() => null);
 }

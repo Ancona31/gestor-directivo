@@ -67,6 +67,7 @@ import {
 import { useAviso, type DatosAviso } from "./estado";
 import { Abreviatura, Pie, Segmentos, Titulo, estiloServicio } from "./Piezas";
 import "./personas.css";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * Personas de la colegiada (E4C; especificación §6.6 «Personas»; maqueta quirofano-colegiada.html,
@@ -135,7 +136,7 @@ export function PanelPersonas({
   );
 
   async function recargar() {
-    const d = await leerDirectorioAccion().catch(fallaDeAccionCallada);
+    const d = await soloLeer(leerDirectorioAccion).catch(fallaDeAccionCallada);
     if (d) setDir(d);
     return d;
   }

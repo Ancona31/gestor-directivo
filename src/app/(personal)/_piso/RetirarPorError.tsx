@@ -15,6 +15,7 @@ import { guardarAccion, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerCirugiasDelRegistroAccion, retirarPorErrorAccion } from "./acciones";
 import { usePiso } from "./contexto";
 import { useRegistroQuitado } from "./registro-quitado";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const Tarjeta = lazy(() =>
   import("@/componentes/censo/salidas/RegistroConCirugia").then((m) => ({
@@ -46,7 +47,7 @@ export function useRetirarPorError(p: PacienteDelCenso) {
     if (tieneCirugiaPorDelante(p)) {
       setAbriendo(true);
       const r = await Promise.race([
-        leerCirugiasDelRegistroAccion(p.estancia_id).catch(siFallaLaAccion(() => null)),
+        soloLeer(leerCirugiasDelRegistroAccion, p.estancia_id).catch(siFallaLaAccion(() => null)),
         new Promise<null>((listo) => window.setTimeout(() => listo(null), TOPE_MS)),
       ]);
       setAbriendo(false);

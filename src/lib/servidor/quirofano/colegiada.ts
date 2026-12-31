@@ -2,7 +2,6 @@
 
 import { headers } from "next/headers";
 import { clienteServidor } from "@/lib/datos/servidor";
-import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { origenPublico } from "@/lib/servidor/origen";
 import type { EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { trasCerrarColegiada } from "./envio-enlace";
@@ -10,7 +9,6 @@ import * as casos from "@/lib/datos/quirofano/colegiada-operaciones";
 import { leerPanelPersonas } from "@/lib/datos/quirofano/colegiada-directorio";
 import { cerrarJunta as cerrarJuntaMesa } from "@/lib/datos/quirofano/mesa/operaciones";
 import type { CambiosJunta, Resultado } from "@/lib/datos/quirofano/colegiada-operaciones";
-import type { EstadoColegiada } from "@/lib/dominio/quirofano/ciclo";
 import type { VistoYClave } from "@/lib/datos/quirofano/colegiada-enlace";
 import type { JuntaVista } from "@/lib/dominio/quirofano/choque-junta";
 
@@ -34,10 +32,6 @@ export type {
   CodigoError,
   Resultado,
 } from "@/lib/datos/quirofano/colegiada-operaciones";
-
-export async function leerEstadoColegiadaAccion(): Promise<EstadoColegiada | null> {
-  return leerEstadoColegiada(await clienteServidor());
-}
 
 /** Agrega (`id` nulo) o cambia una junta. */
 export async function guardarJuntaAccion(

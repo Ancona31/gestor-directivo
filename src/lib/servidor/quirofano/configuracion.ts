@@ -2,9 +2,7 @@
 
 import { clienteServidor } from "@/lib/datos/servidor";
 import {
-  leerConfiguracionQuirofano,
   leerUsoServicioHospital,
-  type ConfiguracionQuirofano,
   type UsoServicioHospital,
 } from "@/lib/datos/quirofano/configuracion";
 import * as casos from "@/lib/datos/quirofano/configuracion-operaciones";
@@ -38,10 +36,6 @@ export type {
 } from "@/lib/datos/quirofano/configuracion-operaciones";
 
 // ── Lecturas ─────────────────────────────────────────────────────────────────
-
-export async function leerConfiguracionQuirofanoAccion(): Promise<ConfiguracionQuirofano | null> {
-  return leerConfiguracionQuirofano(await clienteServidor());
-}
 
 export async function usoServicioHospitalAccion(
   servicioId: string,

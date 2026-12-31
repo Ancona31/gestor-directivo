@@ -10,11 +10,12 @@ import { Aviso, Boton, Icono, Modal } from "@/componentes/ui";
 import { RecorteDocumento } from "@/componentes/fotos/RecorteDocumento";
 import { useFotoComoPdf } from "@/componentes/fotos/useFotoComoPdf";
 import { modoDeRecorte } from "@/lib/dominio/censo";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { fotosGuardadasAccion } from "./acciones-adjuntos";
 import { GrupoAjustes, RenglonAccion } from "./AjustesDelPendiente";
 import type { PendienteDeHoja } from "./CicloPendiente";
 import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 export function useFotoDelPendiente(
   abierta: PendienteDeHoja | null,
@@ -39,8 +40,8 @@ export function useFotoDelPendiente(
   useEffect(() => {
     if (!pendienteId || !conLasDeAntes) return;
     let vigente = true;
-    void fotosGuardadasAccion(pendienteId)
-      .catch(fallaDeAccion)
+    void soloLeer(fotosGuardadasAccion, pendienteId)
+      .catch(fallaDeAccionCallada)
       .then((r) => {
         // Si no se pudo leer, como si no hubiera: se puede tomar otra, y al cerrar manda la base.
         if (vigente) setGuardadas((n) => (n ?? 0) + (r?.ok ? r.valor : 0));

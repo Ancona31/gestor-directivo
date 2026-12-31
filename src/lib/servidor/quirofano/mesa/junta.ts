@@ -20,9 +20,7 @@ export async function leerPresentesAccion(d: Datos<typeof lecturas.leerPresentes
 export async function leerCompromisosAccion(d: Datos<typeof lecturas.leerCompromisosMesa>) {
   return lecturas.leerCompromisosMesa(await clienteServidor(), d);
 }
-export async function leerCompromisosJuntaAccion(d: Datos<typeof junta.leerCompromisosJunta>) {
-  return junta.leerCompromisosJunta(await clienteServidor(), d);
-}
+
 export async function leerJuntaPasadaAccion(d: Datos<typeof junta.leerJuntaPasada>) {
   return junta.leerJuntaPasada(await clienteServidor(), d);
 }

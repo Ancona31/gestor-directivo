@@ -8,7 +8,6 @@ import {
   enteradoPrioritarios,
   ErrorCenso,
   fallaCenso,
-  leerVersionPrioritarios,
   marcarPrioritario,
   quitarPrioridad,
   reintentarPrioritario,
@@ -17,7 +16,6 @@ import {
 } from "@/lib/datos/censo";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
 import { decirNoSePudoPrioritario } from "@/lib/datos/pendientera/no-se-pudo";
-import { clienteServidor } from "@/lib/datos/servidor";
 import { armarPedido, type PedidoPendiente } from "@/lib/dominio/censo";
 import type { MotivoNoSePudo } from "@/lib/dominio/prioritarios";
 import type { Resultado } from "./acciones";
@@ -53,20 +51,6 @@ async function hacer<T>(
       return fallaCenso(e);
     }
     return { ok: false, error: SIN_RED };
-  }
-}
-
-/**
- * Versión de los prioritarios del servicio para el sondeo de la pantalla (cada 25 s con la pestaña
- * a la vista). Una lectura barata; si cambió, la pantalla pide datos frescos. Sin sesión: null.
- */
-export async function versionPrioritariosAccion(): Promise<string | null> {
-  // Una sola lectura: la base exige la sesión del servicio (42501 si no hay) y no marca actividad
-  // (el bloqueo por inactividad sigue contando aunque la pestaña pregunte).
-  try {
-    return await leerVersionPrioritarios(await clienteServidor());
-  } catch {
-    return null;
   }
 }
 

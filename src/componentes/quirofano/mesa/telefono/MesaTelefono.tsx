@@ -34,9 +34,7 @@ import type {
 } from "@/lib/dominio/quirofano/mesa/tipos";
 import { RUTA_QUIROFANO } from "@/lib/navegacion/bloques";
 import { fallaDeAccion, fallaDeAccionCallada, llamarAccion } from "@/lib/navegacion/acciones";
-import { leerAvisosMesaAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
 import {
-  leerBandejaMesaAccion,
   llegueAccion,
   responderPeticionAccion,
   responderPropuestaAccion,
@@ -92,6 +90,7 @@ import "../lista.css";
 import "../mesa.css";
 import "../../mi-servicio/mi-servicio.css";
 import "./telefono.css";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 export interface PropsMesaTelefono {
   lectura: LecturaMesa;
@@ -288,7 +287,7 @@ export function MesaTelefono({
   useEffect(() => {
     if (!escribe) return;
     let vivo = true;
-    void leerBandejaMesaAccion()
+    void leerAparte("bandejaDeLaMesa")
       .catch(fallaDeAccionCallada)
       .then((b) => {
         if (vivo && b) setBandeja(b);
@@ -299,7 +298,7 @@ export function MesaTelefono({
   }, [escribe, inicial.generadoEn]);
   // Los avisos sin leer cuentan en «Me piden» o «Autorizar» (si le autorizaron o no algo).
   const [avisos] = useLectura(
-    () => leerAvisosMesaAccion().catch(fallaDeAccionCallada),
+    () => leerAparte("avisosDeLaMesa").catch(fallaDeAccionCallada),
     escribe,
     `${inicial.generadoEn}|${inicial.porAutorizar}|${hoja === "pendientes"}`,
     avisosLeidos,

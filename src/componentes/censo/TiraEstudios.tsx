@@ -6,6 +6,7 @@ import { textoAdjunto, type Adjunto } from "@/lib/dominio/censo";
 import { leerAdjuntosEstancia } from "@/app/(personal)/_piso/acciones-visor-adjuntos";
 import { VisorAdjuntos } from "./VisorAdjuntos";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 export interface PropsTiraEstudios {
   /**
@@ -54,7 +55,7 @@ export function TiraEstudios({
   function cargarYAbrir() {
     if (!estanciaId) return;
     iniciar(async () => {
-      const r = await leerAdjuntosEstancia(estanciaId).catch(
+      const r = await soloLeer(leerAdjuntosEstancia, estanciaId).catch(
         siFallaLaAccion(() => ({
           ok: false as const,
           error: "No se pudo abrir. Revisa la conexión.",

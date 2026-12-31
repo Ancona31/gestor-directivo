@@ -11,6 +11,7 @@ import { MaterialDeFicha } from "./MaterialDeFicha";
 import { PanelConVale, type ParaQuien } from "./PanelConVale";
 import { useNoRequiere } from "./useNoRequiere";
 import { useReleerPantalla } from "./useReleerPantalla";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * En una urgencia abierta: la pide cualquiera del servicio mientras no haya pedido (también completa el
@@ -58,7 +59,7 @@ export function MaterialEnCola({
   async function pedir() {
     setOcupado(true);
     setError(null);
-    const r = await leerPedido(destino).catch(siFallaLaAccion(SIN_CONEXION));
+    const r = await soloLeer(leerPedido, destino).catch(siFallaLaAccion(SIN_CONEXION));
     setOcupado(false);
     if (!r.ok) return setError(r.error);
     // Le acaban de dar fecha, o alguien más ya lo pidió.

@@ -23,6 +23,7 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import type { useCambios } from "../../jefatura/_componentes/useCambios";
 import { descartar as descartarQueja, quejasDe } from "./acciones";
 import { Cita, Telefono } from "./piezas";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const SIN_DATOS = {};
 
@@ -67,7 +68,7 @@ export function ParteQuejas({
       return setOtro(null);
     }
     setPedido(m);
-    const r = await quejasDe(m).catch(
+    const r = await soloLeer(quejasDe, m).catch(
       siFallaLaAccion(() => ({
         ok: false as const,
         error: "No hubo conexión. Vuelve a intentarlo.",

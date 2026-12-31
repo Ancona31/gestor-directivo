@@ -6,11 +6,11 @@ import { SIN_CONEXION } from "@/componentes/material/fuentes";
 import type { DestinoMaterial } from "@/lib/datos/material/pedido";
 import type { PedidoMaterial } from "@/lib/material/pedido";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
-import { leerPedido } from "./acciones";
 import { MaterialDe, type SoloLectura } from "./MaterialDe";
 import type { ParaQuien } from "./PanelConVale";
 import { useNoRequiere } from "./useNoRequiere";
 import { useReleerPantalla } from "./useReleerPantalla";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 const claveDe = (d: DestinoMaterial) => ("cirugiaId" in d ? d.cirugiaId : d.estanciaId);
 
@@ -24,7 +24,7 @@ export function usePedido(destino: DestinoMaterial | null, marca = "") {
   useEffect(() => {
     if (!clave) return;
     let vivo = true;
-    void leerPedido(deEstancia ? { estanciaId: clave } : { cirugiaId: clave })
+    void leerAparte("pedidoDeMaterial", deEstancia ? { estanciaId: clave } : { cirugiaId: clave })
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
         if (!vivo) return;
