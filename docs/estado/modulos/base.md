@@ -86,7 +86,17 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 31-dic, 05:30 UTC (manda sobre todo lo de abajo)
+## AHORA: 31-dic, 04:35 UTC, segunda nota (manda sobre todo lo de abajo; la de «05:30» es anterior a esta)
+- **Pedido 158, PR 1: abierto, 462** (`base/guardados-sin-espera`, 603570ad4; árbol `scratchpad/boton`). CI en verde. Suscrito. Tres commits: A (lecturas), B («atrás») y una prueba de antecedentes. **Todavía no se mandó el sha al PM**: falta terminar la corrida larga y lo que diga Rendimiento.
+  - Rendimiento lo leyó sin falla grave a la vista; lo prueba después del 460. Se cruza con el 460 en `HojaDonadores`, `acciones-prioritarios`, `ModoPendientes`, `pendientes/acciones` (y `sin-errores-mudos.test.ts`): **entra primero el 460**; al unirse, traigo `develop`, adapto (lo suyo pasa por `enOrden(accion)(…)`) y Rendimiento ve la mezcla.
+  - Cambió desde la nota anterior: `lectura` se llama `soloLeer`. La marca en los argumentos **no servía** (Next quita los que la acción no usa): ahora el tope va por el id de la acción, que da `src/id-de-accion.ts` con `encodeReply` interno de Next, puesto desde `instrumentation-client.ts`. Una acción que pase por `soloLeer` nunca debe escribir.
+  - Se quedan con aviso a la vista, a propósito (decirlo al PM): `CicloPendiente` y `EnlaceYActas`.
+  - `AlVolver` devuelve la relectura si la pantalla cambia su dirección antes de pedirla (sospecha de Piso, confirmada en el código).
+- **Corrida larga** (2822 pruebas, lista en `scratchpad/lista.txt`, resultado en `todo.log`): fallan las de WebKit (no hay aquí). Por aclarar, repitiéndolas solas: `completar-con-circulo:524` (pase, teléfono; pasó con la máquina muy cargada) y `entrega-todo-lo-operado:330` («Cirugías hoy» sin «1 suspendida»; ver si también cae en `develop` con el árbol `aviso`). Al terminar, marcar la casilla del PR 462.
+- **PR 2 (el aviso), construido, sin PR** (`base/aviso-sigue-guardando`, árbol `scratchpad/aviso`, sale de `develop`; correrlo con `e2ea.sh`, puerto 3490). `esperandoDesde()` en `acciones.ts` y `useSigueGuardando` en `AvisosDeGuardado.tsx`; `e2e/sigue-guardando.spec.ts` 3 de 3. Propuesta: **5 segundos**. Falta: medir otra vez con el 462 cuánto tarda un guardado con 1 s y 3 s por viaje (antes: normal 0.6 s, 1 s por viaje 4.9 s, 3 s por viaje 16.6 s, casi todo fila) y con eso sostener o cambiar los 5; capturas al doble de resolución de teléfono y computadora en una sola página para Ángel; PR; revisión de Rendimiento. **No se une sin el sí de Ángel.**
+- **460 (Piso):** les permití `antesDeMandar` en `en-camino.ts` (que siempre termine, con prueba, y nada de la persona anterior) y que `sin-errores-mudos` reconozca `enOrden`. Cuando manden el sha, ver solo esa diferencia.
+
+## AHORA: 31-dic, 05:30 UTC (anterior)
 - **Pedido 158, PR 1 en obra** (`scratchpad/boton`, rama `base/guardados-sin-espera`, subida; todavía sin PR ni CI). El pedido completo está en la sección de abajo.
 - **Hecho (parte A, primera mitad):** `src/lib/navegacion/fila.ts` (`leerAparte`, `lectura`, `conTope`, `vigilarFila`), `ruta-de-lectura.ts`, `src/lib/servidor/lecturas-aparte.ts` (la lista de lecturas, con el cliente como primer parámetro) y `src/app/api/lecturas/[cual]/route.ts`. Ya cambiadas todas las lecturas automáticas; tipos en verde.
 - **Decidido:**
