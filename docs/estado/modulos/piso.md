@@ -83,6 +83,14 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
+## RELEVO 31-dic, 03:06 UTC
+
+- **157 → PR 460**, sha 35f3c0cb6, ya sin borrador, con `develop` dentro. Lleva también el botón de «Egresos de hoy». Base autorizó los dos archivos compartidos. Falta: checks en verde y dictamen de Rendimiento; después, REPORTE al Project Manager. Compatible con MCP: sí.
+- **459 unido.**
+- **Pruebas a ratos:** rama local `piso/pruebas-a-ratos` (`/home/user/piso-a-ratos`), corriendo en el navegador; falta subirla y abrir su PR. Cuatro archivos de Quirófano tienen el mismo patrón: avisarles, no tocarlos.
+- **156-B:** la propuesta ya la tiene el Project Manager. No se construye nada antes del sí de Ángel.
+- **Sin corregir, para decirlo en el REPORTE del 157:** «Regresó» y «Liberar cama» de los pacientes fuera del piso se ven listos 0.6 s antes de responder.
+
     - **RELEVO 31-dic, 01:53 UTC (vale sobre todo lo de abajo):**
       - **459** (cinco pruebas en rojo desde el 442): **unido**. a9273f185b7d84cc5 termina unas medidas de «Listos» en `/home/user/piso-freno-pruebas` y los tres archivos completos; avisar al PM solo si algo falla. Después, sin urgencia: causa de `censo-pendientes-no-cambian` 755, 962 y 1062, y `requiere-sin-pisar:221`, que fallan a ratos.
       - **157** («No se pudo»; Ángel: «Sí, corrígelo así»): PR **460**, borrador, f256f4740 (`/home/user/piso-157`, a17e5077e2ec9f4f8), con develop y el 459. Texto en `scratchpad/pr-157.md`. Unitarias, build y capas bien. **Falta en navegador:** «Egresos de hoy» y la secuencia de la ficha con y sin arreglo (`/home/user/piso-157-antes`), el guion g446 (`rendimiento-guiones-339`), «varios seguidos» 20 veces y siete archivos completos. Luego descripción, quitar borrador, verde, Rendimiento (con MCP) y REPORTE al PM; no contestarle antes. Decirle al PM: el aviso lleva además «Descartar» o «Entendido» para cerrarlo; y «Regresó» y «Liberar cama» de los pacientes fuera del piso tienen lo mismo que «Egresos de hoy», sin corregir. `en-camino.ts` y `AvisosDeGuardado.tsx` tienen cambios: Base confirma si son suyos.
