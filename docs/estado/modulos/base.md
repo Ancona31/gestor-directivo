@@ -86,7 +86,14 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 30-dic, 23:10 UTC (manda sobre lo de abajo)
+## AHORA: 31-dic, 01:30 UTC (manda sobre todo lo de abajo)
+- **1529 instalada en staging** (PR 457, 33cff8de3, corrida 52859638974, app publicada). Falta decírselo al PM en el siguiente reporte.
+- **Pedido del PM (31-dic 01:06), dos cosas en orden:**
+  1. **Prueba `al-instante` «computadora compartida»**, PR solo de pruebas, lo revisa Rendimiento. Rama `base/prueba-computadora-compartida` (carpeta `scratchpad/boton`): el vigilante apunta fuera de la página y sobrevive a la recarga; tolera `body` nulo; la espera es solo de `versionEnVivoAccion` por su id; caso nuevo con `/api/actividad` detenido. 12 de 12; con sabotaje cae; la de antes con retraso cae. Falta: PR y mandar el sha a Rendimiento.
+  2. **Pedido 158** (solo causa y corrección, NO construir; la respuesta va por mensaje al PM y nada de detalle en GitHub). Los pasos los dio Rendimiento por mensaje. Hay que contestar las cinco preguntas del PM: causa y pantallas; qué pasa tras 60 s, al cerrar o recargar; qué tan probable; la corrección más chica sin guardados dobles ni en desorden y sin choque con el 446 ni el 157 de Piso; texto exacto si cambia algo; compatible con MCP.
+- Guion para navegador: `scratchpad/e2e.sh <log> <args>` (base 56322 en la 1529, `boton` compilado en develop 33cff8de3).
+
+## AHORA: 30-dic, 23:10 UTC (anterior)
 Instaladas en staging: hasta la **1528** (1527: PR 439, 7b5ee86d4, corrida 52837077676; 1528: PR 455, 1c7a6ca26, corrida 52841503518; ya reportadas; sin 1518, 1520, 1522, 1524 ni 1525, que no se usan). Una con número menor que la última instalada, staging la rechaza: comprobado.
 - **Unidos:** 446 (325a83649) y 448 de Quirófano, que trae lo de «fin de mes» (444, cerrado).
 - Menor de la 1528, avisado a Quirófano: el «No requiere» del ingreso son dos llamadas; convendría una sola función.
