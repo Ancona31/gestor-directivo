@@ -45,6 +45,7 @@ import { usePiso } from "./contexto";
 import { noSePudo as colaDeNoSePudo, useNoSePudoEnHoja } from "./en-camino";
 import { GrupoAjustes, ListaDeOpciones, RenglonCampo, TituloDeGrupo } from "./AjustesDelPendiente";
 import {
+  enSegundoPlano,
   fallaDeAccionCallada,
   siFallaLaAccion,
   TEXTO_SIN_RESPUESTA,
@@ -80,7 +81,9 @@ export function useAccionesPrioritario(
 ) {
   const piso = usePiso();
   const router = useRouter();
-  const [ocupado, iniciar] = useTransition();
+  const [tomando, iniciar] = useTransition();
+  const [mandando, setMandando] = useState(false);
+  const ocupado = tomando || mandando;
   const [noSePudo, setNoSePudo] = useState<Prioritario | null>(null);
 
   function tomar(p: Prioritario) {
@@ -151,7 +154,9 @@ export function useAccionesPrioritario(
         new Promise<string | null>((listo) => {
           const p = noSePudo;
           if (!p) return listo(null);
-          iniciar(async () => {
+          setMandando(true);
+          // Con la red caída no detiene a la navegación: una transición sí (`enSegundoPlano`).
+          enSegundoPlano(async () => {
             const espera = piso.esperados.esperar({ acto: "no_se_pudo", id: p.pendienteId });
             const id = `prioritario:${p.id}`;
             const desde = piso.versionCenso ?? p.marcadaEn;
@@ -172,6 +177,7 @@ export function useAccionesPrioritario(
                 return x;
               },
             });
+            setMandando(false);
             if (r === "guardado") espera.guardado();
             else espera.fallo();
             if (r === "otra-persona") return listo(null);

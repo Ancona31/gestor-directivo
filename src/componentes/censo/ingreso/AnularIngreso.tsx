@@ -6,8 +6,8 @@
  * equivocó vuelve al embudo con lo capturado. Pasado el plazo desaparece (el jefe usa "Retirar
  * por error"). Con cirugía pedida en ese ingreso, sale antes la tarjeta con lo que se cancela (1497). Pieza para la ficha del recién ingresado y para el aterrizaje tras ingresar.
  */
-import { enOrden, los } from "@/app/(personal)/_piso/cierres-en-orden";
-import { lazy, Suspense, useEffect, useState, useTransition } from "react";
+import { enOrden, los, useGuardarEnOrden } from "@/app/(personal)/_piso/cierres-en-orden";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Aviso, Boton } from "@/componentes/ui";
 import { anulableAun } from "@/lib/dominio/censo";
 import { loVistoDe, type CirugiaDelEgreso } from "@/lib/dominio/censo/egreso-con-cirugia";
@@ -63,7 +63,7 @@ export function AnularIngreso({
   variante?: "boton" | "deshacer";
 }) {
   const ahora = useAhora();
-  const [anulando, iniciar] = useTransition();
+  const [anulando, iniciar] = useGuardarEnOrden();
   const [error, setError] = useState<string | null>(null);
   const [{ cirugias, separadas }, setCirugias] = useState<CirugiasDelRegistro>({
     cirugias: [],

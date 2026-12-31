@@ -1,7 +1,7 @@
 "use client";
 
-import { enOrden, los, TIPOS } from "./cierres-en-orden";
-import { useState, useTransition } from "react";
+import { enOrden, los, TIPOS, useGuardarEnOrden } from "./cierres-en-orden";
+import { useState } from "react";
 import { Boton, Campo, FilaLista, Lista, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import {
@@ -70,7 +70,7 @@ export function CorregirDiagnostico({
   /** null = el que se lee del complemento (o el que ya tenía con el mismo código). */
   const [lado, setLado] = useState<LadoDiagnostico | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
 
   // Al abrir (o cambiar de paciente) se parte de lo guardado.
   const [abiertoPara, setAbiertoPara] = useState<string | null>(null);

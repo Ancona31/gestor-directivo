@@ -1,7 +1,7 @@
 "use client";
 
-import { enOrden, los, TIPOS } from "./cierres-en-orden";
-import { useState, useTransition } from "react";
+import { enOrden, los, TIPOS, useGuardarEnOrden } from "./cierres-en-orden";
+import { useState } from "react";
 import { fechaEnZona } from "@/lib/dominio/fechas";
 import { horaEnZona } from "@/lib/dominio/pendientes-de-hoy";
 import { useCuidarDia, useReloj, useUltimo } from "@/componentes/RelojDelHospital";
@@ -53,7 +53,7 @@ export function EditarLab({
   const [error, setError] = useState<string | null>(null);
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useGuardarEnOrden();
 
   // Al abrir: precarga lo que se corrige, o deja todo listo para uno nuevo (fecha de hoy).
   const [abiertoAntes, setAbiertoAntes] = useState(false);

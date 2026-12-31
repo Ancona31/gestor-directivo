@@ -1,8 +1,8 @@
 "use client";
 
-import { enOrden } from "../_piso/cierres-en-orden";
+import { enOrden, useGuardarEnOrden } from "../_piso/cierres-en-orden";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Boton, clases, EnlaceTransicion, Hoja, Icono, type NombreIcono } from "@/componentes/ui";
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia } from "@/lib/datos/censo";
@@ -247,7 +247,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const { lugarAviso } = piso;
   const [dispositivo, setDispositivo] = useDispositivo();
   const pantalla = usePantallaModo(censo, estado, piso.oculto, dispositivo);
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useGuardarEnOrden();
   const [verTodos, setVerTodos] = useState(false);
   const [noAhora, setNoAhora] = useState<{ tareas: Tarea[]; titulo: string } | null>(null);
   /** Pasos (egresar…) que dije «No ahora» en esta visita: no se guardan (no son pendientes). */

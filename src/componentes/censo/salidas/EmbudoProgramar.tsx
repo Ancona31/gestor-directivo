@@ -14,10 +14,10 @@
  *   aparecerme un botón que diga programar y debe desplegarme el flujo de programación»). «Algo lo
  *   detiene» queda como secundario. Quien no programa ve el texto de siempre.
  */
-import { enOrden } from "@/app/(personal)/_piso/cierres-en-orden";
+import { enOrden, useGuardarEnOrden } from "@/app/(personal)/_piso/cierres-en-orden";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   Aviso,
@@ -192,7 +192,7 @@ function EstadoProgramar({
   const router = useRouter();
   const { condicion, falta } = estadoProgramar(programar);
   const [error, setError] = useState<string | null>(null);
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useGuardarEnOrden();
   const reloj = useReloj();
   const ahora = reloj.ahora().toISOString();
   const recomendaciones = recomendacionesDeFila(fila);

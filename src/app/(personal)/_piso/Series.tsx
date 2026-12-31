@@ -13,7 +13,7 @@
  * Sin aviso en el momento de una omisión (Ángel: «no hace falta una alerta»): solo queda registrada,
  * discreta, para cuando se pase visita o se abra la ficha.
  */
-import { enOrden } from "./cierres-en-orden";
+import { enOrden, useGuardarEnOrden } from "./cierres-en-orden";
 import {
   createContext,
   useCallback,
@@ -22,7 +22,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useTransition,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -653,7 +652,7 @@ function CambiarSerie({
 }) {
   const piso = usePiso();
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const [de, setDe] = useState<string | null>(null);
   // «En pausa» se ve movido en el acto; si la base dice que no, regresa (m3).
   const [enPausa, setEnPausa] = useState(false);

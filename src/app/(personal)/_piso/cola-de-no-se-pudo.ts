@@ -175,6 +175,7 @@ export function crearColaDeNoSePudo({
     descartar(id: string): void {
       cambio(sin(id));
     },
+    hayEnCamino: () => enCamino.size > 0,
     /** Espera a que termine lo que va en camino de esos, y de ninguno más. false: cambió la persona, ya no se manda. */
     async esperar(...aQuienes: readonly AQuien[]): Promise<boolean> {
       const suyos = [...enCamino].flatMap(([id, ps]) =>

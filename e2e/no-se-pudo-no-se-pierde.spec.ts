@@ -104,6 +104,15 @@ async function modoConMotivo(page: Page, telefono: boolean) {
   await zona.locator("[data-no-ahora]").first().click();
   await page.getByRole("dialog").getByText("Sin material", { exact: true }).click();
 }
+/** Su «No se pudo» del modo, detenido en camino y con la hoja ya cerrada. */
+async function modoEnCamino(page: Page, telefono: boolean) {
+  await modoConMotivo(page, telefono);
+  const lento = detenido();
+  const mandados = await envios(page, "sin_material", lento.pasar);
+  await enviarComun(page);
+  await cerrarHoja(page);
+  return { lento, mandados };
+}
 const enviarComun = (page: Page) => page.getByRole("dialog").locator("[data-seguir]").click();
 
 /** En el Resumen de piso, su prioritario tomado y la hoja «No se pudo» llena. */
@@ -236,12 +245,9 @@ for (const [aparato, vista] of [
   }) => {
     const TAC = "TAC de tobillo";
     const e = await escenario("rx_control", TAC, "A", true);
+    await e.actualizar(0);
     const page = await comoResidente(browser, e, vista);
-    await modoConMotivo(page, telefono);
-    const lento = detenido();
-    const mandados = await envios(page, "sin_material", lento.pasar);
-    await enviarComun(page);
-    await cerrarHoja(page);
+    const { lento, mandados } = await modoEnCamino(page, telefono);
     await ir(page, "/pendientes");
     await circulo(page, e).click({ timeout: 20_000 });
     expect(mandados()).toBe(1);
@@ -292,10 +298,11 @@ for (const [aparato, vista] of [
   test(`${aparato}: el egreso, que cierra todos los del paciente, espera a su «No se pudo»`, async ({
     browser,
   }) => {
-    const e = await escenario("otro", "Avisar al familiar");
+    const e = await escenario("solicitar_ambulancia");
     const page = await comoResidente(browser, e, vista);
-    const { lento } = await fichaEnCamino(page, e);
+    const { lento } = await modoEnCamino(page, telefono);
     await ir(page, `/censo/${e.pacientes[0].id}/egreso?tipo=defuncion`);
+    await page.getByRole("dialog").getByText("Ya no aplican").click({ timeout: 20_000 });
     const registrar = page.getByRole("button", { name: "Registrar defunción" });
     await esperarHidratacion(registrar);
     await registrar.click();
@@ -303,8 +310,36 @@ for (const [aparato, vista] of [
     expect(e.estado(0)).toBe("abierto");
     lento.soltar();
     await expect.poll(() => e.estado(0)).toBe("cancelado");
-    expect(delJefe(e)).toBe("1");
+    expect(comunes(e)).toBe("1 sin_material");
     await expect(aviso(page)).toHaveCount(0);
+    await page.context().close();
+  });
+
+  test(`${aparato}: con el «No se pudo» de uno colgado se cambia de pantalla y se guarda lo de otro`, async ({
+    browser,
+  }) => {
+    const e = await escenario("otro", "Avisar al familiar");
+    const page = await comoResidente(browser, e, vista);
+    const { ficha, lento } = await fichaEnCamino(page, e);
+    await e.agregar(0, "otro", "Lo de otra persona");
+    await page.waitForTimeout(5_000);
+    // Lo suyo espera su turno, con el botón ocupado: tocarlo dos veces no lo manda dos.
+    await ficha.getByRole("button", { name: "Opciones: Avisar al familiar" }).first().click();
+    await page.getByRole("button", { name: "No aplica", exact: true }).click();
+    const quitar = page.getByRole("button", { name: "No lo necesita", exact: true });
+    const deEl = await envios(page, e.pacientes[0].pendiente);
+    await quitar.dblclick();
+    await expect(quitar).toBeDisabled();
+    await ir(page, "/pendientes");
+    await expect(circulo(page, e, 1)).toBeVisible({ timeout: 5_000 });
+    await circulo(page, e, 1).click();
+    await expect.poll(() => e.estado(1)).toBe("resuelto");
+    expect(e.estado(0)).toBe("abierto");
+    lento.soltar();
+    await expect.poll(() => e.estado(0)).toBe("cancelado");
+    expect(delJefe(e)).toBe("1");
+    await page.waitForTimeout(1_000);
+    expect(deEl()).toBe(1);
     await page.context().close();
   });
 

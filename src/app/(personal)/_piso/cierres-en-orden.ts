@@ -1,6 +1,8 @@
 "use client";
 
+import { useCallback, useState, useTransition } from "react";
 import type { TipoPendiente } from "@/lib/dominio/censo/tipos";
+import { enSegundoPlano } from "@/lib/navegacion/acciones";
 import type { AQuien } from "./cola-de-no-se-pudo";
 import { noSePudo } from "./en-camino";
 
@@ -35,6 +37,21 @@ export function enOrden<A extends unknown[], R extends { ok: boolean }>(
     if (r.ok && cierra) for (const x of quienes) if (typeof x === "string") noSePudo.seCerro(x);
     return r;
   };
+}
+
+/**
+ * `useTransition` para lo que pasa por `enOrden`. Mientras una transición espera, React no deja cambiar de
+ * pantalla: si hay un «No se pudo» en camino va en segundo plano, con el botón igual de ocupado.
+ */
+export function useGuardarEnOrden(): [boolean, (f: () => Promise<void>) => void] {
+  const [enTransicion, iniciar] = useTransition();
+  const [esperando, setEsperando] = useState(0);
+  const guardar = useCallback((f: () => Promise<void>) => {
+    if (!noSePudo.hayEnCamino()) return iniciar(f);
+    setEsperando((n) => n + 1);
+    enSegundoPlano(() => f().finally(() => setEsperando((n) => n - 1)));
+  }, []);
+  return [enTransicion || esperando > 0, guardar];
 }
 
 /** Los de ese paciente que la acción cierra sola. Sin tipos: todos (egresar, anular el ingreso). */

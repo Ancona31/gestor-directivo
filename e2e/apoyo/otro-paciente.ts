@@ -99,6 +99,12 @@ export async function escenario(
       p_grave: true,
       p_motivo: "Sangrado activo",
     });
+  /** Otra persona hace la actualización de hoy: el modo ya no la propone antes que el pendiente. */
+  const actualizar = (n: number) =>
+    pedir(otra, "fn_actualizacion_diaria", {
+      p_estancia: pacientes[n].id,
+      p_valor: "sigue_igual",
+    });
   /** El jefe asigna su pendiente al otro residente: el renglón dice quién lo pidió y para quién. */
   const asignar = async (n: number, para = otro) => {
     const jefe = clienteAnonimo();
@@ -164,6 +170,7 @@ export async function escenario(
     agregar,
     conjunto,
     agravar,
+    actualizar,
     asignar,
     resolver,
     tomarTodos,

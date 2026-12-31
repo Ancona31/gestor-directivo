@@ -17,7 +17,7 @@
  * Todas se abren desde `piso.resolver` (contexto.tsx), así que valen igual en la ficha, Resumen de
  * piso y las listas. Un solo botón relleno por hoja.
  */
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import {
   cambioLoVisto,
@@ -48,7 +48,7 @@ import {
   cerrarPendienteAccion,
   residentesParaAsignarAccion,
 } from "./acciones-ciclo";
-import { enOrden } from "./cierres-en-orden";
+import { enOrden, useGuardarEnOrden } from "./cierres-en-orden";
 import { marcarPrioritarioAccion } from "./acciones-prioritarios";
 import { RecorteDeFoto, RenglonesDeFoto, useFotoDelPendiente } from "./FotoDelPendiente";
 import { esFraseACompletar, fraseDeLaNota, FRASES_OTRO, textoDeFrase } from "./frases-del-cierre";
@@ -189,7 +189,7 @@ export function HojaCierre({
     "apto" | "apto_con_recomendaciones" | "no_apto" | null
   >(null);
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const [de, setDe] = useState<string | null>(null);
   if ((abierta?.pendienteId ?? null) !== de) {
     setDe(abierta?.pendienteId ?? null);
@@ -473,7 +473,7 @@ export function HojaOtro({
 }) {
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const foto = useFotoDelPendiente(abierta);
   const campoNota = useRef<HTMLInputElement>(null);
   const [de, setDe] = useState<string | null>(null);
@@ -644,7 +644,7 @@ export function HojaAsignar({
   const [prioritario, setPrioritario] = useState(false);
   const [nota, setNota] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const abierto = abierta !== null;
   // Se conserva mientras la hoja sale: sus botones no cambian de golpe.
   const [alElegirGuarda, setAlElegirGuarda] = useState(guardaAlElegir);

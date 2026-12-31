@@ -14,11 +14,11 @@
  * añade con quién y cuándo (app.fn_agregar_resultado_pendiente) y la foto se liga igual; el cierre
  * original no se reescribe.
  */
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import { siFallaLaAccion, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 import { agregarResultadoAccion, cerrarPendienteAccion } from "./acciones-ciclo";
-import { enOrden } from "./cierres-en-orden";
+import { enOrden, useGuardarEnOrden } from "./cierres-en-orden";
 import type { Resultado } from "./acciones";
 import { GrupoAjustes, RenglonCampo } from "./AjustesDelPendiente";
 import { lineaDelTiempo, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
@@ -53,7 +53,7 @@ export function HojaLabEspecial({
 }) {
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const foto = useFotoDelPendiente(
     abierta,
     (p) => `Reporte: ${p.descripcion ?? p.texto}`,
