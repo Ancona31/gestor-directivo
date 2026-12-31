@@ -1023,3 +1023,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **Prueba:** en `quirofano-deshacer-la-de-hoy.spec.ts`, a 390, retrasando 1 s los GET con cabecera `rsc`; debe fallar sin el arreglo.
   - **Dónde:** carpeta `wt-155b` (en `develop` 2792e787d), navegador con `pw155b.sh` (exige `npm run build`), pila `qx-selector`. Después: PR, suscribirse, Rendimiento, y sha al Project Manager.
   - Sigue esperando a Ángel la ya suspendida al egresar (`respaldo-155-se-queda`).
+- **31-dic, 17:00 UTC · PR 467 (ccc9ca9cf):** «Deshacer» de la mesa en teléfono, hecho y probado (52 de 52 en navegador, 5776 unitarias). Espera la CI y a Rendimiento con MCP; luego, sha al Project Manager diciéndole el límite: si la persona sale de la mesa antes de que termine la actualización, ese deshacer no se manda.
