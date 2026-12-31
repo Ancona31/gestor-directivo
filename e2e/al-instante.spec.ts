@@ -389,29 +389,41 @@ test("lo de otra persona llega con el toque a otro módulo en camino: se llega a
 });
 
 /**
- * Apunta fuera de la página si `texto` llega a verse, en este documento y en los que sigan: al entrar otra
- * persona la app puede recargarse a propósito, y lo apuntado en la página se iría con ella.
+ * Apunta fuera de la página si `texto` llega a verse desde que se está en `ruta`, en este documento y en los
+ * que sigan: al entrar otra persona la app puede recargarse a propósito, y lo apuntado en la página se iría con
+ * ella. Se pone antes de ir a `ruta`, para no perder su primer cuadro.
  */
-async function vigilarQueNoSeVea(page: Page, texto: string) {
+async function vigilarQueNoSeVea(page: Page, texto: string, ruta: string) {
+  let llego = false;
   let visto = false;
-  await page.exposeFunction("seVio", () => void (visto = true));
-  const mirar = (buscado: string) => {
-    const w = window as unknown as { seVio: () => void; __cuadros: number };
+  await page.exposeFunction("seMiro", (enRuta: boolean, seVe: boolean) => {
+    llego ||= enRuta;
+    visto ||= llego && seVe;
+  });
+  const mirar = ([buscado, suya]: string[]) => {
+    const w = window as unknown as {
+      seMiro: (enRuta: boolean, seVe: boolean) => void;
+      __cuadros: number;
+    };
     w.__cuadros = 0;
+    let antes = "";
     const cuadro = () => {
       // Al empezar a cargar todavía no hay `body`.
       if (document.body) {
         w.__cuadros += 1;
-        if (document.body.innerText.includes(buscado)) w.seVio();
+        const enRuta = location.pathname === suya;
+        const seVe = document.body.innerText.includes(buscado);
+        if (antes !== (antes = `${enRuta} ${seVe}`)) w.seMiro(enRuta, seVe);
       }
       requestAnimationFrame(cuadro);
     };
     cuadro();
   };
-  await page.addInitScript(mirar, texto);
-  await page.evaluate(mirar, texto);
+  await page.addInitScript(mirar, [texto, ruta]);
+  await page.evaluate(mirar, [texto, ruta]);
   return async () => {
-    // Que siga mirando el documento de ahora: si no, no haberlo visto no diría nada.
+    // Que haya mirado desde `ruta` y siga mirando el documento de ahora: si no, no haberlo visto no diría nada.
+    expect(llego).toBe(true);
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __cuadros?: number }).__cuadros))
       .toBeGreaterThan(0);
@@ -482,13 +494,13 @@ for (const tarda of [false, true])
         await ruta.fallback().catch(() => undefined);
       });
     }
+    const seVioLaAnterior = await vigilarQueNoSeVea(page, uno, "/desbloquear");
     // Sale con el toque o, si el en vivo compara otra vez justo entonces, sola y volviendo a /censo:
     // las dos están bien. Si sale sola, el enlace ya no está para tocarlo.
     await pestana(page, "/hoy")
       .click({ timeout: 5_000 })
       .catch(() => {});
     await expect(page).toHaveURL(/\/desbloquear/, { timeout: 20_000 });
-    const seVioLaAnterior = await vigilarQueNoSeVea(page, uno);
     await pantallasLentas(page, 1_500);
     await entrar(dos, "246813");
     avisar();
