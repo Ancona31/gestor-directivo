@@ -1,4 +1,11 @@
-import { laPusoUnaPantalla, llegoNext, normal, olvidarPropia } from "./direccion-propia";
+import {
+  laPusoUnaPantalla,
+  llegoNext,
+  normal,
+  olvidarPropia,
+  verPuesta,
+  vigente,
+} from "./direccion-propia";
 import { leerSenales, OPCIONES_EN_VIVO } from "./momento-seguro";
 
 /**
@@ -51,6 +58,9 @@ export function anotarNavegacion(url: string, tipo: string) {
  * a una que puso la pantalla llega dos veces: con esa y con la que sí se leyó. Se relee en la segunda.
  */
 export function anotarLlegada(deNext = window.location.href): boolean {
+  // Se volvió antes de atender esta llegada: es la de la pantalla que se deja, y el aviso es de la otra.
+  if (regreso && vigente(verPuesta(), normal(deNext)) !== normal(window.location.href))
+    return false;
   const vuelta = llegoNext(normal(deNext));
   if (vuelta === "sanando") return false;
   if (vuelta === "sanada") {
@@ -70,6 +80,9 @@ export function anotarLlegada(deNext = window.location.href): boolean {
   porReleer = false;
   return releer;
 }
+
+/** La pantalla cambió su dirección antes de pedir la relectura que se le dijo: le sigue tocando. */
+export const devolverRelectura = () => void (porReleer = true);
 
 /** El toque a otra pantalla se canceló (sin-red.ts): se sigue en esta, y lo que esperaba a que llegara se pide ya. */
 export function anotarCancelacion() {

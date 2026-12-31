@@ -103,7 +103,6 @@ import { huecoDeLesion } from "@/lib/dominio/censo/estudios-de-imagen";
 import {
   crearPedidoAccion,
   leerCargaAccion,
-  leerRegistroAccion,
   marcarGraveAccion,
   marcarVistosAccion,
   reasignarAccion,
@@ -225,6 +224,8 @@ import {
 import { AfiliacionQueSeCopia, NombreQueSeCopia } from "./CopiarIdentidad";
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 import { rutaProgramar, rutaUrgenciaDe } from "@/lib/navegacion/programar";
+import { leerAparte } from "@/lib/navegacion/fila";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** Estudios y documentos vivos del paciente (conteo del servidor en la fila del censo). */
 function totalAdjuntos(p: PacienteDelCenso): number {
@@ -2697,7 +2698,7 @@ function Reasignar({
     if (!abierto) return;
     let vigente = true;
     // Sin red la acción rechaza: se muestra como un error del Resultado (no "cargando" sin fin).
-    void leerCargaAccion()
+    void soloLeer(leerCargaAccion)
       .catch((e: unknown): Awaited<ReturnType<typeof leerCargaAccion>> => ({
         ok: false,
         error: sinRespuesta(e),
@@ -3125,7 +3126,7 @@ function Registro({ estanciaId }: { estanciaId: string }) {
     let vigente = true;
     iniciar(async () => {
       // Sin red la acción rechaza; dentro de una transición eso subía al límite de la ficha.
-      const r = await leerRegistroAccion(estanciaId).catch((e: unknown) => {
+      const r = await leerAparte("registroDeCambios", { estanciaId }).catch((e: unknown) => {
         sinRespuesta(e);
         return null;
       });

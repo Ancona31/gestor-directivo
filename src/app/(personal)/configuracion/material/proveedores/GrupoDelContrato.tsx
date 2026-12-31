@@ -40,6 +40,7 @@ import { AvisoCambios } from "./AvisoCambios";
 import { BotonIcono, ConfirmarAjuste, Grupo } from "./piezas";
 import { TarjetaDeChoque } from "./TarjetaDeChoque";
 import { useDosValores } from "./useDosValores";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -100,7 +101,7 @@ export function GrupoDelContrato({
   useEffect(() => {
     if (inicial) return;
     let vigente = true;
-    void leerGrupo(id)
+    void soloLeer(leerGrupo, id)
       .catch(siFallaLaAccion(() => ({ ok: false as const, error: "No hubo conexión." })))
       .then((r) => {
         if (!vigente) return;
@@ -218,7 +219,7 @@ export function GrupoDelContrato({
   /** Tras «Dejar lo de ahora» o un rechazo por versión vieja: el grupo como quedó. Si no se pudo leer, sigue el que hay. */
   function releer() {
     setCambio(true);
-    void leerGrupo(id)
+    void soloLeer(leerGrupo, id)
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
         if (r.ok) setG(r.valor);

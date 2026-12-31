@@ -11,14 +11,12 @@ import {
 } from "@/lib/dominio/quirofano/mesa/extemporanea";
 import type { LecturaMesa, SolicitudPorAutorizar } from "@/lib/dominio/quirofano/mesa/tipos";
 import { fallaDeAccion, fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import {
-  autorizarAccion,
-  leerPorAutorizarAccion,
-} from "@/lib/servidor/quirofano/mesa/extemporanea";
+import { autorizarAccion } from "@/lib/servidor/quirofano/mesa/extemporanea";
 import { ChipServicio } from "../ChipServicio";
 import { useLectura } from "./usar-lectura";
 import "../mesa.css";
 import "./extemporanea.css";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 export interface PropsBandejaPorAutorizar {
   lectura: LecturaMesa;
@@ -44,7 +42,10 @@ export function BandejaPorAutorizar({ lectura, alAbrirCirugia }: PropsBandejaPor
   const [mensaje, setMensaje] = useState<{ texto: string; tono: "exito" | "error" } | null>(null);
   const moderador = lectura.rol === "moderador";
   const [leida, recargar] = useLectura(
-    () => leerPorAutorizarAccion().catch(fallaDeAccionCallada),
+    () =>
+      leerAparte("bandejaDeLaMesa")
+        .then((b) => b.porAutorizar)
+        .catch(fallaDeAccionCallada),
     moderador,
     `${lectura.generadoEn}|${lectura.porAutorizar}`,
   );

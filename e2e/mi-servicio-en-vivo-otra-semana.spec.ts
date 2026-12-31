@@ -1,4 +1,4 @@
-import { idsDeAcciones, releeLaPagina, seguirPeticiones } from "./apoyo/red";
+import { releeLaPagina, rutaAparte, seguirPeticiones } from "./apoyo/red";
 import { expect, test, type Page } from "@playwright/test";
 import { oirAvisos } from "./apoyo/avisos-del-canal";
 import {
@@ -130,10 +130,9 @@ test("lo de Piso de quien solo está en una semana adelantada la tira de la memo
   psql(`select app.colegiada_al_dia('${uuid(e.unidadId)}', now())`);
   // Al quedar en vivo, Quirófano y el marco de Piso comparan una vez con la base. Si lo hacen después del cambio, releen
   // y está bien: aquí se mide lo que hace el aviso, así que se espera a que las dos hayan contestado.
-  const comparadas = ["versionQuirofanoAccion", "versionEnVivoAccion"].map((nombre) => {
-    const ids = idsDeAcciones([nombre]);
-    return seguirPeticiones(page, (r) => ids.has(r.headers()["next-action"] ?? ""));
-  });
+  const comparadas = (["versionDeQuirofano", "versionDelPiso"] as const).map((nombre) =>
+    seguirPeticiones(page, (r) => rutaAparte(nombre).test(r.url())),
+  );
   await abrirSemana(page, e);
   const camaEnMemoria = (cama: string) =>
     expect(() => expect(vecinas.at(-1) ?? "").toContain(`"cama":"${cama}"`)).toPass({

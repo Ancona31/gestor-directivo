@@ -6,6 +6,7 @@ import {
   anotarLeidaTrasEsperar,
   anotarNavegacion,
   anotarLlegada,
+  devolverRelectura,
   mismaDireccion,
   releer,
   yaSeLeyo,
@@ -151,6 +152,27 @@ describe("la dirección con que se armó la pantalla", () => {
       expect(releer(router)).toBe(true);
       expect(pedidas()).toEqual([2, 0]);
     });
+  });
+
+  it("«atrás» antes de atender la llegada a otra: la relectura es de la pantalla a la que se vuelve", () => {
+    estarEn("/censo/1/grave");
+    anotarNavegacion("/censo/1/grave", "push");
+    anotarLlegada("/censo/1/grave?");
+    anotarNavegacion("/mas", "push");
+    anotarNavegacion("/censo/1/grave", "traverse");
+    expect(anotarLlegada("/mas?")).toBe(false);
+    expect(anotarLlegada("/censo/1/grave?")).toBe(true);
+    expect(mismaDireccion()).toBe(true);
+    expect(anotarLlegada("/censo/1/grave?")).toBe(false);
+  });
+
+  it("si la pantalla cambia su dirección antes de releer, la relectura sigue pendiente, y una sola vez", () => {
+    anotarNavegacion("/hoy", "traverse");
+    expect(anotarLlegada("/hoy?")).toBe(true);
+    devolverRelectura();
+    estarEn("/hoy?paso=2");
+    expect(anotarLlegada("/hoy?paso=2")).toBe(true);
+    expect(anotarLlegada("/hoy?paso=2")).toBe(false);
   });
 
   it("con un envío en curso relee haciendo fila, sin navegar", () => {

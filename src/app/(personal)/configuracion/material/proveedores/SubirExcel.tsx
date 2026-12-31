@@ -79,6 +79,7 @@ import { AvisoCambios } from "./AvisoCambios";
 import { EjemplosExcel } from "./EjemplosExcel";
 import { CotejoExcel } from "./CotejoExcel";
 import { Grupo } from "./piezas";
+import { conTope } from "@/lib/navegacion/fila";
 
 export interface ContratoParaExcel {
   id: string;
@@ -103,8 +104,8 @@ const ACCIONES: AccionesExcel = {
   ensayarExcel,
   aplicarExcel,
   deshacerCarga,
-  leerAcomodo,
-  fichaDeClave,
+  leerAcomodo: conTope(leerAcomodo),
+  fichaDeClave: conTope(fichaDeClave),
 };
 
 /** Lo que cabe en una acción del servidor (1 MB), con holgura. */

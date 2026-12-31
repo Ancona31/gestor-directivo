@@ -3,14 +3,7 @@
 import { NO_SE_PUDO_COMPROBAR, SIN_COMPROBAR } from "@/lib/acceso/sin-comprobar";
 import { ErrorCenso, fallaCenso } from "@/lib/datos/censo";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
-import {
-  anularVistoPase,
-  leerHistorialDeEstancia,
-  leerHistorialDelPase,
-  marcarVistoPase,
-  type VistoMarcado,
-} from "@/lib/datos/pase";
-import type { DatosHistorialPase, PaginaHistorial } from "@/lib/dominio/pase/historial";
+import { anularVistoPase, marcarVistoPase, type VistoMarcado } from "@/lib/datos/pase";
 import type { Resultado } from "../../_piso/acciones";
 
 /**
@@ -63,29 +56,4 @@ export async function anularVistoAccion(vistoId: string): Promise<Resultado<null
     await anularVistoPase(c, vistoId);
     return null;
   });
-}
-
-/**
- * Historial del internamiento de un paciente (p16): solo lectura, con la sesión de quien mira (la
- * RLS y las funciones de la base deciden qué ve). No cambia nada.
- */
-export async function leerHistorialDelPaseAccion(
-  estanciaId: string,
-): Promise<Resultado<DatosHistorialPase>> {
-  if (!UUID.test(estanciaId)) return { ok: false, error: "No se encontró al paciente." };
-  return conSesion((c) => leerHistorialDelPase(c, estanciaId));
-}
-
-/**
- * Una página del historial completo del internamiento (1001), lo más reciente primero. `antes`: el
- * `siguiente` de la página anterior (null para la primera). Solo lectura.
- */
-export async function leerPaginaHistorialAccion(
-  estanciaId: string,
-  antes: string | null,
-): Promise<Resultado<PaginaHistorial>> {
-  if (!UUID.test(estanciaId)) return { ok: false, error: "No se encontró al paciente." };
-  if (antes !== null && (typeof antes !== "string" || !Number.isFinite(Date.parse(antes))))
-    return { ok: false, error: "No se entendió hasta dónde leer." };
-  return conSesion((c) => leerHistorialDeEstancia(c, estanciaId, antes));
 }

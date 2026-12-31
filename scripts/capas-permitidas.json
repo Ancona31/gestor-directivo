@@ -1,7 +1,6 @@
 {
   "base": {
     "src/app/(personal)/_acceso/BandejaColegiada.tsx": 1,
-    "src/app/(personal)/_piso/acciones-en-vivo.ts": 1,
     "src/app/(personal)/_piso/acciones-pedir.ts": 1,
     "src/app/(personal)/_piso/datos.ts": 1,
     "src/app/(personal)/_piso/formatos/acciones.ts": 1,

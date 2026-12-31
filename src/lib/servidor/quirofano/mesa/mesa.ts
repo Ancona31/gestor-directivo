@@ -13,21 +13,10 @@ import * as casos from "@/lib/datos/quirofano/mesa/operaciones";
 
 type Datos<F extends (...a: never[]) => unknown> = Parameters<F>[1];
 
-export async function leerMesaSemanaAccion(d: Datos<typeof lecturas.leerMesaSemana>) {
-  return lecturas.leerMesaSemana(await clienteServidor(), d);
-}
-export async function leerMesaMesAccion(d: Datos<typeof lecturas.leerMesaMes>) {
-  return lecturas.leerMesaMes(await clienteServidor(), d);
-}
-export async function leerCirugiasMesaAccion(d: Datos<typeof lecturas.leerCirugiasMesa>) {
-  return lecturas.leerCirugiasMesa(await clienteServidor(), d);
-}
 export async function leerColaMesaAccion(d: Datos<typeof lecturas.leerColaMesa>) {
   return lecturas.leerColaMesa(await clienteServidor(), d);
 }
-export async function leerBandejaMesaAccion() {
-  return lecturas.leerBandejaMesa(await clienteServidor());
-}
+
 export async function apartarAccion(d: Datos<typeof casos.apartar>) {
   return casos.apartar(await clienteServidor(), d);
 }

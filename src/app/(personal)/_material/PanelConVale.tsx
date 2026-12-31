@@ -11,6 +11,7 @@ import { leerPedido, pedirMaterial } from "./acciones";
 import { fuentesDePedir } from "./fuentes";
 import { ImprimirVale } from "./ImprimirVale";
 import { useReleerPantalla } from "./useReleerPantalla";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** De quién es el pedido y su operación (los sistemas de esa operación salen primero). */
 export interface ParaQuien {
@@ -71,7 +72,7 @@ export function PanelConVale({
       alCerrar={alCerrar}
       paciente={paciente}
       alDejar={async () => {
-        const r = await leerPedido(destino).catch(siFallaLaAccion(SIN_CONEXION));
+        const r = await soloLeer(leerPedido, destino).catch(siFallaLaAccion(SIN_CONEXION));
         alFallar?.();
         return r.ok ? r.valor : null;
       }}

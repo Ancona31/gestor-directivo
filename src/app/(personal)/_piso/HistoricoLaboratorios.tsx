@@ -52,10 +52,10 @@ import {
   type Nivel,
   type Periodo,
 } from "@/lib/dominio/historico-labs";
-import { leerHistoricoLabsAccion } from "./acciones-adjuntos";
 import { useVersionEnVivo } from "./EnVivo";
 import { ErrorDeLectura, sinRespuesta } from "./HistorialPendientes";
 import { AnotadosComoTexto } from "./TextosDeLaboratorio";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 type Seleccion = ClaveParametro | `otro:${string}`;
 
@@ -162,7 +162,7 @@ export function HistoricoLaboratorios({
   useEffect(() => {
     if (!abierto) return;
     let vigente = true;
-    leerHistoricoLabsAccion(estanciaId).then(
+    leerAparte("historicoDeLaboratorios", { estanciaId }).then(
       (r) => {
         if (!vigente) return;
         if (!r.ok) return setError(r.error);

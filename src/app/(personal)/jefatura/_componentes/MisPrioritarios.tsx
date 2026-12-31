@@ -20,6 +20,7 @@ import {
 } from "../../_piso/acciones-prioritarios";
 import type { ResidenteParaPedir } from "../../_piso/residentes-para-asignar";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * «Mis prioritarios» del tablero (celda de «Solo tú lo resuelves»; 0380): cada prioritario abierto
@@ -173,7 +174,9 @@ function RenglonJefe({
             dirigiendo
               ? setDirigiendo(null)
               : iniciar(async () => {
-                  const r = await prepararPrioritarioAccion().catch(siFallaLaAccion(() => null));
+                  const r = await soloLeer(prepararPrioritarioAccion).catch(
+                    siFallaLaAccion(() => null),
+                  );
                   if (r?.ok) setDirigiendo(r.valor.residentes);
                   else setError(r && !r.ok ? r.error : "No hubo conexión.");
                 })

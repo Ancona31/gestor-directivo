@@ -30,14 +30,7 @@ export async function guardarRequisitosAccion(d: Datos<typeof casos.guardarRequi
 }
 
 // P5: salas (días × turnos y servicios), servicios de apoyo nuevos y palomitas con protocolo.
-export async function leerConfiguracionCompletaAccion() {
-  const cliente = await clienteServidor();
-  const [config, salas] = await Promise.all([
-    lecturas.leerConfiguracionMesa(cliente),
-    configuracion.leerSalasMesa(cliente),
-  ]);
-  return { config, salas };
-}
+
 export async function guardarDiasSalaAccion(d: Datos<typeof configuracion.guardarDiasSala>) {
   return configuracion.guardarDiasSala(await clienteServidor(), d);
 }

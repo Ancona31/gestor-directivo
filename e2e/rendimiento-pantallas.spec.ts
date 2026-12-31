@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
-import { esAccion } from "./apoyo/red";
+import { esAccion, rutaAparte } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -261,15 +261,16 @@ test("volver a la pestaña: sin cambios no relee; con cambios, sí; muy viejo o 
   await expect(() => expect(n.lecturas).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
   await page.waitForTimeout(2_000);
 
-  // La comparación (una acción sin argumentos) no llega: se relee como siempre.
+  // La comparación no llega: se relee como siempre.
   n.lecturas = 0;
-  await page.route("**/censo", (ruta) =>
-    esAccion(ruta.request()) && ruta.request().postData() === "[]"
-      ? ruta.abort("connectionreset")
-      : ruta.fallback(),
-  );
+  let comparo = 0;
+  await page.route(rutaAparte("versionDelPiso"), (ruta) => {
+    comparo += 1;
+    return ruta.abort("connectionreset");
+  });
   await volver(page, 25);
   await expect(() => expect(n.lecturas).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+  expect(comparo).toBeGreaterThan(0);
 });
 
 // ── 3. Ver un pendiente nuevo ──────────────────────────────────────────────────

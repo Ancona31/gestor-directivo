@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { avisoVisto, tarjetaVista } from "./apoyo/avisos";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
 import { entrarJefe } from "./apoyo/mi-servicio-bloques";
+import { esRelectura } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { camasDelCatalogo, estancia, pacienteEn, type OpcionesPaciente } from "./apoyo/salidas";
 import {
@@ -88,7 +89,7 @@ for (const embudo of ["egreso", "grave", "cama"])
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`/${embudo}$`));
       await expect(pantalla).toContainText("377", T);
-      await expect(pantalla).not.toContainText("301");
+      await expect(pantalla).not.toContainText(/\b301\b/);
       await expect(actualizando(page)).toHaveCount(0, T);
     });
 
@@ -280,7 +281,7 @@ test("«atrás» a «Sale de la unidad»: pregunta por la cama que tiene ahora",
   const d = await sembrar();
   const pantalla = await abrirIrYVolver(page, d, "fuera", () => d.cambiarCama("377"));
   await expect(cambio(page, "cama")).toContainText("Ahora: 377", T);
-  await expect(pantalla).not.toContainText("301");
+  await expect(pantalla).not.toContainText(/\b301\b/);
   await expect(actualizando(page)).toHaveCount(0, T);
 });
 
@@ -421,3 +422,49 @@ test("«atrás» y enseguida otro módulo: el toque no espera a la relectura", a
   await expect(fila).toBeVisible({ timeout: 2_000 });
   await expect(page).toHaveURL(/\/censo$/);
 });
+
+/** Los ocho pasos que se abren desde el paciente, cada uno en su pantalla. */
+const PASOS: [string, Partial<OpcionesPaciente>?][] = [
+  ["egreso"],
+  ["grave"],
+  ["cama"],
+  ["fuera"],
+  ["alta-demorada", { estado: "listo_para_alta" }],
+  ["tercer-nivel"],
+  ["actualizar"],
+  ["requiere-cirugia"],
+];
+for (const [paso, o] of PASOS)
+  test(`«atrás» en el acto, antes de que la otra pantalla termine de llegar: ${paso} se relee`, async ({
+    page,
+  }) => {
+    const d = await sembrar(o);
+    await entrarComoResidente(page, d.s);
+    await page.goto(`/censo/${d.estanciaId}/${paso}`);
+    const pantalla = page.locator("main").locator("visible=true").first();
+    await esperarHidratacion(pantalla.getByRole("button").first());
+    await d.cambiarCama("377");
+    let releyo = 0;
+    page.on("request", (r) => {
+      if (esRelectura(r, `/censo/${d.estanciaId}/${paso}`)) releyo += 1;
+    });
+    // En cuanto Next pone la dirección de Más se regresa, y el teléfono sigue ocupado un momento.
+    await page.evaluate(() => {
+      const poner = history.pushState.bind(history);
+      history.pushState = (estado, titulo, url) => {
+        poner(estado, titulo, url);
+        if (!String(url).includes("/mas")) return;
+        history.pushState = poner;
+        history.back();
+        const hasta = performance.now() + 120;
+        while (performance.now() < hasta);
+      };
+      const w = window as unknown as { next: { router: { push: (h: string) => void } } };
+      w.next.router.push("/mas");
+    });
+    await expect.poll(() => releyo, T).toBeGreaterThan(0);
+    await expect(page).toHaveURL((u) => u.pathname.endsWith(`/${paso}`));
+    await expect(actualizando(page)).toHaveCount(0, T);
+    // Donde el paso dice la cama, dice la de ahora.
+    await expect(pantalla).not.toContainText(/\b301\b/);
+  });

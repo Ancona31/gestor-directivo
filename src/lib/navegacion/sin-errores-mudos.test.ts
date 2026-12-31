@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ = resolve(__dirname, "../../..");
 const SRC = join(RAIZ, "src");
+const FILA = join(SRC, "lib/navegacion/fila.ts");
 
 function archivos(dir: string): string[] {
   const salida: string[] = [];
@@ -59,8 +60,12 @@ function accionesImportadas(ruta: string, fuente: ts.SourceFile): Set<string> {
   for (const s of fuente.statements) {
     if (!ts.isImportDeclaration(s) || !ts.isStringLiteral(s.moduleSpecifier)) continue;
     const destino = resolverModulo(ruta, s.moduleSpecifier.text);
-    if (!destino || directivaDe(destino) !== "use server") continue;
     const c = s.importClause;
+    // Lo que se lee aparte también rechaza si no hay respuesta.
+    if (destino === FILA && c?.namedBindings && ts.isNamedImports(c.namedBindings))
+      for (const e of c.namedBindings.elements)
+        if (e.name.text === "leerAparte") nombres.add("leerAparte");
+    if (!destino || directivaDe(destino) !== "use server") continue;
     if (!c || c.isTypeOnly) continue;
     if (c.name) nombres.add(c.name.text);
     if (c.namedBindings && ts.isNamedImports(c.namedBindings))
@@ -109,8 +114,10 @@ function laDeEnOrden(n: ts.Node): ts.Expression | null {
 function nombreLlamado(e: ts.Expression): string | null {
   if (!ts.isCallExpression(e)) return null;
   const c = laDeEnOrden(e.expression) ?? e.expression;
-  if (ts.isIdentifier(c)) return c.text;
-  return null;
+  if (!ts.isIdentifier(c)) return null;
+  // `soloLeer(accion, …)` es llamar a la acción.
+  const [accion] = e.arguments;
+  return c.text === "soloLeer" && accion && ts.isIdentifier(accion) ? accion.text : c.text;
 }
 
 export function erroresMudos(ruta: string, texto: string): string[] {
@@ -153,25 +160,25 @@ describe("acciones de servidor sin errores mudos", () => {
     const ruta = join(SRC, "app/(personal)/_piso/ejemplo-sembrado.tsx");
     const texto = [
       '"use client";',
-      'import { misAsignadosAccion } from "./acciones-asignados";',
+      'import { marcarVistosAccion } from "./acciones-asignados";',
       "async function f() {",
-      "  const a = await misAsignadosAccion().catch(() => null);",
-      "  const b = await misAsignadosAccion()",
+      "  const a = await marcarVistosAccion().catch(() => null);",
+      "  const b = await marcarVistosAccion()",
       "    .then((x) => x)",
       "    .catch(() => undefined);",
-      "  misAsignadosAccion().then(() => 1, () => 2);",
-      "  const c = await misAsignadosAccion().catch((e) => e);",
-      "  const d = await misAsignadosAccion().catch((_e) => null);",
-      "  await enOrden(misAsignadosAccion)().catch(() => null);",
+      "  marcarVistosAccion().then(() => 1, () => 2);",
+      "  const c = await marcarVistosAccion().catch((e) => e);",
+      "  const d = await marcarVistosAccion().catch((_e) => null);",
+      "  await enOrden(marcarVistosAccion)().catch(() => null);",
       "  return [a, b, c, d];",
       "}",
     ].join("\n");
     expect(erroresMudos(ruta, texto)).toEqual([
-      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:4 misAsignadosAccion(…).catch(() => …)",
-      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:7 misAsignadosAccion(…).catch(() => …)",
-      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:8 misAsignadosAccion(…).then(() => …)",
-      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:10 misAsignadosAccion(…).catch(() => …)",
-      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:11 misAsignadosAccion(…).catch(() => …)",
+      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:4 marcarVistosAccion(…).catch(() => …)",
+      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:7 marcarVistosAccion(…).catch(() => …)",
+      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:8 marcarVistosAccion(…).then(() => …)",
+      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:10 marcarVistosAccion(…).catch(() => …)",
+      "src/app/(personal)/_piso/ejemplo-sembrado.tsx:11 marcarVistosAccion(…).catch(() => …)",
     ]);
   });
 });
@@ -209,6 +216,7 @@ const CAPTURAN = new Set([
   "autenticarCon",
   // En vivo: sin canal, sondea.
   "transporteSupabase",
+  "transporteQuirofano",
 ]);
 /** «Componente.propiedad» que captura la acción que recibe. */
 const RECEPTORES = new Set([
@@ -228,13 +236,10 @@ const PENDIENTES_DE_CAPTURA: Record<string, number> = {
   "src/app/(personal)/configuracion/material/proveedores/AltaContrato.tsx": 2,
   "src/app/(personal)/configuracion/material/proveedores/SubirExcel.tsx": 6,
   "src/app/(personal)/quirofano/_externa/MisSolicitudes.tsx": 1,
-  "src/app/(personal)/quirofano/_mi-servicio/enVivo.ts": 1,
-  "src/app/(personal)/quirofano/_solicitudes/Concentrado.tsx": 3,
+  "src/app/(personal)/quirofano/_solicitudes/Concentrado.tsx": 2,
   "src/app/(personal)/quirofano/cierre/_cierre/FormularioCierre.tsx": 1,
   "src/app/(personal)/quirofano/configuracion/_configuracion/CicloColegiada.tsx": 2,
   "src/app/(personal)/quirofano/configuracion/_configuracion/EnlaceYActas.tsx": 1,
-  "src/app/(personal)/quirofano/configuracion/_configuracion/ServiciosHospital.tsx": 1,
-  "src/app/(personal)/quirofano/configuracion/_configuracion/en-vivo.ts": 1,
   "src/componentes/quirofano/BuscadorProcedimiento.tsx": 1,
   "src/componentes/quirofano/EncabezadoCiclo.tsx": 5,
   "src/componentes/quirofano/mesa/FichaCirugia.tsx": 5,
@@ -243,7 +248,6 @@ const PENDIENTES_DE_CAPTURA: Record<string, number> = {
   "src/componentes/quirofano/mesa/PanelBandeja.tsx": 3,
   "src/componentes/quirofano/mi-servicio/prestamos/FichaPrestado.tsx": 1,
   "src/componentes/quirofano/mi-servicio/prestamos/HojaPrestar.tsx": 1,
-  "src/componentes/quirofano/mi-servicio/telefono/useDatosMs.ts": 1,
   "src/componentes/quirofano/pendientes/EmbudoPendiente.tsx": 1,
 };
 
@@ -361,6 +365,7 @@ export function llamadasSinCaptura(ruta: string, texto: string): string[] {
     for (let p = e.parent; p; e = p, p = p.parent) {
       if ((ts.isVariableDeclaration(p) || ts.isBindingElement(p)) && p.initializer === e)
         return ts.isIdentifier(p.name) ? p.name.text : null;
+      if (ts.isCallExpression(p) && p.expression.getText() === "conTope") continue;
       if (!ts.isConditionalExpression(p) && !ts.isParenthesizedExpression(p)) return null;
     }
     return null;
@@ -370,7 +375,10 @@ export function llamadasSinCaptura(ruta: string, texto: string): string[] {
     let e = n;
     for (let p = e.parent; p; e = p, p = p.parent) {
       if (laDeEnOrden(p) === e) continue;
-      if (ts.isCallExpression(p)) return p.expression === e ? p : null;
+      if (ts.isCallExpression(p))
+        return p.expression === e || (p.expression.getText() === "soloLeer" && p.arguments[0] === e)
+          ? p
+          : null;
       if (!ts.isConditionalExpression(p) && !ts.isParenthesizedExpression(p)) return null;
     }
     return null;
@@ -423,40 +431,40 @@ describe("acciones de servidor capturadas", () => {
     const ruta = join(SRC, "app/(personal)/_piso/ejemplo-sembrado.tsx");
     const texto = [
       '"use client";',
-      'import { misAsignadosAccion } from "./acciones-asignados";',
+      'import { marcarVistosAccion } from "./acciones-asignados";',
       "async function mal(si: boolean, otra: () => void) {",
-      "  await misAsignadosAccion();",
-      "  void misAsignadosAccion().then((x) => x);",
-      "  iniciar(async () => { await misAsignadosAccion(); });",
-      "  try { await misAsignadosAccion(); } finally { otra(); }",
-      "  const a = si ? misAsignadosAccion : otra;",
+      "  await marcarVistosAccion();",
+      "  void marcarVistosAccion().then((x) => x);",
+      "  iniciar(async () => { await marcarVistosAccion(); });",
+      "  try { await marcarVistosAccion(); } finally { otra(); }",
+      "  const a = si ? marcarVistosAccion : otra;",
       "  await a();",
-      "  return <Lista alTocar={misAsignadosAccion} />;",
+      "  return <Lista alTocar={marcarVistosAccion} />;",
       "}",
       "async function enSuTurno() {",
-      "  await enOrden(misAsignadosAccion)();",
-      "  await enOrden(misAsignadosAccion, { de: 1 })().catch(noSabemos);",
+      "  await enOrden(marcarVistosAccion)();",
+      "  await enOrden(marcarVistosAccion, { de: 1 })().catch(noSabemos);",
       "}",
       "async function bien(si: boolean) {",
-      "  await misAsignadosAccion().catch(noSabemos);",
-      "  void misAsignadosAccion().then((x) => x).catch(noSabemos);",
-      "  try { await misAsignadosAccion(); } catch { return; }",
-      "  guardarAccion(iniciar, { accion: misAsignadosAccion, args: () => [] }, () => null);",
-      "  guardarAccion(iniciar, { accion: () => (si ? misAsignadosAccion() : nada()) }, () => null);",
+      "  await marcarVistosAccion().catch(noSabemos);",
+      "  void marcarVistosAccion().then((x) => x).catch(noSabemos);",
+      "  try { await marcarVistosAccion(); } catch { return; }",
+      "  guardarAccion(iniciar, { accion: marcarVistosAccion, args: () => [] }, () => null);",
+      "  guardarAccion(iniciar, { accion: () => (si ? marcarVistosAccion() : nada()) }, () => null);",
       "  const hacer = (f: () => Promise<unknown>) => iniciar(async () => { await f().catch(noSabemos); });",
-      "  hacer(() => misAsignadosAccion());",
+      "  hacer(() => marcarVistosAccion());",
       "  const { guardar } = useCambios();",
-      "  guardar(() => misAsignadosAccion(), () => null);",
-      "  return <BuscarNombre buscar={misAsignadosAccion} />;",
+      "  guardar(() => marcarVistosAccion(), () => null);",
+      "  return <BuscarNombre buscar={marcarVistosAccion} />;",
       "}",
     ].join("\n");
     expect(llamadasSinCaptura(ruta, texto).map((h) => h.split(":")[1])).toEqual([
-      "4 misAsignadosAccion",
-      "5 misAsignadosAccion",
-      "6 misAsignadosAccion",
-      "7 misAsignadosAccion",
-      "10 misAsignadosAccion",
-      "13 misAsignadosAccion",
+      "4 marcarVistosAccion",
+      "5 marcarVistosAccion",
+      "6 marcarVistosAccion",
+      "7 marcarVistosAccion",
+      "10 marcarVistosAccion",
+      "13 marcarVistosAccion",
       "9 a",
     ]);
   });

@@ -17,6 +17,7 @@ import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPeriodoMsAccion, releerMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { useVecinas } from "./useVecinas";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** `nueva`: otra parada para el botón atrás; `misma`: la dirección ya es esa (o se corrige). */
 type Parada = "nueva" | "misma";
@@ -121,7 +122,7 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
         const rango = cubre(ahora.current.vigilado, rangoALaVista(c))
           ? undefined
           : rangoDeHuella(c);
-        const r = await leerPeriodoMsAccion({ vista: c.vista, dia: c.dia, rango }).catch(
+        const r = await soloLeer(leerPeriodoMsAccion, { vista: c.vista, dia: c.dia, rango }).catch(
           siFallaLaAccion(() => null),
         );
         if (pedido.current !== c) continue;
@@ -169,7 +170,7 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
         otraVez.current = false;
         const { lugar: d, vigilado: v, programa: p } = ahora.current;
         const pedir = () =>
-          releerMsAccion({
+          soloLeer(releerMsAccion, {
             vista: d.vista,
             dia: d.dia,
             rango: { desde: v.desde, hasta: v.hasta },

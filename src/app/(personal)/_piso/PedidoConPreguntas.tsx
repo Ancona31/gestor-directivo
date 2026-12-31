@@ -41,7 +41,8 @@ import {
   type RenglonAbierto,
 } from "./AjustesDelPendiente";
 import { iconoDePendiente } from "./formato";
-import { fallaDeAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * El «Tipo» del pendiente y lo que pregunta cada tipo (n1, un solo camino: Ángel 6-dic;
@@ -64,8 +65,8 @@ export function useServicios(abierto: boolean): readonly string[] {
   useEffect(() => {
     if (!abierto) return;
     let vigente = true;
-    void leerServiciosAccion()
-      .catch(fallaDeAccion)
+    void soloLeer(leerServiciosAccion)
+      .catch(fallaDeAccionCallada)
       .then((r) => {
         if (vigente && r && r.ok && r.valor.length) setLista(r.valor);
       });

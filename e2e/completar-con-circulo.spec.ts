@@ -550,10 +550,10 @@ for (const { donde, viewport } of [
         await tocar(x, y);
         await page.waitForTimeout(ms);
         await tocar(x, y);
-        await expect.poll(() => cadena(ids[i])).toBe("resuelto");
-        // Se ve hecho donde estaba, y nada se movió.
+        // Se ve hecho donde estaba, y nada se movió. Va antes de ir a la base: el renglón se queda 1.6 s.
         expect(await alturas(), `a ${ms} ms`).toBe(antes);
         await expect(filas.first()).toHaveAttribute("data-quieto", "");
+        await expect.poll(() => cadena(ids[i])).toBe("resuelto");
         expect(
           estados()
             .split(",")

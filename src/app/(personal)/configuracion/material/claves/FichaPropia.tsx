@@ -14,6 +14,7 @@ import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useCambios } from "../../../jefatura/_componentes/useCambios";
 import { fichaDeClave, guardarClave } from "../acciones";
 import { estadoGuardado, vistoDe } from "./FichaClave";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const SIN_CONEXION = () => ({
   ok: false as const,
@@ -35,7 +36,7 @@ export function FichaPropia({ ficha, alCambiar }: { ficha: Ficha; alCambiar: (f:
   function releer() {
     guardado({});
     setChoco(true);
-    void fichaDeClave(ficha.clave)
+    void soloLeer(fichaDeClave, ficha.clave)
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
         if (r.ok) alCambiar(r.valor);

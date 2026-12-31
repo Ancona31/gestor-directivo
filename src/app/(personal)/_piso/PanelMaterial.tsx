@@ -7,6 +7,7 @@ import { TEXTO_NO_CAMBIA, YA_SE_OPERO, type PedidoMaterial } from "@/lib/materia
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPedido } from "../_material/acciones";
 import { PanelConVale } from "../_material/PanelConVale";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 /** De quién es el material que se va a elegir o a cambiar. */
 export interface MaterialDePaciente {
@@ -48,7 +49,7 @@ export function PanelMaterial({
   useEffect(() => {
     let vivo = true;
     const espera = window.setTimeout(() => setTarda(true), ESPERA_MS);
-    void leerPedido({ estanciaId })
+    void soloLeer(leerPedido, { estanciaId })
       .catch(siFallaLaAccion(SIN_CONEXION))
       .then((r) => {
         if (!vivo) return;

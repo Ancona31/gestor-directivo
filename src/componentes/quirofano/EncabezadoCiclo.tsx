@@ -18,7 +18,6 @@ import {
   abrirCicloAccion,
   cerrarColegiadaAccion,
   iniciarJuntaAccion,
-  leerEstadoColegiadaAccion,
   moverJuntaAccion,
   pausarColegiadaAccion,
 } from "@/lib/servidor/quirofano/colegiada";
@@ -26,6 +25,7 @@ import type { EnlaceDia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { ResumenCierre } from "./CompartirEnlace";
 import { useChoque } from "./useChoque";
 import "./colegiada.css";
+import { leerAparte } from "@/lib/navegacion/fila";
 
 /** Lo más que se espera para volver a leer a la hora en que cambia sola la fase. */
 const TOPE_ESPERA_MS = 6 * 3_600_000;
@@ -41,7 +41,7 @@ export function useEstadoColegiada(inicial: EstadoColegiada, oye = true) {
   const turno = useRef(0);
   const recargar = useCallback(async () => {
     const mio = ++turno.current;
-    const e = await leerEstadoColegiadaAccion().catch(fallaDeAccionCallada);
+    const e = await leerAparte("estadoDeLaColegiada").catch(fallaDeAccionCallada);
     if (e && mio === turno.current) setEstado(e);
   }, []);
   // Lo que pintó el servidor pudo leerse antes del último cambio de aquí y llegar después: se relee.

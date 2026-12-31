@@ -46,6 +46,7 @@ import { SIN_SABER_SI_SE_GUARDO } from "@/lib/dominio/quirofano/sin-respuesta";
 import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { useAviso, useConfiguracion, type DatosAviso } from "./estado";
 import { Abreviatura, estiloColor, Pie, Segmentos, Titulo } from "./Piezas";
+import { soloLeer } from "@/lib/navegacion/fila";
 
 const sinRespuesta = () => ({
   ok: false as const,
@@ -521,7 +522,7 @@ function EditorServicio({
 
   useEffect(() => {
     let vivo = true;
-    void usoServicioHospitalAccion(s.id)
+    void soloLeer(usoServicioHospitalAccion, s.id)
       .catch(fallaDeAccionCallada)
       .then((u) => vivo && setUso(u));
     return () => {
@@ -627,7 +628,7 @@ function EditorServicio({
   }
 
   async function quitar() {
-    const u = await usoServicioHospitalAccion(s.id);
+    const u = await soloLeer(usoServicioHospitalAccion, s.id).catch(fallaDeAccionCallada);
     if (u && !u.sePuedeQuitar) return setNoSe(u.porque ?? "Tiene personas, salas o cirugías.");
     setOcupado(true);
     const r = await sinPisar({
