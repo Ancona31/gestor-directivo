@@ -167,6 +167,20 @@ for (const [equipo, viewport] of [
     const hoja = page.getByRole("dialog", { name: "Agregar pendiente" });
     await agregarPendiente(hoja, { texto: "Avisar al familiar" });
     await bien("ficha");
+    // Quieto, mira solo lo que tiene debajo: medir toda la pantalla cada vez ocupaba el procesador.
+    const preguntas = await page.evaluate(async () => {
+      let n = 0;
+      const uno = document.elementFromPoint.bind(document);
+      const pila = document.elementsFromPoint.bind(document);
+      document.elementFromPoint = (x, y) => (n++, uno(x, y));
+      document.elementsFromPoint = (x, y) => ((n += 10), pila(x, y));
+      await new Promise((r) => setTimeout(r, 2_000));
+      document.elementFromPoint = uno;
+      document.elementsFromPoint = pila;
+      return n;
+    });
+    expect(preguntas).toBeGreaterThan(0);
+    expect(preguntas).toBeLessThanOrEqual(9 * 60);
     await page.mouse.move(viewport.width / 2, viewport.height / 2);
     await page.mouse.wheel(0, 300);
     await page.waitForTimeout(600);
