@@ -297,6 +297,8 @@ for (const [aparato, viewport] of APARATOS)
         if (accion.includes("No se pudo")) {
           await hoja.getByText("Sin material", { exact: true }).click();
           await hoja.locator("[data-seguir]").click();
+          // Sin respuesta, la app lo pregunta otra vez sola: que fallen las dos.
+          await expect(hoja.getByRole("alert")).toBeVisible();
         }
         await f?.yaNo();
         await page.waitForTimeout(900);

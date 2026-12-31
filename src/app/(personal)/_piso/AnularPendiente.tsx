@@ -14,7 +14,8 @@
  *   No se anula: no es un error de captura, es que a este paciente no le toca.
  * Tras cualquiera de los dos, el aviso trae «Deshacer».
  */
-import { useState, useTransition } from "react";
+import { enOrden, useGuardarEnOrden } from "./cierres-en-orden";
+import { useState } from "react";
 import { Aviso, Boton, Campo, FilaLista, Icono, Lista, Modal } from "@/componentes/ui";
 import {
   fechaHoraMerida,
@@ -160,7 +161,7 @@ function ModalAnular({
   const puedeNoAplica = ofreceNoAplica(p);
   const [detalle, setDetalle] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useGuardarEnOrden();
   const restante =
     p.anulable_hasta && ahora !== null
       ? tiempoRestanteEnPalabras(Date.parse(p.anulable_hasta) - ahora)
@@ -204,7 +205,7 @@ function ModalAnular({
       {
         nombre: "Anular pendiente",
         sobre: `pendiente:${p.id}`,
-        accion: anularPendienteAccion,
+        accion: enOrden(anularPendienteAccion),
         args: () => [p.id, motivo, motivo === "otro" ? detalle : undefined],
         repetible: true,
       },
@@ -238,7 +239,7 @@ function ModalAnular({
       {
         nombre: "Marcar «No aplica»",
         sobre: `pendiente:${p.id}`,
-        accion: noAplicaPendienteAccion,
+        accion: enOrden(noAplicaPendienteAccion),
         args: () => [p.id, motivo],
         repetible: true,
       },

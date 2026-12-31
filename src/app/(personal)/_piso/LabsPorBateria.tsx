@@ -55,6 +55,7 @@ import {
 } from "@/lib/dominio/censo";
 import { capturarBateriaAccion } from "./acciones-adjuntos";
 import { deshacerBateriaAccion } from "./acciones";
+import { enOrden, los, TIPOS } from "./cierres-en-orden";
 import { usePiso } from "./contexto";
 import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { ErrorDeLectura } from "./HistorialPendientes";
@@ -281,6 +282,7 @@ export function LabsPorBateria({
       )}
 
       <AnotadosComoTexto
+        estanciaId={p.estancia_id}
         textos={datos?.textos ?? []}
         ingresoEn={p.ingreso_en}
         paciente={p.paciente.nombre}
@@ -666,7 +668,13 @@ export function CapturarLabs({
     }
     setOcupado(true);
     try {
-      const r = await capturarBateriaAccion(
+      const r = await enOrden(capturarBateriaAccion, {
+        de: (estanciaId) => [
+          los(TIPOS.laboratorios)(estanciaId),
+          ...(pendiente ? [pendiente.id] : []),
+        ],
+        cierra: false,
+      })(
         p.estancia_id,
         entradaDeBateria(b, {
           ahora: reloj.ahora(),

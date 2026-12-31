@@ -225,7 +225,12 @@ export async function recibeToques(page: Page) {
 }
 
 /** Lo que tarda en soltarse el freno de las listas desde el último movimiento, según `docs/especificacion/censo.md`. */
-const FRENO_MS = { "se movió": 600, "cambió de pestaña": 300 } as const;
+const FRENO_MS = {
+  "se movió": 600,
+  /** «Egresos de hoy»: se fue el que regresó quien mira, y nadie más cambió nada. */
+  "movió quien mira": 300,
+  "cambió de pestaña": 300,
+} as const;
 /** Lo que se le perdona, en tiempo quieto (abajo). Un freno de 750 donde van 600, o de 450 donde van 300, no pasa. */
 const MARGEN_MS = 100;
 
@@ -267,6 +272,9 @@ export async function vigilarLista(page: Page) {
  * va a caer el toque. Falla si con la lista quieta tarda más de lo que dice `censo.md`, si la lista no tiene freno y en
  * un botón que abre o pliega algo (ahí, preguntar cambia a la app). No manda ningún clic, que para la app sería un
  * gesto: el toque de la prueba sigue siendo uno y de verdad. Antes de lo que mueve la lista va `vigilarLista`.
+ *
+ * `useRecienMovidos` solo contesta. `BajoElDedo` (la mesa y la franja de prioritarios) sí vuelve a medir cuando se le
+ * pregunta: antes de usarla ahí, comprueba que preguntar no cambie el resultado.
  */
 export async function elToqueCuenta(boton: Locator, porque: keyof typeof FRENO_MS) {
   await boton.scrollIntoViewIfNeeded();

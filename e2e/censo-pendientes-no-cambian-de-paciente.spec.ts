@@ -12,7 +12,7 @@ import {
 } from "./apoyo/otro-paciente";
 import { usarRecorte } from "./apoyo/recorte";
 import { esRelectura, seguirPeticiones } from "./apoyo/red";
-import { esperarHidratacion } from "./apoyo/reposo";
+import { esperarHidratacion, vigilarLista } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
@@ -715,6 +715,30 @@ for (const [aparato, viewport] of [
       await page.context().close();
     });
 
+type Cruce = (era: DOMRect, ahora: readonly Element[]) => readonly [number, number];
+/**
+ * Deja en la página `__cruce`: de los botones de ahora, el centro de la parte que quedó donde estaba lo de otro. Con un
+ * punto fijo, según en cuántas líneas cupiera el nombre, el toque caía entre dos botones o en otro.
+ */
+const ponerCruce = (page: Page) =>
+  page.evaluate(() => {
+    const cruce: Cruce = (era, ahora) => {
+      let [mayor, x, y] = [0, -1, -1];
+      for (const uno of ahora) {
+        // En computadora el grupo se desplaza por dentro: lo que no se ve no se puede tocar.
+        const visto = uno.closest("section")?.getBoundingClientRect();
+        const c = uno.getBoundingClientRect();
+        const [izq, der] = [Math.max(era.left, c.left), Math.min(era.right, c.right)];
+        const arriba = Math.max(era.top, c.top, visto?.top ?? 0);
+        const abajo = Math.min(era.bottom, c.bottom, visto?.bottom ?? innerHeight, innerHeight);
+        const area = Math.max(0, der - izq) * Math.max(0, abajo - arriba);
+        if (area > mayor) [mayor, x, y] = [area, (izq + der) / 2, (arriba + abajo) / 2];
+      }
+      return [x, y];
+    };
+    (window as unknown as { __cruce: Cruce }).__cruce = cruce;
+  });
+
 /** «Foto» en su tarjeta abierta. */
 async function agregarFoto(page: Page, id: string) {
   const elegir = page.waitForEvent("filechooser");
@@ -774,26 +798,36 @@ for (const [aparato, viewport] of [
       if (dos) await abre(dos);
       await abre(page);
       await page.waitForTimeout(3_500);
+      await ponerCruce(page);
       await visibles.first().evaluate(
         (uno, [donde, ms]) => {
-          const w = window as unknown as { __cayo?: number };
+          const w = window as unknown as { __cayo?: number; __toco?: string; __cruce: Cruce };
           const filas = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
             (r) => r.offsetParent && r.querySelector("[data-circulo]"),
           );
           const alto = uno.getBoundingClientRect().height;
-          const c = filas[donde].querySelector("[data-abrir-pendiente]")!.getBoundingClientRect();
-          // En computadora el grupo se desplaza por dentro: con nombres de dos líneas, el título puede no verse.
-          const fin = uno.closest("section")?.getBoundingClientRect().bottom ?? innerHeight;
-          const [clientX, clientY] = [c.x + 60, Math.min(c.y + c.height / 2, fin - 8)];
+          const era = filas[donde].getBoundingClientRect();
+          const texto = uno.querySelector("[data-abrir-pendiente]")!.getBoundingClientRect();
           const mirar = () => {
             if (uno.getBoundingClientRect().height < alto + 40)
               return void requestAnimationFrame(mirar);
             setTimeout(() => {
+              // Lo que ahora se puede tocar donde estaba ese renglón: los botones de la 301, o la 302.
+              const [clientX, clientY] = donde
+                ? w.__cruce(era, [
+                    ...filas[donde - 1].querySelectorAll(
+                      donde > 1 ? "button" : "[data-panel-pendiente] button",
+                    ),
+                  ])
+                : [texto.x + 60, texto.y + texto.height / 2];
               const t = document.elementFromPoint(clientX, clientY)!;
               w.__cayo = filas.findIndex((r) => r.contains(t));
-              t.dispatchEvent(
+              const b = t.closest("button, a");
+              const siguio = t.dispatchEvent(
                 new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY }),
               );
+              // Por si no cuenta: en qué cayó y si el freno lo detuvo.
+              w.__toco = `${b ? `«${b.getAttribute("aria-label") ?? b.textContent}»` : `ningún botón (${t.tagName})`}, ${siguio ? "sin detener" : "detenido"}`;
             }, ms);
           };
           requestAnimationFrame(mirar);
@@ -820,10 +854,12 @@ for (const [aparato, viewport] of [
       if (cuenta && !donde) await expect(abiertas).toHaveCount(0);
       else if (cuenta)
         await expect
-          .poll(
-            async () => estadoDe(id) === "resuelto" || (await page.getByRole("dialog").count()) > 0,
+          .poll(async () =>
+            estadoDe(id) === "resuelto" || (await page.getByRole("dialog").count()) > 0
+              ? "contó"
+              : await page.evaluate(() => (window as unknown as { __toco?: string }).__toco),
           )
-          .toBe(true);
+          .toBe("contó");
       else {
         await page.waitForTimeout(1_200);
         await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -854,9 +890,10 @@ type Donde =
   | "lo primero que ahora es de otro";
 /** Toca `ms` después de que el renglón de arriba cambia de alto o de lugar, y dice en cuál cayó. */
 async function tocarAlMoverse(page: Page, donde: Donde, ms: number) {
+  await ponerCruce(page);
   await page.evaluate(
     ([donde, ms]) => {
-      const w = window as unknown as { __cayo?: string };
+      const w = window as unknown as { __cayo?: string; __cruce: Cruce };
       const filas = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
         (r) => r.offsetParent && r.querySelector("[data-circulo]"),
       );
@@ -868,14 +905,23 @@ async function tocarAlMoverse(page: Page, donde: Donde, ms: number) {
         [...filas[0].querySelectorAll("[data-panel-pendiente] button")].find((b) =>
           b.textContent?.includes("galería"),
         )!;
-      const fijos: Record<string, () => Element | null> = {
-        "el círculo de la 302": () => filas[1].querySelector("[data-circulo]"),
-        "el texto de la 302": () => filas[1].querySelector("[data-abrir-pendiente]"),
-        "el último botón de la 301": galeria,
-        "el texto de la 301": () => filas[0].querySelector("[data-abrir-pendiente]"),
+      // Lo que se veía ahí, y lo que ahora se puede tocar en ese lugar.
+      const abrir = "[data-abrir-pendiente]";
+      const cambios: Record<string, () => [era: Element, ahora: Element[]]> = {
+        "el círculo de la 302": () => [
+          filas[1].querySelector("[data-circulo]")!,
+          [filas[2].querySelector("[data-circulo]")!],
+        ],
+        // Con nombres de dos renglones, el texto de la 303 puede no verse: su círculo sí.
+        "el texto de la 302": () => [
+          filas[1],
+          [...filas[2].querySelectorAll(`${abrir}, [data-circulo]`)],
+        ],
+        "el último botón de la 301": () => [galeria(), [filas[1]]],
       };
-      const fijo = fijos[donde]?.();
-      const punto = fijo && medio(fijo);
+      const cambio = cambios[donde]?.();
+      const era = cambio?.[0].getBoundingClientRect();
+      const texto = donde === "el texto de la 301" && medio(filas[0].querySelector(abrir)!);
       const deQuien = (x: number, y: number) =>
         filas.findIndex((r) => r.contains(document.elementFromPoint(x, y)));
       // Todo lo que se puede tocar en cada renglón, y de quién era.
@@ -904,10 +950,12 @@ async function tocarAlMoverse(page: Page, donde: Donde, ms: number) {
               document.elementFromPoint(p.x, p.y)?.closest("button, a"),
           );
           const [clientX, clientY] =
-            punto ??
-            (donde === "lo primero que ahora es de otro"
-              ? [otro?.x ?? -1, otro?.y ?? -1]
-              : medio(galeria()));
+            cambio && era
+              ? w.__cruce(era, cambio[1])
+              : texto ||
+                (donde === "lo primero que ahora es de otro"
+                  ? [otro?.x ?? -1, otro?.y ?? -1]
+                  : medio(galeria()));
           w.__cayo = String(301 + deQuien(clientX, clientY));
           document
             .elementFromPoint(clientX, clientY)
@@ -1059,22 +1107,30 @@ for (const [aparato, viewport] of [
     [0, 0, true],
     [0, 100, true],
   ] as const)
-    test(`Pendientes por tipo en ${aparato}: abro la 301 y a los ${ms} ms toco donde estaba el texto de la ${301 + donde}; ${cuenta ? "sí" : "no"} cuenta`, async ({
+    test(`Pendientes por tipo en ${aparato}: abro la 301 y a los ${ms} ms toco ${donde ? "«Completar», donde estaba la 302" : "su texto"}; ${cuenta ? "sí" : "no"} cuenta`, async ({
       browser,
     }) => {
       const e = await escenario("otro", "Avisar al familiar");
       const page = await aPendientes(browser, e, viewport);
       await page.getByRole("radio", { name: "Por tipo" }).check({ force: true });
       await page.waitForTimeout(1_000);
-      const cayo = await page.evaluate(
+      await ponerCruce(page);
+      const { cayo, id } = await page.evaluate(
         ([donde, ms]) =>
-          new Promise<number>((listo) => {
+          new Promise<{ cayo: number; id: string }>((listo) => {
             const filas = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
               (r) => r.offsetParent && r.querySelector("[data-circulo]"),
             );
-            const punto = (n: number) => {
-              const c = filas[n].querySelector("[data-abrir-pendiente]")!.getBoundingClientRect();
-              return { clientX: c.x + Math.min(60, c.width / 2), clientY: c.y + c.height / 2 };
+            const { __cruce: cruce } = window as unknown as { __cruce: Cruce };
+            const c = filas[0].querySelector("[data-abrir-pendiente]")!.getBoundingClientRect();
+            const texto = { clientX: c.x + Math.min(60, c.width / 2), clientY: c.y + c.height / 2 };
+            const era = filas[donde].getBoundingClientRect();
+            /** «Completar», en lo que quedó donde estaba la 302. */
+            const completar = () => {
+              const [clientX, clientY] = cruce(era, [
+                filas[0].querySelector("[data-panel-pendiente] [data-paso]")!,
+              ]);
+              return { clientX, clientY };
             };
             const tocar = (p: { clientX: number; clientY: number }) => {
               const t = document.elementFromPoint(p.clientX, p.clientY)!;
@@ -1084,9 +1140,17 @@ for (const [aparato, viewport] of [
               );
               return n;
             };
-            const luego = punto(donde);
-            tocar(punto(0));
-            requestAnimationFrame(() => setTimeout(() => listo(tocar(luego)), ms));
+            tocar(texto);
+            requestAnimationFrame(() =>
+              setTimeout(
+                () =>
+                  listo({
+                    cayo: tocar(donde ? completar() : texto),
+                    id: filas[0].dataset.vigente!,
+                  }),
+                ms,
+              ),
+            );
           }),
         [donde, ms] as const,
       );
@@ -1098,11 +1162,101 @@ for (const [aparato, viewport] of [
         expect(estados).toEqual(Array(3).fill("abierto"));
         await expect(abiertas).toHaveCount(1);
         await expect(page.getByRole("dialog")).toHaveCount(0);
-      } else if (donde) expect(estados.filter((x) => x === "resuelto")).toHaveLength(1);
+      } else if (donde)
+        expect(estados).toEqual(
+          e.pacientes.map((p) => (p.pendiente === id ? "resuelto" : "abierto")),
+        );
       else {
         expect(estados).toEqual(Array(3).fill("abierto"));
         await expect(abiertas).toHaveCount(0);
       }
+      await page.context().close();
+    });
+
+/** La lista ya se asentó y soltó el freno de lo anterior. */
+async function quietos(page: Page) {
+  await vigilarLista(page);
+  await page.waitForFunction(
+    () => (window as unknown as { listaQuieta: () => number }).listaQuieta() > 700,
+  );
+}
+/** En cuanto algo de un renglón queda donde estaba lo de otro, toca todo lo que cambió de dueño. Dice cuánto tocó. */
+async function tocarLoQueCambieDeDueno(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __tocados?: number };
+    const filas = [...document.querySelectorAll<HTMLElement>("[data-vigente]")].filter(
+      (r) => r.offsetParent && r.querySelector("[data-circulo]"),
+    );
+    const en = (x: number, y: number) => {
+      const t = document.elementFromPoint(x, y);
+      return { t, n: filas.findIndex((r) => r.contains(t)) };
+    };
+    const eran = filas.flatMap((r, n) =>
+      [...r.querySelectorAll("button, a")].flatMap((b) => {
+        const c = b.getBoundingClientRect();
+        const x = c.x + Math.min(60, c.width / 2);
+        return Array.from({ length: Math.floor(c.height / 4) }, (_, i) => c.y + 2 + i * 4)
+          .filter((y) => en(x, y).n === n)
+          .map((y) => ({ x, y, n }));
+      }),
+    );
+    const mirar = () => {
+      const deOtro = eran.filter(({ x, y, n }) => {
+        const es = en(x, y);
+        return es.n !== -1 && es.n !== n && es.t?.closest("button, a");
+      });
+      if (!deOtro.length) return void requestAnimationFrame(mirar);
+      for (const { x, y } of deOtro)
+        en(x, y).t?.dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            detail: 1,
+            clientX: x,
+            clientY: y,
+          }),
+        );
+      w.__tocados = deOtro.length;
+    };
+    requestAnimationFrame(mirar);
+  });
+  return () => page.evaluate(() => (window as unknown as { __tocados?: number }).__tocados ?? 0);
+}
+
+// Los demás casos usan nombres del mismo largo. Con uno de dos renglones cambian los altos: caiga donde caiga, nunca es
+// de otro. En iPad la lista es ancha y el nombre siempre cabe en uno.
+for (const [aparato, viewport, largo] of [
+  ["computadora", COMPUTADORA, 19],
+  ["teléfono", TELEFONO, 32],
+] as const)
+  for (const que of ["abro la 301", "mi foto la hace crecer", "«Deshacer» la achica"] as const)
+    test(`Pendientes por tipo en ${aparato}, nombres de dos renglones: ${que}; ningún toque de paso completa ni abre a otro`, async ({
+      browser,
+    }) => {
+      const e = await escenario("otro", "Avisar al familiar", "ABC", false, false, largo);
+      const { page, primera, id } = await conLaPrimeraAbierta(browser, e, viewport);
+      const abrir = primera.locator("[data-abrir-pendiente]");
+      const panel = primera.locator("[data-panel-pendiente]");
+      const renglones = await primera
+        .getByText(e.pacientes[0].nombre.slice(0, 15))
+        .evaluate((n) => n.clientHeight / parseFloat(getComputedStyle(n).lineHeight));
+      expect(Math.round(renglones)).toBe(2);
+      if (que === "abro la 301") {
+        await abrir.click();
+        await expect(panel).toHaveCount(0);
+      } else if (que === "«Deshacer» la achica") {
+        await agregarFoto(page, id);
+        await expect.poll(() => fotosVivas(id)).toBe("1");
+        await expect(primera.locator("[data-fotos-pendiente='1']")).toBeVisible();
+      } else await panel.locator("[data-foto]").scrollIntoViewIfNeeded();
+      // Lo de antes ya se asentó: lo que se mueva es de lo que sigue.
+      await quietos(page);
+      const tocados = await tocarLoQueCambieDeDueno(page);
+      if (que === "abro la 301") await abrir.click();
+      else if (que === "mi foto la hace crecer") await agregarFoto(page, id);
+      else await page.getByRole("button", { name: "Deshacer", exact: true }).last().click();
+      await expect.poll(tocados, EN_VIVO).toBeGreaterThan(0);
+      await nadaDeOtro(page, e, primera);
       await page.context().close();
     });
 

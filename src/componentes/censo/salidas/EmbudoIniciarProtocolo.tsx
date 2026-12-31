@@ -9,6 +9,7 @@
  * la estancia ya lo tiene contestado (Sí o No), tampoco se pregunta ni se vuelve a guardar. Un
  * toque confirma; la barra «Sigue» trae «Deshacer» (10 minutos, quien lo inició o el jefe).
  */
+import { enOrden, los } from "@/app/(personal)/_piso/cierres-en-orden";
 import { useMemo, useState } from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
 import {
@@ -210,7 +211,9 @@ function Pantalla({
 
   async function pedirlo(visto: LoVistoDeCirugiaYMaterial): Promise<ResultadoGuardado> {
     const requiereMaterial = yaContestado ? null : requiere;
-    const r = await pedirProtocoloAccion(p.estanciaId, {
+    const r = await enOrden(pedirProtocoloAccion, {
+      de: los(["preguntar_cirugia", "material_osteosintesis"]),
+    })(p.estanciaId, {
       tipos: pedir,
       requiereMaterial,
       visto,

@@ -9,6 +9,7 @@ import {
   type DeQuien,
   type PantallaDelPiso,
 } from "./cola-de-antecedentes";
+import { crearColaDeNoSePudo, ESPERA_MAXIMA_MS } from "./cola-de-no-se-pudo";
 
 const acciones = vi.hoisted(() => ({
   guardarAntecedenteAccion: vi.fn(),
@@ -31,7 +32,10 @@ const ROSA: DeQuien = {
 };
 const agregar = (valor: string): CambioAntecedente => ({ tipo: "agregar", valor });
 
-function montar(respuestas: (Guardado | null | Promise<Guardado>)[]) {
+function montar(
+  respuestas: (Guardado | null | Promise<Guardado>)[],
+  antesDeMandar?: () => Promise<unknown>,
+) {
   const contestar = vi.fn(
     async (...x: Parameters<typeof guardarAntecedenteAccion>): Promise<Guardado> => {
       void x;
@@ -44,6 +48,7 @@ function montar(respuestas: (Guardado | null | Promise<Guardado>)[]) {
   const hay: boolean[] = [];
   const cola = crearColaDeAntecedentes({
     alHaberPendientes: (x) => void hay.push(x),
+    antesDeMandar,
   });
   const pantalla = () => {
     const p = {
@@ -70,6 +75,92 @@ beforeEach(() => {
   olvidarSinRespuesta();
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("con el «No se pudo» de la pregunta en camino", () => {
+  it.each([
+    ["lo contestado se manda cuando termina", false, 1],
+    ["si cambia la sesión, no se manda", true, 0],
+  ])("%s", async (_, cambiaLaSesion, veces) => {
+    let termina = () => {};
+    const { contestar, tocar, cola } = montar(
+      [quedo(["Látex"])],
+      () => new Promise<void>((r) => (termina = r)),
+    );
+    tocar(agregar("Látex"));
+    await quieto();
+    expect(contestar).not.toHaveBeenCalled();
+    if (cambiaLaSesion) cola.soltarTodo();
+    termina();
+    await quieto();
+    expect(contestar).toHaveBeenCalledTimes(veces);
+  });
+
+  /** El «No se pudo» de su pregunta va de verdad en camino, y termina como diga `mandar`. */
+  const conNoSePudo = (
+    mandar: Parameters<ReturnType<typeof crearColaDeNoSePudo>["decir"]>[0]["mandar"],
+  ) => {
+    const noSePudo = crearColaDeNoSePudo();
+    void noSePudo.decir({ id: "x", pendientes: ["p-1"], de: "la 301", motivo: "Otro", mandar });
+    return { ...montar([quedo(["Látex"])], () => noSePudo.esperar("p-1")), noSePudo };
+  };
+  const nunca = () => new Promise<never>(() => {});
+  it.each([
+    ["el servidor lo rechaza", async () => ({ ok: false as const, error: "No", abiertos: [] })],
+    ["falla la red", () => Promise.reject(new TypeError("Failed to fetch"))],
+    [
+      "lanza al mandarlo",
+      () => {
+        throw new Error("No se pudo mandar");
+      },
+    ],
+  ])("si %s, lo contestado se manda", async (_, mandar) => {
+    const { contestar, tocar, falta } = conNoSePudo(mandar);
+    tocar(agregar("Látex"));
+    await quieto();
+    expect(contestar).toHaveBeenCalledTimes(1);
+    expect(falta()).toEqual([]);
+  });
+  it.each([
+    ["lanza", () => Promise.reject(new Error("falló la espera"))],
+    [
+      "lanza antes de esperar",
+      () => {
+        throw new Error("falló la espera");
+      },
+    ],
+  ])("si la espera misma %s, también", async (_, antes) => {
+    const { contestar, tocar } = montar([quedo(["Látex"])], antes);
+    tocar(agregar("Látex"));
+    await quieto();
+    expect(contestar).toHaveBeenCalledTimes(1);
+  });
+  describe("si se queda sin respuesta", () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    it.each([
+      ["el «No se pudo»", () => conNoSePudo(nunca)],
+      ["la espera misma", () => montar([quedo(["Látex"])], nunca)],
+    ])("%s, lo contestado sale al llegar al tope", async (_, armar) => {
+      const { contestar, tocar } = armar();
+      tocar(agregar("Látex"));
+      await vi.advanceTimersByTimeAsync(ESPERA_MAXIMA_MS - 1);
+      expect(contestar).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(contestar).toHaveBeenCalledTimes(1);
+    });
+    it("y cambia la persona, no se manda nada de la anterior, ni lo que venía detrás", async () => {
+      const { contestar, tocar, cola, noSePudo } = conNoSePudo(nunca);
+      tocar(agregar("Látex"));
+      tocar(agregar("Penicilina"));
+      await vi.advanceTimersByTimeAsync(1_000);
+      cola.soltarTodo();
+      noSePudo.soltarTodo();
+      await vi.advanceTimersByTimeAsync(ESPERA_MAXIMA_MS * 2);
+      expect(contestar).not.toHaveBeenCalled();
+      expect(cola.vista().estados.size).toBe(0);
+    });
+  });
+});
 
 describe("falla la red y se cambia de pantalla", () => {
   it("lo que falta sigue a la vista con su paciente; desde otra pantalla va con la misma clave", async () => {

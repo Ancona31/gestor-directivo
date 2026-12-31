@@ -98,10 +98,9 @@ async function escenario() {
   });
   // Lleva 3 días esperando material (como el dueño de la base).
   psql(`begin;
-        alter table public.programar_detenciones disable trigger user;
+        set local session_replication_role = replica;
         update public.programar_detenciones set creado_en = creado_en - interval '3 days'
          where estancia_id = '${uuid(material.estanciaId)}';
-        alter table public.programar_detenciones enable trigger user;
         commit;`);
   programarParaElCorte(s, opera.estanciaId);
   return { s, con, material, opera, nueva };

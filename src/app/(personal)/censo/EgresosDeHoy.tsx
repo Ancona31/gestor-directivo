@@ -150,7 +150,7 @@ export function ListaEgresosDeHoy({
   busqueda: string;
 }) {
   const router = useRouter();
-  const { boton, hoja, lugar } = useRegresarEgreso(egresos?.zona);
+  const { boton, hoja, lugar, propio } = useRegresarEgreso(egresos?.zona);
   if (!egresos) return <FallaEgresos alReintentar={() => router.refresh()} />;
   const filas = egresosQueCoinciden(egresos.egresos, busqueda);
   // Solo al jefe: lo de la guardia anterior, que ya nada más él puede regresar. No se cuenta.
@@ -207,7 +207,7 @@ export function ListaEgresosDeHoy({
       data-egresos-total={filas.length}
     >
       {filas.length ? null : <Vacio hayBusqueda={busqueda.trim() !== ""} />}
-      <SinToquesDePaso datos={egresos}>
+      <SinToquesDePaso datos={egresos} propio={propio}>
         {deHoy.length ? (
           <Lista titulo={`Egresos de hoy · ${deHoy.length}`}>{deHoy.map(fila)}</Lista>
         ) : null}
@@ -380,7 +380,7 @@ export function TablaEgresosDeHoy({
   alCopiar: (mensaje: string) => void;
 }) {
   const router = useRouter();
-  const { boton, hoja, lugar } = useRegresarEgreso(egresos?.zona);
+  const { boton, hoja, lugar, propio } = useRegresarEgreso(egresos?.zona);
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set());
   const filas = useMemo(
     () => (egresos ? egresosQueCoinciden(egresos.egresos, busqueda) : []),
@@ -398,7 +398,7 @@ export function TablaEgresosDeHoy({
   if (!egresos) return <FallaEgresos alReintentar={() => router.refresh()} />;
   return (
     <div ref={lugar} tabIndex={-1} className="flex flex-col gap-6 outline-none">
-      <SinToquesDePaso datos={egresos}>
+      <SinToquesDePaso datos={egresos} propio={propio}>
         {/* Con las dos, cada una lleva su título a la vista: una es de esta guardia y la otra, de la anterior. */}
         <ConTitulo titulo={anteriores.length ? `Egresos de hoy · ${filas.length}` : null}>
           <TablaDatos

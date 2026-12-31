@@ -14,9 +14,10 @@
  *   aparecerme un botón que diga programar y debe desplegarme el flujo de programación»). «Algo lo
  *   detiene» queda como secundario. Quien no programa ve el texto de siempre.
  */
+import { enOrden, useGuardarEnOrden } from "@/app/(personal)/_piso/cierres-en-orden";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useReloj } from "@/componentes/RelojDelHospital";
 import {
   Aviso,
@@ -139,10 +140,14 @@ function AlgoLoDetiene({
       textoConfirmar={() => "Guardar"}
       alGuardar={async (a, o): Promise<ResultadoGuardado> => {
         const plan = planDetencion(a, o?.valor);
-        const r = await detenerProgramarAccion(p.estanciaId, programar.pendiente_id, {
-          ...plan,
-          clave,
-        }).catch(noSabemos);
+        const r = await enOrden(detenerProgramarAccion, { de: 1, cierra: false })(
+          p.estanciaId,
+          programar.pendiente_id,
+          {
+            ...plan,
+            clave,
+          },
+        ).catch(noSabemos);
         if (r.ok)
           alListo({
             titulo: r.valor.sigueEnListos ? "Sigue en Listos para programar" : "Sale de Listos",
@@ -153,9 +158,10 @@ function AlgoLoDetiene({
             color: r.valor.sigueEnListos ? "azul" : "naranja",
             deshacer: {
               hacer: async () => {
-                const d = await quitarDetencionAccion(p.estanciaId, r.valor.detencionId).catch(
-                  noSabemos,
-                );
+                const d = await enOrden(quitarDetencionAccion, { de: () => null })(
+                  p.estanciaId,
+                  r.valor.detencionId,
+                ).catch(noSabemos);
                 return d.ok ? null : d.error;
               },
             },
@@ -186,7 +192,7 @@ function EstadoProgramar({
   const router = useRouter();
   const { condicion, falta } = estadoProgramar(programar);
   const [error, setError] = useState<string | null>(null);
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useGuardarEnOrden();
   const reloj = useReloj();
   const ahora = reloj.ahora().toISOString();
   const recomendaciones = recomendacionesDeFila(fila);
@@ -212,7 +218,10 @@ function EstadoProgramar({
       iniciar,
       {
         nombre: "Quitar lo que lo detiene",
-        accion: quitarDetencionAccion,
+        accion: enOrden(quitarDetencionAccion, {
+          de: () => programar.detenciones.find((d) => d.id === id)?.pendiente_id,
+          cierra: false,
+        }),
         args: () => [p.estanciaId, id],
         repetible: true,
       },

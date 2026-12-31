@@ -8,6 +8,7 @@
  * tras «Regresó». Al salir se contesta si su cama se guarda o se libera (0191); si se liberó,
  * "Regresó" pide cama.
  */
+import { enOrden, los, TIPOS } from "@/app/(personal)/_piso/cierres-en-orden";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo } from "react";
 import { EstadoResumen } from "@/componentes/ui";
@@ -245,7 +246,7 @@ export function EmbudoRegreso({
               luegoOtra = false,
             ): Promise<ResultadoGuardado> => {
               const destinoVisto = a && "cama" in a ? { cama: a.cama, visto } : a;
-              const r = await registrarRegresoAccion(
+              const r = await enOrden(registrarRegresoAccion, { de: los(TIPOS.cama) })(
                 p.estanciaId,
                 regresoEn,
                 v.clave({ regresoEn, destinoVisto }),

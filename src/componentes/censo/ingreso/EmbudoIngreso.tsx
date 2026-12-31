@@ -6,6 +6,7 @@
  * Una pregunta por pantalla; al tocar una opción avanza sola; "Ir al resumen" en cuanto están
  * los obligatorios; resumen editable con un solo confirmar; borrador que se retoma.
  */
+import { enOrden } from "@/app/(personal)/_piso/cierres-en-orden";
 import { useRouter } from "next/navigation";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
 import {
@@ -932,9 +933,11 @@ function EmbudoIngresoDeEstaVisita({ datos, viaInicial, espacio, retomar }: Prop
                 { estanciaId: r.valor.estanciaId, pendienteId },
                 f,
                 async (guardado) => {
-                  const c = await cerrarEstudioConFotosAccion(pendienteId, true, guardado).catch(
-                    noSabemos,
-                  );
+                  const c = await enOrden(cerrarEstudioConFotosAccion)(
+                    pendienteId,
+                    true,
+                    guardado,
+                  ).catch(noSabemos);
                   return c.ok ? { ok: true } : { ok: false, error: c.error };
                 },
               );

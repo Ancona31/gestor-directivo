@@ -10,6 +10,7 @@
  *  - «No se pudo: … ¿Qué hacemos?».
  * Al guardar, de regreso a donde estaba con la barra «Sigue» y su «Deshacer» (10 min).
  */
+import { enOrden, los, TIPOS } from "@/app/(personal)/_piso/cierres-en-orden";
 import { useCallback, useMemo } from "react";
 import { TarjetaNota } from "@/componentes/ui";
 import {
@@ -123,8 +124,15 @@ export function EmbudoValoracion({
             if (contexto.modo === "agregar" || contexto.modo === "todavia_no") {
               const r =
                 contexto.modo === "agregar"
-                  ? await agregarPedidoAccion(pendienteId, pedidosDe(a), loVisto).catch(noSabemos)
-                  : await todaviaNoEnCondicionesAccion(pendienteId, pedidosDe(a)).catch(noSabemos);
+                  ? await enOrden(agregarPedidoAccion, { cierra: false })(
+                      pendienteId,
+                      pedidosDe(a),
+                      loVisto,
+                    ).catch(noSabemos)
+                  : await enOrden(todaviaNoEnCondicionesAccion, { cierra: false })(
+                      pendienteId,
+                      pedidosDe(a),
+                    ).catch(noSabemos);
               if (!r.ok) return noGuardo(r);
               listo({
                 titulo: contexto.modo === "agregar" ? "Agregado" : `${s} en espera`,
@@ -137,12 +145,19 @@ export function EmbudoValoracion({
             if (contexto.modo === "decidir" || contexto.modo === "no_se_pudo") {
               const plan = contexto.modo === "decidir" ? planDecidir(a, contexto) : null;
               const r = plan
-                ? await decidirNoCandidatoAccion(pendienteId, plan, clave, decisionId).catch(
-                    noSabemos,
-                  )
-                : await decidirNoSePudoAccion(pendienteId, a.nsp ?? "", clave, decisionId).catch(
-                    noSabemos,
-                  );
+                ? await enOrden(decidirNoCandidatoAccion, {
+                    de: (id, x) =>
+                      x.decision === "se_va_sin_operarse"
+                        ? [id, los(TIPOS.sinOperarse)(p.estanciaId)]
+                        : id,
+                    cierra: false,
+                  })(pendienteId, plan, clave, decisionId).catch(noSabemos)
+                : await enOrden(decidirNoSePudoAccion, { cierra: false })(
+                    pendienteId,
+                    a.nsp ?? "",
+                    clave,
+                    decisionId,
+                  ).catch(noSabemos);
               if (!r.ok) return noGuardo(r);
               const titulo = plan
                 ? plan.decision === "se_va_sin_operarse"
@@ -182,12 +197,17 @@ export function EmbudoValoracion({
             }
             const r =
               contexto.modo === "no_apto"
-                ? await valoracionNoAptaAccion(pendienteId, planNoApto(a), clave, loVisto).catch(
-                    noSabemos,
-                  )
-                : await contestarInterconsultaAccion(pendienteId, planContesto(a), clave).catch(
-                    noSabemos,
-                  );
+                ? await enOrden(valoracionNoAptaAccion, { cierra: false })(
+                    pendienteId,
+                    planNoApto(a),
+                    clave,
+                    loVisto,
+                  ).catch(noSabemos)
+                : await enOrden(contestarInterconsultaAccion, { cierra: false })(
+                    pendienteId,
+                    planContesto(a),
+                    clave,
+                  ).catch(noSabemos);
             if (!r.ok) return noGuardo(r);
             const plan = contexto.modo === "no_apto" ? planNoApto(a) : null;
             listo({

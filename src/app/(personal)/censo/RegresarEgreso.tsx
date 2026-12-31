@@ -10,11 +10,14 @@ import { useRouter } from "next/navigation";
 import { Alerta, Boton, Campo, FilaLista, Lista, Modal, clases } from "@/componentes/ui";
 import {
   camaQuePerdio,
+  claveEgreso,
   egresoVisto,
   MOTIVOS_DESHACER_EGRESO,
+  soloSeFueronLosMios,
   textoQuienEgreso,
   textoTipoEgreso,
   type EgresoDeHoy,
+  type EgresosDeHoy,
 } from "@/lib/dominio/censo";
 import { loQueRegreso } from "@/lib/dominio/censo/egreso-con-cirugia";
 import { guardarAccion } from "@/lib/navegacion/acciones";
@@ -22,10 +25,23 @@ import { usePiso } from "../_piso/contexto";
 import { mostrarResultado } from "../_piso/resultado-egreso";
 import { deshacerEseEgresoAccion } from "./[estancia]/acciones-salidas";
 
+/** Los que regresó quien mira desde esta lista: al irse de ella, no es un cambio ajeno. */
+function crearMios() {
+  const mios = new Set<string>();
+  return {
+    va: (e: EgresoDeHoy) => void mios.add(claveEgreso(e)),
+    /** No se guardó o no se sabe: si se va, pudo ser otra persona. */
+    noFue: (e: EgresoDeHoy) => void mios.delete(claveEgreso(e)),
+    soloEsos: (antes: EgresosDeHoy | null, ahora: EgresosDeHoy | null) =>
+      soloSeFueronLosMios(antes, ahora, mios),
+  };
+}
+
 export function useRegresarEgreso(zona: string | null | undefined) {
   const piso = usePiso();
   const router = useRouter();
   const [ocupado, iniciar] = useTransition();
+  const [mios] = useState(crearMios);
   // Lo que se veía al tocar: si la lista cambia debajo, la pregunta sigue siendo de ese egreso.
   const [pedido, setPedido] = useState<EgresoDeHoy | null>(null);
   const [abierto, setAbierto] = useState(false);
@@ -61,7 +77,10 @@ export function useRegresarEgreso(zona: string | null | undefined) {
       {
         nombre: "Deshacer el egreso",
         sobre: `estancia:${e.estancia_id}`,
-        accion: deshacerEseEgresoAccion,
+        accion: (...a: Parameters<typeof deshacerEseEgresoAccion>) => {
+          mios.va(e);
+          return deshacerEseEgresoAccion(...a);
+        },
         args: () => [
           e.estancia_id,
           {
@@ -76,6 +95,7 @@ export function useRegresarEgreso(zona: string | null | undefined) {
       },
       (r) => {
         if (!r.ok) {
+          mios.noFue(e);
           avisar("No se regresó al censo", r.error);
           router.refresh();
           return;
@@ -105,6 +125,7 @@ export function useRegresarEgreso(zona: string | null | undefined) {
             tono: "acento",
           });
       },
+      () => mios.noFue(e),
     );
   }
 
@@ -129,12 +150,13 @@ export function useRegresarEgreso(zona: string | null | undefined) {
           ev.stopPropagation();
           pedir(e);
         }}
+        // Con el renglón recién movido el toque todavía no cuenta (`_piso/recien-movido.tsx`): no se ve listo.
         // En la tabla, Enter y Espacio son de la fila: aquí son del botón.
         onKeyDown={(ev) => {
           if (ev.key === "Enter" || ev.key === " ") ev.stopPropagation();
         }}
         className={clases(
-          "boton-resorte relative inline-flex shrink-0 items-center rounded-full bg-relleno px-3 text-pie font-semibold whitespace-nowrap text-acento disabled:opacity-50 [@media(hover:hover)]:hover:bg-relleno-suave",
+          "boton-resorte relative inline-flex shrink-0 items-center rounded-full bg-relleno px-3 text-pie font-semibold whitespace-nowrap text-acento in-data-de-paso:opacity-50 disabled:opacity-50 [@media(hover:hover)]:hover:bg-relleno-suave",
           className,
         )}
       >
@@ -210,5 +232,5 @@ export function useRegresarEgreso(zona: string | null | undefined) {
       />
     </>
   );
-  return { boton, hoja, lugar };
+  return { boton, hoja, lugar, propio: mios.soloEsos };
 }

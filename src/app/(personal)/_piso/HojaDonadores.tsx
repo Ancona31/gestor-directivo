@@ -7,7 +7,7 @@
  * abierta; lo elegido y lo escrito no se tocan. Si otra persona contestó después de elegir el número, no se
  * pisa: la base lo dice.
  */
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { Aviso, Boton, clases, Modal } from "@/componentes/ui";
 import {
   cuantosDe,
@@ -20,6 +20,7 @@ import {
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 import type { Resultado } from "./acciones";
 import { cuentasDeDonadoresAccion, registrarDonadoresAccion } from "./acciones-ciclo";
+import { enOrden, useGuardarEnOrden } from "./cierres-en-orden";
 import { GrupoAjustes, RenglonCampo } from "./AjustesDelPendiente";
 import { BotonQuitar, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
 import { useCambiosEnVivo } from "./EnVivo";
@@ -73,7 +74,7 @@ export function HojaDonadores({
   const [visto, setVisto] = useState<string | null>(null);
   const [comentario, setComentario] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const [antes, setAntes] = useState<string | null>(null);
   const [leidas, setLeidas] = useState<readonly CuentaDonadores[] | null>(null);
   if ((abierta?.pendienteId ?? null) !== antes) {
@@ -120,7 +121,7 @@ export function HojaDonadores({
       {
         nombre: "Guardar cuántos llegaron",
         sobre: `pendiente:${p.pendienteId}`,
-        accion: registrarDonadoresAccion,
+        accion: enOrden(registrarDonadoresAccion, { cierra: false }),
         args: (clave) => [p.pendienteId, { llegaron: n, comentario: texto, visto }, clave],
         repetible: true,
       },

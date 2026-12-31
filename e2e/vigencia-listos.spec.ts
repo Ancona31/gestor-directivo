@@ -120,12 +120,9 @@ function programarDe(estanciaId: string) {
 function envejecerLabs(estanciaId: string, dias: number) {
   if (!UUID.test(estanciaId)) throw new Error("id inválido");
   psql(`begin;
-        alter table public.laboratorios disable trigger user;
-        alter table public.baterias_laboratorio disable trigger user;
+        set local session_replication_role = replica;
         update public.laboratorios set tomado_en = tomado_en - interval '${dias} days' where estancia_id = '${estanciaId}';
         update public.baterias_laboratorio set tomado_en = tomado_en - interval '${dias} days' where estancia_id = '${estanciaId}';
-        alter table public.laboratorios enable trigger user;
-        alter table public.baterias_laboratorio enable trigger user;
         commit;`);
 }
 
@@ -133,20 +130,15 @@ function envejecerLabs(estanciaId: string, dias: number) {
 function envejecerPendientes(estanciaId: string, dias: number, filtro = "true") {
   if (!UUID.test(estanciaId)) throw new Error("id inválido");
   psql(`begin;
-        alter table public.pendientes disable trigger user;
+        set local session_replication_role = replica;
         update public.pendientes
            set creado_en = creado_en - interval '${dias} days', nacio_en = nacio_en - interval '${dias} days',
                proceso_desde = proceso_desde - interval '${dias} days', actualizado_en = actualizado_en - interval '${dias} days'
          where estancia_id = '${estanciaId}' and ${filtro};
-        alter table public.pendientes enable trigger user;
-        alter table public.programar_eventos disable trigger user;
         update public.programar_eventos set creado_en = creado_en - interval '${dias} days'
          where estancia_id = '${estanciaId}';
-        alter table public.programar_eventos enable trigger user;
-        alter table public.programar_detenciones disable trigger user;
         update public.programar_detenciones set creado_en = creado_en - interval '${dias} days'
          where estancia_id = '${estanciaId}';
-        alter table public.programar_detenciones enable trigger user;
         commit;`);
 }
 

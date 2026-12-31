@@ -7,6 +7,7 @@
  * `acciones-salidas.ts`, regresa a donde estaba y deja la barra «Sigue» con «Deshacer» cuando la
  * base lo permite (sin pantalla final «Listo»).
  */
+import { enOrden, los, TIPOS } from "@/app/(personal)/_piso/cierres-en-orden";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -689,9 +690,12 @@ export function EmbudoEgreso({
           )}
           alGuardar={async (a, _, loVisto) => {
             const plan = planEgreso(a, ctx);
-            const r = await egresarAccion(p.estanciaId, plan, clave.current, loVisto).catch(
-              noSabemos,
-            );
+            const r = await enOrden(egresarAccion, { de: los() })(
+              p.estanciaId,
+              plan,
+              clave.current,
+              loVisto,
+            ).catch(noSabemos);
             if (r.ok) {
               let perdida: string | null = null;
               const defuncion = plan.tipo === "defuncion";
@@ -773,7 +777,9 @@ export function EmbudoAltaDemorada({ p }: { p: PacienteSalida }) {
             const sinCirugia = (a.sin_cirugia as MotivoSinCirugia | undefined) ?? null;
             const causa = (valor(a, "causa") ?? "").trim();
             const dejar = async (visto: LoVistoDeEstado): Promise<ResultadoGuardado> => {
-              const r = await dejarEnAltaDemoradaAccion(p.estanciaId, {
+              const r = await enOrden(dejarEnAltaDemoradaAccion, {
+                de: (id, d) => (d.sinCirugia ? los(TIPOS.sinOperarse)(id) : null),
+              })(p.estanciaId, {
                 causa,
                 sinCirugia,
                 visto,
@@ -922,7 +928,7 @@ export function EmbudoActualizar({
             }
             if ((a.u ?? o?.valor) === EN_CONDICIONES) {
               // Entrega 6: la pelota vuelve a nosotros; la actualización del día queda «Mejoró».
-              const r = await yaEnCondicionesAccion(
+              const r = await enOrden(yaEnCondicionesAccion, { de: los(TIPOS.enCondiciones) })(
                 p.estanciaId,
                 nota,
                 clave(),
@@ -965,15 +971,12 @@ export function EmbudoActualizar({
               router.replace(`/censo/${p.estanciaId}/regresa`);
               return { ok: true };
             }
-            const r = await actualizarHoyAccion(
-              p.estanciaId,
-              v,
-              nota,
-              clave(),
-              sinCirugia,
-              corregido,
-              loVisto,
-            ).catch(noSabemos);
+            const r = await enOrden(actualizarHoyAccion, {
+              de: (id, valor) => [
+                ...(valor === "puede_irse" ? [los(TIPOS.otroServicio)(id)] : []),
+                ...(sinCirugia ? [los(TIPOS.sinOperarse)(id)] : []),
+              ],
+            })(p.estanciaId, v, nota, clave(), sinCirugia, corregido, loVisto).catch(noSabemos);
             if (!r.ok) trasAviso("choque" in r ? r.choque : undefined);
             if (r.ok)
               listo({
@@ -1217,7 +1220,11 @@ export function EmbudoCama({
           visto: LoVistoDeCama,
         ): Promise<ResultadoGuardado> {
           const clave = v.clave({ cama, visto });
-          const r = await ponerCamaAccion(p.estanciaId, { cama, visto, clave }).catch(noSabemos);
+          const r = await enOrden(ponerCamaAccion, { de: los(TIPOS.cama) })(p.estanciaId, {
+            cama,
+            visto,
+            clave,
+          }).catch(noSabemos);
           if (!r.ok) {
             // Ya está en otro servicio, o ya regresó: el aviso dice dónde y la hoja se pone al día.
             if (!choqueDe(r) && r.codigo === "regla") v.alDia();
@@ -1249,7 +1256,7 @@ export function EmbudoCama({
 
         async function usar(c: CamaApartada, visto: LoVistoDeCama): Promise<ResultadoGuardado> {
           const clave = v.clave({ usar: c.cama, de: c.estanciaId, visto });
-          const r = await usarCamaApartadaAccion(p.estanciaId, {
+          const r = await enOrden(usarCamaApartadaAccion, { de: los(TIPOS.cama) })(p.estanciaId, {
             de: c.estanciaId,
             cama: c.cama,
             visto,
@@ -1405,7 +1412,12 @@ export function EmbudoTercerNivel({
                         })
                       : null;
                     return (
-                      e ?? errorDe(await cancelarTercerNivelAccion(p.estanciaId).catch(noSabemos))
+                      e ??
+                      errorDe(
+                        await enOrden(cancelarTercerNivelAccion, { de: los(TIPOS.tercerNivel) })(
+                          p.estanciaId,
+                        ).catch(noSabemos),
+                      )
                     );
                   },
                 },
@@ -1563,7 +1575,9 @@ export function EmbudoRegresa({
           unaPregunta
           alGuardar={async (a, o) => {
             const destino = camaDeRegreso(a, o);
-            const r = await regresaAccion(p.estanciaId, destino, clave.current).catch(noSabemos);
+            const r = await enOrden(regresaAccion, {
+              de: los([...TIPOS.otroServicio, ...TIPOS.cama]),
+            })(p.estanciaId, destino, clave.current).catch(noSabemos);
             let perdida: string | null = null;
             if (r.ok)
               listo({
@@ -1630,7 +1644,9 @@ export function EmbudoRequiereCirugia({
           material: boolean | undefined,
           visto: LoVistoDeCirugiaYMaterial,
         ): Promise<ResultadoGuardado> {
-          const r = await contestarCirugiaAccion(p.estanciaId, {
+          const r = await enOrden(contestarCirugiaAccion, {
+            de: (id, d) => los(d.requiere ? TIPOS.siRequiereCirugia : TIPOS.noRequiereCirugia)(id),
+          })(p.estanciaId, {
             requiere: si,
             requiereMaterial: material,
             visto,

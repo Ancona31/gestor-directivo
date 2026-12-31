@@ -9,6 +9,7 @@
  *  - «Actualizando»: se ve lo último de este módulo mientras llega lo de ahora.
  *  - «No se guardó», con lo escrito: no se quita solo. «Reintentar» manda lo mismo con la misma clave.
  *  - «Falta guardar: Penicilina», con su paciente: alergias, crónicas y anticoagulante cuyo renglón no está a la vista.
+ *  - «No se guardó tu «No se pudo» de la 301», con su motivo (AvisoNoSePudo.tsx).
  *  - Algo no terminó de guardarse porque la página se cerró o cambió la sesión: sin decir qué.
  */
 import { usePathname } from "next/navigation";
@@ -23,6 +24,7 @@ import {
 import { alCambiarLaRed, sinRed } from "@/lib/navegacion/sin-red";
 import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import { useActualizando } from "./actualizando";
+import { AvisoNoSePudo } from "./AvisoNoSePudo";
 import { AntecedenteSinRenglon, useAntecedentesSinRenglon } from "./AntecedenteSinGuardar";
 import {
   enCamino,
@@ -30,6 +32,7 @@ import {
   quedoSinTerminar,
   soltarPorCambioDeSesion,
   useEnCamino,
+  useNoSePudoSinGuardar,
 } from "./en-camino";
 
 export const PILDORA =
@@ -93,6 +96,7 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
   const cortada = useSyncExternalStore(alCambiarLaRed, sinRed, () => false);
   const actualizando = useTras(ACTUALIZANDO_TRAS_MS, useActualizando() && !cortada);
   const fallidos = useEnCamino().filter((x) => x.estado === "no-guardado" && !x.enHoja);
+  const noSePudieron = useNoSePudoSinGuardar();
   const porGuardar = useAntecedentesSinRenglon();
   const [sinTerminar, setSinTerminar] = useState(false);
 
@@ -116,6 +120,7 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
     !sigue &&
     !actualizando &&
     fallidos.length === 0 &&
+    noSePudieron.length === 0 &&
     porGuardar.length === 0 &&
     !sinTerminar
   )
@@ -186,6 +191,16 @@ export function useAvisosDeGuardado(entrando: boolean): ReactNode {
           </Aviso>
         </div>
       ))}
+      {noSePudieron.length > 0 ? (
+        // Uno debajo de otro; si no caben, se recorren: ninguno tapa a otro.
+        <div className="pointer-events-auto flex max-h-[min(60dvh,30rem)] w-full max-w-sm flex-col gap-2 overflow-y-auto overscroll-contain rounded-grupo shadow-lg">
+          {noSePudieron.map((x) => (
+            <div key={x.id} data-aviso-no-se-pudo="" className="shrink-0">
+              <AvisoNoSePudo x={x} />
+            </div>
+          ))}
+        </div>
+      ) : null}
       {sinTerminar ? (
         <div
           data-sin-terminar=""
