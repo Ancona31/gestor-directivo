@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
-import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
+import { esAccion, idsDeAcciones, perderLaSiguienteRespuesta } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
 import {
@@ -388,48 +388,85 @@ test("lo de otra persona llega con el toque a otro módulo en camino: se llega a
   await expect(page).toHaveURL(new RegExp(`${grave}$`));
 });
 
-test("computadora compartida: al cambiar de persona no queda nada de lo que vio la anterior", async ({
-  page,
-}) => {
-  const d = await sembrar();
-  const uno = d.s.residente;
-  const dos = d.s.medicos[1].nombre;
-  const id = (n: string) => psql(`select id from public.personal where nombre_completo = '${n}'`);
-  darPin(id(uno), "135792");
-  darPin(id(dos), "246813");
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`/e/${await crearEnlacePiso(d.s.servicioId)}`);
-  const entrar = async (nombre: string, pin: string) => {
-    const campo = page.getByLabel("Escribe tu nombre");
-    await esperarHidratacion(campo);
-    const persona = page.getByRole("button", { name: new RegExp(nombre) });
-    await expect(async () => {
-      await campo.fill(nombre);
-      await expect(persona).toBeVisible({ timeout: 3_000 });
-    }).toPass({ timeout: 20_000 });
-    await persona.click();
-    // Al desbloquear se vuelve a donde se iba; al entrar por el enlace, a /hoy.
-    const destino = new URL(page.url()).searchParams.get("siguiente") ?? "/hoy";
-    await page.getByLabel("Tu PIN").fill(pin);
-    await expect(page).toHaveURL((u) => u.pathname === destino, { timeout: 20_000 });
+/**
+ * Apunta fuera de la página si `texto` llega a verse, en este documento y en los que sigan: al entrar otra
+ * persona la app puede recargarse a propósito, y lo apuntado en la página se iría con ella.
+ */
+async function vigilarQueNoSeVea(page: Page, texto: string) {
+  let visto = false;
+  await page.exposeFunction("seVio", () => void (visto = true));
+  const mirar = (buscado: string) => {
+    const w = window as unknown as { seVio: () => void; __cuadros: number };
+    w.__cuadros = 0;
+    const cuadro = () => {
+      // Al empezar a cargar todavía no hay `body`.
+      if (document.body) {
+        w.__cuadros += 1;
+        if (document.body.innerText.includes(buscado)) w.seVio();
+      }
+      requestAnimationFrame(cuadro);
+    };
+    cuadro();
   };
-  await entrar(uno, "135792");
-  await expect(page.getByText(uno).locator("visible=true").first()).toBeVisible();
-  // Al entrar, la pantalla compara su huella con la base. Si la sesión se bloqueara antes de esa
-  // lectura, la app saldría sola a desbloquear (y volvería a /censo); aquí se prueba el toque.
-  const comparada = page.waitForResponse(
-    async (r) =>
-      r.request().method() === "POST" &&
-      new URL(r.url()).pathname === "/censo" &&
-      /^1:"[0-9a-f]{32}"$/m.test(await r.text().catch(() => "")),
-  );
-  await pestana(page, "/censo").click();
-  await expect(page).toHaveURL(/\/censo$/);
-  await expect(page.getByText(d.nombre).locator("visible=true").first()).toBeVisible();
-  await comparada;
+  await page.addInitScript(mirar, texto);
+  await page.evaluate(mirar, texto);
+  return async () => {
+    // Que siga mirando el documento de ahora: si no, no haberlo visto no diría nada.
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __cuadros?: number }).__cuadros))
+      .toBeGreaterThan(0);
+    return visto;
+  };
+}
 
-  // La sesión se bloquea sin recargar la página y entra otra persona.
-  psql(`begin; set local session_replication_role = replica;
+// Al bloquearse, la app se da cuenta por `/api/actividad`. Si tarda, se llega a desbloquear sin recargar y
+// la recarga viene después, al poner el PIN: tampoco ahí se ve nada de la anterior.
+for (const tarda of [false, true])
+  test(`computadora compartida: al cambiar de persona no queda nada de lo que vio la anterior${tarda ? ", aunque tarde en saberse que se bloqueó" : ""}`, async ({
+    page,
+  }) => {
+    const d = await sembrar();
+    const uno = d.s.residente;
+    const dos = d.s.medicos[1].nombre;
+    const id = (n: string) => psql(`select id from public.personal where nombre_completo = '${n}'`);
+    darPin(id(uno), "135792");
+    darPin(id(dos), "246813");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/e/${await crearEnlacePiso(d.s.servicioId)}`);
+    const entrar = async (nombre: string, pin: string) => {
+      const campo = page.getByLabel("Escribe tu nombre");
+      await esperarHidratacion(campo);
+      const persona = page.getByRole("button", { name: new RegExp(nombre) });
+      await expect(async () => {
+        await campo.fill(nombre);
+        await expect(persona).toBeVisible({ timeout: 3_000 });
+      }).toPass({ timeout: 20_000 });
+      await persona.click();
+      // Al desbloquear se vuelve a donde se iba; al entrar por el enlace, a /hoy.
+      const destino = new URL(page.url()).searchParams.get("siguiente") ?? "/hoy";
+      await page.getByLabel("Tu PIN").fill(pin);
+      await expect(page).toHaveURL((u) => u.pathname === destino, { timeout: 20_000 });
+    };
+    await entrar(uno, "135792");
+    await expect(page.getByText(uno).locator("visible=true").first()).toBeVisible();
+    // Al entrar, la pantalla compara su huella con la base. Si la sesión se bloqueara antes de esa
+    // lectura, la app saldría sola a desbloquear (y volvería a /censo); aquí se prueba el toque.
+    // Solo esa lectura: los prioritarios contestan una huella igual.
+    const deEnVivo = idsDeAcciones(["versionEnVivoAccion"]);
+    const comparada = page.waitForResponse(
+      (r) =>
+        r.ok() &&
+        new URL(r.url()).pathname === "/censo" &&
+        deEnVivo.has(r.request().headers()["next-action"] ?? ""),
+      { timeout: 30_000 },
+    );
+    await pestana(page, "/censo").click();
+    await expect(page).toHaveURL(/\/censo$/);
+    await expect(page.getByText(d.nombre).locator("visible=true").first()).toBeVisible();
+    await comparada;
+
+    // La sesión se bloquea sin recargar la página y entra otra persona.
+    psql(`begin; set local session_replication_role = replica;
         update public.sesiones_dispositivo set creado_en = now() - interval '20 min',
                ultimo_uso_en = now() - interval '20 min'
          where servicio_id = '${d.s.servicioId}' and revocada_en is null and compartida;
@@ -437,40 +474,41 @@ test("computadora compartida: al cambiar de persona no queda nada de lo que vio 
                desbloqueada_en = now() - interval '20 min'
           from public.sesiones_dispositivo s
          where s.id = a.sesion_id and s.servicio_id = '${d.s.servicioId}' and s.compartida; commit;`);
-  // Sale con el toque o, si el en vivo compara otra vez justo entonces, sola y volviendo a /censo:
-  // las dos están bien. Si sale sola, el enlace ya no está para tocarlo.
-  await pestana(page, "/hoy")
-    .click({ timeout: 5_000 })
-    .catch(() => {});
-  await expect(page).toHaveURL(/\/desbloquear/, { timeout: 20_000 });
-  await page.evaluate((nombre) => {
-    const w = window as unknown as { __vio: boolean };
-    w.__vio = false;
-    const mirar = () => {
-      if (document.body.innerText.includes(nombre)) w.__vio = true;
-      requestAnimationFrame(mirar);
-    };
-    mirar();
-  }, uno);
-  await pantallasLentas(page, 1_500);
-  await entrar(dos, "246813");
-  if (!page.url().endsWith("/hoy")) {
-    await pestana(page, "/hoy").click();
-    await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
-  }
-  await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
-    timeout: 20_000,
+    let avisar = () => {};
+    if (tarda) {
+      const yaSeSabe = new Promise<void>((r) => (avisar = r));
+      await page.route("**/api/actividad", async (ruta) => {
+        await yaSeSabe;
+        await ruta.fallback().catch(() => undefined);
+      });
+    }
+    // Sale con el toque o, si el en vivo compara otra vez justo entonces, sola y volviendo a /censo:
+    // las dos están bien. Si sale sola, el enlace ya no está para tocarlo.
+    await pestana(page, "/hoy")
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+    await expect(page).toHaveURL(/\/desbloquear/, { timeout: 20_000 });
+    const seVioLaAnterior = await vigilarQueNoSeVea(page, uno);
+    await pantallasLentas(page, 1_500);
+    await entrar(dos, "246813");
+    avisar();
+    if (!page.url().endsWith("/hoy")) {
+      await pestana(page, "/hoy").click();
+      await expect(page).toHaveURL(/\/hoy$/, { timeout: 20_000 });
+    }
+    await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await pestana(page, "/censo").click();
+    await expect(page.getByText(d.nombre).locator("visible=true").first()).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.goBack();
+    await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
+      timeout: 20_000,
+    });
+    expect(await seVioLaAnterior()).toBe(false);
   });
-  await pestana(page, "/censo").click();
-  await expect(page.getByText(d.nombre).locator("visible=true").first()).toBeVisible({
-    timeout: 20_000,
-  });
-  await page.goBack();
-  await expect(page.getByText(dos).locator("visible=true").first()).toBeVisible({
-    timeout: 20_000,
-  });
-  expect(await page.evaluate(() => (window as unknown as { __vio?: boolean }).__vio)).toBe(false);
-});
 
 // ── 4. Lo que espera a la base ────────────────────────────────────────────────
 

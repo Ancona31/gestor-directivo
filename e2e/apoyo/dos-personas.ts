@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { entrarJefe, sembrarMiServicio, uuid, type Escenario } from "./mi-servicio-bloques";
+import { idsDeAcciones } from "./red";
 import { clienteDePruebas, idDe, ipDePrueba, nombrarSuplenteHoy, psql } from "./supabase";
 
 /**
@@ -97,19 +97,6 @@ const DE_FONDO = [
   "versionEnVivoAccion",
   "versionPrioritariosAccion",
 ];
-/** Sus ids en la app compilada, que es la que se prueba. */
-function idsDeFondo(): ReadonlySet<string> {
-  const { node } = JSON.parse(
-    readFileSync(".next/server/server-reference-manifest.json", "utf8"),
-  ) as { node: Record<string, { exportedName?: string }> };
-  const ids = DE_FONDO.map((nombre) => {
-    const id = Object.keys(node).find((k) => node[k].exportedName === nombre);
-    if (!id)
-      throw new Error(`No está la acción «${nombre}» en la app compilada: ¿cambió de nombre?`);
-    return id;
-  });
-  return new Set(ids);
-}
 
 /**
  * La pantalla se queda con lo que ya leyó aunque otra persona guarde. No basta cortar los avisos en vivo:
@@ -119,7 +106,7 @@ function idsDeFondo(): ReadonlySet<string> {
  * ahora, pasa igual.
  */
 export async function sinEnVivo(page: Page) {
-  const ids = idsDeFondo();
+  const ids = idsDeAcciones(DE_FONDO);
   await page.routeWebSocket(/\/realtime\//, () => undefined);
   await page.route("**/*", (ruta) =>
     ids.has(ruta.request().headers()["next-action"] ?? "")
