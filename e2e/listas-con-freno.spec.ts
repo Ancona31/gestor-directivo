@@ -58,6 +58,7 @@ async function vigilar(
   dentro = "",
   cae = "",
   abierto: string | null = null,
+  tarda = 0,
 ) {
   await page.waitForTimeout(2_500); // el canal ya escucha
   await page
@@ -66,7 +67,7 @@ async function vigilar(
     .first()
     .evaluate((r) => r.scrollIntoView({ block: "center", inline: "nearest" }));
   await page.waitForTimeout(700);
-  await ponerMedidor(page);
+  await ponerMedidor(page, tarda, renglon);
   await page.evaluate(
     ([sel, dentro, cae, abierto]) => {
       const { medidor } = window as unknown as { medidor: Medidor };
@@ -495,22 +496,24 @@ const LISTAS: Lista[] = [
   },
 ];
 
-/** Con la pantalla trabada vale cuándo cayó el dedo, no cuándo lo atendió la app. */
+/** Con la pantalla trabada vale cuándo cayó el dedo, no cuándo lo atendió la app; y se cuenta desde que se ve. */
 const TRABADAS = ["Pase, riel de camas", "Asignados en Resumen", "Pendientes por cama, los puntos"];
 for (const l of LISTAS)
   for (const [aparato, viewport] of l.en ?? TODOS)
-    for (const [ms, trabada] of [
-      ...MOMENTOS.map((ms) => [ms, 0] as const),
+    for (const [ms, trabada, tarda] of [
+      ...MOMENTOS.map((ms) => [ms, 0, 0] as const),
       ...(TRABADAS.includes(l.lista)
         ? ([
-            [450, 300],
-            [700, 300],
+            [450, 300, 0],
+            [700, 300, 0],
+            [500, 0, 200],
+            [700, 0, 200],
           ] as const)
         : []),
     ]) {
       const cuenta = ms > 600;
       medida(
-        `${l.lista} en ${aparato}: otra persona la mueve${trabada ? " y la pantalla se traba" : ""}; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no abre a otro"}`,
+        `${l.lista} en ${aparato}: otra persona la mueve${trabada ? " y la pantalla se traba" : tarda ? " y tarda en pintarse" : ""}; a los ${ms} ms el toque ${cuenta ? "sí cuenta" : "no abre a otro"}`,
         async ({ browser }) => {
           const { e, quitar } = l.preparar
             ? await l.preparar()
@@ -518,7 +521,7 @@ for (const l of LISTAS)
           const page = await comoResidente(browser, e, viewport);
           await l.llegar(page, e);
           const antes = await l.abierto(page, e);
-          await vigilar(page, l.renglon, l.dentro, l.cae, antes);
+          await vigilar(page, l.renglon, l.dentro, l.cae, antes, tarda);
           if (l.renglon === deLaFranja.renglon) {
             // La completa otra persona: el primero que se ve.
             const texto = await page.locator(l.renglon).locator("visible=true").first().innerText();

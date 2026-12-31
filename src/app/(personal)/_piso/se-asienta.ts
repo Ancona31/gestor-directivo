@@ -1,7 +1,7 @@
 "use client";
 
 import { usePiso } from "./contexto";
-import { horaDelToque } from "./espera-propia";
+import { alVerse, horaDelToque } from "./espera-propia";
 import { DE_PASO_MS, sinPunto, useRecienMovidos } from "./recien-movido";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 import {
@@ -82,6 +82,11 @@ export function useSeAsienta<L>(
 
   const alturas = useRef<Map<string, number> | null>(null);
   const movidos = useRef<{ ids: Set<string>; hasta: number }>({ ids: new Set(), hasta: 0 });
+  const seMovieron = useCallback((ids: Set<string>) => {
+    const m = { ids, hasta: Infinity };
+    movidos.current = m;
+    alVerse((en) => (m.hasta = en + DE_PASO_MS));
+  }, []);
   useEffect(() => {
     if (!enSuLugar.size) return;
     const reloj = window.setTimeout(() => {
@@ -95,23 +100,19 @@ export function useSeAsienta<L>(
 
   useLayoutEffect(() => {
     if (!salieron) return;
-    movidos.current = {
-      ids: new Set(renglones(raiz.current).map((r) => r.dataset.vigente!)),
-      hasta: performance.now() + DE_PASO_MS,
-    };
-  }, [salieron, raiz]);
+    seMovieron(new Set(renglones(raiz.current).map((r) => r.dataset.vigente!)));
+  }, [salieron, raiz, seMovieron]);
 
   useLayoutEffect(() => {
     if (!volvieron) return;
-    movidos.current = {
-      ids: new Set(
+    seMovieron(
+      new Set(
         renglones(raiz.current)
           .map((r) => r.dataset.vigente!)
           .filter((id) => !volvieron.ids.includes(id)),
       ),
-      hasta: performance.now() + DE_PASO_MS,
-    };
-  }, [volvieron, raiz]);
+    );
+  }, [volvieron, raiz, seMovieron]);
 
   /** El foco pasó de estos (hechos por quien mira) a `a`: si uno no se guardó, regresa a él. */
   const pasado = useRef<{ de: string[]; a: string } | null>(null);
@@ -127,14 +128,13 @@ export function useSeAsienta<L>(
     const habia = alturas.current;
     if (habia) {
       alturas.current = null;
-      movidos.current = {
-        ids: new Set(
+      seMovieron(
+        new Set(
           renglones(raiz.current)
             .filter((r) => habia.get(r.dataset.vigente!) !== r.getBoundingClientRect().top)
             .map((r) => r.dataset.vigente!),
         ),
-        hasta: performance.now() + DE_PASO_MS,
-      };
+      );
     }
     const p = pasado.current;
     if (p && volvieron) {

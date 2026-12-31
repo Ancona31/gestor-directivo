@@ -28,6 +28,24 @@ export const horaDelToque = (e?: MouseEvent | ClicDeReact): number =>
     performance.now(),
   );
 
+/**
+ * Avisa a qué hora se vio lo que acaba de cambiar: en cuanto se pinta ese cuadro. Con el aparato lento pasan decenas de
+ * ms desde que se mide. `enCuadro`: ya se está armando el cuadro (al medir tamaños o al deslizar).
+ * Con la pestaña oculta no se pinta nada, y nadie está tocando.
+ */
+export function alVerse(f: (en: number) => void, enCuadro = false) {
+  const alTerminar = () => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      f(performance.now());
+    };
+    port2.postMessage(null);
+  };
+  if (enCuadro || document.hidden) alTerminar();
+  else requestAnimationFrame(alTerminar);
+}
+
 const RELOJ: Reloj = {
   ahora: () => performance.now(),
   // Así ningún botón tiene que pasar su evento.

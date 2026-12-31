@@ -17,25 +17,40 @@ export type Medidor = {
   /** Cuándo cayó el dedo de ese clic, contado desde el cambio. */
   aLos: (clic: Event) => number;
 };
-export const ponerMedidor = (page: Page) =>
-  page.evaluate(() => {
-    const w = window as unknown as { medidor: Medidor; unDedo?: number };
-    let [anterior, este, desde] = [performance.now(), performance.now(), 0];
-    const cuadro = () => {
-      [anterior, este] = [este, performance.now()];
+/** `tarda`: al irse el primer `renglon`, el cuadro tarda esos ms en pintarse, y se cuenta desde que se ve. */
+export const ponerMedidor = (page: Page, tarda = 0, renglon = "li") =>
+  page.evaluate(
+    ([tarda, renglon]) => {
+      const w = window as unknown as { medidor: Medidor; unDedo?: number };
+      let [anterior, este, desde] = [performance.now(), performance.now(), 0];
+      const cuadro = () => {
+        [anterior, este] = [este, performance.now()];
+        requestAnimationFrame(cuadro);
+      };
       requestAnimationFrame(cuadro);
-    };
-    requestAnimationFrame(cuadro);
-    window.addEventListener("pointerdown", (e) => (w.unDedo = e.timeStamp), true);
-    w.medidor = {
-      visto: 0,
-      marcar: () => {
-        desde = anterior;
-        return (w.medidor.visto = performance.now());
-      },
-      aLos: (clic) => (w.unDedo ?? clic.timeStamp) - desde,
-    };
-  });
+      window.addEventListener("pointerdown", (e) => (w.unDedo = e.timeStamp), true);
+      w.medidor = {
+        visto: 0,
+        marcar: () => {
+          w.medidor.visto = performance.now();
+          desde = tarda ? w.medidor.visto : anterior;
+          return w.medidor.visto;
+        },
+        aLos: (clic) => (w.unDedo ?? clic.timeStamp) - desde,
+      };
+      if (!tarda) return;
+      const m = new MutationObserver((c) => {
+        const suyo = (n: Node) =>
+          n instanceof Element && (n.matches(renglon) || !!n.querySelector(renglon));
+        if (!c.some((x) => [...x.removedNodes].some(suyo))) return;
+        m.disconnect();
+        const fin = performance.now() + tarda;
+        while (performance.now() < fin);
+      });
+      m.observe(document.body, { subtree: true, childList: true });
+    },
+    [tarda, renglon] as const,
+  );
 
 /**
  * El dedo cae `ms` después del cambio con la pantalla trabada: la app lo atiende `trabada` ms más tarde. Baja y sube de
