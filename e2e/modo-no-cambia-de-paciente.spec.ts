@@ -10,6 +10,7 @@ import {
   sinAvisoTardio,
   type Escenario,
 } from "./apoyo/otro-paciente";
+import { exigirATiempo, medida, ponerMedidor, tocarTrabada, type Medidor } from "./apoyo/a-tiempo";
 import { modoCompartir, simularCompartir, simularImpresora } from "./apoyo/impresion";
 import { esRelectura } from "./apoyo/red";
 import { esperarHidratacion, recibeToques } from "./apoyo/reposo";
@@ -761,6 +762,78 @@ async function cincoRenglones(browser: Browser, texto: string) {
     expect(e.pacientes.map((_, n) => e.huella(n))).toEqual(Array(5).fill("abierto|0|0"));
   const empezar = (i: number) => renglones.nth(i).getByRole("button", { name: "Empezar" });
   return { e, page, renombrar, de, nadieLosTomo, empezar };
+}
+
+// Vale cuándo cayó el dedo, no cuándo lo atendió la app.
+for (const ms of [450, 700]) {
+  const cuenta = ms > 600;
+  medida(
+    `computadora, «Lo que sigue»: un título crece y la pantalla se traba; el clic a los ${ms} ms ${cuenta ? "sí cuenta" : "no toma la de otro"}`,
+    async ({ browser }) => {
+      const { e, page, renombrar, de, nadieLosTomo, empezar } = await cincoRenglones(
+        browser,
+        "Avisar al familiar",
+      );
+      const [crece, abajo] = [await de(0), empezar(2)];
+      const c = (await abajo.boundingBox())!;
+      await page.waitForTimeout(2_500); // el canal ya escucha
+      await ponerMedidor(page);
+      await page.evaluate(() => {
+        const w = window as unknown as { medidor: Medidor; aLos?: number; en?: string | null };
+        const caja = document.querySelector<HTMLElement>("[data-caja=sigue]")!;
+        const mirar = () => {
+          if (caja.innerText.includes("apósito")) w.medidor.marcar();
+          else requestAnimationFrame(mirar);
+        };
+        mirar();
+        window.addEventListener(
+          "click",
+          (ev) => {
+            w.aLos = w.medidor.aLos(ev);
+            const r = (ev.target as Element).closest("button")?.closest("li[data-tanda]");
+            w.en = /30[1-5]/.exec(r?.querySelector("b")?.textContent ?? "")?.[0] ?? null;
+          },
+          { capture: true, once: true },
+        );
+      });
+      const iba = await de(2);
+      renombrar(
+        crece,
+        "Avisar al familiar que hoy retiran el apósito, revisan la herida y anotan cuánto drenó",
+      );
+      await expect(page.locator("[data-caja=sigue]")).toContainText("apósito", EN_VIVO);
+      const punto = await page.evaluate(
+        ([x, arriba, alto]) => {
+          // Donde estaba ese botón, lo que ahora es de otro.
+          for (let y = arriba + 1; y < arriba + alto; y++) {
+            const b = document.elementFromPoint(x, y)?.closest("li[data-tanda] button");
+            if (b) return [x, y] as const;
+          }
+          return null;
+        },
+        [c.x + c.width / 2, c.y, c.height] as const,
+      );
+      expect(punto).not.toBeNull();
+      await tocarTrabada(page, punto!, { ms, trabada: 300, dedo: false });
+      const toco = () =>
+        page.evaluate(() => {
+          const w = window as unknown as { aLos?: number; en?: string | null };
+          return w.aLos === undefined ? null : { aLos: w.aLos, en: w.en };
+        });
+      await expect.poll(toco).not.toBeNull();
+      const { aLos, en } = (await toco())!;
+      expect(en).not.toBeNull();
+      const n = Number(en![2]) - 1;
+      expect(n).not.toBe(iba);
+      exigirATiempo(ms, aLos);
+      if (cuenta) await expect.poll(() => e.huella(n)).toBe("abierto|0|1");
+      else {
+        await page.waitForTimeout(1_500);
+        nadieLosTomo();
+      }
+      await page.context().close();
+    },
+  );
 }
 
 // Nada cambió en la lista: la mesa entera bajó, o un renglón creció y bajó a los de abajo.

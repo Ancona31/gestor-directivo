@@ -1,13 +1,84 @@
-import { test, type Browser } from "@playwright/test";
+import { test, type Browser, type Page } from "@playwright/test";
 
 /**
- * Pruebas que miden a cuántos ms cae un toque. La app cuenta 600 desde que pinta el cambio, unos 3 a 12 ms antes de que
- * la prueba lo vea; y el toque llega 23 a 52 después de lo pedido. Pedir 540 caía justo en el corte: unas veces antes y
- * otras después, sin que la app hiciera nada distinto (medido con su propia hora: todo lo de menos de 600 se frenó y
- * todo lo de 600 o más contó). Por eso se pide 500, y lo que caiga fuera de la ventana no se juzga.
+ * Pruebas que miden a cuántos ms cae un toque. La app cuenta desde que pinta el cambio hasta que cae el dedo, aunque lo
+ * atienda después. La prueba ve el cambio un cuadro más tarde (3 a 12 ms, o 60 con la máquina cargada), así que cuenta
+ * desde el cuadro anterior, cuando todavía no había cambiado: lo que cae antes del límite de verdad cayó antes, y la
+ * app lo tiene que frenar. Lo que caiga fuera de la ventana no se juzga. Por eso se pide 500 y no más.
  */
-const LIMITE_MS = 575;
+const LIMITE_MS = 595;
 const VECES = 3;
+
+/** En la página. Va antes de la sonda de cada prueba, para que en cada cuadro corra primero. */
+export type Medidor = {
+  /** Se acaba de ver el cambio. */
+  marcar: () => number;
+  visto: number;
+  /** Cuándo cayó el dedo de ese clic, contado desde el cambio. */
+  aLos: (clic: Event) => number;
+};
+export const ponerMedidor = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { medidor: Medidor; unDedo?: number };
+    let [anterior, este, desde] = [performance.now(), performance.now(), 0];
+    const cuadro = () => {
+      [anterior, este] = [este, performance.now()];
+      requestAnimationFrame(cuadro);
+    };
+    requestAnimationFrame(cuadro);
+    window.addEventListener("pointerdown", (e) => (w.unDedo = e.timeStamp), true);
+    w.medidor = {
+      visto: 0,
+      marcar: () => {
+        desde = anterior;
+        return (w.medidor.visto = performance.now());
+      },
+      aLos: (clic) => (w.unDedo ?? clic.timeStamp) - desde,
+    };
+  });
+
+/**
+ * El dedo cae `ms` después del cambio con la pantalla trabada: la app lo atiende `trabada` ms más tarde. Baja y sube de
+ * verdad, sin esperar a que la página conteste.
+ */
+export async function tocarTrabada(
+  page: Page,
+  [x, y]: readonly [number, number],
+  { ms, trabada, dedo }: { ms: number; trabada: number; dedo: boolean },
+) {
+  const cdp = await page.context().newCDPSession(page);
+  const yaCasi = new Promise<void>((listo) => void page.exposeFunction("yaCasi", listo));
+  await page.evaluate(
+    ([ms, trabada]) => {
+      const w = window as unknown as { medidor: Medidor; yaCasi: () => void };
+      const ANTES = 30;
+      const mirar = () => {
+        const { visto } = w.medidor;
+        if (!visto || performance.now() - visto < ms - ANTES)
+          return void requestAnimationFrame(mirar);
+        w.yaCasi();
+        const fin = performance.now() + ANTES + trabada;
+        while (performance.now() < fin);
+      };
+      mirar();
+    },
+    [ms, trabada] as const,
+  );
+  await yaCasi;
+  const raton = { x, y, button: "left", clickCount: 1 } as const;
+  await Promise.all(
+    dedo
+      ? [
+          cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }),
+          cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
+        ]
+      : [
+          cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y }),
+          cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...raton }),
+          cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...raton }),
+        ],
+  );
+}
 
 class FueraDeVentana extends Error {}
 

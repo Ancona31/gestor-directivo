@@ -44,6 +44,7 @@ import { camaAjena, ETIQUETA_ESTADO } from "@/lib/dominio/censo";
 import { listaDeNavegacion, posicionEnLista } from "@/lib/dominio/tarjeta-paciente";
 import { usePiso } from "./contexto";
 import { Ficha, textoCopia } from "./Ficha";
+import { horaDelToque } from "./espera-propia";
 import { LecturaDeFicha } from "./LecturaDeFicha";
 import { LimiteFicha } from "./LimiteFicha";
 import { CajaCama } from "./piezas";
@@ -53,15 +54,6 @@ import { anunciarTarjeta, retirarTarjeta } from "./tarjeta-abierta";
 
 /** Lo que dura el doble clic de la fila que la abrió: su segundo clic no toca la tarjeta. */
 const GRACIA_APERTURA = 450;
-
-/**
- * El instante del evento, en el mismo reloj que `performance.now()` (todos los navegadores
- * actuales); si el navegador lo diera en otro reloj, el de ahora.
- */
-function instanteDe(e: { timeStamp: number }): number {
-  const ahora = performance.now();
-  return Math.abs(ahora - e.timeStamp) < 60_000 ? e.timeStamp : ahora;
-}
 
 const enfocables =
   'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -212,7 +204,7 @@ export function TarjetaPaciente({
     const d = dialogo.current;
     if (!d || !montado) return;
     const tragar = (e: MouseEvent) => {
-      if (e.detail < 2 || instanteDe(e) - abiertaEn.current > GRACIA_APERTURA) return;
+      if (e.detail < 2 || horaDelToque(e) - abiertaEn.current > GRACIA_APERTURA) return;
       e.preventDefault();
       e.stopPropagation();
     };
@@ -261,7 +253,7 @@ export function TarjetaPaciente({
         ref={velo}
         aria-hidden="true"
         onClick={(e) => {
-          if (instanteDe(e) - abiertaEn.current > GRACIA_APERTURA) alCerrar();
+          if (horaDelToque(e) - abiertaEn.current > GRACIA_APERTURA) alCerrar();
         }}
         style={{ opacity: 0 }}
         className="velo-desenfocado absolute inset-0 will-change-[opacity]"

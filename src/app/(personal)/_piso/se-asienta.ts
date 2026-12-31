@@ -1,6 +1,7 @@
 "use client";
 
 import { usePiso } from "./contexto";
+import { horaDelToque } from "./espera-propia";
 import { DE_PASO_MS, sinPunto, useRecienMovidos } from "./recien-movido";
 import { CUENTA_NUEVA, juzgar, type Partes } from "@/lib/dominio/pendientera/esperados";
 import {
@@ -222,9 +223,10 @@ export function useSeAsienta<L>(
       alMoverseConDatos(e);
       if (!sinPunto(e)) return;
       const { ids, hasta } = movidos.current;
-      if (performance.now() > hasta) return;
+      const cayo = horaDelToque(e);
+      if (cayo > hasta) return;
       const r = (e.target as HTMLElement).closest<HTMLElement>("[data-vigente]");
-      if (!r || !ids.has(r.dataset.vigente!) || regreso(r.dataset.vigente)) return;
+      if (!r || !ids.has(r.dataset.vigente!) || regreso(r.dataset.vigente, cayo)) return;
       e.preventDefault();
       e.stopPropagation();
     },

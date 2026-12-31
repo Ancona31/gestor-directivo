@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { exigirATiempo, medida } from "./apoyo/a-tiempo";
+import { exigirATiempo, medida, ponerMedidor, type Medidor } from "./apoyo/a-tiempo";
 import { comoResidente, escenario, sinAvisoTardio, type Escenario } from "./apoyo/otro-paciente";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { clienteAnonimo, haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
@@ -40,6 +40,7 @@ async function censo(browser: Browser, e: Escenario, viewport: Pantalla) {
   return page;
 }
 
+type ConMedidor = { sonda: Sonda; medidor: Medidor };
 type Sonda = { cambio: number; toco?: { ms: number; en: string | null } };
 /**
  * Al irse el último, la lista baja lo que él medía o lo que llevaba deslizado, lo que sea menos. Si con eso no queda bajo
@@ -95,9 +96,10 @@ async function apuntarAlFinal(
         if (x.scrollHeight > x.clientHeight) x.scrollTop = x.scrollHeight;
     }, renglon);
   await page.waitForTimeout(1_000);
+  await ponerMedidor(page);
   const apuntado = await page.evaluate(
     ([sel, dentro, enMedio]) => {
-      const w = window as unknown as { sonda: Sonda };
+      const w = window as unknown as ConMedidor;
       const letra = (r?: Element | null) => {
         const t = (r as HTMLElement)?.innerText ?? "";
         const cama = /\b30(\d)\b/.exec(t)?.[1];
@@ -129,7 +131,7 @@ async function apuntarAlFinal(
       const alto = r.getBoundingClientRect().top;
       const s: Sonda = (w.sonda = { cambio: 0 });
       const mirar = () => {
-        if (Math.abs(r.getBoundingClientRect().top - alto) > 8) s.cambio = performance.now();
+        if (Math.abs(r.getBoundingClientRect().top - alto) > 8) s.cambio = w.medidor.marcar();
         else requestAnimationFrame(mirar);
       };
       mirar();
@@ -138,7 +140,7 @@ async function apuntarAlFinal(
         (e) => {
           if (e.isTrusted)
             s.toco ??= {
-              ms: Math.round(performance.now() - s.cambio),
+              ms: Math.round(w.medidor.aLos(e)),
               en: letra((e.target as Element).closest(sel)),
             };
         },
@@ -471,13 +473,14 @@ for (const ms of [100, 220, 400, 500, 1_000]) {
       for (let i = 0; i < 3; i++) await page.locator("[data-cama-siguiente]").click();
       await expect(page.locator("[data-donde]")).toContainText("4 de 4");
       await page.waitForTimeout(2_500);
+      await ponerMedidor(page);
       const punto = await page.evaluate(() => {
-        const w = window as unknown as { sonda: Sonda };
+        const w = window as unknown as ConMedidor;
         const s: Sonda = (w.sonda = { cambio: 0 });
         const r = [...document.querySelectorAll<HTMLElement>("[data-tarjeta-cama]")].at(-1)!;
         const c = r.querySelector("[data-vigente] [data-circulo]")!.getBoundingClientRect();
         const mirar = () => {
-          if (!r.isConnected) s.cambio = performance.now();
+          if (!r.isConnected) s.cambio = w.medidor.marcar();
           else requestAnimationFrame(mirar);
         };
         mirar();
@@ -487,7 +490,7 @@ for (const ms of [100, 220, 400, 500, 1_000]) {
             const suyo = (e.target as Element).closest<HTMLElement>("[data-tarjeta-cama]");
             if (e.isTrusted)
               s.toco ??= {
-                ms: Math.round(performance.now() - s.cambio),
+                ms: Math.round(w.medidor.aLos(e)),
                 en: /Paciente Prueba ([A-Z])/.exec(suyo?.innerText ?? "")?.[1] ?? null,
               };
           },
@@ -706,15 +709,17 @@ for (const [por, que, en, ms, cuenta] of [
       await page.waitForTimeout(2_500); // el canal ya escucha
       await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
       await page.waitForTimeout(1_000);
+      await ponerMedidor(page);
       const { cerrar, aLaVista, primero } = await page.evaluate((ajeno) => {
-        const s: Sonda = ((window as unknown as { sonda: Sonda }).sonda = { cambio: 0 });
+        const w = window as unknown as ConMedidor;
+        const s: Sonda = (w.sonda = { cambio: 0 });
         const b = document.querySelector<HTMLElement>("[data-panel-detalle] [data-plegados]")!;
         const suyo = document.querySelector<HTMLElement>(
           "[data-panel-detalle] ul:not([data-cerrados]) [data-vigente]",
         )!;
         const antes = window.scrollY;
         const mirar = () => {
-          if (window.scrollY < antes - 8) s.cambio = performance.now();
+          if (window.scrollY < antes - 8) s.cambio = w.medidor.marcar();
           else requestAnimationFrame(mirar);
         };
         mirar();
@@ -732,7 +737,7 @@ for (const [por, que, en, ms, cuenta] of [
           (c) => {
             if (c.isTrusted && s.cambio)
               s.toco ??= {
-                ms: Math.round(performance.now() - s.cambio),
+                ms: Math.round(w.medidor.aLos(c)),
                 en:
                   (c.target as Element).closest<HTMLElement>("[data-vigente]")?.dataset.vigente ??
                   (c.target as Element)
@@ -779,7 +784,7 @@ for (const [por, que, en, ms, cuenta] of [
           : "[data-panel-detalle] [data-vigente] [data-circulo]",
       );
       expect(punto).not.toBeNull();
-      const toco = await tocarTras(page, punto!, ms, true, cuenta || ajeno ? undefined : 280);
+      const toco = await tocarTras(page, punto!, ms, true, cuenta || ajeno ? undefined : 295);
       expect(toco.en).not.toBeNull();
       await page.waitForTimeout(2_000);
       if (en === "camas")

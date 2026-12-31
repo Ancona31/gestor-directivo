@@ -43,9 +43,11 @@ export function useRegreso(registro: ReadonlyMap<string, ContextoPendiente>) {
       fallo: () => void (que && deshechos.current.delete(que)),
     };
   }, []);
-  const regreso = useCallback((id: string | undefined) => {
+  /** `cayo`: la hora del toque. */
+  const regreso = useCallback((id: string | undefined, cayo: number) => {
     const en = id ? regresaron.current.get(id) : undefined;
-    return en !== undefined && performance.now() - en < REGRESO_MS;
+    // Un toque de antes de que regresara iba a otro.
+    return en !== undefined && cayo >= en && cayo - en < REGRESO_MS;
   }, []);
   return { alDeshacer, regreso };
 }
