@@ -164,6 +164,9 @@ function quienes(tareas: readonly Tarea[]): { texto: string; n: number; cama: bo
   };
 }
 
+/** «la 301», «la 301 y la 302», «3 pacientes»: de quién se habla. */
+export const deQuienes = (tareas: readonly Tarea[]) => quienes(tareas).texto;
+
 const mayus = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**

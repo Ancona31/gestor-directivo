@@ -1,16 +1,17 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { enSegundoPlano, enviosSinRespuesta, olvidarSinRespuesta } from "@/lib/navegacion/acciones";
 import { casilla } from "@/lib/navegacion/pestana";
 import { protegerSubida } from "@/lib/navegacion/proteger-subida";
 import { crearColaDeAntecedentes, SIN_ANTECEDENTES } from "./cola-de-antecedentes";
+import { crearColaDeNoSePudo, type NoSePudoFallido } from "./cola-de-no-se-pudo";
 import { crearEnCamino, enCaminoDe, type PendienteEnCamino } from "./pendientes-en-camino";
 
 /**
  * Lo que va en camino en esta pestaña, conectado a la app: los pendientes (pendientes-en-camino.ts) y lo contestado en
- * alergias, crónicas y anticoagulante (cola-de-antecedentes.ts). La protección mientras hay algo sin guardar y una marca
+ * alergias, crónicas y anticoagulante (cola-de-antecedentes.ts) y los «No se pudo» (cola-de-no-se-pudo.ts). La protección mientras hay algo sin guardar y una marca
  * para decirlo si la página se fue antes.
  */
 
@@ -40,9 +41,24 @@ export const enCamino = crearEnCamino({
 
 export const antecedentes = crearColaDeAntecedentes({
   alHaberPendientes: protegerMientras("antecedentes"),
+  antesDeMandar: (de) =>
+    noSePudo.esperar(
+      de.pendienteId ?? { estanciaId: de.estanciaId, tipos: [`preguntar_${de.pregunta}`] },
+    ),
 });
 export const useVistaDeAntecedentes = () =>
   useSyncExternalStore(antecedentes.alCambiar, antecedentes.vista, () => SIN_ANTECEDENTES);
+
+export const noSePudo = crearColaDeNoSePudo({
+  alHaberPendientes: protegerMientras("no-se-pudo"),
+});
+const SIN_FALLIDOS: readonly NoSePudoFallido[] = [];
+export const useNoSePudoSinGuardar = () =>
+  useSyncExternalStore(noSePudo.alCambiar, noSePudo.fallidos, () => SIN_FALLIDOS);
+/** Mientras su hoja está abierta, lo que falló se dice en ella; al cerrarla, en el aviso. */
+export function useNoSePudoEnHoja(id: string | null) {
+  useEffect(() => (id ? noSePudo.enHoja(id) : undefined), [id]);
+}
 
 /**
  * Al llegar a las pantallas del personal, recién cargada la página o desde fuera (otra sesión): ¿quedó algo sin terminar
@@ -59,7 +75,12 @@ export function quedoSinTerminar(): boolean {
  */
 export function soltarPorCambioDeSesion(): boolean {
   const sinSaber = enviosSinRespuesta().some((x) => !x.sinValor);
-  const quedo = [enCamino.soltarTodo(), antecedentes.soltarTodo(), sinSaber].includes(true);
+  const quedo = [
+    enCamino.soltarTodo(),
+    antecedentes.soltarTodo(),
+    noSePudo.soltarTodo(),
+    sinSaber,
+  ].includes(true);
   olvidarSinRespuesta();
   if (quedo) marcar(true);
   return quedo;

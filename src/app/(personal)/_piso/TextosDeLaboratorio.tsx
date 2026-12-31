@@ -6,6 +6,7 @@
  * pasa una persona: revisa estudio, número y unidad, elige el día de la toma (ninguno viene puesto) y guarda. Con varios
  * estudios, cada uno se confirma; lo que no se confirme se queda como texto.
  */
+import { enOrden, los, TIPOS } from "./cierres-en-orden";
 import { useId, useState } from "react";
 import { Aviso, Boton, Icono, Modal, clases, useVisto } from "@/componentes/ui";
 import { OtroRenglon } from "@/componentes/censo/bateria/CapturaBateria";
@@ -38,6 +39,7 @@ const YA_NO_ESTA =
 const llaveDe = (t: LabEnTexto) => `${t.pendiente_id}:${t.anotado_en}:${t.solo_foto}`;
 
 export function AnotadosComoTexto({
+  estanciaId,
   textos,
   ingresoEn,
   paciente,
@@ -45,6 +47,7 @@ export function AnotadosComoTexto({
   soloVer = false,
   enfocable = true,
 }: {
+  estanciaId: string;
   textos: readonly LabEnTexto[];
   ingresoEn: string;
   paciente: string;
@@ -114,6 +117,7 @@ export function AnotadosComoTexto({
       {pasando ? (
         <PasarALaboratorios
           key={llaveDe(pasando)}
+          estanciaId={estanciaId}
           texto={pasando}
           ingresoEn={ingresoEn}
           paciente={paciente}
@@ -133,6 +137,7 @@ export function AnotadosComoTexto({
 }
 
 function PasarALaboratorios({
+  estanciaId,
   texto: t,
   ingresoEn,
   paciente,
@@ -140,6 +145,7 @@ function PasarALaboratorios({
   alCambiar,
   alVerFoto,
 }: {
+  estanciaId: string;
   texto: LabEnTexto;
   ingresoEn: string;
   paciente: string;
@@ -184,7 +190,9 @@ function PasarALaboratorios({
     setOcupado(true);
     try {
       const entrada = entradaDelTexto(partes, fecha, { ahora, zona: reloj.zona });
-      const r = await pasarALaboratoriosAccion(
+      const r = await enOrden(pasarALaboratoriosAccion, {
+        de: () => los(TIPOS.laboratorios)(estanciaId),
+      })(
         { pendiente_id: t.pendiente_id, anotado_en: t.anotado_en },
         entrada,
         // El día, no la hora: esa cambia sola en cada intento.

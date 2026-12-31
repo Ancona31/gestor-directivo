@@ -1,7 +1,8 @@
 "use client";
 
+import { enOrden, useGuardarEnOrden } from "../_piso/cierres-en-orden";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Boton, clases, EnlaceTransicion, Hoja, Icono, type NombreIcono } from "@/componentes/ui";
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia } from "@/lib/datos/censo";
@@ -15,6 +16,7 @@ import {
   PREGUNTA_DE_PENDIENTE,
 } from "@/lib/dominio/censo";
 import {
+  deQuienes,
   MOTIVO_TEXTO,
   razonesDe,
   type CompaneroAhora,
@@ -67,12 +69,24 @@ import {
   type Intento,
 } from "@/lib/dominio/pendientera/propio";
 import { actoDe, parteDelJefe, YO, type Partes } from "@/lib/dominio/pendientera/esperados";
+import { noSePudo, useNoSePudoEnHoja } from "../_piso/en-camino";
 import { useLoEsperado } from "../_piso/esperados";
 import { useElegido } from "./usar-elegido";
 import { esDeImagen, umbralEsperaCama } from "@/lib/dominio/censo";
-import { aplazarAccion, latidoModoAccion, tomarTandaAccion } from "./acciones";
+import {
+  latidoModoAccion,
+  masTardeAccion,
+  noSePudoComunAccion,
+  tomarTandaAccion,
+} from "./acciones";
 import { useDispositivo, usePantallaModo } from "./usar-modo";
-import { enviarAccion, fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
+import {
+  enviarAccion,
+  fallaDeAccionCallada,
+  guardarAccion,
+  siFallaLaAccion,
+  TEXTO_SIN_RESPUESTA,
+} from "@/lib/navegacion/acciones";
 
 /**
  * Modo pendientes (Pieza 2; maqueta «modo» de docs/maquetas/pase-de-visita-y-modo-pendientes.html).
@@ -233,7 +247,7 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
   const { lugarAviso } = piso;
   const [dispositivo, setDispositivo] = useDispositivo();
   const pantalla = usePantallaModo(censo, estado, piso.oculto, dispositivo);
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useGuardarEnOrden();
   const [verTodos, setVerTodos] = useState(false);
   const [noAhora, setNoAhora] = useState<{ tareas: Tarea[]; titulo: string } | null>(null);
   /** Pasos (egresar…) que dije «No ahora» en esta visita: no se guardan (no son pendientes). */
@@ -436,7 +450,11 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
         accion: (pendientes: string[], tanda: string) => {
           setTandas((x) => new Map(x).set(tanda, primero));
           espera = piso.esperados.esperar({ acto: "empezar", ids, llevaba });
-          return tomarTandaAccion(pendientes, tanda);
+          // Suelta lo que llevaba: del prioritario del jefe, solo quien lo tiene dice que no se pudo.
+          const suelta = prioritarios.activos.flatMap((x) =>
+            llevaba.includes(x.pendienteId) ? [x.pendienteId] : [],
+          );
+          return enOrden(tomarTandaAccion, { de: () => suelta, cierra: false })(pendientes, tanda);
         },
         args: (clave) => [ids, clave],
         repetible: true,
@@ -1182,26 +1200,35 @@ function HojaNoAhora({
     setNota("");
     setError(null);
   }
-  async function enviar(clase: "mas_tarde" | "no_se_pudo") {
+  const pendientes = abierta?.tareas.flatMap((t) => (t.pendiente ? [t.pendiente.id] : [])) ?? [];
+  // La hoja se puede cerrar antes de que conteste la base, y abrirse la de otro pendiente.
+  const deLaHoja = pendientes.length ? `comun:${pendientes.join()}` : null;
+  useNoSePudoEnHoja(deLaHoja);
+
+  function seAnoto(clase: "mas_tarde" | "no_se_pudo", cierra = true) {
+    alGuardar(pendientes);
+    if (cierra) alCerrar();
+    piso.avisar({
+      titulo: clase === "mas_tarde" ? "Vuelve a salir en una hora" : "Anotado con tu nombre",
+      mensaje: abierta?.titulo,
+      icono: clase === "mas_tarde" ? "reloj" : "cheque",
+      tono: "acento",
+    });
+  }
+
+  async function masTarde() {
     if (!abierta || enviando) return;
-    if (clase === "no_se_pudo" && (!motivo || (motivo === "otro" && !nota.trim()))) return;
     setEnviando(true);
     setError(null);
-    const datos = {
-      pendientes: abierta.tareas.flatMap((t) => (t.pendiente ? [t.pendiente.id] : [])),
-      clase,
-      motivo: clase === "no_se_pudo" ? motivo : null,
-      nota: clase === "no_se_pudo" && nota.trim() ? nota.trim() : null,
-    };
-    const espera = piso.esperados.esperar({ acto: "mas_tarde", ids: datos.pendientes });
+    const espera = piso.esperados.esperar({ acto: "mas_tarde", ids: pendientes });
     const r = await enviarAccion(
       {
         nombre: "No ahora",
-        accion: aplazarAccion,
-        args: (clave) => [{ ...datos, clave }],
+        accion: enOrden(masTardeAccion, { de: (a) => a.pendientes, cierra: false }),
+        args: (clave) => [{ pendientes, clave }],
         repetible: true,
       },
-      () => void enviar(clase),
+      () => void masTarde(),
     );
     setEnviando(false);
     if (r?.ok) espera.guardado();
@@ -1211,14 +1238,47 @@ function HojaNoAhora({
       if (r.sesionVencida) piso.revisar(r);
       return setError(r.error);
     }
-    alGuardar(datos.pendientes);
-    alCerrar();
-    piso.avisar({
-      titulo: clase === "mas_tarde" ? "Vuelve a salir en una hora" : "Anotado con tu nombre",
-      mensaje: abierta.titulo,
-      icono: clase === "mas_tarde" ? "reloj" : "cheque",
-      tono: "acento",
+    seAnoto("mas_tarde");
+  }
+
+  async function seNoSePudo() {
+    if (!abierta || !deLaHoja || enviando) return;
+    const escrita = nota.trim() || null;
+    if (!motivo || (motivo === "otro" && !escrita)) return;
+    setEnviando(true);
+    setError(null);
+    const espera = piso.esperados.esperar({ acto: "mas_tarde", ids: pendientes });
+    const r = await noSePudo.decir({
+      id: deLaHoja,
+      pendientes,
+      cuales: abierta.tareas.flatMap(({ paciente, pendiente }) =>
+        pendiente
+          ? [{ id: pendiente.id, estanciaId: paciente.estanciaId, tipo: pendiente.tipo }]
+          : [],
+      ),
+      de: deQuienes(abierta.tareas),
+      motivo: motivo === "otro" && escrita ? escrita : MOTIVO_TEXTO[motivo],
+      mandar: async ({ pendientes, clave }) => {
+        const x = await noSePudoComunAccion({
+          pendientes: [...pendientes],
+          motivo,
+          nota: escrita,
+          clave,
+        }).catch(siFallaLaAccion(() => null));
+        if (x && !x.ok && x.sesionVencida) piso.revisar({ ...x, ok: false });
+        return x;
+      },
     });
+    setEnviando(false);
+    if (r === "guardado") espera.guardado();
+    else espera.fallo();
+    if (r === "otra-persona") return;
+    const enSuHoja = noSePudo.hojaAbierta(deLaHoja);
+    if (r === "guardado") return seAnoto("no_se_pudo", enSuHoja);
+    if (!enSuHoja) return;
+    // Ya lo cerró otra persona: aquí no hay nada que corregir, y lo dice el aviso.
+    if (r.abiertos.length) setError(r.razon ?? TEXTO_SIN_RESPUESTA);
+    else alCerrar();
   }
   const seguir =
     siguiente && !abierta?.tareas.some((t) => t.id === siguiente.id)
@@ -1233,7 +1293,7 @@ function HojaNoAhora({
       acciones={
         <Boton
           ancho="completo"
-          onClick={() => enviar("no_se_pudo")}
+          onClick={seNoSePudo}
           disabled={!motivo || (motivo === "otro" && !nota.trim())}
           cargando={enviando}
           data-seguir=""
@@ -1248,7 +1308,7 @@ function HojaNoAhora({
           <RenglonAccion
             etiqueta={<span className="font-semibold">Más tarde</span>}
             valor="vuelve a salir en una hora"
-            onClick={() => enviar("mas_tarde")}
+            onClick={masTarde}
             deshabilitado={enviando}
             data-mas-tarde=""
           />

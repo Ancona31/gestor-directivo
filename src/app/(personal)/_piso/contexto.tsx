@@ -129,6 +129,7 @@ import {
   deshacerValoracionAccion,
   solicitarSinImprimirAccion,
 } from "./acciones-ciclo";
+import { enOrden } from "./cierres-en-orden";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { ValeDelPiso, type ValeQueNoSalio } from "./ValeDelPiso";
 import { PanelMaterial, type MaterialDePaciente } from "./PanelMaterial";
@@ -308,7 +309,13 @@ interface ValorPiso {
   antecedentes: AntecedentesDelPiso;
   /** Tareas de "Preparar para mañana" marcadas aquí antes de que el servidor responda. */
   tarea: (cirugiaId: string, tarea: TareaPreparacion, servidor: boolean) => boolean;
-  marcarTarea: (cirugiaId: string, tarea: TareaPreparacion, hecho: boolean) => void;
+  /** `pendienteId`: el suyo, si se conoce. */
+  marcarTarea: (
+    cirugiaId: string,
+    tarea: TareaPreparacion,
+    hecho: boolean,
+    pendienteId?: string,
+  ) => void;
   avisar: (a: AvisoPiso) => void;
   /** El botón «Deshacer» de un aviso: lo deshace, regresa el pendiente a la lista y lo dice. */
   conDeshacer: <A extends unknown[]>(p: LoQueSeDeshace<A>) => NonNullable<AvisoPiso["accion"]>;
@@ -1258,7 +1265,7 @@ export function ProveedorPiso({
             {
               nombre: confirma ?? "Marcar hecho",
               sobre: `pendiente:${pendienteId}`,
-              accion: cerrarPendienteAccion,
+              accion: enOrden(cerrarPendienteAccion),
               args: () => [pendienteId, confirma],
               repetible: true,
             },
@@ -1358,7 +1365,7 @@ export function ProveedorPiso({
         {
           nombre: "Marcar hecho",
           sobre: `pendiente:${pendienteId}`,
-          accion: resolverPendienteAccion,
+          accion: enOrden(resolverPendienteAccion),
           args: () => [pendienteId],
           repetible: true,
         },
@@ -1498,7 +1505,7 @@ export function ProveedorPiso({
   // Lo optimista se queda hasta la siguiente lectura del servidor (ver tareas-optimistas.ts:
   // borrarlo al responder la acción hacía que la casilla se desmarcara y volviera a aparecer).
   const marcarTarea = useCallback(
-    (cirugiaId: string, tarea: TareaPreparacion, hecho: boolean) => {
+    (cirugiaId: string, tarea: TareaPreparacion, hecho: boolean, pendienteId?: string) => {
       const clave = claveTarea(cirugiaId, tarea);
       const toque = ++toques.current;
       setTareas((m) => marcar(m, clave, hecho, toque));
@@ -1507,7 +1514,7 @@ export function ProveedorPiso({
         {
           nombre: "Preparar para mañana",
           sobre: `preparar:${clave}`,
-          accion: marcarPreparacionAccion,
+          accion: enOrden(marcarPreparacionAccion, { de: () => pendienteId, cierra: hecho }),
           args: () => [cirugiaId, tarea, hecho],
           repetible: true,
         },
@@ -1621,7 +1628,7 @@ export function ProveedorPiso({
         {
           nombre: "Marcar hecho",
           sobre: `pendiente:${o.pendienteId}`,
-          accion: cerrarConSuFotoAccion,
+          accion: enOrden(cerrarConSuFotoAccion),
           args: (clave) => [o.pendienteId, archivoId, clave],
           repetible: true,
         },
@@ -1644,7 +1651,7 @@ export function ProveedorPiso({
       {
         nombre: "Marcar hecho",
         sobre: `pendiente:${o.pendienteId}`,
-        accion: resolverPendienteAccion,
+        accion: enOrden(resolverPendienteAccion),
         args: () => [o.pendienteId],
         repetible: true,
       },
@@ -1674,7 +1681,7 @@ export function ProveedorPiso({
       {
         nombre: "Marcar hecho",
         sobre: `pendiente:${p.pendienteId}`,
-        accion: cerrarPendienteAccion,
+        accion: enOrden(cerrarPendienteAccion),
         args: () => [p.pendienteId, NOTA_CON_FOTO],
         repetible: true,
       },
@@ -1819,7 +1826,7 @@ export function ProveedorPiso({
           const r = await enviarAccion({
             nombre: "Ya la entregué sin imprimir",
             sobre: `pendiente:${pendienteId}`,
-            accion: solicitarSinImprimirAccion,
+            accion: enOrden(solicitarSinImprimirAccion, { cierra: false }),
             args: (clave) => [pendienteId, clave],
             repetible: true,
           });

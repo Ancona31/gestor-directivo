@@ -4,7 +4,8 @@
  * Solo el jefe: retirar del censo por error, con motivo (sin egreso). Si se pidió una cirugía en ese ingreso, sale la misma tarjeta
  * del egreso con lo que se cancela, y ahí mismo se escribe el motivo: los mismos toques que sin cirugía (1497).
  */
-import { lazy, Suspense, useState, useTransition } from "react";
+import { enOrden, los, useGuardarEnOrden } from "./cierres-en-orden";
+import { lazy, Suspense, useState } from "react";
 import { Boton, Campo, Modal } from "@/componentes/ui";
 import type { PacienteDelCenso } from "@/lib/datos/censo";
 import { tieneCirugiaPorDelante } from "@/lib/dominio/censo";
@@ -35,7 +36,7 @@ export function useRetirarPorError(p: PacienteDelCenso) {
   const [cambio, setCambio] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
 
   async function abrir() {
     if (abriendo) return;
@@ -60,7 +61,7 @@ export function useRetirarPorError(p: PacienteDelCenso) {
       iniciar,
       {
         nombre: "Retirar por error",
-        accion: retirarPorErrorAccion,
+        accion: enOrden(retirarPorErrorAccion, { de: los() }),
         args: () => [p.estancia_id, motivo, loVistoDe(cirugias)],
         repetible: true,
       },

@@ -1,5 +1,6 @@
 "use client";
 
+import { enOrden } from "../cierres-en-orden";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NombreIcono } from "@/componentes/ui";
 import { caminoDeEntrega, leerEntorno } from "@/componentes/impresion/camino";
@@ -296,7 +297,10 @@ export function useImpresiones({
         {
           nombre: una(items, "Marcar la solicitud impresa", "Marcar las solicitudes impresas"),
           sobre: items.length === 1 ? `pendiente:${items[0].pendienteId}` : undefined,
-          accion: marcarImpresasAccion,
+          accion: enOrden(marcarImpresasAccion, {
+            de: () => items.map((x) => x.pendienteId),
+            cierra: false,
+          }),
           args: () => [pedidos],
           repetible: true,
         },

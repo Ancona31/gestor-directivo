@@ -213,7 +213,7 @@ export function useSeAsienta<L>(
       const hechos = esperados.ver().lista.filter((e) => e.acto === "hecho");
       const r = juzgar(partes(previos as L), partes(datos), hechos, cuenta.current);
       cuenta.current = r.cuenta;
-      return r.propio && !r.ajeno;
+      return r.propio && !r.ajeno ? "confirma" : null;
     },
   );
   const onClickCapture = useCallback(

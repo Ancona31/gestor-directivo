@@ -5,6 +5,7 @@
  * le falta (labs faltantes → ECG → tele → VPO → VPA) y el resumen dice cómo queda con su
  * semáforo (reglas de src/lib/dominio/censo). Guarda con las operaciones del censo.
  */
+import { enOrden, los, TIPOS } from "@/app/(personal)/_piso/cierres-en-orden";
 import { useRouter } from "next/navigation";
 import { pantallaComentario } from "./ComentarioValoracion";
 import { SESION_VENCIDA, sesionVencida } from "./Estados";
@@ -356,7 +357,9 @@ export function EmbudoProtocolo({
         setError({ codigo: "dato", texto: no, aviso: vigente.porVer() });
         return;
       }
-      const r = await guardarProtocolo({
+      const r = await enOrden(guardarProtocolo, {
+        de: (d) => los(TIPOS.protocolo)(d.estanciaId),
+      })({
         estanciaId: paciente.estanciaId,
         falta,
         datos: p,

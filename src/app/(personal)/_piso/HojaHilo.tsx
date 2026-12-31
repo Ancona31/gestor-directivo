@@ -5,7 +5,8 @@
  * palomea: se cierra sola cuando lo pedido se cumple y vuelve como «Solicitar revaloración».
  * Aquí solo: «Agregar algo que pidieron» y, discreto, «Todavía no está en condiciones».
  */
-import { useState, useTransition } from "react";
+import { enOrden, useGuardarEnOrden } from "./cierres-en-orden";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import {
@@ -39,7 +40,7 @@ export function HojaHilo({
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [guardando, iniciar] = useTransition();
+  const [guardando, iniciar] = useGuardarEnOrden();
   const [de, setDe] = useState<string | null>(null);
   if ((abierto?.pendienteId ?? null) !== de) {
     setDe(abierto?.pendienteId ?? null);
@@ -124,7 +125,7 @@ export function HojaHilo({
                   iniciar,
                   {
                     nombre: "Todavía no está en condiciones",
-                    accion: agregarPedidoAccion,
+                    accion: enOrden(agregarPedidoAccion, { cierra: false }),
                     args: () => [abierto.pendienteId, [{ que: "esperar" }]],
                     repetible: false,
                   },

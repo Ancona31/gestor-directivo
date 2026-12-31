@@ -583,7 +583,7 @@ for (const quien of ["residente", "jefe"] as const)
       expect(await estancia(b.estanciaId)).toMatchObject({ egreso_en: null, cama: "502" });
 
       // El propio: un toque, sin pregunta. Al irse el otro la lista se acomodó.
-      await elToqueCuenta(deshacerA(page, mio), "se movió");
+      await elToqueCuenta(deshacerA(page, mio), "movió quien mira");
       await deshacerA(page, mio).click();
       await expect(page.getByText(`${mio} · cama 501`)).toBeVisible();
       await expect(page.getByRole("alertdialog")).toHaveCount(0);

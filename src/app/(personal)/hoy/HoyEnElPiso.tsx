@@ -2584,7 +2584,17 @@ function Contenido({
                 <TareaCasilla
                   key={t}
                   marcada={piso.tarea(m.cirugia_id, t, Boolean(m.tareas[t]))}
-                  alCambiar={(v) => piso.marcarTarea(m.cirugia_id, t, v)}
+                  alCambiar={(v) =>
+                    piso.marcarTarea(
+                      m.cirugia_id,
+                      t,
+                      v,
+                      p?.pendientes.find((x) => {
+                        const de = x.datos.preparacion as { cirugia_id?: string; tarea?: string };
+                        return de?.cirugia_id === m.cirugia_id && de.tarea === t;
+                      })?.id,
+                    )
+                  }
                   etiqueta={
                     t === "suspender_anticoagulante"
                       ? `Suspender ${m.anticoagulante_detalle ?? "anticoagulante"}`

@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   camaQuePerdio,
+  claveEgreso,
   diaYHora,
   egresoSobrio,
   egresoVisto,
   horaEgresoReal,
   marcaEgreso,
+  soloSeFueronLosMios,
   textoMedioEgreso,
   textoQuienEgreso,
   textoTipoEgreso,
+  type EgresoDeHoy,
+  type EgresosDeHoy,
 } from "./egresos-hoy";
 import { ZONA_HORARIA } from "../fechas";
 
@@ -130,3 +134,31 @@ function desfase(zona: string, instante: Date): number {
   const pared = Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`);
   return pared - Math.floor(instante.getTime() / 1000) * 1000;
 }
+
+describe("lo que se fue de la lista, ¿lo regresó quien mira?", () => {
+  const e = (id: string, capturado = "2026-12-01T14:00:00Z") =>
+    ({ estancia_id: id, nombre: `Paciente ${id}`, egreso_capturado_en: capturado }) as EgresoDeHoy;
+  const lista = (egresos: EgresoDeHoy[], antes: EgresoDeHoy[] = []) =>
+    ({ generado_en: `${Math.random()}`, egresos, antes_del_corte: antes }) as EgresosDeHoy;
+  const [a, b, c] = ["a", "b", "c"].map((x) => e(x));
+  const mios = new Set([claveEgreso(a)]);
+
+  it("sí, si solo se fue el suyo; también de los de antes del corte", () => {
+    expect(soloSeFueronLosMios(lista([a, b, c]), lista([b, c]), mios)).toBe(true);
+    expect(soloSeFueronLosMios(lista([b], [a, c]), lista([b], [c]), mios)).toBe(true);
+  });
+  it("no, si además se fue, llegó o cambió otro", () => {
+    expect(soloSeFueronLosMios(lista([a, b, c]), lista([c]), mios)).toBe(false);
+    expect(soloSeFueronLosMios(lista([a, b]), lista([b, c]), mios)).toBe(false);
+    expect(soloSeFueronLosMios(lista([a, b]), lista([{ ...b, cama: "302" }]), mios)).toBe(false);
+  });
+  it("no, si se fue el de otra persona o el suyo sigue ahí", () => {
+    expect(soloSeFueronLosMios(lista([a, b]), lista([a]), mios)).toBe(false);
+    expect(soloSeFueronLosMios(lista([a, b]), lista([a, b]), mios)).toBe(false);
+  });
+  it("el mismo paciente, egresado otra vez, ya es otro egreso", () => {
+    const otraVez = e("a", "2026-12-01T16:00:00Z");
+    expect(soloSeFueronLosMios(lista([a, b]), lista([otraVez, b]), mios)).toBe(false);
+    expect(soloSeFueronLosMios(lista([otraVez, b]), lista([b]), mios)).toBe(false);
+  });
+});

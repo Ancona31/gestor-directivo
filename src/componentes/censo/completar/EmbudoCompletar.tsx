@@ -5,6 +5,7 @@
  * Pregunta solo lo que falta, con las piezas del ingreso, y guarda cada respuesta al tocarla: se
  * puede dejar en cualquier paso sin perder lo contestado. La cama va aparte (espera de cama).
  */
+import { enOrden } from "@/app/(personal)/_piso/cierres-en-orden";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -40,6 +41,7 @@ import {
   YA_LO_CONTESTARON,
   type FaltaIngreso,
   type RespuestaIngreso,
+  type TipoPendiente,
 } from "@/lib/dominio/censo";
 import { MAX_MOTIVO_SIN_ESTUDIO, motivoOtroValido } from "@/lib/dominio/censo/estudios-de-imagen";
 import { tituloDeError, noSabemos } from "@/lib/navegacion/acciones";
@@ -51,6 +53,16 @@ import {
   siguienteFalta,
   type EscritoAMedias,
 } from "./flujo-completar";
+
+/** El pendiente que cierra cada respuesta; el lado y el tratante, ninguno. */
+const LO_QUE_CIERRA: Record<RespuestaIngreso["dato"], readonly TipoPendiente[]> = {
+  alergias: ["preguntar_alergias"],
+  cronicas: ["preguntar_cronicas"],
+  anticoagulante: ["preguntar_anticoagulante"],
+  imagen: ["rx_lesion"],
+  lado: [],
+  tratante: [],
+};
 
 export interface DatosCompletar {
   faltan: readonly FaltaIngreso[];
@@ -231,7 +243,9 @@ function Recorrido({
     setError(null);
     const llego = aMedias.empezar();
     const r = await guardando(() =>
-      completarIngresoAccion(p.estanciaId, respuesta).catch(noSabemos),
+      enOrden(completarIngresoAccion, {
+        de: (estanciaId) => ({ estanciaId, tipos: LO_QUE_CIERRA[respuesta.dato] }),
+      })(p.estanciaId, respuesta).catch(noSabemos),
     );
     enCurso.current = false;
     if (r.ok) aMedias.soltar();
@@ -257,9 +271,11 @@ function Recorrido({
         { estanciaId: p.estanciaId, pendienteId: pendienteImagen },
         fotos,
         async (guardado) => {
-          const c = await cerrarEstudioConFotosAccion(pendienteImagen, false, guardado).catch(
-            noSabemos,
-          );
+          const c = await enOrden(cerrarEstudioConFotosAccion)(
+            pendienteImagen,
+            false,
+            guardado,
+          ).catch(noSabemos);
           return c.ok ? { ok: true } : { ok: false, error: c.error };
         },
       ),

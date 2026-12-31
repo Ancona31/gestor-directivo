@@ -7,7 +7,8 @@
  * «No aplica» no se piden ni se enseñan fotos; las guardadas no se borran. Con la foto ya puesta,
  * agregar otra es opcional. Qué pendiente manda en cada renglón lo dice `imagenesDelOperado`.
  */
-import { useState, useTransition, type ReactNode } from "react";
+import { enOrden, useGuardarEnOrden } from "./cierres-en-orden";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { FilaLista, Icono, IconoRecuadro, Menu, type ElementoMenu } from "@/componentes/ui";
 import { VisorAdjuntos } from "@/componentes/censo/VisorAdjuntos";
@@ -80,7 +81,7 @@ export function ResultadoCirugia({
 }) {
   const piso = usePiso();
   const router = useRouter();
-  const [ocupado, iniciar] = useTransition();
+  const [ocupado, iniciar] = useGuardarEnOrden();
   const [visor, setVisor] = useState<{
     tipo: Imagen["tipo"];
     id: string;
@@ -123,7 +124,9 @@ export function ResultadoCirugia({
       {
         nombre: `${titulo}: ${aplica ? "sí aplica" : "no aplica"} · ${paciente}`,
         sobre: `imagen:${estanciaId}:${tipo}`,
-        accion: responderEstudioAccion,
+        accion: enOrden(responderEstudioAccion, {
+          de: (d) => d.visto?.pendienteId ?? { estanciaId, tipos: [tipo] },
+        }),
         args: () => [{ estanciaId, tipo, aplica, visto }],
         repetible: true,
       },
