@@ -86,12 +86,18 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 31-dic (manda sobre todo lo de abajo)
-- **1529 instalada en staging** (PR 457, 33cff8de3, corrida 52859638974); reportada al PM.
-- **PR 458** (solo pruebas, 0f1a92423): en verde, Rendimiento: pasa; sha enviado al PM. Lo une el PM.
-- **Pedido 158, con lo de «atrás» casi en el acto agregado:** contestado al PM en un solo reporte, sin detalle aquí. Nada construido: esperar la decisión de Ángel. El ensayo de lo de «atrás» está en `scratchpad/atras-arreglo.diff`, `orden-ensayo.test.ts` y `tmpatras.spec.ts` (es el menor de `anotarLlegada()` anotado abajo).
-- **Piso (157, PR 460, f256f4740):** le di el sí a `_piso/en-camino.ts` y `_piso/AvisosDeGuardado.tsx`; si cambian, ver solo esa diferencia. El resto lo revisa Rendimiento.
-- Guion para navegador: `scratchpad/e2e.sh <log> <args>` (base 56322 en la 1529, `boton` compilado en develop 33cff8de3).
+## AHORA: 31-dic, 03:45 UTC (manda sobre todo lo de abajo)
+- **458 unido** (b25c8146a). **1529 instalada** y reportada. **460 de Piso** ya no es borrador (35f3c0cb6); le di el sí en f256f4740 a `_piso/en-camino.ts` y `_piso/AvisosDeGuardado.tsx`: ver solo lo que cambió en esos dos.
+- **Pedido 158, a construir** (PM, 31-dic 03:24; Ángel dijo que sí a las tres cosas). **Dos PR, sin SQL.** Revisa Rendimiento (red colgada y lenta, «Compatible con MCP»). Mandar al PM el sha en verde de cada uno. Si coincide con el 460 en un archivo, entra primero el 460 (coincide en `Prioritarios.tsx`, `acciones-prioritarios.ts`, `pendientes/acciones.ts`, `ModoPendientes.tsx` y `AvisosDeGuardado.tsx`).
+  1. **PR 1, dos commits, ningún texto nuevo.** A: las lecturas automáticas salen de la fila de guardados en todas las pantallas (también Jefatura y Administrativo, que faltó probar); tope de 8 s a las que se queden; callar el «No se pudo completar…» junto a un guardado bueno. Los guardados conservan fila, clave y orden. B: «atrás» casi en el acto relee; con prueba en los ocho pasos del censo.
+  2. **PR 2, el aviso:** «Sigue guardando. No cierres la app.», solo cuando de verdad tarda, sin toques, se quita al guardarse. Proponer desde cuántos segundos y por qué. Capturas en una sola página, teléfono y computadora. No se une sin el sí de Ángel.
+- **Cómo lo hago (carpeta `scratchpad/boton`, rama `base/guardados-sin-espera`, desde b25c8146a; aún sin cambios):**
+  - Las que corren solas (sondeo, en vivo, al montar la pantalla) pasan a rutas GET con `leerApi` y `AbortSignal.timeout(8_000)`, con funciones de `src/lib/datos` que reciben el cliente; el servicio sale de la sesión. `/api` no pasa por el proxy (no marca actividad). Conservar lo que contesta hoy cada una: null si el servidor no la tiene, undefined si no llegó.
+  - Lista: canal y huella del piso, `pacientesEnQuirofano`, `misAsignados`, `versionPrioritarios`, `seriesDelPiso`, `leerDetallesPersonal`, los dos historiales del pase, la ventana de entrega, canal y huella de Quirófano, `releerMiServicio`, el mes de Mi servicio, avisos y bandeja de la mesa, estado de la colegiada, compromisos, presentes, cirugías de la mesa. El latido de Modo pendientes escribe: por POST, no por GET. `node ../auto.cjs` (en `boton`) lista las acciones que se llaman desde un efecto.
+  - Las que se quedan (abrir una hoja, `releerPantalla`): cortar el `fetch`, no `Promise.race`: Next no suelta la fila con eso. El cliente no da el id de la acción; idea: un argumento de más al final, con los que falten en `undefined`, que el `fetch` envuelto en `sin-red.ts` reconoce en el cuerpo. Solo lo ponen las lecturas: un guardado nunca se corta.
+  - La comprobación tras perder la respuesta en Mi servicio (`conComprobacion.ts`) se queda en la fila.
+  - B, ya ensayada: `scratchpad/atras-arreglo.diff`, `orden-ensayo.test.ts` y `tmpatras.spec.ts`. Mirar también el caso que avisó Piso: que el efecto de `AlVolver.tsx` se repita antes de pedir la lectura.
+- Guion para navegador: `scratchpad/e2e.sh <log> <args>` (base 56322 en la 1529).
 
 ## AHORA: 30-dic, 23:10 UTC (anterior)
 Instaladas en staging: hasta la **1528** (1527: PR 439, 7b5ee86d4, corrida 52837077676; 1528: PR 455, 1c7a6ca26, corrida 52841503518; ya reportadas; sin 1518, 1520, 1522, 1524 ni 1525, que no se usan). Una con número menor que la última instalada, staging la rechaza: comprobado.
