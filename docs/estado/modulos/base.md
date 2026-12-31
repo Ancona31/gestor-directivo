@@ -86,6 +86,10 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
+## AHORA: 31-dic, 12:30 UTC, octava nota (manda sobre las de abajo)
+- **158:** Rendimiento pasó el 464 en 5eb803babfe3cd52e47e739e5261b1296eaa30e4, MCP sí, en verde. Reporte final mandado al PM. Solo falta el sí de Ángel al lugar; lo une el PM. Sin otro pedido en curso.
+- **Menores, a la lista, sin tocar:** la lista del Censo en teléfono no baja de gasto; al deslizarla con equipo lento hay tareas de hasta 109 ms.
+
 ## AHORA: 31-dic, 11:40 UTC, séptima nota (manda sobre las de abajo)
 - **158:** el lugar nuevo del aviso ya está en el 464 y Rendimiento lo pasó (b4e32b68d, MCP sí). El PM pidió bajar el gasto de procesador sin cambiar el lugar: sha 5eb803babfe3cd52e47e739e5261b1296eaa30e4; Rendimiento repite solo eso, con 60 pacientes y equipo lento.
 - **Al pasar:** mandar al PM el sha en verde y revisado. No se une hasta el sí de Ángel al lugar. Límite ya dicho al PM y puesto en la página: con el Censo lleno en teléfono a veces no hay hueco y cubre un renglón.
