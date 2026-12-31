@@ -86,11 +86,11 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
-## AHORA: 31-dic, 01:30 UTC (manda sobre todo lo de abajo)
-- **1529 instalada en staging** (PR 457, 33cff8de3, corrida 52859638974, app publicada). Falta decírselo al PM en el siguiente reporte.
-- **Pedido del PM (31-dic 01:06), dos cosas en orden:**
-  1. **Prueba `al-instante` «computadora compartida»**, PR solo de pruebas, lo revisa Rendimiento. Rama `base/prueba-computadora-compartida` (carpeta `scratchpad/boton`): el vigilante apunta fuera de la página y sobrevive a la recarga; tolera `body` nulo; la espera es solo de `versionEnVivoAccion` por su id; caso nuevo con `/api/actividad` detenido. 12 de 12; con sabotaje cae; la de antes con retraso cae. Falta: PR y mandar el sha a Rendimiento.
-  2. **Pedido 158** (solo causa y corrección, NO construir; la respuesta va por mensaje al PM y nada de detalle en GitHub). Los pasos los dio Rendimiento por mensaje. Hay que contestar las cinco preguntas del PM: causa y pantallas; qué pasa tras 60 s, al cerrar o recargar; qué tan probable; la corrección más chica sin guardados dobles ni en desorden y sin choque con el 446 ni el 157 de Piso; texto exacto si cambia algo; compatible con MCP.
+## AHORA: 31-dic (manda sobre todo lo de abajo)
+- **1529 instalada en staging** (PR 457, 33cff8de3, corrida 52859638974); reportada al PM.
+- **PR 458** (solo pruebas, 0f1a92423): en verde, Rendimiento: pasa; sha enviado al PM. Lo une el PM.
+- **Pedido 158:** contestado al PM por mensaje, sin detalle aquí. Nada construido: esperar la decisión de Ángel.
+- **Piso (157, PR 460, f256f4740):** le di el sí a `_piso/en-camino.ts` y `_piso/AvisosDeGuardado.tsx`; si cambian, ver solo esa diferencia. El resto lo revisa Rendimiento.
 - Guion para navegador: `scratchpad/e2e.sh <log> <args>` (base 56322 en la 1529, `boton` compilado en develop 33cff8de3).
 
 ## AHORA: 30-dic, 23:10 UTC (anterior)
