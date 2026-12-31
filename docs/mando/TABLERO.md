@@ -156,6 +156,7 @@ Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; de
 | Al entrar por el enlace, poner un tope de espera propio: con la base detenida esperó 60 s y mandó a «sin acceso» (una toma, provocada). Menor | Acceso |
 | Desde Material y Quirófano, cerrar un pendiente que espere a su «No se pudo», como ya hace Piso (460). Menores del 460: «Reintentar» de varios pide dos toques si otra persona cerró uno; un prioritario doble, raro; «Regresó» y «Liberar cama» se ven listos 0.6 s antes | Material, Quirófano y Piso |
 | En Quirófano, con red de más de 8 s por viaje, no se ve lo que cambia otra persona y no avisa; se pone al día solo al mejorar la red. Menor (462) | Base y Quirófano |
+| Mesa de Quirófano: «adelante» después de «atrás» a veces se queda en «Todos» (2 de 50, equipo cargado). La prueba `quirofano-colegiada-dos-personas` cae a ratos. Un «No se pudo» lento no enseña «Sigue guardando» (leído, sin probar) | Quirófano y Piso |
 | Reabrir una copia de la programación en menos de 0.3 s (hoy 0.35 a 0.48): enseñar la ya vista sin volver a pedirla | Quirófano |
 | Copia de la programación, tarea de las 23:59: guardar servicio por servicio, para que un corte no pierda todas. Antes de pasar de tres hospitales (Rendimiento, 30-dic) | Quirófano |
 | Revisión de todo lo construido contra las reglas de MCP (126) | Base; lo de Base, Rendimiento |
