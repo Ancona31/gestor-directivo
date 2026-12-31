@@ -83,7 +83,10 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 31-dic, 20:30 UTC (el más nuevo)
+## RELEVO 31-dic, 22:40 UTC (el más nuevo)
+- **442, 570 ms: PR 468 (d9a642451) en verde y Rendimiento «pasa».** REPORTE enviado; falta que el PM lo una. Sin otro pedido en curso; el 97 en Safari lo prueba Ángel.
+
+## RELEVO 31-dic, 20:30 UTC
 - **442, 570 ms → PR 468**, sha d9a642451, árbol `/home/user/piso-dedo`. En revisión de Rendimiento; falta verde, revisión y REPORTE al PM con el sha.
 - PR 466 (prueba de los dos renglones) UNIDO y reportado.
 
