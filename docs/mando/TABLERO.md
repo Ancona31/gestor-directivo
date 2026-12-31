@@ -159,6 +159,7 @@ Regla de Ángel (27-dic-2026): primero se entrega todo lo que está en curso; de
 | En Quirófano, con red de más de 8 s por viaje, no se ve lo que cambia otra persona y no avisa; se pone al día solo al mejorar la red. Menor (462) | Base y Quirófano |
 | Mesa de Quirófano: «adelante» después de «atrás» a veces se queda en «Todos» (2 de 50, equipo cargado). La prueba `quirofano-colegiada-dos-personas` cae a ratos. Un «No se pudo» lento no enseña «Sigue guardando» (leído, sin probar) | Quirófano y Piso |
 | Mesa de la colegiada en teléfono: si se toca «Deshacer» y se cambia de semana o se sale en ese mismo segundo, no se deshace. Menor (467) | Quirófano |
+| Pruebas de Quirófano que fallan a ratos: `mi-servicio-integracion:157` (los jueves, con la junta abierta) y `:395` (sin causa), y `quirofano-copias:121` (siembra) | Quirófano |
 | Reabrir una copia de la programación en menos de 0.3 s (hoy 0.35 a 0.48): enseñar la ya vista sin volver a pedirla | Quirófano |
 | Copia de la programación, tarea de las 23:59: guardar servicio por servicio, para que un corte no pierda todas. Antes de pasar de tres hospitales (Rendimiento, 30-dic) | Quirófano |
 | Revisión de todo lo construido contra las reglas de MCP (126) | Base; lo de Base, Rendimiento |
