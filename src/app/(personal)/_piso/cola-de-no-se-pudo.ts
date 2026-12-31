@@ -13,6 +13,16 @@
 /** Lo más que un cierre espera a su «No se pudo»: después sigue su camino. */
 export const ESPERA_MAXIMA_MS = 20_000;
 
+/** Termina siempre: cuando termina `p`, bien o mal, o al llegar al tope. */
+export async function conTope(p: Promise<unknown>): Promise<void> {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    p.catch((e: unknown) => console.error(e)),
+    new Promise((r) => (reloj = setTimeout(r, ESPERA_MAXIMA_MS))),
+  ]);
+  clearTimeout(reloj);
+}
+
 /** Lo que contestó el servidor. `abiertos`: los que siguen aceptándolo (undefined o null: no se sabe). */
 export type RespuestaNoSePudo =
   | { ok: true }
@@ -114,11 +124,14 @@ export function crearColaDeNoSePudo({
     clave: string,
   ): Promise<ComoTermino> {
     const suya = persona;
-    const mandar = (repite: boolean) =>
-      dicho.mandar({ pendientes, otraVez: repite, clave }).catch((e: unknown) => {
+    const mandar = async (repite: boolean) => {
+      try {
+        return await dicho.mandar({ pendientes, otraVez: repite, clave });
+      } catch (e) {
         console.error(e);
         return null;
-      });
+      }
+    };
     const trabajo = (async () => {
       const r = await mandar(otraVez);
       // Sin respuesta no se sabe si entró: se pregunta una vez más antes de decir que no.
@@ -169,12 +182,7 @@ export function crearColaDeNoSePudo({
       );
       if (suyos.length === 0) return true;
       const suya = persona;
-      let reloj: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
-        Promise.all(suyos),
-        new Promise((r) => (reloj = setTimeout(r, ESPERA_MAXIMA_MS))),
-      ]);
-      clearTimeout(reloj);
+      await conTope(Promise.all(suyos));
       return suya === persona;
     },
     /** Se cerró desde aquí: su aviso sigue, ya sin «Reintentar». */

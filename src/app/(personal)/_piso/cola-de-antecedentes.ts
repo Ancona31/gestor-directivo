@@ -19,6 +19,7 @@ import {
   guardarAccion,
   identidad,
 } from "@/lib/navegacion/acciones";
+import { conTope } from "./cola-de-no-se-pudo";
 import { guardarAntecedenteAccion, deshacerPreguntaAccion, type Resultado } from "./acciones";
 
 /**
@@ -327,7 +328,8 @@ export function crearColaDeAntecedentes(entorno: Entorno) {
         cambiar(k, (s) => ({
           cola: s.cola.map((y) => (y.cambio === cambio ? { ...y, envio } : y)),
         }));
-      await entorno.antesDeMandar?.(de);
+      // Pase lo que pase con esa espera (falla, lanza o no contesta), lo contestado sigue su camino.
+      if (entorno.antesDeMandar) await conTope((async () => entorno.antesDeMandar!(de))());
       if (esta !== sesion) return false;
       const r = await enviarAccion(
         {

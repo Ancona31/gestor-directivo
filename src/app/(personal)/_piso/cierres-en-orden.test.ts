@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { enSegundoPlano, guardarAccion, hayEnviosEnCamino } from "@/lib/navegacion/acciones";
 import { enOrden, los } from "./cierres-en-orden";
 import { noSePudo } from "./en-camino";
 
@@ -257,6 +258,55 @@ describe("enOrden", () => {
     contestar();
     expect((await r).ok).toBe(true);
     expect(cerrar.mock.calls).toEqual([datos]);
+  });
+  it("sin nada en camino sale en ese momento, sin esperar a ningún reloj", async () => {
+    const cerrar = accion();
+    void enOrden(cerrar, { de: () => "todos" })("tac");
+    await Promise.resolve();
+    expect(cerrar).toHaveBeenCalledTimes(1);
+  });
+  describe("si el «No se pudo» no contesta", () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    it("lo de otro paciente sale ya; lo suyo y entregar la guardia, a los 20 segundos", async () => {
+      enCamino();
+      const [suyo, entregar, deOtro] = [accion(), accion(), accion()];
+      void enOrden(suyo)("tac");
+      void enOrden(entregar, { de: () => "todos", cierra: false })();
+      void enOrden(deOtro, { de: los() })("beto");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(deOtro).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(19_999);
+      expect(suyo).not.toHaveBeenCalled();
+      expect(entregar).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(suyo).toHaveBeenCalledTimes(1);
+      expect(entregar).toHaveBeenCalledTimes(1);
+    });
+  });
+  it("dos toques mientras espera llevan la misma clave: la base guarda uno", async () => {
+    const contestar = enCamino();
+    const cerrar = accion();
+    const tocar = () =>
+      guardarAccion(
+        enSegundoPlano,
+        {
+          nombre: "Cerrar",
+          accion: enOrden(cerrar),
+          args: (clave) => ["tac", clave],
+          repetible: true,
+        },
+        () => {},
+      );
+    tocar();
+    tocar();
+    await pasa();
+    expect(hayEnviosEnCamino()).toBe(true); // el aviso dice «Guardando»
+    expect(cerrar).not.toHaveBeenCalled();
+    contestar();
+    await pasa();
+    const [[, una], [, otra]] = cerrar.mock.calls;
+    expect(otra).toBe(una);
   });
   it("si cambia la sesión mientras espera, no se manda a nombre de quien sigue", async () => {
     const contestar = enCamino();
