@@ -278,8 +278,14 @@ async function conCirugia(dias: number, suspendidos: readonly number[] = []) {
                                     fija_servicio_hospital_id, ofrece_huecos)
           values ('${unidad}', '${servicio}', 'Sala 1', '{matutino}', true, '${sh}', false) returning id`),
   );
-  const dia = psql(`select app.hoy_de_la_unidad('${unidad}') + ${dias}`);
+  // De madrugada (antes de las 07:00), «Preparar para mañana» cuenta desde el día de guardia, que aún es el de ayer;
+  // las suspendidas, desde el del calendario.
+  const [deGuardia, deCalendario] = [
+    `app.dia_de_guardia_de('${servicio}', now())`,
+    `app.hoy_de_la_unidad('${unidad}')`,
+  ].map((hoy) => psql(`select ${hoy} + ${dias}`));
   const cirugias = e.pacientes.map((p, n) => {
+    const dia = suspendidos.includes(n) ? deCalendario : deGuardia;
     const cx = uuid(
       psql(`insert into public.cirugias (unidad_id, servicio_id, paciente_id, estancia_id, origen,
               procedimiento_planeado_cie9, procedimiento_planeado_texto, diagnostico_cie10, diagnostico_texto)
