@@ -48,6 +48,7 @@ import {
   cerrarPendienteAccion,
   residentesParaAsignarAccion,
 } from "./acciones-ciclo";
+import { enOrden } from "./cierres-en-orden";
 import { marcarPrioritarioAccion } from "./acciones-prioritarios";
 import { RecorteDeFoto, RenglonesDeFoto, useFotoDelPendiente } from "./FotoDelPendiente";
 import { esFraseACompletar, fraseDeLaNota, FRASES_OTRO, textoDeFrase } from "./frases-del-cierre";
@@ -233,7 +234,7 @@ export function HojaCierre({
       {
         nombre: "Guardar la valoración",
         sobre: `pendiente:${p.pendienteId}`,
-        accion: capturarValoracionAccion,
+        accion: enOrden(capturarValoracionAccion, { de: 4, cierra: false }),
         args: (clave) => [
           p.estanciaId,
           tipo,
@@ -281,7 +282,7 @@ export function HojaCierre({
       {
         nombre: "Cerrar el pendiente",
         sobre: `pendiente:${abierta.pendienteId}`,
-        accion: cerrarPendienteAccion,
+        accion: enOrden(cerrarPendienteAccion),
         args: () => [abierta.pendienteId, texto || undefined],
         repetible: true,
       },
@@ -494,7 +495,7 @@ export function HojaOtro({
       {
         nombre: "Cerrar el pendiente",
         sobre: `pendiente:${abierta.pendienteId}`,
-        accion: cerrarPendienteAccion,
+        accion: enOrden(cerrarPendienteAccion),
         args: () => [abierta.pendienteId, nota.trim() || undefined],
         repetible: true,
       },

@@ -18,6 +18,8 @@ import { useState, useTransition } from "react";
 import { Aviso, Boton, Modal } from "@/componentes/ui";
 import { siFallaLaAccion, TEXTO_SIN_RESPUESTA } from "@/lib/navegacion/acciones";
 import { agregarResultadoAccion, cerrarPendienteAccion } from "./acciones-ciclo";
+import { CAMBIO_LA_SESION } from "./cierres-en-orden";
+import { noSePudo } from "./en-camino";
 import type { Resultado } from "./acciones";
 import { GrupoAjustes, RenglonCampo } from "./AjustesDelPendiente";
 import { lineaDelTiempo, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
@@ -76,6 +78,8 @@ export function HojaLabEspecial({
   function guardar() {
     if (!abierta || !listo || subiendo) return;
     iniciar(async () => {
+      if (!agregar && !(await noSePudo.esperar(abierta.pendienteId)))
+        return setError(CAMBIO_LA_SESION.error);
       const r: Resultado<{ cambio?: boolean; repetido?: boolean } | undefined> = agregar
         ? // Ya cerrado: solo la foto ya quedó ligada; el texto se agrega con quién y cuándo.
           resultado
@@ -94,6 +98,7 @@ export function HojaLabEspecial({
         foto.reiniciar();
         return alYaHecho(r);
       }
+      if (!agregar) noSePudo.seCerro(abierta.pendienteId);
       foto.reiniciar();
       alCerrado(
         abierta,

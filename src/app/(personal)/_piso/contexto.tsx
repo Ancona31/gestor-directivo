@@ -129,6 +129,7 @@ import {
   deshacerValoracionAccion,
   solicitarSinImprimirAccion,
 } from "./acciones-ciclo";
+import { enOrden } from "./cierres-en-orden";
 import { HojaHilo, type HiloAbierto } from "./HojaHilo";
 import { ValeDelPiso, type ValeQueNoSalio } from "./ValeDelPiso";
 import { PanelMaterial, type MaterialDePaciente } from "./PanelMaterial";
@@ -1258,7 +1259,7 @@ export function ProveedorPiso({
             {
               nombre: confirma ?? "Marcar hecho",
               sobre: `pendiente:${pendienteId}`,
-              accion: cerrarPendienteAccion,
+              accion: enOrden(cerrarPendienteAccion),
               args: () => [pendienteId, confirma],
               repetible: true,
             },
@@ -1358,7 +1359,7 @@ export function ProveedorPiso({
         {
           nombre: "Marcar hecho",
           sobre: `pendiente:${pendienteId}`,
-          accion: resolverPendienteAccion,
+          accion: enOrden(resolverPendienteAccion),
           args: () => [pendienteId],
           repetible: true,
         },
@@ -1621,7 +1622,7 @@ export function ProveedorPiso({
         {
           nombre: "Marcar hecho",
           sobre: `pendiente:${o.pendienteId}`,
-          accion: cerrarConSuFotoAccion,
+          accion: enOrden(cerrarConSuFotoAccion),
           args: (clave) => [o.pendienteId, archivoId, clave],
           repetible: true,
         },
@@ -1644,7 +1645,7 @@ export function ProveedorPiso({
       {
         nombre: "Marcar hecho",
         sobre: `pendiente:${o.pendienteId}`,
-        accion: resolverPendienteAccion,
+        accion: enOrden(resolverPendienteAccion),
         args: () => [o.pendienteId],
         repetible: true,
       },
@@ -1674,7 +1675,7 @@ export function ProveedorPiso({
       {
         nombre: "Marcar hecho",
         sobre: `pendiente:${p.pendienteId}`,
-        accion: cerrarPendienteAccion,
+        accion: enOrden(cerrarPendienteAccion),
         args: () => [p.pendienteId, NOTA_CON_FOTO],
         repetible: true,
       },

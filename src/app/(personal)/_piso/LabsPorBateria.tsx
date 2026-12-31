@@ -55,6 +55,8 @@ import {
 } from "@/lib/dominio/censo";
 import { capturarBateriaAccion } from "./acciones-adjuntos";
 import { deshacerBateriaAccion } from "./acciones";
+import { CAMBIO_LA_SESION } from "./cierres-en-orden";
+import { noSePudo } from "./en-camino";
 import { usePiso } from "./contexto";
 import { abrirCamara, abrirGaleria } from "./FotoDePendiente";
 import { ErrorDeLectura } from "./HistorialPendientes";
@@ -666,6 +668,8 @@ export function CapturarLabs({
     }
     setOcupado(true);
     try {
+      if (pendiente && !(await noSePudo.esperar(pendiente.id)))
+        return setError(CAMBIO_LA_SESION.error);
       const r = await capturarBateriaAccion(
         p.estancia_id,
         entradaDeBateria(b, {

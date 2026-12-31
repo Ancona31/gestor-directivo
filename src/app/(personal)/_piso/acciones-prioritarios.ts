@@ -10,17 +10,18 @@ import {
   fallaCenso,
   leerVersionPrioritarios,
   marcarPrioritario,
-  noSePudoPrioritario,
   quitarPrioridad,
   reintentarPrioritario,
   tomarPrioritario,
   type MarcaHecha,
 } from "@/lib/datos/censo";
 import { capturaConNombre, type ClienteDeCaptura } from "@/lib/datos/censo/exigir-captura";
+import { decirNoSePudoPrioritario } from "@/lib/datos/pendientera/no-se-pudo";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { armarPedido, type PedidoPendiente } from "@/lib/dominio/censo";
 import type { MotivoNoSePudo } from "@/lib/dominio/prioritarios";
 import type { Resultado } from "./acciones";
+import type { RespuestaNoSePudo } from "./cola-de-no-se-pudo";
 import { leerResidentesParaAsignar, type ResidenteParaPedir } from "./residentes-para-asignar";
 
 /**
@@ -81,11 +82,20 @@ export async function noSePudoAccion(
   prioridadId: string,
   motivo: MotivoNoSePudo,
   nota: string | null,
-): Promise<Resultado> {
-  return hacer(async (c) => {
-    await noSePudoPrioritario(c, prioridadId, motivo, nota);
-    return undefined;
-  });
+  /** Solo al reintentar: la hora de la lectura que se veía al decirlo (`decirNoSePudoPrioritario`). */
+  desde: string | null = null,
+): Promise<RespuestaNoSePudo> {
+  const s = await capturaConNombre();
+  if (s === SIN_COMPROBAR) return NO_SE_PUDO_COMPROBAR;
+  if (!s) return { ok: false, error: SESION_VENCIDA, sesionVencida: true };
+  try {
+    const a = { prioridadId, motivo, nota, desde };
+    const d = await decirNoSePudoPrioritario(s.cliente, s.captura.personalId, a);
+    refresh();
+    return d.guardado ? { ok: true } : { ...fallaCenso(d.error), abiertos: d.abiertos };
+  } catch {
+    return { ok: false, error: SIN_RED };
+  }
 }
 
 /** «Enterado»: registra los avisos que vio quien mira (una vez por persona y ronda). */

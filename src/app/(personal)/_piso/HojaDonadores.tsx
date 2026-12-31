@@ -20,6 +20,7 @@ import {
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 import type { Resultado } from "./acciones";
 import { cuentasDeDonadoresAccion, registrarDonadoresAccion } from "./acciones-ciclo";
+import { enOrden } from "./cierres-en-orden";
 import { GrupoAjustes, RenglonCampo } from "./AjustesDelPendiente";
 import { BotonQuitar, type PendienteDeHoja, type QuitarDesdeHoja } from "./CicloPendiente";
 import { useCambiosEnVivo } from "./EnVivo";
@@ -120,7 +121,7 @@ export function HojaDonadores({
       {
         nombre: "Guardar cuántos llegaron",
         sobre: `pendiente:${p.pendienteId}`,
-        accion: registrarDonadoresAccion,
+        accion: enOrden(registrarDonadoresAccion, { cierra: false }),
         args: (clave) => [p.pendienteId, { llegaron: n, comentario: texto, visto }, clave],
         repetible: true,
       },
