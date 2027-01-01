@@ -83,7 +83,11 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 1-ene, 15:58 UTC (el más nuevo)
+## RELEVO 1-ene, 17:16 UTC (el más nuevo)
+- **164 → PR 474**, sha 06f8ef001, rama `piso/datos-del-pendiente`, árbol `/home/user/piso-datos`, migración 1531. En revisión de Material; Seguridad lo repite. Falta: verde, los dos dictámenes y REPORTE al PM con el sha. El detalle es reservado y no se escribe aquí.
+- **165:** diagnóstico en marcha, rama local `piso/lecturas-ligeras`, árbol `/home/user/piso-lecturas`, sin commit. Cuando haya diseño, se manda a Base ANTES de construir; ella pidió que la lectura de un paciente reciba una lista opcional y que no cambien la forma, los avisos en vivo ni las huellas.
+
+## RELEVO 1-ene, 15:58 UTC
 - PR 468 UNIDO: 442 cerrado.
 - **Dos pedidos nuevos del PM, en este orden. Cada PR con «Compatible con MCP»; REPORTE con el sha en verde y revisado.**
   1. **2027-01-01-164, chico:** punto 10 de Seguridad (`session_01SFKuRX1NSi3heAFafdgJFj`, manda el detalle por mensaje; aquí no se escribe). Migración 1531. Revisa Material y Seguridad lo repite.
