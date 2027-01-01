@@ -2,6 +2,13 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **Vigesimoquinta nota, 1-ene-2027 22:45 UTC** (manda sobre las de abajo donde no coincidan).
+> - **483 unido.** **484** (0ec4d0c01) ya contra `develop`: pasan Acceso y Piso, navegador 35/35 encendido y 33/33 apagado; falta «base-de-datos (pruebas)» del CI y la medición de Rendimiento, y mandar el sha al Project Manager. Después entra **488** (a04a04024, 1553; Acceso pasa, CI en verde).
+> - **Números, por orden del Project Manager:** el PR 6 (486) lleva la **1554** y el PR 7 la **1555**.
+> - **486** (64d95dd91): enviado a Quirófano y a Rendimiento. Nuevo: clase `operado` (el paciente de una cirugía, para todo el hospital), que no oye Mi servicio. Navegador 22/22 encendido y apagado. Al entrar el 484: base a `develop`, traer `develop` con el mismo contenido (`commit-tree` o `-s ours` si no hay diferencia).
+> - **PR 7** (`base/fase-3-censo-por-paciente`, carpeta `fase3g`, sin PR abierto): unitarias, lint, capas, SQL y ensayo sin superusuario pasan. El navegador halló una falla de la app, ya corregida: al apagar el registro con el censo abierto, el renglón suelto tapaba la página nueva. Corre `scratchpad/cadenaj.sh` (`goff1`, `gon2`, `goff2`). Luego abrir el PR con `pr163g.md` y mandarlo a Piso y a Rendimiento. En esas corridas, las dos «WebKit» de `censo-contraido` caen porque aquí no hay WebKit.
+> - **Para el PR 8:** medición y guía; quitar `por` del canal de la empresa; ignorar la segunda reapertura de canales al cambiar un acceso (Acceso); reabrir también si la pregunta contesta «todo» (Piso).
+> - **Antes de encender, en navegador y con Realtime de verdad (Piso):** quitar el acceso con la pantalla abierta y devolverlo, bloquear y desbloquear la computadora compartida y cambiar de persona. Los canales de antes no se sueltan al quitar el acceso: es como hoy y no hay que darlo por cubierto.
 > **Vigesimocuarta nota, 1-ene-2027 22:20 UTC** (manda sobre las de abajo donde no coincidan).
 > - **480, 475 y 482 unidos.** Falta ver la corrida «Migraciones a staging» del 482 (1550). Sigue el **483**: pasar su base a `develop`, traer `develop` (con `-s ours` si el contenido ya es el mismo) y mandar el sha en verde; luego 484 y 486.
 > - **Pedido nuevo y urgente del Project Manager:** PR chico, migración **1553**: entre los 60 archivos sin terminar solo cuentan los de las últimas 2 horas. Rama `base/archivos-sin-terminar`, carpeta `topes`; 1548, 999 y 1487 pasan. Falta abrir el PR, ensayo sin superusuario (Docker ocupado por las pruebas de navegador) y revisión de Acceso.
