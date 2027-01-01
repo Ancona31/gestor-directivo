@@ -5,6 +5,7 @@
  * cliente (patrón MCP); quién ve qué lo decide la base.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
+import { esCursor } from "@/lib/en-vivo/cursor";
 import type { CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import { esFecha, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
@@ -22,7 +23,7 @@ import type {
 import { leerFaltaMaterialUsado, type FaltaMaterialUsado } from "@/lib/datos/material/usado";
 import { huellaDeLoLeido, leerHuellaEnVivo } from "../../en-vivo";
 import { leerSinCierre, leerSinComoSale, leerSinIngresar } from "../cierre";
-import { leerVersionQuirofano } from "../en-vivo";
+import { leerHuellaDeQuirofano, leerVersionQuirofano } from "../en-vivo";
 import { leerCirugiasSinCodigo } from "../programar";
 import { leerUrgenciasDeLaGuardia, type UrgenciasDeLaGuardia } from "../urgencias";
 import {
@@ -81,7 +82,25 @@ export interface RelecturaMs {
   semana: LecturaMiServicio | null;
   cola: ColaMs | null;
   avisos: AvisosMs | null;
+  /** Con el registro de cambios: lo demás que venía con la página. */
+  resto?: RestoMs;
 }
+
+/** Lo de la página que la relectura del teléfono trae solo con el registro de cambios. */
+export type RestoMs = Pick<SemanaMs, "sinComoSale" | "sinIngresar" | "hojasImpresas"> &
+  Partial<Pick<CargaMiServicio, "urgencias">>;
+
+/**
+ * Las urgencias en una relectura, solo con el registro de cambios: ahí lo leído debe traer todo lo que la
+ * huella dice que trae, porque la página no se vuelve a pedir por eso. undefined: se quedan las de antes.
+ */
+const urgenciasSiCursor = (cliente: ClienteSupabase, huella: string | null) =>
+  esCursor(huella)
+    ? leerUrgenciasDeLaGuardia(cliente).then(
+        (u) => u ?? undefined,
+        () => undefined,
+      )
+    : undefined;
 
 /**
  * Lo que el teléfono vuelve a leer tras guardar o con un aviso: la semana que mira, la cola y los
@@ -92,18 +111,35 @@ export async function releerMiServicio(
   d: { lunes: string | null; programa: boolean },
 ): Promise<RelecturaMs> {
   const lunes = d?.lunes && esFecha(d.lunes) ? d.lunes : null;
-  const huella = lunes ? await leerVersionQuirofano(cliente, lunes, sumarDias(lunes, 6)) : null;
-  const [semana, cola, avisos] = await Promise.all([
-    lunes ? leerMiServicioSemana(cliente, { lunes }).catch(() => null) : null,
+  const huella = lunes ? await leerHuellaDeQuirofano(cliente, lunes, sumarDias(lunes, 6)) : null;
+  const [semana, cola, avisos, urgencias] = await Promise.all([
+    !lunes
+      ? null
+      : (esCursor(huella)
+          ? leerSemana(cliente, lunes)
+          : leerMiServicioSemana(cliente, { lunes })
+        ).catch(() => null),
     leerColaMiServicio(cliente).catch(() => null),
     leerAvisosMs(cliente, d?.programa).catch(() => null),
+    urgenciasSiCursor(cliente, huella),
   ]);
+  const entera = semana && "lectura" in semana ? semana : null;
   // COLA_VACIA es una lectura que falló (una cola sin nadie es otro objeto): se queda la de antes.
   return {
     huella: huellaDeLoLeido(cliente, huella),
-    semana,
+    semana: entera ? entera.lectura : (semana as LecturaMiServicio | null),
     cola: cola === COLA_VACIA ? null : cola,
     avisos,
+    ...(entera
+      ? {
+          resto: {
+            sinComoSale: entera.sinComoSale,
+            sinIngresar: entera.sinIngresar,
+            hojasImpresas: entera.hojasImpresas,
+            ...(urgencias === undefined ? {} : { urgencias }),
+          },
+        }
+      : {}),
   };
 }
 
@@ -151,7 +187,7 @@ async function leerSemana(cliente: ClienteSupabase, dia: string): Promise<Semana
 }
 
 const leerHuella = (cliente: ClienteSupabase, r: RangoMs) =>
-  leerVersionQuirofano(cliente, r.desde, r.hasta);
+  leerHuellaDeQuirofano(cliente, r.desde, r.hasta);
 
 export interface PeriodoMs {
   semana?: SemanaMs;
@@ -198,7 +234,8 @@ export async function leerVecinasMs(
   if (!esFecha(d?.lunes) || lunesDe(d.lunes) !== d.lunes) return null;
   const [antes, despues] = [sumarDias(d.lunes, -7), sumarDias(d.lunes, 7)];
   const [deQuirofano, dePiso] = await Promise.all([
-    leerHuella(cliente, { desde: antes, hasta: sumarDias(despues, 6) }),
+    // La de siempre, no el cursor: aquí solo sirve saber si es la misma.
+    leerVersionQuirofano(cliente, antes, sumarDias(despues, 6)),
     leerHuellaEnVivo(cliente),
   ]);
   if (!deQuirofano || !dePiso) return null;
@@ -212,7 +249,12 @@ export async function leerVecinasMs(
 }
 
 /** Lo que cambia al guardar algo en el tablero, además de la semana y el mes. */
-export type ReleidoMs = PeriodoMs & { semana: SemanaMs; cola: ColaMs; avisos: AvisosMs };
+export type ReleidoMs = PeriodoMs & {
+  semana: SemanaMs;
+  cola: ColaMs;
+  avisos: AvisosMs;
+  urgencias?: CargaMiServicio["urgencias"];
+};
 
 /**
  * Tras guardar en computadora: la semana (y el mes, si se ve), la cola y los pendientes, sin volver a
@@ -224,11 +266,12 @@ export async function releerMs(
 ): Promise<ReleidoMs | null> {
   if (!VISTAS.includes(d?.vista) || !esFecha(d.dia) || !d.rango) return null;
   const huella = await leerHuella(cliente, d.rango);
-  const [semana, mes, cola, avisos] = await Promise.all([
+  const [semana, mes, cola, avisos, urgencias] = await Promise.all([
     leerSemana(cliente, d.dia),
     d.vista === "mes" ? leerMiServicioMes(cliente, { mes: d.dia }) : null,
     leerColaMiServicio(cliente),
     leerAvisosMs(cliente, d.programa),
+    urgenciasSiCursor(cliente, huella),
   ]);
   if (!semana || cola === COLA_VACIA || (d.vista === "mes" && !mes)) return null;
   return {
@@ -236,6 +279,7 @@ export async function releerMs(
     ...(mes ? { mes } : {}),
     cola,
     avisos,
+    ...(urgencias === undefined ? {} : { urgencias }),
     huella: huellaDeLoLeido(cliente, huella),
   };
 }

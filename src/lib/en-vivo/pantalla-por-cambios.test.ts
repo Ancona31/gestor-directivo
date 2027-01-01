@@ -4,7 +4,7 @@ import { juntarHasta, trae } from "./cursor";
 import { crearVigia, TIEMPOS } from "./desde";
 import type { FiltroQuirofano } from "./filtro-quirofano";
 import { mirarLectura } from "./lectura-por-cambios";
-import { mirarPantalla } from "./pantalla-por-cambios";
+import { alAterrizarQuirofano, mirarPantalla, mirarQuirofano } from "./pantalla-por-cambios";
 import { CLASES_DE, DE_TODO_EL_HOSPITAL, pacientesDe, type PantallaQueMira } from "./por-cambios";
 
 const YO = "0b0e0a0c-0000-4000-8000-000000000001";
@@ -122,7 +122,16 @@ describe("qué relee cada pantalla", () => {
   });
 
   it("otro servicio del hospital mueve una cirugía, una sala o la junta: nada del piso se relee", async () => {
+    const deQuirofano: PantallaQueMira[] = [
+      "miServicio",
+      "cirujanos",
+      "mesa",
+      "oficial",
+      "configuracionQuirofano",
+      "ciclo",
+    ];
     for (const pantalla of Object.keys(CLASES_DE) as PantallaQueMira[]) {
+      if (deQuirofano.includes(pantalla)) continue;
       const p = pestana();
       const v = abrir(p, pantalla);
       await pasa(0);
@@ -232,6 +241,140 @@ describe("en Quirófano", () => {
     pasar(P1, false);
     await pasa(400);
     expect(v.releer).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** Una pantalla de Quirófano que lee su página ella misma. */
+function abrirQuirofano(
+  p: ReturnType<typeof pestana>,
+  pantalla: PantallaQueMira,
+  aparte = false,
+  filtro?: Parameters<typeof abrir>[2],
+) {
+  const s = { pintada: p.base() as string | null };
+  const releer = vi.fn();
+  const suya = mirarQuirofano(
+    {
+      pantalla,
+      pintada: () => s.pintada,
+      seguro: () => true,
+      guardando: () => false,
+      yo: YO,
+      releer,
+      filtro,
+      mirar: p.vigia.mirar,
+    },
+    { aparte },
+  );
+  return {
+    s,
+    releer,
+    suya,
+    aterriza() {
+      s.pintada = p.base();
+      suya.pintadaNueva();
+      suya.refrescoTermino();
+    },
+  };
+}
+
+describe("una pantalla de Quirófano que lee por el registro", () => {
+  it("relee ella sola, también lo del piso; el marco no repite, y sigue diciendo de quién cambió", async () => {
+    const p = pestana();
+    const marco = abrir(p, "quirofano");
+    const q = abrirQuirofano(p, "miServicio");
+    await pasa(0);
+    for (const clase of ["cirugia", "sala", "junta", "pendiente", "guardia", "ajuste"] as const) {
+      q.releer.mockClear();
+      await p.guarda([cambio(clase)]);
+      expect([clase, q.releer.mock.calls.length]).toEqual([clase, 1]);
+      q.aterriza();
+      await pasa(0);
+    }
+    expect(marco.releer).not.toHaveBeenCalled();
+    expect(marco.cambiaron).toHaveBeenCalledTimes(1);
+    expect(marco.cambiaron.mock.calls[0][0]).toEqual(new Set([P1]));
+    // Nada quedó debiéndose en el marco: con el tiempo, tampoco.
+    await pasa(TIEMPOS.conCanal * 3);
+    expect(marco.releer).not.toHaveBeenCalled();
+    marco.suya.cancelar();
+    q.suya.cancelar();
+  });
+
+  it("al irse, el marco vuelve a leer lo suyo", async () => {
+    const p = pestana();
+    const marco = abrir(p, "quirofano");
+    const q = abrirQuirofano(p, "miServicio");
+    await pasa(0);
+    q.suya.cancelar();
+    await p.guarda([cambio("guardia", null)]);
+    expect(marco.releer).toHaveBeenCalledTimes(1);
+    marco.suya.cancelar();
+  });
+
+  it("la que mira solo una parte no calla al marco", async () => {
+    const p = pestana();
+    const marco = abrir(p, "quirofano");
+    const q = abrirQuirofano(p, "cirujanos", true);
+    await pasa(0);
+    await p.guarda([cambio("guardia", null)]);
+    expect(marco.releer).toHaveBeenCalledTimes(1);
+    expect(q.releer).not.toHaveBeenCalled();
+    await p.guarda([cambio("persona", null)]);
+    expect(q.releer).toHaveBeenCalledTimes(1);
+    marco.suya.cancelar();
+    q.suya.cancelar();
+  });
+
+  it("la configuración no relee por un paciente; el encabezado de la junta, solo por lo suyo", async () => {
+    const p = pestana();
+    const c = abrirQuirofano(p, "configuracionQuirofano");
+    const e = abrirQuirofano(p, "ciclo", true);
+    await pasa(0);
+    await p.guarda([cambio("paciente"), cambio("pendiente"), cambio("material"), cambio("aviso")]);
+    expect(c.releer).not.toHaveBeenCalled();
+    expect(e.releer).not.toHaveBeenCalled();
+    await p.guarda([cambio("ajuste", null)]);
+    expect(c.releer).toHaveBeenCalledTimes(1);
+    expect(e.releer).not.toHaveBeenCalled();
+    c.suya.cancelar();
+    e.suya.cancelar();
+  });
+
+  it("un paciente que no sale en ella no la relee; su cirugía, sí", async () => {
+    const p = pestana();
+    const filtro = (pasar: (e: string | null, propio: boolean) => void): FiltroQuirofano => ({
+      aviso: (e, propio) => (e === P1 ? pasar(e, propio) : undefined),
+      pintado: () => {},
+      cancelar: () => {},
+    });
+    const q = abrirQuirofano(p, "mesa", false, filtro);
+    await pasa(0);
+    await p.guarda([cambio("paciente", P2)]);
+    expect(q.releer).not.toHaveBeenCalled();
+    await p.guarda([cambio("paciente", P2), cambio("cirugia", P2)]);
+    expect(q.releer).toHaveBeenCalledTimes(1);
+    q.aterriza();
+    await p.guarda([cambio("paciente", P1)]);
+    expect(q.releer).toHaveBeenCalledTimes(2);
+    q.suya.cancelar();
+  });
+
+  it("volver a la pestaña la relee aunque nadie haya guardado, y dice cuándo aterriza", async () => {
+    const p = pestana();
+    const q = abrirQuirofano(p, "miServicio");
+    const llego = vi.fn();
+    const dejar = alAterrizarQuirofano(llego);
+    await pasa(0);
+    q.suya.releer();
+    await pasa(1_000);
+    expect(q.releer).toHaveBeenCalledTimes(1);
+    q.aterriza();
+    expect(llego).toHaveBeenCalledTimes(1);
+    dejar();
+    await pasa(TIEMPOS.conCanal * 2);
+    expect(q.releer).toHaveBeenCalledTimes(1);
+    q.suya.cancelar();
   });
 });
 

@@ -5,7 +5,8 @@ import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import { useLlegadaDeProgramar } from "@/componentes/quirofano/useLlegadaDeProgramar";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
-import { useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
+import { BotonUrgencias } from "./_mi-servicio/BotonesBarra";
+import { useCirujanosEnVivo, useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
  * «Mi servicio» con datos reales: UNA carga por visita (la del servidor) para escritorio, plegable y
@@ -24,18 +25,28 @@ export function MiServicioConectado({
   oficial: LecturaOficial | null;
   /** Quien mira: lo suyo no se relee dos veces. */
   yo: string | null;
-  urgencias: ReactNode;
   solicitaExterna: boolean;
   programarInicial: string | null;
   inicioBarra?: ReactNode;
   rutaAjustes: string | null;
 }) {
   const llegada = useLlegadaDeProgramar(programarInicial);
+  useCirujanosEnVivo(carga.huella, yo);
   return (
     <MiServicio
       carga={carga}
       yo={yo}
-      enVivo={(v) => <Escucha {...v} yo={yo} />}
+      enVivo={(v) => <Escucha {...v} yo={yo} carga={carga} />}
+      urgencias={(u) =>
+        u ? (
+          <BotonUrgencias
+            zona={u.zona}
+            guardiaTexto={u.guardiaTexto}
+            urgencias={u.urgencias}
+            sinCerrar={u.sinCerrar}
+          />
+        ) : null
+      }
       programarInicial={llegada.id}
       llegada={llegada.n}
       alSoltarLlegada={llegada.alSoltar}
@@ -49,12 +60,14 @@ function Escucha({
   desde,
   hasta,
   yo,
+  carga,
 }: {
   huella: string | null;
   desde: string;
   hasta: string;
   yo: string | null;
+  carga: CargaMiServicio;
 }) {
-  useQuirofanoEnVivo(huella, desde, hasta, yo);
+  useQuirofanoEnVivo(huella, desde, hasta, yo, { pantalla: "miServicio", enPantalla: carga });
   return null;
 }

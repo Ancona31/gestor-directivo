@@ -300,6 +300,8 @@ export interface ProximoCiclo {
 }
 
 export interface EstadoColegiada {
+  /** El cursor con que se leyó, si el servicio lee por el registro de cambios (`leerCicloEnVivo`). */
+  cursor?: string;
   estrenado: boolean;
   ahora: string;
   hoy: string;

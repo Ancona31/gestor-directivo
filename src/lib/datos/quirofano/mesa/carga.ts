@@ -7,7 +7,7 @@
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { huellaDeLoLeido } from "@/lib/datos/en-vivo";
-import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
+import { leerHuellaDeQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import { diaSemana, esFecha, inicioDeMes, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import type {
   AvisoMesa,
@@ -106,7 +106,7 @@ export async function cargarMesa(
   const mesInicio = inicioDeMes(pedido.mes && esFecha(pedido.mes) ? pedido.mes : dia);
   const desde = vista === "mes" ? lunesDe(mesInicio) : lunes;
   const hasta = vista === "mes" ? sumarDias(desde, 41) : sumarDias(lunes, 6);
-  const huella = await leerVersionQuirofano(cliente, desde, hasta);
+  const huella = await leerHuellaDeQuirofano(cliente, desde, hasta);
   const cirugias =
     estado.moderador || estado.servicioHospitalId
       ? leerCirugiasMesa(cliente, { lunes }).catch(() => null)

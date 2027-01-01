@@ -7,7 +7,7 @@ import type { Json } from "@/tipos/bd";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { huellaDeLoLeido } from "@/lib/datos/en-vivo";
 import { leerAlergias } from "@/lib/datos/quirofano/alergias";
-import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
+import { leerHuellaDeQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import { lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
   semanaDe,
@@ -197,7 +197,7 @@ export async function cargarOficial(
   let desde = sumarDias(lunes, -7);
   let hasta = sumarDias(lunes, 13);
   for (let ultima = false; ; ultima = true) {
-    const huella = await leerVersionQuirofano(cliente, desde, hasta);
+    const huella = await leerHuellaDeQuirofano(cliente, desde, hasta);
     const lectura = await leerOficial(cliente, d);
     const primero = lectura?.dias[0]?.fecha;
     const ultimo = lectura?.dias.at(-1)?.fecha;

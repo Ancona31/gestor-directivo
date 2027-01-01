@@ -937,7 +937,7 @@ begin
     -- «En vivo»: el aviso «algo cambió» por servicio y su versión de respaldo (0590).
     ('app.en_vivo_avisar()', '{}'),
     ('app.en_vivo_canal()', '{authenticated}'),
-    ('app.en_vivo_version()', '{authenticated}'), ('app.huella_de_la_pantalla()', '{authenticated}'),
+    ('app.en_vivo_version()', '{authenticated}'), ('app.huella_de_la_pantalla()', '{authenticated}'), ('app.huella_de_quirofano(date, date)', '{authenticated}'),
     ('app.instalar_en_vivo()', '{}'),
     -- «En vivo» en toda la app: el envío aparte y el aviso de pacientes (0690).
     ('app.en_vivo_enviar(uuid, uuid)', '{}'),

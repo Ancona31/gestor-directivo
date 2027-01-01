@@ -24,8 +24,8 @@ export const CLASES_DE = {
   pase: [...PENDIENTES, "pase", "material"],
   pendientes: PENDIENTES,
   /**
-   * Quirófano oye lo suyo por su propio canal; de aquí, lo de sus pacientes (que dice también lo de sus
-   * cirugías y su material) y lo del servicio.
+   * El marco del piso en una pantalla de Quirófano, mientras ella oye lo suyo por su propio canal: lo de
+   * sus pacientes (que dice también lo de sus cirugías y su material) y lo del servicio.
    */
   quirofano: [
     "paciente",
@@ -37,6 +37,41 @@ export const CLASES_DE = {
     "ajuste",
     "atencion",
   ],
+  /**
+   * Las de Quirófano, cuando leen por el registro: lo suyo y lo de sus pacientes. Las compara con las
+   * tablas de cada lectura la prueba 1552.
+   */
+  miServicio: [
+    "cirugia",
+    "sala",
+    "junta",
+    "paciente",
+    "pendiente",
+    "estudio",
+    "material",
+    "guardia",
+    "ajuste",
+    "atencion",
+  ],
+  /** Quiénes operan: viene solo con la página. */
+  cirujanos: ["persona"],
+  mesa: [
+    "cirugia",
+    "sala",
+    "junta",
+    "paciente",
+    "pendiente",
+    "estudio",
+    "material",
+    "persona",
+    "guardia",
+    "ajuste",
+    "aviso",
+  ],
+  oficial: ["cirugia", "sala", "junta", "paciente"],
+  configuracionQuirofano: ["sala", "junta", "cirugia", "ajuste"],
+  /** El encabezado de la junta. */
+  ciclo: ["junta", "cirugia", "sala"],
   /** Las que enseñan un poco de todo (tablero del jefe, atención a familiares). */
   todas: [...PENDIENTES, "pase", "material", "persona", "acceso", "atencion"],
   /** Las piezas que se leen aparte en cualquier pantalla. */

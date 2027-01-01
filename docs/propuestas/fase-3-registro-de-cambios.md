@@ -123,7 +123,7 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 | 3 | Grupos y avisos | Sí | `app.temas_de_la_sesion()`, política de `realtime.messages`, aviso al confirmar, `lectura_por_cambios` | Cada papel contra los temas de los cuatro servicios, en SQL y con Realtime de verdad |
 | 4 | Cursor en la app | No | `D/cambios.ts`, `V/{cursor,desde,conexion}.ts` y dos lecturas en `src/lib/servidor/lecturas-aparte.ts` | Unitarias: aviso repetido, perdido, en desorden y pregunta que falla |
 | 5 | El marco pregunta una vez | No | `P/_piso/{MarcoPiso,datos,useEnVivo,EnVivo}` y, con permiso de Piso, `Asignados`, `Series`, `Prioritarios`, `ModoPendientes`. Cada pantalla declara qué clases le importan | Con interruptor apagado, las pruebas en vivo de hoy pasan sin cambios; encendido, un cambio ajeno no pide nada |
-| 6 | Quirófano oye lo mismo | No | `P/quirofano/_mi-servicio/enVivo.ts`, `useDatosMs.ts`, `_configuracion/en-vivo.ts`, con permiso de Quirófano | `quirofano-en-vivo-*` y configuración con corte de red |
+| 6 | Quirófano oye lo mismo | Sí, `app.huella_de_quirofano()` | `P/quirofano/_mi-servicio/enVivo.ts`, `useDatosMs.ts`, `_configuracion/en-vivo.ts`, con permiso de Quirófano | `quirofano-en-vivo-*` y configuración con corte de red |
 | 7 | Ensayo: Censo por paciente | Sí | Lectura del censo para una lista de internamientos y pieza común para cambiar solo esos renglones (`V/renglones.ts`). `D/censo/lectura.ts`, con permiso de Piso | Después de 500 cambios al azar, lo armado por partes es igual a la lectura completa |
 | 8 | Medición y guía | No | `scripts/rendimiento/carga`, con Rendimiento; «Cómo lo usa cada módulo» en `base.md` | Sección 5 |
 
@@ -143,14 +143,14 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 | Prioritarios (marco) | pendiente, guardia, paciente, estudio, y el reloj | Una huella cada 25 s | Igual: la alerta de cada hora y la entrega que vence cambian con el reloj | Base, con Piso | 3 |
 | Entrega y entregas (`P/hoy/entrega`, `entregas`) | guardia, pendiente, paciente | No oyen | La entrega; lo que se escribe no se mueve | Piso | 4 |
 | Tablero del jefe (`P/jefatura`) | Casi todo, y persona, guardia, acceso | Página: unas 20 lecturas | El bloque de esa clase | Quirófano (provisional) | 7 |
-| Mi servicio (`P/quirofano`), computadora y teléfono | cirugia, sala, material, estudio, paciente con cirugía | Página; en teléfono, semana, cola y avisos | El día y la sala, o la cola, o los avisos | Quirófano | 7 |
+| Mi servicio (`P/quirofano`), computadora y teléfono | cirugia, sala, junta, material, guardia, ajuste y atencion; paciente, pendiente y estudio de quien sale en ella; persona, por quiénes operan | Página; en teléfono, semana, cola y avisos | El día y la sala, o la cola, o los avisos | Quirófano | 7 |
 | Solicitudes y mis solicitudes | cirugia, estudio | No oyen | Esa solicitud | Quirófano | 7 |
 | Cierre, urgencia y solicitar | cirugia, material | No oyen | Nada mientras se escribe; el choque lo dice la fase 1 | Quirófano | 7 |
-| Mesa y tablero de la colegiada | cirugia, sala, junta, material (las personas de la colegiada van en junta) | Página: semana, bandeja, cola, avisos, compromisos | El día y la sala, o la parte de la junta | Quirófano | 8 |
-| Programación oficial | cirugia, sala, junta | Página | Ese día | Quirófano | 8 |
-| Encabezado de la junta (`EncabezadoCiclo.tsx:48`) | junta | Su estado con cada aviso del hospital | Su estado, solo con `junta` | Quirófano | 8 |
+| Mesa y tablero de la colegiada | cirugia, sala, junta, material, guardia, persona, ajuste y aviso; paciente, pendiente y estudio de quien sale en ella (las personas de la colegiada van en junta) | Página: semana, bandeja, cola, avisos, compromisos | El día y la sala, o la parte de la junta | Quirófano | 8 |
+| Programación oficial | cirugia, sala, junta; paciente de quien sale en ella | Página | Ese día | Quirófano | 8 |
+| Encabezado de la junta (`EncabezadoCiclo.tsx`) | junta, cirugia, sala | Su estado con cada aviso del hospital | Su estado, solo con `junta` | Quirófano | 8 |
 | Enlace público del día | Programación liberada | Una huella cada 20 s | Igual | Quirófano | 8 |
-| Configuración de Quirófano | sala, junta, ajuste | Página o su lectura con cada aviso del hospital | Su apartado | Quirófano | 8 |
+| Configuración de Quirófano | sala, junta, cirugia, ajuste | Página o su lectura con cada aviso del hospital | Su apartado | Quirófano | 8 |
 | Pedido y material usado (`P/_material`, `PanelMaterial.tsx`) | material, y cirugia si cambia el día | Con la página; material usado no avisa | Ese pedido | Material | 9 |
 | Proveedor (`P/proveedor`) | material de su empresa, y cirugia de sus pedidos | Página, solo al volver a la app (`VistaProveedor.tsx:44`) | Ese pedido, sin impedir el bloqueo | Material | 9 |
 | Configuración de material | catalogo_material | No oye | La empresa, el sistema o la clave | Material | 9 |
@@ -163,6 +163,8 @@ Retirar los disparadores, canales y huellas de antes es de Base, en la fase 10.
 Las clases de cada pantalla del piso están en `src/lib/en-vivo/por-cambios.ts`. Lo de una cirugía o de un pedido de material también se anota como `paciente`, con su internamiento; si la cirugía no tiene, sin decir de quién. El material usado solo se anota como `material`: del piso lo miran el pase y el tablero del jefe.
 
 `cirugia`, `sala` y `junta` se anotan para todo el hospital: ninguna pantalla del piso las mira, para no releerse por lo que mueve otro servicio. El nombre de una persona va a su servicio como `persona` y, porque Quirófano lo enseña, al hospital como `junta`; ahí van también las personas de la colegiada.
+
+**Una pantalla de Quirófano lee por la libreta si están encendidos «quirofano» y «piso»** en el servicio de quien mira (`app.huella_de_quirofano`). Entonces la relee solo ella, también por lo de sus pacientes, y el marco del piso no la repite; él sigue poniendo al día la ficha. Con uno solo encendido, Quirófano sigue como antes. La prueba 1552 sigue las funciones de cada lectura y falla si una pantalla lee una tabla cuyos cambios no oiría.
 
 **Lo que cambia con el reloj** (medianoche, vencimientos, plazos) no escribe nada, así que no está en la libreta: cada pantalla conserva su reloj, como `RelojDelHospital.tsx`. Las tareas programadas que sí escriben, avisan solas.
 
