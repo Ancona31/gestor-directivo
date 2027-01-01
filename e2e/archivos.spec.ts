@@ -150,7 +150,7 @@ test("lo subido distinto de lo reservado no se confirma; tamaño y formato se va
       bytes: 100,
     }),
   ).rejects.toThrow(/Formato/);
-  // La reserva general es interna (1534)
+  // La reserva general es interna (1541)
   const general = await residente
     .schema("app")
     .rpc("fn_reservar_archivo", { p_tipo: "otro", p_mime: "application/pdf", p_bytes: 100 });

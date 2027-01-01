@@ -1,4 +1,4 @@
--- 1534 · Orden en los archivos que se suben.
+-- 1541 · Orden en los archivos que se suben.
 -- · Cada reserva nace de su propia función, que sabe de qué paciente o documento es (fn_reservar_adjunto, fn_reservar_hoja_laboratorio,
 --   fn_reservar_archivo_externa, fn_reservar_foto_acta). La general queda interna.
 -- · Topes en 24 horas, por persona y por servicio. Van muy por arriba de un día pesado: 300 archivos o 1 GB por persona, 60 que no se
@@ -66,7 +66,7 @@ begin
   if (p_recurso_tipo is null) <> (p_recurso_id is null) then
     raise exception 'Recurso incompleto' using errcode = '22023';
   end if;
-  perform app.revisar_tope_de_archivos(p_servicio, p_creado_por, p_bytes);  -- 1534
+  perform app.revisar_tope_de_archivos(p_servicio, p_creado_por, p_bytes);  -- 1541
 
   insert into public.archivos
     (id, unidad_id, servicio_id, tipo, bucket, ruta, mime, bytes, recurso_tipo, recurso_id, caduca_en,
@@ -111,7 +111,7 @@ begin
     raise exception 'El archivo ya se confirmó con otro contenido' using errcode = 'P0001';
   end if;
 
-  if v_a.creado_en < now() - interval '24 hours' then  -- 1534: después, lo que se haya subido se borra
+  if v_a.creado_en < now() - interval '24 hours' then  -- 1541: después, lo que se haya subido se borra
     raise exception 'La subida venció' using errcode = 'P0002';
   end if;
   if to_regclass('storage.objects') is null then

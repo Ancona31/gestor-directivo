@@ -29,7 +29,7 @@ begin
   return n;
 end $$;
 
--- La reserva general es interna (1534): la llaman otras funciones, con la sesión de quien sube.
+-- La reserva general es interna (1541): la llaman otras funciones, con la sesión de quien sube.
 create function pg_temp.reservar(p_tipo public.tipo_archivo, p_mime text, p_bytes bigint, p_recurso_tipo text default null, p_recurso_id uuid default null)
 returns public.archivos language sql security definer as $$ select app.fn_reservar_archivo($1, $2, $3, $4, $5) $$;
 
@@ -169,7 +169,7 @@ select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c3');
 do $$
 declare a public.archivos;
 begin
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('otro', 'application/pdf', 100)$q$) like '42501:%', 'la general no se llama desde la app (1534)';
+  assert pg_temp.error_de($q$select app.fn_reservar_archivo('otro', 'application/pdf', 100)$q$) like '42501:%', 'la general no se llama desde la app (1541)';
   a := pg_temp.reservar('cartilla', 'image/jpeg', 480000, 'estancia', '00000000-0000-0000-0000-00000000ee01');
   perform pg_temp.guardar('cartilla', a);
   assert a.bucket = 'temporal' and a.servicio_id = '00000000-0000-0000-0000-0000000000b1'

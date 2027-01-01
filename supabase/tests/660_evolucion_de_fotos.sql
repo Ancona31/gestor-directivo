@@ -153,6 +153,7 @@ begin
   e := pg_temp.guardar('q', pg_temp.ingresar('Cuota', '6600000001'));
   for i in 1 .. 150 loop
     r := pg_temp.reservar(e, 1000);
+    perform pg_temp.confirmar_foto((r ->> 'archivo_id')::uuid);  -- ya subidas: sin terminar solo caben 60 por persona (1541)
   end loop;
   assert (r #>> '{cuota,archivos}')::int = 150 and (r #>> '{cuota,max_archivos}')::int = 150, r;
   assert pg_temp.pista_de(format('select pg_temp.reservar(%L, 1000)', e)) = '22023: cuota_adjuntos';

@@ -366,6 +366,57 @@ test("guardar con la sesión ya bloqueada: lo dice y conserva la foto (sin panta
   await ctx.close();
 });
 
+test("el tope de archivos en 24 horas: lo dice, conserva la foto y «Reintentar» la guarda después", async ({
+  browser,
+}) => {
+  const { j, dispositivo, estanciaId } = await servicio();
+  // La misma persona dejó 60 sin terminar de subir (1541).
+  const reservas = await Promise.all(
+    Array.from({ length: 60 }, () =>
+      dispositivo.schema("app").rpc("fn_reservar_adjunto", {
+        p_estancia: estanciaId,
+        p_tipo: "estudio",
+        p_mime: "image/jpeg",
+        p_bytes: 1000,
+        p_modalidad: "rx",
+      }),
+    ),
+  );
+  expect(reservas.filter((r) => r.error)).toEqual([]);
+
+  const { ctx, page } = await residenteEn(browser, j);
+  const ficha = await abrirEstudios(page);
+  await ficha.getByRole("button", { name: "Agregar estudio" }).click();
+  const tarjeta = page.getByRole("dialog", { name: "Agregar estudio" });
+  await tarjeta.locator('input[data-entrada="galeria"]').setInputFiles({
+    name: "foto.png",
+    mimeType: "image/png",
+    buffer: pngSintetico(800, 600),
+  });
+  await tarjeta.getByRole("textbox", { name: "Descripción (opcional)" }).fill("Tobillo");
+  await tarjeta.getByRole("button", { name: "Guardar estudio" }).click();
+  await expect(tarjeta.getByText(/vuelve a intentarlo\. \(ref\.: reserva · 54000\)/)).toBeVisible();
+  // Sigue ahí, con lo escrito.
+  await expect(tarjeta.getByRole("img", { name: "Vista previa del estudio" })).toBeVisible();
+  await expect(tarjeta.getByRole("textbox", { name: "Descripción (opcional)" })).toHaveValue(
+    "Tobillo",
+  );
+
+  // Pasa el tiempo: se guarda la misma, sin volver a tomarla.
+  psql(
+    `update public.archivos set creado_en = creado_en - interval '25 hours' where servicio_id = '${j.servicioId}'`,
+  );
+  await tarjeta.getByRole("button", { name: "Reintentar" }).click();
+  await expect(tarjeta).toBeHidden({ timeout: 20_000 });
+  expect(
+    psql(
+      `select count(*) from public.adjuntos a join public.archivos f on f.id = a.archivo_id
+        where a.estancia_id = '${estanciaId}' and a.descripcion = 'Tobillo' and f.subido_en is not null`,
+    ),
+  ).toBe("1");
+  await ctx.close();
+});
+
 test("cuota de la estancia y rechazo entre servicios", async ({ browser }) => {
   const { j, estanciaId } = await servicio();
   // Cuota de 1 adjunto para este servicio.

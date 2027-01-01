@@ -1,4 +1,4 @@
--- 1534 · Topes de archivos en 24 horas, por persona y por servicio; lo que no se confirma a tiempo ya no se confirma y queda en la lista de
+-- 1541 · Topes de archivos en 24 horas, por persona y por servicio; lo que no se confirma a tiempo ya no se confirma y queda en la lista de
 -- lo que borra el servidor. Cada hospital y cada servicio, con su propia cuenta.
 begin;
 \ir lib/dos_hospitales.sql

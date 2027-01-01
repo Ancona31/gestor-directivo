@@ -20,7 +20,7 @@ export {
  * Flujo de una foto (adjuntos.ts, quirofano/solicitud-externa.ts):
  *   1. navegador: comprimirFoto() (src/lib/archivos/comprimir.ts)
  *   2. servidor:  la reserva de lo que se sube (p. ej. prepararSubidaAdjunto()) → bucket, ruta y token de
- *                 subida (válido 2 h). La base pone los topes por persona y por servicio (1534).
+ *                 subida (válido 2 h). La base pone los topes por persona y por servicio (1541).
  *   3. navegador: cliente.storage.from(bucket).uploadToSignedUrl(ruta, token, foto,
  *                 { contentType: mime, cacheControl: "0" })  — directo a Storage, sin pasar
  *                 por Vercel; cacheControl "0" para que el navegador no guarde la foto al leerla
