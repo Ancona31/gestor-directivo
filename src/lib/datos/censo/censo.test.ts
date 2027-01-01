@@ -419,6 +419,37 @@ describe("censo del día armado", () => {
     });
   });
 
+  it("con lista pide solo a esos pacientes y no trae lo que sale de verlos a todos", async () => {
+    const id = "0190aaaa-0000-7000-8000-000000000001";
+    const { cliente, llamadas } = clienteFalso(() => ({ data: crudo() }));
+    const c = await leerCensoDelDia(cliente, AHORA, { estancias: [id, "-".repeat(36)] });
+    const conLista = llamadas.filter((l) => "p_estancias" in (l.args as object));
+    expect(conLista).toEqual(
+      ["censo_del_dia", "hilos_de_valoracion", "donadores_de_pacientes"].map((nombre) => ({
+        esquema: "app",
+        nombre,
+        // Lo que no es un id no se manda: la base rechazaría la lista entera.
+        args: { p_estancias: [id] },
+      })),
+    );
+    for (const k of ["contadores", "graves", "cirugiasDiaPrevio"]) expect(c).not.toHaveProperty(k);
+    expect(c.pacientes).toHaveLength(1);
+    expect(c.pacientes[0]).not.toHaveProperty("numero");
+    expect(c.pacientes[0]).not.toHaveProperty("comparteCama");
+
+    // Lo demás, igual que en el censo completo.
+    const todo = await leerCensoDelDia(cliente, AHORA);
+    expect(todo.pacientes[0]).toMatchObject({ ...c.pacientes[0] });
+    expect(todo).toMatchObject({ ...c });
+  });
+
+  it("una lista sin ningún id pide a nadie, no a todos", async () => {
+    const { cliente, llamadas } = clienteFalso(() => ({ data: { ...crudo(), pacientes: [] } }));
+    const c = await leerCensoDelDia(cliente, AHORA, { estancias: ["no-es-un-id"] });
+    expect(llamadas[0]).toMatchObject({ nombre: "censo_del_dia", args: { p_estancias: [] } });
+    expect(c.pacientes).toEqual([]);
+  });
+
   it("«Anular ingreso» solo para quien ingresó o el jefe (la fila lo dice)", () => {
     const hasta = new Date(AHORA.getTime() + 10 * 60_000).toISOString();
     const leer = (puede_anular?: boolean) =>

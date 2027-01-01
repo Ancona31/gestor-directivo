@@ -10,7 +10,7 @@ import {
 import { ProgramarDirecto } from "@/componentes/censo/salidas/ProgramarDirecto";
 import { EstadoVacio, clasesBoton } from "@/componentes/ui";
 import { leerQuien } from "@/app/(personal)/_piso/datos";
-import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
+import { leerCensoDelDia, type CensoDeAlgunos } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { verProgramarDirecto } from "@/lib/datos/censo/operaciones";
 import { puedeProgramar } from "@/lib/datos/quirofano/programar";
@@ -47,10 +47,13 @@ async function Contenido({ params }: { params: Promise<{ estancia: string }> }) 
   const { estancia } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(estancia)) notFound();
   const { cliente } = await exigirCaptura();
-  let censo: CensoDelDia;
+  let censo: CensoDeAlgunos;
   let quien: Awaited<ReturnType<typeof leerQuien>>;
   try {
-    [censo, quien] = await Promise.all([leerCensoDelDia(cliente), leerQuien()]);
+    [censo, quien] = await Promise.all([
+      leerCensoDelDia(cliente, new Date(), { estancias: [estancia] }),
+      leerQuien(),
+    ]);
   } catch {
     return (
       <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
