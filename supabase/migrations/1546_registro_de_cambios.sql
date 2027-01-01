@@ -17,7 +17,7 @@ create table privado.registro_cambios (
   alcance text not null check (alcance in ('servicio', 'hospital', 'empresa')),
   empresa_id uuid,
   clase text not null check (clase in ('paciente', 'pendiente', 'pase', 'estudio', 'cirugia', 'sala', 'junta', 'guardia', 'material',
-                                       'catalogo_material', 'persona', 'acceso', 'ajuste', 'atencion')),
+                                       'catalogo_material', 'persona', 'acceso', 'ajuste', 'atencion', 'aviso')),
   sujeto uuid not null,
   dia date,
   por uuid,
