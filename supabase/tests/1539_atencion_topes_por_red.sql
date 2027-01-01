@@ -50,22 +50,27 @@ declare
   q text;
   n int := 0;
   p uuid;
+  v text;
+  v_red int;
+  v_servicio int;
   v_conocida uuid := pg_temp.entra('a', 'María Gaviota Sol', '1234567890');
   v_del_b uuid;
 begin
   foreach q in array array['queja', 'mensaje'] loop
-    for i in 1 .. 25 loop
+    -- Una de más por red, y otra red más.
+    v_red := case q when 'queja' then 10 else 20 end;
+    v_servicio := case q when 'queja' then 20 else 30 end;
+    for i in 1 .. 2 * (v_red + 1) + 2 loop
       n := n + 1;
       p := pg_temp.entra('a', 'Nadie Conocido', '30000' || lpad(n::text, 5, '0'));
-      -- Diez de una red; las otras, de dos redes más.
-      assert case q when 'queja' then pg_temp.queja('a', p, '10.0.0.' || (1 + (i - 1) / 11)) else pg_temp.mensaje('a', p, '10.0.0.' || (1 + (i - 1) / 11)) end
-             = case when i <= 10 or i between 12 and 21 then 'listo' else 'espera' end, q || ' ' || i;
+      v := case q when 'queja' then pg_temp.queja('a', p, '10.0.0.' || (1 + (i - 1) / (v_red + 1))) else pg_temp.mensaje('a', p, '10.0.0.' || (1 + (i - 1) / (v_red + 1))) end;
+      assert v = case when i % (v_red + 1) = 0 or i - i / (v_red + 1) > v_servicio then 'espera' else 'listo' end, q || ' ' || i;
     end loop;
     assert case q when 'queja' then pg_temp.queja('a', p, null) else pg_temp.mensaje('a', p, null) end = 'espera', 'sin red, el tope del servicio';
   end loop;
   assert pg_temp.queja('a', v_conocida, '10.0.0.1') = 'listo' and pg_temp.mensaje('a', v_conocida, '10.0.0.1') = 'listo', 'a quien tiene expediente no la detiene nadie';
   assert (select count(*) from public.atencion_quejas where servicio_id = pg_temp.id_de('a')) = 21
-     and (select count(*) from public.atencion_casos where servicio_id = pg_temp.id_de('a') and motivo = 'otro') = 21, 'lo que no cupo no se guardó';
+     and (select count(*) from public.atencion_casos where servicio_id = pg_temp.id_de('a') and motivo = 'otro') = 31, 'lo que no cupo no se guardó';
   -- Corregir el que ya mandó no cuenta otra vez.
   assert pg_temp.mensaje('a', (select c.persona_id from public.atencion_casos c join public.atencion_personas x on x.id = c.persona_id
                                 where c.motivo = 'otro' and x.nombre = 'Nadie Conocido' limit 1), '10.0.0.1') = 'listo';

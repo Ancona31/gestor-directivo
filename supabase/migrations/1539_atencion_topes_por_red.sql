@@ -1,6 +1,6 @@
 -- 1539 · Topes de la página del paciente (docs/especificacion/atencion-a-pacientes.md §3.1).
 -- Quien tiene expediente en el servicio no cuenta para los topes de su red ni del servicio, ni lo detienen.
--- De los demás, al día: 10 quejas y 10 mensajes sin turno por red, y 20 de cada uno por servicio.
+-- De los demás, al día: 10 quejas y 20 mensajes sin turno por red; 20 quejas y 30 mensajes por servicio.
 
 -- Ese nombre y esa afiliación son de alguien que este servicio ha atendido.
 create function app.atencion_conocido(p_unidad uuid, p_servicio uuid, p_nss text, p_nombre text) returns boolean
@@ -22,8 +22,8 @@ comment on function app.atencion_lleno(text, integer, interval) is 'La cuenta de
 create function app.atencion_cabe_hoy(p public.atencion_personas, p_que text, p_ip text) returns boolean
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
-  c_por_red constant integer := 10;
-  c_por_servicio constant integer := 20;
+  v_por_red constant integer := case p_que when 'queja' then 10 else 20 end;
+  v_por_servicio constant integer := case p_que when 'queja' then 20 else 30 end;
   v_origen text := app.origen_de_ip(case when p_ip ~ '^[0-9a-fA-F:.]{2,45}$' then p_ip::inet end);
   v_clave text := 'atencion_' || p_que || ':' || p.servicio_id;
 begin
@@ -32,9 +32,9 @@ begin
   end if;
   -- De uno en uno: la cuenta es exacta.
   perform pg_advisory_xact_lock(hashtextextended(v_clave, 0));
-  return not app.atencion_lleno(v_clave, c_por_servicio, interval '1 day')
-         and (v_origen is null or app.atencion_cabe(v_clave || ':' || v_origen, c_por_red, interval '1 day'))
-         and app.atencion_cabe(v_clave, c_por_servicio, interval '1 day');
+  return not app.atencion_lleno(v_clave, v_por_servicio, interval '1 day')
+         and (v_origen is null or app.atencion_cabe(v_clave || ':' || v_origen, v_por_red, interval '1 day'))
+         and app.atencion_cabe(v_clave, v_por_servicio, interval '1 day');
 end $$;
 comment on function app.atencion_cabe_hoy(public.atencion_personas, text, text) is 'Queja o mensaje sin turno de quien no tiene expediente en el servicio: ¿cabe en el tope de hoy? (1539).';
 
@@ -80,6 +80,8 @@ begin
     update public.atencion_personas p set agregado = coalesce(v_agregado, p.agregado), curp = v_curp
      where p.id = v_persona and p.servicio_id = e.servicio_id and (p.agregado, p.curp) is distinct from (coalesce(v_agregado, p.agregado), v_curp::char(18));
   else
+    -- De uno en uno por afiliación: la cuenta es exacta.
+    perform pg_advisory_xact_lock(hashtextextended('atencion:entrar:' || e.servicio_id || ':' || v_nss, 0));
     -- Quien tiene expediente en el servicio no cuenta para el tope de su red, ni lo detiene.
     v_conocido := app.atencion_conocido(e.unidad_id, e.servicio_id, v_nss, v_nombre);
     v_red := 'atencion_entrar:' || e.servicio_id || ':' || v_origen;
@@ -87,8 +89,6 @@ begin
     if v_lleno and not (app.atencion_cabe('atencion_con_la_red_llena:' || e.servicio_id || ':' || v_nss, 10, interval '1 day') and v_conocido) then
       return '{"estado": "espera"}';
     end if;
-    -- De uno en uno por afiliación: la cuenta es exacta.
-    perform pg_advisory_xact_lock(hashtextextended('atencion:entrar:' || e.servicio_id || ':' || v_nss, 0));
     if not (app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss || ':' || v_origen, 6, interval '1 day')
             and app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss, 30, interval '1 day')
             and (exists (select from public.atencion_personas p where p.servicio_id = e.servicio_id and p.nss = v_nss and p.nombre_clave = v_clave)
