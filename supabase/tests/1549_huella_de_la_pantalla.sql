@@ -1,0 +1,39 @@
+-- 1549 · Con qué se pinta la pantalla: la huella de siempre o el cursor, según el interruptor de SU servicio. Dos hospitales.
+begin;
+\ir lib/dos_hospitales.sql
+create function pg_temp.pinta() returns text language plpgsql as $$
+declare v text;
+begin
+  v := app.huella_de_la_pantalla();
+  return case when v = app.cambios_desde(null) ->> 'cursor' then 'cursor' when v = app.en_vivo_version() then 'huella' else 'otra cosa: ' || v end;
+exception when insufficient_privilege then return 'no entra';
+end $$;
+grant execute on all functions in schema pg_temp to authenticated;
+do $$ begin perform app.leer_por_cambios(pg_temp.id_de('a'), 'piso', true), app.leer_por_cambios(pg_temp.id_de('b'), 'quirofano', true); end $$;
+set local role authenticated;
+do $$
+declare h text; q text;
+begin
+  foreach q in array array['jefe', 'suplente', 'residente', 'medico_base'] loop
+    foreach h in array array['a', 'b', 'e'] loop
+      perform pg_temp.entrar(h, q);
+      assert pg_temp.pinta() = case h when 'a' then 'cursor' else 'huella' end, format('%s de %s: %s', q, h, pg_temp.pinta());
+    end loop;
+  end loop;
+  -- Quien no es del piso sigue sin entrar.
+  foreach q in array array['colegiada', 'proveedor'] loop
+    perform pg_temp.entrar('a', q);
+    assert pg_temp.pinta() = 'no entra', format('%s: %s', q, pg_temp.pinta());
+  end loop;
+  perform set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '{}', true);
+  assert pg_temp.pinta() = 'no entra', 'sin sesión';
+end $$;
+reset role;
+-- En pausa, la de siempre.
+do $$
+begin
+  perform app.pausar_registro(pg_temp.id_de('a')), pg_temp.entrar('a', 'residente');
+  assert pg_temp.pinta() = 'huella', 'en pausa: ' || pg_temp.pinta();
+  assert not has_function_privilege('anon', 'app.huella_de_la_pantalla()', 'execute') and not has_function_privilege('service_role', 'app.huella_de_la_pantalla()', 'execute');
+end $$;
+rollback;
