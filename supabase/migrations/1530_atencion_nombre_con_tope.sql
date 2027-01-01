@@ -22,9 +22,9 @@ begin
     raise exception '1530: app.atencion_entrar ya no es la que se esperaba';
   end if;
   v := replace(v, c_antes, $b$interval '1 day')
+            and app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss, 30, interval '1 day')
             and (exists (select from public.atencion_personas p where p.servicio_id = e.servicio_id and p.nss = v_nss and p.nombre_clave = v_clave)
-                 or app.atencion_cabe('atencion_nombres:' || e.servicio_id || ':' || v_nss, 10, interval '1 day'))
-            and app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss, 30, interval '1 day'))$b$);
+                 or app.atencion_cabe('atencion_nombres:' || e.servicio_id || ':' || v_nss, 10, interval '1 day')))$b$);
   execute replace(v, c_if, $b$    -- De uno en uno por afiliación: la cuenta es exacta.
     perform pg_advisory_xact_lock(hashtextextended('atencion:entrar:' || e.servicio_id || ':' || v_nss, 0));
 $b$ || c_if);
