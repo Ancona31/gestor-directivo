@@ -725,6 +725,8 @@ begin
     ('app.parametro_de(jsonb, text, integer)', '{}'),  -- 1300: solo por app.estado_de_sesion
     ('app.registrar_evento_acceso(uuid, text, uuid, uuid, text, uuid)', '{}'),
     ('app.estado_de_sesion(public.sesiones_dispositivo)', '{}'),
+    -- 1532: internas; las usan app.sesion, app.jefe y app.moderador.
+    ('app.resumen_de_persona(uuid)', '{}'), ('app.revisar_persona(uuid, boolean)', '{}'),
     ('app.fn_marcar_actividad()', '{}'),  -- 0251: solo por app.fn_estado_sesion
     ('app.fn_bloquear_ahora()', '{authenticated}'),
     ('app.crear_enlace_piso(uuid)', '{service_role}'),

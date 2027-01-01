@@ -1,4 +1,5 @@
 import { cookies, headers } from "next/headers";
+import { personaDeLaPeticion } from "@/lib/navegacion/persona-de-la-peticion";
 import { clienteConCookies } from "./cookies";
 
 /**
@@ -6,8 +7,11 @@ import { clienteConCookies } from "./cookies";
  * Actúa como el usuario de la sesión (RLS aplica) y reenvía el navegador y la IP del
  * dispositivo (x-dispositivo-*) para la bitácora. Desde un Server Component no se pueden
  * escribir cookies; ahí el refresco de la sesión lo hace `src/proxy.ts`.
+ *
+ * Al guardar lleva también de quién es la pantalla: si en el equipo ya está otra persona, la base no lo
+ * guarda. `entrando`: la acción que justamente cambia a la persona (poner el PIN, elegir el nombre).
  */
-export async function clienteServidor() {
+export async function clienteServidor({ entrando = false } = {}) {
   const [almacen, peticion] = await Promise.all([cookies(), headers()]);
   return clienteConCookies(
     {
@@ -21,5 +25,6 @@ export async function clienteServidor() {
       },
     },
     peticion,
+    entrando ? null : personaDeLaPeticion(peticion),
   );
 }

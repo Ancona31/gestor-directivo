@@ -6387,6 +6387,9 @@ export type Database = {
               "con_enlace": number,"con_pin": number,"enlaces_hasta": string,"hoy": string,"plazo_iniciado": boolean,"total": number
             }[]
                            },
+"resumen_de_persona":
+{ Args: { "p_persona": string }; Returns: string
+                           },
 "retirar_ingreso_de_cirugia":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_motivo": string }; Returns: undefined
                            },
@@ -6416,6 +6419,9 @@ export type Database = {
                            },
 "revisar_lo_visto":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_valoracion"?: string,"p_visto": Json }; Returns: undefined
+                           },
+"revisar_persona":
+{ Args: { "p_compartida": boolean,"p_persona": string }; Returns: undefined
                            },
 "revisar_personas_nuevas":
 { Args: { "p_nombres": (string)[] }; Returns: {
