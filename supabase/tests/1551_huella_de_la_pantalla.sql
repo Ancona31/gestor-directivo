@@ -66,10 +66,10 @@ begin
   for t in select c.relname from pg_class c join pg_trigger g on g.tgrelid = c.oid and g.tgname = 'anotar_cambiadas' where c.relnamespace = 'public'::regnamespace
             and c.relname not in ('sesiones_dispositivo', 'unidades') order by 1 loop
     execute format('update public.%I set servicio_id = servicio_id where servicio_id = %L', t, pg_temp.id_de('e'));
-    select string_agg(distinct clase, ', ') into v from privado.registro_cambios where alcance = 'hospital' and clase not in ('cirugia', 'sala', 'junta');
+    select string_agg(distinct clase, ', ') into v from privado.registro_cambios where alcance = 'hospital' and clase not in ('cirugia', 'operado', 'sala', 'junta');
     assert v is null, format('%s anota %s para todo el hospital', t, v);
   end loop;
-  assert exists (select from privado.registro_cambios where alcance = 'hospital' and clase = 'cirugia' and servicio_id = pg_temp.id_de('e')), 'no movió nada';
+  assert exists (select from privado.registro_cambios where alcance = 'hospital' and clase in ('cirugia', 'operado') and servicio_id = pg_temp.id_de('e')), 'no movió nada';
   assert not exists (select from privado.registro_cambios where unidad_id <> pg_temp.id_de('a')), 'anotó en el otro hospital';
 end $$;
 

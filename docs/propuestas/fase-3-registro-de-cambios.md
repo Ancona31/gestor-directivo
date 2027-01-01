@@ -39,7 +39,7 @@ Base · 26-dic-2026, sobre `develop` (58f6b8ac). Es un plan: no se ha construido
 |---|---|
 | `unidad_id`, `servicio_id` | Obligatorios, con llave compuesta a `servicios`. Salen del renglón que cambió |
 | `alcance`, `empresa_id` | `servicio`, `hospital`, `empresa` o `persona`; la empresa, solo en ese caso. Lo de una persona (su acceso, sus avisos) solo lo oye ella, y es el sujeto |
-| `clase` | `paciente`, `pendiente`, `pase`, `estudio`, `cirugia`, `sala`, `junta`, `guardia`, `material`, `catalogo_material`, `persona`, `acceso`, `ajuste`, `atencion`, `aviso` |
+| `clase` | `paciente`, `pendiente`, `pase`, `estudio`, `cirugia`, `operado`, `sala`, `junta`, `guardia`, `material`, `catalogo_material`, `persona`, `acceso`, `ajuste`, `atencion`, `aviso` |
 | `sujeto`, `dia` | El id que cambió (internamiento, programación, sala, pedido o persona) y su día quirúrgico, si tiene |
 | `tx`, `creado_en` | Número de transacción (`xid8`) y hora. Quién lo hizo va solo en el aviso |
 
@@ -146,11 +146,11 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 | Mi servicio (`P/quirofano`), computadora y teléfono | cirugia, sala, junta, material, guardia, ajuste y atencion; paciente, pendiente y estudio de quien sale en ella; persona, por quiénes operan | Página; en teléfono, semana, cola y avisos | El día y la sala, o la cola, o los avisos | Quirófano | 7 |
 | Solicitudes y mis solicitudes | cirugia, estudio | No oyen | Esa solicitud | Quirófano | 7 |
 | Cierre, urgencia y solicitar | cirugia, material | No oyen | Nada mientras se escribe; el choque lo dice la fase 1 | Quirófano | 7 |
-| Mesa y tablero de la colegiada | cirugia, sala, junta, material, guardia, persona, ajuste y aviso; paciente, pendiente y estudio de quien sale en ella (las personas de la colegiada van en junta) | Página: semana, bandeja, cola, avisos, compromisos | El día y la sala, o la parte de la junta | Quirófano | 8 |
-| Programación oficial | cirugia, sala, junta; paciente de quien sale en ella | Página | Ese día | Quirófano | 8 |
+| Mesa y tablero de la colegiada | cirugia, operado, sala, junta, material, guardia, persona, ajuste y aviso; paciente, pendiente y estudio de quien sale en ella (las personas de la colegiada van en junta) | Página: semana, bandeja, cola, avisos, compromisos | El día y la sala, o la parte de la junta | Quirófano | 8 |
+| Programación oficial | cirugia, operado, sala, junta; paciente de quien sale en ella | Página | Ese día | Quirófano | 8 |
 | Encabezado de la junta (`EncabezadoCiclo.tsx`) | junta, cirugia, sala | Su estado con cada aviso del hospital | Su estado, solo con `junta` | Quirófano | 8 |
 | Enlace público del día | Programación liberada | Una huella cada 20 s | Igual | Quirófano | 8 |
-| Configuración de Quirófano | sala, junta, cirugia, ajuste | Página o su lectura con cada aviso del hospital | Su apartado | Quirófano | 8 |
+| Configuración de Quirófano | sala, junta, cirugia, operado, ajuste | Página o su lectura con cada aviso del hospital | Su apartado | Quirófano | 8 |
 | Pedido y material usado (`P/_material`, `PanelMaterial.tsx`) | material, y cirugia si cambia el día | Con la página; material usado no avisa | Ese pedido | Material | 9 |
 | Proveedor (`P/proveedor`) | material de su empresa, y cirugia de sus pedidos | Página, solo al volver a la app (`VistaProveedor.tsx:44`) | Ese pedido, sin impedir el bloqueo | Material | 9 |
 | Configuración de material | catalogo_material | No oye | La empresa, el sistema o la clave | Material | 9 |
@@ -162,7 +162,9 @@ Retirar los disparadores, canales y huellas de antes es de Base, en la fase 10.
 
 Las clases de cada pantalla del piso están en `src/lib/en-vivo/por-cambios.ts`. Lo de una cirugía o de un pedido de material también se anota como `paciente`, con su internamiento; si la cirugía no tiene, sin decir de quién. El material usado solo se anota como `material`: del piso lo miran el pase y el tablero del jefe.
 
-`cirugia`, `sala` y `junta` se anotan para todo el hospital: ninguna pantalla del piso las mira, para no releerse por lo que mueve otro servicio. El nombre de una persona va a su servicio como `persona` y, porque Quirófano lo enseña, al hospital como `junta`; ahí van también las personas de la colegiada.
+`cirugia`, `operado`, `sala` y `junta` se anotan para todo el hospital: ninguna pantalla del piso las mira, para no releerse por lo que mueve otro servicio. El nombre de una persona va a su servicio como `persona` y, porque Quirófano lo enseña, al hospital como `junta`; ahí van también las personas de la colegiada.
+
+**`operado`** dice que cambió el paciente de una cirugía (su cama, su nombre, su estado) y no la cirugía. Lo oyen las pantallas que enseñan pacientes de otros servicios. Mi servicio no: de los suyos ya se entera por `paciente`, y lee solo lo de ellos.
 
 **Una pantalla de Quirófano lee por la libreta si están encendidos «quirofano» y «piso»** en el servicio de quien mira (`app.huella_de_quirofano`). Entonces la relee solo ella, también por lo de sus pacientes, y el marco del piso no la repite; él sigue poniendo al día la ficha. Con uno solo encendido, Quirófano sigue como antes. La prueba 1552 sigue las funciones de cada lectura y falla si una pantalla lee una tabla cuyos cambios no oiría.
 
