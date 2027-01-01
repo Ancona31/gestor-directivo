@@ -1022,7 +1022,7 @@ begin
    where a.foto is distinct from d.foto
      and a.tabla not in ('public.sesiones_dispositivo', 'public.eventos_acceso', 'public.notificaciones',
                          'privado.pines', 'privado.credenciales_webauthn', 'privado.codigos_acceso',
-                         'privado.boletos_acceso', 'auditoria.cambios', 'auditoria.cadenas');
+                         'privado.boletos_acceso', 'privado.registro_cambios', 'auditoria.cambios', 'auditoria.cadenas');
   assert v_cambios is null, 'Cerrar mis accesos de la colegiada cambió: ' || v_cambios;
   assert not exists (select from public.sesiones_dispositivo
                       where personal_declarado_id = marta and revocada_en is null);

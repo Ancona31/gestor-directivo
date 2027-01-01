@@ -18,6 +18,14 @@ begin
 end $$;
 
 -- Los guardados de la prueba son «de antes»: con el número de otro, para que no dependan de lo que corra al lado.
+-- Y solo cuenta lo que anota esta prueba, no lo que anotan las tablas (1547).
+do $$
+declare t record;
+begin
+  for t in select tgrelid::regclass as tabla, tgname from pg_trigger where tgname ~ '^anotar_' and not tgisinternal loop
+    execute format('drop trigger %I on %s', t.tgname, t.tabla);
+  end loop;
+end $$;
 delete from privado.registro_cambios;
 create temp table base on commit drop as select (pg_snapshot_xmin(pg_current_snapshot())::text::bigint - 1000) as n;
 grant select on base to authenticated;

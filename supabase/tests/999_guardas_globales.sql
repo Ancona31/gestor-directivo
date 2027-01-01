@@ -729,8 +729,10 @@ begin
     ('app.registrar_evento_acceso(uuid, text, uuid, uuid, text, uuid)', '{}'),
     ('app.estado_de_sesion(public.sesiones_dispositivo)', '{}'),
     -- 1546 · La libreta de cambios: la sesión solo pregunta; lo demás es interno.
-    ('app.cambios_desde(text)', '{authenticated}'), ('app.temas_de_la_sesion()', '{}'), ('app.anotar(uuid, uuid, text, uuid, date, text, uuid)', '{}'),
+    ('app.cambios_desde(text)', '{authenticated}'), ('app.temas_de_la_sesion()', '{}'), ('app.anotar_su_cuenta(uuid, uuid, uuid)', '{}'), ('app.anotar(uuid, uuid, text, uuid, date, text, uuid)', '{}'),
     ('app.pausar_registro(uuid, boolean)', '{}'), ('app.cambiar_epoca_del_registro()', '{}'), ('app.limpiar_registro_del_servicio(uuid)', '{}'), ('app.limpiar_registro_de_cambios()', '{}'),
+    -- 1547 · Lo que arrastra un cambio al anotarlo: solo lo llaman los disparadores.
+    ('app.anotar_en_quirofano(uuid[])', '{}'), ('app.anotar_lo_de_la_cirugia(uuid[])', '{}'), ('app.anotar_pedidos(uuid[])', '{}'), ('app.anotar_pedidos_una_vez(uuid[], uuid)', '{}'),
     -- 1532: internas; las usan app.sesion, app.jefe y app.moderador.
     ('app.resumen_de_persona(uuid)', '{}'), ('app.revisar_persona(uuid, boolean)', '{}'),
     ('app.fn_marcar_actividad()', '{}'),  -- 0251: solo por app.fn_estado_sesion

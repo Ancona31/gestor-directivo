@@ -173,7 +173,7 @@ create temp table del_hospital on commit drop as
     'cirugias_futuras_en_sala colegiada_pendientes_de_todos configuracion_quirofano directorio_colegiada dueno_del_tramo
     estado_colegiada fn_abrir_ciclo fn_agregar_personas_colegiada fn_anular_compromiso
     fn_autorizar_solicitudes_colegiada fn_cerrar_colegiada
-    fn_elegir_servicios_hospital fn_guardar_compromiso fn_guardar_junta fn_guardar_persona_colegiada
+    fn_elegir_servicios_hospital fn_elegir_tipo_hospital fn_guardar_compromiso fn_guardar_junta fn_guardar_persona_colegiada
     fn_guardar_sala fn_guardar_servicio_hospital
     fn_mesa_adelantar fn_mesa_apartar fn_mesa_autorizar fn_mesa_decidir fn_mesa_devolver_tramos fn_mesa_duracion fn_mesa_guardar_compromiso
     fn_mesa_guardar_dias_sala fn_mesa_guardar_horario fn_mesa_guardar_permitidos fn_mesa_guardar_servicio fn_mesa_liberar
