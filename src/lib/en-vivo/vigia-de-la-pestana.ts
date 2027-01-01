@@ -48,7 +48,11 @@ function encender(): Encendida {
       return r;
     },
     // La sesión se bloqueó, terminó o ya no es de aquí: la pantalla lo comprueba y sale.
-    sinAcceso: pedirRevisarSesion,
+    sinAcceso: () => {
+      // Mientras lo comprueba ya no oye nada: sin acceso, la base no da canales.
+      reabrirCambios();
+      pedirRevisarSesion();
+    },
   });
   const quitar = suscribirCambios(
     {
