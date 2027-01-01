@@ -83,7 +83,14 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 1-ene, 21:49 UTC (el más nuevo)
+## RELEVO 1-ene, 23:59 UTC (el más nuevo)
+- **PR 487 listo** (165, segunda parte, sha 93a5aca71): verde y Rendimiento «pasa». REPORTE enviado; falta que el PM lo una. El cabo de `programar-la-ultima` quedó aclarado (festivo sembrado, los viernes) y Quirófano ya lo corrigió en el 485.
+- **484 de Base: «pasa»** (0ec4d0c01). Antes de encender, ver en navegador quitar el acceso, bloquear y cambiar de persona.
+- **489 de Base (el censo lee solo a quien cambió), sha 3cc5c63c1: en revisión** con lectura completa comparada y navegador.
+- **170 de Quirófano:** permiso para `AlInstante.tsx` y `memoria-de-modulos.ts` con cinco condiciones; manda su sha para revisión.
+- **Para la lista:** `src/lib/servidor/formatos.ts:494` lee los hilos de todo el servicio para un solo pendiente.
+
+## RELEVO 1-ene, 21:49 UTC
 - **PR 481 UNIDO** (165, primera parte). Rendimiento, con 50 personas: abrir de 10.8 a 5.2 s.
 - **165, segunda parte → PR 487**, sha 93a5aca71, rama `piso/un-solo-paciente`, árbol `/home/user/piso-lecturas`, sin migración (el PM apartó 1560 a 1563 por si hicieran falta). Falta: verde, Rendimiento y REPORTE al PM.
 - **Cabo abierto del 487:** 13 casos de `programar-la-ultima` en teléfono fallan; tres ya fallan igual en develop. Se comprueban los otros diez y la causa (parece el festivo de prueba); luego avisar a Quirófano.
