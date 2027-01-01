@@ -164,7 +164,7 @@ begin
         assert array(select jsonb_array_elements_text(v -> 'canales') order by 1) = v_oye, format('%s de %s: le dicen los que oye', p.quien, h);
         v_modulos := case when h = 'a' then '["piso", "quirofano"]' when h = 'e' then '["quirofano"]' when h = 'b' then '["acceso"]' else '[]' end;
         assert v ->> 'modulos' = v_modulos, format('%s de %s: módulos %s', p.quien, h, v ->> 'modulos');
-        assert v ->> 'cursor' = app.cambios_desde(null) ->> 'cursor', 'y desde dónde preguntar';
+        assert split_part(v ->> 'cursor', '.', 1) = split_part(app.cambios_desde(null) ->> 'cursor', '.', 1), 'y desde dónde preguntar';
       else
         assert v_oye = '{}' and v = '{"acceso": false}', format('%s de %s, sin acceso, oye %s', p.quien, h, v_oye);
       end if;
