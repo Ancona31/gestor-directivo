@@ -203,6 +203,9 @@ insert into renglones values
   ('pendientes', '{"id": 4, "tipo": "rx_lesion", "origen": "manual", "anterior_id": null, "estado": "cancelado", "cerrado_en": "now",
      "cerrado_por": 5, "cierre_decision": "no_aplica", "cierre_nota": "No requiere", "datos": {"respuesta": {"antes": "abierto"}}}'),
   ('pendientes', '{"id": 5, "tipo": "donadores", "origen": "manual", "anterior_id": null}'),
+  -- Una vuelta vigente: sin ella, lo que dijo la valoración sale vacío.
+  ('valoracion_vueltas', '{"id": 2, "nodo_id": 2, "clave_idempotencia": 2, "tipo": "vpo", "quien": "Medicina interna", "respuesta": "sin_pendientes", "motivo": "Sin contraindicación",
+     "valoracion_id": null, "siguiente": null, "pasa_a": null, "anulada_en": null, "anulada_por": null, "anulada_motivo": null}'),
   ('pendiente_tomas', '{"id": 2, "pendiente_id": 2, "persona_id": 5, "origen": "modo", "tanda_clave": 2}'),
   ('laboratorios', '{"id": 2, "clave_idempotencia": 2, "hb": 6, "contexto": "prequirurgico"}'),
   ('cat_procedimientos', '{"id": 2, "nombre": "Osteosíntesis de prueba", "cie9mc": "79.35"}'),
