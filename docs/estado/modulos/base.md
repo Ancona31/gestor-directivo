@@ -2,6 +2,14 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **Vigesimotercera nota, 1-ene-2027 22:00 UTC** (manda sobre las de abajo donde no coincidan).
+> - **484** en verde (0865caa25). **486** ya subido en 6f734663b. `qoff1`: 63 pasan, solo cae festivos «2026» (conocida). Siguen `qon2`, `qoff2` y luego `scratchpad/cadenag.sh` (recompila el 486, repite las cuatro, `qon3`/`qoff3`, y las del 484, `on5`/`off5`).
+> - **PR 7, diseño** (parte del 486 con el 487 de Piso, `leerCensoDelDia(cliente, ahora, { estancias })`, ya avisado a Piso que su forma sirve):
+>   - Lo del servicio (`contadores_base`, `ocupacion`, `camas_por_aclarar`, `cirugias_dia_previo`, egresos) llega también con lista; falta el **orden** de los internados (`cama nulls last, ingreso_en, id`, con el orden de la base): lectura propia, migración **1553**.
+>   - La parte final de `armarCenso` (numero, comparteCama, contadores, graves, cirugías previas) sale a una función pura que usan la lectura completa y la que junta renglones. `contadoresEncabezado` y `camasCompartidas` reciben los pacientes crudos: ver qué campos cambia el armado (`estado_motivo` → `motivoGuardado`).
+>   - En la pantalla: si todo lo que cambió es de pacientes con nombre, se leen solo esos renglones por `leerAparte`; si alguno ya no sale (egresó), falla la lectura o cambió otra cosa, se relee la página.
+>   - Trampa: una lectura parcial **no** mueve el cursor de la página (no trae lo que otros cambiaron en medio); se usa `atendido()` y el que lee reintenta, como la ficha. Entre un renglón suelto y la página gana el `generadoEn` más nuevo.
+>   - Prueba: 500 cambios al azar; lo armado por partes es igual a la lectura completa.
 > **Vigesimosegunda nota, 1-ene-2027 22:00 UTC** (manda sobre las de abajo donde no coincidan).
 > - **PR 486, sin subir en `fase3f`:** `leerCicloEnVivo` usa `leerCambiosAlAbrir` (antes pedía la huella cara también apagado), con `colegiada.test.ts`. Falta confirmar, recompilar y subir.
 > - **Navegador del 486 encendido, primera vuelta (`scratchpad/qon1.log`): cuatro rojas.** Por lo leído, las cuatro esperan el camino de antes; falta comprobarlo una por una antes de decir que es la prueba:
