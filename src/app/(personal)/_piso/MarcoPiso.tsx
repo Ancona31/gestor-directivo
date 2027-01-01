@@ -51,7 +51,17 @@ export function MarcoPiso({
   children: ReactNode;
 }) {
   const esJefe = quien?.esJefe ?? false;
-  const contenido = <ProveedorSeries vigilar={quien !== null}>{children}</ProveedorSeries>;
+  const contenido = (
+    // Aviso de asignados (0595): la franja, las marcas «para ti» y el aviso de lo nuevo.
+    <ProveedorAsignados
+      inicial={asignados}
+      vigilar={quien?.tipo === "residente"}
+      generadoEn={quien ? new Date().toISOString() : ""}
+    >
+      {/* Pendientes recurrentes (0599): las omisiones del piso, para la ficha, el pase y el jefe. */}
+      <ProveedorSeries vigilar={quien !== null}>{children}</ProveedorSeries>
+    </ProveedorAsignados>
+  );
   return (
     <MarcoBloques
       activo={activo}
@@ -62,19 +72,11 @@ export function MarcoPiso({
       denso={denso}
       pantallaCompleta={pantallaCompleta}
     >
-      {/* Aviso de asignados (0595): la franja, las marcas «para ti» y el aviso de lo nuevo. */}
-      <ProveedorAsignados
-        inicial={asignados}
-        vigilar={quien?.tipo === "residente"}
-        generadoEn={quien ? new Date().toISOString() : ""}
-      >
-        {/* Pendientes recurrentes (0599): las omisiones del piso, para la ficha, el pase y el jefe. */}
-        {enVivo && quien ? (
-          <EnVivoDeLaPantalla {...enVivo}>{contenido}</EnVivoDeLaPantalla>
-        ) : (
-          contenido
-        )}
-      </ProveedorAsignados>
+      {enVivo && quien ? (
+        <EnVivoDeLaPantalla {...enVivo}>{contenido}</EnVivoDeLaPantalla>
+      ) : (
+        contenido
+      )}
       {/* Aviso de prioritarios del jefe (hoja con «Enterado») y sondeo ligero de su versión. */}
       {quien ? (
         <Suspense fallback={null}>

@@ -45,7 +45,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/hoy/pendientes">, "s
   // Se lee antes de pintar el marco: su huella en vivo ya sabe si la lista falló.
   const [params, quien, a] = await Promise.all([searchParams, leerQuien(), leerAntiguos()]);
   return (
-    <MarcoPiso activo={RUTA_PENDIENTES_ANTIGUOS} quien={quien} enVivo={{}}>
+    <MarcoPiso activo={RUTA_PENDIENTES_ANTIGUOS} quien={quien} enVivo={{ pantalla: "pendientes" }}>
       <Vista grupo={params.grupo} a={a} />
     </MarcoPiso>
   );

@@ -27,9 +27,12 @@ import {
   type AsignadoAMi,
 } from "@/lib/dominio/asignados";
 import { suscribirEnVivo } from "@/lib/en-vivo/conexion";
+import { mirarLectura, type LecturaAlDia } from "@/lib/en-vivo/lectura-por-cambios";
 import { crearRafaga } from "@/lib/en-vivo/rafaga";
+import { mirarCambios } from "@/lib/en-vivo/vigia-de-la-pestana";
 import { marcarVistosAccion } from "./acciones-asignados";
-import { transporteDeSiempre } from "./useEnVivo";
+import { useEnVivoDelPiso } from "./EnVivo";
+import { guardando, transporteDeSiempre } from "./useEnVivo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { leerAparte } from "@/lib/navegacion/fila";
 
@@ -189,8 +192,37 @@ export function ProveedorAsignados({
 
   // Lo nuevo sin recargar: la señal en vivo del servicio (o el sondeo, sin canal).
   const sinInicial = !inicial;
+  const { porCambios, cursor, conPendientes, yo } = useEnVivoDelPiso();
+  const cursorRef = useRef(cursor);
+  const aparte = useRef<LecturaAlDia | null>(null);
   useEffect(() => {
-    if (!vigilar) return;
+    cursorRef.current = cursor;
+    if (inicial) aparte.current?.pintado(cursor);
+  }, [cursor, inicial]);
+  useEffect(() => {
+    if (!vigilar || !porCambios) return;
+    const esta = mirarLectura<AsignadoAMi[]>({
+      clases: "asignados",
+      cursor: sinInicial ? null : cursorRef.current,
+      leer: () => leerAparte("asignadosConCursor").catch(fallaDeAccionCallada),
+      recibir: (l) => {
+        const cambio = huella(l) !== actual.current;
+        despachar({ tipo: "llego", lista: l });
+        // La página que mira los pendientes ya se está poniendo al día.
+        if (cambio && !conPendientes) iniciar(() => router.refresh());
+      },
+      guardando,
+      yo,
+      mirar: mirarCambios,
+    });
+    aparte.current = esta;
+    return () => {
+      aparte.current = null;
+      esta.dejar();
+    };
+  }, [vigilar, porCambios, sinInicial, conPendientes, yo, router]);
+  useEffect(() => {
+    if (!vigilar || porCambios) return;
     let vigente = true;
     let leyendo = false;
     let vivo = false;
@@ -232,7 +264,7 @@ export function ProveedorAsignados({
       window.clearInterval(sondeo);
       document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [vigilar, sinInicial, router]);
+  }, [vigilar, porCambios, sinInicial, router]);
 
   const valor = useMemo<ValorAsignados>(
     () => ({

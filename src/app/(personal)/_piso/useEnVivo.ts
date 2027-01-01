@@ -26,6 +26,10 @@
  *  - `sinConexion` se enciende solo tras unos segundos sin canal (no parpadea al entrar).
  *  - `deOtros`: los pacientes que otra persona cambió hace poco (para resaltar sus renglones).
  *
+ * Con el interruptor del registro de cambios encendido en el servicio (fase 3), la huella es un cursor y
+ * todo lo anterior lo hace `mirarPantalla` (src/lib/en-vivo/pantalla-por-cambios.ts): el aviso dice qué
+ * cambió y la pantalla se relee solo si es de lo suyo (`pantalla`). Lo demás es igual.
+ *
  * Una conexión por pestaña (`suscribirEnVivo`), se cierra al salir. Lo monta UNA vez por pantalla
  * `ProveedorEnVivo` (EnVivo.tsx), en el marco del piso; las piezas lo leen con `useEnVivoDelPiso`.
  */
@@ -42,7 +46,12 @@ import { releer } from "@/lib/navegacion/direccion-de-la-pantalla";
 import { pedirRevisarSesion } from "@/lib/navegacion/sesion-cerrada";
 import { crearPuestaAlDia, type Comparacion } from "@/lib/en-vivo/al-dia";
 import { crearFiltroQuirofano, seguirIds } from "@/lib/en-vivo/filtro-quirofano";
+import { esCursor, juntarHasta, type Hasta } from "@/lib/en-vivo/cursor";
+import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
+import { mirarPantalla, type PantallaAlDia } from "@/lib/en-vivo/pantalla-por-cambios";
+import { estanciaDe, interesaA, type PantallaQueMira } from "@/lib/en-vivo/por-cambios";
 import { vigilarToques } from "@/lib/en-vivo/toques";
+import { mirarCambios, oirCambios } from "@/lib/en-vivo/vigia-de-la-pestana";
 import {
   alSoltarOcupacion,
   esMomentoSeguro,
@@ -88,8 +97,17 @@ export interface EnVivo {
   /**
    * Si lo último fue un aviso de lo que guardó quien mira: la huella de la base al comprobarlo. Lo que
    * se haya leído con esa huella ya lo trae y no se vuelve a leer. null: fue otra cosa; se relee.
+   * Con el registro de cambios: hasta dónde debe llegar lo leído, sea de quien sea el cambio.
    */
-  leidoCon: string | null;
+  leidoCon: string | Hasta | null;
+  /** El servicio lee por el registro de cambios; false: sigue la huella. */
+  porCambios: boolean;
+  /** Entonces, con qué cursor se pintó la página; null si no se leyó entera. */
+  cursor: string | null;
+  /** La página se relee con lo que cambie en los pendientes: nadie más tiene que pedirlo. */
+  conPendientes: boolean;
+  /** Quien mira. */
+  yo: string | null;
   /** ¿Cambió algo desde que se pintó? Si cambió, el en vivo ya pide los datos frescos. */
   comparar: () => Promise<Comparacion>;
 }
@@ -100,17 +118,20 @@ function momentoSeguroEnVivo(): boolean {
 }
 
 /** ¿Hay un envío en curso? */
-function guardando(): boolean {
+export function guardando(): boolean {
   return leerSenales(document, OPCIONES_EN_VIVO).enviosEnCurso > 0;
 }
 
 export function useEnVivo({
   yo,
+  pantalla = "todas",
   modo = "cuidadoso",
   huella = null,
   enQuirofano,
 }: {
   yo: string | null;
+  /** Qué le importa, con el registro de cambios. */
+  pantalla?: PantallaQueMira;
   modo?: ModoEnVivo;
   /** La huella con que el servidor pintó la pantalla (q2); null si no la pudo leer. */
   huella?: string | null;
@@ -143,7 +164,11 @@ export function useEnVivo({
   const pidio = useRef(false);
   const alDiaTrasVolver = useRef<(() => void) | null>(null);
   const filtra = enQuirofano !== undefined;
-  const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
+  const alDiaRef = useRef<Omit<PantallaAlDia, "filtro"> | null>(null);
+  // Una lectura incompleta (o sin huella) no dice por cuál de los dos caminos: sigue el que iba.
+  const [porCambios, setPorCambios] = useState(() => esCursor(huella));
+  if (huella !== null && huella !== HUELLA_INCOMPLETA && esCursor(huella) !== porCambios)
+    setPorCambios(!porCambios);
 
   // Va antes que la suscripción, que ya lo necesita. Al llegar lo de esta visita, lo que cambió
   // mientras venía se compara una vez, como al entrar.
@@ -160,10 +185,108 @@ export function useEnVivo({
 
   // Canal y huella → una lectura fresca cuando haga falta y sea buen momento.
   useEffect(() => {
+    const olvidos = new Set<ReturnType<typeof setTimeout>>();
+    const resaltar = (estancia: string) => {
+      setDeOtros((m) => new Map(m).set(estancia, (m.get(estancia) ?? 0) + 1));
+      const t = setTimeout(() => {
+        olvidos.delete(t);
+        setDeOtros((m) => {
+          if (!m.has(estancia)) return m;
+          const n = new Map(m);
+          n.delete(estancia);
+          return n;
+        });
+      }, RECIENTE_MS);
+      olvidos.add(t);
+    };
+    const releerPagina = () => {
+      pidio.current = true;
+      iniciar(() => {
+        if (releer(router)) vieneRefrescoAjeno();
+      });
+    };
+    const seguro = modo === "directo" ? () => true : momentoSeguroEnVivo;
+    const visible = () => document.visibilityState === "visible";
+    const filtrar = (pasar: (estancia: string | null, propio: boolean) => void) =>
+      crearFiltroQuirofano({
+        visible,
+        enPantalla: () => idsRef.current?.() ?? null,
+        preguntar: (e) =>
+          leerAparte("pacientesEnQuirofano", { estancias: e }).catch(fallaDeAccionCallada),
+        pasar,
+      });
+    /** Se regresó a esta pantalla tal como estaba: se dice hasta que `comparar` lo resuelva. */
+    const empezarTrasVolver = () => {
+      if (estuvo.current && !llegandoRef.current) {
+        const terminar = empezarActualizacion();
+        const tope = setTimeout(terminar, TOPE_AL_VOLVER_MS);
+        alDiaTrasVolver.current = () => {
+          clearTimeout(tope);
+          terminar();
+        };
+      }
+      estuvo.current = true;
+    };
+    // Comparado y sin cambios: ya está al día. Si cambió, termina al llegar la lectura (abajo).
+    const compararTrasVolver = (vivo: boolean) => {
+      if (!vivo || !alDiaTrasVolver.current) return;
+      void alDiaRef.current?.comparar().then((r) => {
+        if (r === "cambio") return;
+        alDiaTrasVolver.current?.();
+        alDiaTrasVolver.current = null;
+      });
+    };
+    const soltar = () => {
+      alDiaTrasVolver.current?.();
+      alDiaTrasVolver.current = null;
+      filtroRef.current = null;
+      alDiaRef.current = null;
+      olvidos.forEach(clearTimeout);
+    };
+
+    if (porCambios) {
+      const suya = mirarPantalla({
+        pantalla: filtra ? "quirofano" : pantalla,
+        pintada: () => huellaRef.current,
+        seguro: () => !llegandoRef.current && seguro(),
+        guardando,
+        yo,
+        releer: releerPagina,
+        cambiaron: (lote, hasta) =>
+          setVersiones((v) => ({
+            versiones: subirVersiones(v.versiones, lote),
+            // Dos cambios pueden pintarse juntos: cuenta lo de los dos.
+            leidoCon: juntarHasta(v.leidoCon, hasta),
+          })),
+        filtro: filtra ? filtrar : undefined,
+        mirar: mirarCambios,
+      });
+      alDiaRef.current = suya;
+      filtroRef.current = suya.filtro;
+      empezarTrasVolver();
+      const algo = interesaA("todas");
+      const dejarDeOir = oirCambios(
+        ({ cambios, por }) => {
+          if (cambios === "todo" || cambios.some(algo)) setAvisos((n) => n + 1);
+          if (cambios === "todo" || (por !== null && por === yo)) return;
+          for (const e of new Set(cambios.map(estanciaDe))) if (e) resaltar(e);
+        },
+        (v) => {
+          setVivo(v);
+          compararTrasVolver(v);
+        },
+      );
+      return () => {
+        dejarDeOir();
+        suya.cancelar();
+        soltar();
+      };
+    }
+
     const toques = vigilarToques();
     const alDia = crearPuestaAlDia({
-      visible: () => document.visibilityState === "visible" && !llegandoRef.current,
-      seguro: modo === "directo" ? () => true : momentoSeguroEnVivo,
+      visible: () => visible() && !llegandoRef.current,
+      seguro,
       pintada: () => huellaRef.current,
       leerHuella: async () => {
         const h = await leerAparte("versionDelPiso").catch(sinConexionCallada);
@@ -172,10 +295,7 @@ export function useEnVivo({
         return h;
       },
       aplicar: (lote) => {
-        pidio.current = true;
-        iniciar(() => {
-          if (releer(router)) vieneRefrescoAjeno();
-        });
+        releerPagina();
         setVersiones((v) => ({ versiones: subirVersiones(v.versiones, lote), leidoCon: null }));
       },
       // Lo propio ya está leído, salvo lo que la ficha lee aparte y aún no lo traiga.
@@ -189,26 +309,9 @@ export function useEnVivo({
     });
     alDiaRef.current = alDia;
     // Se compara en cuanto hay canal (la suscripción de aquí abajo).
-    if (estuvo.current && !llegandoRef.current) {
-      const terminar = empezarActualizacion();
-      const tope = setTimeout(terminar, TOPE_AL_VOLVER_MS);
-      alDiaTrasVolver.current = () => {
-        clearTimeout(tope);
-        terminar();
-      };
-    }
-    estuvo.current = true;
-    const filtro = filtra
-      ? crearFiltroQuirofano({
-          visible: () => document.visibilityState === "visible",
-          enPantalla: () => idsRef.current?.() ?? null,
-          preguntar: (e) =>
-            leerAparte("pacientesEnQuirofano", { estancias: e }).catch(fallaDeAccionCallada),
-          pasar: alDia.aviso,
-        })
-      : null;
+    empezarTrasVolver();
+    const filtro = filtra ? filtrar(alDia.aviso) : null;
     filtroRef.current = filtro;
-    const olvidos = new Set<ReturnType<typeof setTimeout>>();
     const quitar = suscribirEnVivo(
       {
         alAviso: (a) => {
@@ -216,29 +319,12 @@ export function useEnVivo({
           const propio = por !== null && por === yoRef.current;
           setAvisos((n) => n + 1);
           (filtro ?? alDia).aviso(estancia, propio);
-          if (!estancia || propio) return;
-          setDeOtros((m) => new Map(m).set(estancia, (m.get(estancia) ?? 0) + 1));
-          const t = setTimeout(() => {
-            olvidos.delete(t);
-            setDeOtros((m) => {
-              if (!m.has(estancia)) return m;
-              const n = new Map(m);
-              n.delete(estancia);
-              return n;
-            });
-          }, RECIENTE_MS);
-          olvidos.add(t);
+          if (estancia && !propio) resaltar(estancia);
         },
         alEstado: (v) => {
           setVivo(v);
           alDia.estado(v);
-          // Comparado y sin cambios: ya está al día. Si cambió, termina al llegar la lectura (abajo).
-          if (v && alDiaTrasVolver.current)
-            void alDia.comparar().then((r) => {
-              if (r === "cambio") return;
-              alDiaTrasVolver.current?.();
-              alDiaTrasVolver.current = null;
-            });
+          compararTrasVolver(v);
         },
       },
       transporteDeSiempre,
@@ -251,7 +337,7 @@ export function useEnVivo({
     // Al volver a la pestaña, además, se compara la huella: un teléfono puede dormir el websocket
     // sin que el canal se entere.
     const alVolver = () => {
-      if (document.visibilityState !== "visible") return;
+      if (!visible()) return;
       yaMismo();
       alDia.revisar();
     };
@@ -260,21 +346,17 @@ export function useEnVivo({
     document.addEventListener("close", yaMismo, true);
     document.addEventListener("focusout", yaMismo, true);
     return () => {
-      alDiaTrasVolver.current?.();
-      alDiaTrasVolver.current = null;
+      soltar();
       quitar();
       toques.quitar();
       filtro?.cancelar();
-      filtroRef.current = null;
       alDia.cancelar();
-      alDiaRef.current = null;
       dejarDeOir();
       document.removeEventListener("visibilitychange", alVolver);
       document.removeEventListener("close", yaMismo, true);
       document.removeEventListener("focusout", yaMismo, true);
-      olvidos.forEach(clearTimeout);
     };
-  }, [router, modo, filtra]);
+  }, [router, modo, filtra, porCambios, pantalla, yo]);
 
   // El pintado nuevo trae su huella. Va ANTES que el aviso de «aterrizó» (mismo commit): la
   // comparación que esperaba al refresco ya ve la huella nueva.
@@ -313,5 +395,17 @@ export function useEnVivo({
     [],
   );
 
-  return { sinConexion, deOtros, avisos, versiones, leidoCon, comparar };
+  const cursor = porCambios && esCursor(huella) ? huella : null;
+  return {
+    sinConexion,
+    deOtros,
+    avisos,
+    versiones,
+    leidoCon,
+    porCambios,
+    cursor,
+    conPendientes: !filtra,
+    yo,
+    comparar,
+  };
 }

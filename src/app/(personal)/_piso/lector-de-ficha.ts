@@ -7,7 +7,8 @@
  *  - cada línea trae su internamiento: la que no sea del paciente a la vista se descarta. Una respuesta
  *    vieja tampoco pisa a una más nueva de la misma parte;
  *  - el aviso en vivo de lo que guardó quien mira no vuelve a leer lo que ya se leyó con ese cambio (lo
- *    dice la huella de cada parte); el de otra persona, siempre. Una parte que falló no está al día: se
+ *    dice la huella de cada parte); el de otra persona, siempre (con el registro de cambios, tampoco si
+ *    ya se leyó). Una parte que falló no está al día: se
  *    vuelve a intentar aunque nada cambie.
  */
 import {
@@ -16,6 +17,7 @@ import {
   type LineaDeFicha,
   type ParteDeFicha,
 } from "@/lib/dominio/censo/lectura-ficha";
+import { trae, type Hasta } from "@/lib/en-vivo/cursor";
 import { FallaDeLectura, leerApi, SIN_RESPUESTA } from "@/lib/navegacion/leer-api";
 import { SESION_CERRADA } from "@/lib/navegacion/sesion-cerrada";
 
@@ -25,7 +27,7 @@ export const ESPERA_AL_CAMBIAR_MS = 200;
 /** Lo que la pantalla sabe del en vivo: la versión del paciente y `EnVivo.leidoCon`. */
 export interface VivoDeFicha {
   version: number;
-  leidoCon: string | null;
+  leidoCon: string | Hasta | null;
 }
 
 export type EstadoDeFicha = {
@@ -86,7 +88,7 @@ export function crearLectorDeFicha(leerDeLaRed: LeerFicha): LectorDeFicha {
   /** Con qué huella se leyó cada parte; sin ella, no está al día. */
   let huellas = new Map<ParteDeFicha, string | null>();
   /** Partes en camino cuando llegó un aviso propio: al llegar, se comprueba que ya lo traigan. */
-  let porComprobar = new Map<ParteDeFicha, string>();
+  let porComprobar = new Map<ParteDeFicha, string | Hasta>();
   /** La última petición que salió con cada parte. */
   let pedidas = new Map<ParteDeFicha, number>();
   let cerrada = false;
@@ -139,7 +141,7 @@ export function crearLectorDeFicha(leerDeLaRed: LeerFicha): LectorDeFicha {
       const esperada = porComprobar.get(parte);
       if (esperada === undefined || pedidas.get(parte) !== n) return;
       porComprobar.delete(parte);
-      if (huella !== null && huella !== esperada) releer(estancia, [parte]);
+      if (huella !== null && !trae(huella, esperada)) releer(estancia, [parte]);
     };
     let error = SIN_RESPUESTA;
     try {
@@ -212,7 +214,7 @@ export function crearLectorDeFicha(leerDeLaRed: LeerFicha): LectorDeFicha {
           porPedir?.has(parte) ||
           (pedidas.get(parte) ?? 0) > (aceptadas.get(parte) ?? 0);
         if (enCamino) porComprobar.set(parte, leidoCon);
-        else if (huellas.get(parte) !== leidoCon) releer(estancia, [parte]);
+        else if (!trae(huellas.get(parte), leidoCon)) releer(estancia, [parte]);
         return;
       }
       releer(estancia, [parte]);

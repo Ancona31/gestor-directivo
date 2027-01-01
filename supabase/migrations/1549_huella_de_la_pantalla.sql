@@ -13,3 +13,7 @@ end $$;
 
 revoke all on function app.huella_de_la_pantalla() from public, anon, authenticated, service_role;
 grant execute on function app.huella_de_la_pantalla() to authenticated;
+
+-- Encender o apagar la página de familiares también se anota: es la única tabla privada que una pantalla ve cambiar.
+create trigger anotar_nuevas after insert on privado.atencion_pagina referencing new table as filas
+  for each statement execute function app.anotar_la_clase('servicio', 'atencion');

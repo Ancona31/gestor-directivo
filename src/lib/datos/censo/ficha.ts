@@ -4,7 +4,7 @@
  * que falla no detiene a las demás.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { huellaDeLoLeido, leerHuellaEnVivo } from "@/lib/datos/en-vivo";
+import { huellaDeLoLeido, leerHuellaDeLaPantalla } from "@/lib/datos/en-vivo";
 import { leerSeriesDeEstancia, ponerSeriesAlDia } from "@/lib/datos/series";
 import type {
   DatosDeFicha,
@@ -63,7 +63,7 @@ export async function leerFicha(
   // Las series se ponen al día antes de leerlas, y con ellas pueden cerrarse o nacer pendientes: el
   // historial y la evolución que van en el mismo viaje esperan a que termine.
   const alDia = partes.includes("series") ? ponerSeriesAlDia(cliente) : Promise.resolve();
-  const huella = await leerHuellaEnVivo(cliente);
+  const huella = await leerHuellaDeLaPantalla(cliente);
 
   const lectores: { [K in ParteDeFicha]: () => Promise<DatosDeFicha[K]> } = {
     historial: () => alDia.then(() => leerHistorialPendientes(cliente, estanciaId)),

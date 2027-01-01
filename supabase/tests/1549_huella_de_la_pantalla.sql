@@ -36,4 +36,14 @@ begin
   assert pg_temp.pinta() = 'huella', 'en pausa: ' || pg_temp.pinta();
   assert not has_function_privilege('anon', 'app.huella_de_la_pantalla()', 'execute') and not has_function_privilege('service_role', 'app.huella_de_la_pantalla()', 'execute');
 end $$;
+-- Toda tabla que ya avisaba con el camino de antes también se anota en la libreta: ninguna pantalla pierde un aviso al cambiar de camino.
+do $$
+declare v text;
+begin
+  select string_agg(distinct t.tgrelid::regclass::text, ', ') into v
+    from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+   where not t.tgisinternal and p.proname like any (array['en\_vivo\_%', 'quirofano\_avis%'])
+     and not exists (select from pg_trigger u join pg_proc q on q.oid = u.tgfoid where u.tgrelid = t.tgrelid and q.proname like 'anotar\_%');
+  assert v is null, 'Avisan pero no se anotan: ' || v;
+end $$;
 rollback;

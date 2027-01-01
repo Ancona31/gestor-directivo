@@ -20,9 +20,9 @@
  *
  * Al reconectar espera un rato al azar: cuando vuelve la red del hospital, no preguntan todas a la vez.
  *
- * Lo puro: sin DOM ni React. Nadie lo usa todavía; cada pantalla pasa a él con su interruptor.
+ * Lo puro: sin DOM ni React (`vigia-de-la-pestana.ts` la conecta). Cada pantalla pasa a él con su interruptor.
  */
-import { cubre, incluye, type AvisoDeCambios, type Cambio, type Desde } from "./cursor";
+import { cubre, incluye, type AvisoDeCambios, type Cambio, type Desde, type Hasta } from "./cursor";
 import type { Comparacion } from "./al-dia";
 import { crearRafaga, type Rafaga } from "./rafaga";
 
@@ -33,14 +33,16 @@ export interface Mirador {
   /** Con el que se pintó, leído ANTES que los datos; null si no se pudo. */
   cursor: string | null;
   interesa: (c: Cambio) => boolean;
+  /** Lo nuevo que no interesa a primera vista: si al averiguarlo sí importa, se dice con `anotar`. */
+  porVer?: (c: Cambio, tx: string | null, propio: boolean) => void;
   /** Momento seguro (nadie escribe, sin hoja abierta): ver `momento-seguro.ts`. */
   seguro: () => boolean;
   /** ¿Hay un envío en curso? */
   guardando?: () => boolean;
   /** Quien mira (personal). */
   yo?: string | null;
-  /** Releer. Al aterrizar: `pintado` con su cursor y luego `termino`. */
-  aplicar: (c: LoQueCambio) => void;
+  /** Releer, al menos `hasta` ahí. Al aterrizar: `pintado` con su cursor y luego `termino`. */
+  aplicar: (c: LoQueCambio, hasta: Hasta) => void;
   /**
    * Cambió algo que le importa y lo pintado ya lo trae (lo propio, casi siempre): no se relee, pero sí lo
    * que la pantalla haya leído aparte antes de eso.
@@ -49,10 +51,17 @@ export interface Mirador {
 }
 
 export interface Mirando {
-  /** Se pintó una lectura con este cursor (toda la que aterrice, también la de una acción). null: no se leyó entera. */
+  /**
+   * Se pintó una lectura con este cursor (toda la que aterrice, también la de una acción). null: no se
+   * leyó entera; se relee, sin prisa.
+   */
   pintado: (cursor: string | null) => void;
   /** La lectura pedida terminó, con o sin éxito. */
   termino: () => void;
+  /** Lo que se dijo al aplicar queda en manos de quien mira (reintenta él): aquí ya no se repite. */
+  atendido: () => void;
+  /** Un cambio de `porVer` que sí importa. */
+  anotar: (c: Cambio, tx: string | null, propio: boolean) => void;
   /** Pudo volverse seguro: lo que ya esperaba se intenta en el acto. */
   yaMismo: () => void;
   /**
@@ -123,6 +132,8 @@ interface Parte {
   enviando: boolean;
   ultimoEnvio: number;
   noAntes: number;
+  /** Lecturas seguidas que no salieron enteras. */
+  fallidas: number;
 }
 
 const llave = (c: Cambio | null) => (c ? `${c.clase}/${c.sujeto}/${c.dia}` : "todo");
@@ -152,17 +163,21 @@ export function crearVigia(o: OpcionesVigia): Vigia {
 
   function anotar(p: Parte, cambios: LoQueCambio, tx: string | null, propio: boolean): boolean {
     const nuevos = cambios === "todo" ? [null] : cambios.filter(p.m.interesa);
-    for (const cambio of nuevos) {
-      // El mismo cambio en otro guardado es otro: lo pintado puede incluir uno y no el otro.
-      const ya = p.anotado.some(
-        (a) => llave(a.cambio) === llave(cambio) && (tx === null || a.tx === tx),
-      );
-      if (!ya) p.anotado.push({ cambio, tx, propio, llego: Date.now(), orden: ++orden });
-    }
+    if (p.m.porVer && cambios !== "todo")
+      for (const c of cambios) if (!(nuevos as Cambio[]).includes(c)) p.m.porVer(c, tx, propio);
+    for (const cambio of nuevos) anotarEste(p, cambio, tx, propio);
+    return nuevos.length > 0;
+  }
+
+  function anotarEste(p: Parte, cambio: Cambio | null, tx: string | null, propio: boolean): void {
+    // El mismo cambio en otro guardado es otro: lo pintado puede incluir uno y no el otro.
+    const ya = p.anotado.some(
+      (a) => llave(a.cambio) === llave(cambio) && (tx === null || a.tx === tx),
+    );
+    if (!ya) p.anotado.push({ cambio, tx, propio, llego: Date.now(), orden: ++orden });
     // Una pestaña oculta toda la noche no guarda la lista: al volver lee todo.
     if (p.anotado.length > MAXIMO)
       p.anotado = [{ cambio: null, tx, propio: false, llego: Date.now(), orden: ++orden }];
-    return nuevos.length > 0;
   }
 
   const dentroDe = (p: Parte, ms: number) => {
@@ -194,7 +209,16 @@ export function crearVigia(o: OpcionesVigia): Vigia {
     p.espera = false;
     p.leyendo = orden;
     p.relojLectura = setTimeout(() => termino(p), TIEMPOS.lecturaMaxima);
-    p.m.aplicar(juntos(p.anotado));
+    p.m.aplicar(juntos(p.anotado), {
+      tx: [...new Set(p.anotado.flatMap((a) => a.tx ?? []))],
+      cursor: p.anotado.some((a) => a.tx === null) ? p.cursor : null,
+    });
+  }
+
+  /** Una lectura no salió entera: la siguiente espera, cada vez más. */
+  function sinPrisa(p: Parte): void {
+    if (p.noAntes > Date.now()) return;
+    p.noAntes = Date.now() + Math.min(TIEMPOS.conCanal, TIEMPOS.sinCanal * 2 ** p.fallidas++);
   }
 
   function termino(p: Parte): void {
@@ -203,8 +227,8 @@ export function crearVigia(o: OpcionesVigia): Vigia {
     p.leyendo = null;
     if (p.relojLectura) clearTimeout(p.relojLectura);
     p.relojLectura = null;
-    // Lo de antes de esta lectura que sigue sin cubrirse: la lectura no salió entera. Se repite sin prisa.
-    if (p.anotado.some((a) => a.orden <= hasta)) p.noAntes = Date.now() + TIEMPOS.sinCanal;
+    // Lo de antes de esta lectura que sigue sin cubrirse: la lectura no salió entera.
+    if (p.anotado.some((a) => a.orden <= hasta)) sinPrisa(p);
     intentar(p);
   }
 
@@ -214,16 +238,24 @@ export function crearVigia(o: OpcionesVigia): Vigia {
   };
 
   function pintado(p: Parte, cursor: string | null): void {
-    if (cursor === null) return;
+    if (cursor === null) {
+      sinPrisa(p);
+      anotar(p, "todo", null, false);
+      return intentar(p);
+    }
     const antes = p.cursor;
+    const alDia = cubre(cursor, antes);
     p.cursor = cursor;
-    p.noAntes = 0;
-    const cubierto = p.anotado.filter((a) => a.tx === null || incluye(cursor, a.tx));
+    if (alDia) p.noAntes = p.fallidas = 0;
+    // Lo que dijo una pregunta está en lo pintado si lo pintado llega hasta esa pregunta.
+    const cubierto = p.anotado.filter((a) => (a.tx === null ? alDia : incluye(cursor, a.tx)));
     p.anotado = p.anotado.filter((a) => !cubierto.includes(a));
     // Lo que ya se entregó a `aplicar` no se dice dos veces.
     const sinPedir = cubierto.filter((a) => p.leyendo === null || a.orden > p.leyendo);
     if (sinPedir.length) p.m.yaPintado?.(juntos(sinPedir));
-    if (!cubre(cursor, antes)) revisar();
+    if (!alDia) revisar();
+    // Se había dejado de preguntar (sin acceso) y el servidor volvió a contestar.
+    else if (!reloj && !preguntando) programar(vivo ? TIEMPOS.conCanal : TIEMPOS.sinCanal);
   }
 
   function contestada(cursor: string | null, r: Desde & { acceso: true }): void {
@@ -304,6 +336,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
         enviando: false,
         ultimoEnvio: 0,
         noAntes: 0,
+        fallidas: 0,
       };
       partes.add(p);
       // Lo que cambió entre leer y mirar. Un instante después: varias partes montan a la vez.
@@ -312,6 +345,15 @@ export function crearVigia(o: OpcionesVigia): Vigia {
       return {
         pintado: (cursor) => partes.has(p) && pintado(p, cursor),
         termino: () => termino(p),
+        atendido() {
+          p.anotado = p.anotado.filter((a) => p.leyendo === null || a.orden > p.leyendo);
+          termino(p);
+        },
+        anotar(c, tx, propio) {
+          if (!partes.has(p) || (tx !== null && incluye(p.cursor, tx))) return;
+          anotarEste(p, c, tx, propio);
+          p.rafaga.avisar();
+        },
         yaMismo: () => p.espera && intentar(p),
         comparar: () => comparar(p),
         dejar() {

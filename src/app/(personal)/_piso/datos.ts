@@ -13,7 +13,7 @@ import {
 } from "@/lib/datos/censo";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
-import { leerHuellaEnVivo } from "@/lib/datos/en-vivo";
+import { leerHuellaDeLaPantalla } from "@/lib/datos/en-vivo";
 import { leerMiVista, MI_VISTA_SIN_GUARDAR, type MiVistaCenso } from "@/lib/datos/censo/vista";
 import {
   ESTILO_IMPRESO_SIN_GUARDAR,
@@ -39,7 +39,7 @@ import type { AsignadoAMi } from "@/lib/dominio/asignados";
  */
 export const capturaDeLaPeticion = cache(async () => {
   const c = await exigirCaptura();
-  return { ...c, huellaEnVivo: await leerHuellaEnVivo(c.cliente) };
+  return { ...c, huellaEnVivo: await leerHuellaDeLaPantalla(c.cliente) };
 });
 
 export interface Quien {

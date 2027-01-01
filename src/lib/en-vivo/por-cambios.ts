@@ -1,0 +1,60 @@
+/**
+ * Lo que cada pantalla del piso mira del registro de cambios (fase 3, docs/propuestas/
+ * fase-3-registro-de-cambios.md §4). Lo puro: la regla de qué le importa a quién.
+ */
+import type { Lote } from "./aplicador";
+import type { Cambio, Clase } from "./cursor";
+import type { LoQueCambio } from "./desde";
+
+/** Las de un paciente: su sujeto es el internamiento. */
+const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set(["paciente", "pendiente", "pase", "estudio"]);
+
+/** Las clases de cada pantalla. Lo que cambia con el reloj no se anota: cada pantalla tiene el suyo. */
+const PENDIENTES = ["paciente", "pendiente", "estudio", "cirugia", "guardia", "ajuste"] as const;
+export const CLASES_DE = {
+  censo: [...PENDIENTES, "persona"],
+  hoy: [...PENDIENTES, "pase"],
+  pase: [...PENDIENTES, "pase", "material"],
+  pendientes: PENDIENTES,
+  /**
+   * Quirófano oye lo suyo por su propio canal; de aquí, lo de sus pacientes (que dice también lo de sus
+   * cirugías y su material) y lo del servicio.
+   */
+  quirofano: [
+    "paciente",
+    "pendiente",
+    "pase",
+    "estudio",
+    "guardia",
+    "persona",
+    "ajuste",
+    "atencion",
+  ],
+  /** Las que enseñan un poco de todo (tablero del jefe, atención a familiares). */
+  todas: [...PENDIENTES, "pase", "material", "persona", "acceso", "atencion"],
+  /** Las piezas que se leen aparte en cualquier pantalla. */
+  asignados: ["pendiente", "paciente", "estudio"],
+  series: ["pendiente", "paciente"],
+} as const satisfies Record<string, readonly Clase[]>;
+export type PantallaQueMira = keyof typeof CLASES_DE;
+
+export const interesaA = (pantalla: PantallaQueMira) => {
+  const suyas: ReadonlySet<Clase> = new Set(CLASES_DE[pantalla]);
+  return (c: Cambio) => suyas.has(c.clase);
+};
+
+/** El internamiento que cambió, o null si no es de uno. */
+export const estanciaDe = (c: Cambio): string | null =>
+  DE_UN_PACIENTE.has(c.clase) ? c.sujeto : null;
+
+/** ¿Le toca a una ficha abierta? (a la de ese paciente, o a todas si no dice de quién). */
+export const esDeUnPaciente = (c: Cambio): boolean => DE_UN_PACIENTE.has(c.clase);
+
+/** De quiénes hay que volver a leer lo que la ficha lee aparte. */
+export function pacientesDe(c: LoQueCambio): Lote {
+  if (c === "todo") return "todos";
+  const suyos = c.filter(esDeUnPaciente);
+  return suyos.some((x) => x.sujeto === null)
+    ? "todos"
+    : new Set(suyos.flatMap((x) => x.sujeto ?? []));
+}

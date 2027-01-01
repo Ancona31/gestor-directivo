@@ -24,6 +24,29 @@ export async function leerHuellaEnVivo(cliente: Cliente): Promise<string | null>
 }
 
 /**
+ * Con qué se pinta una pantalla del piso (1549), pedido ANTES que sus datos: el cursor del registro de
+ * cambios si el servicio ya lee por él (`esCursor`) o, si no, la huella de arriba. Una sola consulta.
+ */
+export async function leerHuellaDeLaPantalla(cliente: Cliente): Promise<string | null> {
+  try {
+    const { data, error } = await cliente.schema("app").rpc("huella_de_la_pantalla");
+    return error || typeof data !== "string" ? null : data;
+  } catch {
+    return null;
+  }
+}
+
+/** Una lectura aparte con el cursor con que se leyó, para saber después si ya trae un cambio. */
+export async function leerConCursor<T>(
+  cliente: Cliente,
+  leer: () => Promise<T>,
+): Promise<{ cursor: string | null; valor: T }> {
+  const cursor = await leerHuellaDeLaPantalla(cliente);
+  const valor = await leer();
+  return { cursor: huellaDeLoLeido(cliente, cursor), valor };
+}
+
+/**
  * Lo que el navegador necesita para oír los cambios de su servicio: el tema privado (lo decide la base
  * con la sesión: `app.en_vivo_canal()`, 0590) y el token de quien mira, para que el canal se autorice
  * con SU sesión (RLS de realtime.messages). Es el mismo que ya vive en sus cookies. Sin sesión: null.

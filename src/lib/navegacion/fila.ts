@@ -103,6 +103,7 @@ const REPETIR = 3;
 const NO_ESPERAN: ReadonlySet<NombreDeLectura> = new Set<NombreDeLectura>([
   "canalDelPiso",
   "canalDeQuirofano",
+  "canalesDeCambios",
   "enviosPorConfirmar",
 ]);
 

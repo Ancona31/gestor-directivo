@@ -134,12 +134,13 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 
 | Pantalla o lectura | Qué le importa | Qué relee hoy | Qué debería releer | Dueña | Fase |
 |---|---|---|---|---|---|
-| Censo (`P/censo`) | paciente, pendiente, estudio, cirugia, ajuste; persona en nombres | Página: censo (10 lecturas y Quirófano), egresos, vista, estilo, asignados | Los renglones de esos pacientes; egresos solo si alguien egresó o regresó | Base (ensayo), Piso | 3, 4 |
-| Resumen de piso (`P/hoy`) | Lo del censo, y guardia y pase | Página: 8 lecturas, entre ellas censo, pase y antiguos | El paciente y los conteos; guardia aparte | Piso | 4 |
-| Pase de visita (`P/hoy/pase`) | paciente, pendiente, pase, estudio, cirugia, material | Página: censo, pase, novedades y asignados | La tarjeta de ese paciente | Piso | 4 |
-| Pendientes de hoy, modo pendientes y más antiguos (`P/pendientes`, `P/hoy/pendientes`) | pendiente, paciente, estudio, cirugia, guardia | Página, más la pregunta de cada 8 s | Los pendientes de ese paciente; el latido solo dice quién está | Piso | 4 |
-| Ficha, sus 6 partes (`D/censo/ficha.ts`) | De ese paciente: pendiente, estudio, pase, cirugia, material | Todas las partes abiertas si cambió él; todas si el aviso no dice quién | Solo la parte de esa clase | Piso | 4 |
-| Asignados, series y prioritarios (marco) | pendiente, guardia | Su lista con cada aviso, o cada 25 s | Su lista, solo con esas clases | Base, con Piso | 3 |
+| Censo (`P/censo`) | paciente, pendiente, estudio, cirugia, guardia, ajuste; persona en nombres | Página: censo (10 lecturas y Quirófano), egresos, vista, estilo, asignados | Los renglones de esos pacientes; egresos solo si alguien egresó o regresó | Base (ensayo), Piso | 3, 4 |
+| Resumen de piso (`P/hoy`) | Lo del censo, y pase | Página: 8 lecturas, entre ellas censo, pase y antiguos | El paciente y los conteos; guardia aparte | Piso | 4 |
+| Pase de visita (`P/hoy/pase`) | paciente, pendiente, pase, estudio, cirugia, material, guardia, ajuste | Página: censo, pase, novedades y asignados | La tarjeta de ese paciente | Piso | 4 |
+| Pendientes de hoy, modo pendientes y más antiguos (`P/pendientes`, `P/hoy/pendientes`) | pendiente, paciente, estudio, cirugia, guardia, ajuste | Página, más la pregunta de cada 8 s | Los pendientes de ese paciente; el latido solo dice quién está | Piso | 4 |
+| Ficha, sus 6 partes (`D/censo/ficha.ts`) | De ese paciente: paciente, pendiente, estudio, pase, cirugia, material; sin depender de la pantalla donde se abre | Todas las partes abiertas si cambió él; todas si el aviso no dice quién | Solo la parte de esa clase | Piso | 4 |
+| Asignados y series (marco) | pendiente, paciente; asignados, también estudio | Su lista con cada aviso | Su lista, solo con esas clases |
+| Prioritarios (marco) | pendiente, guardia, paciente, estudio, y el reloj | Una huella cada 25 s | Igual: la alerta de cada hora y la entrega que vence cambian con el reloj | Base, con Piso | 3 |
 | Entrega y entregas (`P/hoy/entrega`, `entregas`) | guardia, pendiente, paciente | No oyen | La entrega; lo que se escribe no se mueve | Piso | 4 |
 | Tablero del jefe (`P/jefatura`) | Casi todo, y persona, guardia, acceso | Página: unas 20 lecturas | El bloque de esa clase | Quirófano (provisional) | 7 |
 | Mi servicio (`P/quirofano`), computadora y teléfono | cirugia, sala, material, estudio, paciente con cirugía | Página; en teléfono, semana, cola y avisos | El día y la sala, o la cola, o los avisos | Quirófano | 7 |
@@ -158,6 +159,8 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 | Ajustes del piso (camas, laboratorios, alertas, impresos) | ajuste | No oyen | Su apartado | Piso | 4 |
 
 Retirar los disparadores, canales y huellas de antes es de Base, en la fase 10.
+
+Las clases de cada pantalla del piso están en `src/lib/en-vivo/por-cambios.ts`. Lo de una cirugía o de un pedido de material también se anota como `paciente`, con su internamiento.
 
 **Lo que cambia con el reloj** (medianoche, vencimientos, plazos) no escribe nada, así que no está en la libreta: cada pantalla conserva su reloj, como `RelojDelHospital.tsx`. Las tareas programadas que sí escriben, avisan solas.
 

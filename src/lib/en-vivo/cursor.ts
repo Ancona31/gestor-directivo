@@ -123,6 +123,33 @@ export function cubre(nuevo: string | null, antes: string | null): boolean {
   );
 }
 
+/** ¿Esa huella es un cursor? Si no, el servicio sigue con la huella de antes. */
+export const esCursor = (huella: string | null | undefined): boolean =>
+  typeof huella === "string" && CURSOR.test(huella);
+
+/** Lo que una lectura debe traer para no repetirla: esos guardados y todo lo de antes de ese cursor. */
+export interface Hasta {
+  tx: readonly string[];
+  cursor: string | null;
+}
+export const llegaHasta = (cursor: string | null | undefined, h: Hasta): boolean =>
+  esCursor(cursor) && cubre(cursor!, h.cursor) && h.tx.every((tx) => incluye(cursor!, tx));
+
+/**
+ * ¿Lo leído con esa huella ya trae lo que se pide? Con la huella de antes, solo si es la misma. Ante la
+ * duda, no.
+ */
+export const trae = (huella: string | null | undefined, que: string | Hasta): boolean =>
+  typeof que === "string" ? huella === que : llegaHasta(huella, que);
+
+/** Las dos cosas a la vez; null si ya son tantas que conviene volver a leer. */
+export function juntarHasta(a: string | Hasta | null, b: Hasta): Hasta | null {
+  if (a === null || typeof a === "string") return b;
+  const tx = [...new Set([...a.tx, ...b.tx])];
+  if (tx.length > 50) return null;
+  return { tx, cursor: b.cursor ?? a.cursor };
+}
+
 /** El cursor con que se pregunta: uno que no cabe o no se entiende pide «todo». */
 export const paraPreguntar = (cursor: string | null): string | null =>
   cursor !== null && cursor.length <= LARGO_MAXIMO && CURSOR.test(cursor) ? cursor : null;
