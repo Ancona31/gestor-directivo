@@ -20,7 +20,6 @@ create table privado.registro_cambios (
                                        'catalogo_material', 'persona', 'acceso', 'ajuste', 'atencion', 'aviso')),
   sujeto uuid not null,
   dia date,
-  por uuid,
   tx xid8 not null default pg_current_xact_id(),
   creado_en timestamptz not null default now(),
   check ((alcance = 'empresa') = (empresa_id is not null)),
@@ -49,12 +48,11 @@ revoke all on privado.registro_estado from public, anon, authenticated, service_
 -- ── Anotar ────────────────────────────────────────────────────────────────────
 -- Solo inserta. Si no se puede anotar, el guardado falla: es lo que permite prometer que nada se pierde.
 create function app.anotar(
-  p_unidad uuid, p_servicio uuid, p_clase text, p_sujeto uuid, p_dia date default null, p_alcance text default 'servicio', p_empresa uuid default null,
-  p_por uuid default null
+  p_unidad uuid, p_servicio uuid, p_clase text, p_sujeto uuid, p_dia date default null, p_alcance text default 'servicio', p_empresa uuid default null
 ) returns void
 language sql security definer set search_path = pg_catalog, pg_temp as $$
-  insert into privado.registro_cambios (unidad_id, servicio_id, alcance, empresa_id, clase, sujeto, dia, por)
-  select p_unidad, p_servicio, p_alcance, p_empresa, p_clase, p_sujeto, p_dia, p_por
+  insert into privado.registro_cambios (unidad_id, servicio_id, alcance, empresa_id, clase, sujeto, dia)
+  select p_unidad, p_servicio, p_alcance, p_empresa, p_clase, p_sujeto, p_dia
    where not exists (select from privado.registro_estado e where e.servicio_id = p_servicio and e.en_pausa)
   on conflict do nothing
 $$;
@@ -184,7 +182,7 @@ begin
   return n;
 end $$;
 
-revoke all on function app.anotar(uuid, uuid, text, uuid, date, text, uuid, uuid), app.temas_de_la_sesion(), app.cambios_desde(text), app.pausar_registro(uuid, boolean),
+revoke all on function app.anotar(uuid, uuid, text, uuid, date, text, uuid), app.temas_de_la_sesion(), app.cambios_desde(text), app.pausar_registro(uuid, boolean),
   app.cambiar_epoca_del_registro(), app.limpiar_registro_del_servicio(uuid), app.limpiar_registro_de_cambios() from public, anon, authenticated, service_role;
 grant execute on function app.cambios_desde(text) to authenticated;
 

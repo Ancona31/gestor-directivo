@@ -145,7 +145,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "anotar":
-{ Args: { "p_alcance"?: string,"p_clase": string,"p_dia"?: string,"p_empresa"?: string,"p_por"?: string,"p_servicio": string,"p_sujeto": string,"p_unidad": string }; Returns: undefined
+{ Args: { "p_alcance"?: string,"p_clase": string,"p_dia"?: string,"p_empresa"?: string,"p_servicio": string,"p_sujeto": string,"p_unidad": string }; Returns: undefined
                            },
 "anotar_en_quirofano":
 { Args: { "p_estancias": (string)[] }; Returns: undefined
