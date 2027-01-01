@@ -21,6 +21,14 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
   6. Después: «¿cabe aquí?» de Quirófano vive en los componentes; el ZIP de censos del mes se arma en la ruta (Piso).
   - Aparte, para cuando se construya el conector: consultas por periodo (ingresos, egresos, cirugías). La identidad ya la eligió Ángel el 17-dic (opción A de §6.1, por una puerta dentro de la app): no volver a preguntarla, aunque Base la dé por pendiente. `auditoria-arquitectura.md` §2 y §3 están atrasados.
   - Sin revisar: con un cliente externo; que la base exija lo mismo que valida la app, salvo en ingreso y valoraciones; la app nativa. Base recomienda 1 a 4 en ese orden.
+- **126, lo que construyó Base, TERMINADA por Rendimiento (1-ene, 12:10 UTC; solo lectura, por lectura de código).** Casi todo ya sirve; nada impide leer o guardar con la sesión de una persona. Se junta con la lista de arriba. En orden:
+  1. La sesión solo se abre desde las cookies del navegador (`datos/cookies.ts`, `datos/sesion.ts`). Chico. Base.
+  2. El verificador de capas no ve lo que depende de la web de forma indirecta. Chico. Base.
+  3. Al guardar, mandar «lo que vi» es opcional; la app sí lo manda (unas 122 de 138 funciones). Hacerlo obligatorio antes del conector. Mediano. Cada módulo; cierra Base.
+  4. Errores de configuración solo como texto. Chico. Acceso y Base.
+  5. Quién firma lo que guarde el conector: se vería en el historial. Grande. Lo decide Ángel cuando él inicie el conector, no antes.
+  6. Después: adjuntar fotos desde fuera del navegador (mediano, Base con Piso), límites de la configuración también en la base (chico, con migración, Base) y dos lecturas dentro de una pantalla (chico, Base). Ajenos: `_piso/errores-adjuntos.ts` (Piso) y `servidor/enlaces.ts` (Acceso).
+  - Sin revisar: pantallas de 309, 376, 383, 428, 446 y 464, y unas 13 migraciones de Base. **Falta el reporte de velocidad; con él, darle a Ángel una sola lista corta.**
 - **Cómo hablarle ahora:** se molestó porque cada vuelta saca más cosas. No contarle pruebas ni pasos intermedios; escribirle cuando algo se pueda usar, si algo pone en riesgo a un paciente o sus datos, o si toca decidir. Tarjeta del paciente (156), cerrada: no volver a proponerla.
 - **Después:** revisiones (126 del conector, crear Seguridad, velocidad), luego reportes del jefe e infecciones.
 - Rendimiento guarda, solo por mensaje, el caso reservado que va a Seguridad.
