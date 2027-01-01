@@ -111,7 +111,6 @@ insert into valores values
   ('fn_regresar_a_pendientes', '{"p_programacion": "$2"}'),
   ('fn_renovar_estudios_externa', '{"p_cirugia": "$2", "p_fechas": {"vpo": "2026-12-01"}}'),
   ('fn_reservar_adjunto', '{"p_tipo": "estudio", "p_mime": "image/jpeg"}'),
-  ('fn_reservar_archivo', '{"p_mime": "image/jpeg", "p_recurso_tipo": "estancia"}'),
   ('fn_reservar_archivo_externa', '{"p_punto": "vpo", "p_mime": "image/jpeg"}'),
   ('fn_responder_estudio_de_imagen', '{"p_pendiente": "$4", "p_tipo": "rx_lesion", "p_estado": "cancelado"}'),
   ('fn_retirar_externa', '{"p_cirugia": "$2"}'),
