@@ -70,10 +70,14 @@ begin
   for i in 1 .. 9 loop
     assert pg_temp.pide('a', 'Nombre ' || repeat('a', i), 'suyo', i) = 'entra', i::text;
   end loop;
+  assert pg_temp.pide('a', 'Nombre Once', 'suyo', 30) = 'espera', 'el once ya no';
+  assert pg_temp.pide('a', 'María Gaviota Sol', 'nuevo', 31) = 'entra', 'un nombre que ya se escribió sigue entrando';
+  -- Lo que no cupo también suma a las treinta entradas nuevas de esa afiliación.
   for i in 1 .. 30 loop
-    assert pg_temp.pide('a', 'Nombre Once', 'suyo', 30 + i) = 'espera', 'el once ya no';
+    assert pg_temp.pide('a', 'Nombre Once', 'suyo', 40 + i) = 'espera';
   end loop;
-  assert pg_temp.pide('a', 'María Gaviota Sol', 'suyo', 70) = 'entra' and pg_temp.pide('a', 'María Gaviota Sol', 'nuevo', 70) = 'entra', 'quien ya había entrado sigue entrando';
+  assert pg_temp.pide('a', 'María Gaviota Sol', 'uno más', 71) = 'espera', 'pasadas las treinta, ninguna nueva';
+  assert pg_temp.pide('a', 'María Gaviota Sol', 'suyo', 71) = 'entra', 'desde su teléfono, siempre';
   assert pg_temp.pide('b', 'Nombre Once', 'suyo', 70) = 'entra', 'en el otro hospital, su propia cuenta';
 end $$;
 rollback;
