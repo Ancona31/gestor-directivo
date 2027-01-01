@@ -66,6 +66,27 @@ const sabe = async (a: unknown) => {
   return ids.get(a) ?? null;
 };
 
+describe("alPasarUnGuardado", () => {
+  it("avisa al salir y al terminar un guardado, y no con una lectura", async () => {
+    m.ponerIdDeAccion(sabe);
+    const aviso = vi.fn();
+    const dejar = m.alPasarUnGuardado(aviso);
+    void m.soloLeer(accion("leer")).catch(() => {});
+    await vuelta();
+    await pedidas[0].contestar();
+    expect(aviso).not.toHaveBeenCalled();
+    void accion("guardar")();
+    await vuelta();
+    expect(aviso).toHaveBeenCalledTimes(1);
+    await pedidas[1].contestar();
+    expect(aviso).toHaveBeenCalledTimes(2);
+    dejar();
+    void accion("guardar")();
+    await vuelta();
+    expect(aviso).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("el tope de las lecturas que se quedan en la fila", () => {
   it("corta la lectura a los 8 segundos, y también la segunda vez", async () => {
     m.ponerIdDeAccion(sabe);

@@ -750,6 +750,13 @@ button.qt-libre:active {
   border-top: 0.5px solid var(--qt-sep);
   animation: qt-sube 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* «Actualizando» sale sobre el pie o la barra de lo tomado, no encima de sus botones. */
+body:has(.qt-pie) :not(dialog *):has(> [data-actualizando]) {
+  transform: translateY(-40px);
+}
+body:has(.qt-toma) :not(dialog *):has(> [data-actualizando]) {
+  transform: translateY(-96px);
+}
 @keyframes qt-sube {
   from {
     transform: translateY(16px);

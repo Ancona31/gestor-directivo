@@ -4,18 +4,23 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   createContext,
   Suspense,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useTransition,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { rutaDeAcceso } from "@/lib/acceso/rutas-acceso";
 import { alCambiarEnviosEnCamino, hayEnviosEnCamino } from "@/lib/navegacion/acciones";
+import { alPasarUnGuardado } from "@/lib/navegacion/fila";
 import { alCerrarseLaSesion } from "@/lib/navegacion/sesion-cerrada";
 import { empezarActualizacion } from "./actualizando";
 import {
+  empezarRelectura,
   epocaDeModulos,
   llegoRefresco,
   olvidarModulos,
@@ -24,9 +29,33 @@ import {
   ultimoDeModulo,
 } from "./memoria-de-modulos";
 
-const Contexto = createContext(false);
+interface DeLaVisita {
+  llegando: boolean;
+  /** Lo que se volvió a leer después de ese nodo, si la pantalla lo recordó. */
+  datos: unknown;
+  /** El nodo de esta visita y su dirección, cuando ya es lo de ahora. */
+  vistoRef: RefObject<{ direccion: string; nodo: ReactNode } | null> | null;
+}
+const Contexto = createContext<DeLaVisita>({ llegando: false, datos: undefined, vistoRef: null });
 /** Lo que se ve es lo último de este módulo; lo de ahora ya viene en camino. */
-export const useLlegando = () => useContext(Contexto);
+export const useLlegando = () => useContext(Contexto).llegando;
+
+/**
+ * Para la pantalla que, tras guardar, relee solo sus datos y no la página. `ultimo`: lo que releyó la
+ * vez pasada, solo mientras llega lo de ahora. `alReleer`: se llama antes de leer y devuelve con qué
+ * recordar lo leído. Opcional: sin usarlo, al volver se enseña la página como la dio el servidor.
+ */
+export function useRelecturas<T>(): { ultimo: T | null; alReleer: () => (datos: T) => void } {
+  const { llegando, datos, vistoRef } = useContext(Contexto);
+  const alReleer = useCallback(() => {
+    const recordar = empezarRelectura();
+    return (d: T) => {
+      const v = vistoRef?.current;
+      if (v) recordar(v.direccion, v.nodo, d);
+    };
+  }, [vistoRef]);
+  return { ultimo: llegando ? ((datos as T | undefined) ?? null) : null, alReleer };
+}
 
 /**
  * Volver a un módulo ya visto: se enseña lo último (memoria-de-modulos.ts) y, cuando llega lo que el
@@ -56,6 +85,7 @@ export function AlInstante({
   if (visita.id !== bfcacheId) setVisita({ id: bfcacheId, ultimo: ultimoDeModulo(direccion) });
   const { ultimo } = visita;
   const llegando = ultimo !== null;
+  const vistoRef = useRef<{ direccion: string; nodo: ReactNode } | null>(null);
   const [, iniciar] = useTransition();
   useEffect(() => {
     if (!llegando) return;
@@ -64,10 +94,14 @@ export function AlInstante({
     iniciar(() => setVisita((v) => ({ ...v, ultimo: null })));
     return terminar;
   }, [llegando, bfcacheId]);
+  const datos = ultimo?.datos;
+  const deLaVisita = useMemo(() => ({ llegando, datos, vistoRef }), [llegando, datos]);
   return (
     <Suspense fallback={respaldo}>
-      <Contexto.Provider value={llegando}>{ultimo ?? children}</Contexto.Provider>
-      {llegando ? null : <Recordar visita={bfcacheId} direccion={direccion} nodo={children} />}
+      <Contexto.Provider value={deLaVisita}>{ultimo ? ultimo.nodo : children}</Contexto.Provider>
+      {llegando ? null : (
+        <Recordar visita={bfcacheId} direccion={direccion} nodo={children} vistoRef={vistoRef} />
+      )}
     </Suspense>
   );
 }
@@ -77,10 +111,12 @@ function Recordar({
   visita,
   direccion,
   nodo,
+  vistoRef,
 }: {
   visita: string;
   direccion: string;
   nodo: ReactNode;
+  vistoRef: RefObject<{ direccion: string; nodo: ReactNode } | null>;
 }) {
   const [de, setDe] = useState(() => ({ nodo, epoca: epocaDeModulos() }));
   if (de.nodo !== nodo) setDe({ nodo, epoca: epocaDeModulos() });
@@ -91,8 +127,9 @@ function Recordar({
     if (visto.current?.nodo === nodo) return;
     if (visto.current?.visita === visita) llegoRefresco();
     visto.current = { nodo, visita };
+    vistoRef.current = { direccion, nodo };
     recordarModulo(direccion, nodo, epoca);
-  }, [visita, direccion, nodo, epoca]);
+  }, [visita, direccion, nodo, epoca, vistoRef]);
   return null;
 }
 
@@ -115,6 +152,8 @@ export function CuidaMemoria() {
       }),
     [],
   );
+  // Los de Quirófano no pasan por `guardarAccion`.
+  useEffect(() => alPasarUnGuardado(olvidarPorCambioPropio), []);
   useEffect(() => {
     const dejar = alCerrarseLaSesion(olvidarModulos);
     return () => {

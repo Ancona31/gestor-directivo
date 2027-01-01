@@ -33,6 +33,17 @@ let enVuelo = 0;
 let terminadas = 0;
 const oyentes = new Set<() => void>();
 
+const alGuardar = new Set<() => void>();
+/**
+ * Avisa al salir y al terminar cada acción que no es una lectura conocida (`soloLeer`): pudo guardar algo.
+ * También las que no pasan por `guardarAccion`, que son las de Quirófano.
+ */
+export function alPasarUnGuardado(f: () => void): () => void {
+  vigilarFila();
+  alGuardar.add(f);
+  return () => alGuardar.delete(f);
+}
+
 /** Mira pasar las acciones: les pone el tope a las lecturas y cuenta las que van y las que terminan. */
 export function vigilarFila(): void {
   if (vigilada || typeof window === "undefined") return;
@@ -42,15 +53,19 @@ export function vigilarFila(): void {
     const id = init?.method === "POST" ? new Headers(init.headers).get("next-action") : null;
     if (id === null) return original(entrada, init);
     enVuelo += 1;
+    let guarda = false;
     try {
       if (aprendiendo) await aprendiendo;
+      guarda = !lecturas.has(id);
+      if (guarda) for (const f of alGuardar) f();
       return await original(
         entrada,
-        lecturas.has(id) ? { ...init, signal: AbortSignal.timeout(TOPE_LECTURA_MS) } : init,
+        guarda ? init : { ...init, signal: AbortSignal.timeout(TOPE_LECTURA_MS) },
       );
     } finally {
       enVuelo -= 1;
       terminadas += 1;
+      if (guarda) for (const f of alGuardar) f();
       for (const f of oyentes) f();
     }
   };

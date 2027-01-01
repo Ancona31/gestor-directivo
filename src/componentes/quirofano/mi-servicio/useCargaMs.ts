@@ -14,6 +14,7 @@ import {
 } from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import type { LecturaMiServicio } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { esCursor } from "@/lib/en-vivo/cursor";
+import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
 import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPeriodoMsAccion, releerMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
@@ -37,6 +38,9 @@ const vigiladoDe = (c: CargaMiServicio): VigiladoMs => ({ ...rangoDeHuella(c), h
 const huellaAlPasar = (antes: string | null, leida: string | null) =>
   esCursor(antes) || esCursor(leida) ? antes : leida;
 
+/** Se llama antes de releer; lo que devuelve recuerda lo leído para cuando se vuelva a esta pantalla. */
+export type AlReleer = () => (c: CargaMiServicio) => void;
+
 const generado = (c: CargaMiServicio) => c.lectura?.generadoEn ?? "";
 const mismo = (a: DestinoMs, b: DestinoMs) => a.vista === b.vista && a.dia === b.dia;
 
@@ -47,7 +51,11 @@ const mismo = (a: DestinoMs, b: DestinoMs) => a.vista === b.vista && a.dia === b
  * de esa dirección; si llegó tarde, de ella solo se toma lo que no es de la semana (cola, pendientes) y
  * lo que se ve se vuelve a leer.
  */
-export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) => void) {
+export function useCargaMs(
+  carga: CargaMiServicio,
+  alFallar: (mensaje: string) => void,
+  alReleer?: AlReleer,
+) {
   const ruta = usePathname();
   const parametros = useSearchParams();
   const [lugar, setLugar] = useState<DestinoMs>({ vista: carga.vista, dia: carga.dia });
@@ -110,9 +118,20 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
 
   // Lo último, para lo que corre fuera del pintado (leer, el botón atrás).
   const programa = !!lectura?.puedeProgramar;
-  const ahora = useRef({ lugar, vigilado, hoy, programa, loTiene, direccion, alFallar });
+  const loUltimo = {
+    lugar,
+    vigilado,
+    hoy,
+    programa,
+    loTiene,
+    direccion,
+    alFallar,
+    carga,
+    alReleer,
+  };
+  const ahora = useRef(loUltimo);
   useLayoutEffect(() => {
-    ahora.current = { lugar, vigilado, hoy, programa, loTiene, direccion, alFallar };
+    ahora.current = loUltimo;
   });
 
   const pedido = useRef<Camino | null>(null);
@@ -186,6 +205,7 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
             rango: { desde: v.desde, hasta: v.hasta },
             programa: p,
           }).catch(siFallaLaAccion(() => null));
+        const recordar = ahora.current.alReleer?.();
         const r = (await pedir()) ?? (await pedir());
         leida = r?.semana.lectura ?? null;
         if (!r) {
@@ -200,7 +220,18 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
           lectura: r.semana.lectura,
           urgencias: r.urgencias === undefined ? g.urgencias : r.urgencias,
         }));
-        const { lugar: esta, vigilado: vigila } = ahora.current;
+        const { lugar: esta, vigilado: vigila, carga: pagina } = ahora.current;
+        // La dirección de la página abre su semana: de otra no se recuerda.
+        if (mismo(d, pagina) && r.huella && r.huella !== HUELLA_INCOMPLETA)
+          recordar?.({
+            ...pagina,
+            ...r.semana,
+            ...r.avisos,
+            cola: r.cola,
+            mes: r.mes,
+            huella: r.huella,
+            urgencias: r.urgencias === undefined ? pagina.urgencias : r.urgencias,
+          });
         // Si mientras tanto se pasó a otro lado, su lectura ya salió después de guardar.
         if (!mismo(esta, d) || vigila.desde !== v.desde || vigila.hasta !== v.hasta) continue;
         // Con cursor ya no se vuelve a leer la página: el mes que no se releyó se suelta.
