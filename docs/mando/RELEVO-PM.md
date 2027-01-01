@@ -19,7 +19,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
   4. 14 archivos de pantalla consultan la base directo (21 consultas): Acceso 6, Piso 6, y 2 que el conector no necesita. Chico cada uno.
   5. Errores de la base comparados a mano en unos 25 archivos: corregir al tocar cada uno.
   6. Después: «¿cabe aquí?» de Quirófano vive en los componentes; el ZIP de censos del mes se arma en la ruta (Piso).
-  - Aparte, para cuando se construya el conector: consultas por periodo (ingresos, egresos, cirugías) y decidir con Ángel con qué identidad entra. `auditoria-arquitectura.md` §2 y §3 están atrasados.
+  - Aparte, para cuando se construya el conector: consultas por periodo (ingresos, egresos, cirugías). La identidad ya la eligió Ángel el 17-dic (opción A de §6.1, por una puerta dentro de la app): no volver a preguntarla, aunque Base la dé por pendiente. `auditoria-arquitectura.md` §2 y §3 están atrasados.
   - Sin revisar: con un cliente externo; que la base exija lo mismo que valida la app, salvo en ingreso y valoraciones; la app nativa. Base recomienda 1 a 4 en ese orden.
 - **Cómo hablarle ahora:** se molestó porque cada vuelta saca más cosas. No contarle pruebas ni pasos intermedios; escribirle cuando algo se pueda usar, si algo pone en riesgo a un paciente o sus datos, o si toca decidir. Tarjeta del paciente (156), cerrada: no volver a proponerla.
 - **Después:** revisiones (126 del conector, crear Seguridad, velocidad), luego reportes del jefe e infecciones.
