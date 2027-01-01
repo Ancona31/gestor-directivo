@@ -267,6 +267,23 @@ test("sin sesión, las páginas personales no revelan nada", async ({ page }) =>
   }
 });
 
+test("el enlace solo se canjea cuando una persona lo abre", async ({ page, request }) => {
+  const { servicioId, residente } = await sembrarServicio();
+  const ruta = `/e/${await crearEnlacePersona(servicioId, residente)}`;
+  const robot = await request.get(ruta, {
+    maxRedirects: 0,
+    headers: { "user-agent": "UnBot/1.0" },
+  });
+  expect(robot.status()).toBe(200);
+  expect(robot.headers()["set-cookie"]).toBeUndefined();
+  expect((await request.head(ruta, { maxRedirects: 0 })).status()).toBe(200);
+  expect(await sesionesDe(servicioId)).toHaveLength(0);
+
+  await page.goto(ruta);
+  await expect(page).toHaveURL(/\/hoy$/);
+  expect(await sesionesDe(servicioId)).toHaveLength(1);
+});
+
 test("el freno de intentos corta incluso con un token válido", async ({ request }) => {
   const { servicioId, residente } = await sembrarServicio();
   const valido = await crearEnlacePersona(servicioId, residente);

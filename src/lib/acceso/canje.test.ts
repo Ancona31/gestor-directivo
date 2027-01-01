@@ -8,6 +8,7 @@ import {
   esRutaJefatura,
   esRutaPersonal,
   ipDeCabeceras,
+  respuestaSinCanje,
   tokenConFormaValida,
 } from "./canje";
 
@@ -199,5 +200,32 @@ describe("destinoDePortada (punto 36: la app instalada abre en la portada)", () 
         dispositivo: { estado: "vigente", ambito: "personal", personaId: null, compartida: true },
       }),
     ).toBe("/hoy");
+  });
+});
+
+describe("respuestaSinCanje: un enlace solo se canjea cuando una persona lo abre", () => {
+  const pedir = (cabeceras: Record<string, string>, method = "GET") =>
+    respuestaSinCanje(new Request("https://argus.test/e/x", { method, headers: cabeceras }));
+  const persona = {
+    "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1",
+  };
+
+  it("una persona sigue su camino", () => {
+    expect(pedir(persona)).toBeNull();
+  });
+  it("un robot recibe solo el título, sin rastro ni cookies", async () => {
+    const r = pedir({ "user-agent": "UnBot/1.0" })!;
+    expect(r.status).toBe(200);
+    expect(await r.text()).toContain("<title>Argus</title>");
+    expect(r.headers.get("cache-control")).toContain("no-store");
+    expect(r.headers.get("set-cookie")).toBeNull();
+  });
+  it("HEAD contesta sin cuerpo, también con un navegador normal", async () => {
+    const r = pedir(persona, "HEAD")!;
+    expect(r.status).toBe(200);
+    expect(await r.text()).toBe("");
+  });
+  it("una carga anticipada se descarta", () => {
+    expect(pedir({ ...persona, "sec-purpose": "prefetch;prerender" })!.status).toBe(503);
   });
 });
