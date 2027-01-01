@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 1532: en la computadora del piso entra otra persona mientras un guardado de la anterior ya corre en la base. No queda nada de él, ni a
 # nombre de una ni de otra. Dos conexiones de verdad; en los dos hospitales.
+# 1560: y si lo que corre es su «Terminar», no cierra lo de quien entró.
 # Uso: BD_LOCAL=<base> supabase/tests/1532_cambio_de_persona_a_la_mitad.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
@@ -102,6 +103,34 @@ SQL
     echo "  ✓ $h: lo de quien está queda a su nombre"
   else
     echo "  ✗ $h: lo de quien está"; fallas=1
+  fi
+
+  # Ana entra mientras el «Terminar» de Beto espera al equipo.
+  q >"$TMP/ana" 2>&1 <<SQL &
+begin;
+update public.sesiones_dispositivo set personal_declarado_id = '$ana' where id = '$piso';
+do \$\$ begin
+  for i in 1..400 loop
+    exit when exists (select from pg_stat_activity where application_name = 'termina-$servicio' and wait_event_type = 'Lock');
+    perform pg_sleep(0.02);
+    perform pg_stat_clear_snapshot();
+  end loop;
+  assert exists (select from pg_stat_activity where application_name = 'termina-$servicio' and wait_event_type = 'Lock'), 'no llegó a esperar';
+end \$\$;
+commit;
+SQL
+  segundo=$!
+  for i in $(seq 100); do
+    [[ -n "$(q -c "select 1 from pg_stat_activity where query ~ 'termina-$servicio' and pid <> pg_backend_pid() and wait_event = 'PgSleep'")" ]] && break
+    sleep 0.05
+  done
+  dijo="$({ como "$piso" "$beto"; echo "select app.fn_bloquear_ahora()"; } | PGAPPNAME="termina-$servicio" q 2>&1 || true)"
+  wait "$segundo" || { echo "  ✗ $h: $(cat "$TMP/ana")"; fallas=1; }
+  if [[ "$(q -c "select (s.personal_declarado_id = '$ana') || ' ' || (a.bloqueada_en is null) || ' ' || (select count(*) from public.eventos_acceso e where e.sesion_id = s.id and e.tipo = 'terminar_piso')
+      from public.sesiones_dispositivo s join privado.actividad_sesiones a on a.sesion_id = s.id where s.id = '$piso'")" == "true true 0" ]]; then
+    echo "  ✓ $h: el «Terminar» atrasado no cierra lo de quien entró"
+  else
+    echo "  ✗ $h: el «Terminar» atrasado: $dijo"; fallas=1
   fi
 }
 uno A "$PISO_A" "$SA" "$ANA_A" "$BETO_A"
