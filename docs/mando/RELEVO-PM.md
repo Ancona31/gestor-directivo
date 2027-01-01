@@ -43,7 +43,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
   - 160 y 161, Administrativo (migración 1530): revisa Acceso. En el 160 el PM resolvió las dos dudas conservando las reglas de Ángel (contestado por mensaje; contado a él). 160: PR 469, **unido el 1-ene, 16:32 UTC**; comprobar base y Vercel. 161 en dos partes: la 1, sin cambio visible, autorizada por el PM (1539); la 2 espera una respuesta de Ángel, **pregunta abierta desde el 1-ene, 16:05 UTC** (reservada, en el chat).
   - 162, Base, tres PR (1532 a 1534): revisa Acceso. 163, Base, fase 3 (desde la 1540): revisa Rendimiento.
   - 164, Piso (1531): revisa Material. 165, Piso, aligerar censo, pase y valoraciones (1535 a 1537): revisa Rendimiento.
-  - 166, Acceso, PR 470, sin SQL: Seguridad lo pasó; falta Base.
+  - 166, Acceso, PR 470, **unido el 1-ene, 16:36 UTC**.
   - Unir en orden de número; si uno se atrasa, se renumera el que entra después. Después: volver a Mi servicio y a la colegiada (Quirófano), y los puntos bajos. Lo visible o un texto nuevo, captura a Ángel antes.
 - **Cómo hablarle ahora:** se molestó porque cada vuelta saca más cosas. No contarle pruebas ni pasos intermedios; escribirle cuando algo se pueda usar, si algo pone en riesgo a un paciente o sus datos, o si toca decidir. Tarjeta del paciente (156), cerrada: no volver a proponerla.
 - **Después:** revisiones (126 del conector, crear Seguridad, velocidad), luego reportes del jefe e infecciones.
