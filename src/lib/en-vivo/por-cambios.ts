@@ -44,7 +44,7 @@ export const CLASES_DE = {
   ],
   /**
    * Las de Quirófano, cuando leen por el registro: lo suyo y lo de sus pacientes. Las compara con las
-   * tablas de cada lectura la prueba 1552. `operado`, el paciente de una cirugía, solo lo oyen las que
+   * tablas de cada lectura la prueba 1554. `operado`, el paciente de una cirugía, solo lo oyen las que
    * enseñan los de otros servicios: Mi servicio sabe de los suyos por `paciente`, sin releerse entera.
    */
   miServicio: [
