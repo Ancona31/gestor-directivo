@@ -90,9 +90,9 @@ begin
     -- De uno en uno por afiliación: la cuenta es exacta.
     perform pg_advisory_xact_lock(hashtextextended('atencion:entrar:' || e.servicio_id || ':' || v_nss, 0));
     if not (app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss || ':' || v_origen, 6, interval '1 day')
+            and app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss, 30, interval '1 day')
             and (exists (select from public.atencion_personas p where p.servicio_id = e.servicio_id and p.nss = v_nss and p.nombre_clave = v_clave)
-                 or app.atencion_cabe('atencion_nombres:' || e.servicio_id || ':' || v_nss, 10, interval '1 day'))
-            and app.atencion_cabe('atencion_nueva:' || e.servicio_id || ':' || v_nss, 30, interval '1 day')) then
+                 or app.atencion_cabe('atencion_nombres:' || e.servicio_id || ':' || v_nss, 10, interval '1 day'))) then
       return '{"estado": "espera"}';
     end if;
     insert into public.atencion_personas (unidad_id, servicio_id, nombre, nombre_clave, nss, agregado, curp, aparato)
