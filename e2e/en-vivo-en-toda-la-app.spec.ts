@@ -506,7 +506,7 @@ test("sin canal: el aviso flota sin empujar nada y el censo se pone al día con 
 // ── q2 · Lo que cambia antes de que el canal quede suscrito ────────────────────
 // Antes, lo que otra persona cambiaba entre que el servidor pintaba la pantalla y que el canal
 // quedaba suscrito no llegaba nunca (hasta otro cambio o recargar). Aquí se RETIENE la suscripción
-// del navegador que mira (lo de su tema `en-vivo:`, empezando por el `phx_join`, no sale hacia
+// del navegador que mira (lo de su tema, empezando por el `phx_join`, no sale hacia
 // Realtime) mientras la otra persona hace el cambio; con el cambio ya en la base, se suelta y la
 // pantalla debe enseñarlo sola, sin recargar y sin ningún otro cambio. No depende de tiempos: la
 // retención dura lo que tarde el cambio y el orden lo fijan esperas por condición.
@@ -521,7 +521,7 @@ async function retenerSuscripcion(ctx: BrowserContext) {
     const servidor = ws.connectToServer();
     ws.onMessage((m) => {
       // Todo lo del tema en vivo (unirse, el token del tema) espera; lo demás (latidos) sigue.
-      if (retener && typeof m === "string" && m.includes("en-vivo:")) {
+      if (retener && typeof m === "string" && /(en-vivo|cambios):/.test(m)) {
         retenidos.push(() => {
           try {
             servidor.send(m);
