@@ -6,7 +6,12 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 
 - **156:** revisada dos veces la tarjeta del paciente para Piso; dada por buena. Nada pendiente.
 - **160: PR 469, rama `adm-nombre-paciente`, `07275232f`, migración 1530, copia `$SP/wt-nombre`.** Tope a lo escrito de más en el nombre y diez nombres distintos por afiliación al día. El detalle es reservado: solo por mensaje. Corre `$SP/tras160.sh` (`unit-160.txt`, `nav-160.txt`, `supa-160.txt`, `vac-160.txt`, `bdtodo-160.txt`). Faltan: esos resultados, la revisión de Acceso y la comprobación de Seguridad; luego, sha en verde al PM.
-- **161:** propuesta mandada al PM por mensaje. No construir hasta su sí; lo visible, con maqueta aprobada por Ángel.
+- **161, parte 1: autorizada por el PM (1-ene, 16:03 UTC), en construcción.** Copia `$SP/wt-topes`, rama `adm-topes-paciente`, encima del 160; migración 1539. Su PR, después de que se una el 160. Sin texto ni pantalla nueva: solo los avisos que ya existen.
+  - Quien tiene expediente en el servicio no cuenta para los topes ni lo detienen. De los demás, al día: 10 quejas y 10 mensajes sin turno por red, y 20 de cada uno por servicio. Entrar: 120 en 10 minutos por red, solo para ellos y solo la primera vez desde ese teléfono.
+  - Hecho: migración (la genera `/tmp/gen.py`; ya vive en la rama), lista de la 999, y `entrada-del-paciente.ts` manda `p_ip` en la queja y el mensaje.
+  - Falta: `src/tipos/bd.ts` (`p_ip?: string` en `atencion_escribir` y `atencion_queja`), prueba 1539 con dos hospitales, un renglón en la especificación §3.1, unitarias de `entrada-del-paciente.test.ts`, todas las pruebas, PR, Acceso (con MCP), Seguridad repite, y sha al PM.
+  - Trampas: la migración va antes que la app, por eso `p_ip` es opcional; al cambiar de firma se pierden los permisos y hay que darlos otra vez; `banom.sh <números>` recrea la base `banom` con las migraciones de `wt-nombre`, no de `wt-topes`.
+- **161, parte 2 (turnos): no empezar.** El PM le pregunta a Ángel si solo aviso y lista para quitarlos juntos, o también apartar lugares. Ya se le contestó que hoy el jefe no puede quitar un turno ni liberar su lugar. Lo visible, con maqueta aprobada.
 
 ## Relevo, 30-dic, 16:05 UTC
 
