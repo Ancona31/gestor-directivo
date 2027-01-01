@@ -109,6 +109,25 @@ begin
 end $$;
 reset role;
 
+-- Lo que es de una persona lo oye ella y nadie más, sea cual sea su papel; tampoco en su servicio ni en su hospital.
+insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto, tx)
+  select p.unidad_id, p.servicio_id, 'persona', 'aviso', p.id, (b.n + 45)::text::xid8 from public.personal p, base b;
+do $$
+declare h text; p record; v jsonb; v_entran int := 0;
+begin
+  foreach h in array array['a', 'b', 'e', 'f'] loop
+    for p in select * from personas loop
+      perform pg_temp.entrar(h, p.quien);
+      v := app.cambios_desde(pg_temp.cursor_en(44));
+      continue when not (v ->> 'acceso')::boolean;
+      v_entran := v_entran + 1;
+      assert v -> 'cambios' = jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('clase', 'aviso', 'sujeto', (select nullif(c.personal_id, pg_temp.id_de(h)) from app.contexto_acceso() c)))), format('%s %s oye lo suyo: %s', h, p.quien, v);
+    end loop;
+  end loop;
+  assert v_entran = 28, 'son 28 cuentas: ' || v_entran;
+end $$;
+delete from privado.registro_cambios where alcance = 'persona';
+
 -- Cerrada, bloqueada o dada de baja: no entra.
 update privado.actividad_sesiones set bloqueada_en = now() + interval '1 second' where sesion_id = pg_temp.id_de('a', 5);
 update public.sesiones_dispositivo set revocada_en = now() where id = pg_temp.id_de('a', 4);

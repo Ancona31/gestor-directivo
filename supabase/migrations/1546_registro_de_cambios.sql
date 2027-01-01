@@ -13,8 +13,9 @@
 create table privado.registro_cambios (
   unidad_id uuid not null,
   servicio_id uuid not null,
-  -- A quién le importa: a su servicio, a todo el hospital (lo que cruza servicios) o a una empresa proveedora en ese servicio.
-  alcance text not null check (alcance in ('servicio', 'hospital', 'empresa')),
+  -- A quién le importa: a su servicio, a todo el hospital (lo que cruza servicios), a una empresa proveedora en ese servicio o
+  -- solo a una persona (su acceso y sus avisos); en ese caso el sujeto es ella.
+  alcance text not null check (alcance in ('servicio', 'hospital', 'empresa', 'persona')),
   empresa_id uuid,
   clase text not null check (clase in ('paciente', 'pendiente', 'pase', 'estudio', 'cirugia', 'sala', 'junta', 'guardia', 'material',
                                        'catalogo_material', 'persona', 'acceso', 'ajuste', 'atencion', 'aviso')),
@@ -27,6 +28,7 @@ create table privado.registro_cambios (
 );
 create unique index registro_cambios_uno on privado.registro_cambios (servicio_id, tx, clase, sujeto, alcance, empresa_id, dia) nulls not distinct;
 create index registro_cambios_hospital on privado.registro_cambios (unidad_id, tx) where alcance = 'hospital';
+create index registro_cambios_persona on privado.registro_cambios (sujeto, tx) where alcance = 'persona';
 create index registro_cambios_edad on privado.registro_cambios (servicio_id, creado_en);
 alter table privado.registro_cambios enable row level security;
 alter table privado.registro_cambios force row level security;
@@ -74,8 +76,12 @@ begin
                    from public.proveedores_miembros m
                    join public.empresas_proveedoras e on e.id = m.referencia_externa and e.servicio_id = m.servicio_id and e.unidad_id = m.unidad_id
                   where m.personal_id = c.personal_id and m.unidad_id = c.unidad_id;
+    if found then
+      return query select 'persona', c.unidad_id, null::uuid, null::uuid, c.personal_id;
+    end if;
     return;
   end if;
+  return query select 'persona', c.unidad_id, null::uuid, null::uuid, c.personal_id;
   if v_servicio is not null and app.ambito() in ('jefe', 'personal') then
     return query select 'servicio', c.unidad_id, v_servicio, null::uuid, c.personal_id;
   end if;
@@ -97,7 +103,7 @@ declare
   v_cambios jsonb;
   t record;
 begin
-  select min(x.unidad_id::text)::uuid as unidad, md5(string_agg(concat_ws('/', x.alcance, x.unidad_id, x.servicio_id, x.empresa_id, x.persona_id), ',' order by x.alcance, x.empresa_id)) as quien,
+  select min(x.unidad_id::text)::uuid as unidad, min(x.persona_id::text)::uuid as persona, md5(string_agg(concat_ws('/', x.alcance, x.unidad_id, x.servicio_id, x.empresa_id, x.persona_id), ',' order by x.alcance, x.empresa_id)) as quien,
          array_agg(x.servicio_id) filter (where x.alcance = 'servicio') as servicios, bool_or(x.alcance = 'hospital') as hospital,
          array_agg(x.empresa_id) filter (where x.alcance = 'empresa') as empresas, array_agg(x.servicio_id) filter (where x.alcance = 'empresa') as en
     into t from app.temas_de_la_sesion() x;
@@ -126,6 +132,8 @@ begin
               select * from privado.registro_cambios a where t.hospital and a.unidad_id = v_unidad and a.alcance = 'hospital' and a.tx >= pg_snapshot_xmin(v_desde)
               union all
               select * from privado.registro_cambios a where a.servicio_id = any (t.en) and a.alcance = 'empresa' and a.empresa_id = any (t.empresas) and a.tx >= pg_snapshot_xmin(v_desde)
+              union all
+              select * from privado.registro_cambios a where a.alcance = 'persona' and a.sujeto = t.persona and a.unidad_id = v_unidad and a.tx >= pg_snapshot_xmin(v_desde)
             ) c where not pg_visible_in_snapshot(c.tx, v_desde) limit 201) r;
     if jsonb_array_length(v_cambios) > 200 then
       v_cambios := null;
