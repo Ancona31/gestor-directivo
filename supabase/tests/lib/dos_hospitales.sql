@@ -196,6 +196,7 @@ create function pg_temp.datos_de(h text, letra text default 'a') returns table (
     ('privado.credenciales_webauthn', jsonb_build_object('id', largo, 'auth_user_id', null)),
     ('privado.enlaces_acceso', jsonb_build_object('personal_id', null, 'para_piso', true)),
     ('privado.invitaciones_registro', jsonb_build_object('codigo', concat_ws('-', repeat(letra, 4), repeat(letra, 4), repeat(letra, 4)))),
+    ('privado.registro_cambios', jsonb_build_object('alcance', 'servicio', 'empresa_id', null)),
     ('privado.retos_webauthn', jsonb_build_object('reto', largo)),
     ('privado.solicitudes_acceso', jsonb_build_object('nombre', 'Solicitante ' || letra, 'categoria', 'residente', 'grado', 'R1', 'equipo', sha256(letra::bytea), 'servicio_hospital_id', null, 'personal_id', null)),
     ('privado.telefonos_personal', jsonb_build_object('telefono', '555000000' || n))) t (tabla, datos) $$;
