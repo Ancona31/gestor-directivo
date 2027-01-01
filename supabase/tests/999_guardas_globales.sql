@@ -580,7 +580,8 @@ begin
     ('app.cargadores_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.limite_bytes_bucket(text)', '{authenticated,service_role}'),
     ('app.extension_de_mime(text)', '{authenticated,service_role}'),
-    ('app.fn_reservar_archivo(public.tipo_archivo, text, bigint, text, uuid)', '{authenticated}'),
+    ('app.fn_reservar_archivo(public.tipo_archivo, text, bigint, text, uuid)', '{}'),  -- 1534: interna
+    ('app.revisar_tope_de_archivos(uuid, uuid, bigint)', '{}'), ('app.objetos_sin_confirmar(uuid)', '{service_role}'),  -- 1534
     ('app.fn_abrir_archivo(uuid, text)', '{authenticated}'),
     ('app.fn_anular_archivo(uuid, text)', '{authenticated}'),
     ('app.puede_subir_objeto(text, text)', '{authenticated}'),

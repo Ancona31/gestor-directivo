@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { byteaDeHex, type Archivo } from "@/lib/archivos/reglas";
+import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { clientePrivilegiado } from "./cliente";
 import { guardarMiniatura, llevaMiniatura } from "./miniaturas";
 
 /**
  * Archivos con la clave secreta (F0-14, migración 0018). Solo confirmar una subida: descargar el
  * objeto, calcular su SHA-256 aquí (no lo declara el cliente) y dejar que la base compruebe tamaño y
- * tipo contra lo reservado; si es una foto adjunta, de paso su miniatura.
+ * tipo contra lo reservado; si es una foto adjunta, de paso su miniatura. Lo que se subió y no quedó
+ * confirmado se borra de Storage (1534): es lo único que la app borra, y nunca se llegó a ver.
  * Quién puede pedirlo ya lo decidió la sesión del usuario antes de llegar aquí.
  */
 
@@ -40,7 +42,31 @@ export async function confirmarArchivoSubido(archivoId: string): Promise<Archivo
   const { data, error } = await bd
     .schema("app")
     .rpc("fn_confirmar_archivo", { p_archivo: archivoId, p_sha256: byteaDeHex(hex) });
+  // Lo que llegó no es lo reservado (tamaño o tipo): no se queda guardado.
+  if (error && codigoDeSqlstate(error.code) === "dato_invalido")
+    await borrarObjetos(bd, [{ bucket: fila.bucket, ruta: fila.ruta }]);
   if (error || !data)
     throw new Error(`fn_confirmar_archivo falló: ${error?.message ?? "sin fila"}`);
+  await borrarSinConfirmar(bd, archivoId);
   return data;
+}
+
+interface Objeto {
+  bucket: string;
+  ruta: string;
+}
+
+/** Nunca truena: lo que no se pudo borrar se intenta la siguiente vez. */
+async function borrarObjetos(bd: ReturnType<typeof clientePrivilegiado>, objetos: Objeto[]) {
+  for (const bucket of new Set(objetos.map((o) => o.bucket))) {
+    const rutas = objetos.filter((o) => o.bucket === bucket).map((o) => o.ruta);
+    const { error } = await bd.storage.from(bucket).remove(rutas);
+    if (error) console.error(`[archivos] no se borró lo sin confirmar: ${error.message}`);
+  }
+}
+
+/** Lo que se subió en este servicio y nadie confirmó a tiempo; la base dice cuáles (1534). */
+async function borrarSinConfirmar(bd: ReturnType<typeof clientePrivilegiado>, archivoId: string) {
+  const { data } = await bd.schema("app").rpc("objetos_sin_confirmar", { p_archivo: archivoId });
+  if (data?.length) await borrarObjetos(bd, data);
 }

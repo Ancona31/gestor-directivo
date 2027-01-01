@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/tipos/bd";
-import type { Archivo, TipoArchivo } from "@/lib/archivos/reglas";
+import type { Archivo } from "@/lib/archivos/reglas";
 import { confirmarArchivoSubido } from "@/lib/servidor/privilegiado/archivos";
 
 export { abrirArchivos } from "@/lib/servidor/abrir-archivos";
@@ -17,9 +17,10 @@ export {
  * firmar lo que la sesión ya abrió (privilegiado/lectura-de-archivos.ts): el navegador nunca lee de Storage
  * por su cuenta (1533).
  *
- * Flujo de una foto (cartilla, hoja de consumo):
+ * Flujo de una foto (adjuntos.ts, quirofano/solicitud-externa.ts):
  *   1. navegador: comprimirFoto() (src/lib/archivos/comprimir.ts)
- *   2. servidor:  prepararSubida() → bucket, ruta y token de subida (válido 2 h)
+ *   2. servidor:  la reserva de lo que se sube (p. ej. prepararSubidaAdjunto()) → bucket, ruta y token de
+ *                 subida (válido 2 h). La base pone los topes por persona y por servicio (1534).
  *   3. navegador: cliente.storage.from(bucket).uploadToSignedUrl(ruta, token, foto,
  *                 { contentType: mime, cacheControl: "0" })  — directo a Storage, sin pasar
  *                 por Vercel; cacheControl "0" para que el navegador no guarde la foto al leerla
@@ -38,42 +39,6 @@ export interface SubidaPreparada {
   token: string;
   /** URL de subida firmada (PUT), por si el cliente no usa supabase-js. */
   urlFirmada: string;
-}
-
-/** Reserva el archivo y pide a Storage la URL firmada de subida para esa ruta. */
-export async function prepararSubida(
-  cliente: Cliente,
-  entrada: {
-    tipo: TipoArchivo;
-    mime: string;
-    bytes: number;
-    recurso?: { tipo: string; id: string };
-  },
-): Promise<SubidaPreparada> {
-  const { data: reservado, error } = await cliente.schema("app").rpc("fn_reservar_archivo", {
-    p_tipo: entrada.tipo,
-    p_mime: entrada.mime,
-    p_bytes: entrada.bytes,
-    p_recurso_tipo: entrada.recurso?.tipo,
-    p_recurso_id: entrada.recurso?.id,
-  });
-  if (error || !reservado) {
-    throw new Error(`No se pudo reservar el archivo: ${error?.message ?? "sin fila"}`);
-  }
-  // Con la sesión del usuario: Storage evalúa la política de inserción (solo la ruta reservada).
-  const { data: firmada, error: errorFirma } = await cliente.storage
-    .from(reservado.bucket)
-    .createSignedUploadUrl(reservado.ruta);
-  if (errorFirma || !firmada) {
-    throw new Error(`Storage no firmó la subida: ${errorFirma?.message ?? "sin URL"}`);
-  }
-  return {
-    archivoId: reservado.id,
-    bucket: reservado.bucket,
-    ruta: reservado.ruta,
-    token: firmada.token,
-    urlFirmada: firmada.signedUrl,
-  };
 }
 
 /**

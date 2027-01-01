@@ -1,11 +1,15 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { confirmarSubida, prepararSubida, urlDeLectura } from "../src/lib/servidor/archivos";
+import { prepararSubidaAdjunto } from "../src/lib/servidor/adjuntos";
+import { confirmarSubida, urlDeLectura } from "../src/lib/servidor/archivos";
+import { nssFicticio } from "./apoyo/censo";
 import {
   clienteAnonimo,
+  clienteDePruebas,
   dispositivoDe,
   haySupabase,
   motivoSinSupabase,
+  psql,
   sembrarServicio,
 } from "./apoyo/supabase";
 
@@ -15,9 +19,24 @@ import {
 // servidor con la sesión del dispositivo, que es lo que hará cada pantalla.
 test.skip(!haySupabase, motivoSinSupabase);
 
+/** Un internamiento para colgarle los archivos. */
+async function ingresar(c: Awaited<ReturnType<typeof dispositivoDe>>): Promise<string> {
+  const { data, error } = await c.schema("app").rpc("fn_ingresar_paciente", {
+    p_clave_idempotencia: randomUUID(),
+    p_nombre_completo: "Paciente Ficticio De Archivos",
+    p_via_ingreso: "urgencias",
+    p_nss: nssFicticio(),
+    p_agregado: "1F1980OR",
+    p_diagnostico_cie10: "T14.2",
+    p_diagnostico_texto: "Fractura de prueba",
+  } as never);
+  if (error) throw new Error(`ingreso: ${error.message}`);
+  return (data as { estancia_id: string }).estancia_id;
+}
+
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
-test("subir una cartilla, confirmarla y leerla solo desde su servicio", async () => {
+test("subir una foto, confirmarla y leerla solo desde su servicio", async () => {
   test.setTimeout(60_000);
   const a = await sembrarServicio();
   const b = await sembrarServicio();
@@ -28,22 +47,23 @@ test("subir una cartilla, confirmarla y leerla solo desde su servicio", async ()
 
   // (El contenido no tiene que ser un JPEG real: Storage solo revisa el tipo declarado.)
   const foto = new Uint8Array(randomBytes(4096));
-  const subida = await prepararSubida(residenteA, {
-    tipo: "cartilla",
+  const subida = await prepararSubidaAdjunto(residenteA, await ingresar(residenteA), {
+    tipo: "estudio",
+    modalidad: "rx",
     mime: "image/jpeg",
     bytes: foto.byteLength,
   });
-  expect(subida.bucket).toBe("temporal");
-  expect(subida.ruta.startsWith(`${a.servicioId}/cartilla/`)).toBe(true);
+  expect(subida.bucket).toBe("evidencia");
+  expect(subida.ruta.startsWith(`${a.servicioId}/estudio/`)).toBe(true);
 
   // Nadie más firma una subida a esa ruta, ni a una inventada
-  const ajena = await residenteB.storage.from("temporal").createSignedUploadUrl(subida.ruta);
+  const ajena = await residenteB.storage.from("evidencia").createSignedUploadUrl(subida.ruta);
   expect(ajena.error).not.toBeNull();
-  const mismaUnidad = await otroDeA.storage.from("temporal").createSignedUploadUrl(subida.ruta);
+  const mismaUnidad = await otroDeA.storage.from("evidencia").createSignedUploadUrl(subida.ruta);
   expect(mismaUnidad.error).not.toBeNull();
   const inventada = await residenteA.storage
-    .from("temporal")
-    .createSignedUploadUrl(`${a.servicioId}/cartilla/2026/11/inventada.jpg`);
+    .from("evidencia")
+    .createSignedUploadUrl(`${a.servicioId}/estudio/2026/11/inventada.jpg`);
   expect(inventada.error).not.toBeNull();
 
   // Subida directa a Storage con el token
@@ -76,30 +96,30 @@ test("subir una cartilla, confirmarla y leerla solo desde su servicio", async ()
 
   // Ninguna sesión lee de Storage ni firma, tampoco la que lo subió: solo el servidor
   for (const quien of [residenteA, otroDeA]) {
-    const bucket = quien.storage.from("temporal");
+    const bucket = quien.storage.from("evidencia");
     expect((await bucket.download(subida.ruta)).error).not.toBeNull();
     expect((await bucket.createSignedUrl(subida.ruta, 60)).error).not.toBeNull();
     const varias = await bucket.createSignedUrls([subida.ruta], 60);
     expect(varias.error ?? varias.data?.[0]?.error).toBeTruthy();
-    expect((await bucket.list(`${a.servicioId}/cartilla`)).data ?? []).toEqual([]);
+    expect((await bucket.list(`${a.servicioId}/estudio`)).data ?? []).toEqual([]);
   }
 
   // Otro servicio y anónimo: ni URL firmada ni descarga
   await expect(urlDeLectura(residenteB, subida.archivoId)).rejects.toThrow();
-  expect((await residenteB.storage.from("temporal").download(subida.ruta)).error).not.toBeNull();
+  expect((await residenteB.storage.from("evidencia").download(subida.ruta)).error).not.toBeNull();
   expect(
-    (await residenteB.storage.from("temporal").createSignedUrl(subida.ruta, 60)).error,
+    (await residenteB.storage.from("evidencia").createSignedUrl(subida.ruta, 60)).error,
   ).not.toBeNull();
-  expect((await anonimo.storage.from("temporal").download(subida.ruta)).error).not.toBeNull();
-  expect(anonimo.storage.from("temporal").getPublicUrl(subida.ruta).data.publicUrl).toBeTruthy();
+  expect((await anonimo.storage.from("evidencia").download(subida.ruta)).error).not.toBeNull();
+  expect(anonimo.storage.from("evidencia").getPublicUrl(subida.ruta).data.publicUrl).toBeTruthy();
   const publica = await fetch(
-    anonimo.storage.from("temporal").getPublicUrl(subida.ruta).data.publicUrl,
+    anonimo.storage.from("evidencia").getPublicUrl(subida.ruta).data.publicUrl,
   );
   expect(publica.status).not.toBe(200);
   expect((await anonimo.from("archivos").select("id")).data ?? []).toHaveLength(0);
 
   // Sin borrado desde la app: remove no quita nada
-  await residenteA.storage.from("temporal").remove([subida.ruta]);
+  await residenteA.storage.from("evidencia").remove([subida.ruta]);
   const sigue = await urlDeLectura(residenteA, subida.archivoId);
   expect((await fetch(sigue.url)).status).toBe(200);
 
@@ -112,18 +132,33 @@ test("lo subido distinto de lo reservado no se confirma; tamaño y formato se va
   const a = await sembrarServicio();
   const residente = await dispositivoDe(a.servicioId, a.residente);
 
+  const estancia = await ingresar(residente);
+
   await expect(
-    prepararSubida(residente, { tipo: "cartilla", mime: "image/jpeg", bytes: 11 * 1024 * 1024 }),
+    prepararSubidaAdjunto(residente, estancia, {
+      tipo: "documento",
+      titulo: "Hoja",
+      mime: "application/pdf",
+      bytes: 11 * 1024 * 1024,
+    }),
   ).rejects.toThrow(/MB/);
   await expect(
-    prepararSubida(residente, { tipo: "cartilla", mime: "application/pdf", bytes: 100 }),
+    prepararSubidaAdjunto(residente, estancia, {
+      tipo: "estudio",
+      modalidad: "rx",
+      mime: "application/pdf" as never,
+      bytes: 100,
+    }),
   ).rejects.toThrow(/Formato/);
-  await expect(
-    prepararSubida(residente, { tipo: "pdf_snapshot", mime: "application/pdf", bytes: 100 }),
-  ).rejects.toThrow(/permiso/);
+  // La reserva general es interna (1534)
+  const general = await residente
+    .schema("app")
+    .rpc("fn_reservar_archivo", { p_tipo: "otro", p_mime: "application/pdf", p_bytes: 100 });
+  expect(general.error?.code).toBe("42501");
 
-  const subida = await prepararSubida(residente, {
-    tipo: "otro",
+  const subida = await prepararSubidaAdjunto(residente, estancia, {
+    tipo: "documento",
+    titulo: "Hoja",
     mime: "application/pdf",
     bytes: 100,
   });
@@ -134,6 +169,53 @@ test("lo subido distinto de lo reservado no se confirma; tamaño y formato se va
     });
   expect(subido.error).toBeNull();
   await expect(confirmarSubida(residente, subida.archivoId)).rejects.toThrow(/no coincide/);
+  // Lo que no es lo reservado no se queda en Storage
+  const queda = await clienteDePruebas().storage.from(subida.bucket).download(subida.ruta);
+  expect(queda.error).not.toBeNull();
   // Pendiente: no se puede abrir
   await expect(urlDeLectura(residente, subida.archivoId)).rejects.toThrow();
+});
+
+test("lo que se subió y nadie confirmó a tiempo se borra con la siguiente foto del servicio", async () => {
+  const a = await sembrarServicio();
+  const vecino = await sembrarServicio();
+  const bd = clienteDePruebas();
+  const subir = async (servicio: typeof a) => {
+    const c = await dispositivoDe(servicio.servicioId, servicio.residente);
+    const estancia = await ingresar(c);
+    const foto = new Uint8Array(randomBytes(64));
+    const una = async () => {
+      const r = await prepararSubidaAdjunto(c, estancia, {
+        tipo: "estudio",
+        modalidad: "rx",
+        mime: "image/jpeg",
+        bytes: foto.byteLength,
+      });
+      const { error } = await c.storage
+        .from(r.bucket)
+        .uploadToSignedUrl(r.ruta, r.token, foto, { contentType: "image/jpeg" });
+      expect(error).toBeNull();
+      return r;
+    };
+    return { c, una };
+  };
+  const existe = async (r: { bucket: string; ruta: string }) =>
+    (await bd.storage.from(r.bucket).download(r.ruta)).error === null;
+
+  const propio = await subir(a);
+  const ajeno = await subir(vecino);
+  const vieja = await propio.una();
+  const reciente = await propio.una();
+  const deLaVecina = await ajeno.una();
+  for (const r of [vieja, deLaVecina])
+    psql(
+      `set session_replication_role = replica;
+       update public.archivos set creado_en = now() - interval '26 hours' where id = '${r.archivoId}'`,
+    );
+
+  await expect(confirmarSubida(propio.c, vieja.archivoId)).rejects.toThrow(/venció/);
+  await confirmarSubida(propio.c, (await propio.una()).archivoId);
+  expect(await existe(vieja)).toBe(false);
+  expect(await existe(reciente)).toBe(true);
+  expect(await existe(deLaVecina)).toBe(true);
 });

@@ -29,6 +29,10 @@ begin
   return n;
 end $$;
 
+-- La reserva general es interna (1534): la llaman otras funciones, con la sesión de quien sube.
+create function pg_temp.reservar(p_tipo public.tipo_archivo, p_mime text, p_bytes bigint, p_recurso_tipo text default null, p_recurso_id uuid default null)
+returns public.archivos language sql security definer as $$ select app.fn_reservar_archivo($1, $2, $3, $4, $5) $$;
+
 create or replace function pg_temp.como(usuario uuid) returns void
 language sql as $$ select set_config('request.jwt.claim.sub', coalesce(usuario::text, ''), true) $$;
 
@@ -165,7 +169,8 @@ select pg_temp.entrar_al_piso('00000000-0000-0000-0000-0000000000c3');
 do $$
 declare a public.archivos;
 begin
-  a := app.fn_reservar_archivo('cartilla', 'image/jpeg', 480000, 'estancia', '00000000-0000-0000-0000-00000000ee01');
+  assert pg_temp.error_de($q$select app.fn_reservar_archivo('otro', 'application/pdf', 100)$q$) like '42501:%', 'la general no se llama desde la app (1534)';
+  a := pg_temp.reservar('cartilla', 'image/jpeg', 480000, 'estancia', '00000000-0000-0000-0000-00000000ee01');
   perform pg_temp.guardar('cartilla', a);
   assert a.bucket = 'temporal' and a.servicio_id = '00000000-0000-0000-0000-0000000000b1'
      and a.unidad_id = '00000000-0000-0000-0000-0000000000a1', a::text;
@@ -176,31 +181,31 @@ begin
   assert a.creado_por_sesion = '00000000-0000-0000-0000-0000000000d1'
      and a.creado_por = '00000000-0000-0000-0000-0000000000c3', 'sesión y nombre declarado';
 
-  a := app.fn_reservar_archivo('otro', 'application/pdf', 1000);
+  a := pg_temp.reservar('otro', 'application/pdf', 1000);
   perform pg_temp.guardar('otro', a);
   assert a.bucket = 'evidencia' and a.caduca_en is null and a.ruta like '%.pdf';
 
   -- Lo que el personal no sube, formatos, tamaños y recursos
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('pdf_snapshot', 'application/pdf', 100)$q$)
+  assert pg_temp.error_de($q$select pg_temp.reservar('pdf_snapshot', 'application/pdf', 100)$q$)
     like '42501:%', 'el snapshot es del servidor';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('documento_conflicto', 'application/pdf', 100)$q$)
+  assert pg_temp.error_de($q$select pg_temp.reservar('documento_conflicto', 'application/pdf', 100)$q$)
     like '42501:%', 'el documento de conflicto es del jefe';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('respaldo', 'application/gzip', 100)$q$)
+  assert pg_temp.error_de($q$select pg_temp.reservar('respaldo', 'application/gzip', 100)$q$)
     like '42501:%', 'el respaldo es del servidor';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('cartilla', 'application/pdf', 100)$q$)
+  assert pg_temp.error_de($q$select pg_temp.reservar('cartilla', 'application/pdf', 100)$q$)
     like '22023:%Formato%', 'la cartilla es imagen';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('otro', 'text/html', 100)$q$)
+  assert pg_temp.error_de($q$select pg_temp.reservar('otro', 'text/html', 100)$q$)
     like '22023:%Formato%', 'html no';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('cartilla', 'image/jpeg', 10485761)$q$)
+  assert pg_temp.error_de($q$select pg_temp.reservar('cartilla', 'image/jpeg', 10485761)$q$)
     like '22023:%MB%', 'más de 10 MB en temporal';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('cartilla', 'image/jpeg', 0)$q$) like '22023:%';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('cartilla', 'image/jpeg', 10,
+  assert pg_temp.error_de($q$select pg_temp.reservar('cartilla', 'image/jpeg', 0)$q$) like '22023:%';
+  assert pg_temp.error_de($q$select pg_temp.reservar('cartilla', 'image/jpeg', 10,
     'estancia', '00000000-0000-0000-0000-00000000ee02')$q$) like 'P0002:%', 'estancia de otro servicio';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('cartilla', 'image/jpeg', 10,
+  assert pg_temp.error_de($q$select pg_temp.reservar('cartilla', 'image/jpeg', 10,
     'paciente', '00000000-0000-0000-0000-00000000aa02')$q$) like 'P0002:%', 'paciente de otra unidad';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('cartilla', 'image/jpeg', 10,
+  assert pg_temp.error_de($q$select pg_temp.reservar('cartilla', 'image/jpeg', 10,
     'conflicto', gen_random_uuid())$q$) like 'P0002:%', 'tipo de recurso no admitido desde la app';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('cartilla', 'image/jpeg', 10, 'estancia', null)$q$)
+  assert pg_temp.error_de($q$select pg_temp.reservar('cartilla', 'image/jpeg', 10, 'estancia', null)$q$)
     like 'P0002:%', 'recurso incompleto';
 
   -- Sin insert ni update directos
@@ -351,15 +356,15 @@ begin
   assert pg_temp.objetos_visibles() = 0;
   assert pg_temp.error_de(format($q$select * from app.fn_abrir_archivo('%s')$q$, pg_temp.k('cartilla')))
     like 'P0002:%';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('cartilla', 'image/jpeg', 10)$q$) like '42501:%';
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('hoja_consumo', 'image/webp', 2000)$q$) like '42501:%';
+  assert pg_temp.error_de($q$select pg_temp.reservar('cartilla', 'image/jpeg', 10)$q$) like '42501:%';
+  assert pg_temp.error_de($q$select pg_temp.reservar('hoja_consumo', 'image/webp', 2000)$q$) like '42501:%';
 end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000000000d4');  -- kiosko A
 do $$
 begin
   assert (select count(*) from public.archivos) = 0 and pg_temp.objetos_visibles() = 0;
-  assert pg_temp.error_de($q$select app.fn_reservar_archivo('otro', 'image/jpeg', 10)$q$) like '42501:%';
+  assert pg_temp.error_de($q$select pg_temp.reservar('otro', 'image/jpeg', 10)$q$) like '42501:%';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-0000000000d6');  -- pantalla A
 do $$
