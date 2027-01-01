@@ -141,6 +141,11 @@ begin
   perform pg_temp.cambio('b', 'servicio', 'pendiente', s, 30 + s % 2) from generate_series(1, 200) s;
   perform pg_temp.cambio('b', 'servicio', 'pendiente', s, 32) from generate_series(1, 200) s;
   assert jsonb_array_length(app.cambios_desde(pg_temp.cursor_en(30)) -> 'cambios') = 200, 'sin repetir';
+  -- Si es de toda la clase, no dice de quién.
+  perform pg_temp.cambio('b', 'servicio', 'guardia', 1, 40);
+  update privado.registro_cambios set sujeto = servicio_id where clase = 'guardia';
+  assert app.cambios_desde(pg_temp.cursor_en(39)) -> 'cambios' = '[{"clase": "guardia"}]', 'toda la clase';
+  delete from privado.registro_cambios where clase = 'guardia';
 end $$;
 
 -- Anotar: un renglón por guardado, clase y sujeto; y de quién es lo decide quien anota, con llave al servicio y su hospital.
