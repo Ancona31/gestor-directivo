@@ -129,7 +129,7 @@ begin
   foreach f in array array['app.fn_valoracion_no_apta(uuid, text, text, text, jsonb, uuid, jsonb)',
                            'app.fn_contestar_interconsulta(uuid, text, text, jsonb, uuid)',
                            'app.fn_agregar_pedido(uuid, jsonb, jsonb)', 'app.fn_deshacer_vuelta(uuid)',
-                           'app.hilos_de_valoracion()'] loop
+                           'app.hilos_de_valoracion(uuid[])'] loop
     assert has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE'), f;
   end loop;
   foreach f in array array['app.hilo_fase(public.pendientes)', 'app.hilo_dueno(uuid, public.tipo_valoracion)',
