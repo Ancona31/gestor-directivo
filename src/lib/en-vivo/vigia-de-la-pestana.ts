@@ -7,9 +7,14 @@ import { pedirRevisarSesion } from "@/lib/navegacion/sesion-cerrada";
 import { sinConexionCallada } from "@/lib/navegacion/acciones";
 import { leerAparte } from "@/lib/navegacion/fila";
 import { alSoltarOcupacion } from "@/lib/navegacion/momento-seguro";
-import { suscribirCambios, transporteDeCambios, transporteSoloSondeo } from "./conexion";
+import {
+  reabrirCambios,
+  suscribirCambios,
+  transporteDeCambios,
+  transporteSoloSondeo,
+} from "./conexion";
 import type { AvisoDeCambios } from "./cursor";
-import { crearVigia, type Mirador, type Mirando, type Vigia } from "./desde";
+import { crearVigia, type LoQueCambio, type Mirador, type Mirando, type Vigia } from "./desde";
 
 const RESPIRO_MS = 1_000;
 
@@ -25,16 +30,36 @@ interface Encendida {
 let encendida: Encendida | null = null;
 const mirando = new Set<Mirando>();
 let respiro: ReturnType<typeof setTimeout> | null = null;
+/** Quien mira: de sus canales son los que están abiertos. */
+let quien: string | null = null;
+
+/** ¿Cambió el acceso de quien mira? Sus canales pueden ser otros. */
+function revisarAcceso(cambios: LoQueCambio): void {
+  if (cambios === "todo" || quien === null) return;
+  if (cambios.some((c) => c.clase === "acceso" && c.sujeto === quien)) reabrirCambios();
+}
 
 function encender(): Encendida {
   const vigia = crearVigia({
     visible: () => document.visibilityState === "visible",
-    preguntar: async (cursor) =>
-      (await leerAparte("cambiosDesde", { cursor }).catch(sinConexionCallada)) ?? null,
+    preguntar: async (cursor) => {
+      const r = (await leerAparte("cambiosDesde", { cursor }).catch(sinConexionCallada)) ?? null;
+      if (r?.acceso) revisarAcceso(r.cambios);
+      return r;
+    },
     // La sesión se bloqueó, terminó o ya no es de aquí: la pantalla lo comprueba y sale.
     sinAcceso: pedirRevisarSesion,
   });
-  const quitar = suscribirCambios({ alAviso: vigia.aviso, alEstado: vigia.estado }, transporte);
+  const quitar = suscribirCambios(
+    {
+      alAviso: (a) => {
+        vigia.aviso(a);
+        revisarAcceso(a.cambios);
+      },
+      alEstado: vigia.estado,
+    },
+    transporte,
+  );
   // Al cerrar una hoja, el <dialog> tarda un cuadro en soltar `open`.
   const yaMismo = () => setTimeout(() => mirando.forEach((m) => m.yaMismo()), 0);
   // Un teléfono puede dormir el websocket sin que el canal se entere: al volver se pregunta.
@@ -62,6 +87,9 @@ function encender(): Encendida {
 export function mirarCambios(m: Mirador): Mirando {
   if (respiro) clearTimeout(respiro);
   respiro = null;
+  // En la computadora del piso entra otra persona sin que la conexión se haya cerrado.
+  if (m.yo && quien && m.yo !== quien) reabrirCambios();
+  quien = m.yo ?? quien;
   encendida ??= encender();
   const este = encendida.vigia.mirar(m);
   mirando.add(este);

@@ -41,7 +41,8 @@ vi.mock("@/lib/datos/entorno", () => ({
   entornoPublicoSupabase: () => ({ url: "http://x", clavePublica: "x" }),
 }));
 
-const { transporteDeCambios, transporteSupabase } = await import("./conexion");
+const { reabrirCambios, suscribirCambios, transporteDeCambios, transporteSupabase } =
+  await import("./conexion");
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -109,6 +110,33 @@ describe("los canales del registro de cambios", () => {
     canales.slice(3).forEach((c) => c.va("SUBSCRIBED"));
     expect(estados).toEqual([true, false, true]);
     cerrar();
+  });
+
+  it("al pedirlos otra vez suelta los de antes y abre los que la base diga ahora", async () => {
+    reabrirCambios();
+    expect(canales).toEqual([]);
+    const estados: boolean[] = [];
+    const avisos: unknown[] = [];
+    const quitar = suscribirCambios(
+      { alAviso: (a) => avisos.push(a), alEstado: (v) => estados.push(v) },
+      () => transporteDeCambios(pedir),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const viejos = [...canales];
+    viejos.forEach((c) => c.va("SUBSCRIBED"));
+    pedir.mockResolvedValueOnce({ topicos: ["cambios:persona:9"], token: "t", expira: Infinity });
+    reabrirCambios();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(estados).toEqual([true, false]);
+    viejos[0].oir({ payload: AVISO });
+    expect(avisos).toEqual([]);
+    expect(canales.slice(3).map((c) => c.tema)).toEqual(["cambios:persona:9"]);
+    canales[3].va("SUBSCRIBED");
+    canales[3].oir({ payload: AVISO });
+    expect(estados).toEqual([true, false, true]);
+    expect(avisos).toHaveLength(1);
+    quitar();
+    await vi.advanceTimersByTimeAsync(1_000);
   });
 
   it("los temas de hoy siguen igual: uno solo, con su evento", async () => {
