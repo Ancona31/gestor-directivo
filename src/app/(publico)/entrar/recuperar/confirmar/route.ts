@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { respuestaSinCanje } from "@/lib/acceso/canje";
 import { clienteServidor } from "@/lib/datos/servidor";
 import { recuperacionActiva } from "@/lib/servidor/recuperacion";
 
@@ -8,6 +9,8 @@ import { recuperacionActiva } from "@/lib/servidor/recuperacion";
  * Supabase use {{ .TokenHash }} con type=recovery hacia esta ruta.
  */
 export async function GET(request: NextRequest) {
+  const sinCanje = respuestaSinCanje(request);
+  if (sinCanje) return sinCanje;
   const fuera = (ruta: string) =>
     NextResponse.redirect(new URL(ruta, request.nextUrl.origin), { status: 303 });
   if (!(await recuperacionActiva())) return fuera("/entrar/recuperar");
