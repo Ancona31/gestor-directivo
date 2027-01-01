@@ -14,7 +14,7 @@ import {
 } from "./apoyo/mi-servicio-bloques";
 import { cajaVisible } from "./apoyo/caja-visible";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { haySupabase, ipDePrueba, leerPorCambios, motivoSinSupabase, psql } from "./apoyo/supabase";
+import { haySupabase, ipDePrueba, motivoSinSupabase, psql } from "./apoyo/supabase";
 
 /**
  * «Mi servicio» no se relee con lo que solo es de Piso (un paciente que no se opera), pero sí con lo
@@ -138,51 +138,10 @@ test("quien acomoda la cola relee una sola vez, sin recargar la página", async 
   // Le llega el aviso de Quirófano de lo que acaba de guardar, y no relee otra vez.
   await expect(() =>
     expect(avisos).toContainEqual(
-      expect.objectContaining({
-        tema: expect.stringMatching(
-          // El orden de la cola es solo del servicio: con el registro de cambios no avisa a los demás.
-          `^(quirofano:${e.unidadId}|cambios:servicio:${e.servicioId})$`,
-        ),
-        por: e.jefePersonal,
-      }),
+      expect.objectContaining({ tema: `quirofano:${e.unidadId}`, por: e.jefePersonal }),
     ),
   ).toPass({ timeout: 10_000 });
   await page.waitForTimeout(3_000);
   expect(n).toEqual({ lecturas: 0, relecturas: 1 });
   await ctx.close();
-});
-
-test("con el registro de cambios: un cambio, una lectura; y el interruptor se mueve con la pantalla abierta", async ({
-  browser,
-}) => {
-  const d = await clienteJefe(e.j);
-  const s = Math.random().toString(16).slice(2, 6);
-  const solo = await ingresar(d, `Piso Prueba Ajeno ${s}`, "343", false);
-  const suyo = await ingresar(d, `Piso Prueba Propio ${s}`, "344", true);
-  const mover = (activo: boolean) => leerPorCambios(e.servicioId, activo, ["piso", "quirofano"]);
-  mover(true);
-  try {
-    const { ctx, page, n } = await abrir(browser);
-    const total = () => n.lecturas + n.relecturas;
-    await pendiente(d, solo, "Hablar con el familiar");
-    await page.waitForTimeout(4_000);
-    expect(total(), "lo de quien no sale ahí no la relee").toBe(0);
-    await pendiente(d, suyo, "Pedir el consentimiento");
-    await expect(() => expect(total()).toBeGreaterThan(0)).toPass({ timeout: 5_000 });
-    await page.waitForTimeout(4_000);
-    expect(total(), "el marco del piso no la repite").toBe(1);
-    // Apagado y encendido otra vez, sin recargar: lo que pasa sigue llegando.
-    for (const activo of [false, true]) {
-      mover(activo);
-      for (const texto of ["Revisar la férula", "Revisar el vendaje"]) {
-        const antes = total();
-        await pendiente(d, suyo, `${texto} ${activo}`);
-        await expect(() => expect(total()).toBeGreaterThan(antes)).toPass({ timeout: 10_000 });
-        await page.waitForTimeout(4_000);
-      }
-    }
-    await ctx.close();
-  } finally {
-    mover(process.env.E2E_POR_CAMBIOS === "1");
-  }
 });

@@ -12,8 +12,6 @@ export const CLASES = [
   "pase",
   "estudio",
   "cirugia",
-  /** El paciente de una cirugía, para quien enseña los de todo el hospital. */
-  "operado",
   "sala",
   "junta",
   "guardia",
@@ -24,6 +22,10 @@ export const CLASES = [
   "ajuste",
   "atencion",
   "aviso",
+  /** Lo asignado a quien mira: solo le llega a esa persona. */
+  "asignado",
+  /** Un pendiente que se repite nació, cambió o terminó, o su paciente salió o volvió. */
+  "serie",
 ] as const;
 export type Clase = (typeof CLASES)[number];
 

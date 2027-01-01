@@ -59,7 +59,7 @@ describe("«Todas las cirugías» se lee con la mesa, sin esperarla", () => {
     expect(c?.lectura).toBeTruthy();
     expect(b.pedidas).toContain("mesa_cirugias");
     // La huella, antes que cualquier dato (también el de la lista).
-    expect(b.pedidas[0]).toBe("huella_de_quirofano");
+    expect(b.pedidas[0]).toBe("quirofano_version");
     b.soltar();
     await expect(c!.cirugias).resolves.toEqual(LISTA);
   });

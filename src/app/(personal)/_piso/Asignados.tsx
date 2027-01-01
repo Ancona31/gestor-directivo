@@ -146,9 +146,11 @@ export function ProveedorAsignados({
   }, []);
 
   const actual = useRef(huella(s.lista));
+  const suyos = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     actual.current = huella(s.lista);
-  }, [s.lista]);
+    suyos.current = s.conocidos && new Set(s.lista.map((a) => a.estanciaId));
+  }, [s.lista, s.conocidos]);
   const abridor = useRef<Abrir | null>(null);
 
   // «Visto» (0602): solo el residente (quien recibe asignaciones), con la pestaña a la vista. Lo ya
@@ -204,6 +206,7 @@ export function ProveedorAsignados({
     const esta = mirarLectura<AsignadoAMi[]>({
       clases: "asignados",
       cursor: sinInicial ? null : cursorRef.current,
+      suyos: () => suyos.current,
       leer: () => leerAparte("asignadosConCursor").catch(fallaDeAccionCallada),
       recibir: (l) => {
         const cambio = huella(l) !== actual.current;

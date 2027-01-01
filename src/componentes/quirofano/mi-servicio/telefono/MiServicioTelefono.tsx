@@ -162,7 +162,6 @@ import {
   type PestanaCola,
   type VistaTel,
 } from "./logica";
-import type { PintarUrgencias } from "../tipos-urgencias";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { FranjaLiberar } from "../../mesa/oficial/FranjaLiberar";
 import { DeMemoriaMs } from "../DeMemoriaMs";
@@ -255,7 +254,7 @@ type OpcionesProgramar = SoloRevisar & {
 export interface PropsMiServicioTelefono {
   carga: CargaMiServicio;
   /** «Urgencias N» con su hoja (lo arma la página). */
-  urgencias?: PintarUrgencias;
+  urgencias?: ReactNode;
   /** «N sin cierre», «N sin código» (lo arma la página). */
   /** `?programar=<estancia|cirugía>`: llega tomada (una vez). */
   programar?: string | null;
@@ -295,7 +294,7 @@ const vistaDeLaDireccion = (modo: ModoPantalla, carga: CargaMiServicio): VistaTe
  */
 export function MiServicioTelefono({
   carga,
-  urgencias,
+  urgencias = null,
   programar = null,
   llegada = 0,
   alSoltarLlegada,
@@ -1565,7 +1564,7 @@ export function MiServicioTelefono({
       <div className="mst-fila mst-pills">
         {segmentos}
         {botonCola}
-        {urgencias?.(datos.resto.urgencias)}
+        {urgencias}
         <PendientesMs avisos={datos.avisos} zona={zona} alGuardar={() => void datos.recargar()} />
         <span className="mst-hueco" />
         {botonDeshacer}
@@ -2001,7 +2000,7 @@ export function MiServicioTelefono({
                   />
                 ) : null}
                 {botonCola}
-                {urgencias?.(datos.resto.urgencias)}
+                {urgencias}
               </PieTelefono>
             )}
           </>
@@ -2071,8 +2070,8 @@ export function MiServicioTelefono({
             cirugia={ficha}
             lectura={lectura}
             cirujanos={carga.cirujanos}
-            sinComoSale={datos.resto.sinComoSale}
-            sinIngresar={datos.resto.sinIngresar}
+            sinComoSale={carga.sinComoSale}
+            sinIngresar={carga.sinIngresar}
             ocupado={ocupado}
             error={errorFicha}
             alCerrar={() => {

@@ -130,13 +130,8 @@ test("lo de Piso de quien solo está en una semana adelantada la tira de la memo
   psql(`select app.colegiada_al_dia('${uuid(e.unidadId)}', now())`);
   // Al quedar en vivo, Quirófano y el marco de Piso comparan una vez con la base. Si lo hacen después del cambio, releen
   // y está bien: aquí se mide lo que hace el aviso, así que se espera a que las dos hayan contestado.
-  const comparadas = (
-    [
-      ["versionDeQuirofano", "cambiosDesde"],
-      ["versionDelPiso", "cambiosDesde"],
-    ] as const
-  ).map((nombres) =>
-    seguirPeticiones(page, (r) => nombres.some((x) => rutaAparte(x).test(r.url()))),
+  const comparadas = ([["versionDeQuirofano"], ["versionDelPiso", "cambiosDesde"]] as const).map(
+    (nombres) => seguirPeticiones(page, (r) => nombres.some((x) => rutaAparte(x).test(r.url()))),
   );
   await abrirSemana(page, e);
   const camaEnMemoria = (cama: string) =>

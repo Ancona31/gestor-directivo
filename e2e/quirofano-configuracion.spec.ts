@@ -334,20 +334,35 @@ test.describe("escritorio 1280", () => {
     await entrarJefe(page, j);
     await estrenar(page);
     await listo(page);
-    await page.goto(`${RUTA}/festivos?anio=2027`);
+    // El año que entra, sin depender de cuándo corra; al final, el que está en curso.
+    const u = unidadDe(j.servicioId);
+    const esteAnio = Number(psql(`select extract(year from app.hoy_de_la_unidad('${u}'))::int`));
+    const anio = esteAnio + 1;
+    const diaDeSemana = (f: string) =>
+      new Date(`${f}T12:00Z`).toLocaleDateString("es-MX", { weekday: "long", timeZone: "UTC" });
+    /** El Jueves santo cambia de fecha cada año: cae en jueves, entre el 19 de marzo y el 22 de abril. */
+    const juevesSanto = async (a: number) => {
+      const fila = page.locator(`[data-festivo^="${a}-"]`).filter({ hasText: "Jueves santo" });
+      await expect(fila).toHaveCount(1);
+      const f = (await fila.getAttribute("data-festivo"))!;
+      expect(diaDeSemana(f)).toBe("jueves");
+      expect(f >= `${a}-03-19` && f <= `${a}-04-22`, f).toBe(true);
+    };
+    await page.goto(`${RUTA}/festivos?anio=${anio}`);
     await expect(page.getByText("Un festivo no bloquea programar.")).toBeVisible();
-    const madres = page.locator('[data-festivo="2027-05-10"]');
+    const madres = page.locator(`[data-festivo="${anio}-05-10"]`);
     await expect(madres).toContainText("Día de las Madres");
-    await expect(madres).toContainText("Lunes 10 de mayo");
-    await expect(page.locator('[data-festivo="2027-03-25"]')).toContainText("Jueves santo");
+    await expect(madres).toContainText(
+      new RegExp(`${diaDeSemana(`${anio}-05-10`)} 10 de mayo`, "i"),
+    );
+    await juevesSanto(anio);
     // Quitar uno de fábrica y volver a lo de fábrica.
     await madres.getByRole("switch").click();
     await expect(madres).toHaveAttribute("data-apagado", "");
     await expect(madres.getByRole("switch")).not.toBeChecked();
-    const u = unidadDe(j.servicioId);
     expect(
       psql(
-        `select cambio from public.festivos where unidad_id = '${u}' and fecha = '2027-05-10' and anulado_en is null`,
+        `select cambio from public.festivos where unidad_id = '${u}' and fecha = '${anio}-05-10' and anulado_en is null`,
       ),
     ).toBe("quitado");
     await madres.getByRole("switch").click();
@@ -355,10 +370,10 @@ test.describe("escritorio 1280", () => {
     await expect(madres.getByRole("switch")).toBeChecked();
     // Agregar uno del hospital; se apaga con su interruptor.
     const nuevo = page.getByRole("group", { name: "Agregar festivo" });
-    await nuevo.getByLabel("Fecha del festivo").fill("2027-01-06");
+    await nuevo.getByLabel("Fecha del festivo").fill(`${anio}-01-06`);
     await nuevo.getByLabel("Nombre del festivo").fill("Fumigación de quirófanos");
     await nuevo.getByRole("button", { name: "Agregar festivo" }).click();
-    const fumigacion = page.locator('[data-festivo="2027-01-06"]');
+    const fumigacion = page.locator(`[data-festivo="${anio}-01-06"]`);
     await expect(fumigacion).toContainText("Fumigación de quirófanos");
     await expect(fumigacion.getByRole("switch")).toBeChecked();
     await fumigacion.getByRole("switch").click();
@@ -366,9 +381,9 @@ test.describe("escritorio 1280", () => {
     // El año se cambia arriba.
     await page
       .getByRole("radiogroup", { name: "Año" })
-      .getByRole("radio", { name: "2026" })
+      .getByRole("radio", { name: String(esteAnio) })
       .click();
-    await expect(page.locator('[data-festivo="2026-04-02"]')).toContainText("Jueves santo");
+    await juevesSanto(esteAnio);
   });
 
   test("un médico de base no entra ni ve la sección", async ({ page }) => {

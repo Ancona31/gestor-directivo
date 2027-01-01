@@ -108,7 +108,6 @@ import { useAdelantos } from "./useAdelantos";
 import { useSinPisar, type ConVisto, type LoVisto } from "./useSinPisar";
 import { useAlSoltarLlegada } from "./useAlSoltarLlegada";
 import { DeMemoriaMs } from "./DeMemoriaMs";
-import type { PintarUrgencias } from "./tipos-urgencias";
 import { useCargaMs, type VigiladoMs } from "./useCargaMs";
 import {
   ContextoMs,
@@ -201,7 +200,7 @@ export function MiServicio({
   ...extras
 }: {
   carga: CargaMiServicio;
-  urgencias: PintarUrgencias;
+  urgencias: ReactNode;
 } & ExtrasMiServicio) {
   const angosto = useSyncExternalStore(suscribirAncho, esAngosto, () => false);
   if (angosto)
@@ -257,7 +256,7 @@ function MiServicioEscritorio({
   enVivo,
 }: {
   carga: CargaMiServicio;
-  urgencias: PintarUrgencias;
+  urgencias: ReactNode;
 } & ExtrasMiServicio) {
   const router = useRouter();
   const [aviso, setAviso] = useState<{
@@ -1320,7 +1319,7 @@ function MiServicioEscritorio({
           pastillas={
             <>
               <AvisoJuntaMs fase={lectura.faseJunta} />
-              {urgencias(carga.urgencias)}
+              {urgencias}
               <PendientesMs avisos={carga} zona={zona} alGuardar={refrescar} />
             </>
           }

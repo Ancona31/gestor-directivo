@@ -13,7 +13,6 @@ import {
   type RangoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import type { LecturaMiServicio } from "@/lib/dominio/quirofano/mi-servicio/tipos";
-import { esCursor } from "@/lib/en-vivo/cursor";
 import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPeriodoMsAccion, releerMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
@@ -29,13 +28,6 @@ interface Camino extends DestinoMs {
 /** Lo que se vigila: lo que cambien otros entre esas fechas, desde esa huella. */
 export type VigiladoMs = RangoMs & { huella: string | null };
 const vigiladoDe = (c: CargaMiServicio): VigiladoMs => ({ ...rangoDeHuella(c), huella: c.huella });
-
-/**
- * Al pasar de semana o de mes solo se lee eso: con el registro de cambios, la huella sigue siendo la de la
- * cola y los pendientes, que son de antes. Con la de siempre, la de los días nuevos.
- */
-const huellaAlPasar = (antes: string | null, leida: string | null) =>
-  esCursor(antes) || esCursor(leida) ? antes : leida;
 
 const generado = (c: CargaMiServicio) => c.lectura?.generadoEn ?? "";
 const mismo = (a: DestinoMs, b: DestinoMs) => a.vista === b.vista && a.dia === b.dia;
@@ -147,9 +139,7 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
           continue;
         }
         const nuevo = { vista: c.vista, dia: c.dia };
-        const vigila = rango
-          ? { ...rango, huella: huellaAlPasar(ahora.current.vigilado.huella, r.huella ?? null) }
-          : ahora.current.vigilado;
+        const vigila = rango ? { ...rango, huella: r.huella ?? null } : ahora.current.vigilado;
         setPropio((p) => ({ semana: r.semana ?? p.semana, mes: r.mes ?? p.mes }));
         setVigilado(vigila);
         setLugar(nuevo);
@@ -193,20 +183,11 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
           continue;
         }
         setVueltas((n) => n + 1);
-        setGeneral((g) => ({
-          ...g,
-          cola: r.cola,
-          ...r.avisos,
-          lectura: r.semana.lectura,
-          urgencias: r.urgencias === undefined ? g.urgencias : r.urgencias,
-        }));
+        setGeneral((g) => ({ ...g, cola: r.cola, ...r.avisos, lectura: r.semana.lectura }));
         const { lugar: esta, vigilado: vigila } = ahora.current;
         // Si mientras tanto se pasó a otro lado, su lectura ya salió después de guardar.
         if (!mismo(esta, d) || vigila.desde !== v.desde || vigila.hasta !== v.hasta) continue;
-        // Con cursor ya no se vuelve a leer la página: el mes que no se releyó se suelta.
-        const sueltaElMes = !r.mes && esCursor(r.huella);
-        if (sueltaElMes) setBase((b) => (b.mes ? { ...b, mes: undefined } : b));
-        setPropio((x) => ({ semana: r.semana, mes: r.mes ?? (sueltaElMes ? undefined : x.mes) }));
+        setPropio((x) => ({ semana: r.semana, mes: r.mes ?? x.mes }));
         const nuevo = { ...v, huella: r.huella ?? null };
         setVigilado(nuevo);
         ahora.current = { ...ahora.current, vigilado: nuevo };
@@ -245,12 +226,10 @@ export function useCargaMs(carga: CargaMiServicio, alFallar: (mensaje: string) =
     if (!atrasado || camino) return;
     const t = window.setTimeout(() => {
       setAtrasado(false);
-      // Con cursor, lo releído debe traer también la cola y los pendientes.
-      if (esCursor(ahora.current.vigilado.huella)) void releer();
-      else void leer({ ...ahora.current.lugar, parada: "misma" });
+      void leer({ ...ahora.current.lugar, parada: "misma" });
     }, 0);
     return () => window.clearTimeout(t);
-  }, [atrasado, camino, leer, releer]);
+  }, [atrasado, camino, leer]);
 
   const deMemoria = !!camino && !!memoria;
   const aLaVista = deMemoria ? memoria : semana;

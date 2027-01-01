@@ -39,14 +39,11 @@ const TOPE_ESPERA_MS = 6 * 3_600_000;
 export function useEstadoColegiada(inicial: EstadoColegiada, oye = true) {
   const [estado, setEstado] = useState(inicial);
   const turno = useRef(0);
-  const porCambios = inicial.cursor !== undefined;
   const recargar = useCallback(async () => {
     const mio = ++turno.current;
-    const e = await leerAparte(porCambios ? "cicloEnVivo" : "estadoDeLaColegiada").catch(
-      fallaDeAccionCallada,
-    );
+    const e = await leerAparte("estadoDeLaColegiada").catch(fallaDeAccionCallada);
     if (e && mio === turno.current) setEstado(e);
-  }, [porCambios]);
+  }, []);
   // Lo que pintó el servidor pudo leerse antes del último cambio de aquí y llegar después: se relee.
   const pintado = useRef(inicial);
   useEffect(() => {
@@ -54,7 +51,9 @@ export function useEstadoColegiada(inicial: EstadoColegiada, oye = true) {
     pintado.current = inicial;
     void recargar();
   }, [inicial, recargar]);
-  useEnVivoQuirofano(recargar, { oye, porCambios, cursor: estado.cursor ?? null });
+  useEnVivoQuirofano(() => {
+    if (oye) void recargar();
+  });
   const siguiente = estado.siguienteCambioEn;
   useEffect(() => {
     if (!siguiente) return;

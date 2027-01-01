@@ -75,7 +75,7 @@ describe("cargarOficial: la huella va antes que los datos", () => {
     const b = { version: 1, orden: [] as string[], rangos: [] as string[][] };
     rpc.mockImplementation(async (f: string, a: Record<string, string>) => {
       b.orden.push(f);
-      if (f === "huella_de_quirofano") {
+      if (f === "quirofano_version") {
         b.rangos.push([a.p_desde, a.p_hasta]);
         return { data: `v${b.version}`, error: null };
       }
@@ -93,7 +93,7 @@ describe("cargarOficial: la huella va antes que los datos", () => {
   it("si algo cambia a media lectura, la huella es la de lo que se pinta (nunca una más nueva)", async () => {
     const b = base(["2027-01-11", "2027-01-17"]);
     const c = await cargarOficial(cliente, { dia: "2027-01-14" });
-    expect(b.orden).toEqual(["huella_de_quirofano", "mesa_oficial"]);
+    expect(b.orden).toEqual(["quirofano_version", "mesa_oficial"]);
     expect(c?.huella).toBe(`v${(c!.lectura as unknown as { leida: number }).leida}`);
     // El rango que se vigila cubre los días que se ven.
     expect(c!.desde <= "2027-01-11" && c!.hasta >= "2027-01-17").toBe(true);
@@ -102,7 +102,7 @@ describe("cargarOficial: la huella va antes que los datos", () => {
   it("un paquete que se sale del rango se lee otra vez, con la huella que lo cubre", async () => {
     const b = base(["2027-01-11", "2027-01-30"]);
     const c = await cargarOficial(cliente, { dia: "2027-01-14" });
-    expect(b.orden.indexOf("huella_de_quirofano")).toBe(0);
+    expect(b.orden.indexOf("quirofano_version")).toBe(0);
     expect(b.rangos).toHaveLength(2);
     expect(c).toMatchObject({ hasta: "2027-01-30" });
     expect(c?.huella).toBe(`v${(c!.lectura as unknown as { leida: number }).leida}`);

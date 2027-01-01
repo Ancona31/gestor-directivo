@@ -8,8 +8,6 @@ import {
   type TransporteQuirofano,
 } from "@/lib/en-vivo/conexion";
 import { esMomentoSeguro, leerSenales, OPCIONES_EN_VIVO } from "@/lib/navegacion/momento-seguro";
-import { mirarQuirofano, type PantallaQuirofano } from "@/lib/en-vivo/pantalla-por-cambios";
-import { mirarCambios } from "@/lib/en-vivo/vigia-de-la-pestana";
 import { leerAparte } from "@/lib/navegacion/fila";
 
 /** Ráfaga: varios avisos seguidos (una sala que cambia en tres tablas) dan una sola lectura. */
@@ -34,50 +32,14 @@ function transporte(): TransporteQuirofano {
  *
  * Al quedar conectada (y al reconectar) también se lee: lo que cambió entre pintar la página y ese
  * momento no llega como aviso.
- *
- * `oye`: false si la página ya se pide sola con esos cambios. `porCambios`: con el registro de cambios
- * encendido (fase 3), solo se lee si cambió algo de la junta después de `cursor`, el de lo que se ve.
  */
-export function useEnVivoQuirofano(
-  alCambiar: () => Promise<void>,
-  { oye, porCambios, cursor }: { oye: boolean; porCambios: boolean; cursor: string | null },
-): void {
+export function useEnVivoQuirofano(alCambiar: () => void): void {
   const actual = useRef(alCambiar);
   useLayoutEffect(() => {
     actual.current = alCambiar;
   });
 
-  const cursorRef = useRef(cursor);
-  const alDia = useRef<PantallaQuirofano | null>(null);
   useEffect(() => {
-    if (!oye || !porCambios) return;
-    const senales = () => leerSenales(document, OPCIONES_EN_VIVO);
-    const suya = mirarQuirofano(
-      {
-        pantalla: "ciclo",
-        pintada: () => cursorRef.current,
-        seguro: () => esMomentoSeguro(senales()),
-        guardando: () => senales().enviosEnCurso > 0,
-        yo: null,
-        // El estado recién leído se pinta antes de decir que terminó.
-        releer: () => void actual.current().finally(() => setTimeout(suya.refrescoTermino, 0)),
-        mirar: mirarCambios,
-      },
-      { aparte: true },
-    );
-    alDia.current = suya;
-    return () => {
-      suya.cancelar();
-      alDia.current = null;
-    };
-  }, [oye, porCambios]);
-  useEffect(() => {
-    cursorRef.current = cursor;
-    alDia.current?.pintadaNueva();
-  }, [cursor]);
-
-  useEffect(() => {
-    if (!oye || porCambios) return;
     let rafaga: ReturnType<typeof setTimeout> | null = null;
     let sondeo: ReturnType<typeof setInterval> | null = null;
     let pendiente = false;
@@ -94,7 +56,7 @@ export function useEnVivoQuirofano(
         return;
       }
       pendiente = false;
-      void actual.current();
+      actual.current();
     };
     const programar = () => {
       if (rafaga) clearTimeout(rafaga);
@@ -121,5 +83,5 @@ export function useEnVivoQuirofano(
       if (sondeo) clearInterval(sondeo);
       document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [oye, porCambios]);
+  }, []);
 }

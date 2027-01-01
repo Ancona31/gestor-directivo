@@ -71,15 +71,19 @@ async function tomada(page: Page, quien: string) {
   await expect(toma(page)).toContainText(NOMBRES[quien][0]);
   await expect.poll(() => enLaBarra(page)).toBe(false);
 }
-/** Toca el primer lugar libre de mañana en adelante: lo programado para hoy no se puede deshacer. */
-async function ponerla(page: Page) {
+/**
+ * Toca el primer lugar libre de mañana en adelante: lo programado para hoy no se puede deshacer. Tampoco el
+ * festivo del escenario: ahí pide confirmar, y en viernes el teléfono llega justo a ese día.
+ */
+async function ponerla(page: Page, e: Escenario) {
   const hoy = new Date().toISOString().slice(0, 10); // en UTC: nunca antes que el del hospital
   const libres = page.locator('[data-ms-libre][data-ms-destino="ok"]').filter({ visible: true });
   /** Sala, día, turno y espacio del primero que sirve. */
   const primero = async () => {
     const lugares = await libres.evaluateAll((x) => x.map((l) => l.getAttribute("data-ms-libre")!));
-    return lugares.find((l) => l.split("|")[1] > hoy);
+    return lugares.find((l) => l.split("|")[1] > hoy && l.split("|")[1] !== e.dia(4));
   };
+  const enTira = page.locator("[data-tira-actual] [data-dia]").filter({ visible: true });
   let lugar = await primero();
   // Siempre hacia adelante; lo que sigue puede tardar en cargar.
   for (let n = 0; n < 9 && !lugar; n++) {
@@ -88,6 +92,8 @@ async function ponerla(page: Page) {
       .filter({ visible: true })
       .first()
       .click();
+    // El teléfono conserva el día de la semana, y en sábado no hay dónde operar: va al lunes.
+    if (await enTira.count()) await enTira.first().click();
     for (let t = 0; t < 20 && !lugar; t++) {
       await page.waitForTimeout(300);
       lugar = await primero();
@@ -175,7 +181,7 @@ for (const [equipo, viewport] of [
       await abrir(page, "/quirofano/solicitudes");
       await programar(page, e.cx.karla);
       await tomada(page, "karla");
-      await ponerla(page);
+      await ponerla(page, e);
       await expect(toma(page)).toHaveCount(0);
       await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
       expect(estado(e.cx.maria)).not.toBe("programada");
@@ -230,7 +236,7 @@ for (const [equipo, viewport] of [
       await page.goto("/quirofano/solicitudes");
       await programar(page, e.cx.maria);
       await tomada(page, "maria");
-      await ponerla(page);
+      await ponerla(page, e);
       const codigo = page.locator("[data-codigo-operacion]").filter({ visible: true });
       await expect(codigo).toBeVisible();
       while (new URL(page.url()).pathname === "/quirofano") {
@@ -240,7 +246,7 @@ for (const [equipo, viewport] of [
       await programar(page, e.cx.karla);
       await tomada(page, "karla");
       await expect(codigo).toHaveCount(0);
-      await ponerla(page);
+      await ponerla(page, e);
       await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
       expect(estado(e.cx.maria)).not.toBe("programada");
     });
@@ -255,7 +261,7 @@ for (const [equipo, viewport] of [
       await page.goto("/quirofano/solicitudes");
       await programar(page, e.cx.maria);
       await tomada(page, "maria");
-      await ponerla(page);
+      await ponerla(page, e);
       const soltar = await guardarCodigoLento(page, e.cx.maria);
       while (new URL(page.url()).pathname === "/quirofano") {
         await page.goBack();
@@ -271,7 +277,7 @@ for (const [equipo, viewport] of [
       ).toBe("79.35");
       expect(estado(e.cx.maria)).not.toBe("programada");
       await tomada(page, "karla");
-      await ponerla(page);
+      await ponerla(page, e);
       await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
       expect(estado(e.cx.maria)).not.toBe("programada");
     });
@@ -345,7 +351,7 @@ for (const [equipo, viewport] of [
           if (destino) {
             await boton.click();
             await tomada(page, destino);
-            await ponerla(page);
+            await ponerla(page, e);
             await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
           } else {
             await page.evaluate(() =>
@@ -384,7 +390,7 @@ for (const [equipo, viewport] of [
       await page.waitForTimeout(500);
       await page.goForward();
       await tomada(page, "maria");
-      await ponerla(page);
+      await ponerla(page, e);
       await expect.poll(() => estado(e.cx.maria), T).toBe("programada");
     });
 
@@ -395,7 +401,7 @@ for (const [equipo, viewport] of [
       await programar(page, e.cx.maria);
       await tomada(page, "maria");
       const { ocurrio, soltar } = await retenerGuardado(page, e.cx.maria);
-      await ponerla(page);
+      await ponerla(page, e);
       await expect.poll(ocurrio, T).toBe(true);
       while (new URL(page.url()).pathname === "/quirofano") {
         await page.goBack();
@@ -417,7 +423,7 @@ for (const [equipo, viewport] of [
       await programar(page, e.cx.maria);
       await tomada(page, "maria");
       const { ocurrio, soltar } = await retenerGuardado(page, e.cx.maria);
-      await ponerla(page);
+      await ponerla(page, e);
       await expect.poll(ocurrio, T).toBe(true);
       await abrir(page, "/quirofano/solicitudes");
       await programar(page, e.cx.karla);
@@ -431,8 +437,11 @@ for (const [equipo, viewport] of [
       await expect(aviso).toContainText(NOMBRES.maria[0]);
       await tomada(page, "karla");
       if (viewport.width < 700) {
+        const dias = page.locator("[data-tira-actual] [data-dia]");
+        // En fin de semana no abre ninguna sala y no hay calendario que medir: se mide en el lunes.
+        await expect(dias).toHaveCount(7);
+        if (!(await page.locator("[data-qt-calendario]").count())) await dias.first().click();
         const a = (await aviso.boundingBox())!;
-        const dias = page.getByRole("button", { name: /^(Lun|Mar|Mié|Jue|Vie) .* libres/ });
         for (const d of await dias.filter({ visible: true }).all()) {
           const b = (await d.boundingBox())!;
           expect(b.y + b.height).toBeLessThan(a.y);
@@ -442,7 +451,7 @@ for (const [equipo, viewport] of [
         expect(calendario.y + calendario.height).toBeLessThanOrEqual(a.y);
       }
       // Con el aviso a la vista, se puede colocar a la otra.
-      await ponerla(page);
+      await ponerla(page, e);
       await expect.poll(() => estado(e.cx.karla), T).toBe("programada");
       expect(estado(e.cx.maria)).not.toBe("programada");
     });
@@ -500,7 +509,7 @@ for (const [equipo, viewport] of [
       await page.goto("/quirofano/solicitudes");
       await ir(page, `/quirofano?programar=${e.cx.maria}`);
       await tomada(page, "maria");
-      await ponerla(page);
+      await ponerla(page, e);
       const aviso = page.locator("[popover]:popover-open").filter({ hasText: "Deshacer" });
       await expect(aviso).toHaveCount(1, T);
       // Cambiar de día repinta la pantalla.
@@ -518,7 +527,7 @@ for (const [equipo, viewport] of [
       await page.goto("/quirofano/solicitudes");
       await ir(page, `/quirofano?programar=${e.cx.maria}`);
       await tomada(page, "maria");
-      await ponerla(page);
+      await ponerla(page, e);
       await expect.poll(() => estado(e.cx.maria), T).toBe("programada");
       const boton = page
         .locator("[popover]:popover-open")
@@ -596,7 +605,7 @@ for (const [equipo, viewport] of [
       await page.goto("/quirofano/solicitudes");
       await programar(page, e.cx.maria);
       await tomada(page, "maria");
-      await ponerla(page);
+      await ponerla(page, e);
       const cortar = await guardarCodigoLento(page, e.cx.maria, true);
       while (new URL(page.url()).pathname === "/quirofano") {
         await page.goBack();
@@ -619,7 +628,7 @@ for (const [equipo, viewport] of [
       for (const quien of ["maria", "karla"] as const) {
         await ir(page, `/quirofano?programar=${e.cx[quien]}`);
         await tomada(page, quien);
-        await ponerla(page);
+        await ponerla(page, e);
         await expect.poll(() => estado(e.cx[quien]), T).toBe("programada");
       }
       const deshacer = page.locator("[data-ms-deshacer]").filter({ visible: true });
@@ -641,7 +650,7 @@ for (const [equipo, viewport] of [
       for (const quien of ["maria", "karla"] as const) {
         await ir(page, `/quirofano?programar=${e.cx[quien]}`);
         await tomada(page, quien);
-        await ponerla(page);
+        await ponerla(page, e);
         await expect.poll(() => estado(e.cx[quien]), T).toBe("programada");
       }
       const deKarla = psql(`select id from public.programaciones_quirofano
@@ -715,7 +724,7 @@ for (const [equipo, viewport] of [
       await tomada(page, "karla");
       await programarPorOtra(e, e.cx.karla);
       await page.waitForTimeout(4_000);
-      await ponerla(page);
+      await ponerla(page, e);
       await page.waitForTimeout(2_500);
       await foto(page, equipo, "ya-programada");
       await expect(elAviso(page, NOMBRES.karla[0])).toBeVisible(T);
@@ -733,7 +742,7 @@ for (const [equipo, viewport] of [
       await programarPorOtra(e, e.cx.karla);
       const vivas = `select count(*) from public.programaciones_quirofano
                       where cirugia_id = '${e.cx.karla}' and liberada_en is null`;
-      if (await toma(page).count()) await ponerla(page);
+      if (await toma(page).count()) await ponerla(page, e);
       await page.waitForTimeout(3_000);
       expect(psql(vivas)).toBe("1");
       expect(estado(e.cx.maria)).not.toBe("programada");
@@ -749,7 +758,7 @@ test("si a la primera también le falta el diagnóstico, ya no se pregunta", asy
   await page.goto("/quirofano/solicitudes");
   await programar(page, e.cx.maria);
   await tomada(page, "maria");
-  await ponerla(page);
+  await ponerla(page, e);
   const soltar = await guardarCodigoLento(page, e.cx.maria);
   while (new URL(page.url()).pathname === "/quirofano") {
     await page.goBack();
@@ -772,7 +781,7 @@ test("en el teléfono, cancelar mientras se guarda el código no la programa", a
   await page.goto("/quirofano/solicitudes");
   await programar(page, e.cx.maria);
   await tomada(page, "maria");
-  await ponerla(page);
+  await ponerla(page, e);
   const soltar = await guardarCodigoLento(page, e.cx.maria);
   await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
   await expect(page.locator("[data-codigo-operacion]").filter({ visible: true })).toHaveCount(0);

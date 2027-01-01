@@ -19,7 +19,7 @@ import { leerMaterialUsado } from "@/lib/datos/material/usado";
 import { leerHistorialDeEstancia, leerHistorialDelPase } from "@/lib/datos/pase";
 import { latido } from "@/lib/datos/pendientera";
 import { leerDetallesDeResidentes } from "@/lib/datos/personal-lista";
-import { leerCicloEnVivo, leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
+import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { leerConfiguracionQuirofano } from "@/lib/datos/quirofano/configuracion";
 import {
   leerCanalQuirofano,
@@ -158,7 +158,6 @@ export const LECTURAS_APARTE = {
     leerPacientesEnQuirofano(c, d?.estancias),
   configuracionDeQuirofano: (c: ClienteSupabase) => leerConfiguracionQuirofano(c),
   estadoDeLaColegiada: (c: ClienteSupabase) => leerEstadoColegiada(c),
-  cicloEnVivo: (c: ClienteSupabase) => leerCicloEnVivo(c),
   miServicio: (c: ClienteSupabase, d: { lunes: string | null; programa: boolean }) =>
     releerMiServicio(c, d),
   miServicioMes: (c: ClienteSupabase, d: { mes: string }) => leerMiServicioMes(c, d),

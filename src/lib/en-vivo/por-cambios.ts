@@ -13,12 +13,7 @@ const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set(["paciente", "pendiente", "pa
  * Lo que se anota para todo el hospital, también cuando lo mueve otro servicio. Ninguna pantalla del piso
  * lo mira: las cirugías de sus pacientes, y las suyas sin internamiento, llegan además como `paciente`.
  */
-export const DE_TODO_EL_HOSPITAL = [
-  "cirugia",
-  "operado",
-  "sala",
-  "junta",
-] as const satisfies readonly Clase[];
+export const DE_TODO_EL_HOSPITAL = ["cirugia", "sala", "junta"] as const satisfies readonly Clase[];
 
 /** Las clases de cada pantalla. Lo que cambia con el reloj no se anota: cada pantalla tiene el suyo. */
 const PENDIENTES = ["paciente", "pendiente", "estudio", "guardia", "ajuste"] as const;
@@ -29,8 +24,8 @@ export const CLASES_DE = {
   pase: [...PENDIENTES, "pase", "material"],
   pendientes: PENDIENTES,
   /**
-   * El marco del piso en una pantalla de Quirófano, mientras ella oye lo suyo por su propio canal: lo de
-   * sus pacientes (que dice también lo de sus cirugías y su material) y lo del servicio.
+   * Quirófano oye lo suyo por su propio canal; de aquí, lo de sus pacientes (que dice también lo de sus
+   * cirugías y su material) y lo del servicio.
    */
   quirofano: [
     "paciente",
@@ -42,48 +37,11 @@ export const CLASES_DE = {
     "ajuste",
     "atencion",
   ],
-  /**
-   * Las de Quirófano, cuando leen por el registro: lo suyo y lo de sus pacientes. Las compara con las
-   * tablas de cada lectura la prueba 1554. `operado`, el paciente de una cirugía, solo lo oyen las que
-   * enseñan los de otros servicios: Mi servicio sabe de los suyos por `paciente`, sin releerse entera.
-   */
-  miServicio: [
-    "cirugia",
-    "sala",
-    "junta",
-    "paciente",
-    "pendiente",
-    "estudio",
-    "material",
-    "guardia",
-    "ajuste",
-    "atencion",
-  ],
-  /** Quiénes operan: viene solo con la página. */
-  cirujanos: ["persona"],
-  mesa: [
-    "cirugia",
-    "operado",
-    "sala",
-    "junta",
-    "paciente",
-    "pendiente",
-    "estudio",
-    "material",
-    "persona",
-    "guardia",
-    "ajuste",
-    "aviso",
-  ],
-  oficial: ["cirugia", "operado", "sala", "junta", "paciente"],
-  configuracionQuirofano: ["sala", "junta", "cirugia", "operado", "ajuste"],
-  /** El encabezado de la junta. */
-  ciclo: ["junta", "cirugia", "sala"],
   /** Las que enseñan un poco de todo (tablero del jefe, atención a familiares). */
   todas: [...PENDIENTES, "pase", "material", "persona", "acceso", "atencion"],
-  /** Las piezas que se leen aparte en cualquier pantalla. */
-  asignados: ["pendiente", "paciente", "estudio"],
-  series: ["pendiente", "paciente"],
+  /** Las piezas que se leen aparte en cualquier pantalla. De un paciente, solo si está en su lista (`interesaASuLista`). */
+  asignados: ["asignado", "pendiente", "paciente", "estudio"],
+  series: ["serie", "pendiente", "paciente"],
 } as const satisfies Record<string, readonly Clase[]>;
 export type PantallaQueMira = keyof typeof CLASES_DE;
 
@@ -91,6 +49,17 @@ export const interesaA = (pantalla: PantallaQueMira) => {
   const suyas: ReadonlySet<Clase> = new Set(CLASES_DE[pantalla]);
   return (c: Cambio) => suyas.has(c.clase);
 };
+
+/**
+ * Una lista corta (lo asignado a mí, las series) solo se vuelve a leer por sus pacientes: casi todo lo que se guarda es
+ * de otros. Lo que entra a la lista o vuelve a ella tiene su propia clase. `suyos` null: aún no se sabe quiénes son.
+ */
+export const interesaASuLista =
+  (pantalla: PantallaQueMira, suyos: () => ReadonlySet<string> | null) => (c: Cambio) => {
+    if (!interesaA(pantalla)(c)) return false;
+    const estancia = estanciaDe(c);
+    return estancia === null || (suyos()?.has(estancia) ?? true);
+  };
 
 /** El internamiento que cambió, o null si no es de uno. */
 export const estanciaDe = (c: Cambio): string | null =>
