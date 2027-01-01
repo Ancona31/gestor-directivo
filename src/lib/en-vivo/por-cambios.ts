@@ -9,8 +9,14 @@ import type { LoQueCambio } from "./desde";
 /** Las de un paciente: su sujeto es el internamiento. */
 const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set(["paciente", "pendiente", "pase", "estudio"]);
 
+/**
+ * Lo que se anota para todo el hospital, también cuando lo mueve otro servicio. Ninguna pantalla del piso
+ * lo mira: las cirugías de sus pacientes, y las suyas sin internamiento, llegan además como `paciente`.
+ */
+export const DE_TODO_EL_HOSPITAL = ["cirugia", "sala", "junta"] as const satisfies readonly Clase[];
+
 /** Las clases de cada pantalla. Lo que cambia con el reloj no se anota: cada pantalla tiene el suyo. */
-const PENDIENTES = ["paciente", "pendiente", "estudio", "cirugia", "guardia", "ajuste"] as const;
+const PENDIENTES = ["paciente", "pendiente", "estudio", "guardia", "ajuste"] as const;
 export const CLASES_DE = {
   censo: [...PENDIENTES, "persona"],
   hoy: [...PENDIENTES, "pase"],

@@ -46,4 +46,39 @@ begin
      and not exists (select from pg_trigger u join pg_proc q on q.oid = u.tgfoid where u.tgrelid = t.tgrelid and q.proname like 'anotar\_%');
   assert v is null, 'Avisan pero no se anotan: ' || v;
 end $$;
+-- Solo lo de anotar, como en la 1547: los demás disparadores prohíben o corrigen cambios que aquí no importan.
+do $$
+declare t record;
+begin
+  for t in select c.oid::regclass as tabla, array_agg(g.tgname) as anota from pg_class c join pg_trigger g on g.tgrelid = c.oid and g.tgname ~ '^anotar_'
+            where c.relnamespace = 'public'::regnamespace group by c.oid loop
+    execute format('alter table %s disable trigger all', t.tabla);
+    execute (select string_agg(format('alter table %s enable trigger %I', t.tabla, a), '; ') from unnest(t.anota) a);
+  end loop;
+end $$;
+
+-- Lo que mueve otro servicio del mismo hospital no toca ninguna clase del piso, salvo el acceso a la colegiada. Tabla por tabla.
+do $$
+declare t text; v text;
+begin
+  delete from privado.registro_cambios;
+  for t in select c.relname from pg_class c join pg_trigger g on g.tgrelid = c.oid and g.tgname = 'anotar_cambiadas' where c.relnamespace = 'public'::regnamespace
+            and c.relname not in ('sesiones_dispositivo', 'unidades') order by 1 loop
+    execute format('update public.%I set servicio_id = servicio_id where servicio_id = %L', t, pg_temp.id_de('e'));
+    select string_agg(distinct clase, ', ') into v from privado.registro_cambios where alcance = 'hospital' and clase not in ('cirugia', 'sala', 'junta');
+    assert v is null, format('%s anota %s para todo el hospital', t, v);
+  end loop;
+  assert exists (select from privado.registro_cambios where alcance = 'hospital' and clase = 'cirugia' and servicio_id = pg_temp.id_de('e')), 'no movió nada';
+  assert not exists (select from privado.registro_cambios where unidad_id <> pg_temp.id_de('a')), 'anotó en el otro hospital';
+end $$;
+
+-- Una cirugía propia sin internamiento sí le llega al piso de su servicio, aunque sin decir de quién; y solo a él.
+do $$
+declare h uuid := pg_temp.id_de('e');
+begin
+  update public.cirugias set estancia_id = null, origen = 'externa' where servicio_id = h;
+  delete from privado.registro_cambios;
+  update public.cirugias set servicio_id = servicio_id where servicio_id = h;
+  assert (select array_agg(distinct (alcance, servicio_id, sujeto)) from privado.registro_cambios where clase = 'paciente') = array[('servicio'::text, h, h)], 'al piso de su servicio';
+end $$;
 rollback;

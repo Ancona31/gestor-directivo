@@ -101,6 +101,8 @@ export const TIEMPOS = {
   reintento: 1_000,
   esperaPropia: 1_500,
   lecturaMaxima: 10_000,
+  /** Quien pregunta a la vez que otro (al volver a la pestaña) espera la misma respuesta. */
+  aLaVez: 250,
 } as const;
 
 const MAXIMO = 200;
@@ -144,6 +146,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
   let cancelado = false;
   let vivo: boolean | null = null;
   let preguntando = false;
+  let empezo = 0;
   let otraVez = false;
   let fallos = 0;
   let orden = 0;
@@ -266,6 +269,20 @@ export function crearVigia(o: OpcionesVigia): Vigia {
     }
   }
 
+  /**
+   * Si la base se movió entre una pregunta y otra, cada parte quedaría con el suyo y seguiría preguntando
+   * aparte. Todas se quedan con el más viejo: a lo más, algo de en medio se vuelve a decir.
+   */
+  function juntarCursores(cursores: string[]): void {
+    const viejo = cursores.find((c) => cursores.every((x) => cubre(x, c)));
+    if (viejo) for (const p of partes) if (cursores.includes(p.cursor!)) p.cursor = viejo;
+  }
+
+  /** Una pregunta que acaba de salir sirve también para quien llega ahora. */
+  const revisarYa = () => {
+    if (!preguntando || Date.now() - empezo > TIEMPOS.aLaVez) revisar();
+  };
+
   function revisar(): void {
     if (cancelado || !partes.size || !o.visible()) return;
     if (preguntando) {
@@ -275,6 +292,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
     if (reloj) clearTimeout(reloj);
     reloj = null;
     preguntando = true;
+    empezo = Date.now();
     // Casi siempre es uno: tras la primera pregunta, todas las partes quedan en el mismo.
     const cursores = [...new Set([...partes].map((p) => p.cursor))];
     void Promise.all(
@@ -300,6 +318,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
         o.sinAcceso?.();
         return;
       }
+      juntarCursores(respuestas.flatMap((r) => (r?.acceso ? r.cursor : [])));
       fallos = fallo ? fallos + 1 : 0;
       const normal = vivo ? TIEMPOS.conCanal * (0.8 + 0.4 * azar()) : TIEMPOS.sinCanal;
       programar(fallo ? Math.min(normal, 1_000 * 2 ** fallos) : normal);
@@ -317,7 +336,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
     if (!vivo || !partes.has(p) || !o.visible()) return "no-se-pudo";
     if (p.leyendo !== null) return "cambio";
     const pudo = new Promise<boolean>((listo) => esperan.push(listo));
-    revisar();
+    revisarYa();
     if (!(await pudo) || !partes.has(p)) return "no-se-pudo";
     return p.leyendo !== null || p.anotado.length ? "cambio" : "igual";
   }
@@ -387,7 +406,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
       programar(azar() * TIEMPOS.reconexion);
     },
     revisar() {
-      revisar();
+      revisarYa();
       for (const p of partes) intentar(p);
     },
     cancelar() {

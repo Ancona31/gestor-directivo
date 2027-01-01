@@ -141,7 +141,9 @@ export function crearLectorDeFicha(leerDeLaRed: LeerFicha): LectorDeFicha {
       const esperada = porComprobar.get(parte);
       if (esperada === undefined || pedidas.get(parte) !== n) return;
       porComprobar.delete(parte);
-      if (huella !== null && !trae(huella, esperada)) releer(estancia, [parte]);
+      // Lo de otra persona se pide otra vez aunque esta lectura fallara; lo propio, ya lo enseña su acción.
+      const deOtra = typeof esperada !== "string";
+      if ((huella !== null || deOtra) && !trae(huella, esperada)) releer(estancia, [parte]);
     };
     let error = SIN_RESPUESTA;
     try {

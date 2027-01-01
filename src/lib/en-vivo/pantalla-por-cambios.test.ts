@@ -5,7 +5,7 @@ import { crearVigia, TIEMPOS } from "./desde";
 import type { FiltroQuirofano } from "./filtro-quirofano";
 import { mirarLectura } from "./lectura-por-cambios";
 import { mirarPantalla } from "./pantalla-por-cambios";
-import { CLASES_DE, pacientesDe, type PantallaQueMira } from "./por-cambios";
+import { CLASES_DE, DE_TODO_EL_HOSPITAL, pacientesDe, type PantallaQueMira } from "./por-cambios";
 
 const YO = "0b0e0a0c-0000-4000-8000-000000000001";
 const OTRO = "0b0e0a0c-0000-4000-8000-000000000002";
@@ -84,24 +84,24 @@ describe("qué relee cada pantalla", () => {
   const casos: [PantallaQueMira, Clase[], Clase[]][] = [
     [
       "censo",
-      ["paciente", "pendiente", "estudio", "cirugia", "guardia", "ajuste"],
-      ["pase", "junta", "sala", "catalogo_material"],
+      ["paciente", "pendiente", "estudio", "persona", "guardia", "ajuste"],
+      ["pase", "cirugia", "junta", "sala", "catalogo_material"],
     ],
-    ["hoy", ["paciente", "pendiente", "pase", "guardia", "ajuste"], ["junta", "sala", "acceso"]],
+    ["hoy", ["paciente", "pendiente", "pase", "guardia", "ajuste"], ["cirugia", "junta", "sala", "acceso"]],
     [
       "pase",
-      ["paciente", "pendiente", "pase", "estudio", "cirugia", "material", "guardia", "ajuste"],
-      ["junta", "sala", "atencion"],
+      ["paciente", "pendiente", "pase", "estudio", "material", "guardia", "ajuste"],
+      ["cirugia", "junta", "sala", "atencion"],
     ],
     [
       "pendientes",
-      ["pendiente", "paciente", "estudio", "cirugia", "guardia", "ajuste"],
-      ["pase", "junta", "sala"],
+      ["pendiente", "paciente", "estudio", "guardia", "ajuste"],
+      ["pase", "cirugia", "junta", "sala"],
     ],
     [
       "todas",
       ["paciente", "persona", "acceso", "guardia", "atencion", "material"],
-      ["junta", "sala", "aviso"],
+      ["cirugia", "junta", "sala", "aviso"],
     ],
   ];
   it.each(casos)("%s", async (pantalla, suyas, ajenas) => {
@@ -114,6 +114,18 @@ describe("qué relee cada pantalla", () => {
       await p.guarda([cambio(clase)]);
       expect(v.releer, clase).toHaveBeenCalledTimes(i + 1);
       v.aterriza();
+    }
+  });
+
+  it("otro servicio del hospital mueve una cirugía, una sala o la junta: nada del piso se relee", async () => {
+    for (const pantalla of Object.keys(CLASES_DE) as PantallaQueMira[]) {
+      const p = pestana();
+      const v = abrir(p, pantalla);
+      await pasa(0);
+      for (const clase of DE_TODO_EL_HOSPITAL) await p.guarda([cambio(clase)]);
+      expect(v.releer, pantalla).not.toHaveBeenCalled();
+      expect(v.cambiaron, pantalla).not.toHaveBeenCalled();
+      p.vigia.cancelar();
     }
   });
 
