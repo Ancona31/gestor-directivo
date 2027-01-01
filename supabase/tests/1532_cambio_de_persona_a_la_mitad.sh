@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 1532: en la computadora del piso entra otra persona mientras un guardado de la anterior ya corre en la base. No queda nada de él, ni a
 # nombre de una ni de otra. Dos conexiones de verdad; en los dos hospitales.
-# 1560: y si lo que corre es su «Terminar», no cierra lo de quien entró.
+# 1540: y si lo que corre es su «Terminar», no cierra lo de quien entró.
 # Uso: BD_LOCAL=<base> supabase/tests/1532_cambio_de_persona_a_la_mitad.sh   (la base ya con migraciones)
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
