@@ -1,9 +1,10 @@
 -- 1545 · Al leer, quién es la sesión se averigua una sola vez. Cada regla de cada tabla lo pregunta, y una lectura del censo lo
 -- preguntaba unas dos mil veces, siempre con la misma respuesta.
 --
--- Solo se recuerda dentro de una transacción de solo lectura que no ha escrito nada (así abre la API toda lectura): ahí la respuesta no
--- puede cambiar, porque nada de lo que se consulta cambia y `now()` es la misma. Se recuerda junto con de quién es la petición (claims y
--- cabeceras): si cambian, se vuelve a averiguar. Se olvida al terminar la transacción. Un guardado no recuerda nada: pregunta cada vez (1532).
+-- Solo se recuerda dentro de una transacción de solo lectura que no ha escrito nada (así abre la API toda lectura): en esa
+-- lectura nada escribe y `now()` es la misma. Otra conexión sí puede confirmar un cambio entre dos consultas de la misma lectura: se
+-- contesta con lo que valía al empezar. Se recuerda junto con de quién es la petición (claims y cabeceras): si cambian, se vuelve a
+-- averiguar. Se olvida al terminar la transacción. Un guardado no recuerda nada: pregunta cada vez (1532).
 --
 -- Por lo demás, iguales que en la 1532.
 create or replace function app.sesion() returns public.sesiones_dispositivo
