@@ -36,6 +36,14 @@ describe("quién es la petición: sin sesión contra error de lectura", () => {
     const rpc = vi.fn(async () => ({ data: null, error: { message: "sin base" } }));
     await expect(estadoDispositivo(cliente(anonima, rpc as never).c)).rejects.toThrow("sin base");
   });
+
+  it("si la pantalla es de otra persona que la que está (1532), no hay sesión para ella", async () => {
+    const error = { code: "42501", hint: "otra_persona", message: "Tu sesión terminó." };
+    const rpc = vi.fn(async () => ({ data: null, error }));
+    const cuenta = { data: { claims: { sub: "j", is_anonymous: false } }, error: null };
+    expect(await sesionVigente(cliente(anonima, rpc as never).c)).toBeNull();
+    expect(await jefeVigente(cliente(cuenta, rpc as never).c)).toBeNull();
+  });
 });
 
 describe("la zona de la unidad llega en la misma lectura", () => {

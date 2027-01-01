@@ -44,7 +44,7 @@ insert into esperado_grupo values
   ('27', 50, 20, '5af94f'),
   ('28', 37, 21, '71f9b2'),
   ('29', 117, 44, 'd61e30'),
-  ('2a', 37, 17, 'ab8bea'),  -- 1542 a 1544: la consulta de app.urgencia_de pasó a app.urgencia_de_fila, con la misma respuesta.
+  ('2a', 39, 17, '25d2a7'),  -- 1542 a 1544: la consulta de app.urgencia_de pasó a app.urgencia_de_fila, con la misma respuesta.
   ('2b', 76, 25, 'a1b98d'),
   ('2c', 84, 47, '45a5d2'),
   ('2d', 58, 18, 'e40cab'),
