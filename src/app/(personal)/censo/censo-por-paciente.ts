@@ -8,6 +8,7 @@ import {
   juntarCenso,
   SIN_SUELTOS,
   type Sueltos,
+  yaLeidos,
 } from "@/lib/datos/censo/renglones";
 import { llegaHasta } from "@/lib/en-vivo/cursor";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
@@ -37,20 +38,23 @@ export function useCensoPorPaciente(censo: CensoDelDia): CensoDelDia {
   useEffect(
     () =>
       porPaciente((estancias, hasta) => {
-        const { censo: pagina, llego } = actual.current;
+        const { censo: pagina, llego, sueltos: antes } = actual.current;
         if (!bastanRenglones(pagina, estancias, Date.now() - llego)) return null;
-        return leerAparte("renglonesDelCenso", { estancias: [...estancias] }).then((r) => {
-          if (!r?.valor || r.cursor === null || !llegaHasta(r.cursor, hasta)) return false;
-          const leidos = new Set(r.valor.pacientes.map((p) => p.estancia_id));
-          if (![...estancias].every((e) => leidos.has(e))) return false;
-          const ahora = actual.current;
-          const con = conRenglones(ahora.sueltos, r.valor, r.cursor);
-          if (!juntarCenso(ahora.censo, ahora.cursor, con)) return false;
-          actual.current = { ...ahora, sueltos: con };
-          recordados.set(ahora.censo, con);
-          setSueltos(con);
-          return true;
-        }, fallaDeAccionCallada).then((listo) => listo === true);
+        if (yaLeidos(antes, estancias, hasta)) return Promise.resolve(true);
+        return leerAparte("renglonesDelCenso", { estancias: [...estancias] })
+          .then((r) => {
+            if (!r?.valor || r.cursor === null || !llegaHasta(r.cursor, hasta)) return false;
+            const leidos = new Set(r.valor.pacientes.map((p) => p.estancia_id));
+            if (![...estancias].every((e) => leidos.has(e))) return false;
+            const ahora = actual.current;
+            const con = conRenglones(ahora.sueltos, r.valor, r.cursor);
+            if (!juntarCenso(ahora.censo, ahora.cursor, con)) return false;
+            actual.current = { ...ahora, sueltos: con };
+            recordados.set(ahora.censo, con);
+            setSueltos(con);
+            return true;
+          }, fallaDeAccionCallada)
+          .then((listo) => listo === true);
       }),
     [porPaciente],
   );

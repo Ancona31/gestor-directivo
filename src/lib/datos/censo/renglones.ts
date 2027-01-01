@@ -5,7 +5,7 @@
  *
  * Lo puro. Lo que lee el servidor está en `leer-renglones.ts`, y cuándo se usa, en `censo-por-paciente.ts` de la pantalla.
  */
-import { cubre } from "@/lib/en-vivo/cursor";
+import { cubre, llegaHasta, type Hasta } from "@/lib/en-vivo/cursor";
 import { censoDeTodos } from "./de-todos";
 import type { CensoDelDia, CensoDelServicio, Contado, PacienteSuelto } from "./lectura";
 
@@ -48,6 +48,10 @@ export const bastanRenglones = (
   estancias.size <= MAXIMO_RENGLONES &&
   edadMs <= VIGENCIA_PAGINA_MS &&
   [...estancias].every((e) => censo.pacientes.some((p) => p.estancia_id === e));
+
+/** ¿Lo suelto ya trae lo que se pide de todos ellos? */
+export const yaLeidos = (s: Sueltos, estancias: ReadonlySet<string>, hasta: Hasta): boolean =>
+  [...estancias].every((e) => llegaHasta(s.renglones.get(e)?.cursor, hasta));
 
 /**
  * La página con sus renglones sueltos. Uno que la página ya trae (se leyó después) no cuenta. null: no cuadran;

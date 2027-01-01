@@ -50,6 +50,7 @@ function abrir(
   p: ReturnType<typeof pestana>,
   pantalla: PantallaQueMira,
   filtro?: (pasar: (e: string | null, propio: boolean) => void) => FiltroQuirofano,
+  releerSolo?: (estancias: ReadonlySet<string>, hasta: Hasta) => Promise<boolean> | null,
 ) {
   const s = { pintada: p.base() as string | null, seguro: true, guardando: false };
   const releer = vi.fn();
@@ -62,6 +63,7 @@ function abrir(
     yo: YO,
     releer,
     cambiaron,
+    releerSolo,
     filtro,
     mirar: p.vigia.mirar,
   });
@@ -222,6 +224,87 @@ describe("lo que se lee por paciente", () => {
     expect(pacientesDe([cambio("paciente", null), cambio("pendiente")])).toBe("todos");
     expect(pacientesDe("todo")).toBe("todos");
     expect(pacientesDe([cambio("guardia", null), cambio("pendiente", P2)])).toEqual(new Set([P2]));
+  });
+});
+
+describe("el censo que lee solo a quien cambió", () => {
+  const abrirCenso = async (...contesta: (boolean | null | "nunca")[]) => {
+    const p = pestana();
+    const solo = vi.fn((_e: ReadonlySet<string>, _h: Hasta) => {
+      const r = contesta.shift() ?? true;
+      return r === "nunca" ? new Promise<boolean>(() => undefined) : Promise.resolve(r);
+    });
+    const v = abrir(p, "censo", undefined, solo);
+    await pasa(0);
+    return { p, v, solo };
+  };
+
+  it("un paciente: se lee él y no la página, hasta ese guardado; el siguiente, igual", async () => {
+    const { p, v, solo } = await abrirCenso();
+    await p.guarda([cambio("paciente"), cambio("pendiente", P2)]);
+    expect(solo.mock.calls).toEqual([[new Set([P1, P2]), { tx: ["11"], cursor: null }]]);
+    await p.guarda([cambio("pendiente")]);
+    expect(solo).toHaveBeenCalledTimes(2);
+    expect(solo.mock.calls[1][0]).toEqual(new Set([P1]));
+    // La pregunta de cada minuto lo nombra una vez más (no dice en qué guardado); el censo ya lo tiene (`yaLeidos`).
+    await pasa(TIEMPOS.conCanal * 5);
+    expect(solo).toHaveBeenCalledTimes(3);
+    expect(solo.mock.calls[2][1]).toEqual({ tx: [], cursor: p.base() });
+    expect(v.releer).not.toHaveBeenCalled();
+    expect(await v.suya.comparar()).toBe("igual");
+  });
+
+  it("cambió otra cosa, o no dice de quién: la página", async () => {
+    const { p, v, solo } = await abrirCenso();
+    const casos = [[cambio("guardia", null)], [cambio("paciente", null)]];
+    for (const [i, c] of casos.entries()) {
+      await p.guarda([cambio("pendiente"), ...c]);
+      expect(v.releer).toHaveBeenCalledTimes(i + 1);
+      v.aterriza();
+    }
+    expect(solo).not.toHaveBeenCalled();
+  });
+
+  it("no se pudo o no alcanzó: la página, enseguida", async () => {
+    const { p, v, solo } = await abrirCenso(false);
+    await p.guarda([cambio("paciente")]);
+    expect(solo).toHaveBeenCalledTimes(1);
+    expect(v.releer).toHaveBeenCalledTimes(1);
+    v.aterriza();
+    await pasa(TIEMPOS.conCanal * 2);
+    expect(v.releer).toHaveBeenCalledTimes(1);
+  });
+
+  it("lo que cambia mientras lee no se pierde", async () => {
+    const { p, v, solo } = await abrirCenso();
+    let listo: (b: boolean) => void = () => undefined;
+    solo.mockImplementationOnce(() => new Promise((f) => (listo = f)));
+    await p.guarda([cambio("paciente")]);
+    await p.guarda([cambio("paciente")]);
+    expect(solo).toHaveBeenCalledTimes(1);
+    expect(await v.suya.comparar()).toBe("cambio");
+    listo(true);
+    await pasa(0);
+    expect(solo).toHaveBeenCalledTimes(2);
+    expect(solo.mock.calls[1][1]).toEqual({ tx: ["12"], cursor: null });
+  });
+
+  it("si no contesta se vuelve a pedir; lo que llegue tarde ya no cuenta", async () => {
+    const { p, solo } = await abrirCenso("nunca");
+    await p.guarda([cambio("paciente")]);
+    await pasa(TIEMPOS.lecturaMaxima + TIEMPOS.sinCanal + 1);
+    expect(solo).toHaveBeenCalledTimes(2);
+  });
+
+  it("al salir de la pantalla no relee nada", async () => {
+    const { p, v, solo } = await abrirCenso();
+    let listo: (b: boolean) => void = () => undefined;
+    solo.mockImplementationOnce(() => new Promise((f) => (listo = f)));
+    await p.guarda([cambio("paciente")]);
+    v.suya.cancelar();
+    listo(false);
+    await pasa(0);
+    expect(v.releer).not.toHaveBeenCalled();
   });
 });
 

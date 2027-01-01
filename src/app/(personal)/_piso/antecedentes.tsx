@@ -157,7 +157,8 @@ export function useAntecedente({
   const conTodo = conLaCola(pregunta, hayYa, enCola);
   // Detenida, lo que falta no se enseña como anotado: va aparte, por su nombre.
   const hay = detenida ? hayYa : conTodo;
-  const dichoPorLaBase = s && baseVale(s, piso.versionCenso(estanciaId)) ? s.base!.abierta : undefined;
+  const dichoPorLaBase =
+    s && baseVale(s, piso.versionCenso(estanciaId)) ? s.base!.abierta : undefined;
   const preguntaAbierta = dichoPorLaBase ?? (pendienteId !== null && !piso.oculto(pendienteId));
   const poner = (c: Parameters<typeof cola.poner>[1]) => cola.poner(de, c);
   const encolar = (cambio: CambioAntecedente) =>

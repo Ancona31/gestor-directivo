@@ -102,7 +102,8 @@ export function ResultadoCirugia({
     const con = contestadaCon[i.tipo];
     const ultimo = ultimos[i.tipo];
     return (
-      (con && (con.historial === lecturaHistorial || con.censo === piso.versionCenso(estanciaId))) ||
+      (con &&
+        (con.historial === lecturaHistorial || con.censo === piso.versionCenso(estanciaId))) ||
       Boolean(ultimo && piso.oculto(ultimo))
     );
   };

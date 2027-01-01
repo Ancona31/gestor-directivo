@@ -3,7 +3,11 @@
  * contadores, los graves y las cirugías del día previo. Lo usan la lectura completa y la pantalla que junta
  * un renglón nuevo con los que ya tenía (`renglones.ts`), para que digan siempre lo mismo.
  */
-import { camasCompartidas, contadoresEncabezado, sugerirHbPosquirurgica } from "@/lib/dominio/censo";
+import {
+  camasCompartidas,
+  contadoresEncabezado,
+  sugerirHbPosquirurgica,
+} from "@/lib/dominio/censo";
 import type { CensoDelDia, CensoDelServicio, Contado, PacienteSuelto } from "./lectura";
 
 /** `pacientes`: todos los del servicio, en el orden de la base. */

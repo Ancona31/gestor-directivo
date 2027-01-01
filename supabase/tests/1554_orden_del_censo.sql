@@ -46,10 +46,13 @@ reset role;
 
 -- Lo que le pasa a un paciente solo mueve su renglón, y se anota con su nombre: por eso basta con volver a leerlo a él.
 do $$
-declare antes jsonb; despues jsonb; dos uuid := pg_temp.id_de('a', 2); otros text; anotado text;
+declare antes jsonb; despues jsonb; dos uuid := pg_temp.id_de('a', 2); otros text; anotado text; ya text[];
 begin
   perform pg_temp.entrar('a', 'jefe');
   antes := pg_temp.renglones();
+  -- La siembra también anota, en esta misma transacción.
+  select array_agg(format('%s/%s', r.clase, r.sujeto)) into ya from privado.registro_cambios r where r.tx = pg_current_xact_id();
+  assert not format('paciente/%s', dos) = any (ya), 'la siembra no debe anotar al 2';
   update public.estancias set cama = 'A-0', grave = true, grave_motivo = 'Prueba', grave_desde = now() where id = dos;
   perform pg_temp.agregar('a', 'pendientes', jsonb_build_object('id', 52, 'estancia_id', 2, 'tipo', 'vpo', 'origen', 'manual', 'anterior_id', null));
   update public.pacientes set nombre_completo = 'Otro Nombre' where id = (select paciente_id from public.estancias where id = dos);
@@ -58,7 +61,8 @@ begin
   assert otros is null, 'cambió el renglón de otro: ' || otros;
   assert antes -> dos::text is distinct from despues -> dos::text and app.orden_del_censo() = pg_temp.del_censo(), 'el suyo sí, y su lugar';
   select string_agg(distinct format('%s/%s', r.clase, r.sujeto), ', ') into anotado from privado.registro_cambios r
-   where r.tx = pg_current_xact_id() and r.clase in ('paciente', 'pendiente', 'estudio', 'persona', 'guardia', 'ajuste') and r.sujeto is distinct from dos;
+   where r.tx = pg_current_xact_id() and r.clase in ('paciente', 'pendiente', 'estudio', 'persona', 'guardia', 'ajuste') and r.sujeto is distinct from dos
+     and not format('%s/%s', r.clase, r.sujeto) = any (ya);
   assert anotado is null, 'se anotó también: ' || anotado;
   assert exists (select from privado.registro_cambios r where r.tx = pg_current_xact_id() and r.sujeto = dos), 'sin anotar';
   assert not has_function_privilege('anon', 'app.orden_del_censo()', 'execute') and not has_function_privilege('service_role', 'app.orden_del_censo()', 'execute');
