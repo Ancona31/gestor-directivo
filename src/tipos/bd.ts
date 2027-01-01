@@ -580,6 +580,9 @@ export type Database = {
 "cambio_de_activo":
 { Args: { "p_persona": string }; Returns: number
                            },
+"cambios_de_la_sesion":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "cambios_de_reparto_material":
 { Args: { "p_antes": Json,"p_despues": Json }; Returns: {
               "claves": (string)[],"empresa_anterior": string,"empresa_nueva": string,"vigente_desde": string,"vigente_hasta": string
@@ -600,6 +603,9 @@ export type Database = {
                            },
 "cambios_tras_publicar":
 { Args: { "p_actual": Json,"p_desde": string,"p_publicado": Json,"p_servicio": string }; Returns: Json
+                           },
+"canal_de_cambios":
+{ Args: { "p_alcance": string,"p_empresa": string,"p_servicio": string,"p_unidad": string }; Returns: string
                            },
 "candado_publicar":
 { Args: { "p_fecha": string,"p_servicio": string }; Returns: number
@@ -3999,6 +4005,9 @@ export type Database = {
               "nombre": string,"restablecer": boolean
             }[]
                            },
+"instalar_avisos_de_cambios":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "instalar_en_vivo":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -4220,6 +4229,9 @@ export type Database = {
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
               "accion": "ver"|"exportar"|"reimprimir"|"compartir"|"miniatura"|"imprimir","ambito": string,"id": number,"ip": unknown,"navegador": string,"objeto_id": string,"objeto_tipo": string,"ocurrido_en": string,"personal_declarado_id": string,"personal_nombre": string,"sesion_id": string
             }[]
+                           },
+"leer_por_cambios":
+{ Args: { "p_activo": boolean,"p_modulo": string,"p_servicio": string }; Returns: undefined
                            },
 "liberar_frenos_de_persona":
 { Args: { "p_persona": string,"p_unidad": string }; Returns: undefined
@@ -5360,6 +5372,9 @@ export type Database = {
                            },
 "origen_de_ip":
 { Args: { "p_ip": unknown }; Returns: string
+                           },
+"oye_cambios":
+{ Args: { "p_canal": string }; Returns: boolean
                            },
 "paciente_por_nss":
 { Args: { "p_agregado"?: string,"p_nss": string }; Returns: Json
@@ -15732,21 +15747,6 @@ isOneToOne: false
           Functions: {
             "show_limit":
 { Args: Record<PropertyKey, never>; Returns: number
-                           },
-"cambios_de_la_sesion":
-{ Args: Record<PropertyKey, never>; Returns: Json
-                           },
-"canal_de_cambios":
-{ Args: { "p_alcance": string,"p_empresa": string,"p_servicio": string,"p_unidad": string }; Returns: string
-                           },
-"instalar_avisos_de_cambios":
-{ Args: Record<PropertyKey, never>; Returns: boolean
-                           },
-"leer_por_cambios":
-{ Args: { "p_activo": boolean,"p_modulo": string,"p_servicio": string }; Returns: undefined
-                           },
-"oye_cambios":
-{ Args: { "p_canal": string }; Returns: boolean
                            },
 "show_trgm":
 { Args: { "": string }; Returns: (string)[]
