@@ -11,7 +11,6 @@ import {
   errorDeTelefono,
   LARGO_TEXTO,
   PAGINA_APAGADA,
-  SIN_INFORMACION,
   soloTelefono,
   type CampoDelPaciente,
   type DatosDelPaciente,
@@ -108,8 +107,8 @@ export function Paciente({ token }: { token: string }) {
       ? conTelefono("queja")
       : undefined;
   const revisar = (a: "fecha" | "piso", de: string) =>
-    inicio.general ? (
-      <Solo titulo={SIN_INFORMACION} />
+    inicio.mensaje ? (
+      <Solo titulo={inicio.mensaje} />
     ) : inicio.sinPendientes ? (
       <Solo
         titulo={`En este momento no tiene una cirugía pendiente con ${lo.servicio}.`}
@@ -607,13 +606,13 @@ function Escribe({
   const { enviando, enviar, aviso } = useEnvio(pedir);
   const conTurno = inicio.haySuTurno && !inicio.turno;
   // Con el mensaje general solo escribe si saca turno. Si se acabaron mientras escribía, no se le borra.
-  const cerrado = inicio.general && !conTurno;
-  const porQue = inicio.turno ? (cerrado ? SIN_INFORMACION : null) : inicio.sinTurno;
+  const cerrado = inicio.mensaje !== null && !conTurno;
+  const porQue = inicio.turno ? (cerrado ? inicio.mensaje : null) : inicio.sinTurno;
   if (cerrado && !texto)
     return (
       <>
         <Atras alVolver={alVolver} />
-        <Solo titulo="Otro asunto" texto={porQue ?? SIN_INFORMACION} />
+        <Solo titulo="Otro asunto" texto={porQue ?? inicio.mensaje!} />
       </>
     );
   return (

@@ -77,7 +77,7 @@ describe("lo que lee el paciente", () => {
       respuesta: { texto: "Venga el lunes.", en: "2026-12-24T10:00:00Z" },
       turno: { numero: 12, quien: "María S.", pasa: false, antes: 1 },
       conQr: true,
-      general: false,
+      mensaje: null,
       sinPendientes: false,
       paso: false,
       haySuTurno: true,
@@ -196,13 +196,17 @@ describe("lo que lee el paciente", () => {
   it("con el mensaje general no hay turno", () => {
     for (const conQr of [true, false]) {
       const i = leerInicio({ ...base, general: true }, conQr, ninguna)!;
-      expect([i.general, i.haySuTurno, i.sinTurno]).toEqual([true, false, SIN_INFORMACION]);
+      expect([i.mensaje, i.haySuTurno, i.sinTurno]).toEqual([
+        SIN_INFORMACION,
+        false,
+        SIN_INFORMACION,
+      ]);
     }
   });
 
   it("con el mensaje general, si puede ser otra persona, sí saca turno", () => {
     const i = leerInicio({ ...base, general: true, con_turno: true }, true, ninguna)!;
-    expect([i.general, i.haySuTurno, i.sinTurno]).toEqual([true, true, null]);
+    expect([i.mensaje, i.haySuTurno, i.sinTurno]).toEqual([SIN_INFORMACION, true, null]);
     const lejos = leerInicio({ ...base, general: true, con_turno: true }, false, ninguna)!;
     expect([lejos.haySuTurno, lejos.sinTurno === SIN_INFORMACION]).toEqual([false, false]);
   });
