@@ -2,7 +2,7 @@
 
 Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra de aquí y vive en el estado del módulo.
 
-**Fase actual:** 1, proteger los guardados que pierden información. El montaje quedó completo. · **Actualizado:** 1-ene-2027, 12:10 UTC. Lo que estaba en curso, entregado. Falta encender Acceso; en curso, las revisiones (126, velocidad y seguridad), terminadas; en curso, sus correcciones: pedidos 160 a 166 · Lo que sigue, paso a paso: `RELEVO-PM.md`
+**Fase actual:** 1, proteger los guardados que pierden información. El montaje quedó completo. · **Actualizado:** 1-ene-2027, 17:35 UTC. Lo que estaba en curso, entregado. Falta encender Acceso; en curso, las revisiones (126, velocidad y seguridad), terminadas; en curso, sus correcciones: 160 y 166 publicados; 161 a 165 y 167, en camino (orden para unir en `RELEVO-PM.md`) · Lo que sigue, paso a paso: `RELEVO-PM.md`
 
 ## Sesiones
 
