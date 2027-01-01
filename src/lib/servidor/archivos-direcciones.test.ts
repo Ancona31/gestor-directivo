@@ -2,27 +2,31 @@ import { describe, expect, it, vi } from "vitest";
 import { urlsDeLectura } from "./archivos";
 
 vi.mock("@/lib/servidor/privilegiado/archivos", () => ({ confirmarArchivoSubido: vi.fn() }));
+const conClave = vi.hoisted(() => ({ firmar: vi.fn() }));
+vi.mock("@/lib/servidor/privilegiado/cliente", () => ({
+  clientePrivilegiado: () => ({ storage: { from: () => ({ createSignedUrls: conClave.firmar }) } }),
+}));
 
-/** Cliente de mentira: «ajeno» no se puede ver y Storage no firma «sin-firma». */
+/** La sesión abre y la clave firma: «ajeno» no se puede ver y Storage no firma «sin-firma». */
 function cliente() {
   const abrir = vi.fn(async (_fn: string, a: { p_archivo: string; p_accion: string }) =>
     a.p_archivo === "ajeno"
       ? { data: null, error: { code: "P0002", message: "Archivo no disponible" } }
       : { data: [{ bucket: "evidencia", ruta: `r/${a.p_archivo}`, mime: "image/jpeg" }] },
   );
-  const firmar = vi.fn(async (rutas: string[], segundos: number) => ({
-    data: rutas.map((path) => ({
-      path,
-      signedUrl: path === "r/sin-firma" ? null : `https://prueba/${path}?s=${segundos}`,
-    })),
-  }));
+  const firmar = conClave.firmar
+    .mockReset()
+    .mockImplementation(async (rutas: string[], segundos: number) => ({
+      data: rutas.map((path) => ({
+        path,
+        signedUrl: path === "r/sin-firma" ? null : `https://prueba/${path}?s=${segundos}`,
+      })),
+    }));
   return {
     abrir,
     firmar,
-    c: {
-      schema: () => ({ rpc: abrir }),
-      storage: { from: () => ({ createSignedUrls: firmar }) },
-    } as never,
+    // Sin `storage`: con la sesión no se firma nada.
+    c: { schema: () => ({ rpc: abrir }) } as never,
   };
 }
 

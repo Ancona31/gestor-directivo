@@ -30,7 +30,7 @@ select
   has_function_privilege('service_role', 'app.fn_confirmar_archivo(uuid, bytea)', 'execute') as servicio_confirma,
   has_table_privilege('postgres', 'storage.objects', 'select') as postgres_lee_objetos;
 
--- 4. Políticas de Storage de la app (deben existir gestor_archivos_leer y gestor_archivos_subir).
+-- 4. Políticas de Storage de la app (debe existir gestor_archivos_subir; leer, solo el servidor desde la 1533).
 select policyname, cmd, roles from pg_policies where schemaname = 'storage' and tablename = 'objects'
  order by policyname;
 
