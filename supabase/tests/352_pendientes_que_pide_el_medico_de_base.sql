@@ -109,8 +109,8 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_pedir_pendiente(%L, 'curacion')$q$, pg_temp.k('a')))
          like '42501:%médico de base%';
   p := app.fn_crear_pendiente(pg_temp.k('a'), 'otro', 'Llamar a la familia',
-         '{"solicitado_por": {"id": "00000000-0000-0000-0000-0000000352c3", "nombre": "Dra. Ana Cámara Ruiz"}, "x": 1}');
-  assert not p.datos ? 'solicitado_por' and p.datos ->> 'x' = '1', 'la leyenda no se imita: ' || p.datos::text;
+         '{"solicitado_por": {"id": "00000000-0000-0000-0000-0000000352c3", "nombre": "Dra. Ana Cámara Ruiz"}, "escrito": true}');
+  assert not p.datos ? 'solicitado_por' and p.datos -> 'escrito' = 'true', 'la leyenda no se imita: ' || p.datos::text;
 end $$;
 
 -- ── 2. La Dra. Cámara pide pendientes; uno asignado a Res Dos ──────────────────

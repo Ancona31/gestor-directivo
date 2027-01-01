@@ -1652,6 +1652,10 @@ begin
     -- 1293: quién puede cambiar un pedido (interna; la leen pedido_material y fn_pedir_material).
     ('app.material_motivo_no_cambia(uuid, public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
     ('app.material_sin_confirmar(public.cirugias, date)', '{}'),
+    -- 1531 · Piso: los datos del pendiente, cada uno con su tipo. La primera, interna;
+    -- la segunda la usan lecturas con la sesión de quien mira.
+    ('app.pendiente_datos_de_la_pantalla(jsonb)', '{}'),
+    ('app.uuid_o_nulo(text)', '{authenticated}'),
     -- 1295 · Piso: elegir el material y confirmar que llegó. La primera la usa el historial, con la sesión de
     -- quien lo lee; las demás, internas.
     ('app.material_es_llegada(public.pendientes)', '{authenticated}'),
