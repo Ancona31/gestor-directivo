@@ -1,4 +1,4 @@
--- 1545 · Registro de cambios: la libreta que dice qué cambió desde la última vez que una pantalla leyó.
+-- 1546 · Registro de cambios: la libreta que dice qué cambió desde la última vez que una pantalla leyó.
 -- Origen: docs/propuestas/fase-3-registro-de-cambios.md §2. Aquí nace la libreta y la pregunta; todavía ninguna tabla anota (sigue en la
 -- siguiente) y ninguna pantalla pregunta.
 --
