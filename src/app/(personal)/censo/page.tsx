@@ -65,7 +65,7 @@ async function ContenidoCenso({ searchParams }: Pick<PageProps<"/censo">, "searc
       activo="/censo"
       quien={quien}
       asignados={asignados}
-      enVivo={{}}
+      enVivo={{ pantalla: "censo" }}
       servicio={lectura.ok ? (lectura.datos.servicio?.nombre ?? null) : null}
       denso
     >

@@ -11,7 +11,7 @@ import { leerCuentasDelPendiente } from "@/lib/datos/censo/donadores";
 import { sesionDeCaptura } from "@/lib/datos/censo/sesion";
 import { leerCambiosDesde, leerCanalesDeCambios } from "@/lib/datos/cambios";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { leerCanalDelPiso, leerHuellaEnVivo } from "@/lib/datos/en-vivo";
+import { leerCanalDelPiso, leerConCursor, leerHuellaEnVivo } from "@/lib/datos/en-vivo";
 import { leerGuardiaYVentana } from "@/lib/datos/guardias";
 import { leerPedido, type DestinoMaterial } from "@/lib/datos/material/pedido";
 import { leerMaterialUsado } from "@/lib/datos/material/usado";
@@ -90,6 +90,10 @@ export const LECTURAS_APARTE = {
   canalesDeCambios: (c: ClienteSupabase) => leerCanalesDeCambios(c),
   cambiosDesde: (c: ClienteSupabase, d: { cursor: string | null }) =>
     leerCambiosDesde(c, d?.cursor ?? null),
+  asignadosConCursor: (c: ClienteSupabase) =>
+    leerConCursor(c, () => leerMisAsignados(c).catch(() => null)),
+  seriesConCursor: (c: ClienteSupabase) =>
+    leerConCursor(c, () => oNada(c, () => leerSeriesDelPiso(c))),
 
   // ── Piso ───────────────────────────────────────────────────────────────────
   canalDelPiso: (c: ClienteSupabase) => leerCanalDelPiso(c),

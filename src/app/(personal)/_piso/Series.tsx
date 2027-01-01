@@ -46,7 +46,9 @@ import {
   type VueltaDeSerie,
 } from "@/lib/dominio/pendientes-recurrentes";
 import { suscribirEnVivo } from "@/lib/en-vivo/conexion";
+import { mirarLectura } from "@/lib/en-vivo/lectura-por-cambios";
 import { crearRafaga } from "@/lib/en-vivo/rafaga";
+import { mirarCambios } from "@/lib/en-vivo/vigia-de-la-pestana";
 import { cambiarSerieAccion, crearSerieAccion } from "./acciones-series";
 import { usePiso } from "./contexto";
 import { envioDe } from "./mandar-pendiente";
@@ -62,7 +64,8 @@ import {
   type RenglonAbierto,
 } from "./AjustesDelPendiente";
 import { fechaCorta, hora } from "./formato";
-import { transporteDeSiempre } from "./useEnVivo";
+import { useEnVivoDelPiso } from "./EnVivo";
+import { guardando, transporteDeSiempre } from "./useEnVivo";
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 import { leerAparte } from "@/lib/navegacion/fila";
 
@@ -395,8 +398,24 @@ export function ProveedorSeries({
     actual.current = huella(lista);
   }, [lista]);
   const sinInicial = !inicial;
+  const { porCambios, yo } = useEnVivoDelPiso();
   useEffect(() => {
-    if (!vigilar) return;
+    if (!vigilar || !porCambios) return;
+    const esta = mirarLectura<ResumenSerie[]>({
+      clases: "series",
+      cursor: null,
+      leer: () => leerAparte("seriesConCursor").catch(fallaDeAccionCallada),
+      recibir: (l) => {
+        if (huella(l) !== actual.current) setLista(l);
+      },
+      guardando,
+      yo,
+      mirar: mirarCambios,
+    });
+    return esta.dejar;
+  }, [vigilar, porCambios, yo]);
+  useEffect(() => {
+    if (!vigilar || porCambios) return;
     let vigente = true;
     let leyendo = false;
     const leer = async () => {
@@ -433,7 +452,7 @@ export function ProveedorSeries({
       rafaga.cancelar();
       document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [vigilar, sinInicial]);
+  }, [vigilar, porCambios, sinInicial]);
   const valor = useMemo<ValorSeries>(() => {
     const m = new Map<string, ResumenSerie[]>();
     for (const s of lista ?? []) m.set(s.estancia_id, [...(m.get(s.estancia_id) ?? []), s]);

@@ -1,7 +1,7 @@
 import { avisoDeSolicitudes, RUTA_BANDEJA } from "@/lib/acceso/registro";
 import { leerCensoCrudo, leerHoyEnElPiso, leerPrioritariosDelJefe } from "@/lib/datos/censo";
 import { leerHilos } from "@/lib/datos/censo/lectura";
-import { huellaDeLoLeido, leerHuellaEnVivo } from "@/lib/datos/en-vivo";
+import { huellaDeLoLeido, leerHuellaDeLaPantalla } from "@/lib/datos/en-vivo";
 import { leerGuardiaYVentana } from "@/lib/datos/guardias";
 import { leerSinCierre, leerColaSuspendidas } from "@/lib/datos/quirofano/cierre";
 import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
@@ -169,7 +169,7 @@ export async function leerTableroDelServicio(): Promise<DatosTableroServicio> {
   const { cliente, jefe } = await jefeDeLaPeticion();
   const zona = jefe.zonaHoraria;
   // En vivo (q2): la huella ANTES que las lecturas (un cambio en medio, a lo más, pide otra).
-  const huellaEnVivo = await leerHuellaEnVivo(cliente);
+  const huellaEnVivo = await leerHuellaDeLaPantalla(cliente);
   // «Hoy» lo da la base (tablero_servicio); para pedir el rango se estima con un día de holgura.
   const estimado = fechaEn(new Date(), zona);
   const desde = sumarDias(estimado, -1);

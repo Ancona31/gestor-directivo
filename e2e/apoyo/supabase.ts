@@ -89,6 +89,11 @@ export interface PersonaSembrada {
 
 const sqlTexto = (t: string) => `'${t.replace(/'/g, "''")}'`;
 
+/** El Piso de ese servicio lee por el registro de cambios (fase 3) o como siempre. */
+export function leerPorCambios(servicioId: string, activo: boolean) {
+  psql(`select app.leer_por_cambios('${uuid(servicioId)}', 'piso', ${activo})`);
+}
+
 /**
  * Siembra personas en un servicio en UNA transacción (psql): identidad en personal y sus datos
  * propios en medicos_base o residentes (0171: la base exige las dos filas al confirmar, así que
@@ -142,6 +147,8 @@ export function sembrarPersonas(
       );
   sentencias.push("commit;");
   psql(sentencias.join("\n"));
+  // Con E2E_POR_CAMBIOS=1, las mismas pruebas con el interruptor del registro de cambios encendido.
+  if (process.env.E2E_POR_CAMBIOS === "1") leerPorCambios(servicioId, true);
   return ids;
 }
 

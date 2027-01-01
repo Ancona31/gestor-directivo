@@ -58,7 +58,7 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
       asignados={asignados}
       // En vivo «directo» (u4): se pone al día aunque haya una hoja abierta; el aviso de «Sin
       // conexión» lo pinta el pase en su lugar.
-      enVivo={{ modo: "directo", yo, indicador: false }}
+      enVivo={{ pantalla: "pase", modo: "directo", yo, indicador: false }}
       servicio={censo.ok ? (censo.datos.servicio?.nombre ?? null) : null}
     >
       {censo.ok ? (

@@ -6,7 +6,7 @@ import {
   type ValoracionDelJefe,
 } from "@/lib/dominio/censo";
 import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
-import { huellaDeLoLeido, leerHuellaEnVivo } from "@/lib/datos/en-vivo";
+import { huellaDeLoLeido, leerHuellaDeLaPantalla } from "@/lib/datos/en-vivo";
 import { leerEntregasRecientes } from "@/lib/datos/entregas-recientes";
 import { leerGuardiaYVentana, type EstadoEntrega, type GuardiaEn } from "@/lib/datos/guardias";
 import { leerEntregasNoHechas } from "@/lib/datos/jefatura/lecturas";
@@ -109,7 +109,7 @@ export async function leerTablero(): Promise<DatosTablero> {
   const { cliente } = await jefeDeLaPeticion();
   // En vivo (q2): la huella con que se pinta el tablero, ANTES que sus lecturas (ver
   // `capturaDeLaPeticion` en _piso/datos.ts: así un cambio en medio nunca se pierde).
-  const huellaEnVivo = await leerHuellaEnVivo(cliente);
+  const huellaEnVivo = await leerHuellaDeLaPantalla(cliente);
   const [{ servicio }, hoy, censo, entregas, accesos, guardia, noHechas, prioritarios, hilos] =
     await Promise.all([
       leerServicio(),

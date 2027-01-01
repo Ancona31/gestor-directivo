@@ -12,6 +12,7 @@ import {
 import { createPortal } from "react-dom";
 import { VERSIONES_INICIALES, versionDe } from "@/lib/en-vivo/aplicador";
 import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
+import type { PantallaQueMira } from "@/lib/en-vivo/por-cambios";
 import { modulosDe } from "./memoria-de-modulos";
 import { SinConexionEnVivo } from "./SinConexionEnVivo";
 import { useEnVivo, type EnVivo, type ModoEnVivo } from "./useEnVivo";
@@ -32,6 +33,10 @@ const QUIETO: EnVivo = {
   avisos: 0,
   versiones: VERSIONES_INICIALES,
   leidoCon: null,
+  porCambios: false,
+  cursor: null,
+  conPendientes: false,
+  yo: null,
   comparar: async () => "no-se-pudo",
 };
 const Contexto = createContext<EnVivo>(QUIETO);
@@ -39,6 +44,8 @@ const Contexto = createContext<EnVivo>(QUIETO);
 export interface OpcionesEnVivo {
   /** «cuidadoso» (por omisión) espera el momento seguro; «directo» es el del pase de visita. */
   modo?: ModoEnVivo;
+  /** Cuál es, para releerla solo con lo que le importa (`CLASES_DE`, src/lib/en-vivo/por-cambios.ts). */
+  pantalla?: PantallaQueMira;
   /**
    * Quien mira (también el jefe): lo suyo no se resalta ni se relee dos veces. `MarcoPiso` lo pone de
    * la sesión si la pantalla no lo da.
@@ -57,6 +64,7 @@ export interface OpcionesEnVivo {
 
 export function ProveedorEnVivo({
   modo = "cuidadoso",
+  pantalla,
   yo = null,
   indicador = true,
   enQuirofano,
@@ -78,7 +86,7 @@ export function ProveedorEnVivo({
   useEffect(() => {
     if (sesion) modulosDe(sesion, huella !== HUELLA_INCOMPLETA);
   }, [sesion, huella]);
-  const en = useEnVivo({ yo, modo, huella, enQuirofano });
+  const en = useEnVivo({ yo, modo, pantalla, huella, enQuirofano });
   const enCliente = useSyncExternalStore(
     sinSuscripcion,
     () => true,

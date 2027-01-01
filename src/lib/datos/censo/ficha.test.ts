@@ -29,7 +29,7 @@ function cliente(fallan: string[] = []) {
     await Promise.resolve();
     if (fallan.includes(nombre))
       return { data: null, error: { code: "P0001", message: `falló ${nombre}` } };
-    if (nombre === "en_vivo_version") return { data: "h1", error: null };
+    if (nombre === "huella_de_la_pantalla") return { data: "h1", error: null };
     return { data: nombre === "fotos_de_pendientes" ? FOTOS : [], error: null };
   });
   return { llamadas, c: { schema: () => ({ rpc }) } as never };
@@ -90,7 +90,7 @@ describe("la huella del en vivo", () => {
       alLlegar: (l) => huellas.set(l.parte, l.ok ? l.huella : "falló"),
     });
     for (const f of ["fotos_de_pendientes", "baterias_de", "historial_pendientes"])
-      expect(llamadas.indexOf(f)).toBeGreaterThan(llamadas.indexOf("en_vivo_version"));
+      expect(llamadas.indexOf(f)).toBeGreaterThan(llamadas.indexOf("huella_de_la_pantalla"));
     expect(huellas.get("adjuntos")).toBe("falló");
     expect(huellas.get("fotos")).toBe("h1");
   });

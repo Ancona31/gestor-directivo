@@ -5,7 +5,12 @@ import {
   type ParteDeFicha,
 } from "@/lib/dominio/censo/lectura-ficha";
 import { FallaDeLectura } from "@/lib/navegacion/leer-api";
-import { crearLectorDeFicha, ESPERA_AL_CAMBIAR_MS, leerFichaPorRed } from "./lector-de-ficha";
+import {
+  crearLectorDeFicha,
+  ESPERA_AL_CAMBIAR_MS,
+  leerFichaPorRed,
+  type VivoDeFicha,
+} from "./lector-de-ficha";
 
 const linea = (
   estancia: string,
@@ -172,7 +177,7 @@ describe("al cambiar de paciente", () => {
 
 describe("en vivo", () => {
   /** La pantalla con la versión del paciente; `leidoCon`: lo último fue algo que guardó quien mira. */
-  const vivo = (lector: Lector, version: number, leidoCon: string | null) =>
+  const vivo = (lector: Lector, version: number, leidoCon: VivoDeFicha["leidoCon"]) =>
     PARTES_DE_FICHA.forEach((p) => lector.seguir("a", p, "1", { version, leidoCon }));
   /** Abierta y leída por completo con la huella h1. */
   async function abierta() {
@@ -223,6 +228,44 @@ describe("en vivo", () => {
     await viajes[1].termina();
     expect(viajes).toHaveLength(3);
     expect(viajes[2].partes).toEqual(["fotos"]);
+  });
+
+  it("con el registro de cambios: solo se leen las partes que aún no traen ese guardado", async () => {
+    const { viajes, lector } = await abierta();
+    const en = (tx: number) => `${"a".repeat(16)}.${tx + 1}:${tx + 1}:`;
+    // La hoja ya volvió a leer los laboratorios, con el 12 adentro; lo demás es de antes.
+    lector.releer("a", ["laboratorios"]);
+    await pasar();
+    viajes[1].llega(linea("a", "laboratorios", "nuevo", en(12)));
+    await viajes[1].termina();
+    vivo(lector, 1, { tx: ["12"], cursor: null });
+    await pasar();
+    expect(viajes[2].partes).toEqual(PARTES_DE_FICHA.filter((p) => p !== "laboratorios"));
+    // Venían en camino y llegaron sin el 13: se piden otra vez; la que sí lo trae, no.
+    vivo(lector, 2, { tx: ["12", "13"], cursor: null });
+    const [primera, ...otras] = viajes[2].partes!;
+    viajes[2].llega(linea("a", primera, "nuevo", en(13)));
+    otras.forEach((p) => viajes[2].llega(linea("a", p, "nuevo", en(12))));
+    await viajes[2].termina();
+    await pasar();
+    expect(new Set(viajes[3].partes)).toEqual(new Set([...otras, "laboratorios"]));
+  });
+
+  it("la lectura que venía en camino falló: lo de otra persona se pide una vez más, sin ciclarse", async () => {
+    const { viajes, lector } = await abierta();
+    lector.releer("a", ["fotos"]);
+    await pasar();
+    vivo(lector, 1, { tx: ["12"], cursor: null });
+    await pasar();
+    viajes[1].llega(caida("a", "fotos"));
+    await viajes[1].termina();
+    await pasar();
+    const conFotos = () => viajes.slice(2).filter((v) => v.partes?.includes("fotos"));
+    expect(conFotos()).toHaveLength(1);
+    conFotos()[0].llega(caida("a", "fotos"));
+    await conFotos()[0].termina();
+    await pasar(5_000);
+    expect(conFotos()).toHaveLength(1);
   });
 
   it("guardar una foto sí relee aunque lo último en vivo haya sido propio", async () => {

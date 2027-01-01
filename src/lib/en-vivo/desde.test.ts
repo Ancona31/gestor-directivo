@@ -180,6 +180,36 @@ describe("un aviso", () => {
     expect(censo.lecturas).toEqual([[cambio("paciente", P1)], [cambio("paciente", P2)]]);
   });
 
+  it("lo que hay que averiguar se entrega aparte y solo se lee si al final importa", async () => {
+    const { vigia, estado } = await quieta();
+    const porVer = vi.fn();
+    const lecturas: LoQueCambio[] = [];
+    const mesa = vigia.mirar({
+      cursor: en(10),
+      interesa: (c) => c.clase === "cirugia",
+      porVer,
+      seguro: () => estado.seguro,
+      aplicar: (c) => lecturas.push(c),
+    });
+    await pasa(0);
+    vigia.aviso(aviso(11, [cambio("paciente"), cambio("paciente", P2)]));
+    await pasa(1_000);
+    expect(porVer.mock.calls).toEqual([
+      [cambio("paciente"), "11", false],
+      [cambio("paciente", P2), "11", false],
+    ]);
+    expect(lecturas).toEqual([]);
+    mesa.anotar(cambio("paciente"), "11", false);
+    await pasa(400);
+    expect(lecturas).toEqual([[cambio("paciente")]]);
+    mesa.pintado(en(11));
+    mesa.termino();
+    // Se averiguó tarde: ya se pintó con eso.
+    mesa.anotar(cambio("paciente", P2), "11", false);
+    await pasa(400);
+    expect(lecturas).toHaveLength(1);
+  });
+
   it("muchos seguidos salen juntos; «todo» vale por todos", async () => {
     const { vigia, censo } = await quieta();
     vigia.aviso(aviso(11, [cambio("paciente", P1)]));
@@ -281,6 +311,36 @@ describe("cuándo se relee", () => {
     expect(censo.lecturas).toHaveLength(2);
     censo.aterriza(en(11));
     await pasa(20_000);
+    expect(censo.lecturas).toHaveLength(2);
+  });
+
+  it("lo que llega incompleto sin haberlo pedido (la respuesta de una acción) se vuelve a leer, cada vez con menos prisa", async () => {
+    const { censo } = await quieta();
+    censo.pintado(null);
+    await pasa(TIEMPOS.sinCanal - 1);
+    expect(censo.lecturas).toEqual([]);
+    await pasa(1);
+    expect(censo.lecturas).toEqual(["todo"]);
+    censo.aterriza(null);
+    await pasa(TIEMPOS.sinCanal * 2 - 1);
+    expect(censo.lecturas).toHaveLength(1);
+    await pasa(1);
+    expect(censo.lecturas).toHaveLength(2);
+    censo.aterriza();
+    await pasa(TIEMPOS.conCanal * 2);
+    expect(censo.lecturas).toHaveLength(2);
+  });
+
+  it("la respuesta se perdió y se vuelve a pintar lo mismo: no lo da por leído ni insiste sin parar", async () => {
+    const { guarda, vigia, censo } = await quieta();
+    guarda(11, cambio("paciente"));
+    vigia.revisar();
+    await pasa(0);
+    expect(censo.lecturas).toHaveLength(1);
+    censo.aterriza(en(10));
+    await pasa(TIEMPOS.sinCanal - 1);
+    expect(censo.lecturas).toHaveLength(1);
+    await pasa(1);
     expect(censo.lecturas).toHaveLength(2);
   });
 
@@ -436,6 +496,19 @@ describe("la pregunta", () => {
     expect(censo.lecturas).toEqual([[cambio("paciente")]]);
   });
 
+  it("sin acceso: si el servidor vuelve a pintar la pantalla, se vuelve a preguntar", async () => {
+    const { vigia, censo, entrar, guarda, preguntar } = await quieta();
+    entrar(false);
+    vigia.revisar();
+    await pasa(TIEMPOS.conCanal * 3);
+    expect(preguntar).toHaveBeenCalledTimes(1);
+    entrar(true);
+    censo.pintado(en(10));
+    guarda(11, cambio("paciente"));
+    await pasa(TIEMPOS.conCanal);
+    expect(censo.lecturas).toHaveLength(1);
+  });
+
   it("al irse, nada queda andando", async () => {
     const { vigia, preguntar, censo } = await quieta();
     vigia.aviso(aviso(11, [cambio("paciente")]));
@@ -445,5 +518,49 @@ describe("la pregunta", () => {
     expect(preguntar).not.toHaveBeenCalled();
     vigia.cancelar();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("cuántas veces pregunta", () => {
+  it("si la base se mueve entre dos preguntas, las partes vuelven a preguntar juntas", async () => {
+    const a = armar();
+    a.mirar(["paciente"], en(10));
+    a.mirar(["pendiente"], en(9));
+    // La base se mueve entre una respuesta y la otra.
+    const de = a.preguntar.getMockImplementation()!;
+    let tx = 20;
+    a.preguntar.mockImplementation(async (c) => {
+      a.guarda(++tx, cambio("aviso"));
+      return de(c);
+    });
+    await pasa(0);
+    expect(a.preguntar).toHaveBeenCalledTimes(2);
+    for (let i = 3; i < 8; i++) {
+      await pasa(TIEMPOS.conCanal);
+      expect(a.preguntar).toHaveBeenCalledTimes(i);
+    }
+  });
+
+  it("lo de en medio no se pierde al quedarse con el cursor más viejo", async () => {
+    const a = armar();
+    const censo = a.mirar(["paciente"], en(10));
+    const ficha = a.mirar(["pendiente"], en(9));
+    const de = a.preguntar.getMockImplementation()!;
+    let tx = 20;
+    a.preguntar.mockImplementation(async (c) => {
+      const r = await de(c);
+      a.guarda(++tx, cambio("paciente"), cambio("pendiente"));
+      return r;
+    });
+    await pasa(0);
+    await pasa(TIEMPOS.conCanal);
+    expect([censo.lecturas.length, ficha.lecturas.length]).toEqual([1, 1]);
+  });
+
+  it("al volver a la pestaña, quien revisa y quien compara esperan la misma respuesta", async () => {
+    const { vigia, preguntar, censo } = await quieta();
+    vigia.revisar();
+    expect(await censo.comparar()).toBe("igual");
+    expect(preguntar).toHaveBeenCalledTimes(1);
   });
 });

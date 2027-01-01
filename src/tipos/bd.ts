@@ -3957,6 +3957,9 @@ export type Database = {
 "hoy_en_el_piso":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"huella_de_la_pantalla":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "huella_hoja_quirurgica":
 { Args: { "e": Json }; Returns: string
                            },
