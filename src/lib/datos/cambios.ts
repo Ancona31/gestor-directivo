@@ -1,5 +1,5 @@
 /**
- * El registro de cambios (fase 3, 1546 y 1548) con el cliente que se reciba. No conoce Next. Qué puede
+ * El registro de cambios (fase 3, 1546 y 1550) con el cliente que se reciba. No conoce Next. Qué puede
  * preguntar y oír cada quien lo decide la base con la sesión, nunca el llamador. Solo lectura.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";

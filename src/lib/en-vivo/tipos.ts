@@ -17,7 +17,7 @@ export interface CanalEnVivo {
   expira: number;
 }
 
-/** Los del registro de cambios: los decide la base con la sesión (`app.cambios_de_la_sesion`, 1548). */
+/** Los del registro de cambios: los decide la base con la sesión (`app.cambios_de_la_sesion`, 1550). */
 export interface CanalesDeCambios extends Omit<CanalEnVivo, "topico"> {
   topicos: string[];
 }
