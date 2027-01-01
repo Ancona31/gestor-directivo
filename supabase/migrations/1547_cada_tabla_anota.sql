@@ -84,11 +84,15 @@ begin
 end $$;
 
 -- ── Una función por forma de llegar al sujeto ────────────────────────────────────
+-- Una instrucción que no tocó ningún renglón también las llama: las que arrastran algo más lo miran primero y salen.
 
 -- El renglón dice de qué internamiento es. Argumento: la clase.
 create function app.anotar_por_estancia() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
+  if not exists (select from filas) then
+    return null;
+  end if;
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
   select distinct f.unidad_id, f.servicio_id, 'servicio', tg_argv[0], coalesce(f.estancia_id, f.servicio_id) from filas f
   on conflict do nothing;
@@ -102,6 +106,9 @@ end $$;
 create function app.anotar_estancia() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
+  if not exists (select from filas) then
+    return null;
+  end if;
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
   select distinct f.unidad_id, f.servicio_id, 'servicio', 'paciente', f.id from filas f
   on conflict do nothing;
@@ -113,6 +120,9 @@ end $$;
 create function app.anotar_paciente() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
+  if not exists (select from filas) then
+    return null;
+  end if;
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
   select e.unidad_id, e.servicio_id, 'servicio', 'paciente', e.id from filas f join public.estancias e on e.paciente_id = f.id and e.servicio_id = f.servicio_id
   on conflict do nothing;
@@ -155,6 +165,9 @@ end $$;
 create function app.anotar_cirugia() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
+  if not exists (select from filas) then
+    return null;
+  end if;
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
   select distinct f.unidad_id, f.servicio_id, 'hospital', 'cirugia', f.id from filas f
   on conflict do nothing;
@@ -169,6 +182,9 @@ end $$;
 create function app.anotar_por_cirugia() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
+  if not exists (select from filas) then
+    return null;
+  end if;
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
   select distinct f.unidad_id, f.servicio_id, 'hospital', 'cirugia', coalesce(f.cirugia_id, f.servicio_id) from filas f
   on conflict do nothing;
@@ -180,6 +196,9 @@ end $$;
 create function app.anotar_programacion() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
+  if not exists (select from filas) then
+    return null;
+  end if;
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto, dia)
   select distinct f.unidad_id, f.servicio_id, 'hospital', 'cirugia', coalesce(f.cirugia_id, f.cirugia_otro_id, f.servicio_id), f.fecha from filas f
   on conflict do nothing;
