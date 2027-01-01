@@ -144,7 +144,7 @@ begin
            '{"escrito": true, "estudios": ["hb"]}', gen_random_uuid())$q$, e)) like '22023:%Solo el laboratorio%';
   assert pg_temp.error_de(format($q$select app.fn_crear_pendiente(%L, 'lab_especial', 'x',
            '{"escrito": true, "estudios": ["hb"], "capturados": {"hb": {"valor": 1}}}', gen_random_uuid())$q$, e))
-         like '22023:%lo anota la base%';
+         like '22023:%Datos del pendiente inválidos%';
 end $$;
 
 -- ── 2. El caso de Ángel: Hb y glucosa marcadas; se captura por partes ───────────

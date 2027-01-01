@@ -5,6 +5,7 @@ import {
   destinoTrasCanje,
   ipDeCabeceras,
   LIMITE_CANJE,
+  respuestaSinCanje,
   RUTA_BIENVENIDA,
   RUTA_DESBLOQUEAR,
   RUTA_SIN_ACCESO,
@@ -41,9 +42,12 @@ const RUTA_SIN_SABER = `${RUTA_SIN_ACCESO}?motivo=${SIN_SABER}`;
  * Canje del enlace secreto (AUDITORIA §5.2): el enlace no es la llave, es el boleto para
  * obtenerla. Valida el token, crea una sesión anónima de Supabase para el dispositivo, la
  * registra con app.canjear_enlace y redirige a una URL limpia. El token nunca se registra,
- * no viaja en el Referer y la respuesta no se guarda en caché.
+ * no viaja en el Referer y la respuesta no se guarda en caché. Solo lo usa una persona al abrirlo
+ * (respuestaSinCanje).
  */
 export async function GET(request: NextRequest, contexto: RouteContext<"/e/[token]">) {
+  const sinCanje = respuestaSinCanje(request);
+  if (sinCanje) return sinCanje;
   const { token } = await contexto.params;
   const ip = ipDeCabeceras(request.headers);
 

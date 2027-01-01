@@ -278,7 +278,7 @@ describe("abrir un enlace personal (/e/…)", () => {
   const abrir = () =>
     abrirEnlace(
       {
-        headers: new Headers(),
+        headers: new Headers({ "user-agent": "Mozilla/5.0 Safari/604.1" }),
         cookies: { getAll: () => [] },
       } as never,
       { params: Promise.resolve({ token: TOKEN }) } as never,
