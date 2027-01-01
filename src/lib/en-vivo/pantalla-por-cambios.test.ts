@@ -230,7 +230,7 @@ describe("lo que se lee por paciente", () => {
 describe("el censo que lee solo a quien cambió", () => {
   const abrirCenso = async (...contesta: (boolean | null | "nunca")[]) => {
     const p = pestana();
-    const solo = vi.fn((_e: ReadonlySet<string>, _h: Hasta) => {
+    const solo = vi.fn<(e: ReadonlySet<string>, h: Hasta) => Promise<boolean> | null>(() => {
       const r = contesta.shift() ?? true;
       return r === "nunca" ? new Promise<boolean>(() => undefined) : Promise.resolve(r);
     });

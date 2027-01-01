@@ -1,4 +1,4 @@
--- 1554 · Quiénes están en el censo y en qué orden, para poner en su lugar el renglón de quien cambió. Dos hospitales y, en el primero, dos servicios.
+-- 1555 · Quiénes están en el censo y en qué orden, para poner en su lugar el renglón de quien cambió. Dos hospitales y, en el primero, dos servicios.
 begin;
 \ir lib/dos_hospitales.sql
 
