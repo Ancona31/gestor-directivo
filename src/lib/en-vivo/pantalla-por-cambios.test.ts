@@ -129,6 +129,7 @@ describe("qué relee cada pantalla", () => {
       "oficial",
       "configuracionQuirofano",
       "ciclo",
+      "franjaOficial",
     ];
     for (const pantalla of Object.keys(CLASES_DE) as PantallaQueMira[]) {
       if (deQuirofano.includes(pantalla)) continue;

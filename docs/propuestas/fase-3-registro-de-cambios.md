@@ -164,7 +164,7 @@ Las clases de cada pantalla del piso están en `src/lib/en-vivo/por-cambios.ts`.
 
 `cirugia`, `operado`, `sala` y `junta` se anotan para todo el hospital: ninguna pantalla del piso las mira, para no releerse por lo que mueve otro servicio. El nombre de una persona va a su servicio como `persona` y, porque Quirófano lo enseña, al hospital como `junta`; ahí van también las personas de la colegiada.
 
-**`operado`** dice que cambió el paciente de una cirugía (su cama, su nombre, su estado) y no la cirugía. Lo oyen las pantallas que enseñan pacientes de otros servicios. Mi servicio no: de los suyos ya se entera por `paciente`, y lee solo lo de ellos.
+**`operado`** dice que cambió el paciente de una cirugía (su cama, su nombre, su estado) y no la cirugía. Lo oyen las pantallas que enseñan pacientes de otros servicios. Mi servicio no se relee con él: de los suyos ya se entera por `paciente`. Su franja «Liberar la de mañana», que sí enseña a los de todo el hospital, lo oye y se lee sola.
 
 **Una pantalla de Quirófano lee por la libreta si están encendidos «quirofano» y «piso»** en el servicio de quien mira (`app.huella_de_quirofano`). Entonces la relee solo ella, también por lo de sus pacientes, y el marco del piso no la repite; él sigue poniendo al día la ficha. Con uno solo encendido, Quirófano sigue como antes. La prueba 1554 sigue las funciones de cada lectura y falla si una pantalla lee una tabla cuyos cambios no oiría.
 

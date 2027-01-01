@@ -44,8 +44,9 @@ export const CLASES_DE = {
   ],
   /**
    * Las de Quirófano, cuando leen por el registro: lo suyo y lo de sus pacientes. Las compara con las
-   * tablas de cada lectura la prueba 1554. `operado`, el paciente de una cirugía, solo lo oyen las que
-   * enseñan los de otros servicios: Mi servicio sabe de los suyos por `paciente`, sin releerse entera.
+   * tablas de cada lectura la prueba 1554. `operado`, el paciente de una cirugía, lo oyen las que
+   * enseñan los de otros servicios. Mi servicio no se relee con él: de los suyos sabe por `paciente`, y lo
+   * de otros solo sale en su franja (`franjaOficial`), que se lee aparte.
    */
   miServicio: [
     "cirugia",
@@ -59,6 +60,11 @@ export const CLASES_DE = {
     "ajuste",
     "atencion",
   ],
+  /**
+   * La franja «Liberar la de mañana» en Mi servicio: pacientes de todo el hospital. Lo demás que enseña
+   * (cirugías, salas, junta) ya relee la pantalla entera, y ella con la pantalla.
+   */
+  franjaOficial: ["operado"],
   /** Quiénes operan: viene solo con la página. */
   cirujanos: ["persona"],
   mesa: [

@@ -22,4 +22,9 @@ describe("las clases de Quirófano son las que comprueba la prueba 1554", () => 
   ])("%s", (nombre, pantallas) => {
     expect(enLaBase(nombre)).toEqual(pantallas.flatMap((p) => [...CLASES_DE[p]]).sort());
   });
+  it("la franja de Mi servicio oye lo suyo y lo que relee la pantalla entera", () => {
+    const todas = [...CLASES_DE.miServicio, ...CLASES_DE.franjaOficial];
+    for (const c of CLASES_DE.franjaOficial) expect(enLaBase("franja de Mi servicio")).toContain(c);
+    expect(todas).toEqual(expect.arrayContaining(enLaBase("franja de Mi servicio")!));
+  });
 });

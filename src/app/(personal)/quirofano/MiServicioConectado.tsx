@@ -6,7 +6,7 @@ import { useLlegadaDeProgramar } from "@/componentes/quirofano/useLlegadaDeProgr
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { BotonUrgencias } from "./_mi-servicio/BotonesBarra";
-import { useCirujanosEnVivo, useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
+import { useCirujanosEnVivo, useOficialEnVivo, useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
 /**
  * «Mi servicio» con datos reales: UNA carga por visita (la del servidor) para escritorio, plegable y
@@ -16,6 +16,7 @@ import { useCirujanosEnVivo, useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
  */
 export function MiServicioConectado({
   carga,
+  oficial,
   yo,
   programarInicial,
   ...props
@@ -32,9 +33,11 @@ export function MiServicioConectado({
 }) {
   const llegada = useLlegadaDeProgramar(programarInicial);
   useCirujanosEnVivo(carga.huella, yo);
+  const franja = useOficialEnVivo(oficial, carga.huella, yo);
   return (
     <MiServicio
       carga={carga}
+      oficial={franja}
       yo={yo}
       enVivo={(v) => <Escucha {...v} yo={yo} carga={carga} />}
       urgencias={(u) =>

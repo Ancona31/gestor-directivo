@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { crearPuestaAlDia, type PuestaAlDia } from "@/lib/en-vivo/al-dia";
 import {
   crearFiltroQuirofano,
   seguirIds,
   type FiltroQuirofano,
 } from "@/lib/en-vivo/filtro-quirofano";
+import { mirarLectura, type LecturaAlDia } from "@/lib/en-vivo/lectura-por-cambios";
 import { mirarQuirofano } from "@/lib/en-vivo/pantalla-por-cambios";
 import type { PantallaQueMira } from "@/lib/en-vivo/por-cambios";
+import { esCursor } from "@/lib/en-vivo/cursor";
 import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import { useLeePorCambios } from "@/lib/en-vivo/useLeePorCambios";
@@ -26,6 +28,7 @@ import {
   leerSenales,
   OPCIONES_EN_VIVO,
 } from "@/lib/navegacion/momento-seguro";
+import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { releerPantalla } from "../../_material/acciones";
 import { leerAparte } from "@/lib/navegacion/fila";
 import { soloLeer } from "@/lib/navegacion/fila";
@@ -214,4 +217,47 @@ export function useCirujanosEnVivo(huella: string | null, yo: string | null) {
   useEffect(() => {
     if (!refrescando) alDiaRef.current?.refrescoTermino();
   }, [refrescando]);
+}
+
+/**
+ * La franja «Liberar la de mañana» enseña pacientes de todo el hospital (a quién le falta cama): con el registro de
+ * cambios se vuelve a leer solo ella cuando cambia uno, sin releer Mi servicio. Devuelve lo último que se leyó.
+ * `deLaPagina`: null si quien mira no modera; entonces no oye nada.
+ */
+export function useOficialEnVivo(
+  deLaPagina: LecturaOficial | null,
+  huella: string | null,
+  yo: string | null,
+): LecturaOficial | null {
+  const porCambios = useLeePorCambios(huella);
+  const [aparte, setAparte] = useState<{ pagina: LecturaOficial | null; l: LecturaOficial } | null>(
+    null,
+  );
+  const modera = deLaPagina !== null;
+  const paginaRef = useRef({ deLaPagina, huella });
+  const suya = useRef<LecturaAlDia | null>(null);
+  useEffect(() => {
+    paginaRef.current = { deLaPagina, huella };
+    suya.current?.pintado(esCursor(huella) ? huella : null);
+  }, [deLaPagina, huella]);
+  useEffect(() => {
+    if (!porCambios || !modera) return;
+    const { huella: h } = paginaRef.current;
+    const esta = mirarLectura<LecturaOficial>({
+      clases: "franjaOficial",
+      cursor: esCursor(h) ? h : null,
+      leer: () => leerAparte("oficialConCursor").catch(fallaDeAccionCallada),
+      recibir: (l) => setAparte({ pagina: paginaRef.current.deLaPagina, l }),
+      guardando: () => senales().enviosEnCurso > 0,
+      yo,
+      mirar: mirarCambios,
+    });
+    suya.current = esta;
+    return () => {
+      suya.current = null;
+      esta.dejar();
+    };
+  }, [porCambios, modera, yo]);
+  // Lo que llegó después con la página ya lo trae.
+  return aparte && aparte.pagina === deLaPagina ? aparte.l : deLaPagina;
 }

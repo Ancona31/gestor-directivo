@@ -46,13 +46,18 @@ end $$;
 -- Lo que lee cada pantalla contra lo que oye. `clases`: las mismas de CLASES_DE en src/lib/en-vivo/por-cambios.ts (lo compara por-cambios.test.ts).
 create temp table pantallas(pantalla text, clases text[], funciones text[], tablas text[]);
 insert into pantallas values
-  ('miServicio+cirujanos', '{cirugia,sala,junta,paciente,pendiente,estudio,material,guardia,ajuste,atencion,persona}', '{tablero_servicio,ms_semana,ms_mes,ms_cola,cola_suspendidas,urgencias_de_la_guardia,sin_cierre_registrado,publicaciones_rango,cola_piso,fechas_vistas,material_usado_pendiente,cirugias_sin_codigo,mesa_oficial,estados_material}', '{cirugias,estancias,programaciones_quirofano,salidas_operado,impresos_quirofano}'),
+  ('miServicio+cirujanos', '{cirugia,sala,junta,paciente,pendiente,estudio,material,guardia,ajuste,atencion,persona}', '{tablero_servicio,ms_semana,ms_mes,ms_cola,cola_suspendidas,urgencias_de_la_guardia,sin_cierre_registrado,publicaciones_rango,cola_piso,fechas_vistas,material_usado_pendiente,cirugias_sin_codigo,estados_material}', '{cirugias,estancias,programaciones_quirofano,salidas_operado,impresos_quirofano}'),
+  -- La franja de quien modera: pacientes de todos los servicios. `cirugia`, `sala` y `junta` releen la pantalla entera; `operado`, solo la franja.
+  -- Solo clases de todo el hospital: `paciente` no basta, porque nada más llega del propio servicio.
+  ('franja de Mi servicio', '{cirugia,operado,sala,junta}', '{mesa_oficial}', '{}'),
   ('mesa', '{cirugia,operado,sala,junta,paciente,pendiente,estudio,material,persona,guardia,ajuste,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
   -- La persona de la colegiada solo oye lo de todo el hospital y lo suyo.
   ('mesa de la colegiada', '{cirugia,operado,sala,junta,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
   ('oficial', '{cirugia,operado,sala,junta,paciente}', '{mesa_oficial}', '{}'),
   ('configuracionQuirofano', '{sala,junta,cirugia,operado,ajuste}', '{configuracion_quirofano,uso_servicio_hospital,mesa_configuracion,mesa_configuracion_salas,festivos_de,directorio_colegiada,actas_colegiada,estado_colegiada}', '{festivos}'),
   ('ciclo', '{junta,cirugia,sala}', '{estado_colegiada}', '{}');
+-- Sin clase propia, a propósito: en Mi servicio, las iniciales y la edad del paciente de otro servicio en un espacio prestado (app.ms_prestamo_json).
+-- Solo quedan de antes si corrigen su nombre o su edad con la pantalla abierta; releerla entera por cada paciente del hospital cuesta más.
 -- Lo que ninguna tiene que oír, con su razón.
 create temp table aparte(tabla text, razon text);
 insert into aparte values
@@ -97,7 +102,7 @@ begin
   select string_agg(format('%s lee %s, que anota %s', l.pantalla, l.tabla, coalesce(a.clases::text, 'nada')), e'\n') into v
     from leidas l join pantallas s using (pantalla) left join anota a using (tabla)
    where not coalesce(a.clases && s.clases, false) and l.tabla not in (select tabla from aparte)
-     and not (l.pantalla in ('oficial', 'configuracionQuirofano', 'ciclo', 'mesa de la colegiada') and l.tabla in (select tabla from de_la_sesion))
+     and not (l.pantalla in ('franja de Mi servicio', 'oficial', 'configuracionQuirofano', 'ciclo', 'mesa de la colegiada') and l.tabla in (select tabla from de_la_sesion))
      -- El catálogo de cada servicio: la mesa solo toma de ahí la duración sugerida.
      and not (l.pantalla = 'mesa de la colegiada' and l.tabla = 'cat_procedimientos');
   assert v is null, e'Cambios que la pantalla no oiría:\n' || v;
