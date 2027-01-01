@@ -1,4 +1,5 @@
 import type { Database } from "@/tipos/bd";
+import { PISTA_OTRA_PERSONA } from "@/lib/dominio/pistas";
 import type { ClienteSupabase } from "./cookies";
 
 /**
@@ -34,11 +35,12 @@ function sesionInservible(estado: number | undefined): boolean {
 /**
  * Sesión de dispositivo vigente de quien llama (app.sesion(): existe, no está revocada y su
  * servicio está activo) con la zona de su unidad, o null. Es la misma comprobación en la que se
- * apoya la RLS.
+ * apoya la RLS. También null si la pantalla que guarda es de otra persona que la que está (1532).
  */
 export async function sesionVigente(cliente: ClienteSupabase): Promise<SesionDispositivo | null> {
   if (!(await identidadDe(cliente))) return null;
   const { data, error } = await cliente.schema("app").rpc("sesion_con_zona");
+  if (error?.hint === PISTA_OTRA_PERSONA) return null;
   if (error) throw new Error(`No se pudo leer la sesión de dispositivo: ${error.message}`);
   const fila = data?.[0];
   return fila?.sesion?.id ? { ...fila.sesion, zonaHoraria: fila.zona_horaria } : null;
@@ -64,6 +66,7 @@ export async function jefeVigente(cliente: ClienteSupabase): Promise<JefeVigente
   const identidad = await identidadDe(cliente);
   if (!identidad || identidad.is_anonymous) return null;
   const { data, error } = await cliente.schema("app").rpc("jefe_con_zona");
+  if (error?.hint === PISTA_OTRA_PERSONA) return null;
   if (error) throw new Error(`No se pudo leer la cuenta del jefe: ${error.message}`);
   const fila = data?.[0];
   if (!fila?.jefe?.id) return null;

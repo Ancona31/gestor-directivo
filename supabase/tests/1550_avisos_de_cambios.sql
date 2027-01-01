@@ -1,4 +1,4 @@
--- 1548 · El aviso de que algo cambió: uno por grupo al confirmar, solo con ids, y cada quien oye lo suyo y nada más. Con dos hospitales,
+-- 1550 · El aviso de que algo cambió: uno por grupo al confirmar, solo con ids, y cada quien oye lo suyo y nada más. Con dos hospitales,
 -- dos servicios en cada uno y todos los tipos de cuenta. Con Supabase se prueba su Realtime; en Postgres solo, un sustituto con la misma forma.
 begin;
 \ir lib/dos_hospitales.sql

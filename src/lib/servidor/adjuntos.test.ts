@@ -3,6 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/servidor/privilegiado/archivos", () => ({
   confirmarArchivoSubido: vi.fn(async (id: string) => ({ id, subido_en: "2026-11-30T10:00:00Z" })),
 }));
+// Leer lo firma la clave, después de que la sesión lo abrió (1533).
+const leidas = vi.hoisted(() => [] as string[]);
+vi.mock("@/lib/servidor/privilegiado/cliente", () => ({
+  clientePrivilegiado: () => ({
+    storage: {
+      from: (bucket: string) => ({
+        createSignedUrl: async (ruta: string, segundos: number) => {
+          leidas.push(`leer ${bucket}/${ruta} ${segundos}`);
+          return { data: { signedUrl: "https://firmada/leer" }, error: null };
+        },
+      }),
+    },
+  }),
+}));
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/tipos/bd";
@@ -57,10 +71,6 @@ function clienteFalso() {
           firmas.push(`subir ${bucket}/${ruta}`);
           return { data: { token: "t", signedUrl: "https://firmada/subir" }, error: null };
         },
-        createSignedUrl: async (ruta: string, segundos: number) => {
-          firmas.push(`leer ${bucket}/${ruta} ${segundos}`);
-          return { data: { signedUrl: "https://firmada/leer" }, error: null };
-        },
       }),
     },
   } as unknown as SupabaseClient<Database>;
@@ -114,7 +124,8 @@ describe("adjuntos desde el servidor (ronda 3)", () => {
   it("abrir con URL corta y registrar el compartido y el impreso, cada uno con su función", async () => {
     const { cliente, llamadas, firmas } = clienteFalso();
     expect((await urlDeAdjunto(cliente, "a1")).url).toBe("https://firmada/leer");
-    expect(firmas).toEqual(["leer evidencia/s/estudio/2026/11/a1.jpg 60"]);
+    expect(leidas).toEqual(["leer evidencia/s/estudio/2026/11/a1.jpg 60"]);
+    expect(firmas).toEqual([]);
     const r = await registrarAdjuntoCompartido(cliente, "a1");
     expect(r.archivoId).toBe("a1");
     expect((await registrarAdjuntoImpreso(cliente, "a1")).archivoId).toBe("a1");
