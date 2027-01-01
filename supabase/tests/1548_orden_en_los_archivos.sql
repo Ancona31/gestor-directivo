@@ -41,7 +41,10 @@ begin
         ('300 de antier', 300, 10, '25 hours', true, 'pasa'),
         ('1 GB', 103, 10485760, '1 hour', true, '54000 tope_archivos'),
         ('59 sin terminar', 59, 10, '1 hour', false, 'pasa'),
-        ('60 sin terminar', 60, 10, '1 hour', false, '54000 tope_archivos')) t(que, cuantos, bytes, hace, subidos, sale) loop
+        ('60 sin terminar', 60, 10, '1 hour', false, '54000 tope_archivos'),
+        -- 1553: cuando ya no se pueden subir, dejan de contar como sin terminar, pero siguen en los topes del día.
+        ('299 sin terminar de hace 2 horas', 299, 10, '2 hours', false, 'pasa'),
+        ('300 sin terminar de hace 2 horas', 300, 10, '2 hours', false, '54000 tope_archivos')) t(que, cuantos, bytes, hace, subidos, sale) loop
       perform pg_temp.vaciar();
       perform pg_temp.hay(h, 5, caso.cuantos, caso.bytes, caso.hace, caso.subidos);
       perform pg_temp.entrar(h, 'residente');
