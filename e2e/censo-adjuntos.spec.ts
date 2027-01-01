@@ -404,9 +404,9 @@ test("el tope de archivos en 24 horas: lo dice, conserva la foto y Â«ReintentarÂ
   );
 
   // Pasa el tiempo: se guarda la misma, sin volver a tomarla.
-  psql(
-    `update public.archivos set creado_en = creado_en - interval '25 hours' where servicio_id = '${j.servicioId}'`,
-  );
+  // (La fecha de un archivo no se cambia: solo la prueba, sin los disparadores.)
+  psql(`begin; set local session_replication_role = replica;
+        update public.archivos set creado_en = creado_en - interval '25 hours' where servicio_id = '${j.servicioId}'; commit;`);
   await tarjeta.getByRole("button", { name: "Reintentar" }).click();
   await expect(tarjeta).toBeHidden({ timeout: 20_000 });
   expect(
