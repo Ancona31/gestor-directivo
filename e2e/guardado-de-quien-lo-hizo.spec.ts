@@ -135,7 +135,7 @@ test("computadora del piso: lo que llega cuando ya está otra persona no se guar
     expect(hechoPor(uno)).toBe(antes);
   }
 
-  // Su «Terminar», repetido ahora, no cierra lo de Beto (1540).
+  // Su «Terminar», repetido ahora, no cierra lo de Beto (1549).
   const terminados = () =>
     psql(
       `select count(*) from public.eventos_acceso where servicio_id = '${j.servicioId}' and tipo = 'terminar_piso'`,

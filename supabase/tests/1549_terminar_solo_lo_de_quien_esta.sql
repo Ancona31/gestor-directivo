@@ -1,4 +1,4 @@
--- 1540 · «Terminar» y «Bloquear ahora» solo cierran lo de quien los tocó. Con dos hospitales, dos servicios en cada uno, y todos los equipos.
+-- 1549 · «Terminar» y «Bloquear ahora» solo cierran lo de quien los tocó. Con dos hospitales, dos servicios en cada uno, y todos los equipos.
 begin;
 \ir lib/dos_hospitales.sql
 

@@ -1,4 +1,4 @@
--- 1540 · «Terminar» y «Bloquear ahora» solo cierran lo de quien los tocó, con la regla de la 1532 (app.revisar_persona).
+-- 1549 · «Terminar» y «Bloquear ahora» solo cierran lo de quien los tocó, con la regla de la 1532 (app.revisar_persona).
 -- Si en el equipo ya está otra persona, no se hace ni se anota nada, y no es un error: quien lo tocó ya no está ahí.
 -- Si en la computadora del piso no se sabe de quién es la pantalla, se cierra, porque dejarla abierta es peor, y se anota sin nombre.
 create or replace function app.fn_bloquear_ahora() returns void
