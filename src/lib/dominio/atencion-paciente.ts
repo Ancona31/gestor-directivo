@@ -125,8 +125,8 @@ export interface InicioDelPaciente {
   turno: { numero: number; quien: string; pasa: boolean; antes: number } | null;
   /** Hay turno para hoy y entró con el QR de hoy. */
   haySuTurno: boolean;
-  /** Solo se le contesta con el mensaje general. */
-  general: boolean;
+  /** Lo único que se le contesta, si es el caso. */
+  mensaje: string | null;
   /** Entró con el QR de hoy. */
   conQr: boolean;
   /** Por qué no puede sacarlo, si no puede. */
@@ -387,7 +387,7 @@ export function leerInicio(
     sinPendientes: o.conocido === true && !piso && !cirugia,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,
-    general,
+    mensaje: general ? SIN_INFORMACION : null,
     haySuTurno: conQr && !sinTurno && !porQueSinTurno(t),
     sinTurno: sinTurno
       ? SIN_INFORMACION
