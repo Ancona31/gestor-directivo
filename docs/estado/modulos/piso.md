@@ -83,7 +83,12 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 1-ene, 17:16 UTC (el más nuevo)
+## RELEVO 1-ene, 17:41 UTC (el más nuevo)
+- **164 UNIDO (PR 474).** Terminado. Para antes del piloto: repasar las filas anteriores a la 1531.
+- **165:** prototipo medido, sin commit: censo 143 a 66 ms, pase 65 a 20, valoraciones 44 a 16, con la misma respuesta. Diseño mandado a Base; **no construir el PR hasta su «adelante»**. Migraciones 1542 (censo), 1543 (pase) y 1544 (valoraciones). Árbol `/home/user/piso-lecturas`, guiones en `scratchpad/lecturas/`. Revisa Rendimiento a 50 personas.
+- **Después, en otro PR:** egreso, protocolo y programar leen solo a su paciente (`leerCensoDelDia` con lista). Excepción: el embudo «cama» necesita la lista completa.
+
+## RELEVO 1-ene, 17:16 UTC
 - **164 → PR 474**, sha 06f8ef001, rama `piso/datos-del-pendiente`, árbol `/home/user/piso-datos`, migración 1531. En revisión de Material; Seguridad lo repite. Falta: verde, los dos dictámenes y REPORTE al PM con el sha. El detalle es reservado y no se escribe aquí.
 - **165, migraciones nuevas (PM): 1542, 1543 y 1544**, ya no 1535 a 1537.
 - Seguridad dio por cerrado el 164. **Lista, antes del piloto:** repasar las filas anteriores a la 1531.
