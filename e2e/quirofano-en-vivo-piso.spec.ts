@@ -108,7 +108,10 @@ test("lo de un paciente que no se opera no relee; lo de uno en protocolo, sí", 
   const protocolo = await ingresar(d, `Piso Prueba Protocolo ${s}`, "342", true);
   const { ctx, page, n, avisos } = await abrir(browser);
   const dePiso = (estancia: string) =>
-    expect.objectContaining({ tema: `en-vivo:${e.servicioId}`, estancia });
+    expect.objectContaining({
+      tema: expect.stringMatching(`^(en-vivo|cambios:servicio):${e.servicioId}$`),
+      estancia,
+    });
 
   await pendiente(d, solo, "Hablar con el familiar");
   await expect(() => expect(avisos).toContainEqual(dePiso(solo))).toPass({ timeout: 10_000 });

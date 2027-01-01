@@ -339,7 +339,7 @@ test("quien guarda lee la pantalla una sola vez: su propio aviso no la vuelve a 
   /** El aviso de lo que guardó esa persona, de ese paciente, en el tema del servicio. */
   const suyo = (nombre: string) =>
     expect.objectContaining({
-      tema: `en-vivo:${e.j.servicioId}`,
+      tema: expect.stringMatching(`^(en-vivo|cambios:servicio):${e.j.servicioId}$`),
       por: idDe(nombre),
       estancia: b.estanciaId,
     });

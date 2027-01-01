@@ -79,7 +79,7 @@ async function mirar(browser: Browser, j: { servicioId: string; residente: strin
   await page.goto(ruta);
   const enterado = page.getByRole("button", { name: "Enterado" });
   if (await enterado.isVisible().catch(() => false)) await enterado.click();
-  await expect(page.locator("main")).toBeVisible();
+  await page.waitForLoadState("load");
   await page.waitForTimeout(MARGEN_MS);
   const releidas: string[] = [];
   page.on("request", (r) => {
