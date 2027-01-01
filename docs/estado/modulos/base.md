@@ -86,6 +86,19 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
+## AHORA: 1-ene-2027, 12:40 UTC, décima nota (manda sobre las de abajo)
+- **Pedido en curso: 126**, orden del PM del 1-ene 12:02 UTC. Revisar todo lo construido contra las reglas del conector MCP (`CLAUDE.md` y `docs/auditoria-arquitectura.md` §6). **Solo lectura: no corregir ni abrir PR de código.** Lo de Base lo revisa Rendimiento. Una falla de seguridad va solo por mensaje.
+- **Entrega:** reporte de una página por mensaje al PM: los cinco primeros en orden; lo que no cumple, por módulo y causa (qué es, dónde, qué impide, tamaño, quién lo corrige, si cambia algo visible); qué ya cumple; qué no se pudo revisar. Nada que sea solo gusto. Escribir solo al terminar.
+- **Cómo se mide:** copia de `develop` (75a15bf1d) en `mcp126`, `fn.cjs`/`fn.json` (firma y tamaño de cada función) y `sql.pkl` (última definición de cada función de la base) en la carpeta de trabajo. 9,259 funciones; en `src/lib`, 505 de 601 con base reciben `cliente` o la sesión.
+- **Ya cumple:** el verificador de capas pasa; `src/lib` no importa pantallas; ingreso, egreso y salidas, jefatura (30 acciones), Quirófano (acciones de 3 líneas), Material y Administrativo son envoltorios; las reglas de ingreso y valoraciones están en la base.
+- **No cumple, hasta ahora:**
+  1. Jefatura: el Tablero del servicio se arma en la pantalla (`jefatura/datos-tablero-servicio.ts`, 400 líneas; también `datos-tablero.ts` y `configuracion/personas/_personas/datos.ts`).
+  2. Acceso: `src/lib/servidor/` (`colegiada`, `proveedores`, `envio-codigos`, `mi-acceso`, `acceso-personal`, `codigos-jefatura`, `apariencia`) crea su cliente con cookies dentro de la función; no recibe `cliente`.
+  3. 14 archivos de pantalla con consulta directa (lista `base` de `scripts/capas-permitidas.json`): Piso 4, Acceso y Jefatura el resto.
+  4. Piso: limpieza y validación en la acción (`_piso/acciones-ciclo.ts`, `acciones-series.ts`, `acciones-pedir*.ts`); «agregar pendiente del jefe» junta dos pasos (crear y asignar) en la acción. La base ya valida, así que es de peso medio o bajo.
+  5. Errores de la base comparados con su código crudo en unos 25 archivos de `src/lib/servidor`, Jefatura y Piso.
+- **Falta revisar:** Quirófano (`personas-colegiada.ts`, `mesa/util.ts`, `calendario/ocupacion.ts` y si repiten reglas de la base), rutas `/api` de impresos, `_piso/datos.ts` y los `datos.ts` de las páginas, consultas que no existen (§6, punto 6), y la identidad del conector (§6.1, decisión del dueño).
+
 ## AHORA: 31-dic, 17:05 UTC, novena nota (manda sobre las de abajo)
 - **158 cerrado:** 462 y 464 unidos (9343159f8). Sin pedido en curso: esperar al PM. Lo que sigue solo con su orden: 126, «En vivo» caído, fase 3.
 
