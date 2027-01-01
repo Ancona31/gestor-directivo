@@ -1,12 +1,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/tipos/bd";
-import { segundosDeLectura, type Archivo, type TipoArchivo } from "@/lib/archivos/reglas";
+import type { Archivo, TipoArchivo } from "@/lib/archivos/reglas";
 import { confirmarArchivoSubido } from "@/lib/servidor/privilegiado/archivos";
+
+export { abrirArchivos } from "@/lib/servidor/abrir-archivos";
+export {
+  urlDeLectura,
+  urlsDeLectura,
+  type DireccionDeArchivo,
+} from "@/lib/servidor/privilegiado/lectura-de-archivos";
 
 /**
  * Archivos desde el servidor de la app (F0-14, migración 0018), siempre con el cliente de la
  * SESIÓN del usuario (clienteServidor()): la RLS de archivos y las políticas de Storage deciden.
- * La clave secreta solo entra para confirmar (hash calculado aquí, no declarado por el cliente).
+ * La clave secreta solo entra para confirmar (hash calculado aquí, no declarado por el cliente) y para
+ * firmar lo que la sesión ya abrió (privilegiado/lectura-de-archivos.ts): el navegador nunca lee de Storage
+ * por su cuenta (1533).
  *
  * Flujo de una foto (cartilla, hoja de consumo):
  *   1. navegador: comprimirFoto() (src/lib/archivos/comprimir.ts)
@@ -80,88 +89,4 @@ export async function confirmarSubida(cliente: Cliente, archivoId: string): Prom
   if (error) throw new Error(`No se pudo leer el archivo: ${error.message}`);
   if (!data) throw new Error("Archivo no encontrado");
   return confirmarArchivoSubido(archivoId);
-}
-
-/**
- * URL firmada de lectura de corta vida (60 s por omisión, 10 s a 5 min). La base comprueba la
- * RLS de la fila dueña y registra la apertura en auditoria.lecturas; Storage vuelve a evaluar
- * su política al firmar.
- */
-export async function urlDeLectura(
-  cliente: Cliente,
-  archivoId: string,
-  opciones: {
-    segundos?: number;
-    accion?: "ver" | "exportar" | "reimprimir";
-    descarga?: boolean;
-  } = {},
-): Promise<{ url: string; mime: string; caducaEn: Date }> {
-  const segundos = segundosDeLectura(opciones.segundos);
-  const { data, error } = await cliente
-    .schema("app")
-    .rpc("fn_abrir_archivo", { p_archivo: archivoId, p_accion: opciones.accion ?? "ver" });
-  const abierto = data?.[0];
-  if (error || !abierto) {
-    throw new Error(`Archivo no disponible: ${error?.message ?? "sin acceso"}`);
-  }
-  const { data: firmada, error: errorFirma } = await cliente.storage
-    .from(abierto.bucket)
-    .createSignedUrl(abierto.ruta, segundos, opciones.descarga ? { download: true } : undefined);
-  if (errorFirma || !firmada) {
-    throw new Error(`Storage no firmó la lectura: ${errorFirma?.message ?? "sin URL"}`);
-  }
-  return {
-    url: firmada.signedUrl,
-    mime: abierto.mime,
-    caducaEn: new Date(Date.now() + segundos * 1000),
-  };
-}
-
-/** Una dirección firmada, lista para bajar el archivo. */
-export interface DireccionDeArchivo {
-  url: string;
-  mime: string;
-}
-
-/**
- * Abre cada archivo por separado en la base: su RLS y su propia lectura «ver» en la bitácora, igual que
- * `urlDeLectura`. Lo que la sesión no puede ver simplemente no viene.
- */
-export async function abrirArchivos(cliente: Cliente, archivoIds: readonly string[]) {
-  return (
-    await Promise.all(
-      archivoIds.map(async (id) => {
-        const { data, error } = await cliente
-          .schema("app")
-          .rpc("fn_abrir_archivo", { p_archivo: id, p_accion: "ver" });
-        // Sin acceso (o ya no está) no es una falla de los demás; sin respuesta de la base, sí.
-        if (error && !error.code) throw new Error(`Archivo no disponible: ${error.message}`);
-        return data?.[0] ? { id, ...data[0] } : null;
-      }),
-    )
-  ).filter((a) => a !== null);
-}
-
-/** Varias URL firmadas de lectura de una vez (60 s): `abrirArchivos` y Storage las firma juntas. */
-export async function urlsDeLectura(
-  cliente: Cliente,
-  archivoIds: readonly string[],
-): Promise<Record<string, DireccionDeArchivo>> {
-  const abiertos = await abrirArchivos(cliente, archivoIds);
-  const direcciones: Record<string, DireccionDeArchivo> = {};
-  await Promise.all(
-    [...new Set(abiertos.map((a) => a.bucket))].map(async (bucket) => {
-      const suyos = abiertos.filter((a) => a.bucket === bucket);
-      const { data, error } = await cliente.storage.from(bucket).createSignedUrls(
-        suyos.map((a) => a.ruta),
-        segundosDeLectura(undefined),
-      );
-      if (error) throw new Error(`Storage no firmó la lectura: ${error.message}`);
-      for (const f of data ?? []) {
-        const a = suyos.find((x) => x.ruta === f.path);
-        if (a && f.signedUrl) direcciones[a.id] = { url: f.signedUrl, mime: a.mime };
-      }
-    }),
-  );
-  return direcciones;
 }

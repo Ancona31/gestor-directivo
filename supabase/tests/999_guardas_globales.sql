@@ -2647,6 +2647,14 @@ begin
      and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos|identidad)'
           or p.polroles @> array[0::oid]);
   assert culpables is null, 'Políticas de update/delete que alcanzan los buckets de la app: ' || culpables;
+
+  -- 1533: lo clínico se lee solo por el servidor de la app.
+  select string_agg(p.polname, ', ') into culpables
+    from pg_policy p
+   where p.polrelid = 'storage.objects'::regclass and p.polcmd in ('r', '*')
+     and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos)'
+          or pg_get_expr(p.polqual, p.polrelid) !~ 'bucket_id' or p.polroles @> array[0::oid]);
+  assert culpables is null, 'Políticas de lectura que alcanzan los archivos clínicos: ' || culpables;
 end $$;
 
 -- 16. Sin privilegios implícitos (0102). El proyecto hospedado NO da privilegios por omisión en
