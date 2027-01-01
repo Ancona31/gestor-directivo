@@ -284,6 +284,9 @@ insert into vaciar_clase (tabla, clase, motivo) values
   -- 0816 · Acceso: códigos por Telegram.
   ('privado.guardados_recibidos', 'vaciar', 'claves de guardados recibidos: apuntan a lo borrado (1308)'),
   ('public.proteccion_guardados', 'conservar', 'interruptor de la protección de guardados (1308)'),
+  -- 1546 · Base: registro de cambios. Al vaciar cambia su época (abajo), y toda pantalla abierta vuelve a leer todo.
+  ('privado.registro_cambios', 'vaciar', 'registro de cambios: apunta a lo borrado (1546)'),
+  ('privado.registro_estado', 'parcial', 'época del registro de cambios de cada servicio, sin pacientes (1546)'),
   ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
   ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),
   ('public.envios_codigo', 'conservar', 'bitácora de envíos de códigos, sin el código ni el teléfono (0816)'),
@@ -519,6 +522,20 @@ begin
     execute $q$delete from realtime.messages where topic like 'en-vivo:%'$q$;
   else
     raise notice 'realtime.messages: sin permiso de borrar; las señales «en vivo» caducan solas';
+  end if;
+end $$;
+
+-- Registro de cambios (1546): lo borrado aquí no se anota (disparadores apagados), así que cambia la
+-- época. Si no se borró nada, se queda como está: vaciar dos veces no cambia nada.
+do $$
+declare r record; v_n bigint; v_borro boolean := false;
+begin
+  for r in select c.tabla, c.antes from vaciar_conteo c join vaciar_clase k using (tabla) where k.clase <> 'conservar' loop
+    execute format('select count(*) from %s', r.tabla) into v_n;
+    v_borro := v_borro or v_n <> r.antes;
+  end loop;
+  if v_borro and to_regprocedure('app.cambiar_epoca_del_registro()') is not null then
+    perform app.cambiar_epoca_del_registro();
   end if;
 end $$;
 

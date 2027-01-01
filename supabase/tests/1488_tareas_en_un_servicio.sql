@@ -21,6 +21,7 @@ update public.programaciones_quirofano set estado = 'propuesta', inicio = now() 
 update public.colegiada_ciclos set semana = app.lunes_de(current_date - 2), rango = daterange(current_date - 8, current_date - 1),
        carga_desde = now() - interval '10 days', junta_en = now() - interval '9 days', limite_en = now() - interval '9 days' + interval '1 hour';
 update public.estancias set estado = 'prealta', estado_manual = true, prealta_hasta = now() - interval '1 hour', requiere_protocolo = true;
+update privado.registro_cambios set creado_en = now() - interval '2 days';
 set local session_replication_role = origin;
 
 create temp table cambios (tabla text, de text) on commit drop;

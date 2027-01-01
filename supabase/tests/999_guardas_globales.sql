@@ -301,7 +301,7 @@ begin
     ('app.fn_contestar_interconsulta(uuid, text, text, jsonb, uuid)', '{authenticated}'),
     ('app.fn_agregar_pedido(uuid, jsonb, jsonb)', '{authenticated}'),
     ('app.fn_deshacer_vuelta(uuid)', '{authenticated}'),
-    ('app.hilos_de_valoracion()', '{authenticated}'),
+    ('app.hilos_de_valoracion(uuid[])', '{authenticated}'),
     ('app.tipos_por_texto()', '{authenticated,service_role}'),
     -- Internas del hilo (0462–0464): solo las llaman las funciones de arriba.
     ('app.hilo_dueno(uuid, public.tipo_valoracion)', '{}'),
@@ -425,7 +425,7 @@ begin
     ('app.fn_marcar_preparacion(uuid, public.tarea_preparacion, boolean)', '{authenticated}'),
     ('app.fn_salida_operado(uuid, public.salida_operado, text, uuid, jsonb, text, uuid)', '{authenticated}'),
     ('app.fn_cambiar_cama(uuid, text, boolean, integer, boolean, jsonb, uuid)', '{authenticated}'),
-    ('app.censo_del_dia()', '{authenticated}'),
+    ('app.censo_del_dia(uuid[])', '{authenticated}'),
     -- Embudo de ingreso (0071)
     ('app.lado_de_texto(text)', '{authenticated,service_role}'),
     ('app.datos_para_ingreso()', '{authenticated}'),
@@ -515,7 +515,7 @@ begin
     ('app.atencion_entrar(bytea, text, text, text, text, bytea)', '{service_role}'),
     ('app.atencion_inicio(bytea, uuid)', '{service_role}'),
     ('app.atencion_contacto(bytea, uuid, text, text)', '{service_role}'),
-    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '{service_role}'),
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean, text)', '{service_role}'),
     -- 1440: Incapacidad.
     ('app.atencion_comprobante(bytea, uuid, text, uuid, text, text, date, date, uuid, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_incapacidad(bytea, uuid, text)', '{service_role}'),
@@ -535,7 +535,10 @@ begin
     ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
     ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1451: Quejas y cambio de médico.
-    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
+    ('app.atencion_queja(bytea, uuid, uuid, text, date, text)', '{service_role}'),
+    ('app.atencion_conocido(uuid, uuid, text, text)', '{}'),
+    ('app.atencion_lleno(text, integer, interval)', '{}'),
+    ('app.atencion_cabe_hoy(public.atencion_personas, text, text)', '{}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
     ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),
@@ -725,6 +728,9 @@ begin
     ('app.parametro_de(jsonb, text, integer)', '{}'),  -- 1300: solo por app.estado_de_sesion
     ('app.registrar_evento_acceso(uuid, text, uuid, uuid, text, uuid)', '{}'),
     ('app.estado_de_sesion(public.sesiones_dispositivo)', '{}'),
+    -- 1546 · La libreta de cambios: la sesión solo pregunta; lo demás es interno.
+    ('app.cambios_desde(text)', '{authenticated}'), ('app.temas_de_la_sesion()', '{}'), ('app.anotar(uuid, uuid, text, uuid, date, text, uuid)', '{}'),
+    ('app.pausar_registro(uuid, boolean)', '{}'), ('app.cambiar_epoca_del_registro()', '{}'), ('app.limpiar_registro_del_servicio(uuid)', '{}'), ('app.limpiar_registro_de_cambios()', '{}'),
     -- 1532: internas; las usan app.sesion, app.jefe y app.moderador.
     ('app.resumen_de_persona(uuid)', '{}'), ('app.revisar_persona(uuid, boolean)', '{}'),
     ('app.fn_marcar_actividad()', '{}'),  -- 0251: solo por app.fn_estado_sesion
@@ -913,8 +919,8 @@ begin
     -- Pase de visita: «Visto», su «Deshacer» y la lectura del pase (0480).
     ('app.fn_pase_visto(uuid, text, uuid)', '{authenticated}'),
     ('app.fn_pase_anular_visto(uuid)', '{authenticated}'),
-    ('app.pase_de_visita()', '{authenticated}'),
-    ('app.pase_de_visita_en(timestamptz)', '{}'),
+    ('app.pase_de_visita(uuid[])', '{authenticated}'),
+    ('app.pase_de_visita_en(timestamptz, uuid[])', '{}'),
     ('app.pase_vistos_de(uuid)', '{authenticated}'),
     ('app.pase_visto_solo_anular()', '{}'),
     -- Pendientes de hoy: lo pedido hoy y lo de ayer abierto (0575).
@@ -1203,6 +1209,29 @@ begin
     -- función de siempre que las envuelve; censo_filas y censo_reglas, como censo_fila.
     ('app.censo_filas(uuid[])', '{authenticated}'),
     ('app.censo_reglas(uuid[])', '{authenticated}'),
+    -- Lecturas ligeras (1542 y 1543): la regla con lo ya leído. Ninguna es security definer; las cuida la RLS de quien llama.
+    ('app.bateria_resultado_con(public.baterias_laboratorio, jsonb)', '{authenticated}'),
+    ('app.config_labs_con(jsonb, jsonb)', '{authenticated,service_role}'),
+    ('app.dias_estancia_en(public.estancias, text)', '{authenticated}'),
+    ('app.estancia_operada_fila(public.estancias)', '{authenticated}'),
+    ('app.instantes_deshechos_fila(uuid)', '{authenticated}'),
+    ('app.labs_alterados_json(jsonb, jsonb)', '{authenticated,service_role}'),
+    ('app.labs_ultimos_de(uuid[])', '{authenticated}'),
+    ('app.llegada_urgencias_fila(public.estancias)', '{authenticated}'),
+    ('app.programar_directo_fila(public.estancias)', '{authenticated}'),
+    ('app.programar_directo_json(public.estancias, public.programaciones_directas)', '{authenticated}'),
+    ('app.protocolo_con(public.estancias, jsonb, jsonb, jsonb)', '{authenticated}'),
+    ('app.protocolo_detalle_con(public.estancias, jsonb, text[], jsonb)', '{authenticated,service_role}'),
+    ('app.protocolo_detenciones_fila(public.estancias)', '{authenticated,service_role}'),
+    ('app.protocolo_excepcion_fila(public.estancias)', '{authenticated}'),
+    ('app.protocolo_excepcion_json(public.estancias, public.protocolo_excepciones, jsonb)', '{authenticated}'),
+    ('app.protocolo_juicio_con(public.estancias, jsonb, jsonb, jsonb, jsonb)', '{authenticated}'),
+    ('app.puede_no_aplica_con(public.pendientes, boolean, boolean, uuid, boolean)', '{authenticated}'),
+    ('app.resultado_de_pendiente_con(public.pendientes, jsonb)', '{authenticated}'),
+    ('app.semaforo_con(public.estancias, jsonb, jsonb, jsonb, jsonb, jsonb, text[], jsonb)', '{authenticated,service_role}'),
+    ('app.urgencia_de_fila(uuid)', '{authenticated,service_role}'),
+    ('app.valoraciones_que_faltan_fila(public.estancias)', '{authenticated,service_role}'),
+    ('app.vpa_exigida_con(public.estancias, jsonb, jsonb)', '{authenticated}'),
     ('app.vigencia_aplica_de(public.estancias, boolean)', '{authenticated,service_role}'),
     ('app.vigencia_labs_de(public.estancias, jsonb, jsonb, boolean)', '{authenticated,service_role}'),
     ('app.semaforo_de(public.estancias, jsonb, jsonb, jsonb, jsonb, jsonb, text[])', '{authenticated,service_role}'),
@@ -2653,6 +2682,14 @@ begin
      and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos|identidad)'
           or p.polroles @> array[0::oid]);
   assert culpables is null, 'Políticas de update/delete que alcanzan los buckets de la app: ' || culpables;
+
+  -- 1533: lo clínico se lee solo por el servidor de la app.
+  select string_agg(p.polname, ', ') into culpables
+    from pg_policy p
+   where p.polrelid = 'storage.objects'::regclass and p.polcmd in ('r', '*')
+     and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos)'
+          or pg_get_expr(p.polqual, p.polrelid) !~ 'bucket_id' or p.polroles @> array[0::oid]);
+  assert culpables is null, 'Políticas de lectura que alcanzan los archivos clínicos: ' || culpables;
 end $$;
 
 -- 16. Sin privilegios implícitos (0102). El proyecto hospedado NO da privilegios por omisión en

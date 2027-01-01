@@ -304,6 +304,7 @@ export async function atenderAlPaciente(
       p_texto: p.texto,
       // La base lo compara con el día del hospital. Sin QR va nulo; los tipos generados no lo dicen.
       p_dia: dia as string,
+      p_ip,
     });
     const no = QUEJA_NO[String(objeto(r.data).estado)];
     if (no) return responder({ error: no });
@@ -343,6 +344,7 @@ export async function atenderAlPaciente(
       p_motivo: "otro",
       p_texto: p.texto,
       p_con_turno: conQr && p.conTurno,
+      p_ip,
     }),
     "Escriba qué necesita.",
   );
