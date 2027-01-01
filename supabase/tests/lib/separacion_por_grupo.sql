@@ -20,7 +20,7 @@ insert into esperado_grupo values
   ('0f', 35, 14, '826345'),
   ('10', 76, 10, '620b4c'),
   ('11', 14, 8, '50451e'),
-  ('12', 56, 32, 'ddd7d2'),
+  ('12', 56, 32, 'ddd7d2'),  -- 1542 a 1544: la consulta de app.bateria_resultado_json pasó a app.bateria_resultado_con, con la misma respuesta.
   ('13', 24, 18, 'a92017'),
   ('14', 94, 36, '3109c8'),
   ('15', 48, 32, '36b7ad'),
@@ -29,7 +29,7 @@ insert into esperado_grupo values
   ('18', 68, 32, 'd21a38'),
   ('19', 60, 20, '4da2f7'),
   ('1a', 87, 26, 'd8b1be'),
-  ('1b', 42, 26, '0b7878'),
+  ('1b', 42, 26, '0b7878'),  -- 1542 a 1544: app.censo_del_dia cambió de firma: ahora recibe la lista (uuid[]), con la misma respuesta.
   ('1c', 78, 38, '7b0a2e'),
   ('1d', 58, 44, 'bf854f'),
   ('1e', 44, 31, '97c715'),
@@ -39,17 +39,17 @@ insert into esperado_grupo values
   ('22', 86, 75, '63cde6'),
   ('23', 46, 23, '029ed6'),
   ('24', 44, 26, '66683a'),
-  ('25', 53, 31, '744604'),
+  ('25', 53, 31, '744604'),  -- 1542 a 1544: la consulta de app.protocolo_detenciones pasó a app.protocolo_detenciones_fila, con la misma respuesta.
   ('26', 49, 25, '4e2348'),
   ('27', 50, 20, '5af94f'),
   ('28', 37, 21, '71f9b2'),
   ('29', 117, 44, 'd61e30'),
-  ('2a', 37, 17, 'ab8bea'),
+  ('2a', 37, 17, 'ab8bea'),  -- 1542 a 1544: la consulta de app.urgencia_de pasó a app.urgencia_de_fila, con la misma respuesta.
   ('2b', 76, 25, 'a1b98d'),
   ('2c', 84, 47, '45a5d2'),
   ('2d', 58, 18, 'e40cab'),
   ('2e', 29, 25, '1c0d94'),
-  ('2f', 66, 56, '4c7065'),
+  ('2f', 66, 56, '4c7065'),  -- 1542 a 1544: la consulta de app.protocolo_excepcion_vigente pasó a app.protocolo_excepcion_json, con la misma respuesta.
   ('30', 35, 27, '6fbc14'),
   ('31', 30, 20, 'c28e25'),
   ('32', 61, 18, 'ad3380'),
