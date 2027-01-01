@@ -726,7 +726,7 @@ begin
     ('app.registrar_evento_acceso(uuid, text, uuid, uuid, text, uuid)', '{}'),
     ('app.estado_de_sesion(public.sesiones_dispositivo)', '{}'),
     -- 1546 · La libreta de cambios: la sesión solo pregunta; lo demás es interno.
-    ('app.cambios_desde(text)', '{authenticated}'), ('app.temas_de_la_sesion()', '{}'), ('app.anotar(uuid, uuid, text, uuid, date, text, uuid, uuid)', '{}'),
+    ('app.cambios_desde(text)', '{authenticated}'), ('app.temas_de_la_sesion()', '{}'), ('app.anotar(uuid, uuid, text, uuid, date, text, uuid)', '{}'),
     ('app.pausar_registro(uuid, boolean)', '{}'), ('app.cambiar_epoca_del_registro()', '{}'), ('app.limpiar_registro_del_servicio(uuid)', '{}'), ('app.limpiar_registro_de_cambios()', '{}'),
     ('app.fn_marcar_actividad()', '{}'),  -- 0251: solo por app.fn_estado_sesion
     ('app.fn_bloquear_ahora()', '{authenticated}'),

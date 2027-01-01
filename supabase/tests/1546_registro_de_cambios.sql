@@ -8,10 +8,10 @@ do $$
 begin
   assert (select string_agg(attname || ':' || atttypid::regtype, ' ' order by attnum) from pg_attribute
            where attrelid = 'privado.registro_cambios'::regclass and attnum > 0 and not attisdropped)
-    = 'unidad_id:uuid servicio_id:uuid alcance:text empresa_id:uuid clase:text sujeto:uuid dia:date por:uuid tx:xid8 creado_en:timestamp with time zone', 'columnas';
+    = 'unidad_id:uuid servicio_id:uuid alcance:text empresa_id:uuid clase:text sujeto:uuid dia:date tx:xid8 creado_en:timestamp with time zone', 'columnas';
   assert not exists (select from unnest(array['anon', 'authenticated', 'service_role']) r, unnest(array['privado.registro_cambios', 'privado.registro_estado']) t
                       where has_table_privilege(r, t, 'select, insert, update, delete')), 'nadie toca la libreta directo';
-  assert (select array_agg(p.proname::text order by 1) from pg_proc p where p.oid = any (array['app.anotar(uuid, uuid, text, uuid, date, text, uuid, uuid)', 'app.temas_de_la_sesion()',
+  assert (select array_agg(p.proname::text order by 1) from pg_proc p where p.oid = any (array['app.anotar(uuid, uuid, text, uuid, date, text, uuid)', 'app.temas_de_la_sesion()',
             'app.cambios_desde(text)', 'app.pausar_registro(uuid, boolean)', 'app.cambiar_epoca_del_registro()', 'app.limpiar_registro_del_servicio(uuid)', 'app.limpiar_registro_de_cambios()']::regprocedure[])
             and has_function_privilege('authenticated', p.oid, 'execute')) = '{cambios_desde}', 'la sesión solo pregunta';
   assert not has_function_privilege('anon', 'app.cambios_desde(text)', 'execute') and not has_function_privilege('service_role', 'app.cambios_desde(text)', 'execute');
@@ -144,10 +144,10 @@ end $$;
 do $$
 declare r privado.registro_cambios;
 begin
-  for i in 1..3 loop perform app.anotar(pg_temp.id_de('a'), pg_temp.id_de('a'), 'junta', pg_temp.id_de('a', 500), null, 'hospital', null, pg_temp.id_de('a', 5)); end loop;
+  for i in 1..3 loop perform app.anotar(pg_temp.id_de('a'), pg_temp.id_de('a'), 'junta', pg_temp.id_de('a', 500), null, 'hospital'); end loop;
   assert (select count(*) from privado.registro_cambios where clase = 'junta') = 1, 'uno por guardado';
   select * into r from privado.registro_cambios where clase = 'junta';
-  assert r.tx = pg_current_xact_id() and r.por = pg_temp.id_de('a', 5) and r.alcance = 'hospital', 'lo anotado';
+  assert r.tx = pg_current_xact_id() and r.alcance = 'hospital', 'lo anotado';
   delete from privado.registro_cambios where clase = 'junta';
   begin
     perform app.anotar(pg_temp.id_de('b'), pg_temp.id_de('a'), 'junta', pg_temp.id_de('a', 501));

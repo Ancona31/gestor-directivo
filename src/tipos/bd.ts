@@ -145,7 +145,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "anotar":
-{ Args: { "p_alcance"?: string,"p_clase": string,"p_dia"?: string,"p_empresa"?: string,"p_por"?: string,"p_servicio": string,"p_sujeto": string,"p_unidad": string }; Returns: undefined
+{ Args: { "p_alcance"?: string,"p_clase": string,"p_dia"?: string,"p_empresa"?: string,"p_servicio": string,"p_sujeto": string,"p_unidad": string }; Returns: undefined
                            },
 "antecedente_abierto":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string

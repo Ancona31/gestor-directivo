@@ -74,7 +74,7 @@ I(`tabla`,`registro_id`,`ocurrido_en`) · I(`servicio_id`,`ocurrido_en`). Solo `
 **`auditoria.lecturas`** — apertura de objetos sensibles (H-50): `ocurrido_en`, `sesion_id`, `personal_declarado_id?`, `objeto_tipo`, `objeto_id`, `accion enum('ver','exportar','reimprimir')`.
 
 **`privado.registro_cambios`** — la libreta (1546): qué clase de cosa cambió, para que una pantalla lea solo lo que cambió. Diseño: `docs/propuestas/fase-3-registro-de-cambios.md`.
-`unidad_id`, `servicio_id`, `alcance` (servicio, hospital, empresa), `empresa_id?`, `clase`, `sujeto uuid`, `dia?`, `por?`, `tx xid8`, `creado_en`. Nunca nombres, textos ni valores. Un día. La sesión solo pregunta con `app.cambios_desde(cursor)`; se anota con `app.anotar`.
+`unidad_id`, `servicio_id`, `alcance` (servicio, hospital, empresa), `empresa_id?`, `clase`, `sujeto uuid`, `dia?`, `tx xid8`, `creado_en`. Nunca nombres, textos ni valores. Un día. La sesión solo pregunta con `app.cambios_desde(cursor)`; se anota con `app.anotar`.
 
 **`privado.registro_estado`** — por servicio: `epoca`, `en_pausa`, `borrado_hasta`. `select app.pausar_registro(<servicio>)` deja de anotar y hace que **todo su hospital** lea completo, porque los servicios comparten Quirófano; con `false` se reanuda. Después de restaurar un respaldo: `select app.cambiar_epoca_del_registro()`.
 
