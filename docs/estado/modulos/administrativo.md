@@ -2,7 +2,13 @@
 
 Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se abrió la app ni se corrieron pruebas. La fase 11 tiene maqueta aprobada y está en construcción (pedido 117). Lo de la migración 1409 sí se comprobó con sus pruebas en una base local.
 
-## Relevo, 30-dic, 16:05 UTC (lo más nuevo; manda sobre lo de abajo)
+## Relevo, 1-ene-2027, 16:05 UTC (lo más nuevo; manda sobre lo de abajo)
+
+- **156:** revisada dos veces la tarjeta del paciente para Piso; dada por buena. Nada pendiente.
+- **160: PR 469, rama `adm-nombre-paciente`, `07275232f`, migración 1530, copia `$SP/wt-nombre`.** Tope a lo escrito de más en el nombre y diez nombres distintos por afiliación al día. El detalle es reservado: solo por mensaje. Corre `$SP/tras160.sh` (`unit-160.txt`, `nav-160.txt`, `supa-160.txt`, `vac-160.txt`, `bdtodo-160.txt`). Faltan: esos resultados, la revisión de Acceso y la comprobación de Seguridad; luego, sha en verde al PM.
+- **161:** propuesta mandada al PM por mensaje. No construir hasta su sí; lo visible, con maqueta aprobada por Ángel.
+
+## Relevo, 30-dic, 16:05 UTC
 
 **Después, 18:15 UTC. Vale esto sobre lo que sigue:**
 - **151: terminado del todo.** Unido (447) y las pruebas completas sobre el commit final pasaron: base 457 de 457, 5569 unitarias y vaciar.
