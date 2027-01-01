@@ -10,6 +10,7 @@ import {
   sembrarMiServicio,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
+import { esAccion } from "./apoyo/red";
 import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
 
 /**
@@ -209,7 +210,12 @@ test("un cambio que avisan Piso y Quirófano a la vez no recarga la página, y e
   const turno = (n: number) =>
     page.locator(`[data-ms-turno='${esc.sala1}|${esc.dia(n)}|matutino'] [data-ms-chip]`);
   const relee = page.waitForRequest(
-    (r) => RUTA.test(r.url()) && r.method() === "GET" && !r.headers()["next-router-prefetch"],
+    (r) =>
+      RUTA.test(r.url()) &&
+      // Con el registro de cambios, la relee Quirófano por su acción.
+      (process.env.E2E_POR_CAMBIOS === "1"
+        ? esAccion(r)
+        : r.method() === "GET" && !r.headers()["next-router-prefetch"]),
     T,
   );
   await otroProgramaAlDePiso(esc, esc.dia(9));

@@ -57,6 +57,8 @@ piso» (bienvenida y Mi acceso).
 6. **Computadora del piso:** equipo registrado por la jefatura. Nombre (punto 4) + el mismo PIN; solo
    médicos de base y residentes. «Terminar» a la vista; se bloquea a los 3 min. Nunca recuerda a
    nadie ni guarda huellas.
+   «Terminar» y «Bloquear ahora» solo cierran lo de quien los tocó: si ya está otra persona, no hacen
+   ni anotan nada (1549).
 7. **«Tengo un código»:** primero el nombre (punto 4), luego el código de 4 números. Desde el QR de
    la hoja, la persona y su código llegan en el fragmento de la dirección (nunca al servidor ni a sus
    registros) y la pantalla abre directo en «Hola, [nombre]».

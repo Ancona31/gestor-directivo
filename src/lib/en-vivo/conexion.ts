@@ -191,6 +191,8 @@ function transporteDe<A>(
 interface Compartida<A> {
   suscribir: (o: Oyente<A>, transporte: () => Transporte<A>) => () => void;
   fijar: (f: (() => Transporte<A>) | null) => void;
+  /** Suelta los canales y los vuelve a pedir con la sesión de ahora. Sin conexión abierta, nada. */
+  reabrir: () => void;
 }
 
 function compartida<A>(): Compartida<A> {
@@ -199,10 +201,27 @@ function compartida<A>(): Compartida<A> {
   let cerrar: (() => void) | null = null;
   let cierrePendiente: ReturnType<typeof setTimeout> | null = null;
   let vivoAhora = false;
+  let deAhora: (() => Transporte<A>) | null = null;
+  const decir = (v: boolean) => {
+    vivoAhora = v;
+    oyentes.forEach((x) => x.alEstado(v));
+  };
+  const abrir = () => {
+    cerrar = (fabrica ?? deAhora!)().abrir({
+      alAviso: (a) => oyentes.forEach((x) => x.alAviso(a)),
+      alEstado: decir,
+    });
+  };
 
   return {
     fijar: (f) => {
       fabrica = f;
+    },
+    reabrir: () => {
+      if (!cerrar) return;
+      cerrar();
+      if (vivoAhora) decir(false);
+      abrir();
     },
     suscribir: (o, transporte) => {
       oyentes.add(o);
@@ -213,13 +232,8 @@ function compartida<A>(): Compartida<A> {
       if (cerrar) o.alEstado(vivoAhora);
       else {
         vivoAhora = false;
-        cerrar = (fabrica ?? transporte)().abrir({
-          alAviso: (a) => oyentes.forEach((x) => x.alAviso(a)),
-          alEstado: (v) => {
-            vivoAhora = v;
-            oyentes.forEach((x) => x.alEstado(v));
-          },
-        });
+        deAhora = transporte;
+        abrir();
       }
       return () => {
         oyentes.delete(o);
@@ -285,6 +299,12 @@ export function suscribirCambios(
 ): () => void {
   return cambios.suscribir(o, transporte);
 }
+
+/**
+ * Qué canales oye cada quien lo decide la base al abrirlos: si entra otra persona o cambia su acceso, se
+ * piden otra vez.
+ */
+export const reabrirCambios = (): void => cambios.reabrir();
 
 export const transporteDeCambios = (
   pedirCanales: () => Promise<CanalesDeCambios | null>,
