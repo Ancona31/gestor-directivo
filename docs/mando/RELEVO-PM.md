@@ -14,6 +14,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 - **22:10 UTC: 480 y 475 publicados, base y Vercel bien. 482 UNIDO** (1550, apagado). Siguen 483 y 484; el 484 no se une sin que la pantalla suelte sus canales al quitar un acceso o cambiar de persona. Acceso revisa, ya unida, la última diferencia del 479.
 - **22:35 UTC: 483 UNIDO.** Siguen **484** (1551, 0ec4d0c01; lo pasa Acceso; falta CI en verde y la medición de Rendimiento con 50 personas) y luego **488** (1553, a04a04024, en verde, lo pasa Acceso; los archivos sin terminar cuentan solo 2 horas). El PR 6 de Base pasa a la 1554.
 - **22:42 UTC: 485 UNIDO** (168, solo pruebas). No se pide completa aparte: la corrida de noche del 2-ene lleva todo lo de seguridad; la lee Rendimiento.
+- **23:00 UTC: 170 mandado a Quirófano** (volver a Mi servicio y a la colegiada en 0.3 s; coordina archivos con el 486 de Base; 1564 apartada; revisa Rendimiento). El 484 (0ec4d0c01) en verde, pasan Acceso y Piso: solo falta la medición. El 486 (1554) lo regresó Quirófano por algo chico; Base corrige. Próximo pedido libre: 2027-01-01-171; migraciones, desde la 1565.
 - **Seguridad terminó:** todo verificado. Queda la decisión de los turnos y sus bajos, reservados en sus mensajes.
 - **Fila para unir, en este orden** (historia):
   1. **474** (Piso, 164, 1531, 06f8ef001): pasan Seguridad y Material, **unido el 1-ene, 17:36 UTC**, publicado.
