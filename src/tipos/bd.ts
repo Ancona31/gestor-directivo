@@ -147,6 +147,18 @@ export type Database = {
 "anotar":
 { Args: { "p_alcance"?: string,"p_clase": string,"p_dia"?: string,"p_empresa"?: string,"p_por"?: string,"p_servicio": string,"p_sujeto": string,"p_unidad": string }; Returns: undefined
                            },
+"anotar_en_quirofano":
+{ Args: { "p_estancias": (string)[] }; Returns: undefined
+                           },
+"anotar_lo_de_la_cirugia":
+{ Args: { "p_cirugias": (string)[] }; Returns: undefined
+                           },
+"anotar_pedidos":
+{ Args: { "p_solicitudes": (string)[] }; Returns: undefined
+                           },
+"anotar_pedidos_una_vez":
+{ Args: { "p_servicio": string,"p_solicitudes": (string)[] }; Returns: undefined
+                           },
 "antecedente_abierto":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
                            },

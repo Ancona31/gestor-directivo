@@ -45,6 +45,8 @@ Base · 26-dic-2026, sobre `develop` (58f6b8ac). Es un plan: no se ha construido
 
 - **Nunca guarda** nombre, cama, diagnóstico, material, texto, qué campo cambió ni su valor. El aviso lleva lo mismo o menos.
 - Un renglón por transacción, clase y sujeto, aunque cambien diez tablas. Lo garantiza una llave única que incluye `tx`, así que dos guardados distintos no se esperan entre sí. En 0590 se probó un contador por servicio y hubo bloqueos: aquí no hay contador.
+- **Si el sujeto es el servicio,** cambió algo de esa clase sin decir de quién: se relee toda la clase. Así van las listas cortas (guardias, ajustes, junta).
+- **Lo que arrastra:** un paciente anota su cirugía para el hospital; una cirugía, a su paciente y el pedido que ve cada empresa. Un pendiente o un estudio no cruzan: ninguna lectura de todo el hospital los usa.
 - **Si no se puede anotar, el guardado falla.** Es lo que permite prometer que nada se pierde. Por eso el disparador solo inserta, sin leer ni bloquear nada más, salvo la búsqueda de cirugía de la tabla de grupos. El **aviso** sí puede fallar sin afectar.
 
 ### El cursor
@@ -117,7 +119,7 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 | # | PR | Migración | Archivos | Prueba |
 |---|---|---|---|---|
 | 1 | Libreta, pregunta y medición | Sí | `privado.registro_cambios`, su época y límite, `app.cambios_desde(cursor)`, limpieza, freno. Sin disparadores todavía | Dos conexiones que confirman al revés, y también con punto de regreso; cursor viejo, inventado y de otra época. **Medir el costo** con un disparador de ensayo que solo existe en la prueba: si pasa el límite de la sección 2, no sigue |
-| 2 | Anotar cada cambio | Sí | `app.anotar_cambio()` y un disparador en cada tabla, con su clase. Incluye borrar y cambiar de servicio o de día (anota lo de antes y lo de ahora) | Toda tabla de `public` anota o declara por qué no; una nueva sin declarar pone el CI en rojo. Guardar, antes y después |
+| 2 | Anotar cada cambio | Sí | Disparadores `anotar_*` en cada tabla, por instrucción y con una función por forma de llegar al sujeto, con su clase. Incluye borrar y cambiar de servicio o de día (anota lo de antes y lo de ahora) | Toda tabla de `public` anota o declara por qué no; una nueva sin declarar pone el CI en rojo. Guardar, antes y después |
 | 3 | Grupos y avisos | Sí | `app.temas_de_la_sesion()`, política de `realtime.messages`, aviso al confirmar, `lectura_por_cambios` | Cada papel contra los temas de los cuatro servicios, en SQL y con Realtime de verdad |
 | 4 | Cursor en la app | No | `D/cambios.ts`, `src/app/api/cambios/route.ts`, `V/{cursor,desde,conexion}.ts` | Unitarias: aviso repetido, perdido, en desorden y pregunta que falla |
 | 5 | El marco pregunta una vez | No | `P/_piso/{MarcoPiso,datos,useEnVivo,EnVivo}` y, con permiso de Piso, `Asignados`, `Series`, `Prioritarios`, `ModoPendientes`. Cada pantalla declara qué clases le importan | Con interruptor apagado, las pruebas en vivo de hoy pasan sin cambios; encendido, un cambio ajeno no pide nada |
