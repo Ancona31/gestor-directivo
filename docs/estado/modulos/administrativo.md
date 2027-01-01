@@ -5,11 +5,11 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
 ## Relevo, 1-ene-2027, 16:05 UTC (lo más nuevo; manda sobre lo de abajo)
 
 - **156:** revisada dos veces la tarjeta del paciente para Piso; dada por buena. Nada pendiente.
-- **160: PR 469, rama `adm-nombre-paciente`, `07275232f`, migración 1530, copia `$SP/wt-nombre`.** Tope a lo escrito de más en el nombre y diez nombres distintos por afiliación al día. El detalle es reservado: solo por mensaje. Corre `$SP/tras160.sh` (`unit-160.txt`, `nav-160.txt`, `supa-160.txt`, `vac-160.txt`, `bdtodo-160.txt`). Seguridad: cerrado. Unitarias completas: 5784 bien. Faltan: navegador, Supabase local, vaciar, base completa, CI y la revisión de Acceso; luego, sha en verde al PM.
+- **160: UNIDO (PR 469, `b852d3fbd`, migración 1530).** Acceso y Seguridad, conformes. El detalle es reservado: solo por mensaje.
 - **161, parte 1: autorizada por el PM (1-ene, 16:03 UTC), en construcción.** Copia `$SP/wt-topes`, rama `adm-topes-paciente`, encima del 160; migración 1539. Su PR, después de que se una el 160. Sin texto ni pantalla nueva: solo los avisos que ya existen.
   - Quien tiene expediente en el servicio no cuenta para los topes ni lo detienen. De los demás, al día: 10 quejas y 10 mensajes sin turno por red, y 20 de cada uno por servicio. Entrar: 120 en 10 minutos por red, solo para ellos y solo la primera vez desde ese teléfono.
   - Hecho: migración (la genera `/tmp/gen.py`; ya vive en la rama), lista de la 999, y `entrada-del-paciente.ts` manda `p_ip` en la queja y el mensaje.
-  - Hecho y subido: tipos, prueba 1539, especificación y unitarias de lo que toca; el SQL de atención pasa (`bash $SP/batop.sh <números>`, base `batop`, migraciones de `wt-topes`). Falta: que se una el 160, traer `develop`, PR, unitarias completas, navegador, `supa.sh`, vaciar y `bd:todo`, Acceso (con MCP), Seguridad repite, y sha al PM.
+  - **PR 471, `271aaae02`.** Pedidas las revisiones de Acceso y Seguridad. Corre `$SP/tras161.sh` (`unit-161.txt`, `nav-161.txt`, `supa-161.txt`, `vac-161.txt`, `bdtodo-161.txt`). Falta: esos resultados, CI, las dos revisiones y sha en verde al PM. Si entran después, Piso (1531) y Base (1532 a 1534) renumeran las suyas.
   - Trampas: la migración va antes que la app, por eso `p_ip` es opcional; al cambiar de firma se pierden los permisos y hay que darlos otra vez; `banom.sh <números>` recrea la base `banom` con las migraciones de `wt-nombre`, no de `wt-topes`.
 - **161, parte 2 (turnos): no empezar.** El PM le pregunta a Ángel si solo aviso y lista para quitarlos juntos, o también apartar lugares. Ya se le contestó que hoy el jefe no puede quitar un turno ni liberar su lugar. Lo visible, con maqueta aprobada.
 
