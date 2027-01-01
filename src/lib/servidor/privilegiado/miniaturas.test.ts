@@ -37,7 +37,11 @@ beforeEach(async () => {
 describe("al confirmar una subida", () => {
   it("una foto adjunta queda con su miniatura antes de confirmarse", async () => {
     await confirmarArchivoSubido("foto");
-    expect(llamadas()).toEqual(["fn_guardar_miniatura", "fn_confirmar_archivo"]);
+    expect(llamadas()).toEqual([
+      "fn_guardar_miniatura",
+      "fn_confirmar_archivo",
+      "objetos_sin_confirmar",
+    ]);
     const { p_contenido } = bd.rpc.mock.calls[0][1];
     const mini = await sharp(Buffer.from(p_contenido.slice(2), "hex")).metadata();
     expect([mini.format, mini.width]).toEqual(["webp", 320]);
@@ -58,7 +62,8 @@ describe("al confirmar una subida", () => {
       bd.fila = { ...FOTO, ruta };
       await confirmarArchivoSubido("foto");
     }
-    expect(llamadas()).toEqual(["fn_confirmar_archivo", "fn_confirmar_archivo"]);
+    expect(llamadas()).not.toContain("fn_guardar_miniatura");
+    expect(llamadas().filter((f) => f === "fn_confirmar_archivo")).toHaveLength(2);
   });
 });
 

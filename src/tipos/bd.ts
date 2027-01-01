@@ -5315,6 +5315,11 @@ export type Database = {
 "num_corto":
 { Args: { "v": number }; Returns: string
                            },
+"objetos_sin_confirmar":
+{ Args: { "p_archivo": string }; Returns: {
+              "bucket": string,"ruta": string
+            }[]
+                           },
 "ocupacion_cuenta_a_cargo_de_otro":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -6567,6 +6572,9 @@ export type Database = {
                            },
 "revisar_siempre":
 { Args: { "p_ahora": Json,"p_columnas": Json,"p_nuevo": Json,"p_registro": string,"p_tabla": string,"p_visto": Json }; Returns: string
+                           },
+"revisar_tope_de_archivos":
+{ Args: { "p_bytes": number,"p_persona": string,"p_servicio": string }; Returns: undefined
                            },
 "revisar_ultimo":
 { Args: { "p_dato": string,"p_visto": Json,"p_visto_es": Json,"p_vivo": Json }; Returns: undefined
