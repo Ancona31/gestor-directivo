@@ -85,6 +85,8 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
 ## RELEVO 1-ene, 17:16 UTC (el más nuevo)
 - **164 → PR 474**, sha 06f8ef001, rama `piso/datos-del-pendiente`, árbol `/home/user/piso-datos`, migración 1531. En revisión de Material; Seguridad lo repite. Falta: verde, los dos dictámenes y REPORTE al PM con el sha. El detalle es reservado y no se escribe aquí.
+- **165, migraciones nuevas (PM): 1542, 1543 y 1544**, ya no 1535 a 1537.
+- Seguridad dio por cerrado el 164. **Lista, antes del piloto:** repasar las filas anteriores a la 1531.
 - **165:** diagnóstico en marcha, rama local `piso/lecturas-ligeras`, árbol `/home/user/piso-lecturas`, sin commit. Cuando haya diseño, se manda a Base ANTES de construir; ella pidió que la lectura de un paciente reciba una lista opcional y que no cambien la forma, los avisos en vivo ni las huellas.
 
 ## RELEVO 1-ene, 15:58 UTC
