@@ -1,3 +1,4 @@
+import { esRobotDeVistaPrevia } from "@/lib/dominio/quirofano/mesa/enlace-dia";
 import { ipDelCliente } from "@/lib/servidor/origen";
 import { RUTA_COLEGIADA } from "./colegiada";
 import { RUTA_PROVEEDOR } from "./proveedor";
@@ -238,6 +239,24 @@ export const CABECERAS_SIN_RASTRO: Readonly<Record<string, string>> = {
   Expires: "0",
   "X-Robots-Tag": "noindex, nofollow",
 };
+
+/** Lo que recibe quien no es una persona abriendo el enlace: solo el título, sin decir si el enlace existe. */
+const PAGINA_SOLO_TITULO = `<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><title>Argus</title></head><body><h1>Argus</h1></body></html>`;
+
+/**
+ * Un enlace de un solo uso se canjea solo cuando una persona lo abre. A un robot, a una petición HEAD y a
+ * una carga anticipada del navegador se les contesta aquí, sin tocar nada; a una persona, null.
+ */
+export function respuestaSinCanje(peticion: Pick<Request, "method" | "headers">): Response | null {
+  // 503: el navegador descarta lo anticipado y pide de verdad la página cuando la persona la abre.
+  if (/prefetch|prerender/i.test(peticion.headers.get("sec-purpose") ?? ""))
+    return new Response(null, { status: 503, headers: CABECERAS_SIN_RASTRO });
+  const cabeza = peticion.method === "HEAD";
+  if (!cabeza && !esRobotDeVistaPrevia(peticion.headers.get("user-agent"))) return null;
+  return new Response(cabeza ? null : PAGINA_SOLO_TITULO, {
+    headers: { ...CABECERAS_SIN_RASTRO, "Content-Type": "text/html; charset=utf-8" },
+  });
+}
 
 /** Solo se abre como página, nunca dentro de otra (la programación pública). */
 export const CABECERAS_SIN_MARCO: Readonly<Record<string, string>> = {
