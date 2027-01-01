@@ -23,6 +23,7 @@
  * Lo puro: sin DOM ni React. Nadie lo usa todavía; cada pantalla pasa a él con su interruptor.
  */
 import { cubre, incluye, type AvisoDeCambios, type Cambio, type Desde } from "./cursor";
+import type { Comparacion } from "./al-dia";
 import { crearRafaga, type Rafaga } from "./rafaga";
 
 /** Lo que hay que releer. */
@@ -40,6 +41,11 @@ export interface Mirador {
   yo?: string | null;
   /** Releer. Al aterrizar: `pintado` con su cursor y luego `termino`. */
   aplicar: (c: LoQueCambio) => void;
+  /**
+   * Cambió algo que le importa y lo pintado ya lo trae (lo propio, casi siempre): no se relee, pero sí lo
+   * que la pantalla haya leído aparte antes de eso.
+   */
+  yaPintado?: (c: LoQueCambio) => void;
 }
 
 export interface Mirando {
@@ -49,6 +55,11 @@ export interface Mirando {
   termino: () => void;
   /** Pudo volverse seguro: lo que ya esperaba se intenta en el acto. */
   yaMismo: () => void;
+  /**
+   * Pregunta y dice si lo que se ve está al día. «no-se-pudo» también sin canal u oculta: quien pregunta
+   * no puede dar por fresco lo que ve.
+   */
+  comparar: () => Promise<Comparacion>;
   dejar: () => void;
 }
 
@@ -125,6 +136,13 @@ export function crearVigia(o: OpcionesVigia): Vigia {
   let otraVez = false;
   let fallos = 0;
   let orden = 0;
+  /** Quienes esperan lo que diga la pregunta en camino: true si se pudo. */
+  let esperan: ((pudo: boolean) => void)[] = [];
+  const contestar = (pudo: boolean) => {
+    const lista = esperan;
+    esperan = [];
+    for (const f of lista) f(pudo);
+  };
   let reloj: ReturnType<typeof setTimeout> | null = null;
 
   const programar = (ms: number) => {
@@ -176,8 +194,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
     p.espera = false;
     p.leyendo = orden;
     p.relojLectura = setTimeout(() => termino(p), TIEMPOS.lecturaMaxima);
-    const unicos = new Map(p.anotado.map((a) => [llave(a.cambio), a.cambio]));
-    p.m.aplicar(unicos.has("todo") ? "todo" : ([...unicos.values()] as Cambio[]));
+    p.m.aplicar(juntos(p.anotado));
   }
 
   function termino(p: Parte): void {
@@ -191,12 +208,21 @@ export function crearVigia(o: OpcionesVigia): Vigia {
     intentar(p);
   }
 
+  const juntos = (anotado: Anotado[]): LoQueCambio => {
+    const unicos = new Map(anotado.map((a) => [llave(a.cambio), a.cambio]));
+    return unicos.has("todo") ? "todo" : ([...unicos.values()] as Cambio[]);
+  };
+
   function pintado(p: Parte, cursor: string | null): void {
     if (cursor === null) return;
     const antes = p.cursor;
     p.cursor = cursor;
     p.noAntes = 0;
-    p.anotado = p.anotado.filter((a) => a.tx !== null && !incluye(cursor, a.tx));
+    const cubierto = p.anotado.filter((a) => a.tx === null || incluye(cursor, a.tx));
+    p.anotado = p.anotado.filter((a) => !cubierto.includes(a));
+    // Lo que ya se entregó a `aplicar` no se dice dos veces.
+    const sinPedir = cubierto.filter((a) => p.leyendo === null || a.orden > p.leyendo);
+    if (sinPedir.length) p.m.yaPintado?.(juntos(sinPedir));
     if (!cubre(cursor, antes)) revisar();
   }
 
@@ -238,6 +264,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
       });
       if (fuera) {
         otraVez = false;
+        contestar(false);
         o.sinAcceso?.();
         return;
       }
@@ -249,7 +276,18 @@ export function crearVigia(o: OpcionesVigia): Vigia {
         revisar();
       }
       for (const p of partes) intentar(p);
+      // Si se volvió a preguntar, vale lo que diga la más reciente.
+      if (!preguntando) contestar(!fallo);
     });
+  }
+
+  async function comparar(p: Parte): Promise<Comparacion> {
+    if (!vivo || !partes.has(p) || !o.visible()) return "no-se-pudo";
+    if (p.leyendo !== null) return "cambio";
+    const pudo = new Promise<boolean>((listo) => esperan.push(listo));
+    revisar();
+    if (!(await pudo) || !partes.has(p)) return "no-se-pudo";
+    return p.leyendo !== null || p.anotado.length ? "cambio" : "igual";
   }
 
   return {
@@ -275,6 +313,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
         pintado: (cursor) => partes.has(p) && pintado(p, cursor),
         termino: () => termino(p),
         yaMismo: () => p.espera && intentar(p),
+        comparar: () => comparar(p),
         dejar() {
           partes.delete(p);
           p.rafaga.cancelar();
@@ -288,7 +327,11 @@ export function crearVigia(o: OpcionesVigia): Vigia {
       const { tx } = a;
       if (tx === null) return revisar();
       for (const p of partes) {
-        if (incluye(p.cursor, tx)) continue;
+        if (incluye(p.cursor, tx)) {
+          const suyos = a.cambios === "todo" ? a.cambios : a.cambios.filter(p.m.interesa);
+          if (suyos.length) p.m.yaPintado?.(suyos);
+          continue;
+        }
         if (anotar(p, a.cambios, tx, a.por !== null && a.por === (p.m.yo ?? null)))
           p.rafaga.avisar();
       }
@@ -307,6 +350,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
     },
     cancelar() {
       cancelado = true;
+      contestar(false);
       if (reloj) clearTimeout(reloj);
       for (const p of [...partes]) {
         p.rafaga.cancelar();

@@ -57,6 +57,7 @@ function armar({ vivo = true as boolean | null } = {}) {
   });
   const mirar = (clases: Clase[], cursor: string | null = en(10)) => {
     const lecturas: LoQueCambio[] = [];
+    const yaPintado: LoQueCambio[] = [];
     const mirando = vigia.mirar({
       cursor,
       interesa: (c) => clases.includes(c.clase),
@@ -64,9 +65,11 @@ function armar({ vivo = true as boolean | null } = {}) {
       guardando: () => estado.guardando,
       yo: YO,
       aplicar: (c) => lecturas.push(c),
+      yaPintado: (c) => yaPintado.push(c),
     });
     return {
       lecturas,
+      yaPintado,
       ...mirando,
       /** La lectura pedida llega, con lo que la base tiene en ese momento. */
       aterriza(leido: string | null = en(ahora)) {
@@ -211,9 +214,12 @@ describe("lo que guarda la misma persona", () => {
     estado.guardando = false;
     await pasa(1_200);
     censo.pintado(en(11));
+    expect(censo.yaPintado).toEqual([[cambio("paciente")]]);
     vigia.aviso(aviso(11, [cambio("paciente")], YO));
     await pasa(10_000);
     expect(censo.lecturas).toEqual([]);
+    // Lo leído aparte sí se entera, sin releer la pantalla.
+    expect(censo.yaPintado).toHaveLength(2);
   });
 
   it("si lo guardó en otro equipo, se relee tras un momento", async () => {
@@ -307,6 +313,42 @@ describe("cuándo se relee", () => {
     vigia.revisar();
     await pasa(0);
     expect(censo.lecturas).toEqual(["todo"]);
+  });
+});
+
+describe("comparar: ¿lo que se ve está al día?", () => {
+  it("igual, cambió, o ya viene", async () => {
+    const { guarda, censo } = await quieta();
+    expect(await censo.comparar()).toBe("igual");
+    guarda(11, cambio("material"));
+    expect(await censo.comparar()).toBe("igual");
+    guarda(12, cambio("paciente"));
+    expect(await censo.comparar()).toBe("cambio");
+    expect(censo.lecturas).toHaveLength(1);
+    expect(await censo.comparar()).toBe("cambio");
+    censo.aterriza();
+    expect(await censo.comparar()).toBe("igual");
+    expect(censo.lecturas).toHaveLength(1);
+    expect(censo.yaPintado).toEqual([]);
+  });
+
+  it("sin canal, oculta, con la red caída, sin acceso o al irse: no se pudo", async () => {
+    const { vigia, estado, fallar, entrar, censo } = await quieta();
+    estado.visible = false;
+    expect(await censo.comparar()).toBe("no-se-pudo");
+    estado.visible = true;
+    fallar(true);
+    expect(await censo.comparar()).toBe("no-se-pudo");
+    fallar(false);
+    entrar(false);
+    expect(await censo.comparar()).toBe("no-se-pudo");
+    entrar(true);
+    vigia.estado(false);
+    expect(await censo.comparar()).toBe("no-se-pudo");
+    vigia.estado(true);
+    const r = censo.comparar();
+    vigia.cancelar();
+    expect(await r).toBe("no-se-pudo");
   });
 });
 
