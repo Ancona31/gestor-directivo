@@ -86,6 +86,8 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
 ## RELEVO 1-ene, 17:41 UTC (el más nuevo)
 - **164 UNIDO (PR 474).** Terminado. Para antes del piloto: repasar las filas anteriores a la 1531.
 - **165:** prototipo medido, sin commit: censo 143 a 66 ms, pase 65 a 20, valoraciones 44 a 16, con la misma respuesta. Diseño mandado a Base; **no construir el PR hasta su «adelante»**. Migraciones 1542 (censo), 1543 (pase) y 1544 (valoraciones). Árbol `/home/user/piso-lecturas`, guiones en `scratchpad/lecturas/`. Revisa Rendimiento a 50 personas.
+- **Base dijo «adelante» al diseño del 165** (auxiliares security invoker, sin servicio ni unidad como parámetro, la 1487 no sube, prueba con ids de otro servicio, de otro hospital y uno egresado). En construcción.
+- **163, PR 5 de Base (cada pantalla relee solo lo que le importa):** permiso dado con siete correcciones a su tabla, mandadas por mensaje; revisarlo antes de que se una. Propuesto: `leerCensoDelDia` por lista la hace Piso primero y Base la usa en su PR 7.
 - **Después, en otro PR:** egreso, protocolo y programar leen solo a su paciente (`leerCensoDelDia` con lista). Excepción: el embudo «cama» necesita la lista completa.
 
 ## RELEVO 1-ene, 17:16 UTC
