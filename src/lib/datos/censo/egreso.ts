@@ -1,7 +1,12 @@
 /**
  * Lo que necesita el egreso de un paciente (servidor): lo mismo para su página y para abrirlo sobre la ficha (1475).
  */
-import { leerCensoDelDia, leerServiciosInterconsulta, type CensoDelDia } from "@/lib/datos/censo";
+import {
+  leerCensoDelDia,
+  leerServiciosInterconsulta,
+  type CensoDeAlgunos,
+  type PacienteSuelto,
+} from "@/lib/datos/censo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerCirugiasDelEgreso, type LoDeSuCirugia } from "@/lib/datos/censo/egreso-con-cirugia";
 import { leerVigente } from "@/lib/datos/censo/vigente";
@@ -55,10 +60,7 @@ export function identidad(f: FilaCenso): IdentidadSalida {
 }
 
 /** Lo mínimo del paciente que ven todos los embudos, con el espacio de borradores de quien captura. */
-export function pacienteDeSalida(
-  f: CensoDelDia["pacientes"][number],
-  personalId: string | null,
-): PacienteSalida {
+export function pacienteDeSalida(f: PacienteSuelto, personalId: string | null): PacienteSalida {
   return {
     ...identidad(f),
     estado: f.estadoEfectivo,
@@ -66,7 +68,6 @@ export function pacienteDeSalida(
     motivo: motivoPorCorregir(f),
     estadoVisto: { estado: f.estado, motivo: f.estado_motivo ?? null },
     graveVisto: { grave: f.grave === true, motivo: f.grave_motivo ?? null },
-    comparteCama: f.comparteCama,
     espacio: `salidas:${personalId ?? "jefe"}`,
     protocoloPendiente: protocoloPendiente(f),
     // Entrega 6: una revaloración espera a que mejore → «Ya está en condiciones de revalorar».
@@ -108,8 +109,8 @@ export type EgresoSobreLaFicha = DatosDelEgreso & { p: PacienteSalida; ahora: Vi
 
 export async function leerEgreso(
   cliente: ClienteSupabase,
-  censo: CensoDelDia,
-  f: CensoDelDia["pacientes"][number],
+  censo: Pick<CensoDeAlgunos, "config">,
+  f: PacienteSuelto,
   { tipoInicial, servicioInicial, yaSeFue }: PedidoDeEgreso,
 ): Promise<DatosDelEgreso | BloqueoDelEgreso> {
   const texto = (x: (typeof f.pendientes)[number], i: number) =>
@@ -175,7 +176,7 @@ export async function leerEgresoSobreLaFicha(
 ): Promise<EgresoSobreLaFicha | null> {
   // Antes que el censo: si algo cambia entre las dos lecturas, se avisa de más y no de menos.
   const ahora = await leerVigente(cliente, estanciaId, null);
-  const censo = await leerCensoDelDia(cliente);
+  const censo = await leerCensoDelDia(cliente, new Date(), { estancias: [estanciaId] });
   const f = censo.pacientes.find((x) => x.estancia_id === estanciaId);
   const e = f ? await leerEgreso(cliente, censo, f, pedido) : null;
   return f && e && !("bloqueo" in e) ? { ...e, ahora, p: pacienteDeSalida(f, personalId) } : null;

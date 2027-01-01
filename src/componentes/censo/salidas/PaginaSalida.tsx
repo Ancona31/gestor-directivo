@@ -17,6 +17,7 @@ import {
   leerEstanciaPorCompletar,
   leerMaterialContestado,
   leerProtocoloPropuesto,
+  type CensoDeAlgunos,
   type CensoDelDia,
 } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
@@ -291,31 +292,74 @@ interface PropsCuerpo {
   } | null;
 }
 
-/** Lee el censo y pinta el embudo con la hora del servidor y la zona del hospital. */
+/**
+ * Lee al paciente como está en el censo y pinta el embudo con la hora del servidor y la zona del hospital. Solo «cama»
+ * lee el censo entero: dice con quién la comparte y qué camas están apartadas.
+ */
 async function Cuerpo(props: PropsCuerpo) {
   const { cliente, captura } = await exigirCaptura();
   const valoracion = props.valoracion?.pendiente || null;
-  let censo: CensoDelDia;
+  let censo: CensoDeAlgunos;
+  let completo: CensoDelDia | null = null;
   let ahora: Vigente | null;
   try {
     // Antes que el censo: si algo cambia entre las dos lecturas, se avisa de más y no de menos.
     ahora = await leerVigente(cliente, props.estancia, valoracion);
-    censo = await leerCensoDelDia(cliente);
+    censo =
+      props.embudo === "cama"
+        ? (completo = await leerCensoDelDia(cliente))
+        : await leerCensoDelDia(cliente, new Date(), { estancias: [props.estancia] });
   } catch {
     return <SinRespuestaDelServidor />;
   }
   return (
     <ProveedorReloj instante={censo.generadoEn} zona={censo.zonaHoraria}>
       <ProveedorVigente de={ahora && { estanciaId: props.estancia, valoracion, ahora }}>
-        {await pantallaDelEmbudo(props, censo, cliente, captura)}
+        {completo
+          ? await pantallaDeCama(props.estancia, completo, cliente, captura)
+          : await pantallaDelEmbudo(props, censo, cliente, captura)}
       </ProveedorVigente>
     </ProveedorReloj>
   );
 }
 
+async function pantallaDeCama(
+  estancia: string,
+  censo: CensoDelDia,
+  cliente: Awaited<ReturnType<typeof exigirCaptura>>["cliente"],
+  captura: Awaited<ReturnType<typeof exigirCaptura>>["captura"],
+) {
+  const f = censo.pacientes.find((x) => x.estancia_id === estancia);
+  if (!f) return <NoEstaEnElCenso />;
+  let libres: string[] = [];
+  try {
+    libres = censo.servicio ? await leerCamasLibres(cliente, censo.servicio.id) : [];
+  } catch {
+    libres = [];
+  }
+  // Apartadas por una salida de la unidad (0191): se ven y se pueden liberar para usarlas.
+  const apartadas = censo.pacientes
+    .filter((x) => x.fuera && x.cama && !camaAjena(x) && x.estancia_id !== f.estancia_id)
+    .map((x) =>
+      camaApartadaDe({
+        ...x.fuera!,
+        cama: x.cama!,
+        estancia_id: x.estancia_id,
+        nombre: x.paciente.nombre,
+      }),
+    );
+  return (
+    <EmbudoCama
+      p={{ ...pacienteDeSalida(f, captura.personalId), comparteCama: f.comparteCama }}
+      libres={libres.filter((c) => c !== f.cama)}
+      apartadas={apartadas}
+    />
+  );
+}
+
 async function pantallaDelEmbudo(
   { estancia, embudo, horaAhora, pedido, valoracion }: PropsCuerpo,
-  censo: CensoDelDia,
+  censo: CensoDeAlgunos,
   cliente: Awaited<ReturnType<typeof exigirCaptura>>["cliente"],
   captura: Awaited<ReturnType<typeof exigirCaptura>>["captura"],
 ) {
@@ -450,26 +494,6 @@ async function pantallaDelEmbudo(
           version={f.version}
         />
       );
-    case "cama": {
-      let libres: string[] = [];
-      try {
-        libres = censo.servicio ? await leerCamasLibres(cliente, censo.servicio.id) : [];
-      } catch {
-        libres = [];
-      }
-      // Apartadas por una salida de la unidad (0191): se ven y se pueden liberar para usarlas.
-      const apartadas = censo.pacientes
-        .filter((x) => x.fuera && x.cama && !camaAjena(x) && x.estancia_id !== f.estancia_id)
-        .map((x) =>
-          camaApartadaDe({
-            ...x.fuera!,
-            cama: x.cama!,
-            estancia_id: x.estancia_id,
-            nombre: x.paciente.nombre,
-          }),
-        );
-      return <EmbudoCama p={p} libres={libres.filter((c) => c !== f.cama)} apartadas={apartadas} />;
-    }
     case "tercer-nivel":
       return <EmbudoTercerNivel p={p} unidades={censo.config.unidades_destino} />;
     case "otro-servicio":

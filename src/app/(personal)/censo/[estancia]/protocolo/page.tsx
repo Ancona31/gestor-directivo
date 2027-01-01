@@ -10,7 +10,7 @@ import { EstadoVacio, FilaLista, Lista, clasesBoton } from "@/componentes/ui";
 import { leerQuien } from "@/app/(personal)/_piso/datos";
 import { ProveedorVigente } from "@/componentes/censo/salidas/vigente";
 import { leerVigente } from "@/lib/datos/censo/vigente";
-import { leerCensoDelDia, type CensoDelDia } from "@/lib/datos/censo";
+import { leerCensoDelDia, type CensoDeAlgunos } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import {
   formatoDiagnostico,
@@ -62,12 +62,12 @@ async function Contenido({
   const { cliente, captura } = await exigirCaptura();
   const quien = await leerQuien().catch(() => null);
   const rol = quien ? (quien.tipo ?? (quien.esJefe ? "jefe" : null)) : null;
-  let censo: CensoDelDia;
+  let censo: CensoDeAlgunos;
   let ahora: Vigente | null;
   try {
     // Antes que el censo: si algo cambia entre las dos lecturas, se avisa de más y no de menos.
     ahora = await leerVigente(cliente, estancia, null, true);
-    censo = await leerCensoDelDia(cliente);
+    censo = await leerCensoDelDia(cliente, new Date(), { estancias: [estancia] });
   } catch {
     return (
       <ErrorAlCargar mensaje="No hubo respuesta del servidor. Revisa la conexión e intenta de nuevo." />
