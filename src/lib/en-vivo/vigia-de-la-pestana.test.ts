@@ -22,6 +22,7 @@ const { mirarCambios } = await import("./vigia-de-la-pestana");
 
 beforeEach(() => {
   reabrirCambios.mockClear();
+  leerAparte.mockClear();
   vi.useFakeTimers();
   vi.stubGlobal("document", {
     visibilityState: "visible",
@@ -63,6 +64,26 @@ it("pide otra vez sus canales si cambia el acceso de quien mira o si entra otra 
   expect(reabrirCambios).toHaveBeenCalledTimes(2);
   otra.dejar();
   suya.dejar();
+  vi.advanceTimersByTime(1_000);
+});
+
+it("si al preguntar puede oír otra cosa que al abrirlos, los pide otra vez: una sola", async () => {
+  const con = (sello: string) =>
+    leerAparte.mockResolvedValue({
+      acceso: true,
+      cursor: `${sello.repeat(16)}.9:9:`,
+      cambios: "todo",
+    });
+  con("a");
+  const una = mirarCambios(mirador(ANA));
+  reabrirCambios.mockClear();
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(leerAparte.mock.calls.length).toBeGreaterThan(1);
+  expect(reabrirCambios).not.toHaveBeenCalled();
+  con("b");
+  await vi.advanceTimersByTimeAsync(300_000);
+  expect(reabrirCambios).toHaveBeenCalledTimes(1);
+  una.dejar();
   vi.advanceTimersByTime(1_000);
 });
 
