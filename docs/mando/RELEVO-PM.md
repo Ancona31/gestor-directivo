@@ -43,12 +43,13 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
   - 160 y 161, Administrativo (migración 1530): revisa Acceso. En el 160 el PM resolvió las dos dudas conservando las reglas de Ángel (contestado por mensaje; contado a él). 160: PR 469, **unido el 1-ene, 16:32 UTC**; comprobar base y Vercel. 161 en dos partes: la 1, sin cambio visible, autorizada por el PM (1539); la 2 espera una respuesta de Ángel, **pregunta abierta desde el 1-ene, 16:05 UTC** (reservada, en el chat).
   - 162, Base, tres PR (1532 a 1534): revisa Acceso. 163, Base, fase 3 (desde la 1540): revisa Rendimiento.
   - 164, Piso (1531): revisa Material. 165, Piso, aligerar censo, pase y valoraciones (1535 a 1537): revisa Rendimiento.
-  - 166, Acceso, PR 470, **unido el 1-ene, 16:36 UTC**.
+  - 166, Acceso, PR 470, **unido el 1-ene, 16:36 UTC**; publicado, como el 469 (base y Vercel, bien). 167, Acceso (1560): parte del 472; revisan Base y Seguridad.
+  - **472 (Base, primer punto del 162, c83ad4124, 1532):** lo pasan Acceso y Seguridad, en verde, archivos vistos. Espera la medición de Rendimiento y las pruebas de navegador de Piso y Quirófano que corre Base. 471 (161, parte 1): falta la segunda vuelta de Acceso.
   - Unir en orden de número; si uno se atrasa, se renumera el que entra después. Después: volver a Mi servicio y a la colegiada (Quirófano), y los puntos bajos. Lo visible o un texto nuevo, captura a Ángel antes.
 - **Cómo hablarle ahora:** se molestó porque cada vuelta saca más cosas. No contarle pruebas ni pasos intermedios; escribirle cuando algo se pueda usar, si algo pone en riesgo a un paciente o sus datos, o si toca decidir. Tarjeta del paciente (156), cerrada: no volver a proponerla.
 - **Después:** revisiones (126 del conector, crear Seguridad, velocidad), luego reportes del jefe e infecciones.
 - Rendimiento guarda, solo por mensaje, el caso reservado que va a Seguridad.
-- Próximo pedido libre: 2027-01-01-167. Migraciones libres: desde la 1560.
+- Próximo pedido libre: 2027-01-01-168. Migraciones libres: desde la 1561.
 
 ## ESTADO AL 30-DIC, 23:00 UTC (historia; vale lo de arriba)
 
