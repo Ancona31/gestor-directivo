@@ -38,6 +38,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
   - Sin medir: teléfonos, Safari, la nube, varios hospitales a la vez. Elegir una base cercana en la fase 17.
 - **Seguridad, creada el 1-ene (159): `session_01SFKuRX1NSi3heAFafdgJFj`.** Solo revisa. Rendimiento y Acceso le mandan lo apuntado. Nada de sus hallazgos aquí.
 - **Lista enseñada a Ángel (1-ene, 13:55 UTC). Pregunta abierta: ¿se empieza por la velocidad con muchas personas (fases 3 y 4) mientras Seguridad revisa?** Recomendado: sí, y lo del conector, al tocar cada archivo. Nadie corrige nada sin su sí.
+- **Seguridad mandó un adelanto reservado (1-ene, 14:02 UTC); el detalle, solo en el mensaje y en el chat con Ángel.** Entrevista abierta con él: si se corrige ya (Administrativo; revisa Acceso) y si se empieza la velocidad. Si se cierra sin respuesta, volver a abrirla.
 - **Cómo hablarle ahora:** se molestó porque cada vuelta saca más cosas. No contarle pruebas ni pasos intermedios; escribirle cuando algo se pueda usar, si algo pone en riesgo a un paciente o sus datos, o si toca decidir. Tarjeta del paciente (156), cerrada: no volver a proponerla.
 - **Después:** revisiones (126 del conector, crear Seguridad, velocidad), luego reportes del jefe e infecciones.
 - Rendimiento guarda, solo por mensaje, el caso reservado que va a Seguridad.
