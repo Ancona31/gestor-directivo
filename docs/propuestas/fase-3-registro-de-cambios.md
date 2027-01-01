@@ -45,7 +45,7 @@ Base · 26-dic-2026, sobre `develop` (58f6b8ac). Es un plan: no se ha construido
 
 - **Nunca guarda** nombre, cama, diagnóstico, material, texto, qué campo cambió ni su valor. El aviso lleva lo mismo o menos.
 - Un renglón por transacción, clase y sujeto, aunque cambien diez tablas. Lo garantiza una llave única que incluye `tx`, así que dos guardados distintos no se esperan entre sí. En 0590 se probó un contador por servicio y hubo bloqueos: aquí no hay contador.
-- **Si el sujeto es el servicio,** cambió algo de esa clase sin decir de quién: se relee toda la clase. Así van las listas cortas (guardias, ajustes, junta).
+- **Si el sujeto es el servicio,** cambió algo de esa clase sin decir de quién: se relee toda la clase. La pregunta y el aviso lo dicen sin `sujeto`. Así van las listas cortas (guardias, ajustes, junta).
 - **Lo que arrastra:** un paciente anota su cirugía para el hospital; una cirugía, a su paciente y el pedido que ve cada empresa. Un pendiente o un estudio no cruzan: ninguna lectura de todo el hospital los usa.
 - **Si no se puede anotar, el guardado falla.** Es lo que permite prometer que nada se pierde. Por eso el disparador solo inserta, sin leer ni bloquear nada más, salvo la búsqueda de cirugía de la tabla de grupos. El **aviso** sí puede fallar sin afectar.
 
