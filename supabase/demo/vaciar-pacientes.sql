@@ -286,6 +286,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   ('public.proteccion_guardados', 'conservar', 'interruptor de la protección de guardados (1308)'),
   -- 1546 · Base: registro de cambios. Al vaciar cambia su época (abajo), y toda pantalla abierta vuelve a leer todo.
   ('privado.registro_cambios', 'vaciar', 'registro de cambios: apunta a lo borrado (1546)'),
+  ('privado.lectura_por_cambios', 'conservar', 'interruptor de lectura por cambios de cada servicio, sin pacientes (1548)'),
   ('privado.registro_estado', 'parcial', 'época del registro de cambios de cada servicio, sin pacientes (1546)'),
   ('privado.codigo_fallos', 'conservar', 'fallos de código por persona (0816)'),
   ('privado.telefonos_personal', 'conservar', 'teléfono de cada persona para mandarle sus códigos (0816)'),

@@ -15733,6 +15733,21 @@ isOneToOne: false
             "show_limit":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"cambios_de_la_sesion":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"canal_de_cambios":
+{ Args: { "p_alcance": string,"p_empresa": string,"p_servicio": string,"p_unidad": string }; Returns: string
+                           },
+"instalar_avisos_de_cambios":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"leer_por_cambios":
+{ Args: { "p_activo": boolean,"p_modulo": string,"p_servicio": string }; Returns: undefined
+                           },
+"oye_cambios":
+{ Args: { "p_canal": string }; Returns: boolean
+                           },
 "show_trgm":
 { Args: { "": string }; Returns: (string)[]
                            },
