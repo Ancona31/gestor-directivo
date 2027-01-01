@@ -44,7 +44,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
   - 162, Base, tres PR (1532 a 1534): revisa Acceso. 163, Base, fase 3 (desde la 1540): revisa Rendimiento.
   - 164, Piso (1531): revisa Material. 165, Piso, aligerar censo, pase y valoraciones (1535 a 1537): revisa Rendimiento.
   - 166, Acceso, PR 470, **unido el 1-ene, 16:36 UTC**; publicado, como el 469 (base y Vercel, bien). 167, Acceso (1560): parte del 472; revisan Base y Seguridad.
-  - **472 (Base, primer punto del 162, c83ad4124, 1532):** lo pasan Acceso y Seguridad, en verde, archivos vistos. Espera la medición de Rendimiento y las pruebas de navegador de Piso y Quirófano que corre Base. 471 (161, parte 1): falta la segunda vuelta de Acceso.
+  - **472 (Base, primer punto del 162, c83ad4124, 1532):** lo pasan Acceso y Seguridad, en verde, archivos vistos. Espera la medición de Rendimiento y las pruebas de navegador de Piso y Quirófano que corre Base. 
+  - **Orden para unir:** 474 (Piso, 1531; lo cerró Seguridad, falta Material), 472 (1532), 473 (Base, 1533; lo cerró Seguridad, falta Acceso) y 471 (161, parte 1, 1539, e539c03ca: lo pasan Acceso y Seguridad, en verde, falta ver archivos). Números nuevos: 167, 1540; el último punto del 162, 1541; 165, 1542 a 1544; fase 3, desde la 1545. Antes del piloto: barrido de filas viejas de pendientes (Piso).
   - Unir en orden de número; si uno se atrasa, se renumera el que entra después. Después: volver a Mi servicio y a la colegiada (Quirófano), y los puntos bajos. Lo visible o un texto nuevo, captura a Ángel antes.
 - **Cómo hablarle ahora:** se molestó porque cada vuelta saca más cosas. No contarle pruebas ni pasos intermedios; escribirle cuando algo se pueda usar, si algo pone en riesgo a un paciente o sus datos, o si toca decidir. Tarjeta del paciente (156), cerrada: no volver a proponerla.
 - **Después:** revisiones (126 del conector, crear Seguridad, velocidad), luego reportes del jefe e infecciones.
