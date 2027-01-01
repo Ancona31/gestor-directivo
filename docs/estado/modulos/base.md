@@ -2,6 +2,12 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **Vigesimosexta nota, 1-ene-2027 23:05 UTC** (manda sobre las de abajo donde no coincidan).
+> - **484** (0ec4d0c01) todo en verde; el Project Manager ya tiene el sha. Solo falta Rendimiento. Luego **488** (a04a04024).
+> - **486** (64d95dd91, 1554) en revisión de Quirófano y Rendimiento. **489 = PR 7** (3cc5c63c1, 1555) en revisión de Piso y Rendimiento; lleva dentro el 487 de Piso. **490 = PR 8** (023bccd96, 1556, `base/fase-3-cierre`, carpeta `fase3h`) en revisión de Acceso: guía para los módulos en `base.md`, aviso a la empresa sin quién lo hizo, canales que se piden otra vez solo si cambió lo que se puede oír, y prueba de la computadora del piso. Suscrito a los cinco.
+> - Cada vez que se una uno: pasar la base del siguiente a `develop` y traer `develop` con el mismo contenido (`git commit-tree HEAD^{tree} -p HEAD -p origin/develop` si `git diff <sha unido> origin/develop` sale vacío; si no, unir de verdad). Mandar el sha en verde al Project Manager.
+> - Falta de la fase 3: la medición con 50 personas, que ya pedí a Rendimiento.
+> - Una carpeta de trabajo nueva necesita `.env.local` antes de compilar: sin él, las de navegador se saltan todas y parece que pasan.
 > **Vigesimoquinta nota, 1-ene-2027 22:45 UTC** (manda sobre las de abajo donde no coincidan).
 > - **483 unido.** **484** (0ec4d0c01) ya contra `develop`: pasan Acceso y Piso, navegador 35/35 encendido y 33/33 apagado; falta «base-de-datos (pruebas)» del CI y la medición de Rendimiento, y mandar el sha al Project Manager. Después entra **488** (a04a04024, 1553; Acceso pasa, CI en verde).
 > - **Números, por orden del Project Manager:** el PR 6 (486) lleva la **1554** y el PR 7 la **1555**.
