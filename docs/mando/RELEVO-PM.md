@@ -29,10 +29,19 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
   5. Quién firma lo que guarde el conector: se vería en el historial. Grande. Lo decide Ángel cuando él inicie el conector, no antes.
   6. Después: adjuntar fotos desde fuera del navegador (mediano, Base con Piso), límites de la configuración también en la base (chico, con migración, Base) y dos lecturas dentro de una pantalla (chico, Base). Ajenos: `_piso/errores-adjuntos.ts` (Piso) y `servidor/enlaces.ts` (Acceso).
   - Sin revisar: pantallas de 309, 376, 383, 428, 446 y 464, y unas 13 migraciones de Base. **Falta el reporte de velocidad; con él, darle a Ángel una sola lista corta.**
+- **Velocidad, TERMINADA (1-ene, 13:51 UTC; copia local, 75a15bf1d).** Con una persona, todo lo medido abre en 0.7 s o menos y guardar se ve en 0.4. Con varias, si guardan: 10 personas abren en 0.4–0.5 s (95 de 100, 1.6–3.0) y ven lo ajeno en 2.5–3.0; 50, en 10–11 s (15–19) y 9–10 (17–18), con 0.3 a 0.7 % de error. 50 sin guardar: 0.4 s, cumple. El 24-dic, con 50: 17–24 s y 10–15 % de error. En orden:
+  1. Cada guardado hace que todas las pantallas relean casi todo: fases 3 y 4, ya planeadas. Grande. Base y Piso.
+  2. Censo, pase y valoraciones gastan el 83 % de la base con 50; puede aliviar antes de la fase 3, cuánto sin medir. Mediano. Piso con Base.
+  3. Volver a Mi servicio o a la colegiada, 0.5 s (meta 0.3). Mediano. Quirófano.
+  4. Egreso, protocolo y programar leen el censo entero para un paciente. Chico a mediano. Piso.
+  5. Excel de un contrato, 3 a 6 s: **contratos en espera, no proponerlo.**
+  - Sin medir: teléfonos, Safari, la nube, varios hospitales a la vez. Elegir una base cercana en la fase 17.
+- **Seguridad, creada el 1-ene (159): `session_01SFKuRX1NSi3heAFafdgJFj`.** Solo revisa. Rendimiento y Acceso le mandan lo apuntado. Nada de sus hallazgos aquí.
+- **Lista enseñada a Ángel (1-ene, 13:55 UTC). Pregunta abierta: ¿se empieza por la velocidad con muchas personas (fases 3 y 4) mientras Seguridad revisa?** Recomendado: sí, y lo del conector, al tocar cada archivo. Nadie corrige nada sin su sí.
 - **Cómo hablarle ahora:** se molestó porque cada vuelta saca más cosas. No contarle pruebas ni pasos intermedios; escribirle cuando algo se pueda usar, si algo pone en riesgo a un paciente o sus datos, o si toca decidir. Tarjeta del paciente (156), cerrada: no volver a proponerla.
 - **Después:** revisiones (126 del conector, crear Seguridad, velocidad), luego reportes del jefe e infecciones.
 - Rendimiento guarda, solo por mensaje, el caso reservado que va a Seguridad.
-- Próximo pedido libre: 2026-12-31-159. Migraciones libres, desde la 1530.
+- Próximo pedido libre: 2027-01-01-160. Migraciones libres, desde la 1530.
 
 ## ESTADO AL 30-DIC, 23:00 UTC (historia; vale lo de arriba)
 

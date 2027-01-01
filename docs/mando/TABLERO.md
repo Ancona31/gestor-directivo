@@ -2,7 +2,7 @@
 
 Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra de aquí y vive en el estado del módulo.
 
-**Fase actual:** 1, proteger los guardados que pierden información. El montaje quedó completo. · **Actualizado:** 1-ene-2027, 12:10 UTC. Lo que estaba en curso, entregado. Falta encender Acceso; en curso, las revisiones (126, terminada; falta velocidad, de Rendimiento, y crear Seguridad) · Lo que sigue, paso a paso: `RELEVO-PM.md`
+**Fase actual:** 1, proteger los guardados que pierden información. El montaje quedó completo. · **Actualizado:** 1-ene-2027, 12:10 UTC. Lo que estaba en curso, entregado. Falta encender Acceso; en curso, las revisiones (126 y velocidad, terminadas; Seguridad, en curso) · Lo que sigue, paso a paso: `RELEVO-PM.md`
 
 ## Sesiones
 
@@ -20,7 +20,7 @@ Solo escribe el PM. Lo terminado se queda hasta cerrar la fase; luego se borra d
 | Estética | Que web y apps sigan las mismas reglas de diseño | Falta crear | Reunir las reglas actuales | — |
 | Apps nativas | iPhone y Android con Expo | Falta crear, al terminar la app | Nada | — |
 | Rendimiento | Mide cada fase: velocidad al usarla y con 50, 100 y 300 personas | Trabajando | Revisar 267, la prueba 1386, 299 y 303; leer la primera corrida de noche | `session_01SFKuRXx8FkDXqgZiQSLRDy` (anterior, abierta otra vez por pedido de Ángel el 25-dic, sin pedidos: `session_01SFKuRVoDQqTGgsLZfjVSi9`) |
-| Seguridad | Blindar la app contra ataques: adivinar datos, abuso y saturación | Aprobada; se crea cuando todas entreguen lo que está en curso (Ángel) | Entrada de pacientes | — |
+| Seguridad | Blindar la app contra ataques: adivinar datos, abuso y saturación | Trabajando, creada el 1-ene-2027 | 2026-12-31-159: revisar, solo lectura y en copia local; los hallazgos, solo por mensaje | `session_01SFKuRX1NSi3heAFafdgJFj` |
 | Revisor independiente | Busca fallas e intenta cruzar de hospital; uno nuevo por fase | Falta crear | Cierre de la fase 1 | — |
 | Producción y piloto | Ambiente real, respaldos, entrada de hospitales | Falta crear | Fase 17 | — |
 
