@@ -80,6 +80,11 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **1-ene-2027, 22:00 UTC · manda sobre todo lo de abajo:**
+  - **165 de Piso (PR 481, 4dc8d0ae6, migraciones 1542 a 1544): PASA, entregado a Piso y al Project Manager.** 50 personas, 3 corridas y 3: abrir 10.8 → 5.2 s, ver lo ajeno 11.0 → 6.6, guardar 0.95 → 0.54 (pocas tomas). Con el 476 en los dos lados, 2 y 2: abrir 8.5 → 4.6. Solas: Censo 332 → 107 ms, pase 171 → 37, valoraciones 55 → 21. Respuestas idénticas. Con el 476, el Censo baja 43 a 45 %, no a la mitad. El pase sin estadísticas no se alarga. MCP sí.
+  - **482 de Base (b8b586b3d, migración 1550, el aviso al confirmar; va sobre el 479): en revisión.** Leído, bien; sus pruebas 1546, 1547 y 1550 pasan aquí. Una persona: +0.6 ms por guardado; 20 a la vez sin pausa, de 12 a 19 ms más. Falta con 50 personas (`p482/gente.sh`) y el dictamen. El 479 va ahora en e13372934.
+  - **Trampas:** `uno.pgb` del 479 deshace todo, así que lo diferido no corre: para el aviso hay que forzar `set constraints all immediate` (`p482/uno.pgb`). Para poner el límite de 1 GB, reiniciar antes el contenedor de la base. Las pruebas SQL de Base se corren como `supabase_admin`.
+  - **Sigue:** PR 5 de Base (adaptar `gentio.mjs`), el PR de pruebas de Quirófano (168) y la completa cuando el Project Manager dé el sha.
 - **1-ene-2027, 19:00 UTC · manda sobre todo lo de abajo:**
   - **472 de Base (c83ad4124): PASA, entregado.** 50 personas, 9 corridas de `develop` contra 8 del 472: abrir 14.7 → 14.9 s, ver lo ajeno 13.3 → 13.3. Con 1 persona, igual. Solo en la base: Censo +5 % o menos. MCP sí.
   - **476 de Base (da18029db, migración 1545, parte del 472): PASA, entregado a Base y al Project Manager.** 50 personas, `develop` → 476: abrir 15.1 → 11.8 s, ver lo ajeno 13.8 → 10.5, error 2.0 → 0.8 %. Lectura sola: Censo 195 → 128 ms, pase −7 %, pendientes −7 %, valoraciones igual. MCP sí. Sin probar con dos hospitales cargados a la vez.
