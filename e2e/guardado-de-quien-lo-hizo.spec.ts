@@ -112,25 +112,37 @@ test("computadora del piso: lo que llega cuando ya está otra persona no se guar
 
   // Entra Beto en el mismo equipo.
   await page.goto("/mas");
+  const elTerminar = page.waitForRequest(esAccion);
   await page.getByRole("button", { name: "Terminar" }).first().click();
+  const terminar = await elTerminar;
+  const suyas = await terminar.allHeaders();
   await expect(page).toHaveURL(/\/desbloquear/);
   await entrar(page, beto);
 
   // Y entonces llega lo de Ana, con la sesión del equipo.
-  const llega = (persona: string | undefined) => {
+  const llega = (persona: string | undefined, r = de, las = cabeceras) => {
     const h = Object.fromEntries(
-      Object.entries(cabeceras).filter(
+      Object.entries(las).filter(
         ([k]) => !k.startsWith(":") && k !== "cookie" && k !== "content-length",
       ),
     );
     if (persona) h["x-persona-de-la-pestana"] = persona;
     else delete h["x-persona-de-la-pestana"];
-    return ctx.request.post(de.url(), { headers: h, data: de.postDataBuffer()! });
+    return ctx.request.post(r.url(), { headers: h, data: r.postDataBuffer()! });
   };
   for (const persona of [cabeceras["x-persona-de-la-pestana"], undefined]) {
     expect(await (await llega(persona)).text()).toContain("Tu sesión terminó");
     expect(hechoPor(uno)).toBe(antes);
   }
+
+  // Su «Terminar», repetido ahora, no cierra lo de Beto (1549).
+  const terminados = () =>
+    psql(
+      `select count(*) from public.eventos_acceso where servicio_id = '${j.servicioId}' and tipo = 'terminar_piso'`,
+    );
+  expect(terminados()).toBe("1");
+  expect((await llega(suyas["x-persona-de-la-pestana"], terminar, suyas)).ok()).toBe(true);
+  expect(terminados()).toBe("1");
 
   // Lo de Beto, desde su pantalla, queda a su nombre.
   await page.goto("/pendientes");
