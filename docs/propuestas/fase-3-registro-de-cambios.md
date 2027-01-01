@@ -124,8 +124,8 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 | 4 | Cursor en la app | No | `D/cambios.ts`, `V/{cursor,desde,conexion}.ts` y dos lecturas en `src/lib/servidor/lecturas-aparte.ts` | Unitarias: aviso repetido, perdido, en desorden y pregunta que falla |
 | 5 | El marco pregunta una vez | No | `P/_piso/{MarcoPiso,datos,useEnVivo,EnVivo}` y, con permiso de Piso, `Asignados`, `Series`, `Prioritarios`, `ModoPendientes`. Cada pantalla declara qué clases le importan | Con interruptor apagado, las pruebas en vivo de hoy pasan sin cambios; encendido, un cambio ajeno no pide nada |
 | 6 | Quirófano oye lo mismo | Sí, `app.huella_de_quirofano()` | `P/quirofano/_mi-servicio/enVivo.ts`, `useDatosMs.ts`, `_configuracion/en-vivo.ts`, con permiso de Quirófano | `quirofano-en-vivo-*` y configuración con corte de red |
-| 7 | Ensayo: Censo por paciente | Sí | Lectura del censo para una lista de internamientos y pieza común para cambiar solo esos renglones (`V/renglones.ts`). `D/censo/lectura.ts`, con permiso de Piso | Después de 500 cambios al azar, lo armado por partes es igual a la lectura completa |
-| 8 | Medición y guía | No | `scripts/rendimiento/carga`, con Rendimiento; «Cómo lo usa cada módulo» en `base.md` | Sección 5 |
+| 7 | Ensayo: Censo por paciente | Sí | Lectura del censo para una lista de internamientos y pieza común para cambiar solo esos renglones (`porPaciente` en `useEnVivo.ts`; lo del censo, en `D/censo/renglones.ts`). `D/censo/lectura.ts`, con permiso de Piso | Después de 500 cambios al azar, lo armado por partes es igual a la lectura completa |
+| 8 | Medición y guía | Sí: a la empresa no se le dice quién lo hizo | `scripts/rendimiento/carga`, con Rendimiento; «Registro de cambios: cómo lo usa cada módulo» en `base.md` | Sección 5 |
 
 **Por qué el ensayo va en esta fase.** Los PR 1 a 6 quitan lecturas a quien no le importa el cambio. Pero un pendiente sí les importa a Censo, Hoy, Pase y Pendientes, y sin el 7 las cuatro volverían a leer el censo entero. El 7 prueba la pieza con una pantalla; la fase 4 la lleva a las demás.
 
