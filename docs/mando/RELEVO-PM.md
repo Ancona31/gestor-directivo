@@ -6,7 +6,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 ## ESTADO AL 1-ENE-2027, 17:35 UTC (vale sobre todo lo demás de este documento)
 
 - **Ya unido y publicado hoy:** 469 (160) y 470 (166). El 31-dic: 464 a 468.
-- **Fila para unir, en este orden** (el ambiente de pruebas rechaza números menores):
+- **AL DÍA, 19:45 UTC (vale sobre la fila de abajo): 472, 473 y 471 UNIDOS, en ese orden;** comprobar base, CI y Vercel del último. Siguen, cada uno al pasarse a `develop` y quedar en verde: **475** (Acceso, 1540; Base y Seguridad sí), **476** (Base, 1545; Acceso y Rendimiento sí), **477** (Base, 1546; Acceso y Rendimiento sí) y **479** (Base, 1547, a8f01318c; Acceso y Rendimiento sí). Falta ver archivos de los tres de Base. El último punto del 162 (1541) se renumera si llega después del 476; los del 165, también. Base termina sus pruebas de navegador del 472 (2,318 pasan, ninguna falla suya) y avisa.
+- **Fila para unir, en este orden** (historia):
   1. **474** (Piso, 164, 1531, 06f8ef001): pasan Seguridad y Material, **unido el 1-ene, 17:36 UTC**, publicado.
   2. **472** (Base, 162, 1532, c83ad4124): pasan Acceso y Seguridad, MCP sí, en verde, archivos vistos. Falta que Rendimiento diga que no hace más lento el censo y que Base termine 2,843 pruebas de navegador de Piso y Quirófano (unas dos horas desde las 17:11). Al publicarlo, una computadora compartida con la app ya abierta dirá «Tu sesión terminó» una vez, hasta recargar: ya se le dijo a Ángel; no hace falta esperar hora tranquila, no hay usuarios reales.
   3. **473** (Base, 162, 1533): 498056022, en verde; pasan Acceso y Seguridad, MCP sí, archivos vistos. Entra justo después del 472. Al publicarse, las fotos clínicas no abren unos minutos, hasta que estén base y app.
