@@ -40,7 +40,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 - **Lista enseñada a Ángel (1-ene, 13:55 UTC). Pregunta abierta: ¿se empieza por la velocidad con muchas personas (fases 3 y 4) mientras Seguridad revisa?** Recomendado: sí, y lo del conector, al tocar cada archivo. Nadie corrige nada sin su sí.
 - **Seguridad terminó la 159 (1-ene, 14:36 UTC). El detalle es reservado:** está en su mensaje y lo guarda la sesión Seguridad; aquí no se escribe. Al repartir, pedirle los pasos de cada punto; ella revisa los arreglos. Un punto ya estaba decidido por Ángel (la página semanal enseña los mismos datos) y otro sigue en pausa: no preguntarlos. Para después, sin prisa: quién puede anular un laboratorio o una valoración de otro.
 - **Ángel contestó: «Sí, corregir ya» y «Sí, a la par» (1-ene).** Mandado, con el detalle solo por mensaje. **Seguridad repite cada punto antes de unir, además de la revisión normal.**
-  - 160 y 161, Administrativo (migración 1530): revisa Acceso. El 161 llega primero como propuesta al PM.
+  - 160 y 161, Administrativo (migración 1530): revisa Acceso. En el 160 el PM resolvió las dos dudas conservando las reglas de Ángel (contestado por mensaje; contado a él). El 161 llega primero como propuesta al PM.
   - 162, Base, tres PR (1532 a 1534): revisa Acceso. 163, Base, fase 3 (desde la 1540): revisa Rendimiento.
   - 164, Piso (1531): revisa Material. 165, Piso, aligerar censo, pase y valoraciones (1535 a 1537): revisa Rendimiento.
   - 166, Acceso (1538 si hace falta): revisa Base.
