@@ -1,4 +1,4 @@
--- 1552 · Con qué se pinta una pantalla de Quirófano, y que oiga todo lo que lee. Dos hospitales.
+-- 1554 · Con qué se pinta una pantalla de Quirófano, y que oiga todo lo que lee. Dos hospitales.
 begin;
 \ir lib/dos_hospitales.sql
 create function pg_temp.pinta() returns text language plpgsql as $$

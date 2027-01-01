@@ -166,7 +166,7 @@ Las clases de cada pantalla del piso están en `src/lib/en-vivo/por-cambios.ts`.
 
 **`operado`** dice que cambió el paciente de una cirugía (su cama, su nombre, su estado) y no la cirugía. Lo oyen las pantallas que enseñan pacientes de otros servicios. Mi servicio no: de los suyos ya se entera por `paciente`, y lee solo lo de ellos.
 
-**Una pantalla de Quirófano lee por la libreta si están encendidos «quirofano» y «piso»** en el servicio de quien mira (`app.huella_de_quirofano`). Entonces la relee solo ella, también por lo de sus pacientes, y el marco del piso no la repite; él sigue poniendo al día la ficha. Con uno solo encendido, Quirófano sigue como antes. La prueba 1552 sigue las funciones de cada lectura y falla si una pantalla lee una tabla cuyos cambios no oiría.
+**Una pantalla de Quirófano lee por la libreta si están encendidos «quirofano» y «piso»** en el servicio de quien mira (`app.huella_de_quirofano`). Entonces la relee solo ella, también por lo de sus pacientes, y el marco del piso no la repite; él sigue poniendo al día la ficha. Con uno solo encendido, Quirófano sigue como antes. La prueba 1554 sigue las funciones de cada lectura y falla si una pantalla lee una tabla cuyos cambios no oiría.
 
 **Lo que cambia con el reloj** (medianoche, vencimientos, plazos) no escribe nada, así que no está en la libreta: cada pantalla conserva su reloj, como `RelojDelHospital.tsx`. Las tareas programadas que sí escriben, avisan solas.
 
