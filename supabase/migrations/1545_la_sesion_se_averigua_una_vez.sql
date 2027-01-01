@@ -1,4 +1,4 @@
--- 1542 · Al leer, quién es la sesión se averigua una sola vez. Cada regla de cada tabla lo pregunta, y una lectura del censo lo
+-- 1545 · Al leer, quién es la sesión se averigua una sola vez. Cada regla de cada tabla lo pregunta, y una lectura del censo lo
 -- preguntaba unas dos mil veces, siempre con la misma respuesta.
 --
 -- Solo se recuerda dentro de una transacción de solo lectura que no ha escrito nada (así abre la API toda lectura): ahí la respuesta no

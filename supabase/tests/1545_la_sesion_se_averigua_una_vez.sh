@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 1542: al leer, la sesión se averigua una vez por transacción, y nunca se contesta con la de otra persona, con la de otra petición ni con
+# 1545: al leer, la sesión se averigua una vez por transacción, y nunca se contesta con la de otra persona, con la de otra petición ni con
 # una que ya se bloqueó. Un guardado no recuerda nada. En dos hospitales, con persona, computadora del piso y jefe.
-# Uso: BD_LOCAL=<base> supabase/tests/1542_la_sesion_se_averigua_una_vez.sh   (la base ya con migraciones)
+# Uso: BD_LOCAL=<base> supabase/tests/1545_la_sesion_se_averigua_una_vez.sh   (la base ya con migraciones)
 # Va en un .sh porque solo se recuerda en transacciones que no han escrito: lo sembrado tiene que estar ya guardado.
 # Unidades propias de ids al azar, que se borran al terminar. Todo inventado.
 set -euo pipefail
