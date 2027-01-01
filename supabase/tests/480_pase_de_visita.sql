@@ -88,11 +88,11 @@ begin
     'la política filtra por el servicio de la sesión';
   assert has_function_privilege('authenticated', 'app.fn_pase_visto(uuid, text, uuid)', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.fn_pase_anular_visto(uuid)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.pase_de_visita()', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.pase_de_visita(uuid[])', 'EXECUTE');
   assert has_function_privilege('authenticated', 'app.pase_vistos_de(uuid)', 'EXECUTE');
-  assert not has_function_privilege('authenticated', 'app.pase_de_visita_en(timestamptz)', 'EXECUTE'),
+  assert not has_function_privilege('authenticated', 'app.pase_de_visita_en(timestamptz, uuid[])', 'EXECUTE'),
     'nadie de la app elige qué hora es';
-  assert not has_function_privilege('anon', 'app.pase_de_visita()', 'EXECUTE');
+  assert not has_function_privilege('anon', 'app.pase_de_visita(uuid[])', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.fn_pase_visto(uuid, text, uuid)', 'EXECUTE');
 end $$;
 
