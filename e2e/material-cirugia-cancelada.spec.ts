@@ -59,7 +59,7 @@ test("cirugía cancelada: aviso discreto solo a su proveedor, y al deshacer se q
     p_contrato: {
       numero: "LP-PRUEBA-2",
       anio,
-      vigente_desde: `${anio}-01-01`,
+      vigente_desde: `${anio - 1}-01-01`,
       vigente_hasta: `${anio + 1}-12-31`,
     },
     p_grupos: [{ nombre: "Otras", claves: ["060.211.1718"] }],
