@@ -515,7 +515,7 @@ begin
     ('app.atencion_entrar(bytea, text, text, text, text, bytea)', '{service_role}'),
     ('app.atencion_inicio(bytea, uuid)', '{service_role}'),
     ('app.atencion_contacto(bytea, uuid, text, text)', '{service_role}'),
-    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '{service_role}'),
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean, text)', '{service_role}'),
     -- 1440: Incapacidad.
     ('app.atencion_comprobante(bytea, uuid, text, uuid, text, text, date, date, uuid, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_incapacidad(bytea, uuid, text)', '{service_role}'),
@@ -535,7 +535,10 @@ begin
     ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
     ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1451: Quejas y cambio de médico.
-    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
+    ('app.atencion_queja(bytea, uuid, uuid, text, date, text)', '{service_role}'),
+    ('app.atencion_conocido(uuid, uuid, text, text)', '{}'),
+    ('app.atencion_lleno(text, integer, interval)', '{}'),
+    ('app.atencion_cabe_hoy(public.atencion_personas, text, text)', '{}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
     ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),

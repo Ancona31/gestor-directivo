@@ -24,6 +24,7 @@ Sustituye lo de «Turnos de jefatura» y «Conflictos y autoconsulta» de `admin
 ### 3.1 Entrada
 - Pide nombre completo, número de afiliación y CURP **del paciente**, aunque lo llene un familiar. Sin dirección. (Á)
 - El nombre se compara por palabras, mínimo dos; lo que se escriba de más, hasta dos palabras. Al día, hasta diez nombres distintos por afiliación; repetir uno no cuenta. Al agotarse: «Se intentó muchas veces. Vuelva a intentar más tarde.» (PM, 1-ene)
+- Topes, con el mismo aviso: por red, 120 entradas nuevas en 10 minutos; al día, 10 quejas y 10 mensajes sin turno por red, y 20 de cada uno por servicio. Quien ya tiene expediente en el servicio no cuenta ni se detiene, y volver a entrar desde el mismo teléfono tampoco cuenta. (PM, 1-ene)
 - Dos formas de llegar: con el **QR de la tele**, que cambia cada día y es lo único que deja sacar turno; o desde casa, con la **dirección fija**, para lo demás. La queja también se manda solo con el QR del día. (Á)
 - La dirección fija se copia, se imprime con su QR y se cambia en la parte Tele del jefe; al renovarla, la anterior deja de abrir. La hoja dice que con ese código no se saca turno, para no confundirla con el QR del día. (PM)
 - Debajo de los datos, el renglón «Aviso de privacidad» abre ahí mismo el texto y se cierra con otro toque. Sin casillas ni pasos de más; el texto es fijo. (Á)

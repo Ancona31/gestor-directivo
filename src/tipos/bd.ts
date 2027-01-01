@@ -291,7 +291,7 @@ export type Database = {
 { Args: { "p_aparato"?: string,"p_canal": string,"p_curp": string,"p_ip": string,"p_nombre": string,"p_nss": string }; Returns: Json
                            },
 "atencion_escribir":
-{ Args: { "p_canal": string,"p_con_turno": boolean,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"p_texto": string }; Returns: Json
+{ Args: { "p_canal": string,"p_con_turno": boolean,"p_ip"?: string,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"p_texto": string }; Returns: Json
                            },
 "atencion_fallecio":
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
@@ -337,7 +337,7 @@ export type Database = {
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
                            },
 "atencion_queja":
-{ Args: { "p_canal": string,"p_dia": string,"p_medico": string,"p_persona": string,"p_texto": string }; Returns: Json
+{ Args: { "p_canal": string,"p_dia": string,"p_ip"?: string,"p_medico": string,"p_persona": string,"p_texto": string }; Returns: Json
                            },
 "atencion_quejas_del_mes":
 { Args: { "p_mes"?: string }; Returns: Json
