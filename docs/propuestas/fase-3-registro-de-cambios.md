@@ -172,7 +172,7 @@ Retirar los disparadores, canales y huellas de antes es de Base, en la fase 10.
   - Conexiones reales de Realtime: cuántos avisos llegan, cuántos se pierden y con qué retraso.
   - Guardar también cama, egreso, cirugía y material.
   - Corridas de 5 minutos o más, con la misma semilla antes y después: en 45 s con 50 personas hay unos 7 guardados.
-  - Una muestra con navegadores reales, porque `/api/cambios` pasa por Next, y un modo en que todos se reconectan a la vez.
+  - Una muestra con navegadores reales, porque la pregunta pasa por Next, y un modo en que todos se reconectan a la vez.
 
 | Medida | Hoy (24-dic, [rendimiento.md](../estado/modulos/rendimiento.md)) | Meta para cerrar la fase 3 |
 |---|---|---|
