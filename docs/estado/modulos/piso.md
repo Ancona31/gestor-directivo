@@ -83,7 +83,12 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 1-ene, 17:41 UTC (el más nuevo)
+## RELEVO 1-ene, 20:13 UTC (el más nuevo)
+- **165, primera parte → PR 481**, sha 4dc8d0ae6, rama `piso/lecturas-ligeras`. Base autorizó 1299, 1486 y las huellas de la 1487. Falta: verde, Rendimiento con 50 personas y REPORTE al PM.
+- **165, segunda parte:** en construcción, rama local `piso/un-solo-paciente` sobre la anterior (`/home/user/piso-lecturas`). `leerCensoDelDia(cliente, ahora, { estancias })`: Base usa esa firma en su PR 7.
+- **163, PR 5 de Base** (rama `base/fase-3-marco`): aceptó las siete correcciones; revisarlo cuando avise.
+
+## RELEVO 1-ene, 17:41 UTC
 - **164 UNIDO (PR 474).** Terminado. Para antes del piloto: repasar las filas anteriores a la 1531.
 - **165:** prototipo medido, sin commit: censo 143 a 66 ms, pase 65 a 20, valoraciones 44 a 16, con la misma respuesta. Diseño mandado a Base; **no construir el PR hasta su «adelante»**. Migraciones 1542 (censo), 1543 (pase) y 1544 (valoraciones). Árbol `/home/user/piso-lecturas`, guiones en `scratchpad/lecturas/`. Revisa Rendimiento a 50 personas.
 - **Base dijo «adelante» al diseño del 165** (auxiliares security invoker, sin servicio ni unidad como parámetro, la 1487 no sube, prueba con ids de otro servicio, de otro hospital y uno egresado). En construcción.
