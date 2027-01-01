@@ -139,7 +139,10 @@ test("quien acomoda la cola relee una sola vez, sin recargar la página", async 
   await expect(() =>
     expect(avisos).toContainEqual(
       expect.objectContaining({
-        tema: expect.stringMatching(`^(quirofano|cambios:hospital):${e.unidadId}$`),
+        tema: expect.stringMatching(
+          // El orden de la cola es solo del servicio: con el registro de cambios no avisa a los demás.
+          `^(quirofano:${e.unidadId}|cambios:servicio:${e.servicioId})$`,
+        ),
         por: e.jefePersonal,
       }),
     ),

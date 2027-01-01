@@ -7,20 +7,19 @@
  *                            para quien no ve la colegiada (médico de base, residente, proveedor…).
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { esCursor } from "@/lib/en-vivo/cursor";
-import { leerHuellaDeQuirofano } from "./en-vivo";
+import { leerCambiosAlAbrir } from "@/lib/datos/cambios";
 import { codigoDeSqlstate } from "@/lib/datos/errores";
 import { estadoDeLaBase, type EstadoColegiada } from "@/lib/dominio/quirofano/ciclo";
 
 /**
- * Lo mismo, para quien lo mantiene al día: con el registro de cambios encendido, el estado lleva el cursor
- * con que se leyó (pedido antes).
+ * Lo mismo, para quien lo mantiene al día: con el registro de cambios encendido (como las demás pantallas de
+ * Quirófano: «quirofano» y «piso»), el estado lleva el cursor con que se leyó, pedido antes.
  */
 export async function leerCicloEnVivo(cliente: ClienteSupabase): Promise<EstadoColegiada | null> {
-  const hoy = new Date().toISOString().slice(0, 10);
-  const cursor = await leerHuellaDeQuirofano(cliente, hoy, hoy);
+  const abrir = await leerCambiosAlAbrir(cliente);
   const estado = await leerEstadoColegiada(cliente);
-  return estado && esCursor(cursor) ? { ...estado, cursor: cursor! } : estado;
+  const porCambios = ["piso", "quirofano"].every((m) => abrir?.modulos.includes(m));
+  return estado && abrir && porCambios ? { ...estado, cursor: abrir.cursor } : estado;
 }
 
 export async function leerEstadoColegiada(

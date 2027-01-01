@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { esAccion } from "./apoyo/red";
 import {
   clienteJefe,
   entrarJefe,
@@ -80,7 +81,12 @@ test("Mi servicio: un cambio que avisan los dos canales no recarga la página, y
   const turno = (sala: string, n: number) =>
     page.locator(`[data-ms-turno='${sala}|${esc.dia(n)}|matutino'] [data-ms-chip]`);
   const relee = page.waitForRequest(
-    (r) => RUTA.test(r.url()) && r.method() === "GET" && !r.headers()["next-router-prefetch"],
+    (r) =>
+      RUTA.test(r.url()) &&
+      // Con el registro de cambios, la relee Quirófano por su acción; el marco ya no.
+      (process.env.E2E_POR_CAMBIOS === "1"
+        ? esAccion(r)
+        : r.method() === "GET" && !r.headers()["next-router-prefetch"]),
     T,
   );
   await otroProgramaAlDePiso(esc, esc.dia(3));
