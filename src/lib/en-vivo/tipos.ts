@@ -17,6 +17,11 @@ export interface CanalEnVivo {
   expira: number;
 }
 
+/** Los del registro de cambios: los decide la base con la sesión (`app.cambios_de_la_sesion`, 1548). */
+export interface CanalesDeCambios extends Omit<CanalEnVivo, "topico"> {
+  topicos: string[];
+}
+
 /** Un aviso del canal. */
 export interface AvisoEnVivo {
   /** Internamiento que cambió (null si el cambio no es de un paciente). */

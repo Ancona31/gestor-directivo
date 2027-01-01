@@ -1,0 +1,319 @@
+/**
+ * Quién relee y cuándo, con el registro de cambios: una sola pieza por pestaña para todas las partes de
+ * la pantalla que lo miran (fase 3). Cada parte («mirador») dice con qué cursor se pintó y qué le importa.
+ *
+ * Lo que cambió se sabe por dos caminos y termina en la misma lista de la parte:
+ *  1. El aviso del canal. Trae los cambios y el número de su guardado: si lo pintado ya lo incluye, o
+ *     nada de lo que dice importa, no se pide nada. Si importa, se relee sin preguntar antes.
+ *  2. La pregunta «¿qué cambió desde mi cursor?»: al mirar, al conectar, al volver a la pestaña y cada
+ *     minuto aunque el canal parezca vivo (cada 6 s sin él). Cubre todo aviso que se pierda.
+ *
+ * Nada se pierde:
+ *  - Lo anotado sigue en la lista hasta que se pinta una lectura que lo incluye. Una que falló o que
+ *    empezó antes no lo borra.
+ *  - Si lo pintado es más viejo que lo ya sabido (una página guardada, una respuesta atrasada), se
+ *    pregunta otra vez desde ahí.
+ *  - Una pregunta que falla se repite, cada vez más espaciada.
+ *
+ * Lo que guardó la misma persona llega por su propia acción: se le da un momento (`esperaPropiaMs`) tras
+ * terminar el envío, y lo pintado lo cubre. Si no llegó (lo guardó en otro equipo), se relee.
+ *
+ * Al reconectar espera un rato al azar: cuando vuelve la red del hospital, no preguntan todas a la vez.
+ *
+ * Lo puro: sin DOM ni React. Nadie lo usa todavía; cada pantalla pasa a él con su interruptor.
+ */
+import { cubre, incluye, type AvisoDeCambios, type Cambio, type Desde } from "./cursor";
+import { crearRafaga, type Rafaga } from "./rafaga";
+
+/** Lo que hay que releer. */
+export type LoQueCambio = readonly Cambio[] | "todo";
+
+export interface Mirador {
+  /** Con el que se pintó, leído ANTES que los datos; null si no se pudo. */
+  cursor: string | null;
+  interesa: (c: Cambio) => boolean;
+  /** Momento seguro (nadie escribe, sin hoja abierta): ver `momento-seguro.ts`. */
+  seguro: () => boolean;
+  /** ¿Hay un envío en curso? */
+  guardando?: () => boolean;
+  /** Quien mira (personal). */
+  yo?: string | null;
+  /** Releer. Al aterrizar: `pintado` con su cursor y luego `termino`. */
+  aplicar: (c: LoQueCambio) => void;
+}
+
+export interface Mirando {
+  /** Se pintó una lectura con este cursor (toda la que aterrice, también la de una acción). null: no se leyó entera. */
+  pintado: (cursor: string | null) => void;
+  /** La lectura pedida terminó, con o sin éxito. */
+  termino: () => void;
+  /** Pudo volverse seguro: lo que ya esperaba se intenta en el acto. */
+  yaMismo: () => void;
+  dejar: () => void;
+}
+
+export interface OpcionesVigia {
+  visible: () => boolean;
+  /** «¿Qué cambió desde este cursor?»; null o un rechazo: no se pudo. */
+  preguntar: (cursor: string | null) => Promise<Desde | null>;
+  /** La sesión ya no entra (o está bloqueada). No se pregunta más hasta `revisar`. */
+  sinAcceso?: () => void;
+  /** De 0 a 1. */
+  azar?: () => number;
+}
+
+export interface Vigia {
+  mirar: (m: Mirador) => Mirando;
+  aviso: (a: AvisoDeCambios) => void;
+  /** El canal quedó suscrito (true) o no hay canal (false). */
+  estado: (vivo: boolean) => void;
+  /** Preguntar ya: al volver a la pestaña o al desbloquear. */
+  revisar: () => void;
+  cancelar: () => void;
+}
+
+export const TIEMPOS = {
+  conCanal: 60_000,
+  sinCanal: 6_000,
+  /** Lo que se espera al canal antes de preguntar sin él. */
+  gracia: 5_000,
+  reconexion: 3_000,
+  reintento: 1_000,
+  esperaPropia: 1_500,
+  lecturaMaxima: 10_000,
+} as const;
+
+const MAXIMO = 200;
+
+interface Anotado {
+  /** null: todo. */
+  cambio: Cambio | null;
+  /** El guardado, si vino en un aviso; si vino de una pregunta, lo cubre el cursor. */
+  tx: string | null;
+  propio: boolean;
+  llego: number;
+  /** En qué orden se supo: dos cosas pueden pasar en el mismo milisegundo. */
+  orden: number;
+}
+
+interface Parte {
+  m: Mirador;
+  /** Lo anterior a él está pintado o anotado. */
+  cursor: string | null;
+  anotado: Anotado[];
+  rafaga: Rafaga;
+  reloj: ReturnType<typeof setTimeout> | null;
+  /** Ya se intentó y no era buen momento. */
+  espera: boolean;
+  /** Hasta qué orden pidió la lectura que va en camino. */
+  leyendo: number | null;
+  relojLectura: ReturnType<typeof setTimeout> | null;
+  /** Había un envío la última vez que se miró. */
+  enviando: boolean;
+  ultimoEnvio: number;
+  noAntes: number;
+}
+
+const llave = (c: Cambio | null) => (c ? `${c.clase}/${c.sujeto}/${c.dia}` : "todo");
+
+export function crearVigia(o: OpcionesVigia): Vigia {
+  const azar = o.azar ?? Math.random;
+  const partes = new Set<Parte>();
+  let cancelado = false;
+  let vivo: boolean | null = null;
+  let preguntando = false;
+  let otraVez = false;
+  let fallos = 0;
+  let orden = 0;
+  let reloj: ReturnType<typeof setTimeout> | null = null;
+
+  const programar = (ms: number) => {
+    if (reloj) clearTimeout(reloj);
+    reloj = cancelado ? null : setTimeout(revisar, ms);
+  };
+
+  function anotar(p: Parte, cambios: LoQueCambio, tx: string | null, propio: boolean): boolean {
+    const nuevos = cambios === "todo" ? [null] : cambios.filter(p.m.interesa);
+    for (const cambio of nuevos) {
+      // El mismo cambio en otro guardado es otro: lo pintado puede incluir uno y no el otro.
+      const ya = p.anotado.some(
+        (a) => llave(a.cambio) === llave(cambio) && (tx === null || a.tx === tx),
+      );
+      if (!ya) p.anotado.push({ cambio, tx, propio, llego: Date.now(), orden: ++orden });
+    }
+    // Una pestaña oculta toda la noche no guarda la lista: al volver lee todo.
+    if (p.anotado.length > MAXIMO)
+      p.anotado = [{ cambio: null, tx, propio: false, llego: Date.now(), orden: ++orden }];
+    return nuevos.length > 0;
+  }
+
+  const dentroDe = (p: Parte, ms: number) => {
+    if (p.reloj) clearTimeout(p.reloj);
+    p.reloj = setTimeout(() => intentar(p), ms);
+  };
+
+  function intentar(p: Parte): void {
+    if (p.reloj) clearTimeout(p.reloj);
+    p.reloj = null;
+    if (!partes.has(p) || !p.anotado.length) return;
+    // Con una pregunta o una lectura en camino, al terminar se vuelve aquí y sale todo junto.
+    if (preguntando || p.leyendo !== null) return;
+    // Oculta: nada. Al volver se pregunta y se intenta.
+    if (!o.visible()) return;
+    const ahora = Date.now();
+    const enviando = p.m.guardando?.() ?? false;
+    if (enviando || p.enviando) p.ultimoEnvio = ahora;
+    p.enviando = enviando;
+    if (!p.m.seguro()) {
+      p.espera = true;
+      return dentroDe(p, TIEMPOS.reintento);
+    }
+    const listo = p.anotado.every((a) => a.propio)
+      ? Math.max(p.ultimoEnvio, ...p.anotado.map((a) => a.llego)) + TIEMPOS.esperaPropia
+      : 0;
+    const falta = Math.max(listo, p.noAntes) - ahora;
+    if (falta > 0) return dentroDe(p, falta);
+    p.espera = false;
+    p.leyendo = orden;
+    p.relojLectura = setTimeout(() => termino(p), TIEMPOS.lecturaMaxima);
+    const unicos = new Map(p.anotado.map((a) => [llave(a.cambio), a.cambio]));
+    p.m.aplicar(unicos.has("todo") ? "todo" : ([...unicos.values()] as Cambio[]));
+  }
+
+  function termino(p: Parte): void {
+    if (p.leyendo === null) return;
+    const hasta = p.leyendo;
+    p.leyendo = null;
+    if (p.relojLectura) clearTimeout(p.relojLectura);
+    p.relojLectura = null;
+    // Lo de antes de esta lectura que sigue sin cubrirse: la lectura no salió entera. Se repite sin prisa.
+    if (p.anotado.some((a) => a.orden <= hasta)) p.noAntes = Date.now() + TIEMPOS.sinCanal;
+    intentar(p);
+  }
+
+  function pintado(p: Parte, cursor: string | null): void {
+    if (cursor === null) return;
+    const antes = p.cursor;
+    p.cursor = cursor;
+    p.noAntes = 0;
+    p.anotado = p.anotado.filter((a) => a.tx !== null && !incluye(cursor, a.tx));
+    if (!cubre(cursor, antes)) revisar();
+  }
+
+  function contestada(cursor: string | null, r: Desde & { acceso: true }): void {
+    for (const p of partes) {
+      if (p.cursor !== cursor) continue;
+      anotar(p, r.cambios, null, false);
+      p.cursor = r.cursor;
+    }
+  }
+
+  function revisar(): void {
+    if (cancelado || !partes.size || !o.visible()) return;
+    if (preguntando) {
+      otraVez = true;
+      return;
+    }
+    if (reloj) clearTimeout(reloj);
+    reloj = null;
+    preguntando = true;
+    // Casi siempre es uno: tras la primera pregunta, todas las partes quedan en el mismo.
+    const cursores = [...new Set([...partes].map((p) => p.cursor))];
+    void Promise.all(
+      cursores.map((c) =>
+        o.preguntar(c).then(
+          (r) => r,
+          () => null,
+        ),
+      ),
+    ).then((respuestas) => {
+      preguntando = false;
+      if (cancelado) return;
+      let fuera = false;
+      let fallo = false;
+      respuestas.forEach((r, i) => {
+        if (!r) fallo = true;
+        else if (r.acceso) contestada(cursores[i], r);
+        else fuera = true;
+      });
+      if (fuera) {
+        otraVez = false;
+        o.sinAcceso?.();
+        return;
+      }
+      fallos = fallo ? fallos + 1 : 0;
+      const normal = vivo ? TIEMPOS.conCanal * (0.8 + 0.4 * azar()) : TIEMPOS.sinCanal;
+      programar(fallo ? Math.min(normal, 1_000 * 2 ** fallos) : normal);
+      if (otraVez) {
+        otraVez = false;
+        revisar();
+      }
+      for (const p of partes) intentar(p);
+    });
+  }
+
+  return {
+    mirar(m) {
+      const p: Parte = {
+        m,
+        cursor: m.cursor,
+        anotado: [],
+        rafaga: crearRafaga(() => intentar(p)),
+        reloj: null,
+        espera: false,
+        leyendo: null,
+        relojLectura: null,
+        enviando: false,
+        ultimoEnvio: 0,
+        noAntes: 0,
+      };
+      partes.add(p);
+      // Lo que cambió entre leer y mirar. Un instante después: varias partes montan a la vez.
+      if (vivo) programar(0);
+      else if (!reloj && !preguntando) programar(TIEMPOS.gracia);
+      return {
+        pintado: (cursor) => partes.has(p) && pintado(p, cursor),
+        termino: () => termino(p),
+        yaMismo: () => p.espera && intentar(p),
+        dejar() {
+          partes.delete(p);
+          p.rafaga.cancelar();
+          if (p.reloj) clearTimeout(p.reloj);
+          if (p.relojLectura) clearTimeout(p.relojLectura);
+        },
+      };
+    },
+    aviso(a) {
+      if (cancelado) return;
+      const { tx } = a;
+      if (tx === null) return revisar();
+      for (const p of partes) {
+        if (incluye(p.cursor, tx)) continue;
+        if (anotar(p, a.cambios, tx, a.por !== null && a.por === (p.m.yo ?? null)))
+          p.rafaga.avisar();
+      }
+    },
+    estado(v) {
+      if (cancelado || v === vivo) return;
+      const primera = vivo === null;
+      vivo = v;
+      // Nunca había conectado: sin canal, sigue la espera que empezó al mirar.
+      if (primera) return v ? programar(0) : undefined;
+      programar(azar() * TIEMPOS.reconexion);
+    },
+    revisar() {
+      revisar();
+      for (const p of partes) intentar(p);
+    },
+    cancelar() {
+      cancelado = true;
+      if (reloj) clearTimeout(reloj);
+      for (const p of [...partes]) {
+        p.rafaga.cancelar();
+        if (p.reloj) clearTimeout(p.reloj);
+        if (p.relojLectura) clearTimeout(p.relojLectura);
+      }
+      partes.clear();
+    },
+  };
+}

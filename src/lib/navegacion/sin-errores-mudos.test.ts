@@ -217,6 +217,7 @@ const CAPTURAN = new Set([
   // En vivo: sin canal, sondea.
   "transporteSupabase",
   "transporteQuirofano",
+  "transporteDeCambios",
 ]);
 /** «Componente.propiedad» que captura la acción que recibe. */
 const RECEPTORES = new Set([

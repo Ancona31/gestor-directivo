@@ -9,6 +9,7 @@ import {
 } from "@/lib/datos/censo";
 import { leerCuentasDelPendiente } from "@/lib/datos/censo/donadores";
 import { sesionDeCaptura } from "@/lib/datos/censo/sesion";
+import { leerCambiosDesde, leerCanalesDeCambios } from "@/lib/datos/cambios";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { leerCanalDelPiso, leerHuellaEnVivo } from "@/lib/datos/en-vivo";
 import { leerGuardiaYVentana } from "@/lib/datos/guardias";
@@ -85,6 +86,11 @@ async function conMotivo<T>(cliente: ClienteSupabase, leer: () => Promise<T>) {
 const sinPaciente = { ok: false, error: "No se encontró al paciente." } as const;
 
 export const LECTURAS_APARTE = {
+  // ── El registro de cambios (fase 3) ────────────────────────────────────────
+  canalesDeCambios: (c: ClienteSupabase) => leerCanalesDeCambios(c),
+  cambiosDesde: (c: ClienteSupabase, d: { cursor: string | null }) =>
+    leerCambiosDesde(c, d?.cursor ?? null),
+
   // ── Piso ───────────────────────────────────────────────────────────────────
   canalDelPiso: (c: ClienteSupabase) => leerCanalDelPiso(c),
   versionDelPiso: (c: ClienteSupabase) => leerHuellaEnVivo(c),

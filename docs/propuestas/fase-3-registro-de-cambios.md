@@ -53,7 +53,7 @@ Base · 26-dic-2026, sobre `develop` (58f6b8ac). Es un plan: no se ha construido
 - El cursor es la **foto** de la base al leer (`pg_current_snapshot()`): qué transacciones ya habían terminado y cuáles seguían abiertas.
 - «Lo que cambió desde X» son los renglones que se ven ahora y no se veían en X: `not pg_visible_in_snapshot(tx, X)`, buscando desde la transacción abierta más vieja de X. Con dos conexiones, la foto tomada en medio dio a Beto por visto y a Ana no; al confirmar Ana, ya se ve (C). Se probó la regla, sin libreta. PostgreSQL documenta esas funciones y que el número es el de la transacción principal ([2]).
 - **Se toma antes de leer los datos**, como hoy la huella: de más puede haber una lectura; de menos, nunca.
-- El aviso trae su `tx`. La pantalla mira si su cursor ya lo incluye: si sí (lo propio, casi siempre), no pregunta nada. Reemplaza la lógica de «aviso propio» y sus esperas.
+- El aviso trae su `tx`. La pantalla mira si su cursor ya lo incluye: si sí (lo propio, casi siempre), no hace nada; si no, y le importa, relee y lo pintado trae el cursor nuevo. Reemplaza la lógica de «aviso propio» y sus esperas.
 - Al restaurar un respaldo los números pueden regresar: la libreta lleva una **época**. Si no coincide, o el cursor es del futuro, lectura completa. Restaurar debe cambiar la época; queda como paso de la fase 17.
 
 ### Grupos
@@ -81,7 +81,7 @@ Se pregunta «¿qué cambió desde X?» al conectar, al volver a la pestaña o a
 
 Contesta con lectura completa si X es más viejo que lo guardado, de otra época o de otra persona o servicio, o si hay más de 200 cambios.
 
-Va por `GET /api/cambios` y no por una acción: Next manda las acciones de una en una y detendrían a las demás. No cuenta como actividad, así que no impide el bloqueo.
+Va por `GET /api/lecturas/cambiosDesde` y no por una acción: Next manda las acciones de una en una y detendrían a las demás. No cuenta como actividad, así que no impide el bloqueo.
 
 ### Retención, interruptor y convivencia
 - **Se guarda un día.** Limpia una tarea por hora, servicio por servicio, como `limpiar_guardados_recibidos`. Anota el número más alto que borró: un cursor anterior recibe lectura completa.
@@ -94,7 +94,7 @@ Va por `GET /api/cambios` y no por una acción: Next manda las acciones de una e
 |---|---|---|
 | Al guardar | Un aviso por paciente | Más un renglón chico por clase y un aviso; mientras convivan, también el viejo. **Por medir**; cero viajes nuevos |
 | A quien no le importa | Huella y unas 40 consultas | Nada: lo sabe por el aviso |
-| A quien sí | Huella y unas 40 consultas | Una pregunta y la lectura de lo suyo |
+| A quien sí | Huella y unas 40 consultas | La lectura de lo suyo: el aviso ya dice qué cambió, así que no pregunta antes |
 | Entregas de Realtime | Una por aviso y por pantalla conectada | Una por guardado, grupo y pantalla |
 
 **Cuánto puede costar de más cada guardado, y cuándo se detiene.** En una tabla de juguete local, con la máquina ocupada, anotar un renglón sumó unos 0.03 ms de mediana (de 0.054 a 0.077–0.086 ms) y hasta 0.3 ms en 95 de cada 100. No incluye el aviso ni buscar la cirugía, y no es la nube: solo dice que cabe. Por eso se mide de verdad en el PR 1, antes de anotar en todas las tablas:
@@ -121,7 +121,7 @@ El número de cada migración lo da el PM al unir. Los PR 5 y 6 esperan a que se
 | 1 | Libreta, pregunta y medición | Sí | `privado.registro_cambios`, su época y límite, `app.cambios_desde(cursor)`, limpieza, freno. Sin disparadores todavía | Dos conexiones que confirman al revés, y también con punto de regreso; cursor viejo, inventado y de otra época. **Medir el costo** con un disparador de ensayo que solo existe en la prueba: si pasa el límite de la sección 2, no sigue |
 | 2 | Anotar cada cambio | Sí | Disparadores `anotar_*` en cada tabla, por instrucción y con una función por forma de llegar al sujeto, con su clase. Incluye borrar y cambiar de servicio o de día (anota lo de antes y lo de ahora) | Toda tabla de `public` anota o declara por qué no; una nueva sin declarar pone el CI en rojo. Guardar, antes y después |
 | 3 | Grupos y avisos | Sí | `app.temas_de_la_sesion()`, política de `realtime.messages`, aviso al confirmar, `lectura_por_cambios` | Cada papel contra los temas de los cuatro servicios, en SQL y con Realtime de verdad |
-| 4 | Cursor en la app | No | `D/cambios.ts`, `src/app/api/cambios/route.ts`, `V/{cursor,desde,conexion}.ts` | Unitarias: aviso repetido, perdido, en desorden y pregunta que falla |
+| 4 | Cursor en la app | No | `D/cambios.ts`, `V/{cursor,desde,conexion}.ts` y dos lecturas en `src/lib/servidor/lecturas-aparte.ts` | Unitarias: aviso repetido, perdido, en desorden y pregunta que falla |
 | 5 | El marco pregunta una vez | No | `P/_piso/{MarcoPiso,datos,useEnVivo,EnVivo}` y, con permiso de Piso, `Asignados`, `Series`, `Prioritarios`, `ModoPendientes`. Cada pantalla declara qué clases le importan | Con interruptor apagado, las pruebas en vivo de hoy pasan sin cambios; encendido, un cambio ajeno no pide nada |
 | 6 | Quirófano oye lo mismo | No | `P/quirofano/_mi-servicio/enVivo.ts`, `useDatosMs.ts`, `_configuracion/en-vivo.ts`, con permiso de Quirófano | `quirofano-en-vivo-*` y configuración con corte de red |
 | 7 | Ensayo: Censo por paciente | Sí | Lectura del censo para una lista de internamientos y pieza común para cambiar solo esos renglones (`V/renglones.ts`). `D/censo/lectura.ts`, con permiso de Piso | Después de 500 cambios al azar, lo armado por partes es igual a la lectura completa |

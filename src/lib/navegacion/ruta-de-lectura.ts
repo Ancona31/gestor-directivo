@@ -5,6 +5,7 @@ export const RUTA_DE_LECTURAS = "/api/lecturas";
 export const LECTURAS_POR_POST = [
   "canalDelPiso",
   "canalDeQuirofano",
+  "canalesDeCambios",
   "latidoDelModo",
   "enviosPorConfirmar",
 ] as const;
