@@ -515,7 +515,7 @@ begin
     ('app.atencion_entrar(bytea, text, text, text, text, bytea)', '{service_role}'),
     ('app.atencion_inicio(bytea, uuid)', '{service_role}'),
     ('app.atencion_contacto(bytea, uuid, text, text)', '{service_role}'),
-    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '{service_role}'),
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean, text)', '{service_role}'),
     -- 1440: Incapacidad.
     ('app.atencion_comprobante(bytea, uuid, text, uuid, text, text, date, date, uuid, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_incapacidad(bytea, uuid, text)', '{service_role}'),
@@ -535,7 +535,10 @@ begin
     ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
     ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1451: Quejas y cambio de médico.
-    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
+    ('app.atencion_queja(bytea, uuid, uuid, text, date, text)', '{service_role}'),
+    ('app.atencion_conocido(uuid, uuid, text, text)', '{}'),
+    ('app.atencion_lleno(text, integer, interval)', '{}'),
+    ('app.atencion_cabe_hoy(public.atencion_personas, text, text)', '{}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
     ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),
@@ -2653,6 +2656,14 @@ begin
      and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos|identidad)'
           or p.polroles @> array[0::oid]);
   assert culpables is null, 'Políticas de update/delete que alcanzan los buckets de la app: ' || culpables;
+
+  -- 1533: lo clínico se lee solo por el servidor de la app.
+  select string_agg(p.polname, ', ') into culpables
+    from pg_policy p
+   where p.polrelid = 'storage.objects'::regclass and p.polcmd in ('r', '*')
+     and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos)'
+          or pg_get_expr(p.polqual, p.polrelid) !~ 'bucket_id' or p.polroles @> array[0::oid]);
+  assert culpables is null, 'Políticas de lectura que alcanzan los archivos clínicos: ' || culpables;
 end $$;
 
 -- 16. Sin privilegios implícitos (0102). El proyecto hospedado NO da privilegios por omisión en
