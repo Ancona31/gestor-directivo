@@ -1,0 +1,15 @@
+\set n :client_id+1
+\set i :i+1
+\set j (:n-1)+:salto*(:i-1)
+select s.usuario u, s.sesion se from medicion.sesiones s where n=:base+:n \gset
+select set_config('request.jwt.claims',json_build_object('sub',':u','session_id',':se','role','authenticated','aud','authenticated','is_anonymous',:base=0)::text,false) is not null, set_config('request.headers',json_build_object('user-agent','x')::text,false) is not null;
+begin;
+set local role authenticated;
+select extract(epoch from clock_timestamp()) t0 \gset
+select medicion.correr(:caso,(select k from medicion.sirve where caso=:caso and r=:j%(select count(*) from medicion.sirve where caso=:caso))) as m0 \gset
+set constraints all immediate;
+select extract(epoch from clock_timestamp())*1000-:t0*1000 as ms \gset
+rollback;
+\if :i > 5
+insert into medicion.res(tanda,caso,clientes,ms) values(:tanda,:caso,:clientes,:ms);
+\endif

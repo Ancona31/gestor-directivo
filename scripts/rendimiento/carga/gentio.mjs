@@ -4,6 +4,8 @@
 //   guardado: cada cuántos segundos guarda algo cada persona (300; 0 = nadie guarda)
 //   segundos: cuánto se mide, tras 12 s de calentamiento (45)
 //   reparto:  ms en que se reparten las relecturas tras un guardado (0)
+// Con POR_CAMBIOS=1 (fase 3): oye de verdad los canales de cambios con una sola conexión, reparte el aviso a
+// todas las pantallas y cada una relee solo si su cursor no trae ese guardado y le importa; pregunta cada 60 s.
 // Cada guardado hace que todas las demás pantallas relean, como los avisos en vivo. No incluye el
 // servidor de Next ni el navegador: mide la base y PostgREST. Resultados en .salida/gentio.jsonl.
 import { createHmac, randomUUID } from "node:crypto";
@@ -39,6 +41,7 @@ const fichas = B.psql("select usuario, sesion from medicion.sesiones order by n"
     return `${cuerpo}.${firma.digest("base64url")}`;
   });
 if (fichas.length < personas) throw new Error("Faltan sesiones: corre carga/gente.sql");
+const dichas = B.psql(`select left(translate(encode(sha256(convert_to('pestana:'||s.personal_declarado_id::text,'UTF8')),'base64'),'+/','-_'),22) from medicion.sesiones m join sesiones_dispositivo s on s.id=m.usuario order by m.n`).split("\n");
 const estancias = B.psql(
   `select id from estancias where egreso_en is null and cama is not null
                             and servicio_id = '${B.servicio()}' order by id`,
@@ -90,6 +93,7 @@ const pedir = async (quien, c) => {
     if (c.esquemaEscribe) headers["content-profile"] = c.esquemaEscribe;
     if (c.esquemaLee) headers["accept-profile"] = c.esquemaLee;
     if (c.prefiere) headers.prefer = c.prefiere;
+    if (c.persona) headers["x-persona-de-la-pestana"] = dichas[quien];
     if (c.cuerpo) {
       headers["content-type"] = "application/json";
       headers["content-length"] = Buffer.byteLength(c.cuerpo);
@@ -116,26 +120,44 @@ const llamar = (quien, funcion, datos = {}) =>
     ruta: `/rest/v1/rpc/${funcion}`,
     esquemaEscribe: "app",
     cuerpo: JSON.stringify(datos),
+    persona: process.env.CON_PERSONA === "1" && funcion.startsWith("fn_") && funcion !== "fn_estado_sesion",
   });
 
 /** Repite una pantalla. Devuelve cuándo se vieron los datos y la promesa de que terminó todo. */
 async function pantalla(quien, guion) {
   const inicio = performance.now();
   const hechas = [];
+  let cursor = null;
   guion.forEach((c, i) => {
     hechas[i] = (async () => {
       if (c.madre >= 0) await hechas[c.madre];
       await B.dormir(Math.max(0, c.pausa));
-      await pedir(quien, c);
+      const texto = await pedir(quien, c);
+      // El primero de la pantalla: con el que se pintó. Cuenta al terminar de leerla.
+      if (nombre(c) === "huella_de_la_pantalla") cursor ??= texto.replaceAll('"', "");
     })();
   });
   await Promise.all(hechas.filter((_, i) => guion[i].ver));
-  return { ms: performance.now() - inicio, todo: Promise.all(hechas) };
+  const ms = performance.now() - inicio;
+  const todo = Promise.all(hechas).then(() => {
+    if (!POR_CAMBIOS || !cursor) return;
+    cursores[quien] = cursor;
+    for (const tx of faltan[quien]) if (incluye(cursor, tx)) faltan[quien].delete(tx);
+  });
+  return { ms, todo };
 }
 
 const medidas = { abrir: [], ver: [], guardar: [] };
 const azar = (l) => l[Math.floor(Math.random() * l.length)];
 const espera = (media) => -Math.log(1 - Math.random() * 0.98) * media * 1000;
+const POR_CAMBIOS = process.env.POR_CAMBIOS === "1";
+const cursores = Array(personas).fill(null);
+const faltan = Array.from({ length: personas }, () => new Set());
+const incluye = (cursor, tx) => {
+  const m = /^[0-9a-f]{16}\.(\d+):(\d+):([\d,]*)$/.exec(cursor ?? "");
+  return !!m && BigInt(tx) < BigInt(m[2]) && !m[3].split(",").includes(tx);
+};
+let saltadas = 0;
 const vista = Array.from({ length: personas }, (_, i) => VISTAS[i % VISTAS.length]);
 
 async function persona(i) {
@@ -173,7 +195,7 @@ async function relectura(i, propia, aviso) {
   const { todo } = await pantalla(i, releer(vista[i]));
   if (cuenta && vivo) medidas.ver.push(performance.now() - aviso);
   await todo;
-  const otraVez = releyendo[i] === 2;
+  const otraVez = POR_CAMBIOS ? faltan[i].size > 0 : releyendo[i] === 2;
   releyendo[i] = 0;
   if (otraVez && vivo) relectura(i, propia, performance.now());
 }
@@ -208,7 +230,68 @@ async function guardado() {
   }
   const aviso = performance.now();
   if (cuenta) medidas.guardar.push(aviso - inicio);
+  if (POR_CAMBIOS) {
+    // Quien guarda: su propia acción vuelve a pintar. A los demás les llega por el canal.
+    propios.set(yos[quien], aviso);
+    relectura(quien, true, aviso);
+    return;
+  }
   for (let i = 0; i < personas; i++) relectura(i, i === quien, aviso);
+}
+const propios = new Map();
+const yos = B.psql(
+  `select s.personal_declarado_id from medicion.sesiones m join sesiones_dispositivo s on s.id=m.usuario order by m.n`,
+).split("\n");
+let avisos = 0;
+// Las pantallas del piso miran «pendiente», que es lo que aquí se guarda (CLASES_DE).
+const IMPORTA = new Set(["paciente", "pendiente", "estudio", "guardia", "ajuste"]);
+function llego({ tx, por, completa, cambios }) {
+  if (midiendo) avisos++;
+  if (completa === false && !cambios.some((c) => IMPORTA.has(c.clase))) return;
+  const desde = propios.get(por) ?? performance.now();
+  for (let i = 0; i < personas; i++) {
+    if (incluye(cursores[i], tx)) {
+      saltadas++;
+      continue;
+    }
+    faltan[i].add(tx);
+    if (yos[i] !== por) relectura(i, false, desde);
+  }
+}
+async function oir() {
+  const { createClient } = await import("@supabase/supabase-js");
+  const r = JSON.parse(await llamar(0, "cambios_de_la_sesion"));
+  if (!r.modulos?.includes("piso")) throw new Error("El interruptor «piso» está apagado");
+  const c = createClient("http://127.0.0.1:54321", process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    accessToken: async () => fichas[0],
+  });
+  await c.realtime.setAuth();
+  // El de la persona, no: cada guardado trae a lo más uno del servicio y uno del hospital.
+  const vistos = new Set();
+  await Promise.all(
+    r.canales.map(
+      (t) =>
+        new Promise((listo, mal) =>
+          c
+            .channel(t, { config: { private: true } })
+            .on("broadcast", { event: "cambios" }, (m) => {
+              const k = `${t}/${m.payload.tx}`;
+              if (vistos.has(k)) return;
+              vistos.add(k);
+              llego(m.payload);
+            })
+            .subscribe((s, e) => (s === "SUBSCRIBED" ? listo() : s === "CHANNEL_ERROR" && mal(e ?? new Error(s)))),
+        ),
+    ),
+  );
+}
+/** La pregunta de cada pestaña aunque el canal parezca vivo. */
+async function preguntas(i) {
+  await B.dormir(Math.random() * 60000);
+  while (vivo) {
+    if (cursores[i]) await llamar(i, "cambios_desde", { p_cursor: cursores[i] });
+    await B.dormir(60000 * (0.8 + 0.4 * Math.random()));
+  }
 }
 async function guardados() {
   while (vivo && guarda > 0) {
@@ -217,7 +300,9 @@ async function guardados() {
   }
 }
 
+if (POR_CAMBIOS) await oir();
 for (let i = 0; i < personas; i++) {
+  if (POR_CAMBIOS) preguntas(i);
   persona(i);
   sondeo(i);
 }
@@ -236,6 +321,7 @@ const segundosDe = (l) => {
 const malas = Object.values(errores).reduce((a, b) => a + b, 0);
 console.log(`${personas} personas · pantalla cada ${cada} s · guardado cada ${guarda} s`);
 console.log(`  abrir ${segundosDe(medidas.abrir)}`);
+if (POR_CAMBIOS) console.log(`  avisos ${avisos} · pantallas que no releyeron porque ya lo traían ${saltadas}`);
 if (guarda > 0) {
   console.log(`  ver lo de otra persona ${segundosDe(medidas.ver)}`);
   console.log(`  guardar ${segundosDe(medidas.guardar)}`);
