@@ -515,7 +515,7 @@ begin
     ('app.atencion_entrar(bytea, text, text, text, text, bytea)', '{service_role}'),
     ('app.atencion_inicio(bytea, uuid)', '{service_role}'),
     ('app.atencion_contacto(bytea, uuid, text, text)', '{service_role}'),
-    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '{service_role}'),
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean, text)', '{service_role}'),
     -- 1440: Incapacidad.
     ('app.atencion_comprobante(bytea, uuid, text, uuid, text, text, date, date, uuid, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_incapacidad(bytea, uuid, text)', '{service_role}'),
@@ -535,7 +535,10 @@ begin
     ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
     ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1451: Quejas y cambio de médico.
-    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
+    ('app.atencion_queja(bytea, uuid, uuid, text, date, text)', '{service_role}'),
+    ('app.atencion_conocido(uuid, uuid, text, text)', '{}'),
+    ('app.atencion_lleno(text, integer, interval)', '{}'),
+    ('app.atencion_cabe_hoy(public.atencion_personas, text, text)', '{}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
     ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),
@@ -730,6 +733,8 @@ begin
     ('app.pausar_registro(uuid, boolean)', '{}'), ('app.cambiar_epoca_del_registro()', '{}'), ('app.limpiar_registro_del_servicio(uuid)', '{}'), ('app.limpiar_registro_de_cambios()', '{}'),
     -- 1547 · Lo que arrastra un cambio al anotarlo: solo lo llaman los disparadores.
     ('app.anotar_en_quirofano(uuid[])', '{}'), ('app.anotar_lo_de_la_cirugia(uuid[])', '{}'), ('app.anotar_pedidos(uuid[])', '{}'), ('app.anotar_pedidos_una_vez(uuid[], uuid)', '{}'),
+    -- 1532: internas; las usan app.sesion, app.jefe y app.moderador.
+    ('app.resumen_de_persona(uuid)', '{}'), ('app.revisar_persona(uuid, boolean)', '{}'),
     ('app.fn_marcar_actividad()', '{}'),  -- 0251: solo por app.fn_estado_sesion
     ('app.fn_bloquear_ahora()', '{authenticated}'),
     ('app.crear_enlace_piso(uuid)', '{service_role}'),
@@ -2656,6 +2661,14 @@ begin
      and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos|identidad)'
           or p.polroles @> array[0::oid]);
   assert culpables is null, 'Políticas de update/delete que alcanzan los buckets de la app: ' || culpables;
+
+  -- 1533: lo clínico se lee solo por el servidor de la app.
+  select string_agg(p.polname, ', ') into culpables
+    from pg_policy p
+   where p.polrelid = 'storage.objects'::regclass and p.polcmd in ('r', '*')
+     and (pg_get_expr(p.polqual, p.polrelid) ~ '(evidencia|snapshots|temporal|respaldos)'
+          or pg_get_expr(p.polqual, p.polrelid) !~ 'bucket_id' or p.polroles @> array[0::oid]);
+  assert culpables is null, 'Políticas de lectura que alcanzan los archivos clínicos: ' || culpables;
 end $$;
 
 -- 16. Sin privilegios implícitos (0102). El proyecto hospedado NO da privilegios por omisión en
