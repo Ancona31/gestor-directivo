@@ -54,6 +54,11 @@ begin
   perform pg_temp.anota('a', 'paciente'), pg_temp.anota('a', 'paciente'), pg_temp.anota('a', 'pendiente'), pg_temp.anota('a', 'cirugia', 'hospital', '2027-01-02'), pg_temp.anota('a', 'material', 'empresa', empresa => 1);
   assert not exists (select from realtime.messages where topic like 'cambios:%'), 'espera a confirmar';
   assert pg_temp.avisos() = 'empresa a: material a, hospital a: cirugia a 2027-01-02, servicio a: paciente a+pendiente a', 'uno por grupo';
+  -- Lo de una persona, solo a ella.
+  perform pg_temp.anota('a', 'acceso', 'persona', n => 5), pg_temp.anota('a', 'aviso', 'persona', n => 5);
+  execute 'set constraints all immediate';
+  assert (select array_agg(topic) from realtime.messages where topic like 'cambios:%') = array['cambios:persona:' || pg_temp.id_de('a', 5)], 'a esa persona';
+  perform pg_temp.avisos();
   -- Dos servicios en el mismo guardado: el hospital, junto; cada servicio, aparte.
   perform pg_temp.anota('a', 'sala', 'hospital'), pg_temp.anota('e', 'sala', 'hospital'), pg_temp.anota('a', 'pase'), pg_temp.anota('e', 'pase'), pg_temp.anota('b', 'pase');
   assert pg_temp.avisos() = 'hospital a: sala a+sala e, servicio a: pase a, servicio b: pase b, servicio e: pase e', 'dos servicios';
@@ -117,6 +122,7 @@ do $$ begin perform app.leer_por_cambios(pg_temp.id_de('a'), 'quirofano', true),
 insert into realtime.messages (topic, extension, payload, event, private)
   select c, 'broadcast', '{}', 'cambios', true from unnest(array['a', 'b', 'e', 'f']) h,
     unnest(array['cambios:servicio:' || pg_temp.id_de(h), 'cambios:hospital:' || pg_temp.id_de(h), 'cambios:empresa:' || pg_temp.id_de(h), 'cambios:servicio:', 'cambios:']) c;
+insert into realtime.messages (topic, extension, payload, event, private) select 'cambios:persona:' || p.id, 'broadcast', '{}', 'cambios', true from public.personal p;
 create temp table entraron (h text, quien text) on commit drop;
 grant insert on entraron to authenticated;
 create temp table canales on commit drop as select distinct topic from realtime.messages where topic like 'cambios:%';
@@ -151,6 +157,7 @@ begin
       v_espera := case when p.quien = 'proveedor' then array['cambios:empresa:' || pg_temp.id_de(h)]
                        when p.quien in ('colegiada', 'moderador') then array['cambios:hospital:' || pg_temp.id_de(pg_temp.hospital_de(h))]
                        else array['cambios:hospital:' || pg_temp.id_de(pg_temp.hospital_de(h)), 'cambios:servicio:' || pg_temp.id_de(h)] end;
+      v_espera := array(select unnest(v_espera || coalesce('cambios:persona:' || (select c.personal_id from app.contexto_acceso() c), '')) order by 1);
       -- La colegiada es de un solo servicio del hospital, y la computadora sin persona no entra: ahí no se oye nada.
       if (v ->> 'acceso')::boolean then
         assert v_oye = v_espera, format('%s de %s oye %s; se esperaba %s', p.quien, h, v_oye, v_espera);

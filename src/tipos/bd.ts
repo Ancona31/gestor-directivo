@@ -608,7 +608,7 @@ export type Database = {
 { Args: { "p_actual": Json,"p_desde": string,"p_publicado": Json,"p_servicio": string }; Returns: Json
                            },
 "canal_de_cambios":
-{ Args: { "p_alcance": string,"p_empresa": string,"p_servicio": string,"p_unidad": string }; Returns: string
+{ Args: { "p_alcance": string,"p_empresa": string,"p_persona": string,"p_servicio": string,"p_unidad": string }; Returns: string
                            },
 "candado_publicar":
 { Args: { "p_fecha": string,"p_servicio": string }; Returns: number
