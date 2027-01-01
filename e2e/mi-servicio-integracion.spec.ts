@@ -16,6 +16,7 @@ import {
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
 import { recortes } from "./apoyo/recortes";
+import { conRelojDeLaOficial, ponerHora } from "./apoyo/reloj-oficial";
 import {
   crearEnlacePersona,
   haySupabase,
@@ -45,7 +46,19 @@ test.describe.configure({ mode: "serial" });
 
 let e: Escenario;
 test.beforeAll(async () => {
+  conRelojDeLaOficial();
   e = await sembrarMiServicio();
+  // Nada depende del día ni de la hora en que corra. El reloj de la oficial, en jueves: la franja de liberar
+  // solo sale si al día siguiente hay cirugías.
+  ponerHora(e.unidadId, e.dia(-4), "10:00");
+  // La junta, mañana. Con la de fábrica (jueves a mediodía), un jueves la prueba caería con la junta en sesión,
+  // cuando ya no se puede prestar. Si la tarea de cada minuto ya abrió la suya, se quita con su candado.
+  psql(`select pg_advisory_xact_lock(hashtextextended('colegiada_ciclos:${e.unidadId}', 0));
+        delete from public.colegiada_ciclos where unidad_id = '${e.unidadId}';
+        insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en, limite_en)
+        select j.unidad_id, j.servicio_id, j.id, '${e.lunes}', daterange('${e.lunes}', '${e.dia(7)}'),
+               now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours'
+          from public.colegiada_juntas j where j.unidad_id = '${e.unidadId}' and j.quitada_en is null`);
 });
 
 async function abrir(browser: Browser, ancho: number, alto: number, esquema?: "light" | "dark") {
