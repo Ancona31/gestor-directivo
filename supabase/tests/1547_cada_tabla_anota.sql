@@ -119,7 +119,7 @@ create temp table espera (tablas text, anota text) on commit drop;
 insert into espera values
   ('acuses_entrega asignaciones_semanales decisiones_r1 entregas_guardia entregas_pedidas eventos_servicio fechas_sin_vacaciones guardia_asignaciones guardia_rotaciones guardias reglas_residentes rol_tratante suplencias_guardia', 'servicio guardia todo'),
   ('adjuntos archivos baterias_laboratorio laboratorios laboratorios_del_texto laboratorios_personalizados labs_alterados_excepciones valoracion_decisiones valoracion_pedidos valoracion_pelotas valoracion_vueltas valoraciones', 'servicio estudio estancias'),
-  ('altas_diferidas altas_iniciadas camas_por_aclarar cambios_de_servicio esperas_de_cama estancia_egresos_deshechos estancia_estados estancias formatos_emitidos manejos_conjuntos pacientes programaciones_directas programar_detenciones programar_eventos protocolo_excepciones protocolo_inicios salidas_de_unidad salidas_operado', 'hospital cirugia cirugias, hospital cirugia estancias, servicio paciente estancias'),
+  ('altas_diferidas altas_iniciadas camas_por_aclarar cambios_de_servicio esperas_de_cama estancia_egresos_deshechos estancia_estados estancias formatos_emitidos manejos_conjuntos pacientes programaciones_directas programar_detenciones programar_eventos protocolo_excepciones protocolo_inicios salidas_de_unidad salidas_operado', 'hospital operado cirugias, hospital operado estancias, servicio paciente estancias'),
   ('atencion_anuncios atencion_casos atencion_comprobantes atencion_fechas_vistas atencion_personas atencion_quejas turnos turnos_jornadas', 'servicio atencion todo'),
   ('ausentismos fotos_perfil jefes telegram_vinculos', 'persona acceso todo, servicio persona todo'),
   ('rotaciones_residente', 'servicio persona todo'),

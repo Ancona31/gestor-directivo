@@ -47,11 +47,11 @@ end $$;
 create temp table pantallas(pantalla text, clases text[], funciones text[], tablas text[]);
 insert into pantallas values
   ('miServicio+cirujanos', '{cirugia,sala,junta,paciente,pendiente,estudio,material,guardia,ajuste,atencion,persona}', '{tablero_servicio,ms_semana,ms_mes,ms_cola,cola_suspendidas,urgencias_de_la_guardia,sin_cierre_registrado,publicaciones_rango,cola_piso,fechas_vistas,material_usado_pendiente,cirugias_sin_codigo,mesa_oficial,estados_material}', '{cirugias,estancias,programaciones_quirofano,salidas_operado,impresos_quirofano}'),
-  ('mesa', '{cirugia,sala,junta,paciente,pendiente,estudio,material,persona,guardia,ajuste,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
+  ('mesa', '{cirugia,operado,sala,junta,paciente,pendiente,estudio,material,persona,guardia,ajuste,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
   -- La persona de la colegiada solo oye lo de todo el hospital y lo suyo.
-  ('mesa de la colegiada', '{cirugia,sala,junta,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
-  ('oficial', '{cirugia,sala,junta,paciente}', '{mesa_oficial}', '{}'),
-  ('configuracionQuirofano', '{sala,junta,cirugia,ajuste}', '{configuracion_quirofano,uso_servicio_hospital,mesa_configuracion,mesa_configuracion_salas,festivos_de,directorio_colegiada,actas_colegiada,estado_colegiada}', '{festivos}'),
+  ('mesa de la colegiada', '{cirugia,operado,sala,junta,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
+  ('oficial', '{cirugia,operado,sala,junta,paciente}', '{mesa_oficial}', '{}'),
+  ('configuracionQuirofano', '{sala,junta,cirugia,operado,ajuste}', '{configuracion_quirofano,uso_servicio_hospital,mesa_configuracion,mesa_configuracion_salas,festivos_de,directorio_colegiada,actas_colegiada,estado_colegiada}', '{festivos}'),
   ('ciclo', '{junta,cirugia,sala}', '{estado_colegiada}', '{}');
 -- Lo que ninguna tiene que oír, con su razón.
 create temp table aparte(tabla text, razon text);
@@ -86,7 +86,7 @@ with recursive r as (
   select g.tgrelid as t, g.tgfoid as f, encode(g.tgargs, 'escape') as args from pg_trigger g where g.tgname like 'anotar\_%'
   union select r.t, l.a, r.args from r join llama l on l.de = r.f)
 select c.relname::text as tabla, array_agg(distinct k) as clases from r join pg_class c on c.oid = r.t join fn f on f.oid = r.f
-  cross join unnest('{paciente,pendiente,pase,estudio,cirugia,sala,junta,guardia,material,catalogo_material,persona,acceso,ajuste,atencion,aviso}'::text[]) k
+  cross join unnest('{paciente,pendiente,pase,estudio,cirugia,operado,sala,junta,guardia,material,catalogo_material,persona,acceso,ajuste,atencion,aviso}'::text[]) k
  where f.texto like '%''' || k || '''%' or r.args ~ ('(^|\\000)' || k || '(\\000|$)') group by 1;
 do $$
 declare v text;

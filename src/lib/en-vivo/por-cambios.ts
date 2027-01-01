@@ -13,7 +13,12 @@ const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set(["paciente", "pendiente", "pa
  * Lo que se anota para todo el hospital, también cuando lo mueve otro servicio. Ninguna pantalla del piso
  * lo mira: las cirugías de sus pacientes, y las suyas sin internamiento, llegan además como `paciente`.
  */
-export const DE_TODO_EL_HOSPITAL = ["cirugia", "sala", "junta"] as const satisfies readonly Clase[];
+export const DE_TODO_EL_HOSPITAL = [
+  "cirugia",
+  "operado",
+  "sala",
+  "junta",
+] as const satisfies readonly Clase[];
 
 /** Las clases de cada pantalla. Lo que cambia con el reloj no se anota: cada pantalla tiene el suyo. */
 const PENDIENTES = ["paciente", "pendiente", "estudio", "guardia", "ajuste"] as const;
@@ -39,7 +44,8 @@ export const CLASES_DE = {
   ],
   /**
    * Las de Quirófano, cuando leen por el registro: lo suyo y lo de sus pacientes. Las compara con las
-   * tablas de cada lectura la prueba 1552.
+   * tablas de cada lectura la prueba 1552. `operado`, el paciente de una cirugía, solo lo oyen las que
+   * enseñan los de otros servicios: Mi servicio sabe de los suyos por `paciente`, sin releerse entera.
    */
   miServicio: [
     "cirugia",
@@ -57,6 +63,7 @@ export const CLASES_DE = {
   cirujanos: ["persona"],
   mesa: [
     "cirugia",
+    "operado",
     "sala",
     "junta",
     "paciente",
@@ -68,8 +75,8 @@ export const CLASES_DE = {
     "ajuste",
     "aviso",
   ],
-  oficial: ["cirugia", "sala", "junta", "paciente"],
-  configuracionQuirofano: ["sala", "junta", "cirugia", "ajuste"],
+  oficial: ["cirugia", "operado", "sala", "junta", "paciente"],
+  configuracionQuirofano: ["sala", "junta", "cirugia", "operado", "ajuste"],
   /** El encabezado de la junta. */
   ciclo: ["junta", "cirugia", "sala"],
   /** Las que enseñan un poco de todo (tablero del jefe, atención a familiares). */
