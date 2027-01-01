@@ -4242,6 +4242,9 @@ export type Database = {
 "limpiar_registro_de_cambios":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"limpiar_registro_del_servicio":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
 "lista_como_quedo":
 { Args: { "p_ahora": (string)[],"p_dejo": (string)[],"p_nueva": (string)[],"p_visto": (string)[] }; Returns: boolean
                            },

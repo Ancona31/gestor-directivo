@@ -151,23 +151,31 @@ language sql security definer set search_path = pg_catalog, public, pg_temp as $
   on conflict (servicio_id) do update set epoca = gen_random_uuid()
 $$;
 
+create function app.limpiar_registro_del_servicio(p_servicio uuid) returns integer
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  v_hasta xid8;
+  v integer;
+begin
+  with b as (delete from privado.registro_cambios r where r.servicio_id = p_servicio and r.creado_en < now() - interval '1 day' returning r.tx)
+  select max(b.tx), count(*) into v_hasta, v from b;
+  if v > 0 then
+    insert into privado.registro_estado (unidad_id, servicio_id, borrado_hasta)
+    select s.unidad_id, s.id, v_hasta from public.servicios s where s.id = p_servicio
+    on conflict (servicio_id) do update set borrado_hasta = greatest(registro_estado.borrado_hasta, excluded.borrado_hasta);
+  end if;
+  return v;
+end $$;
+
 create function app.limpiar_registro_de_cambios() returns integer
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   s record;
-  v_hasta xid8;
-  v integer;
   n integer := 0;
 begin
-  for s in select x.id, x.unidad_id from public.servicios x order by x.id loop
+  for s in select x.id from public.servicios x order by x.id loop
     begin
-      with b as (delete from privado.registro_cambios r where r.servicio_id = s.id and r.creado_en < now() - interval '1 day' returning r.tx)
-      select max(b.tx), count(*) into v_hasta, v from b;
-      if v > 0 then
-        insert into privado.registro_estado (unidad_id, servicio_id, borrado_hasta) values (s.unidad_id, s.id, v_hasta)
-        on conflict (servicio_id) do update set borrado_hasta = greatest(registro_estado.borrado_hasta, excluded.borrado_hasta);
-      end if;
-      n := n + v;
+      n := n + app.limpiar_registro_del_servicio(s.id);
     exception when others then
       raise warning 'Registro de cambios del servicio %: % (%)', s.id, sqlerrm, sqlstate;
     end;
@@ -176,7 +184,7 @@ begin
 end $$;
 
 revoke all on function app.anotar(uuid, uuid, text, uuid, date, text, uuid, uuid), app.temas_de_la_sesion(), app.cambios_desde(text), app.pausar_registro(uuid, boolean),
-  app.cambiar_epoca_del_registro(), app.limpiar_registro_de_cambios() from public, anon, authenticated, service_role;
+  app.cambiar_epoca_del_registro(), app.limpiar_registro_del_servicio(uuid), app.limpiar_registro_de_cambios() from public, anon, authenticated, service_role;
 grant execute on function app.cambios_desde(text) to authenticated;
 
 do $$
