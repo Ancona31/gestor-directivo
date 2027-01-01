@@ -7,7 +7,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 - **Ya unido y publicado hoy:** 469 (160) y 470 (166). El 31-dic: 464 a 468.
 - **Fila para unir, en este orden** (el ambiente de pruebas rechaza números menores):
-  1. **474** (Piso, 164, 1531, 06f8ef001): pasan Seguridad y Material, MCP sí, archivos vistos. Solo falta el verde de `base-de-datos (pruebas)`; Piso avisa. Unirlo.
+  1. **474** (Piso, 164, 1531, 06f8ef001): pasan Seguridad y Material, **unido el 1-ene, 17:36 UTC**; comprobar base y Vercel.
   2. **472** (Base, 162, 1532, c83ad4124): pasan Acceso y Seguridad, MCP sí, en verde, archivos vistos. Falta que Rendimiento diga que no hace más lento el censo y que Base termine 2,843 pruebas de navegador de Piso y Quirófano (unas dos horas desde las 17:11). Al publicarlo, una computadora compartida con la app ya abierta dirá «Tu sesión terminó» una vez, hasta recargar: ya se le dijo a Ángel; no hace falta esperar hora tranquila, no hay usuarios reales.
   3. **473** (Base, 162, 1533): lo cerró Seguridad; falta Acceso, ver archivos y verde.
   4. **471** (Administrativo, 161 parte 1, 1539, e539c03ca): pasan Acceso y Seguridad, MCP sí, en verde. Falta ver archivos. Topes del PM: los dijo por mensaje; sin texto nuevo.
