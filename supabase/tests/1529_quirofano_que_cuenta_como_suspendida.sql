@@ -160,7 +160,7 @@ begin
   end loop;
 end $$;
 
--- Sin estadísticas (en el CI, autovacuum va apagado), los egresos de abajo buscan renglón por renglón: pasaban de 20 s a varios minutos.
+-- Sin estadísticas (en el CI, autovacuum va apagado), los egresos de abajo buscan renglón por renglón: tardaban 5 minutos en lugar de 10 segundos.
 analyze public.cirugia_suspensiones, public.programaciones_quirofano, public.cirugias, public.estancias, public.pacientes;
 
 -- ── 6. El egreso cancela la que tenía sala y hora: sale de todo, no cuenta, y «Deshacer» la regresa completa ─
