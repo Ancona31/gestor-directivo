@@ -80,12 +80,13 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
-- **1-ene-2027, 20:10 UTC · manda sobre todo lo de abajo:**
+- **1-ene-2027, 19:00 UTC · manda sobre todo lo de abajo:**
   - **472 de Base (c83ad4124): PASA, entregado.** 50 personas, 9 corridas de `develop` contra 8 del 472: abrir 14.7 → 14.9 s, ver lo ajeno 13.3 → 13.3. Con 1 persona, igual. Solo en la base: Censo +5 % o menos. MCP sí.
   - **476 de Base (da18029db, migración 1545, parte del 472): PASA, entregado a Base y al Project Manager.** 50 personas, `develop` → 476: abrir 15.1 → 11.8 s, ver lo ajeno 13.8 → 10.5, error 2.0 → 0.8 %. Lectura sola: Censo 195 → 128 ms, pase −7 %, pendientes −7 %, valoraciones igual. MCP sí. Sin probar con dos hospitales cargados a la vez.
   - **Trampas al medir:** el 476 solo recuerda en una transacción de solo lectura que no haya escrito nada, ni en una tabla temporal: cada lectura, en su propia transacción. La carga agrega datos (pase de 244 a 404 ms, pendientes de 62 a 237 en un día): comparar siempre alternando sobre los mismos datos, y rehacer la base antes de comparar con otro día.
   - **Completa de noche 53162285714 (develop 75a15bf1d): ROJA, entregada y repartida.** 19 fallas, todas de la prueba por la fecha: `quirofano-configuracion:330` busca «2026» (falla en toda completa desde hoy; Quirófano), `programar-la-ultima` en teléfono cae en viernes festivo (cada viernes; Quirófano), `material-guardados:972` y `choque-contratos-material:453` con contrato que empieza el 1 de enero (Material). Esperan orden del Project Manager.
   - **Trampa:** `montar.sh limitar` no pone el límite de 1 GB si la base ya lo pasa («Cannot update container»); revisar con `docker inspect` antes de comparar con las cifras del 1-ene.
+  - **En cola, en este orden:** 478 de Material (169, pruebas), 477 de Base (libreta, 1546), 479 de Base (cada tabla anota, 1547: guardar con 1 y 50 personas; límite de Base 5 ms de mediana y 10 en p95) y el PR de Quirófano (168, pruebas). La completa la lanza el Project Manager cuando entren 168, 169 y lo de seguridad; él da el sha. Base avisa al abrir el PR 5, que cambia el guion `gentio.mjs`.
   - **Sigue:** revisar los PR de la fase 3 (163, Base) y de Piso (165), con 50 personas antes y después. Guiones en la rama `rendimiento-guiones-339`, `scripts/rendimiento/fase3/LEEME.md`.
 - **31-dic, 07:10 UTC · manda sobre todo lo de abajo:**
   - **460 en c26918379: PASA, dictamen entregado a Piso y al Project Manager.** Faltaba el final de las vecinas propias (el disco lleno las cortó); `a668e3a1589c2f86e` las termina y solo se avisa si algo falla.
