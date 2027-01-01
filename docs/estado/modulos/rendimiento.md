@@ -80,6 +80,12 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **1-ene-2027, 23:10 UTC · manda sobre todo lo de abajo:**
+  - **483 (bf28c2170), 484 (0ec4d0c01) y 485 (668e3ea5d): PASAN, entregados** a su autor y al Project Manager. **El 484 se une APAGADO: encendido hoy es más lento.** 50 personas, 4 corridas y 4, apagado → encendido: abrir 5.30 → 6.17 s, ver lo ajeno 5.83 → 7.25, guardar 0.73 → 0.80. Causa: los guardados de la carga le importan a todas las pantallas y cada relectura pide 2 consultas más; la mejora la espera Base en el 489.
+  - **487 de Piso (93a5aca71), en medición:** `p487/carga.sh`, resultado en `p487/carga.log` (`FING` al terminar). En vivo, hoy viernes y con la prueba corregida del 485: `programar-la-ultima` 96 de 96; nueve archivos vecinos, 69 bien y 1 que se omite. Egreso, protocolo, programar y sin protocolo piden 4 consultas menos; cama, igual.
+  - **486 de Base (64d95dd91, Quirófano, migración 1554) y 489 (3cc5c63c1, el censo lee solo a quien cambió, migración 1555):** leídos completos, sin falla grave; MCP sí; apagados. Falta medir `huella_de_quirofano` y `orden_del_censo`, leer solo unos renglones contra el censo entero, correr sus pruebas, y los dos dictámenes.
+  - **Después, medición final de la fase (PR 8 de Base):** 50 personas, apagado contra encendido «piso» y «quirofano», con varios servicios del mismo hospital guardando a la vez. `gentio.mjs` tiene que aprender a releer solo los renglones (`renglonesDelCenso`).
+  - **Corrida de noche: la próxima trae lo de seguridad y las dos correcciones de fecha. No lanzar otra;** leerla y mandar al Project Manager solo lo que sea falla de la app, o «en verde» con su sha.
 - **1-ene-2027, 22:00 UTC · manda sobre todo lo de abajo:**
   - **483 (bf28c2170): leído, sin falla; su revisión automática en verde; falta mandar el dictamen junto al del 484.** **484, sha nuevo 0865caa25:** solo agrega que el Resumen oiga «persona» y una prueba; lo leído y medido en 76b296cca sigue valiendo. La repetición con 50 personas, con la misma vara en los dos lados, corre en `p482/gente484b.sh` (termina con `FING`). La primera tanda no se usa para «ver lo ajeno»: la vara no era igual.
   - **485 de Quirófano (668e3ea5d, pruebas, 168): leído, sin falla; MCP sí.** Falta correr en vivo sus 4 archivos y el dictamen.
