@@ -63,10 +63,11 @@ begin
   assert (select payload ->> 'tx' from realtime.messages where topic like 'cambios:%') = v_tx, 'lleva su transacción';
   perform pg_temp.avisos();
   -- Quién lo hizo; y si es de toda la clase, va sin sujeto.
-  perform app.anotar(pg_temp.id_de('a'), pg_temp.id_de('a'), 'guardia', pg_temp.id_de('a'), null, 'servicio', null, pg_temp.id_de('a', 5));
+  perform pg_temp.entrar('a', 'residente'), app.anotar(pg_temp.id_de('a'), pg_temp.id_de('a'), 'guardia', pg_temp.id_de('a'));
   execute 'set constraints all immediate';
-  assert (select payload @> jsonb_build_object('por', pg_temp.id_de('a', 5), 'cambios', jsonb_build_array('{"clase": "guardia"}'::jsonb)) and not (payload -> 'cambios' -> 0) ? 'sujeto'
+  assert (select payload @> jsonb_build_object('por', app.personal_actual(), 'cambios', jsonb_build_array('{"clase": "guardia"}'::jsonb)) and not (payload -> 'cambios' -> 0) ? 'sujeto'
             from realtime.messages where topic like 'cambios:%'), 'quién y toda la clase';
+  assert app.personal_actual() is not null;
   perform pg_temp.avisos();
   -- Lo que se anota al final, cuando ya se avisó, sale en otro.
   perform pg_temp.anota('a', 'pase');

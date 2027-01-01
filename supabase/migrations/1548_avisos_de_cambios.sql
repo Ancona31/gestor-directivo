@@ -48,7 +48,7 @@ begin
        group by r.canal
     loop
       execute 'select realtime.send($1, $2, $3, true)'
-        using jsonb_build_object('tx', new.tx::text, 'por', new.por, 'completa', g.n > 50, 'cambios', case when g.n > 50 then '[]' else g.cambios end), 'cambios', g.canal;
+        using jsonb_build_object('tx', new.tx::text, 'por', app.personal_actual(), 'completa', g.n > 50, 'cambios', case when g.n > 50 then '[]' else g.cambios end), 'cambios', g.canal;
     end loop;
   exception when others then
     raise warning 'Registro de cambios: no se pudo avisar (%)', sqlerrm;
