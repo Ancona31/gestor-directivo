@@ -7,6 +7,11 @@ Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base l
 > - **486** (64d95dd91, 1554) en revisión de Quirófano y Rendimiento. **489 = PR 7** (3cc5c63c1, 1555) en revisión de Piso y Rendimiento; lleva dentro el 487 de Piso. **490 = PR 8** (023bccd96, 1556, `base/fase-3-cierre`, carpeta `fase3h`) en revisión de Acceso: guía para los módulos en `base.md`, aviso a la empresa sin quién lo hizo, canales que se piden otra vez solo si cambió lo que se puede oír, y prueba de la computadora del piso. Suscrito a los cinco.
 > - Cada vez que se una uno: pasar la base del siguiente a `develop` y traer `develop` con el mismo contenido (`git commit-tree HEAD^{tree} -p HEAD -p origin/develop` si `git diff <sha unido> origin/develop` sale vacío; si no, unir de verdad). Mandar el sha en verde al Project Manager.
 > - Falta de la fase 3: la medición con 50 personas, que ya pedí a Rendimiento.
+> - Pedidos en curso: 2027-01-01-162 (solo queda unir el 488) y 2027-01-01-163 (fase 3). Hay una revisión de respaldo programada a las 23:48 UTC.
+> - Decidido: si al cambiar un acceso cambian de verdad los canales, se conserva la segunda reapertura (cubre lo que cambie entre el aviso y la pregunta). En el censo, si no se sabe si la página o el renglón se leyó después, vale la página.
+> - `pestana-de-su-persona.spec.ts:679` cayó una vez con la máquina cargada; sola pasa 12 de 12. Dicho a Acceso; no se tocó.
+> - Base de Docker (56322): tiene hasta la 1556, con demo y semilla. Pruebas SQL sueltas: `scratchpad/arma11.sh <carpeta> <base> <pruebas>`.
+> - Seguimientos ya dichos al Project Manager y sin pedido: «En vivo» caído con servidor lento, PR 11 de la fase 2, recortar `base.md`. No empezar sin orden.
 > - Una carpeta de trabajo nueva necesita `.env.local` antes de compilar: sin él, las de navegador se saltan todas y parece que pasan.
 > **Vigesimoquinta nota, 1-ene-2027 22:45 UTC** (manda sobre las de abajo donde no coincidan).
 > - **483 unido.** **484** (0ec4d0c01) ya contra `develop`: pasan Acceso y Piso, navegador 35/35 encendido y 33/33 apagado; falta «base-de-datos (pruebas)» del CI y la medición de Rendimiento, y mandar el sha al Project Manager. Después entra **488** (a04a04024, 1553; Acceso pasa, CI en verde).
