@@ -83,7 +83,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 31-dic, 22:40 UTC (el más nuevo)
+## RELEVO 1-ene, 15:58 UTC (el más nuevo)
+- PR 468 UNIDO: 442 cerrado.
+- **Dos pedidos nuevos del PM, en este orden. Cada PR con «Compatible con MCP»; REPORTE con el sha en verde y revisado.**
+  1. **2027-01-01-164, chico:** punto 10 de Seguridad (`session_01SFKuRX1NSi3heAFafdgJFj`, manda el detalle por mensaje; aquí no se escribe). Migración 1531. Revisa Material y Seguridad lo repite.
+  2. **2027-01-01-165, velocidad:** aligerar las lecturas de censo, pase de visita y valoraciones; luego, que egreso, protocolo y programar no lean el censo entero para un solo paciente. Permisos iguales, con prueba de dos hospitales; la lectura nueva coincide con la de hoy; sin cambio visible. Migraciones 1535 a 1537. Coordinar con Base (fase 3). Revisa Rendimiento, con medición antes y después a 50 personas. Ya se pidieron las mediciones a Rendimiento y el plan a Base.
+
+## RELEVO 31-dic, 22:40 UTC
 - **442, 570 ms: PR 468 (d9a642451) en verde y Rendimiento «pasa».** REPORTE enviado; falta que el PM lo una. Sin otro pedido en curso; el 97 en Safari lo prueba Ángel.
 
 ## RELEVO 31-dic, 20:30 UTC
