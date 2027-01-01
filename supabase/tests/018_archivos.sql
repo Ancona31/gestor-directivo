@@ -96,7 +96,7 @@ end $$;
 call app.configurar_almacenamiento();
 do $$
 begin
-  assert (select count(*) from pg_policy where polrelid = 'storage.objects'::regclass and polname like 'gestor\_archivos\_%') = 2;
+  assert (select count(*) from pg_policy where polrelid = 'storage.objects'::regclass and polname like 'gestor\_archivos\_%') = 1, 'solo subir (1533)';
 end $$;
 
 -- ── Datos ──────────────────────────────────────────────────────────────────────
@@ -223,8 +223,8 @@ begin
     'ruta no reservada';
   assert pg_temp.error_de(format($q$select pg_temp.subir('evidencia', '%s', 10, 'image/jpeg')$q$,
     pg_temp.ruta('cartilla'))) like '42501:%', 'ruta reservada en otro bucket';
-  -- La sesión que reservó ve su objeto pendiente (Storage lee lo que inserta); nadie lo cambia ni lo borra
-  assert pg_temp.objetos_visibles() = 1;
+  -- 1533: ninguna sesión lee de Storage, tampoco lo que acaba de subir; nadie lo cambia ni lo borra
+  assert pg_temp.objetos_visibles() = 0;
   assert pg_temp.filas($q$update storage.objects set name = name || 'x'$q$) = 0, 'sin update en Storage';
   assert pg_temp.borrar_objetos() = 0, 'sin delete en Storage';
 end $$;
@@ -324,7 +324,7 @@ declare r record; antes bigint;
 begin
   assert (select count(*) from public.archivos) = 4, 'cartilla, snapshot y los dos pendientes propios (otro, vieja)';
   assert not exists (select from public.archivos where tipo = 'respaldo'), 'el respaldo es del jefe';
-  assert pg_temp.objetos_visibles() = 3, 'cartilla, snapshot y el objeto pendiente propio de otro';
+  assert pg_temp.objetos_visibles() = 0, 'lo que ve, lo abre la base y lo firma el servidor (1533)';
   select * into r from app.fn_abrir_archivo(pg_temp.k('cartilla'));
   assert r.bucket = 'temporal' and r.ruta = pg_temp.ruta('cartilla') and r.mime = 'image/jpeg' and r.bytes = 480000;
   assert pg_temp.error_de(format($q$select * from app.fn_abrir_archivo('%s')$q$, pg_temp.k('otro')))
@@ -341,7 +341,7 @@ select pg_temp.entrar_alguien_al_piso();
 do $$
 begin
   assert (select count(*) from public.archivos) = 2, 'otra sesión del servicio ve lo confirmado';
-  assert pg_temp.objetos_visibles() = 2;
+  assert pg_temp.objetos_visibles() = 0;
 end $$;
 
 select pg_temp.como('00000000-0000-0000-0000-0000000000d3');  -- quirófano A
@@ -391,7 +391,7 @@ do $$
 declare a public.archivos;
 begin
   assert (select count(*) from public.archivos) = 3, 'cartilla, snapshot y respaldo (lo pendiente es de quien lo reservó)';
-  assert exists (select from public.archivos where tipo = 'respaldo') and pg_temp.objetos_visibles() = 3;
+  assert exists (select from public.archivos where tipo = 'respaldo') and pg_temp.objetos_visibles() = 0;
   assert pg_temp.error_de(format($q$select app.fn_anular_archivo('%s', '  ')$q$, pg_temp.k('cartilla')))
     like '22023:%motivo%';
   a := app.fn_anular_archivo(pg_temp.k('cartilla'), 'Foto equivocada');
@@ -407,7 +407,6 @@ begin
   assert pg_temp.error_de(format($q$select app.fn_anular_archivo('%s', 'x')$q$, pg_temp.k('snapshot')))
     like '42501:%', 'solo el jefe anula';
   assert not exists (select from public.archivos where id = pg_temp.k('cartilla')), 'anulado: el personal ya no lo ve';
-  assert pg_temp.objetos_visibles() = 2, 'ni su objeto (quedan snapshot y el pendiente propio)';
   assert pg_temp.error_de(format($q$select * from app.fn_abrir_archivo('%s')$q$, pg_temp.k('cartilla'))) like 'P0002:%';
 end $$;
 reset role;
@@ -430,7 +429,6 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000d1');
 do $$
 begin
   assert exists (select from public.archivos where id = pg_temp.k('caducada')), 'la fila sigue';
-  assert pg_temp.objetos_visibles() = 2, 'el objeto caducado no se lee (quedan snapshot y el pendiente propio)';
   assert pg_temp.error_de(format($q$select * from app.fn_abrir_archivo('%s')$q$, pg_temp.k('caducada'))) like 'P0002:%';
 end $$;
 reset role;

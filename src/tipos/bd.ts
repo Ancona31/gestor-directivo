@@ -309,7 +309,7 @@ export type Database = {
 { Args: { "p_aparato"?: string,"p_canal": string,"p_curp": string,"p_ip": string,"p_nombre": string,"p_nss": string }; Returns: Json
                            },
 "atencion_escribir":
-{ Args: { "p_canal": string,"p_con_turno": boolean,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"p_texto": string }; Returns: Json
+{ Args: { "p_canal": string,"p_con_turno": boolean,"p_ip"?: string,"p_motivo": Database["public"]['Enums']["motivo_turno"],"p_persona": string,"p_texto": string }; Returns: Json
                            },
 "atencion_fallecio":
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
@@ -355,7 +355,7 @@ export type Database = {
 { Args: { "p": Omit<Database["public"]['Tables']["atencion_personas"]['Row'], Database["public"]['Tables']["atencion_personas"]['ComputedFields']> }; Returns: boolean
                            },
 "atencion_queja":
-{ Args: { "p_canal": string,"p_dia": string,"p_medico": string,"p_persona": string,"p_texto": string }; Returns: Json
+{ Args: { "p_canal": string,"p_dia": string,"p_ip"?: string,"p_medico": string,"p_persona": string,"p_texto": string }; Returns: Json
                            },
 "atencion_quejas_del_mes":
 { Args: { "p_mes"?: string }; Returns: Json
@@ -6441,6 +6441,9 @@ export type Database = {
               "con_enlace": number,"con_pin": number,"enlaces_hasta": string,"hoy": string,"plazo_iniciado": boolean,"total": number
             }[]
                            },
+"resumen_de_persona":
+{ Args: { "p_persona": string }; Returns: string
+                           },
 "retirar_ingreso_de_cirugia":
 { Args: { "c": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']>,"e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_motivo": string }; Returns: undefined
                            },
@@ -6470,6 +6473,9 @@ export type Database = {
                            },
 "revisar_lo_visto":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_valoracion"?: string,"p_visto": Json }; Returns: undefined
+                           },
+"revisar_persona":
+{ Args: { "p_compartida": boolean,"p_persona": string }; Returns: undefined
                            },
 "revisar_personas_nuevas":
 { Args: { "p_nombres": (string)[] }; Returns: {

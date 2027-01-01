@@ -203,7 +203,7 @@ for (const ancho of [390, 1280]) {
         p_contrato: {
           numero: "LP-RELEE-1",
           anio,
-          vigente_desde: `${anio}-01-01`,
+          vigente_desde: `${anio - 1}-01-01`,
           vigente_hasta: `${anio + 1}-12-31`,
         },
         p_grupos: [{ nombre: "Grupo uno", claves: [CLAVE] }],
@@ -266,7 +266,7 @@ for (const ancho of [390, 1280]) {
         p_id: contrato,
         p_numero: "LP-RELEE-1",
         p_anio: anio,
-        p_desde: `${anio}-01-01`,
+        p_desde: `${anio - 1}-01-01`,
         p_hasta: `${anio + 1}-12-31`,
         p_partida: "Partida de Beto",
         p_monto_minimo: null,
