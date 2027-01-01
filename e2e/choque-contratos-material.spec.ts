@@ -85,7 +85,7 @@ async function sembrar(encendida: boolean): Promise<Escena> {
     p_contrato: {
       numero: "LP-CHOQUE-1",
       anio,
-      vigente_desde: `${anio}-01-01`,
+      vigente_desde: `${anio - 1}-01-01`,
       vigente_hasta: `${anio + 1}-12-31`,
     },
     p_grupos: [

@@ -6,7 +6,10 @@ import { clienteAnonimo, psql } from "./supabase";
 /** Material de osteosíntesis en las E2E: su contrato, su proveedor y pedir desde el panel. Ficticio. */
 type Jefe = Awaited<ReturnType<typeof clienteJefe>>;
 
-/** Un contrato vigente de una empresa con las claves del DHS, menos el clavillo (queda sin contrato). */
+/**
+ * Un contrato vigente de una empresa con las claves del DHS, menos el clavillo (queda sin contrato).
+ * Empieza el año anterior: el 1 de enero empezaría hoy, y lo que se quita el día en que empieza no deja rastro.
+ */
 export async function sembrarContratoDhs(e: Pick<Escenario, "servicioId">, jefe: Jefe) {
   const claves = psql(`select string_agg(distinct r.clave, ',') from public.sistema_renglones r
                          join public.sistemas_material s on s.id = r.sistema_id
@@ -25,7 +28,7 @@ export async function sembrarContratoDhs(e: Pick<Escenario, "servicioId">, jefe:
     p_contrato: {
       numero: "LP-PRUEBA-1",
       anio,
-      vigente_desde: `${anio}-01-01`,
+      vigente_desde: `${anio - 1}-01-01`,
       vigente_hasta: `${anio + 1}-12-31`,
     },
     p_grupos: [{ nombre: "Cadera", claves }],
