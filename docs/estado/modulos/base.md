@@ -2,6 +2,11 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **Vigesimoprimera nota, 1-ene-2027 21:50 UTC** (manda sobre las de abajo donde no coincidan).
+> - **479 unido**; su migración corre en staging (477, 476, 481, 473, 471: bien). **482** (03c636a34) ya va contra `develop`. 480 (cf02a4c4a) en verde, falta Acceso; los textos del tope ya existían (dicho al Project Manager). Orden: 480, 475, 482.
+> - **484** (0865caa25): Piso lo aprueba para unir apagado; para encender pidió que `hoy` mire `persona` (hecho, con prueba de la ficha) y que pasen las de navegador: falta compilar `fase3e` y correr las del en vivo encendidas, y mandarle el sha.
+> - **PR 6 = PR 486** (e6e0602a5, `base/fase-3-quirofano`, sobre `base/fase-3-marco`, carpeta `fase3f`, cuerpo `pr163f.md`). Hecho: 1552 con su prueba (sigue las funciones de cada lectura contra las clases), unitarias, lint, compilación, ensayo sin superusuario. Falta navegador (`scratchpad/cadenaf.sh`: `qon1`, `qoff1`, `qon2`, `qoff2`), marcarlo en el cuerpo y mandarlo a Quirófano (revisión) y a Rendimiento.
+> - Después: PR 7 (Censo por paciente, con `leerCensoDelDia(cliente, ahora, { estancias })` de Piso) y PR 8 (medición y guía).
 > **Vigésima nota, 1-ene-2027 21:15 UTC** (manda sobre las de abajo donde no coincidan).
 > - **477 unido.** 479 ya contra `develop` (3a10e4a5f; mismo contenido que el c9a5c1ed9, que quedó en verde): falta su CI y mandar el sha al Project Manager. 480 (cf02a4c4a): CI en verde; falta Acceso. Orden para unir: 479, 480, 475 de Acceso (1549), 482. El 479 y el 480 juntos pasan 1546, 1547, 1548, 999 y 1487.
 > - **482** (ec47f0afa) y **484** (b7a5416b7): en rojo «base-de-datos (pruebas)»; revisar si es el empate de `mesa_compromisos` en la 1486 (ajena, de Quirófano; aquí falló a veces y sola pasa). Rendimiento pasa el 482. Piso pasa el 484 apagado.
