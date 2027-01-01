@@ -2,6 +2,17 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **Vigesimosegunda nota, 1-ene-2027 22:00 UTC** (manda sobre las de abajo donde no coincidan).
+> - **PR 486, sin subir en `fase3f`:** `leerCicloEnVivo` usa `leerCambiosAlAbrir` (antes pedía la huella cara también apagado), con `colegiada.test.ts`. Falta confirmar, recompilar y subir.
+> - **Navegador del 486 encendido, primera vuelta (`scratchpad/qon1.log`): cuatro rojas.** Por lo leído, las cuatro esperan el camino de antes; falta comprobarlo una por una antes de decir que es la prueba:
+>   - `mi-servicio-en-vivo-otra-semana:118` espera `versionDeQuirofano`; ya corregida en e6e0602a5, sin repetir.
+>   - `quirofano-en-vivo-dos-canales:67` espera una lectura GET de la página; encendido, Quirófano relee por su acción (POST).
+>   - `quirofano-colegiada-ciclo:235` retiene el canal de antes (`retenerCanal`); encendido, el canal es `cambios:*`.
+>   - `quirofano-en-vivo-piso:126` espera el aviso de `quirofano:<unidad>`; ver si el `por` del canal nuevo es otro o si relee de más. Como el archivo va en serie, mi prueba nueva (`:152`) no corrió.
+>   - Siguen solas `qoff1`, `qon2` y `qoff2` (`scratchpad/cadenaf.sh`, usa la compilación de `fase3f`: no recompilar hasta que termine).
+> - **484:** `fase3e` ya está compilado en 0865caa25 (`build-e2.log`); faltan sus pruebas del en vivo encendidas y mandar el sha a Piso. La base de Docker tiene hasta la 1552 (sin 1548).
+> - **480:** el Project Manager preguntó por los textos del tope; contestado: ninguno es nuevo. Las pruebas 1121 y 1486 caen a veces por un empate de orden (de Quirófano; ya avisado).
+> - El PR 7 espera la segunda parte de Piso (`leerCensoDelDia` por internamientos): aún no está en `develop`.
 > **Vigesimoprimera nota, 1-ene-2027 21:50 UTC** (manda sobre las de abajo donde no coincidan).
 > - **479 unido**; su migración corre en staging (477, 476, 481, 473, 471: bien). **482** (03c636a34) ya va contra `develop`. 480 (cf02a4c4a) en verde, falta Acceso; los textos del tope ya existían (dicho al Project Manager). Orden: 480, 475, 482.
 > - **484** (0865caa25): Piso lo aprueba para unir apagado; para encender pidió que `hoy` mire `persona` (hecho, con prueba de la ficha) y que pasen las de navegador: falta compilar `fase3e` y correr las del en vivo encendidas, y mandarle el sha.
