@@ -67,7 +67,7 @@ begin
   end loop;
   foreach f in array array['app.hilo_linaje(uuid)', 'app.hilo_descendientes(uuid)',
     'app.tramos_de_la_unidad(uuid, date, date, uuid)', 'app.cobertura_censos(uuid, date, date)',
-    'app.mesa_filas_turno(uuid, uuid, date, public.turno_quirurgico, uuid)', 'app.pase_de_visita_en(timestamptz)'] loop
+    'app.mesa_filas_turno(uuid, uuid, date, public.turno_quirurgico, uuid)', 'app.pase_de_visita_en(timestamptz, uuid[])'] loop
     select * into r from pg_proc where oid = f::regprocedure;
     assert r.provolatile = 's' and r.prosecdef, f;
     assert not has_function_privilege('authenticated', f, 'EXECUTE') and not has_function_privilege('anon', f, 'EXECUTE')

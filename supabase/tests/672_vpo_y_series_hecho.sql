@@ -108,7 +108,7 @@ begin
   assert not has_function_privilege('authenticated', 'app.valoracion_pide_resultado()', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.valoracion_pide_resultado()', 'EXECUTE');
   assert (select prosecdef from pg_proc where oid = 'app.valoracion_pide_resultado()'::regprocedure);
-  assert position('''serie''' in pg_get_functiondef('app.resultado_de_pendiente(public.pendientes)'::regprocedure)) > 0;
+  assert position('''serie''' in pg_get_functiondef('app.resultado_de_pendiente_con(public.pendientes, jsonb)'::regprocedure)) > 0;
 end $$;
 
 set local role authenticated;
