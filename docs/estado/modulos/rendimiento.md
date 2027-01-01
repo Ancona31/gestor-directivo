@@ -80,6 +80,10 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **1-ene-2027, 22:00 UTC · manda sobre todo lo de abajo:**
+  - **483 (bf28c2170): leído, sin falla; su revisión automática en verde; falta mandar el dictamen junto al del 484.** **484, sha nuevo 0865caa25:** solo agrega que el Resumen oiga «persona» y una prueba; lo leído y medido en 76b296cca sigue valiendo. La repetición con 50 personas, con la misma vara en los dos lados, corre en `p482/gente484b.sh` (termina con `FING`). La primera tanda no se usa para «ver lo ajeno»: la vara no era igual.
+  - **485 de Quirófano (668e3ea5d, pruebas, 168): leído, sin falla; MCP sí.** Falta correr en vivo sus 4 archivos y el dictamen.
+  - **487 de Piso (93a5aca71, 165 segunda parte, sin migración): leído, sin falla; MCP sí; ninguna otra pantalla de un paciente lee el censo entero.** Falta medir antes (d5008d626, `ant487`) y después (`dev487`) con una y 50 personas, con `VISTAS` y `VER_DE` en `gentio.mjs`. Piso corre diez casos de `programar-la-ultima` en teléfono. Menor: `src/lib/servidor/formatos.ts:494` lee los hilos de todo el servicio para un pendiente.
 - **1-ene-2027, 21:20 UTC · manda sobre todo lo de abajo:**
   - **165 de Piso (PR 481, 4dc8d0ae6, migraciones 1542 a 1544): PASA, entregado a Piso y al Project Manager.** 50 personas, 3 corridas y 3: abrir 10.8 → 5.2 s, ver lo ajeno 11.0 → 6.6, guardar 0.95 → 0.54 (pocas tomas). Con el 476 en los dos lados, 2 y 2: abrir 8.5 → 4.9. Solas: Censo 332 → 107 ms, pase 171 → 37, valoraciones 55 → 21. Respuestas idénticas. Con el 476, el Censo baja 43 a 45 %, no a la mitad. El pase sin estadísticas no se alarga. MCP sí.
   - **482 de Base (migración 1550, el aviso al confirmar): PASA, entregado a Base y al Project Manager** sobre ec47f0afa; ahora va en e3b268025 (solo cambia una línea de su prueba). 50 personas guardando cada 120 s, 3 y 3: abrir 12.0 → 12.3 s, sin diferencia. Una persona, menos de 1 ms por guardado.
