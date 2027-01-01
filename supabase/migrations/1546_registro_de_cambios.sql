@@ -85,6 +85,7 @@ begin
 end $$;
 
 -- «¿Qué cambió desde la última vez que leí?» Contesta {"acceso": false}, o el cursor nuevo y: «completa» (lee todo) o los cambios.
+-- Un cambio sin «sujeto» es de toda la clase (el renglón lleva el id del servicio): se relee completa.
 -- Todo en una consulta: el cursor nuevo y lo que se ve son de la misma foto. Se pide antes de leer los datos.
 create function app.cambios_desde(p_cursor text default null) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -121,7 +122,7 @@ begin
   end if;
   if v_desde is not null and pg_snapshot_xmax(v_desde) <= pg_snapshot_xmax(v_ahora) and pg_snapshot_xmin(v_desde) > v_borrado then
     select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('clase', r.clase, 'sujeto', r.sujeto, 'dia', r.dia))), '[]') into v_cambios
-      from (select distinct c.clase, c.sujeto, c.dia from (
+      from (select distinct c.clase, nullif(c.sujeto, c.servicio_id) as sujeto, c.dia from (
               select * from privado.registro_cambios a where a.servicio_id = any (t.servicios) and a.alcance = 'servicio' and a.tx >= pg_snapshot_xmin(v_desde)
               union all
               select * from privado.registro_cambios a where t.hospital and a.unidad_id = v_unidad and a.alcance = 'hospital' and a.tx >= pg_snapshot_xmin(v_desde)
