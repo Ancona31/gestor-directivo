@@ -224,9 +224,10 @@ async function decidir(request: NextRequest): Promise<NextResponse> {
         await conApariencia(request, cliente, fuera),
         typeof quien !== "string" &&
           !quien.nombreFijo &&
-          !quien.compartida &&
+          (!quien.compartida || (quien.estado === "vigente" && !seSabeQuienEntro(request))) &&
           !request.headers.has("next-router-prefetch")
-          ? // Equipo donde se elige el nombre, sin PIN: su estado no dice quién lo eligió.
+          ? // Equipo donde se elige el nombre, sin PIN, o la computadora del piso si el navegador ya no
+            // sabe quién la abrió: su estado no dice quién es.
             ((await leer(sesionVigente(cliente)))?.personal_declarado_id ?? quien)
           : quien,
       ),
@@ -491,6 +492,12 @@ async function conApariencia(
     fuera.cookies.set(COOKIE_APARIENCIA, valor, OPCIONES_COOKIE_APARIENCIA);
   }
   return fuera;
+}
+
+/** ¿La cookie dice quién abrió la computadora del piso? */
+function seSabeQuienEntro(request: NextRequest): boolean {
+  const quien = quienEntro(request.cookies.get(COOKIE_PERSONA)?.value);
+  return quien !== null && quien !== SIN_NOMBRE;
 }
 
 /**

@@ -12,7 +12,7 @@ import { resumenDePersona } from "@/lib/servidor/persona-pestana";
  * guardada en la sesión de dispositivo (no solo en el navegador).
  */
 export async function declararPersonal(personalId: string): Promise<{ error: string }> {
-  const cliente = await clienteServidor();
+  const cliente = await clienteServidor({ entrando: true });
   const { error } = await cliente.schema("app").rpc("declarar_personal", { personal: personalId });
   if (error) return { error: "No se pudo guardar. Vuelve a intentarlo." };
   // De quién es la pestaña desde ya; si esta respuesta no llega, lo dice el proxy en la que sigue.

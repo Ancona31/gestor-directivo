@@ -287,7 +287,7 @@ export interface Canje {
  * navegador (si la había) se cierra si es del mismo servicio. Null si el boleto ya no sirve.
  */
 async function canjear(boleto: string, equipo: string, recordar: boolean): Promise<Canje | null> {
-  const cliente = await clienteServidor();
+  const cliente = await clienteServidor({ entrando: true });
   const { data: previas } = await cliente.auth.getClaims().catch(() => ({ data: null }));
   const anterior = previas?.claims?.is_anonymous ? (previas.claims.sub as string) : null;
   const { data: alta, error: errorAlta } = await cliente.auth.signInAnonymously();
