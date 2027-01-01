@@ -732,6 +732,9 @@ begin
     -- 1546 · La libreta de cambios: la sesión solo pregunta; lo demás es interno.
     ('app.cambios_desde(text)', '{authenticated}'), ('app.temas_de_la_sesion()', '{}'), ('app.anotar_su_cuenta(uuid, uuid, uuid)', '{}'), ('app.anotar(uuid, uuid, text, uuid, date, text, uuid)', '{}'),
     ('app.pausar_registro(uuid, boolean)', '{}'), ('app.cambiar_epoca_del_registro()', '{}'), ('app.limpiar_registro_del_servicio(uuid)', '{}'), ('app.limpiar_registro_de_cambios()', '{}'),
+    -- 1550 · El aviso: la sesión pregunta sus canales; Realtime, si puede oír uno.
+    ('app.cambios_de_la_sesion()', '{authenticated}'), ('app.oye_cambios(text)', '{authenticated}'), ('app.canal_de_cambios(text, uuid, uuid, uuid, uuid)', '{}'),
+    ('app.leer_por_cambios(uuid, text, boolean)', '{}'), ('app.instalar_avisos_de_cambios()', '{}'),
     -- 1547 · Lo que arrastra un cambio al anotarlo: solo lo llaman los disparadores.
     ('app.anotar_en_quirofano(uuid[])', '{}'), ('app.anotar_lo_de_la_cirugia(uuid[])', '{}'), ('app.anotar_pedidos(uuid[])', '{}'), ('app.anotar_pedidos_una_vez(uuid[], uuid)', '{}'),
     -- 1532: internas; las usan app.sesion, app.jefe y app.moderador.

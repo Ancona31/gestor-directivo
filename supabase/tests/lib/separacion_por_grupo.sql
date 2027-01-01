@@ -42,7 +42,7 @@ insert into esperado_grupo values
   ('25', 53, 31, '744604'),  -- 1542 a 1544: la consulta de app.protocolo_detenciones pasó a app.protocolo_detenciones_fila, con la misma respuesta.
   ('26', 49, 25, '4e2348'),
   ('27', 50, 20, '5af94f'),
-  ('28', 37, 21, '71f9b2'),
+  ('28', 39, 23, '43b080'),
   ('29', 120, 47, '708f30'),
   ('2a', 39, 17, '25d2a7'),  -- 1542 a 1544: la consulta de app.urgencia_de pasó a app.urgencia_de_fila, con la misma respuesta.
   ('2b', 76, 25, 'a1b98d'),
@@ -65,4 +65,4 @@ insert into esperado_grupo values
   ('3c', 69, 33, 'd1f694'),
   ('3d', 73, 26, '82b9b0'),
   ('3e', 38, 32, 'c59ed7'),
-  ('3f', 78, 54, '2c54fd');
+  ('3f', 81, 55, '1ff9e5');

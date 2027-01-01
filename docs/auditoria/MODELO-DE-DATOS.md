@@ -78,6 +78,8 @@ I(`tabla`,`registro_id`,`ocurrido_en`) · I(`servicio_id`,`ocurrido_en`). Solo `
 
 **`privado.registro_estado`** — por servicio: `epoca`, `en_pausa`, `borrado_hasta`. `select app.pausar_registro(<servicio>)` deja de anotar y hace que **todo su hospital** lea completo, porque los servicios comparten Quirófano; con `false` se reanuda. Después de restaurar un respaldo: `select app.cambiar_epoca_del_registro()`.
 
+**`privado.lectura_por_cambios`** — interruptor por servicio y módulo (1550): encendido, la pantalla pregunta qué cambió en vez de releer todo. Se mueve con `select app.leer_por_cambios(<servicio>, 'piso', true)`; Quirófano cambia en todo el hospital. La sesión lee sus canales y módulos con `app.cambios_de_la_sesion()`. Al confirmar sale un aviso por grupo en `cambios:servicio:…`, `cambios:hospital:…` o `cambios:empresa:…`, solo con ids.
+
 ### Funciones auxiliares de RLS (`app.*`)
 
 ```sql

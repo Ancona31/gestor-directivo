@@ -85,7 +85,7 @@ Va por `GET /api/cambios` y no por una acción: Next manda las acciones de una e
 
 ### Retención, interruptor y convivencia
 - **Se guarda un día.** Limpia una tarea por hora, servicio por servicio, como `limpiar_guardados_recibidos`. Anota el número más alto que borró: un cursor anterior recibe lectura completa.
-- **Interruptor por módulo y servicio** (`public.lectura_por_cambios`), igual que `proteccion_guardados`: apagado, la pantalla oye y relee como hoy. Quirófano, en todos los servicios del hospital a la vez.
+- **Interruptor por módulo y servicio** (`privado.lectura_por_cambios`), igual que `proteccion_guardados`: apagado, la pantalla oye y relee como hoy. Quirófano, en todos los servicios del hospital a la vez.
 - **Freno de emergencia:** `app.pausar_registro(servicio)` deja de anotar y regresa ese servicio completo a la lectura de hoy; al reanudar, todos empiezan con lectura completa. Pausar y reanudar cambian la **época**: así se enteran las pantallas ya abiertas, en su siguiente pregunta. Sirve si anotar llegara a estorbar un guardado.
 - **Lo viejo sigue** hasta la fase 10: los disparadores, los dos canales y las huellas no se tocan. Cada pantalla oye lo viejo o lo nuevo, nunca ambos.
 
