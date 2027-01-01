@@ -7,10 +7,10 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 
 - **Ya unido y publicado hoy:** 469 (160) y 470 (166). El 31-dic: 464 a 468.
 - **Fila para unir, en este orden** (el ambiente de pruebas rechaza números menores):
-  1. **474** (Piso, 164, 1531, 06f8ef001): pasan Seguridad y Material, **unido el 1-ene, 17:36 UTC**; comprobar base y Vercel.
+  1. **474** (Piso, 164, 1531, 06f8ef001): pasan Seguridad y Material, **unido el 1-ene, 17:36 UTC**, publicado.
   2. **472** (Base, 162, 1532, c83ad4124): pasan Acceso y Seguridad, MCP sí, en verde, archivos vistos. Falta que Rendimiento diga que no hace más lento el censo y que Base termine 2,843 pruebas de navegador de Piso y Quirófano (unas dos horas desde las 17:11). Al publicarlo, una computadora compartida con la app ya abierta dirá «Tu sesión terminó» una vez, hasta recargar: ya se le dijo a Ángel; no hace falta esperar hora tranquila, no hay usuarios reales.
-  3. **473** (Base, 162, 1533): lo cerró Seguridad; falta Acceso, ver archivos y verde.
-  4. **471** (Administrativo, 161 parte 1, 1539, e539c03ca): pasan Acceso y Seguridad, MCP sí, en verde. Falta ver archivos. Topes del PM: los dijo por mensaje; sin texto nuevo.
+  3. **473** (Base, 162, 1533): 498056022, en verde; pasan Acceso y Seguridad, MCP sí, archivos vistos. Entra justo después del 472. Al publicarse, las fotos clínicas no abren unos minutos, hasta que estén base y app.
+  4. **471** (Administrativo, 161 parte 1, 1539, e539c03ca): pasan Acceso y Seguridad, MCP sí, en verde, archivos vistos. Luego el **475** (Acceso, 167, 1540, 3b8c68b39): pasan Base y Seguridad, archivos vistos; al unir el 472, avisar a Acceso para que lo pase a `develop`. El **476** (Base, último del 162, 1541) lo revisa Acceso. Topes del PM: los dijo por mensaje; sin texto nuevo.
 - **En construcción:** último punto del 162 (Base, 1541; topes aceptados por el PM); 167 (Acceso, 1540); 163, fase 3 (Base, desde la 1545; antes un PR corto, «1b», que aligera la sesión); 165 (Piso, 1542 a 1544). Base se detiene y avisa si anotar cada cambio cuesta más de 5 ms por guardado. La mejora con 50 personas se nota desde el quinto PR de la fase 3.
 - **Pregunta abierta con Ángel (reservada, en el chat): turnos, parte 2 del 161.** Botones «Solo avisar y quitar» (recomendado) o «También apartar 5». Hoy el jefe no puede quitar un turno, así que «Quitar» hace falta en las dos. Con su respuesta: **maqueta de Administrativo antes de construir**.
 - **Comando de Acceso en Supabase:** dado el 31-dic; sigue sin confirmar que lo corrió. No insistir en cada mensaje.
