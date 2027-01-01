@@ -35,7 +35,7 @@ create function pg_temp.avisos() returns text language plpgsql as $$
 declare v text;
 begin
   execute 'set constraints all immediate';
-  assert not exists (select from realtime.messages where topic like 'cambios:%' and (event <> 'cambios' or not private or (select count(*) from jsonb_object_keys(payload) k where k not in ('tx', 'completa', 'cambios', 'id')) > 0)), 'privado y sin nada de más';
+  assert not exists (select from realtime.messages where topic like 'cambios:%' and (event <> 'cambios' or not private or (select count(*) from jsonb_object_keys(payload) k where k not in ('tx', 'por', 'completa', 'cambios', 'id')) > 0)), 'privado y sin nada de más';
   select string_agg(format('%s %s: %s%s', split_part(topic, ':', 2), left(split_part(topic, ':', 3), 1), case when (payload ->> 'completa')::boolean then 'completa' end,
            (select string_agg(concat_ws(' ', x ->> 'clase', left(x ->> 'sujeto', 1), x ->> 'dia'), '+' order by x::text) from jsonb_array_elements(payload -> 'cambios') x)), ', ' order by topic) into v
     from realtime.messages where topic like 'cambios:%';
@@ -44,7 +44,7 @@ begin
   delete from privado.registro_cambios;
   return v;
 end $$;
-create function pg_temp.anota(h text, clase text, alcance text default 'servicio', dia date default null, n int default 1, empresa int default null) returns void language sql as $$
+create function pg_temp.anota(h text, clase text, alcance text default 'servicio', dia date default null, n int default 2, empresa int default null) returns void language sql as $$
   select app.anotar(pg_temp.id_de(pg_temp.hospital_de(h)), pg_temp.id_de(h), clase, pg_temp.id_de(h, n), dia, alcance, pg_temp.id_de(h, empresa)) $$;
 
 do $$
@@ -61,6 +61,12 @@ begin
   perform pg_temp.anota('a', 'pase');
   execute 'set constraints all immediate';
   assert (select payload ->> 'tx' from realtime.messages where topic like 'cambios:%') = v_tx, 'lleva su transacción';
+  perform pg_temp.avisos();
+  -- Quién lo hizo; y si es de toda la clase, va sin sujeto.
+  perform app.anotar(pg_temp.id_de('a'), pg_temp.id_de('a'), 'guardia', pg_temp.id_de('a'), null, 'servicio', null, pg_temp.id_de('a', 5));
+  execute 'set constraints all immediate';
+  assert (select payload @> jsonb_build_object('por', pg_temp.id_de('a', 5), 'cambios', jsonb_build_array('{"clase": "guardia"}'::jsonb)) and not (payload -> 'cambios' -> 0) ? 'sujeto'
+            from realtime.messages where topic like 'cambios:%'), 'quién y toda la clase';
   perform pg_temp.avisos();
   -- Lo que se anota al final, cuando ya se avisó, sale en otro.
   perform pg_temp.anota('a', 'pase');
@@ -150,6 +156,7 @@ begin
         assert array(select jsonb_array_elements_text(v -> 'canales') order by 1) = v_oye, format('%s de %s: le dicen los que oye', p.quien, h);
         v_modulos := case when h = 'a' then '["piso", "quirofano"]' when h = 'e' then '["quirofano"]' when h = 'b' then '["acceso"]' else '[]' end;
         assert v ->> 'modulos' = v_modulos, format('%s de %s: módulos %s', p.quien, h, v ->> 'modulos');
+        assert v ->> 'cursor' = app.cambios_desde(null) ->> 'cursor', 'y desde dónde preguntar';
       else
         assert v_oye = '{}' and v = '{"acceso": false}', format('%s de %s, sin acceso, oye %s', p.quien, h, v_oye);
       end if;
@@ -165,6 +172,15 @@ begin
   assert app.cambios_de_la_sesion() = '{"acceso": false}', 'sin sesión';
 end $$;
 reset role;
+-- En pausa un servicio, todo su hospital lee como antes; el otro hospital, no cambia.
+do $$
+begin
+  perform app.pausar_registro(pg_temp.id_de('e')), pg_temp.entrar('a', 'residente');
+  assert app.cambios_de_la_sesion() -> 'modulos' = '[]', 'en pausa';
+  perform pg_temp.entrar('b', 'residente');
+  assert app.cambios_de_la_sesion() -> 'modulos' = '["acceso"]', 'el otro hospital';
+  perform app.pausar_registro(pg_temp.id_de('e'), false);
+end $$;
 do $$
 declare v text;
 begin

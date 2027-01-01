@@ -2,7 +2,7 @@
 -- llega y el interruptor por módulo. Ninguna pantalla lo oye todavía: los canales de hoy siguen igual.
 --
 --  · Al confirmar un guardado sale un aviso por grupo: servicio, hospital y cada empresa. Lleva lo mismo que la libreta (clase,
---    id y día) y el número de la transacción, para que quien ya lo leyó no pregunte. Nunca nombres ni textos.
+--    id y día), quién lo hizo y el número de la transacción, para que quien ya lo leyó no relea. Nunca nombres ni textos.
 --  · El aviso solo sirve para preguntar pronto. Si falla o se pierde, el guardado vale igual y la libreta lo tiene.
 --  · Qué canales oye cada quien lo decide la base con su sesión; nadie puede mandar desde el navegador.
 
@@ -43,12 +43,12 @@ begin
     for g in
       select r.canal, count(*) as n, jsonb_agg(jsonb_strip_nulls(jsonb_build_object('clase', r.clase, 'sujeto', r.sujeto, 'dia', r.dia))) filter (where r.orden <= 50) as cambios
         from (select d.*, row_number() over (partition by d.canal) as orden
-                from (select distinct app.canal_de_cambios(c.alcance, c.unidad_id, c.servicio_id, c.empresa_id) as canal, c.clase, c.sujeto, c.dia
+                from (select distinct app.canal_de_cambios(c.alcance, c.unidad_id, c.servicio_id, c.empresa_id) as canal, c.clase, nullif(c.sujeto, c.servicio_id) as sujeto, c.dia
                         from privado.registro_cambios c where c.tx = new.tx) d) r
        group by r.canal
     loop
       execute 'select realtime.send($1, $2, $3, true)'
-        using jsonb_build_object('tx', new.tx::text, 'completa', g.n > 50, 'cambios', case when g.n > 50 then '[]' else g.cambios end), 'cambios', g.canal;
+        using jsonb_build_object('tx', new.tx::text, 'por', new.por, 'completa', g.n > 50, 'cambios', case when g.n > 50 then '[]' else g.cambios end), 'cambios', g.canal;
     end loop;
   exception when others then
     raise warning 'Registro de cambios: no se pudo avisar (%)', sqlerrm;
@@ -89,11 +89,13 @@ begin
   end if;
 end $$;
 
--- Lo que necesita una pantalla al abrir: qué canales oír y en qué módulos ya se lee por cambios.
+-- Lo que necesita una pantalla al abrir, antes de leer sus datos: desde dónde preguntar después, qué canales oír y en qué
+-- módulos ya se lee por cambios. Con un servicio del hospital en pausa, en ninguno: se lee como antes.
 create function app.cambios_de_la_sesion() returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
   t record;
+  v_modulos text[];
 begin
   select array_agg(app.canal_de_cambios(x.alcance, x.unidad_id, x.servicio_id, x.empresa_id) order by x.alcance, x.empresa_id) as canales, min(x.persona_id::text)::uuid as persona
     into t from app.temas_de_la_sesion() x;
@@ -101,9 +103,10 @@ begin
     return '{"acceso": false}';
   end if;
   -- El interruptor es el del servicio de la persona: la colegiada y el proveedor no tienen otro.
-  return jsonb_build_object('acceso', true, 'canales', to_jsonb(t.canales),
-    'modulos', to_jsonb(array(select l.modulo from privado.lectura_por_cambios l join public.personal p on p.servicio_id = l.servicio_id and p.unidad_id = l.unidad_id
-                               where p.id = t.persona and l.activo order by 1)));
+  select array_agg(l.modulo order by l.modulo) into v_modulos
+    from public.personal p join privado.lectura_por_cambios l on l.servicio_id = p.servicio_id and l.unidad_id = p.unidad_id and l.activo
+   where p.id = t.persona and not exists (select from privado.registro_estado e where e.unidad_id = p.unidad_id and e.en_pausa);
+  return jsonb_build_object('acceso', true, 'cursor', app.cambios_desde(null) -> 'cursor', 'canales', to_jsonb(t.canales), 'modulos', to_jsonb(coalesce(v_modulos, '{}')));
 end $$;
 
 -- ── Quién puede oír ──────────────────────────────────────────────────────────────
