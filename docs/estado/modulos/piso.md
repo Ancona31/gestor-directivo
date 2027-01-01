@@ -83,7 +83,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 1-ene, 20:13 UTC (el más nuevo)
+## RELEVO 1-ene, 21:49 UTC (el más nuevo)
+- **PR 481 UNIDO** (165, primera parte). Rendimiento, con 50 personas: abrir de 10.8 a 5.2 s.
+- **165, segunda parte → PR 487**, sha 93a5aca71, rama `piso/un-solo-paciente`, árbol `/home/user/piso-lecturas`, sin migración (el PM apartó 1560 a 1563 por si hicieran falta). Falta: verde, Rendimiento y REPORTE al PM.
+- **Cabo abierto del 487:** 13 casos de `programar-la-ultima` en teléfono fallan; tres ya fallan igual en develop. Se comprueban los otros diez y la causa (parece el festivo de prueba); luego avisar a Quirófano.
+- **PR 484 de Base (163):** aprobado para unirse apagado. Para encenderlo falta que el Resumen escuche `persona` y sus pruebas de navegador.
+
+## RELEVO 1-ene, 20:13 UTC
 - **165, primera parte → PR 481**, sha 4dc8d0ae6, rama `piso/lecturas-ligeras`. Base autorizó 1299, 1486 y las huellas de la 1487. Falta: verde, Rendimiento con 50 personas y REPORTE al PM.
 - **165, segunda parte:** en construcción, rama local `piso/un-solo-paciente` sobre la anterior (`/home/user/piso-lecturas`). `leerCensoDelDia(cliente, ahora, { estancias })`: Base usa esa firma en su PR 7.
 - **163, PR 5 de Base** (rama `base/fase-3-marco`): aceptó las siete correcciones; revisarlo cuando avise.
