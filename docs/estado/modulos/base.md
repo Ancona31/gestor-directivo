@@ -2,6 +2,15 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **Decimocuarta nota, 1-ene-2027 17:56 UTC** (manda sobre las anteriores en números y orden).
+> - **472** (1532): en verde. Falta que termine la corrida de navegador de Piso y Quirófano sobre c83ad4124 y decirle al Project Manager si salen todas. Ya se ven caídas de WebKit (no está instalado: es el ambiente) y tres por clasificar, solas y contra `develop`: `choque-contratos-material:453`, `columnas-tipo-hospital:625` y `complemento-dx:56`. No tocar la base de Docker ni el puerto 3540 hasta que termine.
+> - **473** (1533): en verde, espera a Acceso. **475** de Acceso (1540): revisado, pasa, dictamen enviado.
+> - **476**, rama `base/preguntar-una-vez`, migración **1545**, parte de la rama del 472: al leer, la sesión se averigua una vez (solo en transacción de solo lectura que no ha escrito). Censo: 180 ms en `develop`, 190 con el 472, 123 con este. Lo revisan Acceso y Rendimiento (50 personas). Si se une antes que las 1542 a 1544 de Piso, hay que pedir otro número.
+> - **Archivos**, rama `base/orden-en-los-archivos`, migración **1541**, parte de la del 473: bd:todo pasa (660 y 1487 puestas al día). Falta el navegador (`archivos`, `censo-adjuntos` con su prueba nueva del tope, que conserva la foto), comprobar `bd.ts` generándolo, ensayo sin superusuario, PR, y avisar a Acceso y Seguridad.
+> - **Libreta**, rama `base/fase-3-libreta`, migración **1546**: su .sql y su .sh pasan. Falta: lista blanca de la 999 (todas `{}` salvo `cambios_desde`, `{authenticated}`); en la 1486, `cambios_desde` contesta siempre distinto por el cursor: decir su porqué o probarla con él quitado; en la 1487, subir dos grupos (busca por el hospital entero y por la empresa, a propósito); `bd.ts`; medir lo que cuesta anotar en un guardado (tope 5 ms, 10 en p95); y el PR. Después, los PR 2 a 8 del plan.
+> - **Piso, pedido 165:** diseño aceptado (1542 a 1544): `censo_del_dia`, `pase_de_visita` e `hilos_de_valoracion` reciben al final `p_estancias uuid[]`; sirve para el PR 7. No tocar esas funciones, `censo_filas` ni `censo_reglas` mientras construye. `numero`, `comparteCama` y el orden los arma la app con la lista completa.
+> - Avisar a Rendimiento antes del PR 4 (su guion supone que todos releen todo).
+
 ## Qué funciona hoy
 - **Separación:** casi todas las tablas llevan unidad y servicio, y el servicio sale de la sesión. En la auditoría del 30-nov un hospital no pudo ver ni tocar lo de otro **[doc]**.
 - **Bitácora** (`auditoria.cambios`): guarda qué cambió, quién y cuándo, encadenada por servicio. Cubre todas las tablas revisadas para la fase 1.
