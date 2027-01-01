@@ -144,6 +144,9 @@ export type Database = {
 "anfitrion_quirofano":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"anotar":
+{ Args: { "p_alcance"?: string,"p_clase": string,"p_dia"?: string,"p_empresa"?: string,"p_servicio": string,"p_sujeto": string,"p_unidad": string }; Returns: undefined
+                           },
 "antecedente_abierto":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
                            },
@@ -571,6 +574,9 @@ export type Database = {
 "camas_libres":
 { Args: { "servicio": string }; Returns: Json
                            },
+"cambiar_epoca_del_registro":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "cambio_de_activo":
 { Args: { "p_persona": string }; Returns: number
                            },
@@ -583,6 +589,9 @@ export type Database = {
 { Args: { "desde"?: string,"hasta"?: string,"limite"?: number }; Returns: {
               "ambito": string,"antes": Json,"campos": (string)[],"despues": Json,"id": number,"ip": unknown,"navegador": string,"ocurrido_en": string,"operacion": string,"personal_declarado_id": string,"personal_nombre": string,"registro_id": string,"sesion_id": string,"tabla": string
             }[]
+                           },
+"cambios_desde":
+{ Args: { "p_cursor"?: string }; Returns: Json
                            },
 "cambios_proveedor_material":
 { Args: { "p_contrato"?: string }; Returns: {
@@ -4262,6 +4271,12 @@ export type Database = {
 "limpiar_guardados_recibidos":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"limpiar_registro_de_cambios":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"limpiar_registro_del_servicio":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
 "lista_como_quedo":
 { Args: { "p_ahora": (string)[],"p_dejo": (string)[],"p_nueva": (string)[],"p_visto": (string)[] }; Returns: boolean
                            },
@@ -5425,6 +5440,9 @@ export type Database = {
 { Args: { "auth_user": string,"sesion": string }; Returns: {
               "contador": number,"id": string,"llave_publica": string,"transportes": (string)[]
             }[]
+                           },
+"pausar_registro":
+{ Args: { "p_pausa"?: boolean,"p_servicio": string }; Returns: undefined
                            },
 "pedido_material":
 { Args: { "p_cirugia": string,"p_estancia": string }; Returns: Json
@@ -6933,6 +6951,11 @@ export type Database = {
                            },
 "telegram_colegiada":
 { Args: { "p": string,"p_quien": string }; Returns: string
+                           },
+"temas_de_la_sesion":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "alcance": string,"empresa_id": string,"persona_id": string,"servicio_id": string,"unidad_id": string
+            }[]
                            },
 "texto_breve_pendiente":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: string

@@ -32,7 +32,7 @@ insert into esperado_grupo values
   ('1b', 42, 26, '0b7878'),  -- 1542 a 1544: app.censo_del_dia cambió de firma: ahora recibe la lista (uuid[]), con la misma respuesta.
   ('1c', 78, 38, '7b0a2e'),
   ('1d', 58, 44, 'bf854f'),
-  ('1e', 44, 31, '97c715'),
+  ('1e', 48, 35, '928906'),
   ('1f', 41, 32, 'd3a69d'),
   ('20', 80, 24, '68d971'),
   ('21', 84, 30, 'e579cf'),
@@ -57,7 +57,7 @@ insert into esperado_grupo values
   ('34', 52, 26, 'd41cb6'),
   ('35', 36, 18, 'abe3a2'),
   ('36', 44, 28, '39d4e8'),
-  ('37', 60, 42, '9bd8d0'),
+  ('37', 61, 42, '582410'),
   ('38', 40, 13, '3b863a'),
   ('39', 40, 20, '27e872'),
   ('3a', 49, 22, '9b1f2a'),

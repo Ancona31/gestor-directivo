@@ -222,6 +222,8 @@ grep -q "Tabla sin clasificar en supabase/demo/vaciar-pacientes.sql: public.prue
 [[ "$(foto_todo)" == "$antes" ]] || falla "el vaciado rechazado cambió algo (no hubo rollback)"
 echo "✓ tabla sin clasificar en modo estricto: se detiene y no cambia nada"
 
+# Registro de cambios (1546): un cambio anotado en cada servicio. Al vaciar se va, y cambia la época.
+sql -c "select app.anotar(unidad_id, id, 'paciente', gen_random_uuid()) from public.servicios" >/dev/null
 # 2. Vaciar de verdad (no estricto: la tabla nueva con estancia_id se vacía por su llave).
 conservadas_antes="$(foto_conservadas)"
 bitacora_conservada_antes="$(sql -c "select count(*) from auditoria.cambios
@@ -272,6 +274,9 @@ begin
            where tabla in ('public.personal', 'public.camas', 'public.guardias', 'public.residentes', 'public.medicos_base',
                            'public.configuracion_servicio', 'public.unidades', 'public.servicios')) = $bitacora_conservada_antes,
     'se perdió bitácora de lo que se conserva';
+  -- Registro de cambios: vacío, y con época nueva en todos los servicios (las pantallas leen todo).
+  assert not exists (select from privado.registro_cambios), 'registro de cambios';
+  assert (select count(*) from privado.registro_estado) = (select count(*) from public.servicios), 'época del registro';
   -- Las dos unidades conservan a su gente, sus camas y sus guardias.
   assert (select count(*) from public.personal where unidad_id = '5e3d0000-0000-4000-8000-0000000dba01') = 3, 'personal de B';
   assert (select count(*) from public.camas where unidad_id = '5e3d0000-0000-4000-8000-0000000dba01' and activa) = 3, 'camas de B';

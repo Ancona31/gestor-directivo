@@ -496,8 +496,8 @@ end $$;
 -- Toda función, reciba ids o no, contesta lo mismo en el «a» esté o no el «b»: ni un renglón ni un conteo dependen de él.
 -- El número de renglón de la bitácora (`secuencia`, `cambio_id`) corre para todos los hospitales y no cuenta.
 create temp table al_azar (funcion text primary key) on commit drop;
-insert into al_azar values  -- Contestan un código nuevo cada vez.
-  ('fn_cambiar_direccion_hospital'), ('fn_cambiar_invitacion'), ('fn_crear_enlace_piso'), ('generar_codigo_telegram_jefe');
+insert into al_azar values  -- Contestan un código nuevo cada vez; la libreta, un cursor (lo que ve cada quien se prueba en la 1546).
+  ('cambios_desde'), ('fn_cambiar_direccion_hospital'), ('fn_cambiar_invitacion'), ('fn_crear_enlace_piso'), ('generar_codigo_telegram_jefe');
 create function pg_temp.contestan() returns table (firma text, quien text, r text) language sql as $$
   select set_config('pruebas.clave', pg_temp.id_de('c')::text, true);
   -- Lo que cambió del otro hospital o del otro servicio también cuenta: puede contestar igual y haberles cambiado algo.
