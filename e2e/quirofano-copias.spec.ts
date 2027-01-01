@@ -54,9 +54,14 @@ test.beforeAll(async () => {
         `select app.guardar_programacion_del_servicio('${e.servicioId}', ${alas2359(e.dia(n - 1), e.unidadId)})`,
       ),
     ).toBe("t");
-  // Una colegiada de viernes a jueves, ya terminada, y su copia.
+  // Una colegiada de viernes a jueves, ya terminada, y su copia. La tarea de cada minuto pudo abrir la suya
+  // mientras se sembraba: se quita con su candado, para que no se encimen.
   ciclo = uuid(
-    psql(`insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en,
+    psql(`do $$ begin
+            perform pg_advisory_xact_lock(hashtextextended('colegiada_ciclos:${e.unidadId}', 0));
+          end $$;
+          delete from public.colegiada_ciclos where unidad_id = '${e.unidadId}';
+          insert into public.colegiada_ciclos (unidad_id, servicio_id, junta_id, semana, rango, carga_desde, junta_en,
                  limite_en, dia_junta)
           select '${e.unidadId}', '${e.servicioId}', j.id, '${e.lunes}', daterange('${e.dia(-3)}', '${e.dia(4)}'),
                  now() - interval '1 hour', now() + interval '1 day', now() + interval '1 day 3 hours', '${e.dia(-4)}'
