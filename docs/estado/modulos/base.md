@@ -86,6 +86,10 @@ Reparto confirmado por el Project Manager el 24-dic. `P` = `src/app/(personal)`,
 - **Pedido 2026-12-27-126** (Base lleva la preparación para MCP): revisar todo lo construido contra esas reglas. **No empezar** hasta que el PM avise: entra cuando todas las sesiones entreguen al 100 %.
 - 385 y 389: sí cumplen (avisado al PM; lo confirma Acceso).
 
+## AHORA: 1-ene-2027, undécima nota (manda sobre las de abajo)
+**Pedido 126: entregado al PM por mensaje** (revisión contra las reglas de MCP, solo lectura, `develop` 75a15bf1d). Nada en curso: espero orden. Base no corrige nada de esa lista; va a Ángel y corrige el dueño de cada módulo. Lo que construyó Base lo revisa Rendimiento.
+Orden propuesto: 1) tablero del jefe y lista de personas armados en la pantalla; 2) altas y códigos atados al navegador; 3) limpieza y pasos en acciones de Piso; 4) los 14 archivos de la lista `base` de `capas-permitidas.json`; 5) errores comparados a mano, al tocar cada archivo. Aparte: consultas por periodo que no existen y la identidad del conector (§6.1, decide Ángel).
+
 ## AHORA: 1-ene-2027, 12:40 UTC, décima nota (manda sobre las de abajo)
 - **Pedido en curso: 126**, orden del PM del 1-ene 12:02 UTC. Revisar todo lo construido contra las reglas del conector MCP (`CLAUDE.md` y `docs/auditoria-arquitectura.md` §6). **Solo lectura: no corregir ni abrir PR de código.** Lo de Base lo revisa Rendimiento. Una falla de seguridad va solo por mensaje.
 - **Entrega:** reporte de una página por mensaje al PM: los cinco primeros en orden; lo que no cumple, por módulo y causa (qué es, dónde, qué impide, tamaño, quién lo corrige, si cambia algo visible); qué ya cumple; qué no se pudo revisar. Nada que sea solo gusto. Escribir solo al terminar.
