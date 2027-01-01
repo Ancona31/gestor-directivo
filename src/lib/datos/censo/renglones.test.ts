@@ -225,6 +225,21 @@ describe("el censo por partes", () => {
     expect(juntarCenso(pagina, cursor, SIN_SUELTOS)).toBe(pagina);
   });
 
+  it("si no se sabe cuál se leyó después, vale la página: se apagó el registro o se reinició", async () => {
+    const b = base(3);
+    b.tx += 1;
+    const s = conRenglones(SIN_SUELTOS, (await b.solo(id(1)))!, b.cursor());
+    b.filas.set(id(1), { ...b.filas.get(id(1))!, grave: true });
+    const nueva = await b.completo();
+    expect(juntarCenso(nueva, null, s)).toBe(nueva);
+    expect(bastanRenglones(nueva, null, new Set([id(1)]), 0)).toBe(false);
+    const otro = `${"f".repeat(16)}.${b.cursor().split(".")[1]}`;
+    expect(juntarCenso(nueva, otro, s)).toBeNull();
+    // Ya con la libreta nueva, un renglón de la anterior no cuenta.
+    const s2 = conRenglones(s, (await b.solo(id(2)))!, otro.replace(/:\d+:/, ":99:"));
+    expect(sinHora(juntarCenso(nueva, otro, s2))).toEqual(sinHora(nueva));
+  });
+
   it("empezó otro día de la bitácora: se lee todo", async () => {
     const b = base(3);
     const pagina = await b.completo();
@@ -236,13 +251,15 @@ describe("el censo por partes", () => {
   });
 
   it("no se lee por renglón si son muchos, si alguien no estaba o si la página ya es vieja", async () => {
-    const pagina = await base(20).completo();
+    const b = base(20);
+    const pagina = await b.completo();
+    const cursor = b.cursor();
     const unos = (...n: number[]) => new Set(n.map(id));
-    expect(bastanRenglones(pagina, unos(1, 2), 0)).toBe(true);
-    expect(bastanRenglones(pagina, unos(1, 99), 0)).toBe(false);
-    expect(bastanRenglones(pagina, unos(1), VIGENCIA_PAGINA_MS + 1)).toBe(false);
+    expect(bastanRenglones(pagina, cursor, unos(1, 2), 0)).toBe(true);
+    expect(bastanRenglones(pagina, cursor, unos(1, 99), 0)).toBe(false);
+    expect(bastanRenglones(pagina, cursor, unos(1), VIGENCIA_PAGINA_MS + 1)).toBe(false);
     const muchos = Array.from({ length: MAXIMO_RENGLONES + 1 }, (_, i) => i + 1);
-    expect(bastanRenglones(pagina, unos(...muchos), 0)).toBe(false);
+    expect(bastanRenglones(pagina, cursor, unos(...muchos), 0)).toBe(false);
   });
 
   it("con un aviso del jefe por enseñar se lee la página, que es quien lo trae", async () => {

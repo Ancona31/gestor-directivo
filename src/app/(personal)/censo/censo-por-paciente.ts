@@ -38,8 +38,8 @@ export function useCensoPorPaciente(censo: CensoDelDia): CensoDelDia {
   useEffect(
     () =>
       porPaciente((estancias, hasta) => {
-        const { censo: pagina, llego, sueltos: antes } = actual.current;
-        if (!bastanRenglones(pagina, estancias, Date.now() - llego)) return null;
+        const { censo: pagina, cursor: leida, llego, sueltos: antes } = actual.current;
+        if (!bastanRenglones(pagina, leida, estancias, Date.now() - llego)) return null;
         if (yaLeidos(antes, estancias, hasta)) return Promise.resolve(true);
         return leerAparte("renglonesDelCenso", { estancias: [...estancias] })
           .then((r) => {

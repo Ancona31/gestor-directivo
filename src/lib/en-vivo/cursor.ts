@@ -125,6 +125,12 @@ export function cubre(nuevo: string | null, antes: string | null): boolean {
   );
 }
 
+/** ¿Se pueden comparar? Cambia al reiniciar el registro o lo que puede ver quien mira. */
+export const mismoSello = (a: string | null, b: string | null): boolean => {
+  const sello = leerCursor(a)?.sello;
+  return sello !== undefined && sello === leerCursor(b)?.sello;
+};
+
 /** ¿Esa huella es un cursor? Si no, el servicio sigue con la huella de antes. */
 export const esCursor = (huella: string | null | undefined): boolean =>
   typeof huella === "string" && CURSOR.test(huella);

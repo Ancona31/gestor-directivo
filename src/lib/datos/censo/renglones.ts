@@ -5,7 +5,7 @@
  *
  * Lo puro. Lo que lee el servidor está en `leer-renglones.ts`, y cuándo se usa, en `censo-por-paciente.ts` de la pantalla.
  */
-import { cubre, llegaHasta, type Hasta } from "@/lib/en-vivo/cursor";
+import { cubre, llegaHasta, mismoSello, type Hasta } from "@/lib/en-vivo/cursor";
 import { censoDeTodos } from "./de-todos";
 import type { CensoDelDia, CensoDelServicio, Contado, PacienteSuelto } from "./lectura";
 
@@ -39,12 +39,14 @@ export function conRenglones(s: Sueltos, r: RenglonesDelCenso, cursor: string): 
   return { renglones, ultimo: { ...ultimo, cursor } };
 }
 
-/** ¿Se puede leer solo a estos? Si entró alguien, son muchos o la página ya es vieja, no. */
+/** ¿Se puede leer solo a estos? Si entró alguien, son muchos o la página ya es vieja o no dice de cuándo es, no. */
 export const bastanRenglones = (
   censo: CensoDelDia,
+  cursor: string | null,
   estancias: ReadonlySet<string>,
   edadMs: number,
 ): boolean =>
+  cursor !== null &&
   estancias.size <= MAXIMO_RENGLONES &&
   edadMs <= VIGENCIA_PAGINA_MS &&
   [...estancias].every((e) => censo.pacientes.some((p) => p.estancia_id === e));
@@ -54,21 +56,24 @@ export const yaLeidos = (s: Sueltos, estancias: ReadonlySet<string>, hasta: Hast
   [...estancias].every((e) => llegaHasta(s.renglones.get(e)?.cursor, hasta));
 
 /**
- * La página con sus renglones sueltos. Uno que la página ya trae (se leyó después) no cuenta. null: no cuadran;
- * entró o salió alguien, o empezó otro día de la bitácora, y hay que leer todo.
+ * La página con sus renglones sueltos. Uno que la página ya trae (se leyó después) no cuenta. null: no cuadran (entró
+ * o salió alguien, empezó otro día de la bitácora o no se sabe cuál se leyó después) y hay que leer todo; mientras,
+ * vale la página.
  */
 export function juntarCenso(
   censo: CensoDelDia,
   cursor: string | null,
   { renglones, ultimo }: Sueltos,
 ): CensoDelDia | null {
-  // El último se leyó después que los demás: si la página lo trae, trae a todos.
-  if (!ultimo || (cursor !== null && cubre(cursor, ultimo.cursor))) return censo;
+  // El último se leyó después que los demás: si la página lo trae, trae a todos. Sin cursor no hay cómo saber cuál
+  // es más nuevo (se apagó el registro con la pantalla abierta) y lo que llega es siempre la página: gana ella.
+  if (!ultimo || cursor === null || cubre(cursor, ultimo.cursor)) return censo;
+  if (!mismoSello(cursor, ultimo.cursor)) return null;
   if (ultimo.servicio.desde !== censo.desde || ultimo.orden.length !== censo.pacientes.length)
     return null;
   const de = new Map<string, PacienteSuelto>(censo.pacientes.map((p) => [p.estancia_id, p]));
   for (const [id, r] of renglones)
-    if (de.has(id) && !(cursor !== null && cubre(cursor, r.cursor))) de.set(id, r.p);
+    if (de.has(id) && mismoSello(cursor, r.cursor) && !cubre(cursor, r.cursor)) de.set(id, r.p);
   const pacientes = ultimo.orden.flatMap((id) => de.get(id) ?? []);
   if (pacientes.length !== ultimo.orden.length) return null;
   const { servicio, contado } = ultimo;
