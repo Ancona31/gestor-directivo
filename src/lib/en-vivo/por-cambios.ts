@@ -89,6 +89,13 @@ export const interesaA = (pantalla: PantallaQueMira) => {
 export const estanciaDe = (c: Cambio): string | null =>
   DE_UN_PACIENTE.has(c.clase) ? c.sujeto : null;
 
+/** De quiénes cambió algo, si todo lo que cambió es de pacientes con nombre; si no, null. */
+export function soloDePacientes(c: LoQueCambio): ReadonlySet<string> | null {
+  if (c === "todo") return null;
+  const suyas = c.map(estanciaDe);
+  return suyas.every((e) => e !== null) ? new Set(suyas) : null;
+}
+
 /** ¿Le toca a una ficha abierta? (a la de ese paciente, o a todas si no dice de quién). */
 export const esDeUnPaciente = (c: Cambio): boolean => DE_UN_PACIENTE.has(c.clase);
 

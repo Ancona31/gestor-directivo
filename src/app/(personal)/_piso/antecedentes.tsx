@@ -44,8 +44,8 @@ export function useAntecedentesDelPiso({
   versionCenso,
   ...de
 }: Omit<PantallaDelPiso, "version" | "refrescar"> & {
-  /** Cuándo se leyó el censo que se ve (`generado_en`). */
-  versionCenso: string | undefined;
+  /** Cuándo se leyó lo que se ve de ese paciente (`generado_en`). */
+  versionCenso: (estanciaId: string) => string | undefined;
 }): { valor: AntecedentesDelPiso; tarjeta: ReactNode } {
   const router = useRouter();
   const { estados, tarjeta } = useVistaDeAntecedentes();
@@ -57,7 +57,7 @@ export function useAntecedentesDelPiso({
   useEffect(
     () =>
       cola.conPantalla({
-        version: () => actual.current.versionCenso,
+        version: (e) => actual.current.versionCenso(e),
         avisar: (a) => actual.current.avisar(a),
         revisar: (r) => actual.current.revisar(r),
         ocultar: (id) => actual.current.ocultar(id),
@@ -77,7 +77,7 @@ export function useAntecedentesDelPiso({
       abierta: (e, p) => estado(e, p)?.abierta ?? false,
       vigente: (e, p, anotado) => {
         const s = estado(e, p);
-        return s && baseVale(s, versionCenso) ? s.base!.quedo : anotado;
+        return s && baseVale(s, versionCenso(e)) ? s.base!.quedo : anotado;
       },
     }),
     [estado, versionCenso],
@@ -157,7 +157,7 @@ export function useAntecedente({
   const conTodo = conLaCola(pregunta, hayYa, enCola);
   // Detenida, lo que falta no se enseña como anotado: va aparte, por su nombre.
   const hay = detenida ? hayYa : conTodo;
-  const dichoPorLaBase = s && baseVale(s, piso.versionCenso) ? s.base!.abierta : undefined;
+  const dichoPorLaBase = s && baseVale(s, piso.versionCenso(estanciaId)) ? s.base!.abierta : undefined;
   const preguntaAbierta = dichoPorLaBase ?? (pendienteId !== null && !piso.oculto(pendienteId));
   const poner = (c: Parameters<typeof cola.poner>[1]) => cola.poner(de, c);
   const encolar = (cambio: CambioAntecedente) =>

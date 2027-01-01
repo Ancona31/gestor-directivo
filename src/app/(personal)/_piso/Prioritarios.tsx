@@ -155,7 +155,7 @@ export function useAccionesPrioritario(
           enSegundoPlano(async () => {
             const espera = piso.esperados.esperar({ acto: "no_se_pudo", id: p.pendienteId });
             const id = `prioritario:${p.id}`;
-            const desde = piso.versionCenso ?? p.marcadaEn;
+            const desde = piso.versionCenso(p.estanciaId) ?? p.marcadaEn;
             const r = await colaDeNoSePudo.decir({
               id,
               pendientes: [p.pendienteId],

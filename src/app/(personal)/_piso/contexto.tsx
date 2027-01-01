@@ -355,8 +355,8 @@ interface ValorPiso {
     /** Se abrió al recabarlo. */
     hoja?: PendienteDeHoja;
   }) => void;
-  /** Cuándo se leyó el censo que se ve: distingue lo que ya trae el último guardado. */
-  versionCenso: string | undefined;
+  /** Cuándo se leyó lo que se ve de ese paciente: distingue lo que ya trae el último guardado. */
+  versionCenso: (estanciaId: string) => string | undefined;
   /** Sube cada vez que se guarda una foto de pendiente: las listas de adjuntos se vuelven a leer. */
   versionFotos: number;
   /** Horas a partir de las cuales un pendiente abierto es alerta (banderas.censo, 0142). */
@@ -481,6 +481,8 @@ export function ProveedorPiso({
     pendientes: readonly PendienteAbierto[];
     diagnostico?: Parameters<typeof formatoDiagnostico>[0];
     donadores?: DonadoresPaciente;
+    /** Cuándo se leyó, si fue después que la página. */
+    leidoEn?: string;
   }[];
   /** Rol de quien mira (0401). Sin él, como hasta ahora (el jefe por `esJefe`). */
   rol?: RolPiso;
@@ -489,7 +491,7 @@ export function ProveedorPiso({
    * «Preparar para mañana» ya confirmadas, que a partir de ahí vienen en los datos.
    */
   versionDatos?: string;
-  /** Cuándo se leyeron `pacientes` (`censo.generadoEn`): dice si traen ya lo que contestó la base (antecedentes). */
+  /** Cuándo se leyó la página (`censo.generadoEn`): dice si `pacientes` trae ya lo que contestó la base (antecedentes). */
   versionCenso: string | undefined;
   esJefe?: boolean;
   cuotaAdjuntos?: { archivos: number; mb: number };
@@ -508,6 +510,13 @@ export function ProveedorPiso({
       ),
     [pacientes],
   );
+  /** Cambia con cada lectura de la página, no con la de un renglón suelto. */
+  const pagina = versionCenso ?? pacientes;
+  const versionDe = useCallback(
+    (estanciaId: string) =>
+      pacientes?.find((p) => p.estancia_id === estanciaId)?.leidoEn ?? versionCenso,
+    [pacientes, versionCenso],
+  );
   const { alDeshacer: seDeshizo, regreso } = useRegreso(registro);
   const esperados = useCrearEsperados();
   const [ocultos, setOcultos] = useState<ReadonlySet<string>>(() => new Set());
@@ -515,7 +524,7 @@ export function ProveedorPiso({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- llegó una lectura nueva del servidor
     setReabiertos(alLeerDeNuevo);
-  }, [pacientes, versionDatos]);
+  }, [pagina, versionDatos]);
   const [pedidosAqui, setPedidosAqui] = useState<readonly string[]>([]);
   const [tareas, setTareas] = useState<TareasOptimistas>(() => new Map());
   const toques = useRef(0);
@@ -535,10 +544,10 @@ export function ProveedorPiso({
       ),
     [pacientes],
   );
-  const pintado = useRef<{ de: typeof pacientes | null; en: number }>({ de: null, en: 0 });
+  const pintado = useRef<{ de: typeof pagina | null; en: number }>({ de: null, en: 0 });
   useEffect(() => {
-    if (pintado.current.de !== pacientes) pintado.current = { de: pacientes, en: Date.now() };
-  }, [pacientes]);
+    if (pintado.current.de !== pagina) pintado.current = { de: pagina, en: Date.now() };
+  }, [pagina]);
   // Lo recién agregado que ya viene en los datos deja de pintarse como «Guardando».
   useEffect(() => {
     if (pacientes) enCamino.llegaron(pacientes);
@@ -855,7 +864,7 @@ export function ProveedorPiso({
     [],
   );
   const { valor: antecedentes, tarjeta: choqueDeAntecedente } = useAntecedentesDelPiso({
-    versionCenso,
+    versionCenso: versionDe,
     avisar: mostrar,
     revisar,
     ocultar,
@@ -1561,7 +1570,7 @@ export function ProveedorPiso({
       evidencia,
       subirEstudio,
       versionFotos,
-      versionCenso,
+      versionCenso: versionDe,
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
@@ -1601,7 +1610,7 @@ export function ProveedorPiso({
       evidencia,
       subirEstudio,
       versionFotos,
-      versionCenso,
+      versionDe,
       umbralAntiguedad,
       umbralFuera,
       umbralEspera,
