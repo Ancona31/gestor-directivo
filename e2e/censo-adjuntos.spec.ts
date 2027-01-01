@@ -11,6 +11,7 @@ import {
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
+  psql,
   sembrarJefatura,
   type Jefatura,
   clienteDePruebas,
