@@ -215,14 +215,14 @@ begin
   perform pg_temp.pone(format('update public.cirugias set estado = ''cancelada'', programacion_actual_id = null where id = %L', c));
   perform pg_temp.pone(format(est, 'listo_para_programar', null, e));
   assert pg_temp.dice(h) = '- | espera | - | [] | [] | listo', pg_temp.dice(h);
-  foreach r in array array['{"t": "transfundir"}', '{"t": "estudio_gabinete", "d": {"estudio": "tac"}}', '{"t": "rx_control"}']::jsonb[] loop
+  foreach r in array array['{"t": "transfundir"}', '{"t": "estudio_gabinete", "d": {"servicio": "Tomografía"}}', '{"t": "rx_control"}']::jsonb[] loop
     i := (app.fn_crear_pendiente(e, (r ->> 't')::public.tipo_pendiente, 'Reservado', coalesce(r -> 'd', '{}'), gen_random_uuid())).id;
     assert pg_temp.dice(h) = '- | espera | - | [] | [] | incompleto', r || pg_temp.dice(h);
     assert pg_temp.inicio(h)::text !~ (r ->> 't'), 'sin decir qué';
     perform app.fn_cancelar_pendiente(i, 'Ya no');
   end loop;
   -- Los donadores sí se nombran; con fecha también, y lo que no se nombra ya no sale.
-  i := (app.fn_crear_pendiente(e, 'donadores', null, '{"paquetes": 2, "donadores": 2}', gen_random_uuid())).id;
+  i := (app.fn_crear_pendiente(e, 'donadores', null, '{"paquetes": 2}', gen_random_uuid())).id;
   assert pg_temp.dice(h) = '- | espera | - | ["don"] | [] | incompleto', pg_temp.dice(h);
   perform pg_temp.pone(format('update public.cirugias set estado = ''programada'', origen = ''piso'', programacion_actual_id = (select id from public.programaciones_quirofano where cirugia_id = %1$L) where id = %1$L', c));
   assert pg_temp.dice(h) = '- | con_fecha | ' || d || ' | ["don"] | [] | -', pg_temp.dice(h);

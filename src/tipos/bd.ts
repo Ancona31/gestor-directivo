@@ -5401,6 +5401,9 @@ export type Database = {
 "pendiente_con_lo_deshecho":
 { Args: { "p": Omit<Database["public"]['Tables']["pendientes"]['Row'], Database["public"]['Tables']["pendientes"]['ComputedFields']> }; Returns: (string)[]
                            },
+"pendiente_datos_de_la_pantalla":
+{ Args: { "p_datos": Json }; Returns: Json
+                           },
 "pendiente_de_ahora":
 { Args: { "p_pendiente": string,"p_servicio": string }; Returns: string
                            },
@@ -7067,6 +7070,9 @@ export type Database = {
                            },
 "uso_servicio_hospital":
 { Args: { "p_servicio": string }; Returns: Json
+                           },
+"uuid_o_nulo":
+{ Args: { "p_texto": string }; Returns: string
                            },
 "vale_impreso_mio":
 { Args: { "p_pedido": string }; Returns: string
