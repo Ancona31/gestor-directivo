@@ -12,12 +12,14 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import { entornoPublicoSupabase } from "@/lib/datos/entorno";
 import { fetchSinCabecerasDeServidor } from "@/lib/datos/navegador";
+import { leerAvisoDeCambios, type AvisoDeCambios } from "./cursor";
 import {
   leerAviso,
   leerAvisoQuirofano,
   type AvisoEnVivo,
   type AvisoQuirofano,
   type CanalEnVivo,
+  type CanalesDeCambios,
 } from "./tipos";
 
 /** Quien oye un tema: sus avisos (ya leídos sin fiarse de su forma) y si hay canal. */
@@ -66,12 +68,28 @@ export function transporteSupabase(
   pedirCanal: () => Promise<CanalEnVivo | null>,
   leer: (carga: unknown) => unknown = leerAviso,
 ): Transporte<unknown> {
+  return transporteDe(
+    async () => {
+      const c = await pedirCanal();
+      return c && { ...c, topicos: [c.topico] };
+    },
+    "cambio",
+    leer,
+  );
+}
+
+/** Uno o varios temas por la misma conexión. Hay canal cuando todos quedaron suscritos. */
+function transporteDe<A>(
+  pedirCanales: () => Promise<CanalesDeCambios | null>,
+  evento: string,
+  leer: (carga: unknown) => A,
+): Transporte<A> {
   return {
     abrir(o) {
       let cerrado = false;
-      let actual: CanalEnVivo | null = null;
+      let actual: CanalesDeCambios | null = null;
       let cliente: SupabaseClient | null = null;
-      let canal: RealtimeChannel | null = null;
+      let canales: RealtimeChannel[] = [];
       let reintento: ReturnType<typeof setTimeout> | null = null;
       let espera = ESPERA_MIN;
       let vivo = false;
@@ -82,7 +100,7 @@ export function transporteSupabase(
         o.alEstado(v);
       };
       const pedir = async () => {
-        const c = await pedirCanal().catch(() => null);
+        const c = await pedirCanales().catch(() => null);
         if (c) actual = c;
         return c;
       };
@@ -93,9 +111,10 @@ export function transporteSupabase(
       // Se suelta y se ESPERA: un canal nuevo con el mismo tema antes de que el viejo se vaya
       // sería el mismo objeto, y la salida del viejo lo cerraría.
       const soltar = async () => {
-        const viejo = canal;
-        canal = null;
-        if (viejo && cliente) await cliente.removeChannel(viejo).catch(() => undefined);
+        const viejos = canales;
+        const de = cliente;
+        canales = [];
+        if (de) await Promise.all(viejos.map((v) => de.removeChannel(v).catch(() => undefined)));
       };
       const programar = () => {
         if (cerrado || reintento) return;
@@ -117,27 +136,33 @@ export function transporteSupabase(
             global: { fetch: fetchSinCabecerasDeServidor },
           });
         }
+        const de = cliente;
         // El token va antes de unirse: un canal privado sin él se rechaza.
-        await cliente.realtime.setAuth().catch(() => undefined);
+        await de.realtime.setAuth().catch(() => undefined);
         if (cerrado) return;
-        const este = cliente.channel(c.topico, { config: { private: true } });
-        canal = este;
-        este
-          .on("broadcast", { event: "cambio" }, (m: { payload?: unknown }) => {
-            if (canal === este) o.alAviso(leer(m.payload));
-          })
-          .subscribe((s) => {
-            if (cerrado || canal !== este) return;
-            if (s === "SUBSCRIBED") {
-              espera = ESPERA_MIN;
-              estado(true);
-              return;
-            }
-            // Error, tiempo agotado o cerrado: al sondeo mientras se reconecta con token fresco.
-            estado(false);
-            actual = null;
-            programar();
-          });
+        const estos = c.topicos.map((t) => de.channel(t, { config: { private: true } }));
+        canales = estos;
+        const suscritos = new Set<RealtimeChannel>();
+        for (const este of estos) {
+          este
+            .on("broadcast", { event: evento }, (m: { payload?: unknown }) => {
+              if (canales === estos) o.alAviso(leer(m.payload));
+            })
+            .subscribe((s) => {
+              if (cerrado || canales !== estos) return;
+              if (s === "SUBSCRIBED") {
+                suscritos.add(este);
+                if (suscritos.size < estos.length) return;
+                espera = ESPERA_MIN;
+                estado(true);
+                return;
+              }
+              // Error, tiempo agotado o cerrado: al sondeo mientras se reconecta con token fresco.
+              estado(false);
+              actual = null;
+              programar();
+            });
+        }
       };
       // Volvió la red: se reintenta ya, sin esperar el turno.
       const alVolverRed = () => {
@@ -155,7 +180,7 @@ export function transporteSupabase(
         if (reintento) clearTimeout(reintento);
         const c = cliente;
         cliente = null;
-        canal = null;
+        canales = [];
         if (c) void c.removeAllChannels().finally(() => c.realtime.disconnect());
       };
     },
@@ -213,6 +238,7 @@ function compartida<A>(): Compartida<A> {
 
 const enVivo = compartida<AvisoEnVivo>();
 const quirofano = compartida<AvisoQuirofano>();
+const cambios = compartida<AvisoDeCambios>();
 
 /** Para pruebas: otro transporte de Piso (null regresa al de siempre). */
 export function fijarTransporteEnVivo(f: (() => TransporteEnVivo) | null): void {
@@ -243,3 +269,23 @@ export function transporteQuirofano(
 ): TransporteQuirofano {
   return transporteSupabase(pedirCanal, leerAvisoQuirofano);
 }
+
+// ── El registro de cambios (fase 3) ─────────────────────────────────────────────
+// Los canales de la sesión (servicio, hospital o empresas) por una sola conexión. Nadie lo usa todavía:
+// cada pantalla pasa a él con su interruptor, y entonces deja de oír los dos temas de arriba.
+
+/** Para pruebas: otro transporte (null regresa al de siempre). */
+export function fijarTransporteDeCambios(f: (() => Transporte<AvisoDeCambios>) | null): void {
+  cambios.fijar(f);
+}
+
+export function suscribirCambios(
+  o: Oyente<AvisoDeCambios>,
+  transporte: () => Transporte<AvisoDeCambios>,
+): () => void {
+  return cambios.suscribir(o, transporte);
+}
+
+export const transporteDeCambios = (
+  pedirCanales: () => Promise<CanalesDeCambios | null>,
+): Transporte<AvisoDeCambios> => transporteDe(pedirCanales, "cambios", leerAvisoDeCambios);
