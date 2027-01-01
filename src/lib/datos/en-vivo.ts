@@ -24,7 +24,7 @@ export async function leerHuellaEnVivo(cliente: Cliente): Promise<string | null>
 }
 
 /**
- * Con qué se pinta una pantalla del piso (1549), pedido ANTES que sus datos: el cursor del registro de
+ * Con qué se pinta una pantalla del piso (1551), pedido ANTES que sus datos: el cursor del registro de
  * cambios si el servicio ya lee por él (`esCursor`) o, si no, la huella de arriba. Una sola consulta.
  */
 export async function leerHuellaDeLaPantalla(cliente: Cliente): Promise<string | null> {

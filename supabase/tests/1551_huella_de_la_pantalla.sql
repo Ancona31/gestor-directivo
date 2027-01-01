@@ -1,4 +1,4 @@
--- 1549 · Con qué se pinta la pantalla: la huella de siempre o el cursor, según el interruptor de SU servicio. Dos hospitales.
+-- 1551 · Con qué se pinta la pantalla: la huella de siempre o el cursor, según el interruptor de SU servicio. Dos hospitales.
 begin;
 \ir lib/dos_hospitales.sql
 create function pg_temp.pinta() returns text language plpgsql as $$
