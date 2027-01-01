@@ -39,7 +39,7 @@ Base · 26-dic-2026, sobre `develop` (58f6b8ac). Es un plan: no se ha construido
 |---|---|
 | `unidad_id`, `servicio_id` | Obligatorios, con llave compuesta a `servicios`. Salen del renglón que cambió |
 | `alcance`, `empresa_id` | `servicio`, `hospital` o `empresa`; la empresa, solo en ese caso |
-| `clase` | `paciente`, `pendiente`, `pase`, `estudio`, `cirugia`, `sala`, `junta`, `guardia`, `material`, `catalogo_material`, `persona`, `acceso`, `ajuste` |
+| `clase` | `paciente`, `pendiente`, `pase`, `estudio`, `cirugia`, `sala`, `junta`, `guardia`, `material`, `catalogo_material`, `persona`, `acceso`, `ajuste`, `atencion` |
 | `sujeto`, `dia` | El id que cambió (internamiento, programación, sala, pedido o persona) y su día quirúrgico, si tiene |
 | `por`, `tx`, `creado_en` | Quién, número de transacción (`xid8`) y hora |
 
