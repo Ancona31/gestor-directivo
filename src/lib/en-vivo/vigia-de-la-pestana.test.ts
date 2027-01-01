@@ -13,11 +13,15 @@ vi.mock("./conexion", () => ({
   transporteDeCambios: vi.fn(),
   transporteSoloSondeo: vi.fn(),
 }));
-vi.mock("@/lib/navegacion/fila", () => ({ leerAparte: vi.fn(async () => null) }));
+const leerAparte = vi.fn(async (): Promise<unknown> => null);
+vi.mock("@/lib/navegacion/fila", () => ({ leerAparte }));
+const pedirRevisarSesion = vi.fn();
+vi.mock("@/lib/navegacion/sesion-cerrada", () => ({ pedirRevisarSesion }));
 vi.mock("@/lib/navegacion/momento-seguro", () => ({ alSoltarOcupacion: () => () => undefined }));
 const { mirarCambios } = await import("./vigia-de-la-pestana");
 
 beforeEach(() => {
+  reabrirCambios.mockClear();
   vi.useFakeTimers();
   vi.stubGlobal("document", {
     visibilityState: "visible",
@@ -59,5 +63,15 @@ it("pide otra vez sus canales si cambia el acceso de quien mira o si entra otra 
   expect(reabrirCambios).toHaveBeenCalledTimes(2);
   otra.dejar();
   suya.dejar();
+  vi.advanceTimersByTime(1_000);
+});
+
+it("sin acceso suelta los canales en el acto y revisa la sesión", async () => {
+  leerAparte.mockResolvedValue({ acceso: false });
+  const una = mirarCambios(mirador(ANA));
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(reabrirCambios).toHaveBeenCalled();
+  expect(pedirRevisarSesion).toHaveBeenCalled();
+  una.dejar();
   vi.advanceTimersByTime(1_000);
 });

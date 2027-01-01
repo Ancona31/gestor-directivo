@@ -135,6 +135,13 @@ describe("los canales del registro de cambios", () => {
     canales[3].oir({ payload: AVISO });
     expect(estados).toEqual([true, false, true]);
     expect(avisos).toHaveLength(1);
+    // Ya sin acceso la base no da ninguno: no queda nada abierto.
+    pedir.mockResolvedValueOnce(null as never);
+    reabrirCambios();
+    await vi.advanceTimersByTimeAsync(0);
+    canales[3].oir({ payload: AVISO });
+    expect(avisos).toHaveLength(1);
+    expect(canales).toHaveLength(4);
     quitar();
     await vi.advanceTimersByTimeAsync(1_000);
   });
