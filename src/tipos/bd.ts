@@ -159,6 +159,9 @@ export type Database = {
 "anotar_pedidos_una_vez":
 { Args: { "p_servicio": string,"p_solicitudes": (string)[] }; Returns: undefined
                            },
+"anotar_su_cuenta":
+{ Args: { "p_persona": string,"p_servicio": string,"p_unidad": string }; Returns: undefined
+                           },
 "antecedente_abierto":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']>,"p_pregunta": string }; Returns: string
                            },
