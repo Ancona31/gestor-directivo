@@ -14,7 +14,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 - **En construcción:** último punto del 162 (Base, 1541; topes aceptados por el PM); 167 (Acceso, 1540); 163, fase 3 (Base, desde la 1545; antes un PR corto, «1b», que aligera la sesión); 165 (Piso, 1542 a 1544). Base se detiene y avisa si anotar cada cambio cuesta más de 5 ms por guardado. La mejora con 50 personas se nota desde el quinto PR de la fase 3.
 - **Pregunta abierta con Ángel (reservada, en el chat): turnos, parte 2 del 161.** Botones «Solo avisar y quitar» (recomendado) o «También apartar 5». Hoy el jefe no puede quitar un turno, así que «Quitar» hace falta en las dos. Con su respuesta: **maqueta de Administrativo antes de construir**.
 - **Comando de Acceso en Supabase:** dado el 31-dic; sigue sin confirmar que lo corrió. No insistir en cada mensaje.
-- **Corrida de noche 53162285714** sobre 75a15bf1d: en curso; Rendimiento dirá cómo terminó. Con todo lo de seguridad dentro, pedir una completa.
+- **Corrida de noche 53162285714** sobre 75a15bf1d: roja por 19 pruebas que dependen de la fecha, ninguna de la app. Las corrigen Quirófano (168) y Material (169); revisa Rendimiento. Con esas dos y todo lo de seguridad dentro, pedir una completa.
 - **Después, apuntado:** volver a Mi servicio y a la colegiada (Quirófano); puntos bajos de seguridad (los guarda la sesión Seguridad); quién puede anular un laboratorio o una valoración de otro (preguntar a Ángel, sin prisa); filas viejas de pendientes antes del piloto (Piso); lo del conector, al tocar cada archivo.
 - **Reservado:** ningún detalle de seguridad aquí ni en GitHub. Está en los mensajes de la sesión Seguridad.
 - **Cómo hablarle:** corto, sin contarle cada paso; lo publicado, lo que decide y lo que lo afecta.
@@ -66,7 +66,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 - **Cómo hablarle ahora:** se molestó porque cada vuelta saca más cosas. No contarle pruebas ni pasos intermedios; escribirle cuando algo se pueda usar, si algo pone en riesgo a un paciente o sus datos, o si toca decidir. Tarjeta del paciente (156), cerrada: no volver a proponerla.
 - **Después:** revisiones (126 del conector, crear Seguridad, velocidad), luego reportes del jefe e infecciones.
 - Rendimiento guarda, solo por mensaje, el caso reservado que va a Seguridad.
-- Próximo pedido libre: 2027-01-01-168. Migraciones libres: desde la 1561.
+- Próximo pedido libre: 2027-01-01-170. Migraciones libres: desde la 1560.
 
 ## ESTADO AL 30-DIC, 23:00 UTC (historia; vale lo de arriba)
 
