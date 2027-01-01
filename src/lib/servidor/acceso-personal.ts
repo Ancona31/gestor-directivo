@@ -109,7 +109,7 @@ export async function definirPin(
  * transición, también con el PIN de 4 de antes de quien aún no crea el de 6.
  */
 export async function desbloquearConPin(pin: string): Promise<RespuestaPin> {
-  const cliente = await clienteServidor();
+  const cliente = await clienteServidor({ entrando: true });
   if (esPinAnterior(pin)) {
     const { data, error } = await cliente
       .schema("app")
@@ -132,7 +132,7 @@ export async function desbloquearPiso(personaId: string, pin: string): Promise<R
 }
 
 async function probarEnPiso(personaId: string, pin: string): Promise<RespuestaPin> {
-  const cliente = await clienteServidor();
+  const cliente = await clienteServidor({ entrando: true });
   if (esPinAnterior(pin)) {
     const { data, error } = await cliente
       .schema("app")
@@ -166,7 +166,7 @@ export interface CoincidenciaPiso {
 export async function buscarEnPiso(
   texto: string,
 ): Promise<{ ok: true; personas: CoincidenciaPiso[] } | { ok: false; error: string }> {
-  const cliente = await clienteServidor();
+  const cliente = await clienteServidor({ entrando: true });
   const { data, error } = await cliente
     .schema("app")
     .rpc("buscar_en_piso", { p_texto: texto.slice(0, 120) });

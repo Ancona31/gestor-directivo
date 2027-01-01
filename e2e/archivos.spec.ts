@@ -74,6 +74,16 @@ test("subir una cartilla, confirmarla y leerla solo desde su servicio", async ()
   expect(respuesta.status).toBe(200);
   expect(sha256(new Uint8Array(await respuesta.arrayBuffer()))).toBe(sha256(foto));
 
+  // Ninguna sesión lee de Storage ni firma, tampoco la que lo subió: solo el servidor
+  for (const quien of [residenteA, otroDeA]) {
+    const bucket = quien.storage.from("temporal");
+    expect((await bucket.download(subida.ruta)).error).not.toBeNull();
+    expect((await bucket.createSignedUrl(subida.ruta, 60)).error).not.toBeNull();
+    const varias = await bucket.createSignedUrls([subida.ruta], 60);
+    expect(varias.error ?? varias.data?.[0]?.error).toBeTruthy();
+    expect((await bucket.list(`${a.servicioId}/cartilla`)).data ?? []).toEqual([]);
+  }
+
   // Otro servicio y anónimo: ni URL firmada ni descarga
   await expect(urlDeLectura(residenteB, subida.archivoId)).rejects.toThrow();
   expect((await residenteB.storage.from("temporal").download(subida.ruta)).error).not.toBeNull();
