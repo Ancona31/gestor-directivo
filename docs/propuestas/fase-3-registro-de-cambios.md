@@ -38,7 +38,7 @@ Base · 26-dic-2026, sobre `develop` (58f6b8ac). Es un plan: no se ha construido
 | Columna | Qué es |
 |---|---|
 | `unidad_id`, `servicio_id` | Obligatorios, con llave compuesta a `servicios`. Salen del renglón que cambió |
-| `alcance`, `empresa_id` | `servicio`, `hospital` o `empresa`; la empresa, solo en ese caso |
+| `alcance`, `empresa_id` | `servicio`, `hospital`, `empresa` o `persona`; la empresa, solo en ese caso. Lo de una persona (su acceso, sus avisos) solo lo oye ella, y es el sujeto |
 | `clase` | `paciente`, `pendiente`, `pase`, `estudio`, `cirugia`, `sala`, `junta`, `guardia`, `material`, `catalogo_material`, `persona`, `acceso`, `ajuste`, `atencion`, `aviso` |
 | `sujeto`, `dia` | El id que cambió (internamiento, programación, sala, pedido o persona) y su día quirúrgico, si tiene |
 | `tx`, `creado_en` | Número de transacción (`xid8`) y hora. Quién lo hizo va solo en el aviso |
@@ -69,11 +69,11 @@ Los decide la base con la sesión, en `app.temas_de_la_sesion()`. El navegador n
 | Enlace público | Sin canal ni libreta: sigue preguntando cada 20 s con su enlace (`src/app/(publico)/dia/[token]/Vigente.tsx:10`) |
 | Dueño (fase 6) | El hospital en que está; al cambiar suelta el anterior |
 
-Una conexión por pestaña con uno a tres canales; hoy Quirófano abre dos conexiones. Un aviso por transacción y grupo, con hasta 50 cambios; si son más, dice «relee». Sale al confirmar, desde la libreta y no desde las tablas clínicas, donde un disparador diferido ya estorbó (0590).
+Además, cada quien oye lo de su **persona**: su acceso y sus avisos. Una conexión por pestaña con dos o tres canales; hoy Quirófano abre dos conexiones. Un aviso por transacción y grupo, con hasta 50 cambios; si son más, dice «relee». Sale al confirmar, desde la libreta y no desde las tablas clínicas, donde un disparador diferido ya estorbó (0590).
 
 ### Al perder el acceso
 - La libreta y los datos revisan la sesión en **cada** pregunta. Sin permiso contestan «sin acceso», la pantalla suelta el cursor y los canales, y pasa a la revisión de sesión que ya existe (`src/lib/navegacion/sesion-cerrada.ts`).
-- Quitar un acceso anota la clase `acceso` con el id de la persona: su pantalla pregunta al momento, se cierra ahí mismo, borra de ese equipo lo escrito y lo de los pacientes, y dice en una línea «Tu acceso terminó». Las pantallas las hace Acceso en la fase 5.
+- Quitar un acceso, dar de baja, cambiar su ficha o recuperar su cuenta anota la clase `acceso` solo para esa persona (y para su servicio, por la lista de equipos): su pantalla pregunta al momento, se cierra ahí mismo, borra de ese equipo lo escrito y lo de los pacientes, y dice en una línea «Tu acceso terminó». Las pantallas las hace Acceso en la fase 5.
 - El aviso nunca lleva datos ni autoriza nada: solo dice «pregunta». El permiso se revisa siempre en la pregunta ([3]).
 
 ### Reconexión

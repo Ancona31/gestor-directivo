@@ -726,7 +726,7 @@ begin
     ('app.registrar_evento_acceso(uuid, text, uuid, uuid, text, uuid)', '{}'),
     ('app.estado_de_sesion(public.sesiones_dispositivo)', '{}'),
     -- 1546 · La libreta de cambios: la sesión solo pregunta; lo demás es interno.
-    ('app.cambios_desde(text)', '{authenticated}'), ('app.temas_de_la_sesion()', '{}'), ('app.anotar(uuid, uuid, text, uuid, date, text, uuid)', '{}'),
+    ('app.cambios_desde(text)', '{authenticated}'), ('app.temas_de_la_sesion()', '{}'), ('app.anotar_su_cuenta(uuid, uuid, uuid)', '{}'), ('app.anotar(uuid, uuid, text, uuid, date, text, uuid)', '{}'),
     ('app.pausar_registro(uuid, boolean)', '{}'), ('app.cambiar_epoca_del_registro()', '{}'), ('app.limpiar_registro_del_servicio(uuid)', '{}'), ('app.limpiar_registro_de_cambios()', '{}'),
     -- 1548 · El aviso: la sesión pregunta sus canales; Realtime, si puede oír uno.
     ('app.cambios_de_la_sesion()', '{authenticated}'), ('app.oye_cambios(text)', '{authenticated}'), ('app.canal_de_cambios(text, uuid, uuid, uuid)', '{}'),

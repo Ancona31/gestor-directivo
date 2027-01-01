@@ -121,7 +121,8 @@ insert into espera values
   ('adjuntos archivos baterias_laboratorio laboratorios laboratorios_del_texto laboratorios_personalizados labs_alterados_excepciones valoracion_decisiones valoracion_pedidos valoracion_pelotas valoracion_vueltas valoraciones', 'servicio estudio estancias'),
   ('altas_diferidas altas_iniciadas camas_por_aclarar cambios_de_servicio esperas_de_cama estancia_egresos_deshechos estancia_estados estancias formatos_emitidos manejos_conjuntos pacientes programaciones_directas programar_detenciones programar_eventos protocolo_excepciones protocolo_inicios salidas_de_unidad salidas_operado', 'hospital cirugia cirugias, hospital cirugia estancias, servicio paciente estancias'),
   ('atencion_anuncios atencion_casos atencion_comprobantes atencion_fechas_vistas atencion_personas atencion_quejas turnos turnos_jornadas', 'servicio atencion todo'),
-  ('ausentismos fotos_perfil jefes rotaciones_residente telegram_vinculos', 'servicio persona todo'),
+  ('ausentismos fotos_perfil jefes telegram_vinculos', 'persona acceso todo, servicio persona todo'),
+  ('rotaciones_residente', 'servicio persona todo'),
   ('camas cat_procedimientos cat_servicios_interconsulta configuracion_servicio estancia_esperada metas_tiempo vistas_de_censo', 'servicio ajuste todo'),
   ('cirugia_cierres_anulados cirugia_material_usado cirugia_preparacion cirugia_suspensiones cirugia_urgencias cirugias incapacidades procedimiento_correcciones solicitudes_externa', 'empresa material solicitudes_material, hospital cirugia cirugias, servicio paciente estancias'),
   ('cirugias_otros_servicios', 'hospital cirugia cirugias_otros_servicios'),
@@ -130,32 +131,32 @@ insert into espera values
   ('claves_material_propias', 'servicio catalogo_material claves_material_propias'),
   ('cola_orden', 'servicio cirugia estancias'),
   ('colegiada_actas colegiada_asistencias colegiada_ciclos colegiada_compromisos colegiada_juntas colegiada_pausas colegiada_pendientes colegiada_solicitudes_cambio colegiada_suspendidas_mano colegiadas_guardadas mesa_impresiones mesa_peticiones mesa_registro', 'hospital junta todo'),
-  ('colegiada_miembros', 'hospital persona aaaaaaaa-0000-4000-8000-000000000006'),
-  ('colegiada_personas', 'hospital persona todo'),
+  ('colegiada_miembros', 'hospital persona aaaaaaaa-0000-4000-8000-000000000006, persona acceso aaaaaaaa-0000-4000-8000-000000000006'),
+  ('colegiada_personas', 'hospital persona todo, persona acceso todo'),
   ('contrato_claves contrato_discrepancias contrato_extensiones contrato_grupos contratos_material importaciones_contrato', 'servicio catalogo_material contratos_material'),
-  ('empresas_proveedoras', 'servicio catalogo_material empresas_proveedoras'),
+  ('empresas_proveedoras', 'empresa catalogo_material empresas_proveedoras, servicio catalogo_material empresas_proveedoras'),
   ('entrega_vigilar pase_vistos', 'servicio pase estancias'),
   ('festivos mesa_liberaciones', 'hospital sala todo con día'),
   ('impresos_quirofano', 'hospital cirugia cirugias con día'),
   ('juegos_material', 'servicio catalogo_material juegos_material'),
   ('material_usado material_usado_costos material_usado_renglones', 'servicio material cirugias'),
-  ('medicos_base', 'servicio persona aaaaaaaa-0000-4000-8000-000000000002, servicio persona aaaaaaaa-0000-4000-8000-000000000004'),
+  ('medicos_base', 'persona acceso aaaaaaaa-0000-4000-8000-000000000002, persona acceso aaaaaaaa-0000-4000-8000-000000000004, servicio persona aaaaaaaa-0000-4000-8000-000000000002, servicio persona aaaaaaaa-0000-4000-8000-000000000004'),
   ('mesa_anestesiologos mesa_bloqueos mesa_prestamos sala_excepciones', 'hospital sala salas con día'),
   ('mesa_cirugia_datos', 'hospital cirugia estancias'),
   ('mesa_horarios sala_semana_tipo sala_servicios_permitidos salas', 'hospital sala salas'),
-  ('moderadores_colegiada', 'hospital persona aaaaaaaa-0000-4000-8000-000000000003'),
-  ('notificaciones', 'hospital aviso todo'),
+  ('moderadores_colegiada', 'hospital persona aaaaaaaa-0000-4000-8000-000000000003, persona acceso aaaaaaaa-0000-4000-8000-000000000003'),
+  ('notificaciones', 'persona aviso todo'),
   ('pendiente_actualizaciones pendiente_aplazamientos pendiente_asignaciones pendiente_donadores pendiente_envios pendiente_prioridades pendiente_resultados pendiente_resultados_agregados pendiente_serie_cambios pendiente_serie_vueltas pendiente_series pendiente_solicitudes pendiente_tomas pendientes prioridad_no_se_pudo', 'servicio pendiente estancias'),
-  ('personal', 'hospital persona aaaaaaaa-0000-4000-8000-000000000002, hospital persona aaaaaaaa-0000-4000-8000-000000000003, hospital persona aaaaaaaa-0000-4000-8000-000000000004, hospital persona aaaaaaaa-0000-4000-8000-000000000005, hospital persona aaaaaaaa-0000-4000-8000-000000000006, hospital persona aaaaaaaa-0000-4000-8000-000000000007, hospital persona todo'),
+  ('personal', 'hospital persona aaaaaaaa-0000-4000-8000-000000000002, hospital persona aaaaaaaa-0000-4000-8000-000000000003, hospital persona aaaaaaaa-0000-4000-8000-000000000004, hospital persona aaaaaaaa-0000-4000-8000-000000000005, hospital persona aaaaaaaa-0000-4000-8000-000000000006, hospital persona aaaaaaaa-0000-4000-8000-000000000007, hospital persona todo, persona acceso aaaaaaaa-0000-4000-8000-000000000002, persona acceso aaaaaaaa-0000-4000-8000-000000000003, persona acceso aaaaaaaa-0000-4000-8000-000000000004, persona acceso aaaaaaaa-0000-4000-8000-000000000005, persona acceso aaaaaaaa-0000-4000-8000-000000000006, persona acceso aaaaaaaa-0000-4000-8000-000000000007, persona acceso todo'),
   ('programaciones_guardadas publicaciones_dia', 'hospital cirugia todo con día'),
   ('programaciones_quirofano', 'empresa material solicitudes_material, hospital cirugia cirugias con día, servicio paciente estancias'),
-  ('proveedores_miembros', 'servicio persona aaaaaaaa-0000-4000-8000-000000000007'),
+  ('proveedores_miembros', 'persona acceso aaaaaaaa-0000-4000-8000-000000000007, servicio persona aaaaaaaa-0000-4000-8000-000000000007'),
   ('quirofano_turnos quirofano_unidad servicios_hospital', 'hospital sala todo'),
-  ('residentes', 'servicio persona aaaaaaaa-0000-4000-8000-000000000005'),
+  ('residentes', 'persona acceso aaaaaaaa-0000-4000-8000-000000000005, servicio persona aaaaaaaa-0000-4000-8000-000000000005'),
   ('sistemas_material', 'servicio catalogo_material sistemas_material'),
   ('solicitud_externa_estudios', 'hospital cirugia cirugias'),
   ('solicitud_material_claves solicitud_material_opciones solicitud_material_pedidos solicitud_material_renglones solicitudes_material', 'empresa material solicitudes_material, hospital cirugia cirugias, servicio material solicitudes_material, servicio paciente estancias'),
-  ('suplencias_jefatura', 'servicio persona aaaaaaaa-0000-4000-8000-000000000002');
+  ('suplencias_jefatura', 'persona acceso aaaaaaaa-0000-4000-8000-000000000002, servicio persona aaaaaaaa-0000-4000-8000-000000000002');
 do $$
 declare v text;
 begin
@@ -202,7 +203,7 @@ insert into public.solicitud_material_claves select * from jsonb_populate_record
   || jsonb_build_object('id', pg_temp.de('solicitud_material_claves'), 'servicio_id', pg_temp.id_de('a'), 'unidad_id', pg_temp.id_de('a'), 'solicitud_id', pg_temp.de('solicitudes_material'), 'empresa_id', pg_temp.de('empresas_proveedoras')));
 set local session_replication_role = origin;
 do $$
-declare v_otra uuid := pg_temp.de('otra empresa');
+declare v_otra uuid := pg_temp.de('otra empresa'); h uuid := pg_temp.id_de('a'); r record;
 begin
   update public.solicitud_material_claves set empresa_id = v_otra where servicio_id = pg_temp.id_de('a');
   assert (select array_agg(empresa_id order by empresa_id = v_otra) from privado.registro_cambios where alcance = 'empresa') = array[pg_temp.de('empresas_proveedoras'), v_otra], 'las dos empresas';
@@ -211,8 +212,22 @@ begin
   -- El acceso: abrir, quitar y renombrar un equipo avisan; usarlo no.
   update public.sesiones_dispositivo set ultimo_uso_en = now() + interval '1 minute' where servicio_id = pg_temp.id_de('a');
   assert not exists (select from privado.registro_cambios), 'usar la app no anota';
-  update public.sesiones_dispositivo set revocada_en = now() where id = pg_temp.id_de('a', 5);
-  assert (select string_agg(concat_ws(' ', alcance, clase, sujeto), ', ') from privado.registro_cambios) = 'hospital acceso ' || pg_temp.id_de('a', 5), 'al quitar un acceso se dice de quién';
+  -- A ella y a su servicio, por la lista de equipos; al hospital, solo lo de la colegiada, para quien la modera.
+  for r in select * from (values (5, 'persona, servicio'), (7, 'persona, servicio'), (6, 'hospital, persona, servicio')) x (n, alcances) loop
+    update public.sesiones_dispositivo set revocada_en = now() where servicio_id = h and personal_declarado_id = pg_temp.id_de('a', r.n) and revocada_en is null;
+    assert (select string_agg(alcance, ', ' order by alcance) from privado.registro_cambios where clase = 'acceso' and sujeto = pg_temp.id_de('a', r.n)) = r.alcances
+       and not exists (select from privado.registro_cambios where clase <> 'acceso' or sujeto <> pg_temp.id_de('a', r.n)), format('al cerrar el equipo de %s: %s', r.n, pg_temp.anotado());
+    delete from privado.registro_cambios;
+  end loop;
+  -- Al quitarle el segundo factor a una cuenta, también; al usarlo, no.
+  insert into privado.segundo_factor_sesiones (sesion_auth, user_id) select gen_random_uuid(), p.auth_user_id from public.personal p where p.id = pg_temp.id_de('a', 3);
+  update privado.segundo_factor_sesiones set confirmado_en = now();
+  assert not exists (select from privado.registro_cambios), 'usarlo no anota';
+  update privado.segundo_factor_sesiones set verificado_en = '-infinity' where user_id = (select auth_user_id from public.personal where id = pg_temp.id_de('a', 3));
+  assert pg_temp.anotado() = 'persona acceso ' || pg_temp.id_de('a', 3), 'sin segundo factor';
+  -- Un aviso sin destinatario es del servicio.
+  update public.notificaciones set destinatario_id = null where servicio_id = h;
+  assert pg_temp.anotado() = 'servicio aviso todo', 'el de todos';
   delete from privado.registro_cambios;
 
   -- Los datos del hospital: en cada uno de sus servicios, y en ninguno del vecino.

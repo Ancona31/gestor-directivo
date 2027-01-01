@@ -354,6 +354,14 @@ begin
   return null;
 end $$;
 
+-- Cambió algo de la cuenta de alguien: lo oye solo esa persona, para que su pantalla revise su sesión en el momento.
+create function app.anotar_su_cuenta(p_unidad uuid, p_servicio uuid, p_persona uuid) returns void
+language sql security definer set search_path = pg_catalog, pg_temp as $$
+  insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
+  select p_unidad, p_servicio, 'persona', 'acceso', p_persona where p_persona is not null
+  on conflict do nothing
+$$;
+
 -- El renglón dice de qué persona es. Argumentos: el alcance y la clase.
 create function app.anotar_por_persona() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -361,6 +369,7 @@ begin
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
   select distinct f.unidad_id, f.servicio_id, tg_argv[0], tg_argv[1], coalesce(f.personal_id, f.servicio_id) from filas f
   on conflict do nothing;
+  perform app.anotar_su_cuenta(f.unidad_id, f.servicio_id, f.personal_id) from filas f;
   return null;
 end $$;
 
@@ -371,15 +380,16 @@ begin
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
   select distinct f.unidad_id, f.servicio_id, 'hospital', 'persona', f.id from filas f
   on conflict do nothing;
+  perform app.anotar_su_cuenta(f.unidad_id, f.servicio_id, f.id) from filas f;
   return null;
 end $$;
 
--- Un aviso de la app. El de una persona va al hospital, porque la colegiada solo oye ahí; el sujeto es ella.
+-- Un aviso de la app: el de una persona, solo a ella; si no, a su servicio.
 create function app.anotar_aviso() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
-  select distinct f.unidad_id, f.servicio_id, case when f.destinatario_id is null then 'servicio' else 'hospital' end, 'aviso', coalesce(f.destinatario_id, f.servicio_id) from filas f
+  select distinct f.unidad_id, f.servicio_id, case when f.destinatario_id is null then 'servicio' else 'persona' end, 'aviso', coalesce(f.destinatario_id, f.servicio_id) from filas f
   on conflict do nothing;
   return null;
 end $$;
@@ -390,6 +400,17 @@ language plpgsql security definer set search_path = pg_catalog, public, pg_temp 
 begin
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
   select distinct f.unidad_id, f.servicio_id, tg_argv[0], tg_argv[1], f.id from filas f
+  on conflict do nothing;
+  return null;
+end $$;
+
+-- Una empresa proveedora: la ven el servicio, en su catálogo, y su propia gente.
+create function app.anotar_empresa() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  insert into privado.registro_cambios (unidad_id, servicio_id, alcance, empresa_id, clase, sujeto)
+  select distinct f.unidad_id, f.servicio_id, a.alcance, case when a.alcance = 'empresa' then f.id end, 'catalogo_material', f.id
+    from filas f, unnest(array['servicio', 'empresa']) a (alcance)
   on conflict do nothing;
   return null;
 end $$;
@@ -415,14 +436,17 @@ begin
 end $$;
 
 -- El acceso de una persona en un equipo. Va por renglón y solo si cambió algo de fondo: la hora del último uso se escribe a
--- cada rato y no le importa a nadie. Alcance de hospital, porque quien es de la colegiada solo oye ahí.
+-- cada rato y no le importa a nadie. Lo oye ella; su servicio, por la lista de equipos; y el hospital solo si es de la
+-- colegiada, porque quien la modera no oye a ningún servicio.
 create function app.anotar_acceso() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
-  select distinct x.unidad_id, x.servicio_id, 'hospital', 'acceso', coalesce(x.personal_declarado_id, x.servicio_id)
-    from (select old.unidad_id, old.servicio_id, old.personal_declarado_id where tg_op = 'UPDATE'
-          union all select new.unidad_id, new.servicio_id, new.personal_declarado_id) x
+  select distinct x.unidad_id, x.servicio_id, a.alcance, 'acceso', coalesce(x.personal_declarado_id, x.servicio_id)
+    from (select old.unidad_id, old.servicio_id, old.personal_declarado_id, old.ambito where tg_op = 'UPDATE'
+          union all select new.unidad_id, new.servicio_id, new.personal_declarado_id, new.ambito) x,
+         unnest(array['persona', 'servicio', 'hospital']) a (alcance)
+   where a.alcance = 'servicio' or (x.personal_declarado_id is not null and (a.alcance = 'persona' or x.ambito = 'colegiada'))
   on conflict do nothing;
   return null;
 end $$;
@@ -431,6 +455,17 @@ create trigger anotar_cambiadas after update on public.sesiones_dispositivo for 
   when ((old.revocada_en, old.personal_declarado_id, old.etiqueta, old.compartida, old.nombre_fijo, old.recordado, old.equipo)
         is distinct from (new.revocada_en, new.personal_declarado_id, new.etiqueta, new.compartida, new.nombre_fijo, new.recordado, new.equipo))
   execute function app.anotar_acceso();
+
+-- Una cuenta a la que se le quitó el segundo factor (al recuperarla): sus otros equipos dejan de entrar.
+create function app.anotar_segundo_factor() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform app.anotar_su_cuenta(p.unidad_id, p.servicio_id, p.id) from public.personal p where p.auth_user_id = new.user_id;
+  return null;
+end $$;
+create trigger anotar_cambiadas after update on privado.segundo_factor_sesiones for each row
+  when (new.verificado_en = '-infinity' and old.verificado_en is distinct from new.verificado_en)
+  execute function app.anotar_segundo_factor();
 
 -- ── Qué tabla usa cuál ───────────────────────────────────────────────────────────
 
@@ -559,9 +594,11 @@ begin
     perform app.anotar_tabla(('public.' || t)::regclass, 'anotar_por_contrato', false);
   end loop;
   -- Catálogo de material
-  foreach t in array array['contratos_material', 'empresas_proveedoras', 'claves_material', 'claves_material_propias', 'juegos_material', 'sistemas_material'] loop
+  foreach t in array array['contratos_material', 'claves_material', 'claves_material_propias', 'juegos_material', 'sistemas_material'] loop
     perform app.anotar_tabla(('public.' || t)::regclass, 'anotar_por_id', false, 'servicio', 'catalogo_material');
   end loop;
+  -- Empresas
+  perform app.anotar_tabla('public.empresas_proveedoras', 'anotar_empresa', false);
   -- Listas del catálogo
   foreach t in array array['claves_equivalentes', 'juego_claves', 'sistema_renglones', 'material_cambios_proveedor'] loop
     perform app.anotar_tabla(('public.' || t)::regclass, 'anotar_la_clase', false, 'servicio', 'catalogo_material');
@@ -603,5 +640,6 @@ revoke all on function app.registro_sin_pausa(), app.anotar_en_quirofano(uuid[])
   app.anotar_estudio_externo(), app.anotar_por_dia(), app.anotar_impreso_del_dia(), app.anotar_sala(), app.anotar_por_sala(),
   app.anotar_por_sala_y_dia(), app.anotar_pedido(), app.anotar_por_pedido(), app.anotar_clave_de_pedido(), app.anotar_renglon_de_pedido(),
   app.anotar_material_usado(), app.anotar_renglon_usado(), app.anotar_costo_usado(), app.anotar_por_contrato(), app.anotar_por_persona(),
-  app.anotar_persona(), app.anotar_aviso(), app.anotar_por_id(), app.anotar_la_clase(), app.anotar_hospital(), app.anotar_acceso()
+  app.anotar_persona(), app.anotar_aviso(), app.anotar_por_id(), app.anotar_la_clase(), app.anotar_hospital(), app.anotar_acceso(),
+  app.anotar_su_cuenta(uuid, uuid, uuid), app.anotar_segundo_factor(), app.anotar_empresa()
   from public, anon, authenticated, service_role;
