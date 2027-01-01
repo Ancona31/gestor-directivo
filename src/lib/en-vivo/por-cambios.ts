@@ -19,7 +19,8 @@ export const DE_TODO_EL_HOSPITAL = ["cirugia", "sala", "junta"] as const satisfi
 const PENDIENTES = ["paciente", "pendiente", "estudio", "guardia", "ajuste"] as const;
 export const CLASES_DE = {
   censo: [...PENDIENTES, "persona"],
-  hoy: [...PENDIENTES, "pase"],
+  /** La persona, por la guardia: una ausencia cambia quién cubre. */
+  hoy: [...PENDIENTES, "pase", "persona"],
   pase: [...PENDIENTES, "pase", "material"],
   pendientes: PENDIENTES,
   /**

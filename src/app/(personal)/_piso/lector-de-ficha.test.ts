@@ -251,6 +251,23 @@ describe("en vivo", () => {
     expect(new Set(viajes[3].partes)).toEqual(new Set([...otras, "laboratorios"]));
   });
 
+  it("la lectura que venía en camino falló: lo de otra persona se pide una vez más, sin ciclarse", async () => {
+    const { viajes, lector } = await abierta();
+    lector.releer("a", ["fotos"]);
+    await pasar();
+    vivo(lector, 1, { tx: ["12"], cursor: null });
+    await pasar();
+    viajes[1].llega(caida("a", "fotos"));
+    await viajes[1].termina();
+    await pasar();
+    const conFotos = () => viajes.slice(2).filter((v) => v.partes?.includes("fotos"));
+    expect(conFotos()).toHaveLength(1);
+    conFotos()[0].llega(caida("a", "fotos"));
+    await conFotos()[0].termina();
+    await pasar(5_000);
+    expect(conFotos()).toHaveLength(1);
+  });
+
   it("guardar una foto sí relee aunque lo último en vivo haya sido propio", async () => {
     const { viajes, lector } = await abierta();
     vivo(lector, 1, "h1");

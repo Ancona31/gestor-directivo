@@ -87,7 +87,11 @@ describe("qué relee cada pantalla", () => {
       ["paciente", "pendiente", "estudio", "persona", "guardia", "ajuste"],
       ["pase", "cirugia", "junta", "sala", "catalogo_material"],
     ],
-    ["hoy", ["paciente", "pendiente", "pase", "guardia", "ajuste"], ["cirugia", "junta", "sala", "acceso"]],
+    [
+      "hoy",
+      ["paciente", "pendiente", "pase", "guardia", "persona", "ajuste"],
+      ["cirugia", "junta", "sala", "acceso"],
+    ],
     [
       "pase",
       ["paciente", "pendiente", "pase", "estudio", "material", "guardia", "ajuste"],
