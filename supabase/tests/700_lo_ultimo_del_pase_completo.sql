@@ -62,11 +62,11 @@ grant select, insert, update on k to authenticated;
 -- ── 0. Permisos: los mismos de 0480 ───────────────────────────────────────────
 do $$
 begin
-  assert has_function_privilege('authenticated', 'app.pase_de_visita()', 'EXECUTE');
-  assert not has_function_privilege('authenticated', 'app.pase_de_visita_en(timestamptz)', 'EXECUTE'),
+  assert has_function_privilege('authenticated', 'app.pase_de_visita(uuid[])', 'EXECUTE');
+  assert not has_function_privilege('authenticated', 'app.pase_de_visita_en(timestamptz, uuid[])', 'EXECUTE'),
     'nadie de la app elige qué hora es';
-  assert not has_function_privilege('anon', 'app.pase_de_visita()', 'EXECUTE');
-  assert position('u.n <= 10' in pg_get_functiondef('app.pase_de_visita_en(timestamptz)'::regprocedure)) > 0;
+  assert not has_function_privilege('anon', 'app.pase_de_visita(uuid[])', 'EXECUTE');
+  assert position('u.n <= 10' in pg_get_functiondef('app.pase_de_visita_en(timestamptz, uuid[])'::regprocedure)) > 0;
 end $$;
 
 set local role authenticated;
