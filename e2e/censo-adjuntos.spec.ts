@@ -371,7 +371,7 @@ test("el tope de archivos en 24 horas: lo dice, conserva la foto y «Reintentar�
   browser,
 }) => {
   const { j, dispositivo, estanciaId } = await servicio();
-  // La misma persona dejó 60 sin terminar de subir (1541).
+  // La misma persona dejó 60 sin terminar de subir (1548).
   const reservas = await Promise.all(
     Array.from({ length: 60 }, () =>
       dispositivo.schema("app").rpc("fn_reservar_adjunto", {

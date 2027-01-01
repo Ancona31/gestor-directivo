@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import type { Database } from "@/tipos/bd";
 import { cabecerasDeDispositivo } from "@/lib/acceso/canje";
+import { CABECERA_PERSONA } from "@/lib/navegacion/persona-de-la-peticion";
 import { entornoPublicoSupabase } from "./entorno";
 import { fetchVigilado } from "./lecturas-fallidas";
 
@@ -23,8 +24,13 @@ export interface AlmacenCookies {
  *
  * `peticion` son las cabeceras de la petición ORIGINAL del dispositivo: de ellas se arman
  * x-dispositivo-navegador / x-dispositivo-ip, que la bitácora usa (ver cabecerasDeDispositivo).
+ * `persona`: de quién es la pantalla que guarda (persona-de-la-peticion.ts).
  */
-export function clienteConCookies(almacen: AlmacenCookies, peticion?: Pick<Headers, "get">) {
+export function clienteConCookies(
+  almacen: AlmacenCookies,
+  peticion?: Pick<Headers, "get">,
+  persona?: string | null,
+) {
   const { url, clavePublica } = entornoPublicoSupabase();
   const red = fetchVigilado();
   const cliente = createServerClient<Database>(url, clavePublica, {
@@ -34,7 +40,10 @@ export function clienteConCookies(almacen: AlmacenCookies, peticion?: Pick<Heade
     },
     global: {
       fetch: red.fetch,
-      ...(peticion ? { headers: cabecerasDeDispositivo(peticion) } : {}),
+      headers: {
+        ...(peticion ? cabecerasDeDispositivo(peticion) : {}),
+        ...(persona ? { [CABECERA_PERSONA]: persona } : {}),
+      },
     },
   });
   red.vigilar(cliente);

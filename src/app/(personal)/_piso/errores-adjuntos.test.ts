@@ -45,7 +45,7 @@ describe("diagnosticarAdjunto", () => {
     expect(c.cuota).toBe(true);
     expect(c.error).toBe("Este internamiento llegó al límite de adjuntos (30 archivos, 60 MB)");
     expect(diagnosticarAdjunto("fetch failed", "reserva").error).toMatch(/ref\.: reserva · \?/);
-    // El tope en 24 horas (1541): mismo aviso, y la foto se puede reintentar.
+    // El tope en 24 horas (1548): mismo aviso, y la foto se puede reintentar.
     const t = diagnosticarAdjunto(
       "No se pudo reservar el adjunto: Demasiados archivos seguidos; espera un poco",
       "reserva",

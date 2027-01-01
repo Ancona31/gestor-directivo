@@ -8,7 +8,7 @@ import { guardarMiniatura, llevaMiniatura } from "./miniaturas";
  * Archivos con la clave secreta (F0-14, migración 0018). Solo confirmar una subida: descargar el
  * objeto, calcular su SHA-256 aquí (no lo declara el cliente) y dejar que la base compruebe tamaño y
  * tipo contra lo reservado; si es una foto adjunta, de paso su miniatura. Lo que se subió y no quedó
- * confirmado se borra de Storage (1541): es lo único que la app borra, y nunca se llegó a ver.
+ * confirmado se borra de Storage (1548): es lo único que la app borra, y nunca se llegó a ver.
  * Quién puede pedirlo ya lo decidió la sesión del usuario antes de llegar aquí.
  */
 
@@ -65,7 +65,7 @@ async function borrarObjetos(bd: ReturnType<typeof clientePrivilegiado>, objetos
   }
 }
 
-/** Lo que se subió en este servicio y nadie confirmó a tiempo; la base dice cuáles (1541). */
+/** Lo que se subió en este servicio y nadie confirmó a tiempo; la base dice cuáles (1548). */
 async function borrarSinConfirmar(bd: ReturnType<typeof clientePrivilegiado>, archivoId: string) {
   const { data } = await bd.schema("app").rpc("objetos_sin_confirmar", { p_archivo: archivoId });
   if (data?.length) await borrarObjetos(bd, data);

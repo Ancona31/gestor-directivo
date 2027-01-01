@@ -281,7 +281,7 @@ describe("la entrada del paciente (1439)", () => {
     const r = await pedir({ ...queja, sesion: sala });
     expect(r.hecho).toBe(true);
     expect(llamadas("atencion_queja")).toMatchObject([
-      { p_persona: PERSONA, p_medico: OTRO, p_dia: HOY },
+      { p_persona: PERSONA, p_medico: OTRO, p_dia: HOY, p_ip: "10.0.0.1" },
     ]);
     const suya = (x: typeof r) => (x.lo.estado === "abierta" ? x.lo.inicio?.queja : undefined);
     expect(suya(r)).toEqual({ medico: "Dr. P", cambio: false, solicitud: null });

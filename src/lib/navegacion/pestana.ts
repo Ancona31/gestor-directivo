@@ -72,6 +72,9 @@ function almacen(donde: Donde): Storage | null {
   }
 }
 
+/** De quién es este documento desde que enseñó algo; null si todavía no es de nadie. No cambia mientras dura. */
+export const personaDelDocumento = (): string | null => documentoDe;
+
 function quienEsta(): string | null {
   if (typeof document === "undefined") return null;
   return document.cookie.match(new RegExp(`(?:^|; )${COOKIE_PERSONA}=([^;]*)`))?.[1] || null;

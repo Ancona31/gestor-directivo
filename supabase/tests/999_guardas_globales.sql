@@ -515,7 +515,7 @@ begin
     ('app.atencion_entrar(bytea, text, text, text, text, bytea)', '{service_role}'),
     ('app.atencion_inicio(bytea, uuid)', '{service_role}'),
     ('app.atencion_contacto(bytea, uuid, text, text)', '{service_role}'),
-    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean)', '{service_role}'),
+    ('app.atencion_escribir(bytea, uuid, public.motivo_turno, text, boolean, text)', '{service_role}'),
     -- 1440: Incapacidad.
     ('app.atencion_comprobante(bytea, uuid, text, uuid, text, text, date, date, uuid, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_incapacidad(bytea, uuid, text)', '{service_role}'),
@@ -535,7 +535,10 @@ begin
     ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
     ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1451: Quejas y cambio de médico.
-    ('app.atencion_queja(bytea, uuid, uuid, text, date)', '{service_role}'),
+    ('app.atencion_queja(bytea, uuid, uuid, text, date, text)', '{service_role}'),
+    ('app.atencion_conocido(uuid, uuid, text, text)', '{}'),
+    ('app.atencion_lleno(text, integer, interval)', '{}'),
+    ('app.atencion_cabe_hoy(public.atencion_personas, text, text)', '{}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
     ('app.atencion_turno_queja(bytea, uuid, uuid)', '{service_role}'),
     ('app.atencion_su_queja(bytea, uuid, uuid)', '{service_role}'),
@@ -580,8 +583,8 @@ begin
     ('app.cargadores_de_tipo_archivo(public.tipo_archivo)', '{authenticated,service_role}'),
     ('app.limite_bytes_bucket(text)', '{authenticated,service_role}'),
     ('app.extension_de_mime(text)', '{authenticated,service_role}'),
-    ('app.fn_reservar_archivo(public.tipo_archivo, text, bigint, text, uuid)', '{}'),  -- 1541: interna
-    ('app.revisar_tope_de_archivos(uuid, uuid, bigint)', '{}'), ('app.objetos_sin_confirmar(uuid)', '{service_role}'),  -- 1541
+    ('app.fn_reservar_archivo(public.tipo_archivo, text, bigint, text, uuid)', '{}'),  -- 1548: interna
+    ('app.revisar_tope_de_archivos(uuid, uuid, bigint)', '{}'), ('app.objetos_sin_confirmar(uuid)', '{service_role}'),  -- 1548
     ('app.fn_abrir_archivo(uuid, text)', '{authenticated}'),
     ('app.fn_anular_archivo(uuid, text)', '{authenticated}'),
     ('app.puede_subir_objeto(text, text)', '{authenticated}'),
@@ -726,6 +729,8 @@ begin
     ('app.parametro_de(jsonb, text, integer)', '{}'),  -- 1300: solo por app.estado_de_sesion
     ('app.registrar_evento_acceso(uuid, text, uuid, uuid, text, uuid)', '{}'),
     ('app.estado_de_sesion(public.sesiones_dispositivo)', '{}'),
+    -- 1532: internas; las usan app.sesion, app.jefe y app.moderador.
+    ('app.resumen_de_persona(uuid)', '{}'), ('app.revisar_persona(uuid, boolean)', '{}'),
     ('app.fn_marcar_actividad()', '{}'),  -- 0251: solo por app.fn_estado_sesion
     ('app.fn_bloquear_ahora()', '{authenticated}'),
     ('app.crear_enlace_piso(uuid)', '{service_role}'),
@@ -1653,6 +1658,10 @@ begin
     -- 1293: quién puede cambiar un pedido (interna; la leen pedido_material y fn_pedir_material).
     ('app.material_motivo_no_cambia(uuid, public.cirugias, public.estancias, public.solicitudes_material)', '{}'),
     ('app.material_sin_confirmar(public.cirugias, date)', '{}'),
+    -- 1531 · Piso: los datos del pendiente, cada uno con su tipo. La primera, interna;
+    -- la segunda la usan lecturas con la sesión de quien mira.
+    ('app.pendiente_datos_de_la_pantalla(jsonb)', '{}'),
+    ('app.uuid_o_nulo(text)', '{authenticated}'),
     -- 1295 · Piso: elegir el material y confirmar que llegó. La primera la usa el historial, con la sesión de
     -- quien lo lee; las demás, internas.
     ('app.material_es_llegada(public.pendientes)', '{authenticated}'),

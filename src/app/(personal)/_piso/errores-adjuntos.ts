@@ -80,7 +80,7 @@ export function diagnosticarAdjunto(texto: string, porOmision: PasoAdjunto): Dia
       error: `Tu sesión no tiene permiso para este paciente.${ref(codigo)}`,
     };
   }
-  // El tope de archivos en 24 horas (1541): se puede reintentar más tarde.
+  // El tope de archivos en 24 horas (1548): se puede reintentar más tarde.
   const tope = /Demasiados archivos seguidos/i.test(texto) ? "54000" : undefined;
   const codigo = tope ?? sql ?? http ?? "?";
   return {
