@@ -1056,3 +1056,8 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
     3. Mi servicio relee solo sus datos tras guardar (`useCargaMs`, `useDatosMs`) y todo guardado borra la memoria: guardar lo releído junto al nodo, para que al volver no salga el esqueleto.
     4. `SIN_MEMORIA` (en `memoria-de-modulos.ts`): agregar `programar`.
   - **Pruebas nuevas:** volver a las dos pantallas con la lectura detenida, en computadora y 390: se ve lo último sin esqueleto y luego lo de ahora; un lugar que otro ocupó mientras tanto lo rechaza la base; y las que pide Piso.
+- **1-ene-2027, 23:55 UTC · 170, construido; falta correr todo y subir:** rama local `qx-volver-al-instante` (`wt-155b`, sobre el 486).
+  - **Hecho:** lo de «Cómo» de arriba; la píldora «Actualizando» tapaba el texto de «Por programar» a 390 y ahora sale sobre el pie (CSS de `telefono.css`); `alPasarUnGuardado` en `src/lib/navegacion/fila.ts` (Base avisada): los guardados de Quirófano no pasan por `guardarAccion` y la memoria no se enteraba.
+  - **Medición propia, mediana de 6, antes → después:** computadora, Mi servicio 325 → 29 ms y colegiada 331 → 34; teléfono, 321 → 22 y 322 → 24. Con la base 300 ms más lejos: 438 → 28, 426 → 32, 426 → 20 y 408 → 21.
+  - **Pruebas:** `quirofano-volver-al-instante` 8 de 8. Corriendo `reg170.sh` (registro encendido y apagado: `reg170-1.log`, `reg170-0.log`). Después: lint, tipos, unitarias, `verificar`, PR, Rendimiento y Piso (MCP), sha al Project Manager.
+  - **Límite que se le dirá al Project Manager:** si se guardó viendo otra semana, al volver por el menú sale el esqueleto de hoy.
