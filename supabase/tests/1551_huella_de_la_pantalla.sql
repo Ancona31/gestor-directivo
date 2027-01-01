@@ -5,7 +5,8 @@ create function pg_temp.pinta() returns text language plpgsql as $$
 declare v text;
 begin
   v := app.huella_de_la_pantalla();
-  return case when v = app.cambios_desde(null) ->> 'cursor' then 'cursor' when v = app.en_vivo_version() then 'huella' else 'otra cosa: ' || v end;
+  -- El sello y no el cursor entero: otra prueba puede confirmar algo entre las dos consultas.
+  return case when split_part(v, '.', 1) = split_part(app.cambios_desde(null) ->> 'cursor', '.', 1) then 'cursor' when v = app.en_vivo_version() then 'huella' else 'otra cosa: ' || v end;
 exception when insufficient_privilege then return 'no entra';
 end $$;
 grant execute on all functions in schema pg_temp to authenticated;
