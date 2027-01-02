@@ -14,7 +14,14 @@ import {
 } from "./apoyo/mi-servicio-bloques";
 import { cajaVisible } from "./apoyo/caja-visible";
 import { esperarHidratacion } from "./apoyo/reposo";
-import { haySupabase, ipDePrueba, leerPorCambios, motivoSinSupabase, psql } from "./apoyo/supabase";
+import {
+  haySupabase,
+  ipDePrueba,
+  POR_CAMBIOS,
+  leerPorCambios,
+  motivoSinSupabase,
+  psql,
+} from "./apoyo/supabase";
 
 /**
  * «Mi servicio» no se relee con lo que solo es de Piso (un paciente que no se opera), pero sí con lo
@@ -204,6 +211,6 @@ test("con el registro de cambios: un cambio, una lectura; y el interruptor se mu
     }
     await ctx.close();
   } finally {
-    mover(process.env.E2E_POR_CAMBIOS === "1");
+    mover(POR_CAMBIOS);
   }
 });

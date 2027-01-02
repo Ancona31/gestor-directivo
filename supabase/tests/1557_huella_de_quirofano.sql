@@ -11,6 +11,8 @@ exception when insufficient_privilege then return 'no entra';
 end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 -- «quirofano» se enciende para todo el hospital; «piso», por servicio. El «a» queda con los dos; el «e», del mismo hospital, y el «b», del otro, solo con Quirófano.
+-- Nacen encendidos (1574): aquí se parte de apagado.
+delete from privado.lectura_por_cambios;
 do $$ begin perform app.leer_por_cambios(pg_temp.id_de('a'), 'quirofano', true), app.leer_por_cambios(pg_temp.id_de('a'), 'piso', true), app.leer_por_cambios(pg_temp.id_de('b'), 'quirofano', true); end $$;
 -- Las dos cosas a la vez, en cada servicio de los dos hospitales: se mueve un paciente con cirugía abierta y se asigna un pendiente.
 do $$

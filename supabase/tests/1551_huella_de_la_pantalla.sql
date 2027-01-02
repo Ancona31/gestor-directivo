@@ -10,6 +10,8 @@ begin
 exception when insufficient_privilege then return 'no entra';
 end $$;
 grant execute on all functions in schema pg_temp to authenticated;
+-- Nacen encendidos (1574): aquí se parte de apagado.
+delete from privado.lectura_por_cambios;
 do $$ begin perform app.leer_por_cambios(pg_temp.id_de('a'), 'piso', true), app.leer_por_cambios(pg_temp.id_de('b'), 'quirofano', true); end $$;
 set local role authenticated;
 do $$

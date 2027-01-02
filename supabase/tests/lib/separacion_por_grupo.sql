@@ -37,7 +37,7 @@ insert into esperado_grupo values
   ('20', 80, 24, '68d971'),
   ('21', 84, 30, 'e579cf'),
   ('22', 86, 75, '63cde6'),
-  ('23', 46, 23, '029ed6'),
+  ('23', 48, 23, '9f8d70'),
   ('24', 44, 26, '66683a'),
   ('25', 53, 31, '744604'),  -- 1542 a 1544: la consulta de app.protocolo_detenciones pasó a app.protocolo_detenciones_fila, con la misma respuesta.
   ('26', 49, 25, '4e2348'),
