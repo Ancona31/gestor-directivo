@@ -164,11 +164,39 @@ const tarjetaActual = (page: Page) => page.locator("[data-tarjeta-pase][data-act
 const renglon = (page: Page, texto: string) =>
   tarjetaActual(page).locator(`[data-renglon-accion][aria-label$=": ${texto}"]`);
 
+/** De cada cama del riel, sus registros nuevos desde el último pase. */
+const nuevosDelRiel = (page: Page) =>
+  page
+    .locator("[data-cama-lista]")
+    .evaluateAll(
+      (camas) =>
+        Object.fromEntries(
+          camas.map((c) => [
+            c.getAttribute("data-cama-lista"),
+            Number(
+              c.querySelector("[data-nuevos-desde-pase]")?.getAttribute("data-nuevos-desde-pase") ??
+                0,
+            ),
+          ]),
+        ) as Record<string, number>,
+    );
+
 test("jefe y residente a la vez: lo que uno agrega o cierra le llega al otro solo, sin moverlo de paciente", async ({
   browser,
 }) => {
   const e = await escenario();
-  const [, b] = e.pacientes;
+  const [a, b] = e.pacientes;
+  // Otro paciente ya tiene algo nuevo desde el último pase.
+  const otro = (await dispositivoDe(e.j.servicioId, e.otro)).schema("app");
+  const suyo = await otro.rpc("fn_crear_pendiente", {
+    p_estancia: a.estanciaId,
+    p_tipo: "otro",
+    p_descripcion: "Lo de otra cama",
+  } as never);
+  const { error } = await otro.rpc("fn_resolver_pendiente", {
+    p_pendiente: (suyo.data as unknown as { id: string }).id,
+  } as never);
+  expect(error).toBeNull();
   const ctxJ = await contexto(browser, false);
   const ctxR = await contexto(browser, true);
   const jefe = await entrarJefe(ctxJ, e.j);
@@ -199,11 +227,17 @@ test("jefe y residente a la vez: lo que uno agrega o cierra le llega al otro sol
 
   // El residente cierra la curación: al jefe se le quita sola.
   await expect(renglon(jefe, "Curación")).toHaveCount(1);
+  const antes = await nuevosDelRiel(jefe);
+  expect(antes[a.estanciaId]).toBeGreaterThan(0);
   // Lo que se acaba de mover no recibe toques: nadie toca otro tan pronto a propósito.
   await res.waitForTimeout(700);
   await tocar(renglon(res, "Curación"), true);
   await expect(renglon(res, "Curación")).toHaveCount(0, { timeout: 10_000 });
   await expect(renglon(jefe, "Curación")).toHaveCount(0, EN_VIVO);
+  // En el riel, su cama suma uno a «registros nuevos desde el último pase»; las demás siguen igual.
+  await expect
+    .poll(() => nuevosDelRiel(jefe), EN_VIVO)
+    .toEqual({ ...antes, [b.estanciaId]: antes[b.estanciaId] + 1 });
   await expect(tarjetaActual(jefe)).toHaveAttribute("data-tarjeta-pase", b.estanciaId);
   await expect(
     jefe.locator(`[data-cama-lista="${b.estanciaId}"][aria-current="true"]`),

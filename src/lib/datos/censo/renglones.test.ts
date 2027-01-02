@@ -3,7 +3,8 @@ import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type { CensoCrudo, FilaCenso } from "@/lib/dominio/censo";
 import { AHORA, filaPrueba, horasAntes } from "@/lib/dominio/censo/fixtura.test-util";
 import { leerCensoDelDia, type CensoDelDia } from "./lectura";
-import { leerRenglonesDelCenso } from "./leer-renglones";
+import { leerPasePorPaciente } from "@/lib/datos/piso";
+import { leerPorPaciente } from "./leer-renglones";
 import {
   bastanRenglones,
   conRenglones,
@@ -37,6 +38,8 @@ function base(cuantos: number) {
     tx: 10,
     desde: "2026-11-29T13:00:00Z",
     avisos: [] as unknown[],
+    falla: "",
+    pendientes: () => [...filas.values()].flatMap((f) => f.pendientes.map((x) => x.id)),
     cursor: () => `${"a".repeat(16)}.${b.tx + 1}:${b.tx + 1}:`,
     /** El orden de la base: cama (sin cama, al final), ingreso e id. */
     orden: () =>
@@ -87,28 +90,97 @@ function base(cuantos: number) {
       };
     },
   };
+  /** Cuántas veces se guardó algo, al ver por primera vez ese renglón. */
+  const veces = new WeakMap<FilaCenso, number>();
+  let guardados = 0;
+  const vez = (e: string) => {
+    const f = filas.get(e)!;
+    if (!veces.has(f)) veces.set(f, ++guardados);
+    return veces.get(f)!;
+  };
+  /** Lo que se lee aparte: cada función con algo de cada paciente, que cambia con cada guardado suyo. */
+  const aparte = (nombre: string): unknown => {
+    const ids = b.orden();
+    const unos = ids.filter((e) => vez(e) % 3 === 0);
+    const por = { id: id(900), nombre: "Dra. Prueba" };
+    switch (nombre) {
+      case "prioritarios":
+        return { generado_en: "", activos: [], avisos: b.avisos, historial: [] };
+      case "orden_del_censo":
+        return ids;
+      case "altas_iniciadas_vigentes":
+        return unos.map((e) => ({ alta_id: e, estancia_id: e, fecha: "2026-12-01", dias: 2, por }));
+      case "demoras_de_alta":
+        return ids.map((e) => ({ estancia_id: e, motivo: `Prueba ${vez(e)}`, por }));
+      case "antecedentes_sin_contestar":
+        return Object.fromEntries(unos.map((e) => [e, ["cronicas", "anticoagulante"]]));
+      case "ingresos_por_completar":
+        return {
+          por_completar: unos.map((e) => ({ estancia_id: e, faltan: ["lado", "tratante"] })),
+        };
+      case "donadores_de_pacientes":
+        return unos.map((e) => ({ estancia_id: e, llegaron: 1, pedidos: 2, abiertos: {} }));
+      case "hilos_de_valoracion":
+        return {
+          recomendaciones: unos.map((e) => ({
+            estancia_id: e,
+            tipo: "vpo",
+            quien: "Cardiología",
+            texto: `Prueba ${vez(e)}`,
+            vuelta_id: e,
+          })),
+        };
+      case "asignaciones_de_pendientes":
+        return b.pendientes().map((x) => ({ pendiente_id: x, asignada_a: por, asignada_por: por }));
+      case "solicitudes_de_pendientes":
+        return b.pendientes().map((x) => ({
+          pendiente_id: x,
+          modo: "regresada",
+          formato_emitido_id: x,
+          formato: "laboratorio",
+          desde: horasAntes(1),
+        }));
+      case "novedades_del_pase":
+        return Object.fromEntries(unos.map((e) => [e, vez(e)]));
+    }
+    return [];
+  };
+  const PIEZAS = {
+    asignaciones: "asignaciones_de_pendientes",
+    prioritarios: "prioritarios",
+    solicitudes: "solicitudes_de_pendientes",
+    hilos: "hilos_de_valoracion",
+    altas: "altas_iniciadas_vigentes",
+    demoras: "demoras_de_alta",
+    por_completar: "ingresos_por_completar",
+    sin_contestar: "antecedentes_sin_contestar",
+    donadores: "donadores_de_pacientes",
+    orden: "orden_del_censo",
+  };
+  const pedidas: string[] = [];
   const cliente = {
     schema: () => ({
       rpc: async (nombre: string, args: { p_estancias?: string[] } = {}) => {
+        pedidas.push(nombre);
         if (nombre === "censo_del_dia")
           return { data: structuredClone(b.crudo(args.p_estancias)), error: null };
-        if (nombre === "orden_del_censo") return { data: b.orden(), error: null };
-        if (nombre === "prioritarios")
-          return {
-            data: { generado_en: "", activos: [], avisos: b.avisos, historial: [] },
-            error: null,
-          };
-        return { data: [], error: null };
+        if (nombre === b.falla) return { data: null, error: { code: "42501", message: "Prueba" } };
+        const data =
+          nombre === "piezas_del_censo"
+            ? Object.fromEntries(Object.entries(PIEZAS).map(([k, f]) => [k, aparte(f)]))
+            : aparte(nombre);
+        return { data: structuredClone(data), error: null };
       },
     }),
   } as unknown as ClienteSupabase;
   return Object.assign(b, {
     cliente,
+    pedidas,
     completo: () => leerCensoDelDia(cliente, AHORA),
     /** Como llega al navegador. */
     async solo(...lista: string[]) {
-      const r = await leerRenglonesDelCenso(cliente, AHORA, lista);
-      return r && (JSON.parse(JSON.stringify(r)) as RenglonesDelCenso);
+      const r = await leerPorPaciente(cliente, lista, async () => null, AHORA);
+      return r && (JSON.parse(JSON.stringify(r.renglones)) as RenglonesDelCenso);
     },
   });
 }
@@ -297,6 +369,28 @@ describe("el censo por partes", () => {
   it("el servidor no lee una lista que no vale", async () => {
     const b = base(3);
     for (const lista of [null, [], ["no-es-un-id"], [7], Array(MAXIMO_RENGLONES + 1).fill(id(1))])
-      expect(await leerRenglonesDelCenso(b.cliente, AHORA, lista)).toBeNull();
+      expect(await leerPorPaciente(b.cliente, lista, async () => null)).toBeNull();
+    expect(b.pedidas).toEqual([]);
+  });
+
+  it("lo de varias funciones llega en una consulta, y si falla se lee la página", async () => {
+    const b = base(3);
+    await b.solo(id(1));
+    expect(b.pedidas.sort()).toEqual(["censo_del_dia", "piezas_del_censo"]);
+    b.falla = "piezas_del_censo";
+    await expect(b.solo(id(1))).rejects.toThrow();
+  });
+
+  it("en el pase, lo nuevo desde el último pase se lee solo de quien cambió y va en su renglón", async () => {
+    const b = base(6);
+    const r = (await leerPasePorPaciente(b.cliente, [id(1), id(2)]))!;
+    // En la de mentira tiene algo nuevo uno de cada tres.
+    expect(r.renglones.pacientes.map((p) => [p.estancia_id, p.novedades])).toEqual([
+      [id(1), 0],
+      [id(2), 3],
+    ]);
+    expect(r.resto).not.toHaveProperty("novedades");
+    b.falla = "novedades_del_pase";
+    await expect(leerPasePorPaciente(b.cliente, [id(1)])).rejects.toThrow();
   });
 });
