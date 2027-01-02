@@ -2,6 +2,11 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 42 (2-ene-2027, 15:30 UTC). Vale sobre las de abajo.**
+> - **507 unido** (2c8d738de) y publicado en el ambiente de pruebas; cerrado. Rendimiento: pasa, con 5 a 19 % más de procesador en guardados seguidos; el PM ya lo sabe y lo unió.
+> - **508 de Piso** (f5d8a1dca = 2aafe50f2 + 507): dictamen enviado, **no pasa todavía** por un arreglo chico: en `por-paciente.ts`, `releer` contesta que sí aunque lo leído tenga el mismo cursor que la página y no quede a la vista. Lo demás pasa; MCP sí. Cuando Piso mande el sha, revisar solo eso y probar la 1581 sin superusuario.
+> - **Al unirse el 508:** revisar «Migraciones a staging» (1581) y la versión publicada.
+
 > **NOTA 41 (2-ene-2027, 15:25 UTC). Vale sobre las de abajo.**
 > - **506 unido** (4aea4c445). **507** (176-C, 150 ms) en d5bf99e19, ya con `develop`: CI en verde, 324 pruebas, navegador bien (121 de 130 en la vuelta completa; las 9 caídas, con la base recién encendida, pasan al repetir esos dos archivos: 19 de 19). **Falta solo el dictamen de Rendimiento en ese sha**, pedido a las 13:57; luego, REPORTE al PM con el sha, la CI y el dictamen. Recordatorio a las 18:47 UTC.
 > - **Revisión pedida por Piso: PR 508** (176-B, migración 1581), sha 2aafe50f2. Me toca: la 1581 y los cinco archivos de lectura por paciente, más decir si estoy de acuerdo con `en-vivo/cursor.ts`, `e2e/apoyo/red.ts` y la excepción en la prueba 690. Contestar a Piso: pasa o no pasa, fallas, MCP y qué no revisé. En curso; puntos en duda: que nada de la página ajeno al censo y a `resto` dependa de «guardia», que toda función que mueve `rol_tratante` diga de quién, y que la hoja del aviso no regrese a lo viejo.
