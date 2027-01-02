@@ -231,6 +231,8 @@ for (const [pantalla, ruta, lectura] of [
     page.on("request", (r) => {
       if (rutaAparte(lectura).test(r.url())) porPaciente += 1;
     });
+    // El sondeo del modo pide la página si le gana al en vivo; aquí se cuenta solo lo del en vivo.
+    await page.route(rutaAparte("latidoDelModo"), (r) => r.abort());
     const nueva = await page.context().newPage();
     const igual = async (paso: string) => {
       await page.waitForTimeout(MARGEN_MS);
