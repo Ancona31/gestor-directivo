@@ -284,6 +284,7 @@ insert into vaciar_clase (tabla, clase, motivo) values
   -- 0816 · Acceso: códigos por Telegram.
   ('privado.guardados_recibidos', 'vaciar', 'claves de guardados recibidos: apuntan a lo borrado (1308)'),
   ('privado.bajas_que_soltaron', 'vaciar', 'qué pendientes soltó cada baja: apunta a lo borrado (1573)'),
+  ('privado.rotaciones_vencidas', 'conservar', 'cuándo venció la rotación de cada residente, sin pacientes (1578)'),
   ('public.proteccion_guardados', 'conservar', 'interruptor de la protección de guardados (1308)'),
   -- 1546 · Base: registro de cambios. Al vaciar cambia su época (abajo), y toda pantalla abierta vuelve a leer todo.
   ('privado.registro_cambios', 'vaciar', 'registro de cambios: apunta a lo borrado (1546)'),

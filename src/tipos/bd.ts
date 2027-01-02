@@ -6617,6 +6617,12 @@ export type Database = {
 "rotacion_como_esta":
 { Args: { "r": Omit<Database["public"]['Tables']["residentes"]['Row'], Database["public"]['Tables']["residentes"]['ComputedFields']> }; Returns: Json
                            },
+"rotacion_terminada":
+{ Args: { "p_persona": string,"p_servicio": string }; Returns: boolean
+                           },
+"rotacion_vencio_desde":
+{ Args: { "p_desde": string,"p_persona": string,"p_servicio": string }; Returns: boolean
+                           },
 "rotacion_vigente":
 { Args: { "servicio": string }; Returns: Database["public"]['Tables']["guardia_rotaciones"]['Row']
                           SetofOptions: {
@@ -6629,6 +6635,15 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "anteriores": Json,"cierra_en": string,"de_guardia": boolean,"residente_id": string
             }[]
+                           },
+"rotaciones_por_soltar":
+{ Args: { "p_servicio": string }; Returns: string[]
+                           },
+"rotaciones_vencidas_servicio":
+{ Args: { "p_servicio": string }; Returns: number
+                           },
+"rotaciones_vencidas_todas":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "rotar_orden":
 { Args: { "k": number,"orden": (string)[] }; Returns: (string)[]
@@ -6925,6 +6940,9 @@ export type Database = {
                            },
 "soltar_programado":
 { Args: { "p_estancia": string }; Returns: Database["public"]['Enums']["estado_estancia"]
+                           },
+"suelta_pendientes":
+{ Args: { "p_personas": (string)[],"p_por": string,"p_servicio": string,"p_sola": boolean }; Returns: Record<string, unknown>
                            },
 "sugerencias_laboratorio":
 { Args: { "p_prefijo"?: string }; Returns: Json
