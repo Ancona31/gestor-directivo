@@ -83,7 +83,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 07:25 UTC (el más nuevo)
+## RELEVO 2-ene, 07:30 UTC (el más nuevo)
+- **179 → PR 503** (28db2b992): Acceso «pasa», MCP sí. Falta CI en verde y navegador (a96f21fce958cb0c3, corriendo); entonces avisar al PM.
+- **176: propuesta mandada al PM**, espera su decisión. Solo leer al que entra o sale no alcanza la meta; van tres PR: A menos consultas (Base), B entra y sale (Base y Piso), C espera de 150 ms (Base). Prototipo en `scratchpad/p176/prototipo/`. Falta simularlo con Rendimiento.
+- **177 (500 y 501):** se pidieron dos correcciones; Administrativo mandó 7d274b385 y 26cee0862. Las revisa a46f4580bdb986f28 (solo la diferencia).
+- **178:** maqueta en manos del PM.
+
+## RELEVO 2-ene, 07:25 UTC
 - **178: maqueta mandada al PM** (https://claude.ai/artifact/KwA3RmR9aPni6meCXag9YJ) con tres preguntas. No construir hasta que se apruebe.
 - **179 construido** (rama `piso/rotacion-vencida`, migración 1578). Base dio permiso: cron `2-59/5 * * * *` y un renglón en la prueba 1488. a96f21fce958cb0c3 trae develop, sube la rama y corre el navegador. Falta: Acceso con MCP, PR, CI. Al avisar al PM, decir los dos criterios: quien cubrió guardia su último día conserva lo suyo hasta la hora de corte; sin fecha de término es de planta y conserva lo suyo.
 - **177 de Administrativo (PR 500 y 501):** Piso revisa estancias y qué falta; lo hace a46f4580bdb986f28 sin navegador. Contestar a Administrativo con MCP.
