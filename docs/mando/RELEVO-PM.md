@@ -40,7 +40,8 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
   - **En curso:** 177 (Administrativo) y 178 (Piso), maquetas, sin construir; 175 (Quirófano) y 176 (Piso), solo propuestas para llegar a 2 s, las simula Rendimiento después del 497 y no detienen nada.
   - **Con Ángel, sin insistir:** la rotación vencida (recomendado: sí, a la guardia), junto con las maquetas; el paso 1 para probar los turnos, ya dado (los pasos 2 a 4 se le dan solo si dice que abrió la página); el comando de Acceso del 31-dic.
   - **Apuntado, sin detener:** si le quitan el acceso a alguien con una hoja a medio escribir, se pierde (se queda así); lo que falta de la fase 5 (Acceso). La corrida de noche del 2-ene la lee Rendimiento: falta su resultado, y a Ángel se le prometió decirle si salió bien; decírselo en un renglón junto con lo siguiente que se le escriba.
-  - Migraciones libres, desde la 1575.
+  - **Entrevista contestada (2-ene):** 177 aprobada y en construcción (Administrativo, 1575 a 1577; revisan Quirófano, Piso y Acceso). 179, rotación vencida a la guardia (Piso, 1578; revisa Acceso). Ya no hay preguntas abiertas de estos temas. Próximo pedido libre: 2027-01-02-180.
+  - Migraciones libres, desde la 1579.
 - **Seguridad terminó:** todo verificado. Queda la decisión de los turnos y sus bajos, reservados en sus mensajes.
 - **Fila para unir, en este orden** (historia):
   1. **474** (Piso, 164, 1531, 06f8ef001): pasan Seguridad y Material, **unido el 1-ene, 17:36 UTC**, publicado.
