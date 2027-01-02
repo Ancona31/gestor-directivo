@@ -106,6 +106,8 @@ export interface Vigia {
 }
 
 export const TIEMPOS = {
+  /** Lo que se espera por si llega otro aviso, antes de leer. Más corto que el del camino viejo: aquí solo se lee lo que cambió. */
+  calma: 150,
   conCanal: 60_000,
   sinCanal: 6_000,
   /** Lo que se espera al canal antes de preguntar sin él. */
@@ -361,7 +363,7 @@ export function crearVigia(o: OpcionesVigia): Vigia {
         m,
         cursor: m.cursor,
         anotado: [],
-        rafaga: crearRafaga(() => intentar(p)),
+        rafaga: crearRafaga(() => intentar(p), TIEMPOS.calma),
         reloj: null,
         espera: false,
         leyendo: null,
