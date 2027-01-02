@@ -80,6 +80,12 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 04:10 UTC · manda sobre todo lo de abajo:**
+  - **491 unido** (develop 8e1999450). **Medición de A y B entregada** a Base y al PM (50 personas: abrir 1.87 → 0.37 → 0.31 s; ver lo ajeno 4.58 → 3.37 → 2.57; consultas por segundo 134 → 105 → 92).
+  - **Faltan tres dictámenes, en este orden:** 495 (07f4dab8c, trae la 1572), 496 (892aa1eeb, solo una prueba) a Quirófano y al PM; 492 (3602f97ed) a Base y al PM. Los tres leídos: sin falla grave, MCP sí.
+  - **La fila anterior no vale entera:** la medición del 495 y el navegador del 492 corrieron a la vez, por eso cayeron 7 del 492 encendido y «fetch failed» en lo apagado. Se repite todo de uno en uno con `p495/sola.sh` (`sola.log`: `FIN495`, `FIN496`, `FIN492`).
+  - **Volver con el 495** (a repetir): 0.1 a 0.2 s contra 0.5 a 0.9, y 3 s con la base lejos. Menor: abrir un archivo de solicitud externa o la foto del acta borra lo recordado.
+  - Después: revisar la 1571 (encender) y leer la corrida de noche.
 - **2-ene-2027, 02:40 UTC · manda sobre todo lo de abajo:**
   - **486 y 490: pasan y ya están unidos.** Dictámenes y medición final de la fase 3 entregados.
   - **Pedido en curso 1, de Base: pasos A (491) y B (492).** Punta nueva: 3602f97ed (trae A, con la migración 1569 en lugar de la 1559; además, una respuesta vieja no tapa la nueva y «Mi vista» solo avisa a su dueño). Leídos completos, las dos puntas: sin falla grave, MCP sí. Falta mandar **dictamen y medición a Base y al PM**.
