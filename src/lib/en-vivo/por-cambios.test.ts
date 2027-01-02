@@ -39,3 +39,28 @@ it("la base y la app conocen las mismas clases", () => {
   const lista = de(ultima).match(/registro_cambios_clase_check\s+check \(clase in \(([^)]+)\)/)![1];
   expect([...lista.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort()).toEqual([...CLASES].sort());
 });
+
+/**
+ * La prueba 1569 de la base lee todo Quirófano antes y después de los pendientes que se anotan como «tarea». Las
+ * lecturas que van directo a las tablas están copiadas ahí: una nueva se agrega en las dos.
+ */
+it("Quirófano lee directo de los pendientes solo la pregunta de alergias, que sí lo despierta", () => {
+  const raiz = "src/lib/datos/quirofano";
+  const directas = readdirSync(raiz, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+    .filter((f) => /\bpendientes!|from\("pendientes"\)/.test(readFileSync(`${raiz}/${f}`, "utf8")));
+  // El cierre busca la radiografía que acaba de dejar: es la respuesta de un guardado, no una lectura de pantalla.
+  expect(directas.sort()).toEqual(["alergias.ts", "cierre-operaciones.ts"]);
+  const [ultima] = readdirSync("supabase/migrations")
+    .filter((f) =>
+      readFileSync(`supabase/migrations/${f}`, "utf8").includes(
+        "function app.clase_del_pendiente(",
+      ),
+    )
+    .sort()
+    .reverse();
+  const sql = readFileSync(`supabase/migrations/${ultima}`, "utf8");
+  const tareas = sql.match(/p_tipo in \(([^)]+)\)/)?.[1] ?? "";
+  expect(tareas).toContain("'curacion'");
+  expect(tareas).not.toContain("preguntar_alergias");
+});

@@ -109,8 +109,10 @@ with recursive r as (
   select g.tgrelid as t, g.tgfoid as f, encode(g.tgargs, 'escape') as args from pg_trigger g where g.tgname like 'anotar\_%'
   union select r.t, l.a, r.args from r join llama l on l.de = r.f)
 select c.relname::text as tabla, array_agg(distinct k) as clases from r join pg_class c on c.oid = r.t join fn f on f.oid = r.f
-  cross join unnest('{paciente,pendiente,pase,estudio,cirugia,operado,sala,junta,guardia,material,catalogo_material,persona,acceso,ajuste,atencion,aviso,asignado,serie}'::text[]) k
- where f.texto like '%''' || k || '''%' or r.args ~ ('(^|\\000)' || k || '(\\000|$)') group by 1;
+  cross join unnest('{paciente,pendiente,tarea,pase,estudio,cirugia,operado,sala,junta,guardia,material,catalogo_material,persona,acceso,ajuste,atencion,aviso,asignado,serie}'::text[]) k
+ -- Si el disparador dice su clase, es esa. La de un internamiento («paciente»), además, lo de sus cirugías.
+ where case when r.args ~ '^(pendiente|tarea|pase|estudio)\\000' then r.args ~ ('^' || k || '\\000')
+            else f.texto like '%''' || k || '''%' or r.args ~ ('(^|\\000)' || k || '(\\000|$)') end group by 1;
 do $$
 declare v text;
 begin
@@ -122,7 +124,13 @@ begin
    where not coalesce(a.clases && s.clases, false) and l.tabla not in (select tabla from aparte)
      and not (l.pantalla in ('franja de Mi servicio', 'oficial', 'configuracionQuirofano', 'ciclo', 'mesa de la colegiada') and l.tabla in (select tabla from de_la_sesion))
      -- El catálogo de cada servicio: la mesa solo toma de ahí la duración sugerida.
-     and not (l.pantalla = 'mesa de la colegiada' and l.tabla = 'cat_procedimientos');
+     and not (l.pantalla = 'mesa de la colegiada' and l.tabla = 'cat_procedimientos')
+     -- Las actas traen la cirugía con sus laboratorios, pero no los enseñan.
+     and not (l.pantalla = 'configuracionQuirofano' and l.tabla = 'laboratorios')
+     -- Lo que le falta al paciente de otro servicio llega a la mesa con la siguiente lectura, igual que sin el registro: a todo el
+     -- hospital solo se le anotan la cirugía y los datos del paciente. A su propio servicio, al momento.
+     and not (l.pantalla = 'mesa de la colegiada' and a.clases <@ '{pendiente,tarea,asignado,persona,estudio}'::text[]
+              and l.tabla in ('pendientes', 'pendiente_donadores', 'pendiente_solicitudes', 'valoraciones', 'valoracion_decisiones', 'laboratorios', 'labs_alterados_excepciones'));
   assert v is null, e'Cambios que la pantalla no oiría:\n' || v;
   -- Las excepciones no se quedan de más.
   select string_agg(tabla, ', ') into v from (select tabla from aparte union select tabla from de_la_sesion) x where tabla not in (select tabla from leidas);

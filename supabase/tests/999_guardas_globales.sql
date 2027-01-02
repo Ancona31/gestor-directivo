@@ -533,10 +533,12 @@ begin
     ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1468: la lista de turnos en la tele, «Ya entró» y «Terminó».
     ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_quitar_turno(uuid, boolean, uuid)', '{authenticated}'),
     ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1451: Quejas y cambio de médico.
     ('app.atencion_queja(bytea, uuid, uuid, text, date, text)', '{service_role}'),
     ('app.atencion_conocido(uuid, uuid, text, text)', '{}'),
+    ('app.turno_sin_expediente(turnos)', '{}'),
     ('app.atencion_lleno(text, integer, interval)', '{}'),
     ('app.atencion_cabe_hoy(public.atencion_personas, text, text)', '{}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
@@ -736,6 +738,7 @@ begin
     ('app.cambios_de_la_sesion()', '{authenticated}'), ('app.oye_cambios(text)', '{authenticated}'), ('app.canal_de_cambios(text, uuid, uuid, uuid, uuid)', '{}'),
     ('app.leer_por_cambios(uuid, text, boolean)', '{}'), ('app.instalar_avisos_de_cambios()', '{}'),
     -- 1547 · Lo que arrastra un cambio al anotarlo: solo lo llaman los disparadores.
+    ('app.clase_del_pendiente(tipo_pendiente)', '{}'),
     ('app.anotar_en_quirofano(uuid[])', '{}'), ('app.anotar_lo_de_la_cirugia(uuid[])', '{}'), ('app.anotar_pedidos(uuid[])', '{}'), ('app.anotar_pedidos_una_vez(uuid[], uuid)', '{}'),
     -- 1532: internas; las usan app.sesion, app.jefe y app.moderador.
     ('app.resumen_de_persona(uuid)', '{}'), ('app.revisar_persona(uuid, boolean)', '{}'),

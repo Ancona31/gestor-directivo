@@ -54,11 +54,17 @@ async function ingresar(d: Cliente, nombre: string, cama: string, protocolo: boo
   return (data as { estancia_id: string }).estancia_id;
 }
 
-async function pendiente(d: Cliente, estancia: string, texto: string) {
+async function pendiente(
+  d: Cliente,
+  estancia: string,
+  texto: string,
+  deQuirofano: Record<string, unknown> = {},
+) {
   const r = await d.schema("app").rpc("fn_crear_pendiente", {
     p_estancia: estancia,
     p_tipo: "otro",
     p_descripcion: texto,
+    ...deQuirofano,
   } as never);
   if (r.error) throw new Error(`pendiente: ${r.error.message}`);
 }
@@ -118,7 +124,10 @@ test("lo de un paciente que no se opera no relee; lo de uno en protocolo, sí", 
   await page.waitForTimeout(3_000);
   expect(n.lecturas).toBe(0);
 
-  await pendiente(d, protocolo, "Hablar con el familiar");
+  await pendiente(d, protocolo, "Valoración de medicina interna", {
+    p_tipo: "interconsulta",
+    p_datos: { escrito: true, servicio: "Medicina interna", ambito: "dentro" },
+  });
   await expect(() => expect(n.lecturas).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
   await ctx.close();
 });
