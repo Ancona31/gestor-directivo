@@ -5412,6 +5412,9 @@ export type Database = {
 "orden_con_su_lugar":
 { Args: { "p_guardia": string,"p_orden": (string)[],"p_salio_de": (string)[] }; Returns: (string)[]
                            },
+"orden_del_censo":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
 "orden_rol":
 { Args: { "persona": string }; Returns: number
                            },

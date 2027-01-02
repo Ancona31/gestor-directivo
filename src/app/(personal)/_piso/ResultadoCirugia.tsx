@@ -102,14 +102,15 @@ export function ResultadoCirugia({
     const con = contestadaCon[i.tipo];
     const ultimo = ultimos[i.tipo];
     return (
-      (con && (con.historial === lecturaHistorial || con.censo === piso.versionCenso)) ||
+      (con &&
+        (con.historial === lecturaHistorial || con.censo === piso.versionCenso(estanciaId))) ||
       Boolean(ultimo && piso.oculto(ultimo))
     );
   };
   const contestada = (tipo: Imagen["tipo"]) =>
     setContestadaCon((x) => ({
       ...x,
-      [tipo]: { historial: lecturaHistorial, censo: piso.versionCenso },
+      [tipo]: { historial: lecturaHistorial, censo: piso.versionCenso(estanciaId) },
     }));
   const enVisor = filas.find((i) => i.tipo === visor?.tipo)?.fotos ?? [];
 

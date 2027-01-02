@@ -8,13 +8,14 @@
 import type { Lote } from "./aplicador";
 import type { PuestaAlDia } from "./al-dia";
 import { esCursor, type Hasta } from "./cursor";
-import type { Mirador, Mirando } from "./desde";
+import type { LoQueCambio, Mirador, Mirando } from "./desde";
 import type { FiltroQuirofano } from "./filtro-quirofano";
 import {
   esDeUnPaciente,
   estanciaDe,
   interesaA,
   pacientesDe,
+  soloDePacientes,
   type PantallaQueMira,
 } from "./por-cambios";
 
@@ -27,6 +28,11 @@ export interface OpcionesPantalla {
   yo: string | null;
   /** Volver a leer la página. Al aterrizar: `refrescoTermino`. */
   releer: () => void;
+  /**
+   * Leer solo a estos pacientes, al menos `hasta` ahí. true: ya se ven; false: no se pudo o no alcanza y se
+   * relee la página. null: ni se intenta.
+   */
+  releerSolo?: (estancias: ReadonlySet<string>, hasta: Hasta) => Promise<boolean> | null;
   /** De quiénes cambió algo, y hasta dónde debe llegar lo que se lea de ellos. */
   cambiaron: (lote: Lote, hasta: Hasta) => void;
   /** Quirófano: los avisos de un paciente pasan por aquí; `pasar`, si sí le importa. */
@@ -60,6 +66,23 @@ export function mirarPantalla(o: OpcionesPantalla): PantallaAlDia {
         );
     }) ?? null;
 
+  // Una lectura de unos cuantos no mueve el cursor de la página: no trae lo que otros cambiaron en medio.
+  let turno = 0;
+  const aplicar = (c: LoQueCambio, hasta: Hasta) => {
+    const este = ++turno;
+    const suyos = soloDePacientes(c);
+    const leyendo = suyos && o.releerSolo?.(suyos, hasta);
+    if (!leyendo) return o.releer();
+    void leyendo
+      .catch(() => false)
+      .then((listo) => {
+        // Tardó tanto que ya se pidió otra, o se salió de la pantalla.
+        if (este !== turno) return;
+        if (listo) pagina.atendido();
+        else o.releer();
+      });
+  };
+
   const pagina: Mirando = o.mirar({
     ...comun,
     interesa: filtro ? (c) => suya(c) && estanciaDe(c) === null : suya,
@@ -71,7 +94,7 @@ export function mirarPantalla(o: OpcionesPantalla): PantallaAlDia {
           filtro.aviso(estancia, propio);
         }
       : undefined,
-    aplicar: o.releer,
+    aplicar,
   });
   const porPaciente: Mirando = o.mirar({
     ...comun,
@@ -93,6 +116,7 @@ export function mirarPantalla(o: OpcionesPantalla): PantallaAlDia {
       pagina.termino();
     },
     cancelar() {
+      turno += 1;
       pagina.dejar();
       porPaciente.dejar();
       filtro?.cancelar();

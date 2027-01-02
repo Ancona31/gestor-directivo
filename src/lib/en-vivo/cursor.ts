@@ -22,6 +22,10 @@ export const CLASES = [
   "ajuste",
   "atencion",
   "aviso",
+  /** Lo asignado a quien mira: solo le llega a esa persona. */
+  "asignado",
+  /** Un pendiente que se repite nació, cambió o terminó, o su paciente salió o volvió. */
+  "serie",
 ] as const;
 export type Clase = (typeof CLASES)[number];
 
@@ -122,6 +126,12 @@ export function cubre(nuevo: string | null, antes: string | null): boolean {
     n.abiertas.every((tx) => !menor(tx, a.hasta) || a.abiertas.includes(tx))
   );
 }
+
+/** ¿Se pueden comparar? Cambia al reiniciar el registro o lo que puede ver quien mira. */
+export const mismoSello = (a: string | null, b: string | null): boolean => {
+  const sello = leerCursor(a)?.sello;
+  return sello !== undefined && sello === leerCursor(b)?.sello;
+};
 
 /** ¿Esa huella es un cursor? Si no, el servicio sigue con la huella de antes. */
 export const esCursor = (huella: string | null | undefined): boolean =>

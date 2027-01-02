@@ -4,12 +4,19 @@
  */
 import { esCursor } from "./cursor";
 import type { Mirador, Mirando } from "./desde";
-import { interesaA, type PantallaQueMira } from "./por-cambios";
+import { interesaASuLista, type PantallaQueMira } from "./por-cambios";
 
 export interface OpcionesLectura<T> {
   clases: PantallaQueMira;
-  /** Con el que la página la trajo; null: hay que leerla. */
+  /** Con el que la página la trajo, o con el que se pintó ella si se da `primera`; null: hay que leerla. */
   cursor: string | null;
+  /**
+   * La página no la trajo: se lee al montar. Sin pedir otro cursor: se lee después que la página, así que trae al
+   * menos lo mismo. null: no se pudo.
+   */
+  primera?: () => Promise<T | null | undefined>;
+  /** Los internamientos de la lista; null si aún no se lee. */
+  suyos: () => ReadonlySet<string> | null;
   /** La lista y el cursor con que se leyó (`leerConCursor`). Sin lista, no se pudo. */
   leer: () => Promise<{ cursor: string | null; valor: T | null } | null | undefined>;
   recibir: (valor: T) => void;
@@ -27,10 +34,11 @@ export interface LecturaAlDia {
 export function mirarLectura<T>(o: OpcionesLectura<T>): LecturaAlDia {
   let vigente = true;
   let mirando: Mirando | null = null;
+  let leida = false;
   const empezar = (cursor: string | null) => {
     mirando = o.mirar({
       cursor,
-      interesa: interesaA(o.clases),
+      interesa: interesaASuLista(o.clases, o.suyos),
       // No mueve la pantalla: llega aunque se esté escribiendo.
       seguro: () => true,
       guardando: o.guardando,
@@ -42,14 +50,27 @@ export function mirarLectura<T>(o: OpcionesLectura<T>): LecturaAlDia {
     const r = await o.leer().catch(() => null);
     if (!vigente) return;
     const valor = r?.valor ?? null;
-    if (valor !== null) o.recibir(valor);
+    if (valor !== null) {
+      leida = true;
+      o.recibir(valor);
+    }
     const cursor = valor !== null && r && esCursor(r.cursor) ? r.cursor : null;
     if (!mirando) return empezar(cursor);
     mirando.pintado(cursor);
     mirando.termino();
   }
+  async function empezarLeyendo(primera: NonNullable<typeof o.primera>) {
+    const valor = (await primera().catch(() => null)) ?? null;
+    // Mientras, cambió algo suyo y ya se leyó otra vez.
+    if (!vigente || leida) return;
+    if (valor !== null) o.recibir(valor);
+    else mirando?.pintado(null);
+  }
   if (o.cursor === null) void leer();
-  else empezar(o.cursor);
+  else {
+    empezar(o.cursor);
+    if (o.primera) void empezarLeyendo(o.primera);
+  }
   return {
     pintado: (cursor) => cursor !== null && mirando?.pintado(cursor),
     dejar() {

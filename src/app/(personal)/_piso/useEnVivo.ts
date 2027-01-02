@@ -48,7 +48,11 @@ import { crearPuestaAlDia, type Comparacion } from "@/lib/en-vivo/al-dia";
 import { crearFiltroQuirofano, seguirIds } from "@/lib/en-vivo/filtro-quirofano";
 import { esCursor, juntarHasta, type Hasta } from "@/lib/en-vivo/cursor";
 import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
-import { mirarPantalla, type PantallaAlDia } from "@/lib/en-vivo/pantalla-por-cambios";
+import {
+  mirarPantalla,
+  type OpcionesPantalla,
+  type PantallaAlDia,
+} from "@/lib/en-vivo/pantalla-por-cambios";
 import { estanciaDe, interesaA, type PantallaQueMira } from "@/lib/en-vivo/por-cambios";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import { mirarCambios, oirCambios } from "@/lib/en-vivo/vigia-de-la-pestana";
@@ -110,7 +114,12 @@ export interface EnVivo {
   yo: string | null;
   /** ¿Cambió algo desde que se pintó? Si cambió, el en vivo ya pide los datos frescos. */
   comparar: () => Promise<Comparacion>;
+  /** La pantalla sabe leer a unos pacientes sin releerse entera. Devuelve cómo quitarlo. */
+  porPaciente: (leer: LectorPorPaciente) => () => void;
 }
+
+/** Ver `releerSolo` en src/lib/en-vivo/pantalla-por-cambios.ts. */
+export type LectorPorPaciente = NonNullable<OpcionesPantalla["releerSolo"]>;
 
 /** ¿Se puede mover la pantalla ahora? (la definición única, con los matices del en vivo). */
 function momentoSeguroEnVivo(): boolean {
@@ -155,6 +164,7 @@ export function useEnVivo({
   /** La huella del último pintado (cada `router.refresh` trae la suya). */
   const huellaRef = useRef(huella);
   const idsRef = useRef<(() => ReadonlySet<string>) | null>(null);
+  const lectorRef = useRef<LectorPorPaciente | null>(null);
   const filtroRef = useRef<ReturnType<typeof crearFiltroQuirofano> | null>(null);
   /** Se ve lo último del módulo y lo de ahora ya viene (AlInstante): comparar pediría otra lectura. */
   const llegando = useLlegando();
@@ -227,18 +237,19 @@ export function useEnVivo({
       }
       estuvo.current = true;
     };
+    const terminarTrasVolver = () => {
+      alDiaTrasVolver.current?.();
+      alDiaTrasVolver.current = null;
+    };
     // Comparado y sin cambios: ya está al día. Si cambió, termina al llegar la lectura (abajo).
     const compararTrasVolver = (vivo: boolean) => {
       if (!vivo || !alDiaTrasVolver.current) return;
       void alDiaRef.current?.comparar().then((r) => {
-        if (r === "cambio") return;
-        alDiaTrasVolver.current?.();
-        alDiaTrasVolver.current = null;
+        if (r !== "cambio") terminarTrasVolver();
       });
     };
     const soltar = () => {
-      alDiaTrasVolver.current?.();
-      alDiaTrasVolver.current = null;
+      terminarTrasVolver();
       filtroRef.current = null;
       alDiaRef.current = null;
       olvidos.forEach(clearTimeout);
@@ -252,6 +263,11 @@ export function useEnVivo({
         guardando,
         yo,
         releer: releerPagina,
+        releerSolo: (estancias, hasta) =>
+          lectorRef.current?.(estancias, hasta)?.then((listo) => {
+            if (listo) terminarTrasVolver();
+            return listo;
+          }) ?? null,
         cambiaron: (lote, hasta) =>
           setVersiones((v) => ({
             versiones: subirVersiones(v.versiones, lote),
@@ -395,6 +411,13 @@ export function useEnVivo({
     [],
   );
 
+  const porPaciente = useCallback((leer: LectorPorPaciente) => {
+    lectorRef.current = leer;
+    return () => {
+      if (lectorRef.current === leer) lectorRef.current = null;
+    };
+  }, []);
+
   const cursor = porCambios && esCursor(huella) ? huella : null;
   return {
     sinConexion,
@@ -407,5 +430,6 @@ export function useEnVivo({
     conPendientes: !filtra,
     yo,
     comparar,
+    porPaciente,
   };
 }

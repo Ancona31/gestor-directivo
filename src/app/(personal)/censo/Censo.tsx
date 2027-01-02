@@ -89,6 +89,7 @@ import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { sigueNuevo, useVistos } from "../_piso/vistos";
 import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
+import { useCensoPorPaciente } from "./censo-por-paciente";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
 import {
@@ -522,22 +523,23 @@ export function Censo(props: {
    */
   misPacientesInicial?: boolean;
 }) {
+  const censo = useCensoPorPaciente(props.censo);
   return (
     <ProveedorPiso
-      configLabs={props.censo.configLabs}
+      configLabs={censo.configLabs}
       esJefe={props.esJefe}
       rol={props.tipo ?? (props.esJefe ? "jefe" : null)}
-      pacientes={props.censo.pacientes}
+      pacientes={censo.pacientes}
       versionCenso={props.censo.generadoEn}
       cuotaAdjuntos={{
-        archivos: props.censo.config.adjuntos_max_por_estancia,
-        mb: props.censo.config.adjuntos_mb_por_estancia,
+        archivos: censo.config.adjuntos_max_por_estancia,
+        mb: censo.config.adjuntos_mb_por_estancia,
       }}
-      umbralAntiguedad={props.censo.config.alerta_pendiente_horas}
-      umbralFuera={props.censo.config.fuera_alerta_horas}
-      umbralEspera={umbralEsperaCama(props.censo.config)}
+      umbralAntiguedad={censo.config.alerta_pendiente_horas}
+      umbralFuera={censo.config.fuera_alerta_horas}
+      umbralEspera={umbralEsperaCama(censo.config)}
     >
-      <Contenido {...props} />
+      <Contenido {...props} censo={censo} />
     </ProveedorPiso>
   );
 }

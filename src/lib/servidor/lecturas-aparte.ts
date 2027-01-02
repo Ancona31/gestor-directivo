@@ -7,6 +7,7 @@ import {
   leerRegistroEstancia,
   leerVersionPrioritarios,
 } from "@/lib/datos/censo";
+import { leerRenglonesDelCenso } from "@/lib/datos/censo/leer-renglones";
 import { leerCuentasDelPendiente } from "@/lib/datos/censo/donadores";
 import { sesionDeCaptura } from "@/lib/datos/censo/sesion";
 import { leerCambiosDesde, leerCanalesDeCambios } from "@/lib/datos/cambios";
@@ -94,6 +95,9 @@ export const LECTURAS_APARTE = {
     leerConCursor(c, () => leerMisAsignados(c).catch(() => null)),
   seriesConCursor: (c: ClienteSupabase) =>
     leerConCursor(c, () => oNada(c, () => leerSeriesDelPiso(c))),
+  /** El censo de unos cuantos pacientes; sin `valor`, hay que leer la página. */
+  renglonesDelCenso: (c: ClienteSupabase, d: { estancias: string[] }) =>
+    leerConCursor(c, () => oNada(c, () => leerRenglonesDelCenso(c, new Date(), d?.estancias))),
 
   // ── Piso ───────────────────────────────────────────────────────────────────
   canalDelPiso: (c: ClienteSupabase) => leerCanalDelPiso(c),
