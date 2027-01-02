@@ -90,6 +90,7 @@ export interface PersonaSembrada {
 const sqlTexto = (t: string) => `'${t.replace(/'/g, "''")}'`;
 
 /** Ese servicio lee por el registro de cambios (fase 3) o como siempre. «quirofano» mueve a todo su hospital. */
+export const POR_CAMBIOS = process.env.E2E_POR_CAMBIOS !== "0";
 export function leerPorCambios(
   servicioId: string,
   activo: boolean,
@@ -152,8 +153,7 @@ export function sembrarPersonas(
       );
   sentencias.push("commit;");
   psql(sentencias.join("\n"));
-  // Con E2E_POR_CAMBIOS=1, las mismas pruebas con el interruptor del registro de cambios encendido.
-  if (process.env.E2E_POR_CAMBIOS === "1") leerPorCambios(servicioId, true, ["piso", "quirofano"]);
+  leerPorCambios(servicioId, POR_CAMBIOS, ["piso", "quirofano"]);
   return ids;
 }
 
