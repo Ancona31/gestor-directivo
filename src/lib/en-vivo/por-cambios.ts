@@ -136,8 +136,8 @@ const CON_RENGLON: ReadonlySet<Clase> = new Set<Clase>([
   "estudio",
   "material",
 ]);
-/** Con más, la lectura corta ya no es corta. */
-const RENGLONES_MAXIMO = 20;
+/** Con más, la lectura corta cuesta casi lo que la completa. */
+const RENGLONES_MAXIMO = 8;
 
 /**
  * Mi servicio: a quiénes y en qué días hay que volver a leer, si con eso basta. null: cambió algo que no es de

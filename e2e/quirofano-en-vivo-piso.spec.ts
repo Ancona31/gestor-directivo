@@ -119,7 +119,7 @@ async function abrir(browser: Browser) {
   await esperarHidratacion(page.locator("[data-ms-tira-cola='externa']"));
   // La comparación de la entrada termina antes de contar.
   await page.waitForTimeout(3_000);
-  n.lecturas = avisos.length = 0;
+  n.lecturas = n.relecturas = avisos.length = 0;
   return { ctx, page, n, avisos };
 }
 
@@ -140,10 +140,12 @@ test("lo de un paciente que no se opera no relee; lo de uno en protocolo, sí", 
   await pendiente(d, solo, "Hablar con el familiar");
   await expect(() => expect(avisos).toContainEqual(dePiso(solo))).toPass({ timeout: 10_000 });
   await page.waitForTimeout(3_000);
-  expect(n.lecturas).toBe(0);
+  expect(n).toEqual({ lecturas: 0, relecturas: 0 });
 
   await interconsulta(d, protocolo, "Medicina interna");
-  await expect(() => expect(n.lecturas).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+  await expect(() => expect(n.lecturas + n.relecturas).toBeGreaterThan(0)).toPass({
+    timeout: 10_000,
+  });
   await ctx.close();
 });
 

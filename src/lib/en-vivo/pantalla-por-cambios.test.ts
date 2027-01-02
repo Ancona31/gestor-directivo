@@ -547,7 +547,7 @@ describe("a quiénes lee Mi servicio", () => {
     expect(renglonesDe([cx(null)])).toBeNull();
     for (const clase of ["sala", "junta", "ajuste", "guardia", "operado", "persona"] as const)
       expect(renglonesDe([cx(P1), cambio(clase)]), clase).toBeNull();
-    expect(renglonesDe(Array.from({ length: 21 }, (_, i) => cx(`${i}`)))).toBeNull();
+    expect(renglonesDe(Array.from({ length: 9 }, (_, i) => cx(`${i}`)))).toBeNull();
   });
 });
 
