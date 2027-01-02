@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cambio, Clase, Desde, Hasta } from "./cursor";
 import { juntarHasta, trae } from "./cursor";
-import { crearVigia, TIEMPOS, type LoQueCambio } from "./desde";
+import { crearVigia, TIEMPOS, type Puente } from "./desde";
 import type { FiltroQuirofano } from "./filtro-quirofano";
 import { mirarLectura } from "./lectura-por-cambios";
-import { alAterrizarQuirofano, mirarPantalla, mirarQuirofano } from "./pantalla-por-cambios";
+import {
+  alAterrizarQuirofano,
+  mirarPantalla,
+  mirarQuirofano,
+  type ReleerUnos,
+} from "./pantalla-por-cambios";
 import {
   CLASES_DE,
   DE_TODO_EL_HOSPITAL,
   pacientesDe,
+  loQueNoTraen,
   renglonesDe,
   type PantallaQueMira,
 } from "./por-cambios";
@@ -353,7 +359,7 @@ function abrirQuirofano(
   pantalla: PantallaQueMira,
   aparte = false,
   filtro?: Parameters<typeof abrir>[2],
-  releerUnos?: (c: LoQueCambio, hasta: Hasta) => Promise<boolean> | null,
+  releerUnos?: ReleerUnos,
 ) {
   const s = { pintada: p.base() as string | null };
   const releer = vi.fn();
@@ -484,11 +490,9 @@ describe("una pantalla de Quirófano que lee por el registro", () => {
 });
 
 describe("Mi servicio lee solo a quienes cambiaron", () => {
-  const abrirMs = async (contesta: boolean | null) => {
+  const abrirMs = async (contesta: boolean | null | Puente) => {
     const p = pestana();
-    const unos = vi.fn<(c: LoQueCambio, h: Hasta) => Promise<boolean> | null>(() =>
-      contesta === null ? null : Promise.resolve(contesta),
-    );
+    const unos = vi.fn<ReleerUnos>(() => (contesta === null ? null : Promise.resolve(contesta)));
     const q = abrirQuirofano(p, "miServicio", false, undefined, unos);
     const llego = vi.fn();
     const dejar = alAterrizarQuirofano(llego);
@@ -501,7 +505,7 @@ describe("Mi servicio lee solo a quienes cambiaron", () => {
     const cx = { clase: "cirugia" as const, sujeto: P2, dia: "2027-01-05" };
     await p.guarda([cambio("paciente", null), cx]);
     expect(unos.mock.calls).toEqual([
-      [[cambio("paciente", null), cx], { tx: ["11"], cursor: null }],
+      [[cambio("paciente", null), cx], { tx: ["11"], cursor: null }, en(10)],
     ]);
     expect(llego).toHaveBeenCalledTimes(1);
     await pasa(TIEMPOS.conCanal * 2);
@@ -517,6 +521,68 @@ describe("Mi servicio lee solo a quienes cambiaron", () => {
     q.aterriza();
     expect(llego).toHaveBeenCalledTimes(1);
     cerrar();
+  });
+});
+
+describe("lo que dice además una lectura de unos cuantos", () => {
+  const abrirConPuente = async (otros: readonly Cambio[], desde = en(10)) => {
+    const p = pestana();
+    const unos = vi.fn<ReleerUnos>(async () => ({ desde, cursor: p.base(), otros }));
+    const q = abrirQuirofano(p, "miServicio", false, undefined, unos);
+    await pasa(0);
+    return { p, q, unos };
+  };
+
+  it("la pregunta de cada minuto ya no lo repite, y lo que cambie después sí llega", async () => {
+    const { p, q, unos } = await abrirConPuente([]);
+    await p.guarda([cambio("cirugia")]);
+    await pasa(TIEMPOS.conCanal * 5);
+    expect(unos).toHaveBeenCalledTimes(1);
+    expect(p.preguntar).toHaveBeenLastCalledWith(en(11));
+    await p.guarda([cambio("cirugia")], { avisa: false });
+    await pasa(TIEMPOS.conCanal * 2);
+    expect(unos).toHaveBeenCalledTimes(2);
+    expect(q.releer).not.toHaveBeenCalled();
+    q.suya.cancelar();
+  });
+
+  it("lo de otro que se perdió en medio se lee enseguida", async () => {
+    const { p, q, unos } = await abrirConPuente([cambio("cirugia", P2)]);
+    unos.mockImplementationOnce(async () => ({
+      ...{ desde: en(10), cursor: p.base(), otros: [cambio("cirugia", P2)] },
+    }));
+    unos.mockImplementation(async () => true);
+    await p.guarda([cambio("cirugia")]);
+    expect(unos.mock.calls.map((c) => c[0])).toEqual([
+      [cambio("cirugia")],
+      [cambio("cirugia", P2)],
+    ]);
+    q.suya.cancelar();
+  });
+
+  it("si una pregunta movió el cursor mientras leía, no cuenta: se vuelve a decir", async () => {
+    const { p, q, unos } = await abrirConPuente([], en(9));
+    await p.guarda([cambio("cirugia")]);
+    unos.mockImplementation(async () => true);
+    await pasa(TIEMPOS.conCanal * 3);
+    expect(unos).toHaveBeenCalledTimes(2);
+    q.suya.cancelar();
+  });
+
+  it("qué queda fuera de lo que se leyó", () => {
+    const cx = (sujeto: string | null, dia: string | null): Cambio => ({
+      ...{ clase: "cirugia", sujeto, dia },
+    });
+    const leido = { ids: [P1], dias: ["2027-01-05"] };
+    const fuera = [cx(P1, "2027-01-06"), cx(P2, null), cambio("sala", null), cambio("operado")];
+    expect(
+      loQueNoTraen(
+        [cx(P1, "2027-01-05"), cambio("paciente", null), cambio("material"), ...fuera],
+        leido,
+      ),
+    ).toEqual(fuera);
+    expect(loQueNoTraen([cambio("paciente", null)], leido)).toEqual([cambio("paciente", null)]);
+    expect(loQueNoTraen("todo", leido)).toBe("todo");
   });
 });
 

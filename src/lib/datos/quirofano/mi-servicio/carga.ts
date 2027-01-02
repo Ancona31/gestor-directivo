@@ -5,7 +5,8 @@
  * cliente (patrón MCP); quién ve qué lo decide la base.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { esCursor } from "@/lib/en-vivo/cursor";
+import { leerCambiosDesde } from "@/lib/datos/cambios";
+import { esCursor, type Cambio } from "@/lib/en-vivo/cursor";
 import type { CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import { esFecha, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
@@ -145,11 +146,22 @@ export async function releerMiServicio(
   };
 }
 
+export interface PedidoDeUnos {
+  ids: string[];
+  dias: string[];
+  lunes: string;
+  programa: boolean;
+  /** El cursor desde el que también se dice qué cambió. */
+  desde?: string | null;
+}
+
 /** Lo leído de unos cuantos, para unirlo a lo que se ve (`unirLoDeUnos`). */
 export type UnosMs = LeidoDeUnos & {
   huella: string | null;
   avisos: AvisosMs;
   urgencias?: CargaMiServicio["urgencias"];
+  /** Lo que cambió desde `desde` hasta ese cursor: se preguntó antes de leer, así que lo leído lo trae. */
+  cambios?: { cursor: string; de: readonly Cambio[] | "todo" };
 };
 
 /**
@@ -159,11 +171,14 @@ export type UnosMs = LeidoDeUnos & {
  */
 export async function releerUnosMs(
   cliente: ClienteSupabase,
-  d: { ids: string[]; dias: string[]; lunes: string; programa: boolean },
+  d: PedidoDeUnos,
 ): Promise<UnosMs | null> {
   const deTextos = (x: unknown) => Array.isArray(x) && x.every((y) => typeof y === "string");
   if (!deTextos(d?.ids) || !deTextos(d.dias) || !d.dias.every(esFecha) || !esFecha(d.lunes))
     return null;
+  const desde = esCursor(d.desde)
+    ? await leerCambiosDesde(cliente, d.desde!).catch(() => null)
+    : null;
   const r = await leerRenglonesMs(cliente, d);
   if (!r || !esCursor(r.cursor)) return null;
   const [semana, avisos, urgencias] = await Promise.all([
@@ -175,6 +190,7 @@ export async function releerUnosMs(
   return {
     ...{ hoy, ids, cola, orden, relojes, semana, avisos },
     ...(urgencias === undefined ? {} : { urgencias }),
+    ...(desde?.acceso ? { cambios: { cursor: desde.cursor, de: desde.cambios } } : {}),
     huella: huellaDeLoLeido(cliente, cursor),
   };
 }

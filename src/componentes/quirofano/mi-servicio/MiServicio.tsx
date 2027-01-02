@@ -109,7 +109,8 @@ import { useSinPisar, type ConVisto, type LoVisto } from "./useSinPisar";
 import { useAlSoltarLlegada } from "./useAlSoltarLlegada";
 import { DeMemoriaMs } from "./DeMemoriaMs";
 import type { PintarUrgencias } from "./tipos-urgencias";
-import { useCargaMs, type AlReleer, type ReleerUnosMs, type VigiladoMs } from "./useCargaMs";
+import type { ReleerUnos } from "@/lib/en-vivo/pantalla-por-cambios";
+import { useCargaMs, type AlReleer, type VigiladoMs } from "./useCargaMs";
 import {
   ContextoMs,
   type ContextoMiServicio,
@@ -184,7 +185,7 @@ export interface ExtrasMiServicio {
   /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
   oficial?: LecturaOficial | null;
   /** Escucha los cambios de otros en esos días (solo en escritorio: el teléfono trae el suyo). */
-  enVivo?: (vigilado: VigiladoMs & { releerUnos: ReleerUnosMs }) => ReactNode;
+  enVivo?: (vigilado: VigiladoMs & { releerUnos: ReleerUnos }) => ReactNode;
   /** Quien mira, para la escucha del teléfono. */
   yo?: string | null;
   /** Recuerda lo que se relee aquí, para enseñarlo al volver. */

@@ -94,6 +94,17 @@ describe("leer solo a quienes cambiaron", () => {
       expect(pedidas).not.toContain(f);
   });
 
+  it("con un cursor, pregunta antes de leer qué más cambió; si eso falla, lee igual", async () => {
+    respuestas.cambios_desde = { acceso: true, cursor: CURSOR, completa: false, cambios: [] };
+    const r = await releerUnosMs(cliente, { ...pedido, desde: CURSOR });
+    expect(pedidas.slice(0, 2)).toEqual(["cambios_desde", "ms_renglones"]);
+    expect(r?.cambios).toEqual({ cursor: CURSOR, de: [] });
+    delete respuestas.cambios_desde;
+    const sin = await releerUnosMs(cliente, { ...pedido, desde: CURSOR });
+    expect(sin?.ids).toEqual(["c1"]);
+    expect(sin).not.toHaveProperty("cambios");
+  });
+
   it("sin días suyos no trae semana", async () => {
     respuestas.ms_renglones = { ...(respuestas.ms_renglones as object), semana: null };
     expect((await releerUnosMs(cliente, pedido))?.semana).toBeNull();

@@ -23,7 +23,7 @@ function armar(inicial: string | null = cursor(10)) {
       return mirando as never;
     },
   });
-  const pedir = () => mirador!.aplicar("todo", { tx: [], cursor: null });
+  const pedir = () => mirador!.aplicar("todo", { tx: [], cursor: null }, null);
   return { lecturas, recibido, mirando, esta, pedir, mira: () => mirador };
 }
 

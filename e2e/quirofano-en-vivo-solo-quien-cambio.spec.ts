@@ -169,6 +169,17 @@ for (const [nombre, ancho] of [
       async () => void (await expect(chip(page, prog)).toHaveCount(0, { timeout: 10_000 })),
     );
 
+    // Uno más, y la pregunta de cada minuto, que lo vuelve a nombrar, ya no lo lee otra vez.
+    n.cortas = n.completas = 0;
+    await llamar("fn_cambiar_cama", { p_estancia: e.piso, p_cama: "319" });
+    await expect(() => expect(n.cortas).toBe(1)).toPass({ timeout: 10_000 });
+    const pregunta = page.waitForResponse((r) => rutaAparte("cambiosDesde").test(r.url()), {
+      timeout: 90_000,
+    });
+    await pregunta;
+    await page.waitForTimeout(3_000);
+    expect({ ...n }).toEqual({ cortas: 1, completas: 0 });
+
     // Lo de una sala no es de nadie: se lee completa.
     n.cortas = n.completas = 0;
     await llamar("fn_ms_cerrar_fecha", {

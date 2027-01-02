@@ -4,7 +4,7 @@
  */
 import type { Lote } from "./aplicador";
 import type { Cambio, Clase } from "./cursor";
-import type { LoQueCambio } from "./desde";
+import type { LoQueCambio, Puente } from "./desde";
 
 /** Las de un paciente: su sujeto es el internamiento. */
 const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set([
@@ -156,6 +156,31 @@ export function renglonesDe(c: LoQueCambio): { ids: string[]; dias: string[] } |
   const dias = unicos(suyos.map((x) => x.dia));
   return ids.length > RENGLONES_MAXIMO || dias.length > RENGLONES_MAXIMO ? null : { ids, dias };
 }
+
+/** De lo que cambió, lo que no trae una lectura de esos renglones y esos días. */
+export function loQueNoTraen(
+  c: LoQueCambio,
+  leido: { ids: string[]; dias: string[] },
+): LoQueCambio {
+  if (c === "todo") return c;
+  const trae = (x: Cambio) =>
+    CON_RENGLON.has(x.clase) &&
+    x.sujeto !== null &&
+    leido.ids.includes(x.sujeto) &&
+    (x.dia === null || leido.dias.includes(x.dia));
+  const hayCirugia = c.some((x) => x.clase === "cirugia" && x.sujeto !== null);
+  return c.filter((x) => !trae(x) && !(hayCirugia && x.clase === "paciente" && x.sujeto === null));
+}
+
+/** Lo que se dice al terminar de leerlos: qué más cambió, o true si no se sabe. */
+export const puenteDe = (
+  desde: string | null,
+  cambios: { cursor: string; de: LoQueCambio } | undefined,
+  leido: { ids: string[]; dias: string[] },
+): Puente | true =>
+  desde && cambios
+    ? { desde, cursor: cambios.cursor, otros: loQueNoTraen(cambios.de, leido) }
+    : true;
 
 /** ¿Le toca a una ficha abierta? (a la de ese paciente, o a todas si no dice de quién). */
 export const esDeUnPaciente = (c: Cambio): boolean => DE_UN_PACIENTE.has(c.clase);

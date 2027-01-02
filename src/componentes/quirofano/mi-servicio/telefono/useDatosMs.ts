@@ -19,14 +19,14 @@ import { crearPuestaAlDia, type PuestaAlDia } from "@/lib/en-vivo/al-dia";
 import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
 import { unirLoDeUnos, type SemanaVista } from "@/lib/dominio/quirofano/mi-servicio/unos";
 import { cubre, esCursor, llegaHasta } from "@/lib/en-vivo/cursor";
-import { mirarQuirofano } from "@/lib/en-vivo/pantalla-por-cambios";
-import { renglonesDe } from "@/lib/en-vivo/por-cambios";
+import { mirarQuirofano, type ReleerUnos } from "@/lib/en-vivo/pantalla-por-cambios";
+import { puenteDe, renglonesDe } from "@/lib/en-vivo/por-cambios";
 import { useLeePorCambios } from "@/lib/en-vivo/useLeePorCambios";
 import { mirarCambios } from "@/lib/en-vivo/vigia-de-la-pestana";
 import { useLlegando } from "@/app/(personal)/_piso/AlInstante";
 import { filtrarPacientes } from "@/app/(personal)/quirofano/_mi-servicio/enVivo";
 import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
-import type { AlReleer, ReleerUnosMs } from "../useCargaMs";
+import type { AlReleer } from "../useCargaMs";
 import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
@@ -254,8 +254,8 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
    * false: no basta (cambió algo que no es de alguien, se va a otra semana, o lo que se ve cambió mientras
    * tanto) y se lee completo.
    */
-  const releerUnos = useCallback<ReleerUnosMs>(
-    (c, hasta) => {
+  const releerUnos = useCallback<ReleerUnos>(
+    (c, hasta, desde) => {
       const quienes = renglonesDe(c);
       const antes = seVe.current;
       if (!quienes || !antes || leida.current?.lunes !== antes.semana.lectura.lunes) return null;
@@ -264,6 +264,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
         const recordar = alReleer?.();
         const r = await leerAparte("miServicioDeUnos", {
           ...quienes,
+          desde,
           lunes: antes.semana.lectura.lunes,
           programa,
         }).catch(fallaDeAccionCallada);
@@ -299,7 +300,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
             lectura: semana,
             huella,
           });
-        return true;
+        return puenteDe(desde, r.cambios, { ...quienes, ids: [...quienes.ids, ...r.ids] });
       };
       return leerlos();
     },

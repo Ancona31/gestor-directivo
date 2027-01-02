@@ -14,9 +14,9 @@ import {
 } from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import type { LecturaMiServicio } from "@/lib/dominio/quirofano/mi-servicio/tipos";
 import { unirLoDeUnos } from "@/lib/dominio/quirofano/mi-servicio/unos";
-import { cubre as cubreCursor, esCursor, llegaHasta, type Hasta } from "@/lib/en-vivo/cursor";
-import type { LoQueCambio } from "@/lib/en-vivo/desde";
-import { renglonesDe } from "@/lib/en-vivo/por-cambios";
+import { cubre as cubreCursor, esCursor, llegaHasta } from "@/lib/en-vivo/cursor";
+import type { ReleerUnos } from "@/lib/en-vivo/pantalla-por-cambios";
+import { puenteDe, renglonesDe } from "@/lib/en-vivo/por-cambios";
 import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
 import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
@@ -43,9 +43,6 @@ const huellaAlPasar = (antes: string | null, leida: string | null) =>
 
 /** Se llama antes de releer; lo que devuelve recuerda lo leído para cuando se vuelva a esta pantalla. */
 export type AlReleer = () => (c: CargaMiServicio) => void;
-
-/** `releerUnos` de `pantalla-por-cambios.ts`. */
-export type ReleerUnosMs = (c: LoQueCambio, hasta: Hasta) => Promise<boolean> | null;
 
 const generado = (c: CargaMiServicio) => c.lectura?.generadoEn ?? "";
 const mismo = (a: DestinoMs, b: DestinoMs) => a.vista === b.vista && a.dia === b.dia;
@@ -273,8 +270,8 @@ export function useCargaMs(
    * false: no basta (cambió algo que no es de alguien, se ve el Mes, se va a otra semana, o lo que se ve
    * cambió mientras tanto) y se lee completo.
    */
-  const releerUnos = useCallback<ReleerUnosMs>(
-    (c, hasta) => {
+  const releerUnos = useCallback<ReleerUnos>(
+    (c, hasta, desde) => {
       const quienes = renglonesDe(c);
       const antes = ahora.current;
       const { lectura: vista } = antes.semana;
@@ -284,6 +281,7 @@ export function useCargaMs(
         const recordar = antes.alReleer?.();
         const r = await leerAparte("miServicioDeUnos", {
           ...quienes,
+          desde,
           lunes: vista.lunes,
           programa: antes.programa,
         }).catch(fallaDeAccionCallada);
@@ -311,7 +309,7 @@ export function useCargaMs(
         // Lo de los demás sigue siendo de la última lectura completa: esa huella se recuerda.
         if (mismo(esta, pagina))
           recordar?.({ ...pagina, ...general, ...junto.semana, mes: undefined, huella: v.huella });
-        return true;
+        return puenteDe(desde, r.cambios, { ...quienes, ids: [...quienes.ids, ...r.ids] });
       };
       return leerlos();
     },
