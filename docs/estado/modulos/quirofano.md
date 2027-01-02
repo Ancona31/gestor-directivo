@@ -1100,3 +1100,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - Lo propuesto: dos PR, uno de base y otro de Mi servicio; la colegiada no. La prueba clave: tras cada tipo de guardado, la lectura corta trae lo mismo que la completa, con dos hospitales. La simulación no lo comprobó.
   - El aviso de las 08:07 UTC ya está borrado.
 - **2-ene-2027, 07:30 UTC · 177:** PR 500 (c13345eca) y 501 (0d7c4fa67) **pasan** por mi parte, MCP sí, con la CI en verde. Ya no me toca nada ahí.
+- **2-ene-2027, 08:35 UTC · 175 APROBADO por el Project Manager: construir en dos PR (base, y Mi servicio), migración **1579** (se renumera si entra antes una mayor). Requisito: la prueba que compara la lectura corta con la completa, con dos hospitales. Revisan Piso y Rendimiento. Se ve igual que hoy. Avisar solo cuando esté listo para unir o si me detengo.**
