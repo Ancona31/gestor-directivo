@@ -11,11 +11,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { armarCenso, leerPendientesAntiguos } from "@/lib/datos/censo/lectura";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import {
-  leerPendientesDeHoy,
-  leerPendientesParaImprimir,
-  loDelCenso,
-} from "@/lib/datos/pendientes-de-hoy";
+import { leerPendientesDeHoy, leerPendientesParaImprimir } from "@/lib/datos/pendientes-de-hoy";
+import { loDelCenso } from "@/lib/dominio/lo-del-censo";
 import { PlantillaPendientesDeHoy } from "@/lib/pdf/plantillas/pendientes-de-hoy";
 import { Constants } from "@/tipos/bd";
 import {
@@ -38,7 +35,12 @@ import { accionDeRenglon } from "./pase/pase";
 import { pendienteParaModo } from "./pendientera/desde-censo";
 import { misAsignadosDesdeBase, queEs } from "./asignados";
 import { leerPrioritarios, textoDe } from "./prioritarios";
-import { armarPendientesDeHoy, textoPedido, tiempoDelPedido } from "./pendientes-de-hoy";
+import {
+  armarPendientesDeHoy,
+  conLoDelCenso,
+  textoPedido,
+  tiempoDelPedido,
+} from "./pendientes-de-hoy";
 
 // ── Las tablas que hay que ampliar con cada tipo o fase nuevos ────────────────────
 /** «dos»: se pide y se recaba. «recabar»: ya nació pedido. «uno»: un solo paso. */
@@ -238,9 +240,9 @@ async function leer(casos: Caso[], fila: Partial<FilaCenso> = {}) {
       }),
     }) as unknown as ClienteSupabase;
   // La pantalla usa los hilos del censo; el papel los lee. Las dos dan lo mismo.
-  const pantalla = await leerPendientesDeHoy(
-    cliente(true),
-    Promise.resolve(loDelCenso(censo.pacientes)),
+  const pantalla = conLoDelCenso(
+    await leerPendientesDeHoy(cliente(true), Promise.resolve(true)),
+    loDelCenso(censo.pacientes),
   );
   const papel = await leerPendientesParaImprimir(cliente(), AHORA);
   expect(papel).toEqual(pantalla);
@@ -565,6 +567,6 @@ describe("la tarjeta, la lista y su PDF dicen lo mismo", () => {
   it("si no se pueden leer los hilos, el papel no sale (diría algo que no es)", async () => {
     const { cliente } = await leer([]);
     await expect(leerPendientesParaImprimir(cliente(true), AHORA)).rejects.toThrow();
-    await expect(leerPendientesDeHoy(cliente(true), Promise.resolve(null))).rejects.toThrow();
+    await expect(leerPendientesDeHoy(cliente(true), Promise.resolve(false))).rejects.toThrow();
   });
 });

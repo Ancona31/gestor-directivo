@@ -9,6 +9,8 @@
 export const CLASES = [
   "paciente",
   "pendiente",
+  /** Un pendiente, o algo suyo, que Quirófano no enseña: una curación, un código (1569). */
+  "tarea",
   "pase",
   "estudio",
   "cirugia",
@@ -128,6 +130,10 @@ export function cubre(nuevo: string | null, antes: string | null): boolean {
     n.abiertas.every((tx) => !menor(tx, a.hasta) || a.abiertas.includes(tx))
   );
 }
+
+/** ¿Lo leído con `a` es posterior a lo leído con `b`? Con red lenta, una respuesta vieja llega después de la nueva. */
+export const esPosterior = (a: string | null, b: string | null): boolean =>
+  a !== null && b !== null && cubre(a, b) && !cubre(b, a);
 
 /** ¿Se pueden comparar? Cambia al reiniciar el registro o lo que puede ver quien mira. */
 export const mismoSello = (a: string | null, b: string | null): boolean => {

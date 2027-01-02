@@ -34,7 +34,7 @@ test.beforeEach(async ({ context }) => {
 const T = { timeout: 30_000 };
 const COMPUTADORA = { width: 1440, height: 900 };
 const TELEFONO = { width: 390, height: 844 };
-const MI_SERVICIO = rutaAparte("miServicio");
+const APARTE = [rutaAparte("miServicio"), rutaAparte("pasePorPaciente")];
 const direccion = (page: Page) => new URL(page.url()).searchParams;
 
 /**
@@ -51,8 +51,10 @@ async function lecturasQueEsperan(page: Page) {
   let esperando = 0;
   await page.route("**/*", async (ruta) => {
     const h = ruta.request().headers();
-    // Mi servicio en el teléfono lee sus datos aparte; con el registro, sin releer la página.
-    const suya = h["rsc"] ? !h["next-router-prefetch"] : MI_SERVICIO.test(ruta.request().url());
+    // Mi servicio en el teléfono y el pase leen sus datos aparte; con el registro, sin releer la página.
+    const suya = h["rsc"]
+      ? !h["next-router-prefetch"]
+      : APARTE.some((r) => r.test(ruta.request().url()));
     if (ruta.request().method() === "GET" && suya) {
       esperando += 1;
       await libre;

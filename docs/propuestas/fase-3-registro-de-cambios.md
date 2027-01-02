@@ -39,7 +39,7 @@ Base · 26-dic-2026, sobre `develop` (58f6b8ac). Es un plan: no se ha construido
 |---|---|
 | `unidad_id`, `servicio_id` | Obligatorios, con llave compuesta a `servicios`. Salen del renglón que cambió |
 | `alcance`, `empresa_id` | `servicio`, `hospital`, `empresa` o `persona`; la empresa, solo en ese caso. Lo de una persona (su acceso, sus avisos) solo lo oye ella, y es el sujeto |
-| `clase` | `paciente`, `pendiente`, `pase`, `estudio`, `cirugia`, `operado`, `sala`, `junta`, `guardia`, `material`, `catalogo_material`, `persona`, `acceso`, `ajuste`, `atencion`, `aviso` |
+| `clase` | `paciente`, `pendiente`, `pase`, `estudio`, `cirugia`, `operado`, `sala`, `junta`, `guardia`, `material`, `catalogo_material`, `persona`, `acceso`, `ajuste`, `atencion`, `aviso`, `asignado`, `serie`, `tarea` |
 | `sujeto`, `dia` | El id que cambió (internamiento, programación, sala, pedido o persona) y su día quirúrgico, si tiene |
 | `tx`, `creado_en` | Número de transacción (`xid8`) y hora. Quién lo hizo va solo en el aviso |
 
@@ -167,6 +167,8 @@ Las clases de cada pantalla del piso están en `src/lib/en-vivo/por-cambios.ts`.
 **`operado`** dice que cambió el paciente de una cirugía (su cama, su nombre, su estado) y no la cirugía. Lo oyen las pantallas que enseñan pacientes de otros servicios. Mi servicio no se relee con él: de los suyos ya se entera por `paciente`. Su franja «Liberar la de mañana», que sí enseña a los de todo el hospital, lo oye y se lee sola.
 
 **Una pantalla de Quirófano lee por la libreta si están encendidos «quirofano» y «piso»** en el servicio de quien mira (`app.huella_de_quirofano`). Entonces la relee solo ella, también por lo de sus pacientes, y el marco del piso no la repite; él sigue poniendo al día la ficha. Con uno solo encendido, Quirófano sigue como antes. La prueba 1557 sigue las funciones de cada lectura y falla si una pantalla lee una tabla cuyos cambios no oiría.
+
+**`tarea`** es un pendiente que Quirófano no enseña: una curación, un código, una nota (`app.clase_del_pendiente`, 1569). El piso lo oye igual que `pendiente`; Quirófano no se relee con él. La lista dice lo que con certeza no enseña, así que un tipo nuevo lo despierta. La prueba 1569 lee todo Quirófano antes y después de abrir y cerrar cada uno, y falla si algo cambia o si otra de sus lecturas empieza a mirar pendientes.
 
 **El censo se pone al día por paciente.** Si todo lo que cambió es de unos cuantos pacientes que ya están en la página, la pantalla lee solo esos renglones (`renglonesDelCenso`) y los junta con los que tenía; los contadores, las camas compartidas y el orden salen de la misma función que usa la lectura completa. Relee la página si entró o salió alguien, si cambiaron más de ocho a la vez, si la página tiene más de cinco minutos, si hay un aviso del jefe por enseñar o si cambió algo que no es de un paciente. Leer unos renglones no mueve el cursor de la página, porque no traen lo demás; entre un renglón suelto y la página gana el que se leyó después.
 

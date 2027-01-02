@@ -135,7 +135,7 @@ begin
   r := pg_temp.tele('a');
   assert r ->> 'estado' = 'abierta' and r -> 'ahora' = '{"numero": 6, "quien": "Seis C.", "dentro": false}' and r -> 'siguen' = '[{"numero": 5, "quien": "Cinco I."}]', format('tele del a: %s', r);
   -- Nada más que lo de la lista: ni a qué viene, ni la afiliación, ni el nombre completo.
-  assert (select array_agg(k order by k) from jsonb_object_keys(r) k) = '{abre,ahora,anuncio_del_dia,anuncios,cerrada,cerrados,config,cupo,dados,estado,hoy,lista,mensaje,quedan,siguen}';
+  assert (select array_agg(k order by k) from jsonb_object_keys(r) k) = '{abre,ahora,anuncio_del_dia,anuncios,cerrada,cerrados,config,cupo,dados,estado,hoy,lista,mensaje,quedan,siguen,siguiente}';
   assert r::text !~* 'conflicto|costa|nss|curp|motivo';
   r := pg_temp.tele('b');
   assert r -> 'ahora' = 'null' and r -> 'siguen' = '[{"numero": 1, "quien": "Siete D."}]', format('tele del b: %s', r);

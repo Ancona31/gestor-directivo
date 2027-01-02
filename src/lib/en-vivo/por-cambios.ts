@@ -7,7 +7,13 @@ import type { Cambio, Clase } from "./cursor";
 import type { LoQueCambio } from "./desde";
 
 /** Las de un paciente: su sujeto es el internamiento. */
-const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set(["paciente", "pendiente", "pase", "estudio"]);
+const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set([
+  "paciente",
+  "pendiente",
+  "tarea",
+  "pase",
+  "estudio",
+]);
 
 /**
  * Lo que se anota para todo el hospital, también cuando lo mueve otro servicio. Ninguna pantalla del piso
@@ -21,7 +27,7 @@ export const DE_TODO_EL_HOSPITAL = [
 ] as const satisfies readonly Clase[];
 
 /** Las clases de cada pantalla. Lo que cambia con el reloj no se anota: cada pantalla tiene el suyo. */
-const PENDIENTES = ["paciente", "pendiente", "estudio", "guardia", "ajuste"] as const;
+const PENDIENTES = ["paciente", "pendiente", "tarea", "estudio", "guardia", "ajuste"] as const;
 export const CLASES_DE = {
   censo: [...PENDIENTES, "persona"],
   /** La persona, por la guardia: una ausencia cambia quién cubre. */
@@ -35,6 +41,7 @@ export const CLASES_DE = {
   quirofano: [
     "paciente",
     "pendiente",
+    "tarea",
     "pase",
     "estudio",
     "guardia",
@@ -46,7 +53,8 @@ export const CLASES_DE = {
    * Las de Quirófano, cuando leen por el registro: lo suyo y lo de sus pacientes. Las compara con las
    * tablas de cada lectura la prueba 1557. `operado`, el paciente de una cirugía, lo oyen las que
    * enseñan los de otros servicios. Mi servicio no se relee con él: de los suyos sabe por `paciente`, y lo
-   * de otros solo sale en su franja (`franjaOficial`), que se lee aparte.
+   * de otros solo sale en su franja (`franjaOficial`), que se lee aparte. Ninguna oye `tarea`: los
+   * pendientes que no enseñan.
    */
   miServicio: [
     "cirugia",
@@ -88,8 +96,8 @@ export const CLASES_DE = {
   /** Las que enseñan un poco de todo (tablero del jefe, atención a familiares). */
   todas: [...PENDIENTES, "pase", "material", "persona", "acceso", "atencion"],
   /** Las piezas que se leen aparte en cualquier pantalla. De un paciente, solo si está en su lista (`interesaASuLista`). */
-  asignados: ["asignado", "pendiente", "paciente", "estudio"],
-  series: ["serie", "pendiente", "paciente"],
+  asignados: ["asignado", "pendiente", "tarea", "paciente", "estudio"],
+  series: ["serie", "pendiente", "tarea", "paciente"],
 } as const satisfies Record<string, readonly Clase[]>;
 export type PantallaQueMira = keyof typeof CLASES_DE;
 

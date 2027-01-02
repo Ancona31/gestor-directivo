@@ -118,6 +118,8 @@ export interface TurnosDeHoy {
   dados: number;
   /** 0 también si hoy no toca o ya pasó la hora. */
   quedan: number;
+  /** El número que le toca a quien tome el que sigue: el de un turno quitado no se vuelve a dar. */
+  siguiente: number;
   /** Hoy toca, pero todavía no es hora. */
   porAbrir: boolean;
 }
@@ -137,6 +139,8 @@ export interface TurnoAfuera {
   entro: string | null;
   /** Cómo acabó; null, sigue afuera o está con él. */
   cierre: "paso" | "no_llego" | null;
+  /** Espera, lo sacó la persona y no tiene expediente en este servicio. */
+  sinExpediente: boolean;
   /** Lo que escribió, si sacó el turno él mismo. */
   caso: Caso | null;
 }
@@ -346,6 +350,8 @@ export type LoDeLaTele =
       cupo: number;
       /** Los lugares que se pueden tomar en este momento. */
       libres: number;
+      /** El número del primer lugar libre. */
+      siguiente: number;
       /** Hoy no se dan turnos, todavía no es hora o ya pasó. Que se hayan acabado no cuenta aquí: null, con 0 `libres`. */
       sinTurnos: { titulo: string; texto: string } | null;
       /** Los que salen, uno tras otro. */
@@ -357,7 +363,7 @@ export type LoDeLaTele =
 /** Lo que hace falta para pintar la lista de turnos. */
 export type LaLista = Pick<
   Extract<LoDeLaTele, { estado: "abierta" }>,
-  "ahora" | "libres" | "sinTurnos"
+  "ahora" | "libres" | "siguiente" | "sinTurnos"
 > & { lista: TurnoEnLista[] };
 
 type Objeto = Record<string, unknown>;
@@ -374,6 +380,7 @@ export function leerTurnosDeHoy(o: Objeto): TurnosDeHoy {
     cupo: Number(o.cupo),
     dados: Number(o.dados) || 0,
     quedan: Number(o.quedan),
+    siguiente: Number(o.siguiente) || 1,
     porAbrir: o.abre === true,
   };
 }
@@ -527,6 +534,7 @@ const leerAnuncio = (a: Objeto): Anuncio => ({
 export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => null): Atencion {
   const o = objeto(datos);
   const hoy = String(o.hoy);
+  const sinExpediente = new Set(Array.isArray(o.sin_expediente) ? o.sin_expediente : []);
   const turno = (t: Objeto, cerrado: boolean): TurnoAfuera => ({
     id: String(t.id),
     numero: Number(t.numero),
@@ -538,6 +546,7 @@ export function leerAtencion(datos: unknown, direccion: DireccionDeHoja = () => 
     llamado: siHay(t.llamado_en),
     entro: siHay(t.entro_en),
     cierre: cerrado ? (t.entro_en || !t.llamado_en ? "paso" : "no_llego") : null,
+    sinExpediente: sinExpediente.has(t.id),
     caso: t.caso ? leerCaso(objeto(t.caso), hoy, direccion) : null,
   });
   return {
@@ -605,6 +614,7 @@ export function leerTele(datos: unknown, qr: TrazoQR | null): LoDeLaTele {
       : null,
     cupo: hoy.cupo,
     libres: hoy.porAbrir ? 0 : hoy.quedan,
+    siguiente: hoy.siguiente,
     sinTurnos: sinTurnosEnLaTele(hoy, o.cerrada === true),
     anuncios: lista(o.anuncios).map(leerAnuncio),
     qr,
@@ -723,8 +733,9 @@ export const CASILLAS_EN_CUATRO = 20;
 export function casillasDeLaLista(
   turnos: TurnoEnLista[],
   libres: number,
+  siguiente: number,
 ): (TurnoEnLista | { numero: number; estado: "libre"; quien: null })[] {
-  const ultimo = Math.max(0, ...turnos.map((t) => t.numero));
+  const primero = Math.max(siguiente, ...turnos.map((t) => t.numero + 1));
   let sobran = turnos.length + libres - CASILLAS;
   const seVen = turnos.filter(
     (t) => sobran <= 0 || !["paso", "no_llego"].includes(t.estado) || sobran-- <= 0,
@@ -733,7 +744,7 @@ export function casillasDeLaLista(
   return [
     ...seVen,
     ...Array.from({ length: caben }, (_, i) => ({
-      numero: ultimo + 1 + i,
+      numero: primero + i,
       estado: "libre" as const,
       quien: null,
     })),
@@ -755,6 +766,7 @@ export function listaParaElJefe(a: Atencion): LaLista {
         estado: t.cierre ?? (!t.llamado ? "espera" : t.entro ? "dentro" : "pasa"),
       })),
     libres: a.porAbrir ? 0 : a.quedan,
+    siguiente: a.siguiente,
     sinTurnos: sinTurnosEnLaTele(a, false),
   };
 }
