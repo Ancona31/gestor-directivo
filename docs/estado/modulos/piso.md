@@ -83,7 +83,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 06:08 UTC (el más nuevo)
+## RELEVO 2-ene, 06:30 UTC (el más nuevo)
+- **178, maqueta en construcción** (ayudante a4c96f21b583ad67a, tiene el navegador). Decidido por Ángel el 1-dic (`docs/decisiones/2026-12-01-indicadores.md`): vigilancia interna; la anota el tratante; 30 días de seguimiento, 90 con implante; todas las infecciones de los pacientes del servicio, con tipo. Lo demás no se habló.
+- **Forma:** renglón «Registrar infección» en Acciones de la ficha, hoja corta (tipo, fecha de hoy, cirugía ya puesta, «Ya la traía al ingresar») y pantalla «Infecciones» con «Registradas» y «En seguimiento». Fuera: cultivo, germen, antibiótico, tasa, gráficas y Excel.
+- **Tres preguntas para el PM, con recomendación:** todas o solo las de aquí (todas, marcando la que ya traía); también el residente (sí, queda quién la anotó); seguir a los egresados con una lista (sí).
+- **Avisarle al PM:** la app no guarda si la cirugía llevó implante; habría que tomarlo del material usado. El modelo viejo daba la tabla a Quirófano y `PLAN.md` la da a Piso.
+
+## RELEVO 2-ene, 06:08 UTC
 - **Pedido 2027-01-02-178, va antes que el 176: registro de infecciones, solo maqueta.** Ángel lo decidió el 30-dic: en Piso, primero el registro de infecciones. Leer antes `docs/especificacion/origen/`, `docs/decisiones/`, el plan, `DECISIONES.md` de `mando` y lo que existe. No inventar campos, textos ni pasos. Entrega: una sola maqueta, computadora y teléfono, datos ficticios, diseño de la app, menos toques para el residente, comprobada por mí; al PM el enlace y máximo tres preguntas con recomendación. No construir hasta que se apruebe; no mandar avances.
 - **176:** sigue su estudio en a17e5077e2ec9f4f8. Datos de Rendimiento: 2.6 s es la mediana; ingresos y egresos son 2 de cada 20 guardados; guion en `rendimiento-guiones-339`, `scripts/rendimiento/fase3/pasos-ab.sh`.
 
