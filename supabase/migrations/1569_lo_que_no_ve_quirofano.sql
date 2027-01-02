@@ -5,7 +5,7 @@
 -- anotan como «tarea» en lugar de «pendiente»: el piso oye las dos clases; Quirófano, solo «pendiente».
 --
 -- Ante la duda, «pendiente»: la lista dice lo que con certeza no enseña, así que un tipo nuevo lo despierta mientras nadie lo agregue
--- aquí. La prueba 1559 comprueba que ninguna lectura de Quirófano cambia con ellos.
+-- aquí. La prueba 1569 comprueba que ninguna lectura de Quirófano cambia con ellos.
 alter table privado.registro_cambios drop constraint registro_cambios_clase_check;
 alter table privado.registro_cambios add constraint registro_cambios_clase_check check (clase in ('paciente', 'pendiente', 'tarea', 'pase', 'estudio', 'cirugia', 'operado', 'sala', 'junta', 'guardia', 'material', 'catalogo_material', 'persona', 'acceso', 'ajuste', 'atencion', 'aviso', 'asignado', 'serie'));
 
@@ -60,3 +60,20 @@ begin
   on conflict do nothing;
   return null;
 end $$;
+
+-- «Mi vista» del censo es el acomodo de una persona y solo lo lee ella: se le anota a ella, no a todo el servicio.
+create function app.anotar_ajuste_propio() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
+  select distinct f.unidad_id, f.servicio_id, 'persona', 'ajuste', f.personal_id from filas f
+  on conflict do nothing;
+  return null;
+end $$;
+revoke all on function app.anotar_ajuste_propio() from public, anon, authenticated, service_role;
+drop trigger anotar_nuevas on public.vistas_de_censo;
+drop trigger anotar_cambiadas on public.vistas_de_censo;
+drop trigger anotar_borradas on public.vistas_de_censo;
+create trigger anotar_nuevas after insert on public.vistas_de_censo referencing new table as filas for each statement execute function app.anotar_ajuste_propio();
+create trigger anotar_cambiadas after update on public.vistas_de_censo referencing new table as filas for each statement execute function app.anotar_ajuste_propio();
+create trigger anotar_borradas after delete on public.vistas_de_censo referencing old table as filas for each statement execute function app.anotar_ajuste_propio();

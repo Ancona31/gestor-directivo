@@ -1,4 +1,4 @@
--- 1559 · Los pendientes que Quirófano no enseña se anotan como «tarea», y de verdad no cambian ninguna de sus lecturas. Dos hospitales.
+-- 1569 · Los pendientes que Quirófano no enseña se anotan como «tarea», y de verdad no cambian ninguna de sus lecturas. Dos hospitales.
 begin;
 \ir lib/dos_hospitales.sql
 -- Todo lo que lee Quirófano, de una vez. Lo que no le toca a quien mira queda como «no».
@@ -136,6 +136,27 @@ begin
     perform pg_temp.agregar(h, 'pendientes', '{"id": 91, "tipo": "preguntar_alergias", "origen": "manual", "anterior_id": null, "estado": "abierto"}');
     assert pg_temp.quirofano() <> antes, h || ': la pregunta de sus alergias sí se ve';
     delete from public.pendientes where id = pg_temp.id_de(h, 91);
+  end loop;
+end $$;
+
+-- «Mi vista» del censo: al guardarla lo sabe su dueño, y nadie más, ni de su servicio ni del hospital vecino.
+do $$
+declare h text; q record; v text;
+begin
+  foreach h in array array['a', 'b'] loop
+    delete from public.vistas_de_censo where servicio_id = pg_temp.id_de(h);
+    for q in select d.quien, x.h from unnest(array['a', 'b', 'e']) x (h), unnest(array['residente', 'jefe']) d (quien) loop
+      perform pg_temp.entrar(q.h, q.quien);
+          delete from privado.registro_cambios;
+      insert into public.vistas_de_censo (unidad_id, servicio_id, personal_id) select p.unidad_id, p.servicio_id, p.id from public.personal p where p.id = pg_temp.id_de(h, 5);
+      select string_agg(r.alcance || ' ' || r.clase, ', ') into v from privado.registro_cambios r
+       where r.sujeto = pg_temp.id_de(h, 5) and r.servicio_id = pg_temp.id_de(h);
+      assert v = 'persona ajuste' and (select count(*) from privado.registro_cambios) = 1, format('%s: se anotó %s', h, v);
+      -- Lo oye solo quien es él.
+      assert exists (select from privado.registro_cambios r join app.temas_de_la_sesion() t on t.alcance = r.alcance and t.persona_id = r.sujeto and t.unidad_id = r.unidad_id)
+             = (q.h = h and q.quien = 'residente'), format('%s de %s, con la vista de alguien de %s', q.quien, q.h, h);
+      delete from public.vistas_de_censo where servicio_id = pg_temp.id_de(h);
+    end loop;
   end loop;
 end $$;
 rollback;
