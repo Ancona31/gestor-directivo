@@ -88,9 +88,9 @@ export async function entrarDosPersonas(
   };
 }
 
-/** Lo que la pantalla lee sola, sin que nadie toque nada: el canal en vivo y las huellas del sondeo. */
+/** Lo que la pantalla lee sola, sin que nadie toque nada: el canal en vivo, las huellas del sondeo y el registro de cambios. */
 const DE_FONDO =
-  /\/api\/lecturas\/(canalDeQuirofano|versionDeQuirofano|canalDelPiso|versionDelPiso|versionPrioritarios)(\?|$)/;
+  /\/api\/lecturas\/(canalDeQuirofano|versionDeQuirofano|canalDelPiso|versionDelPiso|versionPrioritarios|cambiosDesde)(\?|$)/;
 
 /**
  * La pantalla se queda con lo que ya leyó aunque otra persona guarde. No basta cortar los avisos en vivo:
