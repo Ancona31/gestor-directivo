@@ -1123,3 +1123,11 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
     5. `useCargaMs` y `useDatosMs`: no se intenta con el Mes (computadora), de camino a otra semana o releyendo; si lo pintado cambió mientras, vale si su huella ya trae `hasta`. Guardar el cursor de la corta: una página que llega y no lo cubre no pisa lo que se ve y se relee. Soltar el mes guardado (computadora), subir `vueltas`, y tirar las vecinas si sale ahí alguien que cambió o si un día cae fuera de la semana. En el teléfono, con el mismo `generadoEn` gana lo leído.
     6. Pruebas: unitarias de 2, 3, 4 y `releer.test.ts`; navegador `quirofano-en-vivo-*`, `al-instante`, `quirofano-volver-al-instante` y una nueva, encendido y apagado (la pila `qx-selector` necesita de la 1573 a la 1579).
   - Con los dos unidos, volver a medir junto con el 176 de Piso. Avisar al Project Manager solo cuando esté listo para unir o me detenga.
+- **2-ene-2027, 09:30 UTC · 175, resumen para seguir (manda sobre las 08:52):**
+  - **PR 505 (1 de 2, base, migración 1579), rama `qx-lectura-corta`, punta 8711a43eb, suscrito.** CI en verde con toda la base. Pedida la revisión a Piso y a Rendimiento, con MCP.
+  - **PR 2 (pantalla), rama `qx-lectura-corta-pantalla`, encima de la otra; subida, aún sin PR.** Se trabaja en `wt-155b` (la otra carpeta se quitó: Next no construye con `node_modules` enlazado). Hecho: computadora (`useCargaMs`), teléfono (`useDatosMs`), `unos.ts`, `renglonesDe`, `releerUnosMs` y sus pruebas.
+    - **Decidido:** `franjaOficial` se queda oyendo solo `operado`. La franja «Liberar la de mañana» se vuelve a leer con `vueltas`, que también sube con la lectura corta: agregarle `cirugia`, `sala` y `junta` la leería dos veces.
+    - Prueba nueva de navegador, `quirofano-en-vivo-solo-quien-cambio`: programar, cambiar de cama, mover y suspender desde otra sesión, en computadora y a 390; solo sale la lectura corta y la pantalla dice lo mismo que recién abierta. Pasa.
+    - **Corre ahora** la tanda ancha con el registro encendido y apagado (`tanda175.sh`, resultado en `tanda175.log` del scratchpad).
+    - **Falta:** esa tanda, las unitarias completas, `verificar`, formato y build sobre la punta final; PR a `develop` cuando se una el 505, o dicho que va encima; revisión de Piso y Rendimiento.
+  - Después, volver a medir junto con el 176 de Piso.
