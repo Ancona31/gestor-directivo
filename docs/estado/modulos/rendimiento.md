@@ -80,6 +80,11 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 06:50 UTC · manda sobre todo lo de abajo:**
+  - **Dictámenes entregados, todos pasan, MCP sí:** 495 (4bc4f9698) y 496, ya unidos; 492, unido; **497 (f80440b03, enciende la lectura por cambios, migración 1574)**. Medición del 497, 50 personas, apagado → encendido: abrir 2.34 y 2.71 → 0.31 y 0.32 s; ver lo ajeno 4.50 y 4.57 → 2.82 y 2.36; guardar 0.2 → 0.04. Falta ver su navegador apagado (`p497/fin.log`, `FINF`): avisar solo si cae algo de la app.
+  - **Pedido 175, de Quirófano (simular una relectura corta de Mi servicio):** receta en `p175/` (`sim.sql`, `gentio.mjs` con `SIM=A|B|C`, `todo.sh`). Primero `todo.sh ensayo`, luego `todo.sh` (tres rondas de A, B y C; termina con `FING`). Mandarle: ver lo ajeno en Mi servicio (mediana y 95 %), las demás pantallas, abrir, consultas por segundo, y cuántas relecturas cortas y completas. Las funciones `sim_*` solo existen en la base local.
+  - **Pedido 176, de Piso (ingresos y egresos sin releer la página):** ya tiene los datos; mandará qué simular. Falta separar «ver lo ajeno» por tipo de guardado en `gentio.mjs`.
+  - **Trampa:** tras reiniciar la base, las primeras cuentas nuevas fallan («Database error checking email»): no es de la app.
 - **2-ene-2027, 04:10 UTC · manda sobre todo lo de abajo:**
   - **491 unido** (develop 8e1999450). **Medición de A y B entregada** a Base y al PM (50 personas: abrir 1.87 → 0.37 → 0.31 s; ver lo ajeno 4.58 → 3.37 → 2.57; consultas por segundo 134 → 105 → 92).
   - **Faltan tres dictámenes, en este orden:** 495 (07f4dab8c, trae la 1572), 496 (892aa1eeb, solo una prueba) a Quirófano y al PM; 492 (3602f97ed) a Base y al PM. Los tres leídos: sin falla grave, MCP sí.
