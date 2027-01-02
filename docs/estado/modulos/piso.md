@@ -83,7 +83,12 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 04:20 UTC (el más nuevo)
+## RELEVO 2-ene, 04:55 UTC (el más nuevo)
+- **494 (173): listo para unir**, navegador y CI en verde; REPORTE enviado. Al unirse, abrir el PR del 174 (`scratchpad/pr-174.md`).
+- **174:** en navegador (a96f21fce958cb0c3); además agrega a `src/tipos/bd.ts` las tres funciones nuevas (la del 494 también), con sha nuevo. Avisar a Acceso que solo cambió eso.
+- **495: «pasa»** en 4bc4f9698, si su CI queda en verde.
+
+## RELEVO 2-ene, 04:20 UTC
 - **492 y 489: «PASA» para unir y para encender**, mandado a Base y al PM. En el PR de encender (1565) Base debe ver en navegador quitar el acceso con la pantalla abierta, y bloquear y desbloquear.
 - **174: Acceso «pasa»** (5ae18955a). El PR se abre cuando se una el 494.
 - **Navegador:** lo tiene a96f21fce958cb0c3; primero el 494 (y confirmarle al PM) y luego el 174.
