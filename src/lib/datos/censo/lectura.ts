@@ -43,6 +43,8 @@ import {
   SIN_HILOS,
   altasDesdeBase,
   demorasDesdeBase,
+  donadoresDesdeBase,
+  porCompletarDesdeBase,
   type AltaIniciada,
   type DemoraDeAlta,
   type DonadoresPaciente,
@@ -80,7 +82,11 @@ import { esUuid } from "@/lib/archivos/ids";
 import { leerVistosDe } from "@/lib/datos/pase";
 import { censoDeTodos } from "./de-todos";
 import { conFaltasDelIngreso, leerIngresosPorCompletar } from "./por-completar";
-import { leerAntecedentesSinContestar, type SinContestar } from "./sin-contestar";
+import {
+  leerAntecedentesSinContestar,
+  sinContestarDesdeBase,
+  type SinContestar,
+} from "./sin-contestar";
 
 /** Lo de un paciente que no depende de los demás: lo que trae `leerCensoDelDia` con lista. */
 export interface PacienteSuelto extends FilaCenso {
@@ -135,6 +141,8 @@ export interface PacienteSuelto extends FilaCenso {
   antecedentes_sin_contestar: PreguntaAntecedente[] | undefined;
   /** Cuándo se leyó, si fue después que los demás (`juntarCenso`). */
   leidoEn?: string;
+  /** Pase de visita, leído solo: cuántas entradas tiene desde el último pase. La página las trae aparte, de todos. */
+  novedades?: number;
 }
 
 /** El paciente entre los demás del servicio: solo con el censo completo. */
@@ -303,6 +311,89 @@ interface OpcionesDelCenso {
   porCompletar?: Promise<Map<string, IngresoPorCompletar>>;
 }
 
+/** Lo que el censo lee aparte de los renglones y cuelga de cada uno. */
+export interface PiezasDelCenso {
+  asignaciones: Map<string, AsignacionPendiente>;
+  prioritarios: LecturaPrioritarios;
+  solicitudes: Map<string, SolicitudPendiente>;
+  regresadas: Map<string, HojaRegresada>;
+  hilos: HilosDeValoracion;
+  altas: Map<string, AltaIniciada>;
+  demoras: Map<string, DemoraDeAlta>;
+  porCompletar: Map<string, IngresoPorCompletar>;
+  sinContestar: SinContestar;
+  donadores: Map<string, DonadoresPaciente>;
+}
+
+/** Cada una en su consulta: si una falla, el censo se ve igual, sin ella. */
+async function leerPiezasSueltas(
+  cliente: ClienteSupabase,
+  opciones: OpcionesDelCenso,
+  estancias: readonly string[] | undefined,
+): Promise<PiezasDelCenso> {
+  const [
+    asignaciones,
+    prioritarios,
+    { solicitudes, regresadas },
+    hilos,
+    altas,
+    demoras,
+    porCompletar,
+    sinContestar,
+    donadores,
+  ] = await Promise.all([
+    leerAsignaciones(cliente),
+    opciones.prioritarios ?? leerPrioritarios(cliente),
+    leerSolicitudesYHojas(cliente),
+    opciones.hilos ?? leerHilos(cliente, estancias),
+    leerAltasIniciadas(cliente),
+    leerDemoras(cliente),
+    opciones.porCompletar ?? leerIngresosPorCompletar(cliente),
+    leerAntecedentesSinContestar(cliente),
+    leerDonadores(cliente, estancias),
+  ]);
+  return {
+    asignaciones,
+    prioritarios,
+    solicitudes,
+    regresadas,
+    hilos,
+    altas,
+    demoras,
+    porCompletar,
+    sinContestar,
+    donadores,
+  };
+}
+
+/**
+ * Todas en una sola consulta (`app.piezas_del_censo`, 1580), con el orden del censo: para releer a unos cuantos. Si
+ * falla, lanza: quien la pide vuelve a leer la página.
+ */
+export async function leerPiezasJuntas(
+  cliente: ClienteSupabase,
+  estancias: readonly string[],
+): Promise<PiezasDelCenso & { orden: string[] }> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("piezas_del_censo", { p_estancias: [...estancias] });
+  if (error) throw errorCenso(error);
+  const d = data as unknown as Record<string, unknown> & { orden: string[] };
+  return {
+    asignaciones: asignacionesPorPendiente(d.asignaciones),
+    prioritarios: leerPrioritariosCrudo(d.prioritarios),
+    solicitudes: solicitudesPorPendiente(d.solicitudes),
+    regresadas: hojasRegresadasPorPendiente(d.solicitudes),
+    hilos: hilosDeValoracion(d.hilos),
+    altas: altasDesdeBase(d.altas),
+    demoras: demorasDesdeBase(d.demoras),
+    porCompletar: porCompletarDesdeBase(d.por_completar),
+    sinContestar: sinContestarDesdeBase(d.sin_contestar),
+    donadores: donadoresDesdeBase(d.donadores),
+    orden: d.orden,
+  };
+}
+
 /**
  * El censo del servicio de la sesión. Con `estancias`, solo esos internamientos: uno egresado, de otro servicio o que no
  * existe no sale, igual que al buscarlo en el censo completo. Una lista vacía no trae a nadie.
@@ -334,12 +425,16 @@ export async function leerCensoDelDia(
     : censoDeTodos(servicio, contado, pacientes, ahora);
 }
 
-/** El censo sin juntar: lo del servicio, los pacientes (todos o esos) y lo que la base contó. */
+/**
+ * El censo sin juntar: lo del servicio, los pacientes (todos o esos) y lo que la base contó. `piezas`: las que ya se
+ * leyeron en la misma petición.
+ */
 export async function leerPorPartes(
   cliente: ClienteSupabase,
   ahora: Date,
   opciones: OpcionesDelCenso,
   estancias: readonly string[] | undefined,
+  piezas?: Promise<PiezasDelCenso>,
 ): Promise<{ servicio: CensoDelServicio; pacientes: PacienteSuelto[]; contado: Contado }> {
   const crudoP = leerCensoCrudo(cliente, estancias);
   // Lo de Quirófano (E1, Q3B) necesita las estancias: sale en cuanto llega el censo.
@@ -347,51 +442,31 @@ export async function leerPorPartes(
     (c) => leerQuirofanoEnPiso(cliente, c.pacientes),
     () => new Map<string, QuirofanoEnPiso>(),
   );
-  const [
-    crudo,
-    asignaciones,
-    prioritarios,
-    { solicitudes, regresadas },
-    hilos,
-    altas,
-    quirofano,
-    demoras,
-    porCompletar,
-    sinContestar,
-    donadores,
-  ] = await Promise.all([
+  const [crudo, p, quirofano] = await Promise.all([
     crudoP,
-    leerAsignaciones(cliente),
-    opciones.prioritarios ?? leerPrioritarios(cliente),
-    leerSolicitudesYHojas(cliente),
-    opciones.hilos ?? leerHilos(cliente, estancias),
-    leerAltasIniciadas(cliente),
+    piezas ?? leerPiezasSueltas(cliente, opciones, estancias),
     quirofanoP,
-    leerDemoras(cliente),
-    opciones.porCompletar ?? leerIngresosPorCompletar(cliente),
-    leerAntecedentesSinContestar(cliente),
-    leerDonadores(cliente, estancias),
   ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
-    for (const a of asignaciones.values()) {
+    for (const a of p.asignaciones.values()) {
       a.paraMi = false;
       a.porMi = false;
     }
   return armarPorPartes(
     crudo,
     ahora,
-    asignaciones,
-    prioritariosPorPendiente(prioritarios),
-    solicitudes,
-    hilos,
-    altas,
+    p.asignaciones,
+    prioritariosPorPendiente(p.prioritarios),
+    p.solicitudes,
+    p.hilos,
+    p.altas,
     quirofano,
-    demoras,
-    porCompletar,
-    sinContestar,
-    donadores,
-    regresadas,
+    p.demoras,
+    p.porCompletar,
+    p.sinContestar,
+    p.donadores,
+    p.regresadas,
   );
 }
 
@@ -606,10 +681,13 @@ function armarPorPartes(
  * médico de guardia y jefe: graves, ingresos de la guardia, cirugías de hoy, pendientes por tipo,
  * salidas, preparación para mañana y ocupación. Respeta la RLS.
  */
-export async function leerHoyEnElPiso(cliente: ClienteSupabase): Promise<HoyEnElPisoCrudo> {
+export async function leerHoyEnElPiso(
+  cliente: ClienteSupabase,
+  demorasP?: Promise<ReadonlyMap<string, DemoraDeAlta>>,
+): Promise<HoyEnElPisoCrudo> {
   const [{ data, error }, demoras] = await Promise.all([
     cliente.schema("app").rpc("hoy_en_el_piso"),
-    leerDemoras(cliente),
+    demorasP ?? leerDemoras(cliente),
   ]);
   if (error) throw errorCenso(error);
   return conDemoras(data as unknown as HoyEnElPisoCrudo, demoras);
@@ -640,12 +718,15 @@ export function conDemoras(
 export async function leerPendientesAntiguos(
   cliente: ClienteSupabase,
   /** `conHilos`: quien pinta los textos (la vista completa); Resumen solo cuenta y no los lee. */
-  opciones: { conHilos?: boolean } = {},
+  opciones: {
+    conHilos?: boolean;
+    solicitudes?: Promise<ReadonlyMap<string, SolicitudPendiente>>;
+  } = {},
 ): Promise<PendientesAntiguosCrudo> {
   // Con su primer tiempo cumplido (0401) y su hilo (0462): cada renglón se lee según su tiempo.
   const [{ data, error }, solicitudes, hilos] = await Promise.all([
     cliente.schema("app").rpc("pendientes_antiguos"),
-    leerSolicitudes(cliente),
+    opciones.solicitudes ?? leerSolicitudes(cliente),
     opciones.conHilos ? leerHilos(cliente) : SIN_HILOS,
   ]);
   if (error) throw errorCenso(error);

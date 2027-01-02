@@ -111,7 +111,7 @@ export function PaseDeVisita({
   const { bfcacheId } = useRouter();
   const alDia = usePorPaciente(pagina.censo, resto, "pasePorPaciente");
   const censo = alDia.censo ?? pagina.censo;
-  const props = { ...pagina, censo, ...alDia.resto };
+  const props = { ...pagina, censo, ...resto, ...alDia.resto };
   return (
     <ProveedorPiso
       configLabs={censo.configLabs}
@@ -565,7 +565,8 @@ function PaseDeEstaVisita({
     vistoMio: vistoMio(p.estancia_id) !== null,
     vistoOtro: (vistos.get(p.estancia_id)?.otros.length ?? 0) > 0,
     hechosHoy: hechosHoy.get(p.estancia_id) ?? 0,
-    nuevosDesdePase: novedades?.[p.estancia_id] ?? 0,
+    // Si se leyó solo a este paciente, lo suyo; si no, lo de la página.
+    nuevosDesdePase: p.novedades ?? novedades?.[p.estancia_id] ?? 0,
   });
 
   // ── Ancho real del contenedor de la mesa (la barra lateral abierta o plegada lo cambia) ──

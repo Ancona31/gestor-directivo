@@ -56,6 +56,11 @@ begin
                                      ('mezcla', ajenos[1:3] || propios || ajenos[4:6], true), ('con nulo y repetido', propios || null::uuid || propios, true)) v (nombre, ids, trae) loop
         parte := pg_temp.lectura(d.f, quote_literal(l.ids) || '::uuid[]');
         esperada := pg_temp.recortada(completa, d.campos, array(select i from unnest(l.ids) i where i is not null));
+        -- Las camas libres del servicio, solo sin lista (1580).
+        if d.f = 'censo_del_dia' then
+          assert jsonb_typeof(completa -> 'camas_libres') = 'array', 'camas libres';
+          esperada := jsonb_set(esperada, '{camas_libres}', 'null');
+        end if;
         assert parte = esperada, format('%s, %s, lista %s: no es la completa recortada: %s', quien, d.f, l.nombre, parte);
         -- Con renglones sembrados: una lista que siempre sale vacía no comprueba nada.
         assert (select bool_or(jsonb_array_length(parte -> k) > 0) from unnest(d.campos) k) = l.trae, format('%s, %s, lista %s: ¿trae renglones?', quien, d.f, l.nombre);

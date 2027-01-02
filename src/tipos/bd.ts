@@ -5328,7 +5328,7 @@ export type Database = {
 { Args: { "p_decision": string,"p_estancia": string,"p_nota": string,"p_tipo": string }; Returns: string
                            },
 "novedades_del_pase":
-{ Args: Record<PropertyKey, never>; Returns: Json
+{ Args: { "p_estancias"?: (string)[] }; Returns: Json
                            },
 "nss_canonico":
 { Args: { "t": string }; Returns: string
@@ -5744,6 +5744,9 @@ export type Database = {
                            },
 "personas_de_servicio_hospital":
 { Args: { "p_servicio_hospital": string,"p_unidad": string }; Returns: number
+                           },
+"piezas_del_censo":
+{ Args: { "p_estancias": (string)[] }; Returns: Json
                            },
 "pin_cuenta_comprobar":
 { Args: { "p": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']>,"p_descripcion": string,"p_equipo": string,"p_pin": string }; Returns: {
