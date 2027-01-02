@@ -24,6 +24,7 @@ import {
   motivoSinSupabase,
   psql,
 } from "./apoyo/supabase";
+import { esperarHidratacion } from "./apoyo/reposo";
 import { quitarSesion } from "./apoyo/sesion";
 import { cajaVisible } from "./apoyo/caja-visible";
 
@@ -404,7 +405,9 @@ test("Una sala fija de antes con otro servicio adentro, préstamos y ofrecidos: 
       }
       if (ancho === 1440) {
         await page.goto(`/quirofano?vista=semana&fecha=${jue}`);
-        await page.locator("[data-ms-prestado][data-estado='tomado']").first().click();
+        const tomado = page.locator("[data-ms-prestado][data-estado='tomado']").first();
+        await esperarHidratacion(tomado);
+        await tomado.click();
         await expect(page.getByRole("dialog")).toContainText("Lo apartó CG");
         await page.keyboard.press("Escape");
         await abrirCola(page, "externa");
