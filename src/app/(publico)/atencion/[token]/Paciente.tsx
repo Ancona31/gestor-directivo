@@ -290,6 +290,7 @@ export function Paciente({ token }: { token: string }) {
         <Turno
           turno={inicio.turno}
           paso={inicio.paso}
+          quitado={inicio.quitado}
           yaLeido={paso === "turno"}
           pedir={pedir}
           alVolver={ir("inicio")}
@@ -657,6 +658,7 @@ function Escribe({
 export function Turno({
   turno: t,
   paso,
+  quitado,
   yaLeido,
   pedir,
   alVolver,
@@ -664,6 +666,8 @@ export function Turno({
   turno: InicioDelPaciente["turno"];
   /** Ya entró con el jefe. */
   paso: boolean;
+  /** El jefe lo quitó. */
+  quitado: boolean;
   yaLeido: boolean;
   pedir: Pedir;
   alVolver: () => void;
@@ -685,8 +689,16 @@ export function Turno({
       <>
         <div role="status">
           <Tarjeta>
-            <p className="text-titulo-grande font-bold">{paso ? "Ya pasó" : "Su turno ya pasó."}</p>
-            {paso ? <p className="text-cuerpo text-texto-secundario">Gracias por venir.</p> : null}
+            <p className="text-titulo-grande font-bold">
+              {paso ? "Ya pasó" : quitado ? "Su turno se canceló." : "Su turno ya pasó."}
+            </p>
+            {paso || quitado ? (
+              <p className="text-cuerpo text-texto-secundario">
+                {paso
+                  ? "Gracias por venir."
+                  : "Si quiere hablar con el jefe, pregunte en jefatura."}
+              </p>
+            ) : null}
           </Tarjeta>
         </div>
         <Final>

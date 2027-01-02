@@ -74,6 +74,7 @@ insert into valores values
   ('fn_marcar_vale_impreso', '{"p_estancia": null}'),
   ('fn_pasar_turno', '{"p_visto": "$2"}'),
   ('fn_paso_del_turno', '{"p_turno": "$2", "p_paso": "entro"}'),
+  ('fn_quitar_turno', '{"p_turno": "$3", "p_quitar": true}'),
   ('fn_mesa_apartar_lote', '{"p_items": [{"ref_tipo": "cirugia", "ref_id": "$2", "sala_id": "$1", "fecha": "2030-01-07", "turno": "matutino", "espacio": 1}]}'),
   ('fn_mesa_autorizar', '{"p_solicitud": "$2"}'),
   ('fn_mesa_avisos_vistos', '{"p_avisos": "{$4}"}'),
@@ -221,6 +222,8 @@ insert into renglones values
   -- Pasado mañana la sala es del servicio: ahí sí se programa.
   ('sala_excepciones', jsonb_build_object('id', 3, 'asignacion', 'servicio', 'servicio_hospital_id', 1, 'turno', 'matutino', 'fecha', to_char(now() + interval '2 days', 'YYYY-MM-DD'))),
   ('turnos', '{"id": 2, "numero": 2, "canal": "jefe", "llamado_en": "now"}'),
+  -- De una persona sin expediente, y en espera.
+  ('turnos', '{"id": 3, "numero": 3, "canal": "qr", "nss": "9900000077", "curp": "XAAX900101MYNXXX00", "nombre": "Nora Duna Campo", "llamado_en": null, "entro_en": null, "cerrado_en": null, "quitado_en": null}'),
   ('salas', '{"id": 2, "nombre": "Sala quitada", "quitada_en": "now", "fija_servicio_hospital_id": null}'),
   ('colegiada_personas', '{"id": 2, "personal_id": 6}'),
   ('notificaciones', '{"id": 2, "tipo": "prueba", "clave_dedupe": "2", "destinatario_id": 6, "recurso_id": null}'),

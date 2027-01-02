@@ -43,7 +43,7 @@ import {
   type TurnoAfuera,
 } from "@/lib/dominio/atencion";
 import { useCambios } from "../../jefatura/_componentes/useCambios";
-import { darPasoDelTurno, llamarTurno } from "./acciones";
+import { darPasoDelTurno, llamarTurno, quitarElTurno } from "./acciones";
 import { AgregarTurno } from "./AgregarTurno";
 import { Contestar } from "./Contestar";
 import type { AnuncioAbierto } from "./EditarAnuncio";
@@ -54,6 +54,7 @@ import { ParteQuejas, VerSolicitud } from "./ParteQuejas";
 import { ParteTele } from "./ParteTele";
 import { ParteTextos } from "./ParteTextos";
 import { Cita, Dato, Telefono } from "./piezas";
+import { RevisarTurnos } from "./RevisarTurnos";
 
 const SIN_DATOS = {};
 const PARTES = [
@@ -74,9 +75,10 @@ export function Atencion({
   paciente: EnlaceDelPaciente | null;
 }) {
   const [parte, setParte] = useState("pacientes");
-  const [hoja, setHoja] = useState<"agregar" | "horario" | null>(null);
+  const [hoja, setHoja] = useState<"agregar" | "horario" | "revisar" | null>(null);
   const [elegido, setElegido] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [quitados, setQuitados] = useState<TurnoAfuera[]>([]);
   const [veListos, setVeListos] = useState(false);
   const [vePasaron, setVePasaron] = useState(false);
   const [contesta, setContesta] = useState<Caso | null>(null);
@@ -144,6 +146,22 @@ export function Atencion({
     );
   }
 
+  /** Un toque lo quita; «Deshacer», en su renglón o arriba al cerrar la hoja, lo regresa. */
+  function quitar(t: TurnoAfuera, si: boolean) {
+    const envio = async (quitado: boolean) => {
+      const r = await quitarElTurno(t.id, quitado, clave([t.id, { quitado }]));
+      soltarClave();
+      return r;
+    };
+    guardarCambio(
+      () => envio(si),
+      () => {
+        setQuitados((antes) => [...antes.filter((x) => x.id !== t.id), ...(si ? [t] : [])]);
+        return si ? { mensaje: `Turno ${t.numero} quitado.`, deshacer: () => envio(false) } : null;
+      },
+    );
+  }
+
   return (
     <Pantalla titulo="Atención a pacientes" ancho="amplio" compactoEscritorio>
       <div className="flex flex-col gap-4 pb-8">
@@ -176,6 +194,7 @@ export function Atencion({
             alTocar={setElegido}
             alVerHorario={() => setHoja("horario")}
             alAgregar={() => setHoja("agregar")}
+            alRevisar={() => setHoja("revisar")}
           />
         ) : null}
         {conUsted ? (
@@ -332,6 +351,16 @@ export function Atencion({
         cambios={cambios}
       />
       <AgregarTurno abierto={hoja === "agregar"} alCerrar={() => setHoja(null)} cambios={cambios} />
+      <RevisarTurnos
+        abierto={hoja === "revisar"}
+        alCerrar={() => setHoja(null)}
+        esperan={turnos.filter((t) => !t.llamado)}
+        // Si se deshizo, aquí o en otro aparato, ya está otra vez entre los que esperan.
+        quitados={quitados.filter((q) => ![...turnos, ...pasaron].some((t) => t.id === q.id))}
+        ocupado={ocupado}
+        error={cambios.error}
+        alQuitar={quitar}
+      />
       <HorarioDeTurnos
         abierto={hoja === "horario"}
         alCerrar={() => setHoja(null)}

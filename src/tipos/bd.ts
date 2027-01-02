@@ -3370,6 +3370,9 @@ export type Database = {
 "fn_quitar_sin_vacaciones":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"fn_quitar_turno":
+{ Args: { "p_clave"?: string,"p_quitar": boolean,"p_turno": string }; Returns: Json
+                           },
 "fn_quitar_vale_impreso":
 { Args: { "p_clave": string }; Returns: Json
                            },
@@ -7142,6 +7145,9 @@ export type Database = {
                            },
 "tsquery_prefijos":
 { Args: { "q": string }; Returns: unknown
+                           },
+"turno_sin_expediente":
+{ Args: { "t": Omit<Database["public"]['Tables']["turnos"]['Row'], Database["public"]['Tables']["turnos"]['ComputedFields']> }; Returns: boolean
                            },
 "turnos_atencion_validos":
 { Args: { "t": Json }; Returns: boolean
@@ -15378,14 +15384,14 @@ isOneToOne: false
                   ]
                 },"turnos": {
                   Row: {
-                    "actualizado_en": string,"canal": Database["public"]['Enums']["canal_turno"],"cerrado_en": string | null,"creado_en": string,"curp": string | null,"entro_en": string | null,"fuera_de_cupo": boolean,"id": string,"jornada_id": string,"llamado_en": string | null,"motivo": Database["public"]['Enums']["motivo_turno"],"nombre": string,"nss": string | null,"numero": number,"servicio_id": string,"tomado_en": string,"unidad_id": string,"version": number
+                    "actualizado_en": string,"canal": Database["public"]['Enums']["canal_turno"],"cerrado_en": string | null,"creado_en": string,"curp": string | null,"entro_en": string | null,"fuera_de_cupo": boolean,"id": string,"jornada_id": string,"llamado_en": string | null,"motivo": Database["public"]['Enums']["motivo_turno"],"nombre": string,"nss": string | null,"numero": number,"quitado_en": string | null,"servicio_id": string,"tomado_en": string,"unidad_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"canal": Database["public"]['Enums']["canal_turno"],"cerrado_en"?: string | null,"creado_en"?: string,"curp"?: string | null,"entro_en"?: string | null,"fuera_de_cupo"?: boolean,"id"?: string,"jornada_id": string,"llamado_en"?: string | null,"motivo": Database["public"]['Enums']["motivo_turno"],"nombre": string,"nss"?: string | null,"numero": number,"servicio_id": string,"tomado_en"?: string,"unidad_id": string,"version"?: number
+                    "actualizado_en"?: string,"canal": Database["public"]['Enums']["canal_turno"],"cerrado_en"?: string | null,"creado_en"?: string,"curp"?: string | null,"entro_en"?: string | null,"fuera_de_cupo"?: boolean,"id"?: string,"jornada_id": string,"llamado_en"?: string | null,"motivo": Database["public"]['Enums']["motivo_turno"],"nombre": string,"nss"?: string | null,"numero": number,"quitado_en"?: string | null,"servicio_id": string,"tomado_en"?: string,"unidad_id": string,"version"?: number
                   }
                   Update: {
-                    "actualizado_en"?: string,"canal"?: Database["public"]['Enums']["canal_turno"],"cerrado_en"?: string | null,"creado_en"?: string,"curp"?: string | null,"entro_en"?: string | null,"fuera_de_cupo"?: boolean,"id"?: string,"jornada_id"?: string,"llamado_en"?: string | null,"motivo"?: Database["public"]['Enums']["motivo_turno"],"nombre"?: string,"nss"?: string | null,"numero"?: number,"servicio_id"?: string,"tomado_en"?: string,"unidad_id"?: string,"version"?: number
+                    "actualizado_en"?: string,"canal"?: Database["public"]['Enums']["canal_turno"],"cerrado_en"?: string | null,"creado_en"?: string,"curp"?: string | null,"entro_en"?: string | null,"fuera_de_cupo"?: boolean,"id"?: string,"jornada_id"?: string,"llamado_en"?: string | null,"motivo"?: Database["public"]['Enums']["motivo_turno"],"nombre"?: string,"nss"?: string | null,"numero"?: number,"quitado_en"?: string | null,"servicio_id"?: string,"tomado_en"?: string,"unidad_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

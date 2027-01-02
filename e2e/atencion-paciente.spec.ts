@@ -276,6 +276,61 @@ test("con el QR saca turno; desde su casa escribe y lee la respuesta", async ({
   await Promise.all([calle.close(), casa.close()]);
 });
 
+test("Sin expediente aquí: el jefe quita un turno, lo deshace y la persona lee que se canceló", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { calle, tel, conQr } = await conTele(page, browser);
+  const sacar = async (p: Page, nombre: string, afiliacion: string) => {
+    await entrarPaciente(p, conQr, nombre, afiliacion);
+    await p.getByRole("button", { name: /Otro asunto/ }).click();
+    await p.getByRole("button", { name: "No, es otra cosa" }).click();
+    await p.getByLabel(/Teléfono/).fill("5500000014");
+    await p.getByRole("button", { name: "Seguir" }).click();
+    await p.getByLabel("Escríbalo con sus palabras").fill("Es mi primera vez aquí");
+    await p.getByRole("button", { name: "Sacar turno" }).click();
+    await expect(p.getByText(/^(Es el siguiente|1 persona)$/)).toBeVisible();
+  };
+  await sacar(tel, "María Girasol Nube", "0000 00 0014");
+  const segundo = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    extraHTTPHeaders: { "x-forwarded-for": ipDePrueba() },
+  });
+  const otro = await segundo.newPage();
+  await sacar(otro, "Iván Costa Peña", "0000 00 0022");
+
+  await page.goto("/administrativo/atencion");
+  const aviso = page.getByText(/^Hay .+ sin expediente aquí$/);
+  await expect(aviso).toHaveText("Hay 2 turnos de personas sin expediente aquí");
+  await page.getByRole("button", { name: "Revisar" }).click();
+  const hoja = page.getByRole("dialog", { name: "Turnos de hoy" });
+  await expect(hoja.getByText("Sin expediente aquí")).toHaveCount(2);
+
+  // En el mismo renglón se quita y se deshace.
+  const quitar = hoja.getByRole("button", { name: "Quitar, turno 2, Iván Costa Peña" });
+  const deshacer = hoja.getByRole("button", { name: "Deshacer, turno 2, Iván Costa Peña" });
+  await quitar.click();
+  await expect(hoja.getByText("Turno quitado")).toBeVisible();
+  await otro.reload();
+  await expect(otro.getByText("Su turno se canceló.")).toBeVisible();
+  await expect(otro.getByText("Si quiere hablar con el jefe, pregunte en jefatura.")).toBeVisible();
+  await deshacer.click();
+  await expect(quitar).toBeVisible();
+  await otro.reload();
+  await expect(otro.getByText("Su turno se canceló.")).toHaveCount(0);
+
+  // Y también al cerrar la hoja.
+  await quitar.click();
+  await expect(deshacer).toBeVisible();
+  await hoja.getByRole("button", { name: "Cerrar" }).click();
+  await expect(aviso).toHaveText("Hay 1 turno de una persona sin expediente aquí");
+  await expect(page.getByText("Turno 2 quitado.")).toBeVisible();
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(aviso).toHaveText("Hay 2 turnos de personas sin expediente aquí");
+  await Promise.all([calle.close(), segundo.close()]);
+});
+
 test("Incapacidad: hace su comprobante, se abre con su código y el jefe cambia lo que lee", async ({
   page,
   browser,

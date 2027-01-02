@@ -199,15 +199,28 @@ describe("internado: las dos pantallas dicen lo mismo", () => {
 });
 
 describe("su turno, ya terminado", () => {
-  const de = (paso: boolean) =>
+  const de = (paso: boolean, quitado = false) =>
     leido(
       renderToStaticMarkup(
-        <Turno turno={null} paso={paso} yaLeido pedir={comun.pedir} alVolver={() => {}} />,
+        <Turno
+          turno={null}
+          paso={paso}
+          quitado={quitado}
+          yaLeido
+          pedir={comun.pedir}
+          alVolver={() => {}}
+        />,
       ),
     );
 
   it("«Gracias por venir», solo a quien sí entró", () => {
     expect(de(true)).toBe("Ya pasó Gracias por venir.");
     expect(de(false)).toBe("Su turno ya pasó.");
+  });
+
+  it("si el jefe lo quitó, no dice que ya pasó", () => {
+    expect(de(false, true)).toBe(
+      "Su turno se canceló. Si quiere hablar con el jefe, pregunte en jefatura.",
+    );
   });
 });
