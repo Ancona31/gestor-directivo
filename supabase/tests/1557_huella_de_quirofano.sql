@@ -1,4 +1,4 @@
--- 1554 · Con qué se pinta una pantalla de Quirófano, y que oiga todo lo que lee. Dos hospitales.
+-- 1557 · Con qué se pinta una pantalla de Quirófano, y que oiga todo lo que lee. Dos hospitales.
 begin;
 \ir lib/dos_hospitales.sql
 create function pg_temp.pinta() returns text language plpgsql as $$
@@ -12,6 +12,24 @@ end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 -- «quirofano» se enciende para todo el hospital; «piso», por servicio. El «a» queda con los dos; el «e», del mismo hospital, y el «b», del otro, solo con Quirófano.
 do $$ begin perform app.leer_por_cambios(pg_temp.id_de('a'), 'quirofano', true), app.leer_por_cambios(pg_temp.id_de('a'), 'piso', true), app.leer_por_cambios(pg_temp.id_de('b'), 'quirofano', true); end $$;
+-- Las dos cosas a la vez, en cada servicio de los dos hospitales: se mueve un paciente con cirugía abierta y se asigna un pendiente.
+do $$
+declare h text; v text; de uuid; a uuid;
+begin
+  foreach h in array array['a', 'b', 'e'] loop
+    de := pg_temp.id_de(h); a := pg_temp.id_de(h, 5);
+    assert exists (select from public.cirugias where servicio_id = de and estancia_id = de and cerrada_en is null and estado <> 'cancelada'), h || ': la siembra tiene una cirugía abierta';
+    delete from privado.registro_cambios;
+    update public.estancias set cama = 'Z-9' where id = de;
+    update public.pendiente_asignaciones set retirada_en = now(), retirada_por = a where servicio_id = de and retirada_en is null;
+    perform pg_temp.agregar(h, 'pendiente_asignaciones', jsonb_build_object('id', 71, 'clave_idempotencia', gen_random_uuid(), 'asignada_a', a, 'retirada_en', null, 'retirada_por', null));
+    select string_agg(distinct clase, ' ' order by clase) into v from privado.registro_cambios where servicio_id = de and clase in ('paciente', 'operado', 'asignado');
+    assert v = 'asignado operado paciente', format('%s: las dos a la vez: %s', h, v);
+    select string_agg(distinct servicio_id::text, ' ') into v from privado.registro_cambios where servicio_id <> de;
+    assert v is null, format('%s: no se anota en otro servicio: %s', h, v);
+  end loop;
+end $$;
+
 set local role authenticated;
 do $$
 declare h text; q text; d date := current_date;
@@ -46,13 +64,18 @@ end $$;
 -- Lo que lee cada pantalla contra lo que oye. `clases`: las mismas de CLASES_DE en src/lib/en-vivo/por-cambios.ts (lo compara por-cambios.test.ts).
 create temp table pantallas(pantalla text, clases text[], funciones text[], tablas text[]);
 insert into pantallas values
-  ('miServicio+cirujanos', '{cirugia,sala,junta,paciente,pendiente,estudio,material,guardia,ajuste,atencion,persona}', '{tablero_servicio,ms_semana,ms_mes,ms_cola,cola_suspendidas,urgencias_de_la_guardia,sin_cierre_registrado,publicaciones_rango,cola_piso,fechas_vistas,material_usado_pendiente,cirugias_sin_codigo,mesa_oficial,estados_material}', '{cirugias,estancias,programaciones_quirofano,salidas_operado,impresos_quirofano}'),
+  ('miServicio+cirujanos', '{cirugia,sala,junta,paciente,pendiente,estudio,material,guardia,ajuste,atencion,persona}', '{tablero_servicio,ms_semana,ms_mes,ms_cola,cola_suspendidas,urgencias_de_la_guardia,sin_cierre_registrado,publicaciones_rango,cola_piso,fechas_vistas,material_usado_pendiente,cirugias_sin_codigo,estados_material}', '{cirugias,estancias,programaciones_quirofano,salidas_operado,impresos_quirofano}'),
+  -- La franja de quien modera: pacientes de todos los servicios. `cirugia`, `sala` y `junta` releen la pantalla entera; `operado`, solo la franja.
+  -- Solo clases de todo el hospital: `paciente` no basta, porque nada más llega del propio servicio.
+  ('franja de Mi servicio', '{cirugia,operado,sala,junta}', '{mesa_oficial}', '{}'),
   ('mesa', '{cirugia,operado,sala,junta,paciente,pendiente,estudio,material,persona,guardia,ajuste,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
   -- La persona de la colegiada solo oye lo de todo el hospital y lo suyo.
   ('mesa de la colegiada', '{cirugia,operado,sala,junta,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
   ('oficial', '{cirugia,operado,sala,junta,paciente}', '{mesa_oficial}', '{}'),
   ('configuracionQuirofano', '{sala,junta,cirugia,operado,ajuste}', '{configuracion_quirofano,uso_servicio_hospital,mesa_configuracion,mesa_configuracion_salas,festivos_de,directorio_colegiada,actas_colegiada,estado_colegiada}', '{festivos}'),
   ('ciclo', '{junta,cirugia,sala}', '{estado_colegiada}', '{}');
+-- Sin clase propia, a propósito: en Mi servicio, las iniciales y la edad del paciente de otro servicio en un espacio prestado (app.ms_prestamo_json).
+-- Solo quedan de antes si corrigen su nombre o su edad con la pantalla abierta; releerla entera por cada paciente del hospital cuesta más.
 -- Lo que ninguna tiene que oír, con su razón.
 create temp table aparte(tabla text, razon text);
 insert into aparte values
@@ -86,7 +109,7 @@ with recursive r as (
   select g.tgrelid as t, g.tgfoid as f, encode(g.tgargs, 'escape') as args from pg_trigger g where g.tgname like 'anotar\_%'
   union select r.t, l.a, r.args from r join llama l on l.de = r.f)
 select c.relname::text as tabla, array_agg(distinct k) as clases from r join pg_class c on c.oid = r.t join fn f on f.oid = r.f
-  cross join unnest('{paciente,pendiente,pase,estudio,cirugia,operado,sala,junta,guardia,material,catalogo_material,persona,acceso,ajuste,atencion,aviso}'::text[]) k
+  cross join unnest('{paciente,pendiente,pase,estudio,cirugia,operado,sala,junta,guardia,material,catalogo_material,persona,acceso,ajuste,atencion,aviso,asignado,serie}'::text[]) k
  where f.texto like '%''' || k || '''%' or r.args ~ ('(^|\\000)' || k || '(\\000|$)') group by 1;
 do $$
 declare v text;
@@ -97,7 +120,7 @@ begin
   select string_agg(format('%s lee %s, que anota %s', l.pantalla, l.tabla, coalesce(a.clases::text, 'nada')), e'\n') into v
     from leidas l join pantallas s using (pantalla) left join anota a using (tabla)
    where not coalesce(a.clases && s.clases, false) and l.tabla not in (select tabla from aparte)
-     and not (l.pantalla in ('oficial', 'configuracionQuirofano', 'ciclo', 'mesa de la colegiada') and l.tabla in (select tabla from de_la_sesion))
+     and not (l.pantalla in ('franja de Mi servicio', 'oficial', 'configuracionQuirofano', 'ciclo', 'mesa de la colegiada') and l.tabla in (select tabla from de_la_sesion))
      -- El catálogo de cada servicio: la mesa solo toma de ahí la duración sugerida.
      and not (l.pantalla = 'mesa de la colegiada' and l.tabla = 'cat_procedimientos');
   assert v is null, e'Cambios que la pantalla no oiría:\n' || v;

@@ -182,6 +182,7 @@ export const LECTURAS_APARTE = {
   compromisosDeLaJunta: (c: ClienteSupabase) => leerCompromisosJunta(c),
   oficialDeLaMesa: (c: ClienteSupabase, d: { semana?: string }) =>
     leerOficial(c, { semana: d?.semana }),
+  oficialConCursor: (c: ClienteSupabase) => leerConCursor(c, () => leerOficial(c)),
   configuracionDeLaMesa: async (c: ClienteSupabase) => {
     const [config, salas] = await Promise.all([mesa.leerConfiguracionMesa(c), leerSalasMesa(c)]);
     return { config, salas };

@@ -106,6 +106,7 @@ export function mirarCambios(m: Mirador): Mirando {
   if (m.yo && quien && m.yo !== quien) reabrirCambios();
   quien = m.yo ?? quien;
   encendida ??= encender();
+  abiertosCon ??= m.cursor;
   const este = encendida.vigia.mirar(m);
   mirando.add(este);
   return {

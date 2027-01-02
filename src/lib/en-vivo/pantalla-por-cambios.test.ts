@@ -131,6 +131,7 @@ describe("qué relee cada pantalla", () => {
       "oficial",
       "configuracionQuirofano",
       "ciclo",
+      "franjaOficial",
     ];
     for (const pantalla of Object.keys(CLASES_DE) as PantallaQueMira[]) {
       if (deQuirofano.includes(pantalla)) continue;
@@ -462,7 +463,12 @@ describe("una pantalla de Quirófano que lee por el registro", () => {
 });
 
 describe("asignados y series", () => {
-  const armar = async (cursor: string | null, clases: "asignados" | "series" = "asignados") => {
+  type Primera = (() => Promise<string[] | null>) | undefined;
+  const armar = async (
+    cursor: string | null,
+    clases: "asignados" | "series" = "asignados",
+    { suyos = new Set([P1]) as ReadonlySet<string> | null, primera = undefined as Primera } = {},
+  ) => {
     const p = pestana();
     const recibir = vi.fn();
     const leer = vi.fn(async () => ({
@@ -472,6 +478,8 @@ describe("asignados y series", () => {
     const esta = mirarLectura<string[]>({
       clases,
       cursor,
+      suyos: () => suyos,
+      primera,
       leer,
       recibir,
       guardando: () => false,
@@ -500,6 +508,59 @@ describe("asignados y series", () => {
       expect(leer).toHaveBeenCalledTimes(2);
     },
   );
+
+  it.each([
+    ["asignados", "asignado", null],
+    ["series", "serie", P2],
+  ] as const)(
+    "%s: lo de un paciente que no está en su lista no la lee; lo que entra, sí",
+    async (clases, suya, sujeto) => {
+      const { p, leer } = await armar(en(10), clases);
+      await p.guarda([cambio("pendiente", P2), cambio("paciente", P2), cambio("estudio", P2)]);
+      // Ni con la pregunta de cada minuto.
+      await pasa(TIEMPOS.conCanal * 2);
+      expect(leer).not.toHaveBeenCalled();
+      await p.guarda([cambio(suya, sujeto)]);
+      expect(leer).toHaveBeenCalledTimes(1);
+      // Sin decir de quién, también.
+      await p.guarda([cambio("paciente", null)]);
+      expect(leer).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("mientras no se sabe de quiénes es la lista, todo paciente cuenta", async () => {
+    const { p, leer } = await armar(en(10), "series", { suyos: null });
+    await p.guarda([cambio("pendiente", P2)]);
+    expect(leer).toHaveBeenCalledTimes(1);
+  });
+
+  it("si la página no la trajo, se lee una vez con el cursor de la página", async () => {
+    const primera = vi.fn(async () => ["a"]);
+    const { p, leer, recibir } = await armar(en(10), "series", { primera });
+    await pasa(TIEMPOS.conCanal * 2);
+    expect(primera).toHaveBeenCalledTimes(1);
+    expect(recibir.mock.calls).toEqual([[["a"]]]);
+    expect(leer).not.toHaveBeenCalled();
+    await p.guarda([cambio("serie")]);
+    expect(leer).toHaveBeenCalledTimes(1);
+  });
+
+  it("la primera lectura que llega tarde no tapa una más nueva; si falla, se repite", async () => {
+    let tarde: (l: string[]) => void = () => undefined;
+    const { p, recibir } = await armar(en(10), "series", {
+      primera: () => new Promise((f) => (tarde = f)),
+    });
+    await p.guarda([cambio("serie")]);
+    expect(recibir.mock.calls).toEqual([[["x"]]]);
+    tarde(["viejo"]);
+    await pasa(0);
+    expect(recibir).toHaveBeenCalledTimes(1);
+
+    const mala = await armar(en(10), "series", { primera: async () => null });
+    expect(mala.recibir).not.toHaveBeenCalled();
+    await pasa(TIEMPOS.sinCanal);
+    expect(mala.recibir).toHaveBeenCalledTimes(1);
+  });
 
   it("asignados: también de la fase de una valoración", () => {
     expect(CLASES_DE.asignados).toContain("estudio");
