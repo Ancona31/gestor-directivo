@@ -66,7 +66,7 @@ end $$;
 -- Lo que lee cada pantalla contra lo que oye. `clases`: las mismas de CLASES_DE en src/lib/en-vivo/por-cambios.ts (lo compara por-cambios.test.ts).
 create temp table pantallas(pantalla text, clases text[], funciones text[], tablas text[]);
 insert into pantallas values
-  ('miServicio+cirujanos', '{cirugia,sala,junta,paciente,pendiente,estudio,material,guardia,ajuste,atencion,persona}', '{tablero_servicio,ms_semana,ms_mes,ms_cola,cola_suspendidas,urgencias_de_la_guardia,sin_cierre_registrado,publicaciones_rango,cola_piso,fechas_vistas,material_usado_pendiente,cirugias_sin_codigo,estados_material}', '{cirugias,estancias,programaciones_quirofano,salidas_operado,impresos_quirofano}'),
+  ('miServicio+cirujanos', '{cirugia,sala,junta,paciente,pendiente,estudio,material,guardia,ajuste,atencion,persona}', '{tablero_servicio,ms_semana,ms_mes,ms_cola,ms_renglones,cola_suspendidas,urgencias_de_la_guardia,sin_cierre_registrado,publicaciones_rango,cola_piso,fechas_vistas,material_usado_pendiente,cirugias_sin_codigo,estados_material}', '{cirugias,estancias,programaciones_quirofano,salidas_operado,impresos_quirofano}'),
   -- La franja de quien modera: pacientes de todos los servicios. `cirugia`, `sala` y `junta` releen la pantalla entera; `operado`, solo la franja.
   -- Solo clases de todo el hospital: `paciente` no basta, porque nada más llega del propio servicio.
   ('franja de Mi servicio', '{cirugia,operado,sala,junta}', '{mesa_oficial}', '{}'),
@@ -96,6 +96,8 @@ select p.oid, n.nspname || '.' || p.proname as nombre, lower(regexp_replace(rege
 create temp table llama as
 select distinct a.oid as de, b.oid as a from fn a cross join lateral (select distinct m[1] as q from regexp_matches(a.texto, '((?:app|privado|public)\.[a-z_0-9]+)\s*\(', 'g') m) x join fn b on b.nombre = x.q and b.oid <> a.oid;
 create index on llama(de);
+-- El cursor mira todo el registro, pero no enseña nada de ahí (lo trae app.ms_renglones con lo que lee).
+delete from llama where a = 'app.huella_de_quirofano(date, date)'::regprocedure;
 -- Las tablas que lee cada pantalla, siguiendo sus funciones hasta el fondo.
 create temp table leidas as
 with recursive r as (
