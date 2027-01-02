@@ -80,6 +80,14 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 02:40 UTC · manda sobre todo lo de abajo:**
+  - **486 y 490: pasan y ya están unidos.** Dictámenes y medición final de la fase 3 entregados.
+  - **Pedido en curso 1, de Base: pasos A (491) y B (492).** Punta nueva: 3602f97ed (trae A, con la migración 1569 en lugar de la 1559; además, una respuesta vieja no tapa la nueva y «Mi vista» solo avisa a su dueño). Leídos completos, las dos puntas: sin falla grave, MCP sí. Falta mandar **dictamen y medición a Base y al PM**.
+    - Medición con 6c65dc716 (Base dijo que vale; decir con cuál fue): `p492/todo.log`, termina con `FING`. Mezcla de una guardia, apagado, «ayer» (encendido con 20b92f36a) y encendido con 492. Una persona, ver un cambio: 0.70, 0.67 y 0.61 s. 50 personas, tres semillas; primera: apagado abrir 2.45 y ver 4.76, 135 consultas por segundo; «ayer» 0.39, 3.55 y 105.
+    - Después arranca sola `p492/nav.sh` (`nav.log`, termina con `FIN`): completa la 1569 en la base local, SQL, unitarias y navegador de 3602f97ed, encendido y apagado. Convendría sumar `hoy-en-el-piso`, `modo-no-cambia-de-paciente` y `pase-no-cambia-de-paciente`, encendido.
+  - **Pedido en curso 2, de Quirófano (170 del PM): PR 495, e926a34cc.** Volver a Mi servicio y a la colegiada al instante. Quiere dictamen, medición antes (develop 7dca40387) y después, y MCP. Meta: 0.3 s. Leído completo el código: sin falla grave, MCP sí; `conTope` también es `soloLeer`, y las únicas lecturas sin él son abrir un archivo de solicitud externa y la foto del acta (borran lo recordado de más; menor). Falta: compilar las dos, medir volver en computadora y teléfono, contar las lecturas al volver y correr `quirofano-volver-al-instante`, `al-instante` y los en vivo de Quirófano, apagado y encendido.
+  - **Viene:** la migración para encender «piso» y «quirofano» (número 1571; no se enciende sin dos arreglos que halló Piso en el 489). La revisan Acceso y Rendimiento. Números: A 1569, Piso 1570, encender 1571, Quirófano 1572.
+  - **Trampas:** `gentio.mjs` con `MEZCLA=1` y `SIN_TAREA=1` (app de antes de la 1569); los cambios de cirugía van por SQL porque la demo no tiene cirugías con fecha; la base local lleva la 1559 puesta, así que de la 1569 solo se aplica lo de «Mi vista».
 - **2-ene-2027, 02:10 UTC · manda sobre todo lo de abajo:**
   - **Pasos A (491, 902e2627b, migración 1559) y B (492, 6c65dc716, trae A):** leídos completos, sin falla grave; compatibles con MCP. SQL 1546, 1547, 1550, 1551, 1556, 1557, 1559, 999 y 1486, bien.
   - **Corre:** `p492/todo.sh` (`todo.log`, termina con `FING`): apagado, «ayer» (encendido con 20b92f36a) y encendido con 492; una persona y 50, con mezcla realista (`MEZCLA=1` en `gentio.mjs`). Después, navegador encendido de los en vivo y el dictamen a Base y al PM.
