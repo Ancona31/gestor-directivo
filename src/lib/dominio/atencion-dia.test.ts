@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { leerAtencion } from "./atencion";
 import {
+  avisoSinExpediente,
   casillasDelDia,
   comoVaElDia,
   cuentaDelDia,
@@ -25,6 +26,25 @@ const dia = (mas = {}) =>
     pasaron: [turno(1, { entro_en: ya }), turno(2, { entro_en: ya }), turno(3, { llamado_en: ya })],
     ...mas,
   });
+
+describe("turnos de personas sin expediente (1568)", () => {
+  it("el aviso cuenta solo los marcados; sin ninguno no sale", () => {
+    expect(avisoSinExpediente(dia())).toBeNull();
+    expect(avisoSinExpediente(dia({ sin_expediente: ["t6"] }))).toBe(
+      "Hay 1 turno de una persona sin expediente aquí",
+    );
+    expect(avisoSinExpediente(dia({ sin_expediente: ["t6", "t7"] }))).toBe(
+      "Hay 2 turnos de personas sin expediente aquí",
+    );
+  });
+
+  it("el número quitado no se vuelve a dar, aunque sea el último", () => {
+    const casillas = casillasDelDia(
+      dia({ turnos: [turno(4), turno(5)], dados: 5, quedan: 2, siguiente: 8 }),
+    );
+    expect(casillas.map((c) => c.numero)).toEqual([1, 2, 3, 4, 5, 8, 9]);
+  });
+});
 
 describe("los turnos de hoy, para el jefe", () => {
   it("una casilla por turno, en su orden, y después los lugares que quedan", () => {

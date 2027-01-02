@@ -533,10 +533,12 @@ begin
     ('app.fn_anuncio_del_dia(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1468: la lista de turnos en la tele, «Ya entró» y «Terminó».
     ('app.fn_paso_del_turno(uuid, text, uuid)', '{authenticated}'),
+    ('app.fn_quitar_turno(uuid, boolean, uuid)', '{authenticated}'),
     ('app.fn_lista_en_tele(boolean, jsonb, uuid)', '{authenticated}'),
     -- 1451: Quejas y cambio de médico.
     ('app.atencion_queja(bytea, uuid, uuid, text, date, text)', '{service_role}'),
     ('app.atencion_conocido(uuid, uuid, text, text)', '{}'),
+    ('app.turno_sin_expediente(turnos)', '{}'),
     ('app.atencion_lleno(text, integer, interval)', '{}'),
     ('app.atencion_cabe_hoy(public.atencion_personas, text, text)', '{}'),
     ('app.atencion_cambio_de_medico(bytea, uuid, uuid, text, bytea, integer)', '{service_role}'),
