@@ -32,3 +32,10 @@ begin
 end $$;
 revoke all on function app.leer_por_cambios_al_nacer() from public, anon, authenticated, service_role;
 create trigger leer_por_cambios_al_nacer after insert on public.servicios for each row execute function app.leer_por_cambios_al_nacer();
+
+-- «Mi vista» del censo y el estilo con que cada quien imprime no se anotan: solo cambian lo que ve quien los guarda, y su pantalla ya lo
+-- sabe. Anotados (1569), su propia pantalla se releía al acomodarla y el censo por imprimir se pedía dos veces. Sin el registro tampoco avisan.
+drop trigger anotar_nuevas on public.vistas_de_censo;
+drop trigger anotar_cambiadas on public.vistas_de_censo;
+drop trigger anotar_borradas on public.vistas_de_censo;
+drop function app.anotar_ajuste_propio();

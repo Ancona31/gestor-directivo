@@ -139,24 +139,17 @@ begin
   end loop;
 end $$;
 
--- «Mi vista» del censo: al guardarla lo sabe su dueño, y nadie más, ni de su servicio ni del hospital vecino.
+-- «Mi vista» del censo y el estilo de impresión: guardarlos no relee la pantalla de nadie, en ningún hospital (1571).
 do $$
-declare h text; q record; v text;
+declare h text;
 begin
-  foreach h in array array['a', 'b'] loop
+  foreach h in array array['a', 'b', 'e'] loop
+    delete from privado.registro_cambios;
     delete from public.vistas_de_censo where servicio_id = pg_temp.id_de(h);
-    for q in select d.quien, x.h from unnest(array['a', 'b', 'e']) x (h), unnest(array['residente', 'jefe']) d (quien) loop
-      perform pg_temp.entrar(q.h, q.quien);
-          delete from privado.registro_cambios;
-      insert into public.vistas_de_censo (unidad_id, servicio_id, personal_id) select p.unidad_id, p.servicio_id, p.id from public.personal p where p.id = pg_temp.id_de(h, 5);
-      select string_agg(r.alcance || ' ' || r.clase, ', ') into v from privado.registro_cambios r
-       where r.sujeto = pg_temp.id_de(h, 5) and r.servicio_id = pg_temp.id_de(h);
-      assert v = 'persona ajuste' and (select count(*) from privado.registro_cambios) = 1, format('%s: se anotó %s', h, v);
-      -- Lo oye solo quien es él.
-      assert exists (select from privado.registro_cambios r join app.temas_de_la_sesion() t on t.alcance = r.alcance and t.persona_id = r.sujeto and t.unidad_id = r.unidad_id)
-             = (q.h = h and q.quien = 'residente'), format('%s de %s, con la vista de alguien de %s', q.quien, q.h, h);
-      delete from public.vistas_de_censo where servicio_id = pg_temp.id_de(h);
-    end loop;
+    insert into public.vistas_de_censo (unidad_id, servicio_id, personal_id) select p.unidad_id, p.servicio_id, p.id from public.personal p where p.id = pg_temp.id_de(h, 5);
+    update public.vistas_de_censo set pestana = 'mi_vista' where servicio_id = pg_temp.id_de(h);
+    assert found, h || ': la vista se guardó';
+    assert not exists (select from privado.registro_cambios), h || ': no se anota';
   end loop;
 end $$;
 rollback;
