@@ -83,7 +83,17 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 07:30 UTC (el más nuevo)
+## RELEVO 2-ene, 07:35 UTC (el más nuevo)
+**En curso, con todo lo que solo estaba en la conversación:**
+- **179 → PR 503** (28db2b992, migración 1578, suscrito): Acceso «pasa» con MCP sí; navegador 55 pasan, 0 caen; en pantalla, bien en computadora y teléfono. **Solo falta su CI en verde → avisar al PM «listo para unir»**, con los dos criterios: quien cubrió guardia su último día conserva lo suyo hasta la hora de corte; sin fecha de término es de planta y conserva lo suyo. Menor que hay que decirle: si el jefe pone por error una fecha pasada y la deshace después de que corrió la tarea, lo suyo se queda en la guardia.
+- **178, maqueta** https://claude.ai/artifact/KwA3RmR9aPni6meCXag9YJ: ya la tiene el PM. Espera a Ángel: (1) ¿se anota la que ya traía?, sí; (2) ¿también el residente?, sí; (3) ¿lista de egresados en seguimiento?, sí. No construir antes. Al construir: la app no guarda si hubo implante (30 o 90 días); verlo con Quirófano y Material. Los nombres de los tipos son propuesta. Capturas en `scratchpad/maqueta-178/`.
+- **176, propuesta:** mandada al PM; espera decisión. Tres PR: A menos consultas y pase solo del paciente (Base, migración); B entra y sale por paciente (Base y Piso, migración chica por la clase de `rol_tratante`); C espera de 150 ms en `rafaga.ts` (Base). Si dice que sí: mandar a Rendimiento el prototipo (`scratchpad/p176/prototipo/`) y estos pasos: `gentio.mjs 50 60 300 240` con `MEZCLA=1 POR_CAMBIOS=1 VECINOS=20 CON_PERSONA=1`, semillas 1 a 3, orden alternado y máquina sola; versiones hoy, A, B, A+B, A+B+C y «sin ingresos ni egresos»; reportar por tipo de guardado. Rendimiento hace antes la simulación del 175.
+- **177 de Administrativo:** PR 500 (7d274b385) y 501 (26cee0862), corregidos; a46f4580bdb986f28 revisa solo la diferencia. Contestar «pasa» o «corrige» con MCP.
+- **Ayudantes libres:** a96f21fce958cb0c3, a17e5077e2ec9f4f8, a4c96f21b583ad67a. **Navegador libre.** Recordatorio a las 07:42 UTC.
+- **Terminados hoy:** 173 (494), 174 (499), revisiones 489, 492, 495 y 498. Base enciende la velocidad en el 497, ya en develop.
+- **97 en Safari:** si Ángel reporta un paso, corregir. Trampas: nunca la base 54322; repo público; disco con 4 GB libres como mínimo.
+
+## RELEVO 2-ene, 07:30 UTC
 - **179 → PR 503** (28db2b992): Acceso «pasa», MCP sí. Falta CI en verde y navegador (a96f21fce958cb0c3, corriendo); entonces avisar al PM.
 - **176: propuesta mandada al PM**, espera su decisión. Solo leer al que entra o sale no alcanza la meta; van tres PR: A menos consultas (Base), B entra y sale (Base y Piso), C espera de 150 ms (Base). Prototipo en `scratchpad/p176/prototipo/`. Falta simularlo con Rendimiento.
 - **177 (500 y 501):** se pidieron dos correcciones; Administrativo mandó 7d274b385 y 26cee0862. Las revisa a46f4580bdb986f28 (solo la diferencia).
