@@ -9,6 +9,7 @@ import {
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
 import { esperarHidratacion } from "./apoyo/reposo";
+import { rutaAparte } from "./apoyo/red";
 import {
   darPin,
   haySupabase,
@@ -33,6 +34,7 @@ test.beforeEach(async ({ context }) => {
 const T = { timeout: 30_000 };
 const COMPUTADORA = { width: 1440, height: 900 };
 const TELEFONO = { width: 390, height: 844 };
+const MI_SERVICIO = rutaAparte("miServicio");
 const direccion = (page: Page) => new URL(page.url()).searchParams;
 
 /**
@@ -49,7 +51,9 @@ async function lecturasQueEsperan(page: Page) {
   let esperando = 0;
   await page.route("**/*", async (ruta) => {
     const h = ruta.request().headers();
-    if (ruta.request().method() === "GET" && h["rsc"] && !h["next-router-prefetch"]) {
+    // Mi servicio en el teléfono lee sus datos aparte; con el registro, sin releer la página.
+    const suya = h["rsc"] ? !h["next-router-prefetch"] : MI_SERVICIO.test(ruta.request().url());
+    if (ruta.request().method() === "GET" && suya) {
       esperando += 1;
       await libre;
     }
