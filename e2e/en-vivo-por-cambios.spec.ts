@@ -345,3 +345,65 @@ for (const [pantalla, ruta] of [
     expect(releidas, "sin la lista").toEqual([]);
     expect(errores).toEqual([]);
   });
+
+// A los 60 minutos la alerta sale sola. Si en ese rato nadie guardó nada, lo que se lee trae el mismo cursor que ya se
+// tenía: la primera vez, el de la página, y hay que releerla; la segunda, el de lo último que se leyó suelto. Aquí mover la
+// hora es un guardado, así que el cursor de esa lectura se cambia por el que traería.
+test("censo: la alerta que sale con la hora se ve, también si ya se había leído algo suelto", async ({
+  browser,
+}) => {
+  const e = await escenario(true);
+  await e.agregar("Revisar la férula");
+  const pendiente = psql(
+    `select id from public.pendientes where estancia_id = '${e.estancia}' and descripcion = 'Revisar la férula'`,
+  ).trim();
+  const jefe = await clienteJefe(e.j);
+  const marcado = await jefe
+    .schema("app")
+    .rpc("fn_prioridad_marcar", { p_pendiente: pendiente, p_nota: "Antes del pase" } as never);
+  expect(marcado.error).toBeNull();
+  // Sin disparadores, como si pasara el tiempo.
+  const pasaUnaHora = () =>
+    psql(`begin; set local session_replication_role = replica;
+      update public.pendiente_prioridades set marcada_en = marcada_en - interval '61 minutes'
+       where pendiente_id = '${pendiente}';
+      update public.prioridad_avisos_vistos set desde = desde - interval '61 minutes'
+       where prioridad_id in (select id from public.pendiente_prioridades where pendiente_id = '${pendiente}');
+      commit`);
+  const { page, errores, releidas } = await mirar(browser, e.j, "/censo");
+  const hoja = page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+  // El de la marca, si la hoja salió después de que `mirar` la buscó.
+  if (await hoja.isVisible()) await hoja.getByRole("button", { name: "Enterado" }).click();
+  await expect(hoja).toBeHidden();
+  await page.goto("/censo");
+  await expect(tabla(page)).toContainText("Revisar la férula");
+  await page.waitForTimeout(MARGEN_MS);
+  const CURSOR = /[0-9a-f]{16}\.\d+:\d+:[\d,]*/;
+  let mismo = CURSOR.exec(await page.content())![0];
+  let lecturas = 0;
+  await page.route(rutaAparte("renglonesDelCenso"), async (ruta) => {
+    const respuesta = await ruta.fetch();
+    const texto = await respuesta.text();
+    lecturas += 1;
+    if (!mismo) mismo = CURSOR.exec(texto)![0];
+    await ruta.fulfill({ response: respuesta, body: texto.replace(CURSOR, mismo) });
+  });
+  releidas.length = 0;
+
+  pasaUnaHora();
+  await expect(hoja).toBeVisible({ timeout: 35_000 });
+  expect(lecturas, "primero, sin la lista").toBe(1);
+  expect(releidas.length, "no alcanzó: la página").toBeGreaterThan(0);
+  await hoja.getByRole("button", { name: "Enterado" }).click();
+  await expect(hoja).toBeHidden();
+  await page.waitForTimeout(MARGEN_MS);
+
+  mismo = "";
+  await e.agregar("Revisar el drenaje");
+  await expect(tabla(page)).toContainText("Revisar el drenaje", EN_VIVO);
+  releidas.length = 0;
+  pasaUnaHora();
+  await expect(hoja).toBeVisible({ timeout: 35_000 });
+  expect(releidas, "esta vez, sin la lista").toEqual([]);
+  expect(errores).toEqual([]);
+});

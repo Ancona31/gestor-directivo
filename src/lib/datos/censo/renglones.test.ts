@@ -11,6 +11,7 @@ import {
   juntarCenso,
   MAXIMO_RENGLONES,
   prioritariosSueltos,
+  quedanALaVista,
   SIN_SUELTOS,
   VIGENCIA_PAGINA_MS,
   yaLeidos,
@@ -40,6 +41,8 @@ function base(cuantos: number) {
     tx: 10,
     desde: "2026-11-29T13:00:00Z",
     avisos: [] as unknown[],
+    /** Lo que avanzó la hora sin que nadie guarde. */
+    minutos: 0,
     /** Cuál guardia cubre: cambia a quién le tocan los prioritarios del jefe, sin que cambie ningún paciente. */
     guardia: 0,
     falla: "",
@@ -110,7 +113,9 @@ function base(cuantos: number) {
     switch (nombre) {
       case "prioritarios":
         return {
-          generado_en: `${b.tx}`,
+          generado_en: new Date(
+            Date.parse(b.desde) + (b.tx + b.minutos * 60) * 1_000,
+          ).toISOString(),
           activos: ids.flatMap((e) =>
             filas.get(e)!.pendientes.map((x, i) => ({
               id: x.id,
@@ -251,64 +256,69 @@ const CAMBIOS: ((f: FilaCenso, n: number) => Partial<FilaCenso>)[] = [
 ];
 
 describe("el censo por partes", () => {
-  it("500 cambios al azar, sin que corra el reloj: lo juntado es igual a la lectura completa, también con quien entra, sale o regresa", async () => {
-    const b = base(20);
-    const azar = dado(7);
-    let pagina = await b.completo();
-    let cursor = b.cursor();
-    let sueltos = SIN_SUELTOS;
-    /** Una página que empezó a leerse y llega después. */
-    let enCamino: { pagina: CensoDelDia; cursor: string } | null = null;
-    /** Los que salieron: pueden regresar, ya con otros datos. */
-    const fuera = new Map<string, FilaCenso>();
-    const veces = { cambia: 0, entra: 0, sale: 0, regresa: 0, guardia: 0, llegaTarde: 0 };
-    for (let i = 0; i < 500; i++) {
-      const suyos = [...b.filas.keys()];
-      const estos = new Set(Array.from({ length: 1 + azar(3) }, () => suyos[azar(suyos.length)]));
-      const que = azar(20);
-      const cambiar = (e: string, f: FilaCenso) =>
-        b.filas.set(e, { ...f, ...CAMBIOS[azar(CAMBIOS.length)](f, azar(1_000)) });
-      const sale = (e: string) => {
-        fuera.set(e, b.filas.get(e)!);
-        b.filas.delete(e);
-        veces.sale += 1;
-      };
-      b.tx += 1;
-      if (que === 0) sale([...estos][0]);
-      else if (que === 1 || que === 2) {
-        // Entra uno y, a veces, a la vez sale otro.
-        b.meter(100 + i);
-        veces.entra += 1;
-        if (que === 2) sale([...estos][0]);
-        estos.add(id(100 + i));
-      } else if (que === 3 && fuera.size) {
-        const [e, f] = [...fuera][azar(fuera.size)];
-        fuera.delete(e);
-        cambiar(e, f);
-        estos.clear();
-        estos.add(e);
-        veces.regresa += 1;
-      } else if (que === 4) {
-        b.guardia += 1;
-        estos.clear();
-        veces.guardia += 1;
-      } else {
-        for (const e of estos) cambiar(e, b.filas.get(e)!);
-        veces.cambia += 1;
-      }
-      sueltos = conRenglones(sueltos, (await b.solo(...estos))!, b.cursor(), estos);
-      const ahora = await b.completo();
-      expect(sinHora(juntarCenso(pagina, cursor, sueltos))).toEqual(sinHora(ahora));
-      // Una lectura de la página que empezó antes de lo ya leído suelto no lo pisa al llegar.
-      if (enCamino) {
-        ({ pagina, cursor } = enCamino);
+  // 500 cambios en cinco tandas: cada una exige lo suyo, así que no importa cuáles corran ni en qué orden.
+  it.each([7, 11, 13, 17, 19])(
+    "100 cambios al azar (semilla %i), sin que corra el reloj: lo juntado es igual a la lectura completa, también con quien entra, sale o regresa",
+    async (semilla) => {
+      const b = base(20);
+      const azar = dado(semilla);
+      let pagina = await b.completo();
+      let cursor = b.cursor();
+      let sueltos = SIN_SUELTOS;
+      /** Una página que empezó a leerse y llega después. */
+      let enCamino: { pagina: CensoDelDia; cursor: string } | null = null;
+      /** Los que salieron: pueden regresar, ya con otros datos. */
+      const fuera = new Map<string, FilaCenso>();
+      const veces = { cambia: 0, entra: 0, sale: 0, regresa: 0, guardia: 0, llegaTarde: 0 };
+      for (let i = 0; i < 100; i++) {
+        const suyos = [...b.filas.keys()];
+        const estos = new Set(Array.from({ length: 1 + azar(3) }, () => suyos[azar(suyos.length)]));
+        const que = azar(20);
+        const cambiar = (e: string, f: FilaCenso) =>
+          b.filas.set(e, { ...f, ...CAMBIOS[azar(CAMBIOS.length)](f, azar(1_000)) });
+        const sale = (e: string) => {
+          fuera.set(e, b.filas.get(e)!);
+          b.filas.delete(e);
+          veces.sale += 1;
+        };
+        b.tx += 1;
+        if (que === 0) sale([...estos][0]);
+        else if (que === 1 || que === 2) {
+          // Entra uno y, a veces, a la vez sale otro.
+          b.meter(100 + i);
+          veces.entra += 1;
+          if (que === 2) sale([...estos][0]);
+          estos.add(id(100 + i));
+        } else if ((que === 3 || que === 5) && fuera.size) {
+          const [e, f] = [...fuera][azar(fuera.size)];
+          fuera.delete(e);
+          cambiar(e, f);
+          estos.clear();
+          estos.add(e);
+          veces.regresa += 1;
+        } else if (que === 4) {
+          b.guardia += 1;
+          estos.clear();
+          veces.guardia += 1;
+        } else {
+          for (const e of estos) cambiar(e, b.filas.get(e)!);
+          veces.cambia += 1;
+        }
+        sueltos = conRenglones(sueltos, (await b.solo(...estos))!, b.cursor(), estos);
+        const ahora = await b.completo();
         expect(sinHora(juntarCenso(pagina, cursor, sueltos))).toEqual(sinHora(ahora));
-        veces.llegaTarde += 1;
+        // Una lectura de la página que empezó antes de lo ya leído suelto no lo pisa al llegar.
+        if (enCamino) {
+          ({ pagina, cursor } = enCamino);
+          expect(sinHora(juntarCenso(pagina, cursor, sueltos))).toEqual(sinHora(ahora));
+          veces.llegaTarde += 1;
+        }
+        enCamino = azar(9) === 0 ? { pagina: ahora, cursor: b.cursor() } : null;
       }
-      enCamino = azar(9) === 0 ? { pagina: ahora, cursor: b.cursor() } : null;
-    }
-    expect(Math.min(...Object.values(veces))).toBeGreaterThan(10);
-  });
+      // En las cinco, más de diez de cada uno.
+      for (const [que, n] of Object.entries(veces)) expect(n, que).toBeGreaterThanOrEqual(3);
+    },
+  );
 
   /** Lo que se ve tras leer a `pedidos`, con lo que ya se tenía. */
   const leer = async (b: ReturnType<typeof base>, s: Sueltos, ...pedidos: string[]) =>
@@ -424,6 +434,73 @@ describe("el censo por partes", () => {
     expect(avisos(conAviso.cursor, s)).toEqual([id(2)]);
     expect(avisos(b.cursor(), s)).toBeNull();
     expect(avisos(null, s)).toBeNull();
+  });
+
+  it("la alerta que sale con la hora, sin que nadie guarde: mismo cursor y otros avisos", async () => {
+    const b = base(3);
+    const pagina = b.cursor();
+    const a60 = (ronda: number) => {
+      b.minutos += 60;
+      b.avisos = [
+        {
+          prioridad_id: id(1),
+          clase: "realerta",
+          ronda,
+          claves: [{ prioridad_id: id(1), ronda, desde: horasAntes(1) }],
+        },
+      ];
+    };
+    const rondas = (s: Sueltos) => prioritariosSueltos(pagina, s)?.avisos.map((x) => x.ronda);
+    // Contra la página: ganan los de ella, así que no se puede decir que ya se ven.
+    a60(1);
+    const uno = (await b.solo())!;
+    const conUno = conRenglones(SIN_SUELTOS, uno, b.cursor());
+    expect(quedanALaVista(pagina, conUno, uno.prioritarios)).toBe(false);
+    // Alguien guarda y se lee suelto; después, otra hora: la misma lectura suelta ya no vale.
+    b.tx += 1;
+    const antes = (await b.solo(id(2)))!;
+    let s = conRenglones(SIN_SUELTOS, antes, b.cursor());
+    expect(rondas(s)).toEqual([1]);
+    a60(2);
+    const dos = (await b.solo())!;
+    s = conRenglones(s, dos, b.cursor());
+    expect(rondas(s)).toEqual([2]);
+    expect(quedanALaVista(pagina, s, dos.prioritarios)).toBe(true);
+    // La de antes de la hora llega después, con el mismo cursor: no la tapa, ni dice que se ve.
+    const tarde = conRenglones(s, antes, b.cursor());
+    expect(rondas(tarde)).toEqual([2]);
+    expect(quedanALaVista(pagina, tarde, antes.prioritarios)).toBe(false);
+  });
+
+  it("la lectura del cursor nuevo que leyó los avisos antes de la hora no regresa los viejos", async () => {
+    const b = base(3);
+    const pagina = b.cursor();
+    b.tx += 1;
+    const deAntes = b.cursor();
+    b.tx += 1;
+    const nueva = { r: (await b.solo(id(2)))!, cursor: b.cursor() };
+    b.minutos += 60;
+    b.avisos = [
+      {
+        prioridad_id: id(1),
+        clase: "realerta",
+        ronda: 1,
+        claves: [{ prioridad_id: id(1), ronda: 1, desde: horasAntes(1) }],
+      },
+    ];
+    const conAlerta = (await b.solo())!;
+    const s = conRenglones(SIN_SUELTOS, conAlerta, deAntes);
+    expect(quedanALaVista(pagina, s, conAlerta.prioritarios)).toBe(true);
+    const junto = conRenglones(s, nueva.r, nueva.cursor);
+    expect(junto.ultimo!.cursor).toBe(nueva.cursor);
+    expect(prioritariosSueltos(pagina, junto)).toBe(conAlerta.prioritarios);
+    // Al revés: la del cursor viejo no entra, y no se dice que se ve.
+    const alReves = conRenglones(
+      conRenglones(SIN_SUELTOS, nueva.r, nueva.cursor),
+      conAlerta,
+      deAntes,
+    );
+    expect(quedanALaVista(pagina, alReves, conAlerta.prioritarios)).toBe(false);
   });
 
   it("lo que la página ya trae no se pinta con lo suelto, y el renglón dice cuándo se leyó", async () => {

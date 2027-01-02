@@ -56,8 +56,16 @@ export function conRenglones(
   const estan = new Set([...r.orden, ...pacientes.map((p) => p.estancia_id)]);
   for (const id of [...pedidos, ...s.renglones.keys(), ...(s.ultimo?.orden ?? [])])
     if (!estan.has(id)) poner(id, null);
-  if (s.ultimo && esPosterior(s.ultimo.cursor, cursor)) return { renglones, ultimo: s.ultimo };
-  return { renglones, ultimo: { ...ultimo, cursor } };
+  const { ultimo: antes } = s;
+  if (!antes || !mismoSello(antes.cursor, cursor))
+    return { renglones, ultimo: { ...ultimo, cursor } };
+  // Los avisos del jefe cambian también con la hora, sin que nadie guarde: entre dos lecturas con el mismo cursor, o si
+  // la del cursor nuevo los leyó antes, valen los que se leyeron después.
+  const avisosDeAntes = antes.prioritarios.generadoEn > ultimo.prioritarios.generadoEn;
+  if (esPosterior(antes.cursor, cursor) || (antes.cursor === cursor && avisosDeAntes))
+    return { renglones, ultimo: antes };
+  const prioritarios = avisosDeAntes ? antes.prioritarios : ultimo.prioritarios;
+  return { renglones, ultimo: { ...ultimo, prioritarios, cursor } };
 }
 
 /**
@@ -87,6 +95,16 @@ export function prioritariosSueltos(cursor: string | null, s: Sueltos): LecturaP
   const ultimo = masNuevo(cursor, s);
   return ultimo && mismoSello(cursor, ultimo.cursor) ? ultimo.prioritarios : null;
 }
+
+/**
+ * ¿Los que se acaban de leer son los que quedan a la vista? Si cambiaron solo con la hora, el cursor es el mismo de la
+ * página y ganan los de ella: hay que releerla.
+ */
+export const quedanALaVista = (
+  cursor: string | null,
+  s: Sueltos,
+  leidos: LecturaPrioritarios,
+): boolean => prioritariosSueltos(cursor, s) === leidos;
 
 /** El renglón con los prioritarios de ahora, igual que lo arma `leerPorPartes`. */
 function conPrioritarios(

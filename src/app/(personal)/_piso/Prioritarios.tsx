@@ -787,8 +787,9 @@ export function VigiaPrioritarios({
   // Sondeo: solo con la pestaña visible; si la versión cambió, datos frescos de la pantalla. Si ella sabe leer lo del
   // servicio sin su lista de pacientes, eso; si no, entera.
   useEffect(() => {
+    // Con cada página, aunque diga la misma versión: pudo salir antes que lo último que se leyó suelto.
     vista.current = version;
-  }, [version]);
+  }, [version, pagina.ahora]);
   useEffect(() => {
     let vivo = true;
     async function preguntar() {

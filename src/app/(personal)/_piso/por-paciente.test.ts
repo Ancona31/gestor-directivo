@@ -9,6 +9,7 @@ const de = (que: string, ...estancias: string[]) =>
     servicio: { generadoEn: que },
     contado: {},
     orden: [que],
+    prioritarios: { generadoEn: "", activos: [], avisos: [] },
     pacientes: estancias.map((e) => ({ estancia_id: e, nota: que })),
   }) as unknown as RenglonesDelCenso;
 const NADA = { sueltos: SIN_SUELTOS, resto: null as string | null };

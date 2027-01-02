@@ -7,6 +7,7 @@ import {
   conRenglones,
   juntarCenso,
   prioritariosSueltos,
+  quedanALaVista,
   type RenglonesDelCenso,
   SIN_SUELTOS,
   type Sueltos,
@@ -106,9 +107,12 @@ export function usePorPaciente<N extends Lectura, R extends Resto<N> | null>(
     const a = actual.current;
     return a.pagina.censo !== null && bastanRenglones(a.cursor, estancias, Date.now() - a.llego);
   }, []);
-  /** Lee a esos (ninguno: solo lo del servicio), al menos `hasta` ahí. true: ya se ven. */
+  /**
+   * Lee a esos (ninguno: solo lo del servicio), al menos `hasta` ahí. true: ya se ven; con `avisos`, también los del jefe
+   * que se acaban de leer.
+   */
   const leer = useCallback(
-    (estancias: ReadonlySet<string>, hasta: Hasta): Promise<boolean> =>
+    (estancias: ReadonlySet<string>, hasta: Hasta, avisos = false): Promise<boolean> =>
       leerAparte(lectura as Lectura, { estancias: [...estancias] })
         .then((r) => {
           if (!r?.valor || r.cursor === null || !llegaHasta(r.cursor, hasta)) return false;
@@ -118,6 +122,8 @@ export function usePorPaciente<N extends Lectura, R extends Resto<N> | null>(
           const llego = { renglones, resto: resto as Resto<N> };
           const con = sumar<Todo>(ahora.leido, llego, r.cursor, estancias);
           if (!ahora.pagina.censo || !juntar(ahora.pagina, ahora.cursor, con)) return false;
+          if (avisos && !quedanALaVista(ahora.cursor, con.sueltos, renglones.prioritarios))
+            return false;
           actual.current = { ...ahora, leido: con };
           recordados.set(ahora.pagina.censo, con);
           setLeido(con);
@@ -144,7 +150,7 @@ export function usePorPaciente<N extends Lectura, R extends Resto<N> | null>(
     avisosDelJefe.poner(yo, {
       leidos: avisos,
       releer: () =>
-        alcanza(NINGUNO) ? leer(NINGUNO, { tx: [], cursor: actual.current.cursor }) : null,
+        alcanza(NINGUNO) ? leer(NINGUNO, { tx: [], cursor: actual.current.cursor }, true) : null,
     });
   }, [yo, avisos, alcanza, leer]);
   useEffect(() => () => avisosDelJefe.quitar(yo), [yo]);
