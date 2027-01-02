@@ -47,7 +47,7 @@ insert into esperado_grupo values
   ('2a', 39, 17, '25d2a7'),  -- 1542 a 1544: la consulta de app.urgencia_de pasó a app.urgencia_de_fila, con la misma respuesta.
   ('2b', 76, 25, 'a1b98d'),
   ('2c', 87, 50, '5cea30'),
-  ('2d', 58, 18, 'e40cab'),
+  ('2d', 68, 18, '752295'),
   ('2e', 29, 25, '1c0d94'),
   ('2f', 66, 56, '4c7065'),  -- 1542 a 1544: la consulta de app.protocolo_excepcion_vigente pasó a app.protocolo_excepcion_json, con la misma respuesta.
   ('30', 35, 27, '6fbc14'),

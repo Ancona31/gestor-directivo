@@ -44,6 +44,17 @@ Origen de cada punto: `docs/especificacion/origen/administrativo.md` (**O**), `d
 - Días naturales desde la fecha de inicio. Un apartado para quienes esperan cirugía y se acercan a los 100 días; aviso a los 80 y a los 90. (O §1, P Parte XI)
 - El COCOIT no lleva registro de sesiones; esto reemplaza la bitácora de acuerdos de O §1. (26-dic) Lo que sí conviene tener está en `docs/propuestas/administrativo-cocoit-y-reportes.md`, sin aprobar.
 
+### Reportes (177, maqueta aprobada por Ángel el 2-ene-2027)
+- Tercera pestaña de Administrativo, solo para el jefe y su suplente. Cuatro reportes, a un toque y con su cuenta: estancia prolongada, en espera de cirugía, procedimientos del mes y suspendidas.
+- Arriba va el resumen: cuántos llevan más de 7 días en piso, cuántos llevan más de 20 días esperando cirugía y la primera causa de suspensión. Los 7 días se cambian en Configuración.
+- **Estancia prolongada:** quien sigue internado y pasó el límite, con lo que lo detiene, en las palabras del Censo.
+- **En espera de cirugía:** solo quien no tiene fecha, también la urgencia que se suspendió sin estar internada («Urgencias», desde que se solicitó). Son días **naturales**; Solicitudes sigue contando hábiles. En piso se cuenta desde el ingreso y, si ya se operó en ese internamiento, desde esa cirugía; en consulta externa, desde que se envió la solicitud. Quien espera internado sale una sola vez.
+- **Procedimientos del mes:** el mes es el del día en que se operó. Separa programadas y urgencias.
+- **Suspendidas:** las del mes que cuentan para la estadística (regla del 30-dic), por el día que tenían. Nueva fecha: la de su reprogramación, «Sin fecha» o «Cancelada». Si dos causas empatan en primer lugar se dicen las dos; con más, ninguna.
+- «Bajar en Excel» baja las mismas columnas y renglones. El archivo no se guarda; queda anotado quién lo bajó.
+- No lleva reportes propios, columnas a mano, gráficas ni porcentajes. En espera: reportes para directivos y tablero del mes.
+- Código: `app.reportes_del_jefe` (1575), `src/lib/dominio/reportes-del-jefe.ts`, `src/lib/datos/reportes-del-jefe.ts`, `src/lib/servidor/reportes-del-jefe-excel.ts`.
+
 ### Reportes, respaldo y expediente del médico (fase 12)
 - Concentrados en la plantilla de Excel que pide la autoridad: estancia de más de 7 días, infecciones, productividad y procedimientos del mes. Se agregan poco a poco. (O §7)
 - Expediente del médico: días de quirófano, vacaciones y su estadística. (O §2)

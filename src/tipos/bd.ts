@@ -6516,6 +6516,9 @@ export type Database = {
 "reporte_del_piso_en":
 { Args: { "p_ahora": string }; Returns: Json
                            },
+"reportes_del_jefe":
+{ Args: { "p_mes"?: string }; Returns: Json
+                           },
 "residente_activo":
 { Args: { "p_persona": string,"p_servicio": string }; Returns: Database["public"]['Tables']["personal"]['Row']
                           SetofOptions: {
