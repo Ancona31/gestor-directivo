@@ -80,6 +80,11 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 12:40 UTC · manda sobre todo lo de abajo:**
+  - **Entregados:** 504 (b425ea312, pasa; ya unido; la parte C, esperar 150 ms, aprobada porque no carga más la base) y 506 (pasa; su punta 0fea2276a solo suma el 504; falta su revisión automática).
+  - **El número con todo puesto, entregado al PM y a Piso:** ver lo ajeno 1.65 s (1.67, 1.40 y 1.65; hoy 2.78, 2.48 y 2.80); solo Piso 1.66, 1.37 y 1.63. Procesador de la base 167, 151 y 146 s (hoy 221, 181 y 198). Simulado: B, C y la lectura corta de Quirófano.
+  - **Falta:** la corrida de noche del 2-ene (recordatorio 17:45 UTC; tres renglones al PM con su sha; no lanzar otra).
+  - **Cuando haya sha de B y C:** medir en la app real con el 506; que `gentio.mjs` relea con la respuesta de `cambios_desde`, cuente aparte cortas y completas, y sume la pregunta extra del 506.
 - **2-ene-2027, 11:25 UTC · manda sobre todo lo de abajo:**
   - **Entregados:** 180 (reporte final) y 505 (pasa; ya unido).
   - **En curso, 504 de Base:** dictamen sobre b425ea312 (misma app y misma 1580 que b04a7719f, lo que se mide). `p504/todo.sh` corre suelto: `todo.log` termina con `FIN504`; `extra.sh` repite solo lo que no arrancó: `extra.log`, `FINEXTRA`. Contestar a Base y al PM: 1) A con 50 personas (`hoy` contra `a`: PISO, ver, cpu de la base); 2) C, esperar 150 ms (`a` contra `ac`, sin racha y con racha de 6): entra solo si no carga más la base. Ronda 1: a 1.95 s y 196 s de procesador; ac 1.76 y 195; con racha 96 contra 99.
