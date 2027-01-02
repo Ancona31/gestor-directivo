@@ -34,10 +34,21 @@ Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base l
 6. En el mismo PR, quita la función de `scripts/guardados-permitidos.json` y el caso de `lib/guardados_pendientes.txt`. Si no puede chocar: `comment on function … is 'guardado: solo agrega un renglón'`.
 7. **Encender o apagar:** `select app.proteger_guardados(<servicio>, 'piso', true)`, solo quien opera la base. Quirófano, en todos los servicios del hospital a la vez.
 
+## Registro de cambios: cómo lo usa cada módulo
+La base anota qué cambió, sin datos del paciente, y cada pantalla relee solo lo suyo. Apagado en todos los servicios. Diseño y reparto: `docs/propuestas/fase-3-registro-de-cambios.md`.
+1. **Tabla nueva:** en su migración, los disparadores por instrucción `anotar_nuevas`, `anotar_cambiadas` y `anotar_borradas` (y `anotar_antes` si el renglón puede cambiar de día, de paciente o de dueño) con una función `app.anotar_*` de la 1547: la que llega a su sujeto (`anotar_por_estancia`, `anotar_por_persona`, `anotar_la_clase`…). Copia los de una tabla parecida con `pg_get_triggerdef`. Anótala en la prueba 1547; si no se ve en ninguna pantalla, ahí mismo, con su razón. Sin eso, el CI queda en rojo.
+2. **Clase:** usa una que ya exista. Una nueva va en el `check` de `privado.registro_cambios`, que se reescribe con la lista completa, y en `CLASES` (`src/lib/en-vivo/cursor.ts`); una prueba compara las dos. Lo que es de todo el hospital (`cirugia`, `operado`, `sala`, `junta`) relee a todos sus servicios: solo si otro servicio lo ve.
+3. **Pantalla:** declara lo que le importa en `CLASES_DE` (`src/lib/en-vivo/por-cambios.ts`) y pásalo en `enVivo={{ pantalla: "…" }}` de `MarcoPiso`. Sin declarar, relee con todo. De más cuesta una lectura; de menos, la pantalla no se entera. Una lista corta que acompaña a otras pantallas mira solo a sus pacientes, y lo que entra a ella se anota aparte: muestra, `asignado` y `serie` (1556).
+4. **Leer solo lo que cambió:** la muestra es el censo. La lectura acepta una lista de ids (`leerRenglonesDelCenso`), lo que depende de todos sale de una función pura (`censoDeTodos`) y la pantalla avisa que sabe hacerlo con `porPaciente`. Si falla, no cuadra o no se sabe qué se leyó después, se relee la página.
+5. **El cursor se pide antes que los datos,** y una lectura parcial no mueve el de la página: no trae lo que otros cambiaron en medio.
+6. **Lo que cambia con la hora** no escribe nada: la pantalla conserva su reloj.
+7. **Probarlo:** `E2E_POR_CAMBIOS=1` repite las de navegador con el registro encendido. Cada prueba del en vivo debe pasar de las dos formas.
+8. **Encender o apagar:** `select app.leer_por_cambios(<servicio>, 'piso', true)`, solo quien opera la base. Quirófano se mueve en todo el hospital y necesita también «piso». Los avisos de antes siguen saliendo hasta la fase 10.
+
 ## Qué falta o falla
 - **Se pierden guardados** cuando dos personas cambian lo mismo, y varios «Deshacer» borran lo de otra. La regla común ya existe, apagada; falta que cada módulo la use. Plan: `docs/propuestas/fase-1-guardados.md`. Lo que hoy se pierde: `supabase/tests/lib/guardados_pendientes.txt`.
 - **Rechazos falsos:** la versión es de la fila entera; cambiar la cama hace fallar «grave» y el diagnóstico.
-- **Fase 2:** hora fija de Mérida en pantallas, funciones y tareas; las listas están en los documentos de cada módulo. **Fase 3:** con 50 personas no aguanta, porque cada guardado hace que todas las pantallas relean casi todo (`rendimiento.md`).
+- **Fase 2:** hora fija de Mérida en pantallas, funciones y tareas; las listas están en los documentos de cada módulo. **Fase 3:** con 50 personas no aguanta, porque cada guardado hace que todas las pantallas relean casi todo (`rendimiento.md`). La solución ya existe, apagada (arriba).
 - **Solo se da de alta un hospital desde la app** y no existe la cuenta del dueño. Fase 6; manda `DECISIONES.md` (rama `mando`), no `docs/propuestas/multiunidad-auditoria-app.md`.
 - **Renombrar una cama le borra su orden** en el catálogo (`P/jefatura/servicio/censo-acciones.ts:75`); reproducido en la base. Es de Piso.
 
