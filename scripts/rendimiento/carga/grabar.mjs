@@ -62,14 +62,21 @@ await B.correr(async (navegador) => {
       await tomar(`entrar_${nombre}`, () => ir(ruta));
       await B.cerrarAvisos(page);
       await tomar(`releer_${nombre}`, async () => {
-        const { error } = await ajena.schema("app").rpc("fn_crear_pendiente", {
-          // Mi servicio solo se relee por quien sale en ella.
-          p_estancia: (nombre === "quirofano" && conCirugia) || estancias[0],
-          p_tipo: "otro",
-          p_descripcion: `Grabación ${randomUUID()}`,
-          p_datos: { escrito: true },
-          p_clave: randomUUID(),
-        });
+        // Mi servicio solo se relee por quien sale en ella, y no con cualquier pendiente: ahí, un cambio de cama.
+        const { error } =
+          nombre === "quirofano" && conCirugia
+            ? await ajena.schema("app").rpc("fn_cambiar_cama", {
+                p_estancia: conCirugia,
+                p_cama: `G${Date.now() % 100000}`,
+                p_clave: randomUUID(),
+              })
+            : await ajena.schema("app").rpc("fn_crear_pendiente", {
+                p_estancia: estancias[0],
+                p_tipo: "otro",
+                p_descripcion: `Grabación ${randomUUID()}`,
+                p_datos: { escrito: true },
+                p_clave: randomUUID(),
+              });
         if (error) throw error;
       });
     }

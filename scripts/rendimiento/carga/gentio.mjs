@@ -9,6 +9,7 @@
 // Cada guardado hace que todas las demás pantallas relean, como los avisos en vivo. No incluye el
 // servidor de Next ni el navegador: mide la base y PostgREST. Resultados en .salida/gentio.jsonl.
 import { createHmac, randomUUID } from "node:crypto";
+import { execFile } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import http from "node:http";
 import * as B from "../comun.mjs";
@@ -65,6 +66,8 @@ const conCirugia = B.psql(
   .split("\n")
   .filter(Boolean);
 const enQuirofano = new Set(conCirugia);
+/** Los que ya estaban: si entra o sale alguien más, se relee la página. */
+const conocidos = new Set(internados.map(([, id]) => id));
 
 // Cada consulta grabada espera a su «madre» (la última que ya había terminado cuando salió), así
 // una base lenta retrasa toda la cadena. `ver` = las que hacen falta para que se vean los datos.
@@ -177,6 +180,7 @@ async function pantalla(quien, guion) {
 }
 
 const porVista = {};
+const verPorVista = {};
 const medidas = { abrir: [], ver: [], guardar: [] };
 // El mismo azar en todas las corridas que se comparan (SEMILLA): cada persona y los guardados, con el suyo.
 const dado = (n) => {
@@ -242,9 +246,9 @@ function comoRelee(i) {
   if (!conLista) return g;
   const de = [...faltan[i].values()];
   const ids = [...new Set(de.flatMap((x) => x ?? []))];
-  if (!de.length || de.some((x) => !x) || ids.length > MAXIMO_RENGLONES) {
+  if (!de.length || de.some((x) => !x) || ids.length > MAXIMO_RENGLONES || ids.some((x) => !conocidos.has(x))) {
     medio.paginas++;
-    return guiones.entrar_censo;
+    return guiones[`entrar_${vista[i] === "ficha" ? "censo" : vista[i]}`];
   }
   medio.renglones++;
   return g.map((c) =>
@@ -268,7 +272,10 @@ async function relectura(i, propia, aviso) {
   }
   const cuenta = midiendo;
   const { todo } = await pantalla(i, guion);
-  if (cuenta && vivo) medidas.ver.push(performance.now() - aviso);
+  if (cuenta && vivo) {
+    medidas.ver.push(performance.now() - aviso);
+    (verPorVista[vista[i]] ??= []).push(performance.now() - aviso);
+  }
   await todo;
   const otraVez = POR_CAMBIOS ? faltan[i].size > 0 : releyendo[i] === 2;
   releyendo[i] = 0;
@@ -276,7 +283,9 @@ async function relectura(i, propia, aviso) {
 }
 
 /** ¿Le importa a lo que esa persona tiene abierto? Las clases de CLASES_DE, por pantalla. */
-const PENDIENTES = ["paciente", "pendiente", "estudio", "guardia", "ajuste"];
+const PENDIENTES = ["paciente", "pendiente", "tarea", "estudio", "guardia", "ajuste"];
+// SIN_TAREA=1: una app de antes de la 1559, que anotaba todo como «pendiente».
+const SIN_TAREA = process.env.SIN_TAREA === "1";
 const CLASES = Object.fromEntries(
   Object.entries({
     hoy: [...PENDIENTES, "pase", "persona"],
@@ -284,13 +293,32 @@ const CLASES = Object.fromEntries(
     pase: [...PENDIENTES, "pase", "material"],
     pendientes: PENDIENTES,
     // «operado» no: Mi servicio sabe de los suyos por «paciente».
-    quirofano: [...PENDIENTES, "cirugia", "sala", "junta", "material", "atencion"],
+    quirofano: [...PENDIENTES.filter((c) => c !== "tarea"), "cirugia", "sala", "junta", "material", "atencion"],
   }).map(([v, l]) => [v, new Set(l)]),
 );
 const clasesDe = (v) => CLASES[v] ?? CLASES.censo;
 /** El filtro de Quirófano, apagado o encendido: un paciente que no sale en la pantalla no la relee. */
 const deQuirofano = (estancia) => !estancia || enQuirofano.has(estancia);
 
+// MEZCLA=1: los guardados de una guardia, no solo pendientes. Cada 20: 5 pendientes nuevos, 6 resueltos, 3 vistos del pase,
+// y uno de cada uno de los demás.
+const MEZCLA = process.env.MEZCLA === "1";
+const TURNOS = ["otro", "curacion", "visto", "resolver", "interconsulta", "resolver", "grave", "otro", "visto", "ingreso",
+  "resolver", "curacion", "resolver", "cama", "visto", "otro", "resolver", "cirugia", "resolver", "egreso"];
+const hechos = {};
+const porEgresar = [];
+const cirugias = B.psql(
+  `select c.id, c.estancia_id from cirugias c join estancias e on e.id = c.estancia_id
+    where c.servicio_id = '${principal}' and c.cerrada_en is null and c.estado <> 'cancelada' and e.egreso_en is null and e.cama is not null order by 1`,
+).split("\n").map((l) => l.split("|"));
+const leerId = (r) => {
+  try {
+    const j = JSON.parse(r);
+    return j?.id ?? (typeof j === "string" ? j : null);
+  } catch {
+    return null; // Falló: ya quedó contado en errores.
+  }
+};
 const abiertos = new Map();
 let turno = 0;
 const camas = new Map();
@@ -304,7 +332,58 @@ async function guardado() {
   const inicio = performance.now();
   let deCirugia = false;
   let estancia;
-  if (CAMAS && este % 5 === 4 && suyo === principal && conCirugia.length) {
+  if (MEZCLA) {
+    const de = estanciasDe(suyo);
+    const crear = async (p_tipo, enCola, datos = { escrito: true }) => {
+      estancia = azar(de);
+      const r = await llamar(quien, "fn_crear_pendiente", { p_estancia: estancia, p_tipo, p_descripcion: `Carga ${randomUUID()}`, p_datos: datos, p_clave: randomUUID() });
+      const id = leerId(r);
+      if (id && enCola) cola.push([id, estancia]);
+    };
+    const que = TURNOS[este % TURNOS.length];
+    hechos[que] = (hechos[que] ?? 0) + 1;
+    if (que === "resolver" && cola.length) {
+      const [p_pendiente, suya] = cola.shift();
+      estancia = suya;
+      await llamar(quien, "fn_decidir_pendiente", { p_pendiente, p_decision: "hecho", p_nota: "listo" });
+    } else if (que === "visto") {
+      estancia = azar(de);
+      await llamar(quien, "fn_pase_visto", { p_estancia: estancia, p_clave_idempotencia: randomUUID() });
+    } else if (que === "grave") {
+      estancia = de[este % de.length];
+      await llamar(quien, "fn_marcar_grave", { p_estancia: estancia, p_grave: Math.floor(este / TURNOS.length) % 2 === 0, p_motivo: "Prueba" });
+    } else if (que === "cama") {
+      estancia = suyo === principal ? azar(conCirugia) : azar(de);
+      deCirugia = suyo === principal;
+      await llamar(quien, "fn_cambiar_cama", { p_estancia: estancia, p_cama: `Z${Date.now() % 1000000}`, p_clave: randomUUID() });
+    } else if (que === "cirugia") {
+      // Un cambio en una cirugía le toca a Quirófano de todo el hospital. Directo en la base: la de prueba no tiene fecha.
+      const [cirugia, suya] = azar(cirugias);
+      estancia = suya;
+      deCirugia = true;
+      await new Promise((listo) =>
+        execFile("psql", ["-qAt", "-c", `update public.cirugias set estado = estado where id = '${cirugia}'`], (e) => {
+          if (e) fallo(`cirugia ${e.message.slice(0, 70)}`);
+          listo();
+        }),
+      );
+    } else if (que === "ingreso") {
+      const r = await llamar(quien, "fn_ingresar_paciente", {
+        p_clave_idempotencia: randomUUID(), p_nombre_completo: "Paciente Carga Ficticio", p_via_ingreso: "urgencias",
+        p_nss: `99${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`, p_agregado: "1M1980OR", p_diagnostico_cie10: "S82.6",
+        p_diagnostico_texto: "Fractura de tobillo, Weber B", p_lado: "izquierdo", p_cama: `C${Date.now() % 1000000}`,
+        p_requiere_protocolo: false, p_comorbilidades: [], p_sin_alergias_conocidas: true, p_anticoagulante: false,
+      });
+      estancia = JSON.parse(r || "{}")?.estancia_id ?? null;
+      if (estancia) porEgresar.push([estancia, quien]);
+    } else if (que === "egreso" && porEgresar.length) {
+      const [suya, q] = porEgresar.shift();
+      estancia = suya;
+      await llamar(q, "fn_egresar_censo", { p_estancia: suya, p_tipo: "alta", p_medio: "propios_medios", p_clave: randomUUID() });
+    } else if (que === "interconsulta") await crear("interconsulta", false, { ambito: "dentro", servicio: "Cardiología" });
+    else if (que === "curacion") await crear("curacion", true);
+    else await crear("otro", true);
+  } else if (CAMAS && este % 5 === 4 && suyo === principal && conCirugia.length) {
     // Entre dos camas que nadie usa.
     estancia = conCirugia[este % conCirugia.length];
     deCirugia = true;
@@ -358,6 +437,7 @@ const yos = B.psql(
 let avisos = 0;
 function llego(servicio, { tx, por, completa, cambios }) {
   if (midiendo) avisos++;
+  if (SIN_TAREA) cambios = cambios.map((c) => (c.clase === "tarea" ? { ...c, clase: "pendiente" } : c));
   // El aviso puede ganarle a la respuesta del guardado: entonces cuenta desde que llega.
   const dicho = propios.get(por) ?? 0;
   const desde = performance.now() - dicho < 2000 ? dicho : performance.now();
@@ -447,9 +527,11 @@ console.log(`${personas} personas · pantalla cada ${cada} s · guardado cada ${
 console.log(`  abrir ${segundosDe(medidas.abrir)}`);
 if (POR_CAMBIOS) console.log(`  avisos ${avisos} · pantallas que no releyeron porque ya lo traían ${saltadas}`);
 console.log(`  por pantalla: ${Object.entries(porVista).sort().map(([v, l]) => `${v} ${segundosDe(l).split(" (")[0]} (${l.length})`).join(" · ")}`);
-if (POR_CAMBIOS) console.log(`  el censo releyó por renglones ${medio.renglones} veces, entero ${medio.paginas}`);
+if (POR_CAMBIOS) console.log(`  releyó por renglones ${medio.renglones} veces, entero ${medio.paginas}`);
+if (MEZCLA) console.log(`  guardados: ${Object.entries(hechos).map(([k, n]) => `${k} ${n}`).join(" · ")}`);
 if (guarda > 0) {
   console.log(`  ver lo de otra persona ${segundosDe(medidas.ver)}`);
+  console.log(`  ver, por pantalla: ${Object.entries(verPorVista).sort().map(([v, l]) => `${v} ${segundosDe(l).split(" (")[0]} (${l.length})`).join(" · ")}`);
   console.log(`  guardar ${segundosDe(medidas.guardar)}`);
   console.log(`  siguen releyendo al final: ${releyendo.filter(Boolean).length}`);
 }
