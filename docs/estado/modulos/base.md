@@ -2,6 +2,11 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 41 (2-ene-2027, 15:25 UTC). Vale sobre las de abajo.**
+> - **506 unido** (4aea4c445). **507** (176-C, 150 ms) en d5bf99e19, ya con `develop`: CI en verde, 324 pruebas, navegador bien (121 de 130 en la vuelta completa; las 9 caídas, con la base recién encendida, pasan al repetir esos dos archivos: 19 de 19). **Falta solo el dictamen de Rendimiento en ese sha**, pedido a las 13:57; luego, REPORTE al PM con el sha, la CI y el dictamen. Recordatorio a las 18:47 UTC.
+> - **Revisión pedida por Piso: PR 508** (176-B, migración 1581), sha 2aafe50f2. Me toca: la 1581 y los cinco archivos de lectura por paciente, más decir si estoy de acuerdo con `en-vivo/cursor.ts`, `e2e/apoyo/red.ts` y la excepción en la prueba 690. Contestar a Piso: pasa o no pasa, fallas, MCP y qué no revisé. En curso; puntos en duda: que nada de la página ajeno al censo y a `resto` dependa de «guardia», que toda función que mueve `rol_tratante` diga de quién, y que la hoja del aviso no regrese a lo viejo.
+> - **Trampa:** tras suspenderse el contenedor, la base y Docker quedan apagados: encender, esperar a que los avisos en vivo arranquen y solo entonces correr el navegador.
+
 > **NOTA 40 (2-ene-2027, 12:55 UTC). Vale sobre las de abajo.**
 > - **504 unido** (9872d5100): la 1580 entró sin error en el ambiente de pruebas y la versión está publicada.
 > - **506:** dictamen de Base, pasa, confirmado en 5977a93fb.
