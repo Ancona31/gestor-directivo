@@ -43,7 +43,7 @@ const { r, red } = vi.hoisted(() => {
         useLayoutEffect: efecto,
       },
       /** Aplica lo que se guardó en el estado y vuelve a pintar. */
-      pintar<T>(usePantalla: () => T): T {
+      pintar<T>(pantalla: () => T): T {
         let sale: T;
         do {
           const pendientes = cola;
@@ -51,7 +51,7 @@ const { r, red } = vi.hoisted(() => {
           for (const f of pendientes) f();
           i = 0;
           efectos = [];
-          sale = usePantalla();
+          sale = pantalla();
           for (const f of efectos) f();
         } while (cola.length);
         return sale;
