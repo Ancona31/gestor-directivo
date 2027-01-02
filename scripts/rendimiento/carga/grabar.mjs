@@ -23,6 +23,11 @@ await B.correr(async (navegador) => {
     `select id from estancias where egreso_en is null and cama is not null
                               and servicio_id = '${B.servicio()}' order by id limit 3`,
   ).split("\n");
+  const conCirugia = B.psql(
+    `select e.id from estancias e join cirugias c on c.estancia_id = e.id
+      where e.egreso_en is null and e.cama is not null and c.estado <> 'cancelada' and c.cerrada_en is null
+        and e.servicio_id = '${B.servicio()}' order by 1 limit 1`,
+  );
   const { page } = await B.sesion(navegador, quien);
   await page.goto("/mas");
   await B.dormir(3000);
@@ -58,7 +63,8 @@ await B.correr(async (navegador) => {
       await B.cerrarAvisos(page);
       await tomar(`releer_${nombre}`, async () => {
         const { error } = await ajena.schema("app").rpc("fn_crear_pendiente", {
-          p_estancia: estancias[0],
+          // Mi servicio solo se relee por quien sale en ella.
+          p_estancia: (nombre === "quirofano" && conCirugia) || estancias[0],
           p_tipo: "otro",
           p_descripcion: `Grabación ${randomUUID()}`,
           p_datos: { escrito: true },
@@ -78,7 +84,8 @@ await B.correr(async (navegador) => {
   } finally {
     if (existsSync(MARCA)) unlinkSync(MARCA);
   }
-  const vacias = Object.keys(grabacion).filter((k) => !grabacion[k].length);
+  // Una relectura puede no pedir nada: con el registro de cambios, esa pantalla no mira lo que cambió.
+  const vacias = Object.keys(grabacion).filter((k) => k.startsWith("entrar_") && !grabacion[k].length);
   if (vacias.length) throw new Error(`Sin consultas en ${vacias.join(", ")}: no se guarda.`);
   writeFileSync(`${B.SALIDA}grabacion.json`, JSON.stringify(grabacion));
 });

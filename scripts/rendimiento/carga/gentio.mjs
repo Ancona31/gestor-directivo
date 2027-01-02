@@ -25,7 +25,15 @@ B.psql(`update privado.actividad_sesiones
            set actividad_en = now(), desbloqueada_en = now(), bloqueada_en = null
          where sesion_id in (select usuario from medicion.sesiones)`);
 const cifrar = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const fichas = B.psql("select usuario, sesion from medicion.sesiones order by n")
+// VECINOS=20: esa parte de la gente es de los otros servicios del hospital (sembrar-vecinos.mjs).
+const principal = B.servicio();
+const vecinos = Number(process.env.VECINOS ?? 0);
+B.psql("alter table medicion.sesiones add column if not exists servicio uuid");
+B.psql(`update medicion.sesiones set servicio = '${principal}' where servicio is null`);
+const ELEGIDOS = `(select * from (select *, row_number() over (partition by servicio = '${principal}' order by n % 20, n) as k from medicion.sesiones) q
+   where k <= case when servicio = '${principal}' then ${personas - vecinos} else ${vecinos} end)`;
+const deServicio = B.psql(`select servicio from ${ELEGIDOS} x order by n`).split("\n");
+const fichas = B.psql(`select usuario, sesion from ${ELEGIDOS} x order by n`)
   .split("\n")
   .map((l) => {
     const [sub, session_id] = l.split("|");
@@ -41,11 +49,22 @@ const fichas = B.psql("select usuario, sesion from medicion.sesiones order by n"
     return `${cuerpo}.${firma.digest("base64url")}`;
   });
 if (fichas.length < personas) throw new Error("Faltan sesiones: corre carga/gente.sql");
-const dichas = B.psql(`select left(translate(encode(sha256(convert_to('pestana:'||s.personal_declarado_id::text,'UTF8')),'base64'),'+/','-_'),22) from medicion.sesiones m join sesiones_dispositivo s on s.id=m.usuario order by m.n`).split("\n");
-const estancias = B.psql(
-  `select id from estancias where egreso_en is null and cama is not null
-                            and servicio_id = '${B.servicio()}' order by id`,
-).split("\n");
+const dichas = B.psql(`select left(translate(encode(sha256(convert_to('pestana:'||s.personal_declarado_id::text,'UTF8')),'base64'),'+/','-_'),22) from ${ELEGIDOS} m join sesiones_dispositivo s on s.id=m.usuario order by m.n`).split("\n");
+const internados = B.psql(
+  `select servicio_id, id from estancias where egreso_en is null and cama is not null
+      and servicio_id in (select servicio from medicion.sesiones) order by id`,
+)
+  .split("\n")
+  .map((l) => l.split("|"));
+const estanciasDe = (s) => internados.filter(([x]) => x === s).map(([, id]) => id);
+// Con cirugía abierta: cambiarlos de cama le toca a Quirófano de todo el hospital.
+const conCirugia = B.psql(
+  `select distinct e.id from estancias e join cirugias c on c.estancia_id = e.id
+    where e.egreso_en is null and e.cama is not null and e.servicio_id = '${principal}' and c.estado <> 'cancelada' and c.cerrada_en is null order by 1`,
+)
+  .split("\n")
+  .filter(Boolean);
+const enQuirofano = new Set(conCirugia);
 
 // Cada consulta grabada espera a su «madre» (la última que ya había terminado cuando salió), así
 // una base lenta retrasa toda la cadena. `ver` = las que hacen falta para que se vean los datos.
@@ -159,9 +178,23 @@ async function pantalla(quien, guion) {
 
 const porVista = {};
 const medidas = { abrir: [], ver: [], guardar: [] };
-const azar = (l) => l[Math.floor(Math.random() * l.length)];
-const espera = (media) => -Math.log(1 - Math.random() * 0.98) * media * 1000;
+// El mismo azar en todas las corridas que se comparan (SEMILLA): cada persona y los guardados, con el suyo.
+const dado = (n) => {
+  let a = (Number(process.env.SEMILLA ?? 1) * 7919 + n * 104729) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+};
+const dados = Array.from({ length: personas }, (_, i) => dado(i + 1));
+const alGuardar = dado(0);
+const azar = (l, d = alGuardar) => l[Math.floor(d() * l.length)];
+const espera = (media, d) => -Math.log(1 - d() * 0.98) * media * 1000;
 const POR_CAMBIOS = process.env.POR_CAMBIOS === "1";
+// CAMAS=1: uno de cada cinco guardados cambia de cama a un paciente con cirugía abierta.
+const CAMAS = process.env.CAMAS === "1";
 const cursores = Array(personas).fill(null);
 const faltan = Array.from({ length: personas }, () => new Map());
 const MAXIMO_RENGLONES = 8; // el de renglones.ts
@@ -171,12 +204,14 @@ const incluye = (cursor, tx) => {
   return !!m && BigInt(tx) < BigInt(m[2]) && !m[3].split(",").includes(tx);
 };
 let saltadas = 0;
-const vista = Array.from({ length: personas }, (_, i) => VISTAS[i % VISTAS.length]);
+// Las grabaciones llevan el id de un paciente del servicio principal: los vecinos no abren esas.
+const DE_VECINOS = VISTAS.filter((v) => ["hoy", "censo", "pase", "quirofano", "pendientes"].includes(v));
+const vista = Array.from({ length: personas }, (_, i) => azar(deServicio[i] === principal ? VISTAS : DE_VECINOS, dados[i]));
 
 async function persona(i) {
-  await B.dormir(Math.random() * cada * 1000);
+  await B.dormir(dados[i]() * cada * 1000);
   while (vivo) {
-    vista[i] = azar(VISTAS);
+    vista[i] = azar(deServicio[i] === principal ? VISTAS : DE_VECINOS, dados[i]);
     const cuenta = midiendo;
     const { ms, todo } = await pantalla(i, guiones[`entrar_${vista[i]}`]);
     if (cuenta && vivo) {
@@ -184,7 +219,7 @@ async function persona(i) {
       (porVista[vista[i]] ??= []).push(ms);
     }
     await todo;
-    await B.dormir(espera(cada));
+    await B.dormir(espera(cada, dados[i]));
   }
 }
 
@@ -240,22 +275,54 @@ async function relectura(i, propia, aviso) {
   if (otraVez && vivo) relectura(i, propia, performance.now());
 }
 
-const abiertos = [];
+/** ¿Le importa a lo que esa persona tiene abierto? Las clases de CLASES_DE, por pantalla. */
+const PENDIENTES = ["paciente", "pendiente", "estudio", "guardia", "ajuste"];
+const CLASES = Object.fromEntries(
+  Object.entries({
+    hoy: [...PENDIENTES, "pase", "persona"],
+    censo: [...PENDIENTES, "persona"],
+    pase: [...PENDIENTES, "pase", "material"],
+    pendientes: PENDIENTES,
+    // «operado» no: Mi servicio sabe de los suyos por «paciente».
+    quirofano: [...PENDIENTES, "cirugia", "sala", "junta", "material", "atencion"],
+  }).map(([v, l]) => [v, new Set(l)]),
+);
+const clasesDe = (v) => CLASES[v] ?? CLASES.censo;
+/** El filtro de Quirófano, apagado o encendido: un paciente que no sale en la pantalla no la relee. */
+const deQuirofano = (estancia) => !estancia || enQuirofano.has(estancia);
+
+const abiertos = new Map();
 let turno = 0;
+const camas = new Map();
 async function guardado() {
-  const quien = Math.floor(Math.random() * personas);
+  const quien = Math.floor(alGuardar() * personas);
+  const suyo = deServicio[quien];
+  const este = turno++;
+  const cola = abiertos.get(suyo) ?? [];
+  abiertos.set(suyo, cola);
   const cuenta = midiendo;
   const inicio = performance.now();
-  if (turno++ % 2 && abiertos.length) {
-    const p_pendiente = abiertos.shift();
+  let deCirugia = false;
+  let estancia;
+  if (CAMAS && este % 5 === 4 && suyo === principal && conCirugia.length) {
+    // Entre dos camas que nadie usa.
+    estancia = conCirugia[este % conCirugia.length];
+    deCirugia = true;
+    const cama = `Z${conCirugia.indexOf(estancia)}${camas.get(estancia) === "A" ? "B" : "A"}`;
+    camas.set(estancia, cama.at(-1));
+    await llamar(quien, "fn_cambiar_cama", { p_estancia: estancia, p_cama: cama, p_clave: randomUUID() });
+  } else if (este % 2 && cola.length) {
+    const [p_pendiente, de] = cola.shift();
+    estancia = de;
     await llamar(quien, "fn_decidir_pendiente", {
       p_pendiente,
       p_decision: "hecho",
       p_nota: "listo",
     });
   } else {
+    estancia = azar(estanciasDe(suyo));
     const r = await llamar(quien, "fn_crear_pendiente", {
-      p_estancia: azar(estancias),
+      p_estancia: estancia,
       p_tipo: "otro",
       p_descripcion: `Carga ${randomUUID()}`,
       p_datos: { escrito: true },
@@ -263,7 +330,7 @@ async function guardado() {
     });
     try {
       const j = JSON.parse(r);
-      if (j?.id ?? typeof j === "string") abiertos.push(j.id ?? j);
+      if (j?.id ?? typeof j === "string") cola.push([j.id ?? j, estancia]);
     } catch {
       // Falló: ya quedó contado en errores.
     }
@@ -276,59 +343,71 @@ async function guardado() {
     relectura(quien, true, aviso);
     return;
   }
-  for (let i = 0; i < personas; i++) relectura(i, i === quien, aviso);
+  for (let i = 0; i < personas; i++) {
+    // Como siempre: el tema del servicio, y el de Quirófano, que es de todo el hospital.
+    const enQx = vista[i] === "quirofano";
+    const leToca =
+      i === quien || (deServicio[i] === suyo ? !enQx || deQuirofano(estancia) : enQx && deCirugia);
+    if (leToca) relectura(i, i === quien, aviso);
+  }
 }
 const propios = new Map();
 const yos = B.psql(
-  `select s.personal_declarado_id from medicion.sesiones m join sesiones_dispositivo s on s.id=m.usuario order by m.n`,
+  `select s.personal_declarado_id from ${ELEGIDOS} m join sesiones_dispositivo s on s.id=m.usuario order by m.n`,
 ).split("\n");
 let avisos = 0;
-// Las pantallas del piso miran «pendiente», que es lo que aquí se guarda (CLASES_DE).
-const IMPORTA = new Set(["paciente", "pendiente", "estudio", "guardia", "ajuste"]);
-function llego({ tx, por, completa, cambios }) {
+function llego(servicio, { tx, por, completa, cambios }) {
   if (midiendo) avisos++;
-  if (completa === false && !cambios.some((c) => IMPORTA.has(c.clase))) return;
-  // Con el censo por paciente: de quiénes. Si algo no dice de quién, la página entera.
-  const suyos = (cambios ?? []).filter((c) => IMPORTA.has(c.clase));
-  const deQuienes = completa === false && suyos.every((c) => c.sujeto) ? suyos.map((c) => c.sujeto) : null;
   // El aviso puede ganarle a la respuesta del guardado: entonces cuenta desde que llega.
   const dicho = propios.get(por) ?? 0;
   const desde = performance.now() - dicho < 2000 ? dicho : performance.now();
   for (let i = 0; i < personas; i++) {
+    if (deServicio[i] !== servicio) continue;
+    const clases = clasesDe(vista[i]);
+    const suyos = completa === false ? cambios.filter((c) => clases.has(c.clase)) : null;
+    if (suyos && !suyos.length) continue;
+    if (suyos && vista[i] === "quirofano" && !suyos.some((c) => !PENDIENTES.includes(c.clase) || deQuirofano(c.sujeto)))
+      continue;
     if (incluye(cursores[i], tx)) {
       saltadas++;
       continue;
     }
-    faltan[i].set(tx, deQuienes);
+    // Con el censo por paciente: de quiénes. Si algo no dice de quién, la página entera.
+    const ids = suyos?.every((c) => c.sujeto) ? suyos.map((c) => c.sujeto) : null;
+    const antes = faltan[i].get(tx);
+    faltan[i].set(tx, antes === undefined ? ids : antes && ids && [...antes, ...ids]);
     if (yos[i] !== por) relectura(i, false, desde);
   }
 }
+/** Una conexión por servicio; de cada una, lo que le llega a su gente (su servicio y su hospital). */
 async function oir() {
   const { createClient } = await import("@supabase/supabase-js");
-  const r = JSON.parse(await llamar(0, "cambios_de_la_sesion"));
-  if (!r.modulos?.includes("piso")) throw new Error("El interruptor «piso» está apagado");
-  const c = createClient("http://127.0.0.1:54321", process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    accessToken: async () => fichas[0],
-  });
-  await c.realtime.setAuth();
-  // El de la persona, no: cada guardado trae a lo más uno del servicio y uno del hospital.
-  const vistos = new Set();
-  await Promise.all(
-    r.canales.map(
-      (t) =>
-        new Promise((listo, mal) =>
-          c
-            .channel(t, { config: { private: true } })
-            .on("broadcast", { event: "cambios" }, (m) => {
-              const k = `${t}/${m.payload.tx}`;
-              if (vistos.has(k)) return;
-              vistos.add(k);
-              llego(m.payload);
-            })
-            .subscribe((s, e) => (s === "SUBSCRIBED" ? listo() : s === "CHANNEL_ERROR" && mal(e ?? new Error(s)))),
-        ),
-    ),
-  );
+  for (const servicio of new Set(deServicio)) {
+    const uno = deServicio.indexOf(servicio);
+    const r = JSON.parse(await llamar(uno, "cambios_de_la_sesion"));
+    if (!r.modulos?.includes("piso")) throw new Error(`El interruptor «piso» está apagado en ${servicio}`);
+    const c = createClient("http://127.0.0.1:54321", process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+      accessToken: async () => fichas[uno],
+    });
+    await c.realtime.setAuth();
+    const vistos = new Set();
+    await Promise.all(
+      r.canales.map(
+        (canal) =>
+          new Promise((listo, mal) =>
+            c
+              .channel(canal, { config: { private: true } })
+              .on("broadcast", { event: "cambios" }, (m) => {
+                const k = `${canal}/${m.payload.tx}`;
+                if (vistos.has(k)) return;
+                vistos.add(k);
+                llego(servicio, m.payload);
+              })
+              .subscribe((s, e) => (s === "SUBSCRIBED" ? listo() : s === "CHANNEL_ERROR" && mal(e ?? new Error(s)))),
+          ),
+      ),
+    );
+  }
 }
 /** La pregunta de cada pestaña aunque el canal parezca vivo. */
 async function preguntas(i) {
@@ -340,7 +419,7 @@ async function preguntas(i) {
 }
 async function guardados() {
   while (vivo && guarda > 0) {
-    await B.dormir(espera(guarda / personas));
+    await B.dormir((guarda / personas) * 1000);
     if (vivo) guardado();
   }
 }
