@@ -125,7 +125,9 @@ begin
      and not exists (select from pg_trigger g where g.tgname = 'en_vivo' and g.tgrelid = c.oid)
      -- Las de Quirófano (0850+) avisan por su tema `quirofano:<unidad>` (disparador `quirofano`):
      -- ninguna pantalla de Piso las enseña. Si Piso empieza a leer una, va a la lista de arriba.
-     and not exists (select from pg_trigger g where g.tgname = 'quirofano' and g.tgrelid = c.oid);
+     and not exists (select from pg_trigger g where g.tgname = 'quirofano' and g.tgrelid = c.oid)
+     -- 1581: el turno del rol no es del paciente; se mueve al guardar su internamiento, que sí avisa.
+     and c.relname <> 'rol_tratante';
   assert v_faltan is null, 'tabla de paciente sin aviso: ' || v_faltan::text;
   -- Lo que NO debe avisar: el latido del modo (cada 8 s por persona) y lo que es de una persona.
   assert not exists (select from pg_trigger g where g.tgname = 'en_vivo' and g.tgrelid in (

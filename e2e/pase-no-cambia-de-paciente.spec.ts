@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
-import { esRelectura, seguirPeticiones } from "./apoyo/red";
+import { seguirPeticiones, traeLaLista } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   clienteAnonimo,
@@ -143,7 +143,7 @@ async function egresaOtraPersona(page: Page, e: Escenario, n: number) {
   const cuentan = (cuantos: number) =>
     expect(page.getByText(`faltan ${cuantos} de ver`).first()).toBeAttached(EN_VIVO);
   await cuentan(e.pacientes.length);
-  const leyo = seguirPeticiones(page, (r) => esRelectura(r, "/hoy/pase"));
+  const leyo = seguirPeticiones(page, (r) => traeLaLista(r, "/hoy/pase", "pasePorPaciente"));
   await e.egresar(n);
   await leyo();
   await cuentan(e.pacientes.length - 1);
