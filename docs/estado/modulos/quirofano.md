@@ -1099,3 +1099,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - En C, cortas y completas: 15/19, 39/9 y 20/16. De las completas, 31 fueron porque el cambio no traía id (`guardia`, `aviso`) y 15 tras guardar uno mismo. Ingresos y egresos siguen en 7.6 a 7.8 s: es el 176 de Piso.
   - Lo propuesto: dos PR, uno de base y otro de Mi servicio; la colegiada no. La prueba clave: tras cada tipo de guardado, la lectura corta trae lo mismo que la completa, con dos hospitales. La simulación no lo comprobó.
   - El aviso de las 08:07 UTC ya está borrado.
+- **2-ene-2027, 07:30 UTC · 177:** PR 500 (c13345eca) y 501 (0d7c4fa67) **pasan** por mi parte, MCP sí, con la CI en verde. Ya no me toca nada ahí.
