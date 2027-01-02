@@ -30,6 +30,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 - **2-ene, 04:55 UTC:** `develop` saldrá rojo en `base-de-datos (pruebas)` por la prueba 1570 (494 junto con el 491); es la prueba, no la app. Se arregla en el **497** (Base, encender, 1571).
 - **2-ene, 05:05 UTC (vale sobre lo anterior):** 494 publicado, base y Vercel bien; 496 UNIDO. **Orden nuevo:** arreglo de la prueba 1570 (Base, PR aparte) → 495 (170, 1572; pasan Piso y Rendimiento, vuelve en 0.1 a 0.2 s; falta traer `develop` y correr `quirofano-en-vivo-piso`) → 174 (1573) → 497, encender (ahora **1574**). Migraciones libres, desde la 1575. 175: Rendimiento simula la propuesta después del 495 y del 497.
 - **2-ene, 05:15 UTC:** 497 lo pasa Acceso (ed7c618d6, MCP sí); faltan Rendimiento, la vuelta completa de navegador y el cambio a la 1574. El arreglo de la prueba 1570 es el **498** (c8be69ee6; lo revisa Piso). Apuntado para la fase 5 (Acceso, sin mandar): «Más», «Mi cuenta» y Quirófano sin armar no se cierran solos al quitar un acceso, hasta que la persona toca algo.
+- **2-ene, 05:25 UTC: 498 UNIDO.** Siguen 495 (1572, Quirófano), **499** (174, 1573; lo pasa Acceso; trae `develop`) y 497 (1574).
 - **Seguridad terminó:** todo verificado. Queda la decisión de los turnos y sus bajos, reservados en sus mensajes.
 - **Fila para unir, en este orden** (historia):
   1. **474** (Piso, 164, 1531, 06f8ef001): pasan Seguridad y Material, **unido el 1-ene, 17:36 UTC**, publicado.
