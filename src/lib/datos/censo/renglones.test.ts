@@ -10,10 +10,13 @@ import {
   conRenglones,
   juntarCenso,
   MAXIMO_RENGLONES,
+  prioritariosSueltos,
+  quedanALaVista,
   SIN_SUELTOS,
   VIGENCIA_PAGINA_MS,
   yaLeidos,
   type RenglonesDelCenso,
+  type Sueltos,
 } from "./renglones";
 
 const id = (n: number) => `0b0e0a0c-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -38,6 +41,10 @@ function base(cuantos: number) {
     tx: 10,
     desde: "2026-11-29T13:00:00Z",
     avisos: [] as unknown[],
+    /** Lo que avanzó la hora sin que nadie guarde. */
+    minutos: 0,
+    /** Cuál guardia cubre: cambia a quién le tocan los prioritarios del jefe, sin que cambie ningún paciente. */
+    guardia: 0,
     falla: "",
     pendientes: () => [...filas.values()].flatMap((f) => f.pendientes.map((x) => x.id)),
     cursor: () => `${"a".repeat(16)}.${b.tx + 1}:${b.tx + 1}:`,
@@ -105,7 +112,24 @@ function base(cuantos: number) {
     const por = { id: id(900), nombre: "Dra. Prueba" };
     switch (nombre) {
       case "prioritarios":
-        return { generado_en: "", activos: [], avisos: b.avisos, historial: [] };
+        return {
+          generado_en: new Date(
+            Date.parse(b.desde) + (b.tx + b.minutos * 60) * 1_000,
+          ).toISOString(),
+          activos: ids.flatMap((e) =>
+            filas.get(e)!.pendientes.map((x, i) => ({
+              id: x.id,
+              pendiente_id: x.id,
+              estancia_id: e,
+              tipo: x.tipo,
+              marcada_en: horasAntes(2),
+              ronda: 1,
+              puedo_actuar: (b.guardia + i) % 2 === 0,
+              lo_tiene: b.guardia % 3 ? { ...por, desde: horasAntes(1) } : null,
+            })),
+          ),
+          avisos: b.avisos,
+        };
       case "orden_del_censo":
         return ids;
       case "altas_iniciadas_vigentes":
@@ -135,7 +159,7 @@ function base(cuantos: number) {
       case "solicitudes_de_pendientes":
         return b.pendientes().map((x) => ({
           pendiente_id: x,
-          modo: "regresada",
+          modo: Number.parseInt(x.slice(-1), 16) % 2 ? "regresada" : "impresa",
           formato_emitido_id: x,
           formato: "laboratorio",
           desde: horasAntes(1),
@@ -158,10 +182,14 @@ function base(cuantos: number) {
     orden: "orden_del_censo",
   };
   const pedidas: string[] = [];
+  /** Con qué lista se pidió lo que la acepta; undefined es «todos». */
+  const listas: (string[] | undefined)[] = [];
   const cliente = {
     schema: () => ({
       rpc: async (nombre: string, args: { p_estancias?: string[] } = {}) => {
         pedidas.push(nombre);
+        if (["censo_del_dia", "piezas_del_censo", "novedades_del_pase"].includes(nombre))
+          listas.push(args.p_estancias);
         if (nombre === "censo_del_dia")
           return { data: structuredClone(b.crudo(args.p_estancias)), error: null };
         if (nombre === b.falla) return { data: null, error: { code: "42501", message: "Prueba" } };
@@ -176,6 +204,7 @@ function base(cuantos: number) {
   return Object.assign(b, {
     cliente,
     pedidas,
+    listas,
     completo: () => leerCensoDelDia(cliente, AHORA),
     /** Como llega al navegador. */
     async solo(...lista: string[]) {
@@ -227,51 +256,251 @@ const CAMBIOS: ((f: FilaCenso, n: number) => Partial<FilaCenso>)[] = [
 ];
 
 describe("el censo por partes", () => {
-  it("500 cambios al azar, sin que corra el reloj: lo juntado es igual a la lectura completa", async () => {
-    const b = base(20);
-    const azar = dado(7);
-    let pagina = await b.completo();
-    let cursor = b.cursor();
-    let sueltos = SIN_SUELTOS;
-    /** Una página que empezó a leerse y llega después. */
-    let enCamino: { pagina: CensoDelDia; cursor: string } | null = null;
-    let porPartes = 0;
-    let enteras = 0;
-    for (let i = 0; i < 500; i++) {
-      const suyos = [...b.filas.keys()];
-      const estos = new Set(Array.from({ length: 1 + azar(3) }, () => suyos[azar(suyos.length)]));
-      const que = azar(40);
-      b.tx += 1;
-      if (que === 0) b.filas.delete([...estos][0]);
-      else if (que === 1) b.meter(100 + i);
-      else
-        for (const e of estos) {
-          const f = b.filas.get(e)!;
+  // 500 cambios en cinco tandas: cada una exige lo suyo, así que no importa cuáles corran ni en qué orden.
+  it.each([7, 11, 13, 17, 19])(
+    "100 cambios al azar (semilla %i), sin que corra el reloj: lo juntado es igual a la lectura completa, también con quien entra, sale o regresa",
+    async (semilla) => {
+      const b = base(20);
+      const azar = dado(semilla);
+      let pagina = await b.completo();
+      let cursor = b.cursor();
+      let sueltos = SIN_SUELTOS;
+      /** Una página que empezó a leerse y llega después. */
+      let enCamino: { pagina: CensoDelDia; cursor: string } | null = null;
+      /** Los que salieron: pueden regresar, ya con otros datos. */
+      const fuera = new Map<string, FilaCenso>();
+      const veces = { cambia: 0, entra: 0, sale: 0, regresa: 0, guardia: 0, llegaTarde: 0 };
+      for (let i = 0; i < 100; i++) {
+        const suyos = [...b.filas.keys()];
+        const estos = new Set(Array.from({ length: 1 + azar(3) }, () => suyos[azar(suyos.length)]));
+        const que = azar(20);
+        const cambiar = (e: string, f: FilaCenso) =>
           b.filas.set(e, { ...f, ...CAMBIOS[azar(CAMBIOS.length)](f, azar(1_000)) });
+        const sale = (e: string) => {
+          fuera.set(e, b.filas.get(e)!);
+          b.filas.delete(e);
+          veces.sale += 1;
+        };
+        b.tx += 1;
+        if (que === 0) sale([...estos][0]);
+        else if (que === 1 || que === 2) {
+          // Entra uno y, a veces, a la vez sale otro.
+          b.meter(100 + i);
+          veces.entra += 1;
+          if (que === 2) sale([...estos][0]);
+          estos.add(id(100 + i));
+        } else if ((que === 3 || que === 5) && fuera.size) {
+          const [e, f] = [...fuera][azar(fuera.size)];
+          fuera.delete(e);
+          cambiar(e, f);
+          estos.clear();
+          estos.add(e);
+          veces.regresa += 1;
+        } else if (que === 4) {
+          b.guardia += 1;
+          estos.clear();
+          veces.guardia += 1;
+        } else {
+          for (const e of estos) cambiar(e, b.filas.get(e)!);
+          veces.cambia += 1;
         }
-      const leidos = await b.solo(...estos);
-      const con = conRenglones(sueltos, leidos!, b.cursor());
-      if (que <= 1) {
-        // Entró o salió alguien: no cuadra, y la página se lee entera.
-        expect(juntarCenso(pagina, cursor, con)).toBeNull();
-        pagina = await b.completo();
-        cursor = b.cursor();
-        enteras += 1;
-      } else {
-        sueltos = con;
-        porPartes += 1;
-      }
-      const ahora = await b.completo();
-      expect(sinHora(juntarCenso(pagina, cursor, sueltos))).toEqual(sinHora(ahora));
-      // Una lectura de la página que empezó antes de lo ya leído suelto no lo pisa al llegar.
-      if (enCamino && que > 1 && enCamino.pagina.pacientes.length === ahora.pacientes.length) {
-        ({ pagina, cursor } = enCamino);
+        sueltos = conRenglones(sueltos, (await b.solo(...estos))!, b.cursor(), estos);
+        const ahora = await b.completo();
         expect(sinHora(juntarCenso(pagina, cursor, sueltos))).toEqual(sinHora(ahora));
+        // Una lectura de la página que empezó antes de lo ya leído suelto no lo pisa al llegar.
+        if (enCamino) {
+          ({ pagina, cursor } = enCamino);
+          expect(sinHora(juntarCenso(pagina, cursor, sueltos))).toEqual(sinHora(ahora));
+          veces.llegaTarde += 1;
+        }
+        enCamino = azar(9) === 0 ? { pagina: ahora, cursor: b.cursor() } : null;
       }
-      enCamino = que > 1 && azar(9) === 0 ? { pagina: ahora, cursor: b.cursor() } : null;
-    }
-    expect(porPartes).toBeGreaterThan(400);
-    expect(enteras).toBeGreaterThan(5);
+      // En las cinco, más de diez de cada uno.
+      for (const [que, n] of Object.entries(veces)) expect(n, que).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  /** Lo que se ve tras leer a `pedidos`, con lo que ya se tenía. */
+  const leer = async (b: ReturnType<typeof base>, s: Sueltos, ...pedidos: string[]) =>
+    conRenglones(s, (await b.solo(...pedidos))!, b.cursor(), pedidos);
+  const quienes = (c: CensoDelDia | null) => c && c.pacientes.map((p) => p.estancia_id).sort();
+
+  it("quien regresó no se ve con lo de antes de irse", async () => {
+    const b = base(3);
+    const pagina = await b.completo();
+    const cursor = b.cursor();
+    const antes = b.filas.get(id(1))!;
+    b.tx += 1;
+    b.filas.set(id(1), { ...antes, grave: true });
+    let s = await leer(b, SIN_SUELTOS, id(1));
+    const viejo = { r: (await b.solo(id(1)))!, cursor: b.cursor() };
+    b.tx += 1;
+    b.filas.delete(id(1));
+    s = await leer(b, s, id(1));
+    expect(quienes(juntarCenso(pagina, cursor, s))).toEqual([id(2), id(3)]);
+    expect(yaLeidos(s, new Set([id(1)]), { tx: ["12"], cursor })).toBe(true);
+    // Lo leído antes de que se fuera llega tarde: no lo regresa.
+    s = conRenglones(s, viejo.r, viejo.cursor, [id(1)]);
+    expect(quienes(juntarCenso(pagina, cursor, s))).toEqual([id(2), id(3)]);
+    // Regresa, y lo primero que llega es lo de otro paciente: no hay con qué pintarlo, ni con la página ni con lo suelto.
+    b.tx += 1;
+    b.filas.set(id(1), { ...antes, grave: false, cama: "330" });
+    const otro = await leer(b, s, id(2));
+    expect(juntarCenso(pagina, cursor, otro)).toBeNull();
+    s = await leer(b, otro, id(1));
+    expect(sinHora(juntarCenso(pagina, cursor, s))).toEqual(sinHora(await b.completo()));
+  });
+
+  it("si salió y quien preguntó lo hacía por otro, su renglón de antes tampoco vale al regresar", async () => {
+    const b = base(3);
+    const pagina = await b.completo();
+    const cursor = b.cursor();
+    const antes = b.filas.get(id(1))!;
+    let s = await leer(b, SIN_SUELTOS, id(2));
+    b.tx += 1;
+    b.filas.delete(id(1));
+    s = await leer(b, s, id(2));
+    b.tx += 1;
+    b.filas.set(id(1), { ...antes, grave: true });
+    s = await leer(b, s, id(3));
+    expect(juntarCenso(pagina, cursor, s)).toBeNull();
+  });
+
+  it("entraron dos y solo se preguntó por uno: falta un renglón y se lee la página", async () => {
+    const b = base(3);
+    const pagina = await b.completo();
+    const cursor = b.cursor();
+    b.tx += 1;
+    b.meter(50);
+    b.meter(51);
+    const s = await leer(b, SIN_SUELTOS, id(50));
+    expect(juntarCenso(pagina, cursor, s)).toBeNull();
+    expect(sinHora(juntarCenso(pagina, cursor, await leer(b, s, id(51))))).toEqual(
+      sinHora(await b.completo()),
+    );
+  });
+
+  it("sin ningún renglón: ya se había leído algo y aun así se lee, y los prioritarios cambian en los de todos", async () => {
+    const b = base(8);
+    const pagina = await b.completo();
+    const cursor = b.cursor();
+    b.tx += 1;
+    let s = await leer(b, SIN_SUELTOS, id(1));
+    const ninguno = new Set<string>();
+    expect(yaLeidos(s, ninguno, { tx: ["11"], cursor })).toBe(true);
+    b.tx += 1;
+    b.guardia += 1;
+    expect(yaLeidos(s, ninguno, { tx: ["12"], cursor })).toBe(false);
+    expect(yaLeidos(SIN_SUELTOS, ninguno, { tx: ["11"], cursor })).toBe(false);
+    expect(bastanRenglones(cursor, ninguno, 0)).toBe(true);
+    const r = (await b.solo())!;
+    expect(r.pacientes).toEqual([]);
+    s = conRenglones(s, r, b.cursor());
+    const junto = sinHora(juntarCenso(pagina, cursor, s));
+    expect(junto).toEqual(sinHora(await b.completo()));
+    expect(junto).not.toEqual(sinHora(pagina));
+  });
+
+  it("los prioritarios del jefe son los últimos que se leyeron: ni una respuesta vieja ni la página de antes los cambian", async () => {
+    const b = base(3);
+    const cursor = b.cursor();
+    const aviso = (n: number) => ({
+      prioridad_id: id(n),
+      clase: "nuevo",
+      ronda: 0,
+      claves: [{ prioridad_id: id(n), ronda: 0, desde: horasAntes(1) }],
+    });
+    const avisos = (c: string | null, s: Sueltos) =>
+      prioritariosSueltos(c, s)?.avisos.map((a) => a.prioridadId) ?? null;
+    expect(avisos(cursor, SIN_SUELTOS)).toBeNull();
+    // Llega uno nuevo.
+    b.tx += 1;
+    b.avisos = [aviso(1)];
+    const conAviso = { r: (await b.solo(id(1)))!, cursor: b.cursor() };
+    let s = conRenglones(SIN_SUELTOS, conAviso.r, conAviso.cursor);
+    expect(avisos(cursor, s)).toEqual([id(1)]);
+    // «Enterado» en otro equipo, y luego llega tarde lo de antes.
+    b.tx += 1;
+    b.avisos = [];
+    const sinAviso = { r: (await b.solo())!, cursor: b.cursor() };
+    s = conRenglones(s, sinAviso.r, sinAviso.cursor);
+    expect(avisos(cursor, conRenglones(s, conAviso.r, conAviso.cursor))).toEqual([]);
+    // Otro nuevo: la respuesta sin aviso que llega tarde no lo tapa.
+    b.tx += 1;
+    b.avisos = [aviso(2)];
+    s = conRenglones(s, (await b.solo())!, b.cursor());
+    expect(avisos(cursor, conRenglones(s, sinAviso.r, sinAviso.cursor))).toEqual([id(2)]);
+    // La página leída antes no los cambia; la de después, sí: trae los suyos.
+    expect(avisos(conAviso.cursor, s)).toEqual([id(2)]);
+    expect(avisos(b.cursor(), s)).toBeNull();
+    expect(avisos(null, s)).toBeNull();
+  });
+
+  it("la alerta que sale con la hora, sin que nadie guarde: mismo cursor y otros avisos", async () => {
+    const b = base(3);
+    const pagina = b.cursor();
+    const a60 = (ronda: number) => {
+      b.minutos += 60;
+      b.avisos = [
+        {
+          prioridad_id: id(1),
+          clase: "realerta",
+          ronda,
+          claves: [{ prioridad_id: id(1), ronda, desde: horasAntes(1) }],
+        },
+      ];
+    };
+    const rondas = (s: Sueltos) => prioritariosSueltos(pagina, s)?.avisos.map((x) => x.ronda);
+    // Contra la página: ganan los de ella, así que no se puede decir que ya se ven.
+    a60(1);
+    const uno = (await b.solo())!;
+    const conUno = conRenglones(SIN_SUELTOS, uno, b.cursor());
+    expect(quedanALaVista(pagina, conUno, uno.prioritarios)).toBe(false);
+    // Alguien guarda y se lee suelto; después, otra hora: la misma lectura suelta ya no vale.
+    b.tx += 1;
+    const antes = (await b.solo(id(2)))!;
+    let s = conRenglones(SIN_SUELTOS, antes, b.cursor());
+    expect(rondas(s)).toEqual([1]);
+    a60(2);
+    const dos = (await b.solo())!;
+    s = conRenglones(s, dos, b.cursor());
+    expect(rondas(s)).toEqual([2]);
+    expect(quedanALaVista(pagina, s, dos.prioritarios)).toBe(true);
+    // La de antes de la hora llega después, con el mismo cursor: no la tapa, ni dice que se ve.
+    const tarde = conRenglones(s, antes, b.cursor());
+    expect(rondas(tarde)).toEqual([2]);
+    expect(quedanALaVista(pagina, tarde, antes.prioritarios)).toBe(false);
+  });
+
+  it("la lectura del cursor nuevo que leyó los avisos antes de la hora no regresa los viejos", async () => {
+    const b = base(3);
+    const pagina = b.cursor();
+    b.tx += 1;
+    const deAntes = b.cursor();
+    b.tx += 1;
+    const nueva = { r: (await b.solo(id(2)))!, cursor: b.cursor() };
+    b.minutos += 60;
+    b.avisos = [
+      {
+        prioridad_id: id(1),
+        clase: "realerta",
+        ronda: 1,
+        claves: [{ prioridad_id: id(1), ronda: 1, desde: horasAntes(1) }],
+      },
+    ];
+    const conAlerta = (await b.solo())!;
+    const s = conRenglones(SIN_SUELTOS, conAlerta, deAntes);
+    expect(quedanALaVista(pagina, s, conAlerta.prioritarios)).toBe(true);
+    const junto = conRenglones(s, nueva.r, nueva.cursor);
+    expect(junto.ultimo!.cursor).toBe(nueva.cursor);
+    expect(prioritariosSueltos(pagina, junto)).toBe(conAlerta.prioritarios);
+    // Al revés: la del cursor viejo no entra, y no se dice que se ve.
+    const alReves = conRenglones(
+      conRenglones(SIN_SUELTOS, nueva.r, nueva.cursor),
+      conAlerta,
+      deAntes,
+    );
+    expect(quedanALaVista(pagina, alReves, conAlerta.prioritarios)).toBe(false);
   });
 
   it("lo que la página ya trae no se pinta con lo suelto, y el renglón dice cuándo se leyó", async () => {
@@ -329,7 +558,7 @@ describe("el censo por partes", () => {
     b.filas.set(id(1), { ...b.filas.get(id(1))!, grave: true });
     const nueva = await b.completo();
     expect(juntarCenso(nueva, null, s)).toBe(nueva);
-    expect(bastanRenglones(nueva, null, new Set([id(1)]), 0)).toBe(false);
+    expect(bastanRenglones(null, new Set([id(1)]), 0)).toBe(false);
     const otro = `${"f".repeat(16)}.${b.cursor().split(".")[1]}`;
     expect(juntarCenso(nueva, otro, s)).toBeNull();
     // Ya con la libreta nueva, un renglón de la anterior no cuenta.
@@ -347,30 +576,36 @@ describe("el censo por partes", () => {
     expect(juntarCenso(pagina, cursor, s)).toBeNull();
   });
 
-  it("no se lee por renglón si son muchos, si alguien no estaba o si la página ya es vieja", async () => {
-    const b = base(20);
-    const pagina = await b.completo();
-    const cursor = b.cursor();
+  it("no se lee por renglón si son muchos o si la página ya es vieja", () => {
+    const cursor = base(1).cursor();
     const unos = (...n: number[]) => new Set(n.map(id));
-    expect(bastanRenglones(pagina, cursor, unos(1, 2), 0)).toBe(true);
-    expect(bastanRenglones(pagina, cursor, unos(1, 99), 0)).toBe(false);
-    expect(bastanRenglones(pagina, cursor, unos(1), VIGENCIA_PAGINA_MS + 1)).toBe(false);
+    expect(bastanRenglones(cursor, unos(1, 99), 0)).toBe(true);
+    expect(bastanRenglones(cursor, unos(1), VIGENCIA_PAGINA_MS + 1)).toBe(false);
+    expect(bastanRenglones(cursor, unos(), VIGENCIA_PAGINA_MS + 1)).toBe(false);
     const muchos = Array.from({ length: MAXIMO_RENGLONES + 1 }, (_, i) => i + 1);
-    expect(bastanRenglones(pagina, cursor, unos(...muchos), 0)).toBe(false);
-  });
-
-  it("con un aviso del jefe por enseñar se lee la página, que es quien lo trae", async () => {
-    const b = base(3);
-    expect(await b.solo(id(1))).not.toBeNull();
-    b.avisos = [{ prioridad_id: "p", clase: "nuevo", ronda: 1, claves: [] }];
-    expect(await b.solo(id(1))).toBeNull();
+    expect(bastanRenglones(cursor, unos(...muchos), 0)).toBe(false);
   });
 
   it("el servidor no lee una lista que no vale", async () => {
     const b = base(3);
-    for (const lista of [null, [], ["no-es-un-id"], [7], Array(MAXIMO_RENGLONES + 1).fill(id(1))])
+    for (const lista of [
+      null,
+      undefined,
+      ["no-es-un-id"],
+      [7],
+      Array(MAXIMO_RENGLONES + 1).fill(id(1)),
+    ])
       expect(await leerPorPaciente(b.cliente, lista, async () => null)).toBeNull();
     expect(b.pedidas).toEqual([]);
+  });
+
+  it("la lista vacía llega vacía a la base, nunca como «todos»", async () => {
+    const b = base(3);
+    const r = (await leerPorPaciente(b.cliente, [], async () => "lo demás"))!;
+    expect([r.renglones.pacientes, r.renglones.orden.length, r.resto]).toEqual([[], 3, "lo demás"]);
+    expect(b.listas).toEqual([[], []]);
+    expect((await leerPasePorPaciente(b.cliente, []))!.renglones.pacientes).toEqual([]);
+    expect(b.listas.every((l) => l?.length === 0)).toBe(true);
   });
 
   it("lo de varias funciones llega en una consulta, y si falla se lee la página", async () => {

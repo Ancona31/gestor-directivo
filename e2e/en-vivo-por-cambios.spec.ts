@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
+import { clienteJefe } from "./apoyo/mi-servicio-bloques";
 import { rutaAparte } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
@@ -169,9 +170,7 @@ test("censo: el interruptor se apaga y se enciende con la pantalla abierta, y na
   expect(errores).toEqual([]);
 });
 
-test("censo: si cambió un paciente se lee solo su renglón; si entra alguien, la página", async ({
-  browser,
-}) => {
+test("censo: si cambió, entró o salió un paciente se lee solo su renglón", async ({ browser }) => {
   const e = await escenario(true);
   await e.ingresar("Rosa Prueba Canul", "305");
   const { page, errores, releidas } = await mirar(browser, e.j, "/censo");
@@ -202,11 +201,33 @@ test("censo: si cambió un paciente se lee solo su renglón; si entra alguien, l
   await page.waitForTimeout(MARGEN_MS);
   releidas.length = 0;
   renglones = 0;
-  await e.ingresar("Julia Prueba Poot", "302");
+  const julia = await e.ingresar("Julia Prueba Poot", "302");
   await expect(filas).toHaveCount(3, EN_VIVO);
+  await expect(tabla(page)).toContainText("Julia Prueba Poot");
   await page.waitForTimeout(MARGEN_MS);
-  expect(releidas, "quién está lo dice la página").toHaveLength(1);
-  expect(renglones).toBe(0);
+  expect(releidas, "entró una: la página no se relee").toEqual([]);
+  expect(renglones, "ella, una lectura").toBe(1);
+
+  await e.llamar("fn_egresar_censo", {
+    p_estancia: julia,
+    p_tipo: "alta",
+    p_medio: "propios_medios",
+    p_pendientes: "no_aplican",
+  });
+  await expect(filas).toHaveCount(2, EN_VIVO);
+  await page.waitForTimeout(MARGEN_MS);
+  expect(releidas, "salió: la página no se relee").toEqual([]);
+  expect(renglones, "lo que egresa se lee una vez").toBe(2);
+  // Y los egresos de hoy llegaron con ella.
+  await page
+    .getByRole("radiogroup", { name: "Filtrar pacientes" })
+    .filter({ visible: true })
+    .locator("label")
+    .filter({ hasText: /^Egresos$/ })
+    .click();
+  await expect(page.getByRole("region", { name: /^Egresos de hoy/ })).toContainText(
+    "Julia Prueba Poot",
+  );
   expect(errores).toEqual([]);
 });
 
@@ -263,7 +284,6 @@ for (const [pantalla, ruta, lectura] of [
       p_servicio: "Medicina interna",
     });
     await igual("lo lleva también otro servicio");
-    expect(releidas, "la página no se relee").toEqual([]);
     expect(porPaciente, "un cambio, una lectura").toBe(4);
 
     await e.ingresar("Julia Prueba Poot", "302");
@@ -281,12 +301,109 @@ for (const [pantalla, ruta, lectura] of [
       p_pendientes: "no_aplican",
     });
     await igual("pasa a otro servicio");
-    expect(releidas.length, "quién está lo dice la página").toBeGreaterThanOrEqual(3);
-    porPaciente = 0;
-    releidas.length = 0;
     await e.agregar("Hablar con el familiar");
     await igual("otro pendiente, después");
-    expect(porPaciente).toBe(1);
-    expect(releidas).toEqual([]);
+    expect(releidas, "la página no se relee").toEqual([]);
+    expect(porPaciente, "un cambio, una lectura").toBe(8);
     expect(errores).toEqual([]);
   });
+
+// El aviso del jefe es de todo el servicio: llega con lo del paciente que marcó y se va al decir «Enterado» en otra
+// ventana, que solo lo sabe el sondeo. Ninguno relee la lista.
+for (const [pantalla, ruta] of [
+  ["censo", "/censo"],
+  ["Resumen de piso", "/hoy"],
+  ["pase", "/hoy/pase"],
+  ["Pendientes", "/pendientes"],
+  ["modo pendientes", "/pendientes?vista=modo"],
+] as const)
+  test(`${pantalla}: el aviso del jefe llega y se va con «Enterado» en otra ventana sin releer la página`, async ({
+    browser,
+  }) => {
+    const e = await escenario(true);
+    await e.agregar("Revisar la férula");
+    const pendiente = psql(
+      `select id from public.pendientes where estancia_id = '${e.estancia}' and descripcion = 'Revisar la férula'`,
+    ).trim();
+    const jefe = await clienteJefe(e.j);
+    const { page, errores, releidas } = await mirar(browser, e.j, ruta);
+    await page.route(rutaAparte("latidoDelModo"), (r) => r.abort());
+    const hoja = page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+    const marcado = await jefe
+      .schema("app")
+      .rpc("fn_prioridad_marcar", { p_pendiente: pendiente, p_nota: "Antes del pase" } as never);
+    expect(marcado.error).toBeNull();
+    await expect(hoja).toBeVisible({ timeout: 10_000 });
+    expect(releidas, "con lo del paciente").toEqual([]);
+
+    // La misma persona, en otra ventana.
+    const otra = await page.context().newPage();
+    await otra.goto("/hoy");
+    await otra.getByRole("button", { name: "Enterado" }).click({ timeout: 20_000 });
+    await expect(otra.locator("[data-aviso-prioritario]")).toBeHidden();
+    await expect(hoja).toBeHidden({ timeout: 35_000 });
+    expect(releidas, "sin la lista").toEqual([]);
+    expect(errores).toEqual([]);
+  });
+
+// A los 60 minutos la alerta sale sola. Si en ese rato nadie guardó nada, lo que se lee trae el mismo cursor que ya se
+// tenía: la primera vez, el de la página, y hay que releerla; la segunda, el de lo último que se leyó suelto. Aquí mover la
+// hora es un guardado, así que el cursor de esa lectura se cambia por el que traería.
+test("censo: la alerta que sale con la hora se ve, también si ya se había leído algo suelto", async ({
+  browser,
+}) => {
+  const e = await escenario(true);
+  await e.agregar("Revisar la férula");
+  const pendiente = psql(
+    `select id from public.pendientes where estancia_id = '${e.estancia}' and descripcion = 'Revisar la férula'`,
+  ).trim();
+  const jefe = await clienteJefe(e.j);
+  const marcado = await jefe
+    .schema("app")
+    .rpc("fn_prioridad_marcar", { p_pendiente: pendiente, p_nota: "Antes del pase" } as never);
+  expect(marcado.error).toBeNull();
+  // Sin disparadores, como si pasara el tiempo.
+  const pasaUnaHora = () =>
+    psql(`begin; set local session_replication_role = replica;
+      update public.pendiente_prioridades set marcada_en = marcada_en - interval '61 minutes'
+       where pendiente_id = '${pendiente}';
+      update public.prioridad_avisos_vistos set desde = desde - interval '61 minutes'
+       where prioridad_id in (select id from public.pendiente_prioridades where pendiente_id = '${pendiente}');
+      commit`);
+  const { page, errores, releidas } = await mirar(browser, e.j, "/censo");
+  const hoja = page.getByRole("dialog").filter({ has: page.locator("[data-aviso-prioritario]") });
+  // El de la marca, si la hoja salió después de que `mirar` la buscó.
+  if (await hoja.isVisible()) await hoja.getByRole("button", { name: "Enterado" }).click();
+  await expect(hoja).toBeHidden();
+  await page.goto("/censo");
+  await expect(tabla(page)).toContainText("Revisar la férula");
+  await page.waitForTimeout(MARGEN_MS);
+  const CURSOR = /[0-9a-f]{16}\.\d+:\d+:[\d,]*/;
+  let mismo = CURSOR.exec(await page.content())![0];
+  let lecturas = 0;
+  await page.route(rutaAparte("renglonesDelCenso"), async (ruta) => {
+    const respuesta = await ruta.fetch();
+    const texto = await respuesta.text();
+    lecturas += 1;
+    if (!mismo) mismo = CURSOR.exec(texto)![0];
+    await ruta.fulfill({ response: respuesta, body: texto.replace(CURSOR, mismo) });
+  });
+  releidas.length = 0;
+
+  pasaUnaHora();
+  await expect(hoja).toBeVisible({ timeout: 35_000 });
+  expect(lecturas, "primero, sin la lista").toBe(1);
+  expect(releidas.length, "no alcanzó: la página").toBeGreaterThan(0);
+  await hoja.getByRole("button", { name: "Enterado" }).click();
+  await expect(hoja).toBeHidden();
+  await page.waitForTimeout(MARGEN_MS);
+
+  mismo = "";
+  await e.agregar("Revisar el drenaje");
+  await expect(tabla(page)).toContainText("Revisar el drenaje", EN_VIVO);
+  releidas.length = 0;
+  pasaUnaHora();
+  await expect(hoja).toBeVisible({ timeout: 35_000 });
+  expect(releidas, "esta vez, sin la lista").toEqual([]);
+  expect(errores).toEqual([]);
+});

@@ -267,7 +267,7 @@ begin
     ('app.avanzar_prealtas_del_servicio(uuid)', '{}'),
     ('app.ocupacion_servicio(uuid)', '{authenticated,service_role}'),
     ('app.personal_ausente(uuid, date)', '{}'),
-    ('app.asignar_medico_rol(uuid, date)', '{}'),
+    ('app.asignar_medico_rol(uuid, uuid, date)', '{}'),
     ('app.medico_tratante_valido(uuid, uuid)', '{}'),
     -- Censo (0040–0043)
     ('app.censo_valores_de_fabrica()', '{authenticated,service_role}'),

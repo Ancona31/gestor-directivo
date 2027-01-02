@@ -11,7 +11,7 @@ import {
   type Escenario,
 } from "./apoyo/otro-paciente";
 import { usarRecorte } from "./apoyo/recorte";
-import { esRelectura, seguirPeticiones } from "./apoyo/red";
+import { seguirPeticiones, traeLaLista } from "./apoyo/red";
 import { esperarHidratacion, vigilarLista } from "./apoyo/reposo";
 import { haySupabase, motivoSinSupabase, psql } from "./apoyo/supabase";
 
@@ -277,7 +277,9 @@ for (const [quien, n] of [
     const dedo = await dedoEn(page, (await cabecera.boundingBox())!.y + 24);
     await dedo.poner(340);
     await dedo.mover(330, 200);
-    const leyo = seguirPeticiones(page, (r) => esRelectura(r, "/pendientes"));
+    const leyo = seguirPeticiones(page, (r) =>
+      traeLaLista(r, "/pendientes", "pendientesPorPaciente"),
+    );
     await e.egresar(n);
     await leyo(EN_VIVO.timeout);
     await page.waitForTimeout(600);

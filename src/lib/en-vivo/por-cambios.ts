@@ -13,7 +13,11 @@ const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set([
   "tarea",
   "pase",
   "estudio",
+  "tratante",
 ]);
+
+/** Del servicio entero, y no sale en ningún renglón: viene con lo demás de la pantalla (1581 lo comprueba en la base). */
+const DE_NINGUN_RENGLON: ReadonlySet<Clase> = new Set(["guardia"]);
 
 /**
  * Lo que se anota para todo el hospital, también cuando lo mueve otro servicio. Ninguna pantalla del piso
@@ -27,7 +31,15 @@ export const DE_TODO_EL_HOSPITAL = [
 ] as const satisfies readonly Clase[];
 
 /** Las clases de cada pantalla. Lo que cambia con el reloj no se anota: cada pantalla tiene el suyo. */
-const PENDIENTES = ["paciente", "pendiente", "tarea", "estudio", "guardia", "ajuste"] as const;
+const PENDIENTES = [
+  "paciente",
+  "pendiente",
+  "tarea",
+  "estudio",
+  "guardia",
+  "tratante",
+  "ajuste",
+] as const;
 export const CLASES_DE = {
   censo: [...PENDIENTES, "persona"],
   /** La persona, por la guardia: una ausencia cambia quién cubre. */
@@ -45,6 +57,7 @@ export const CLASES_DE = {
     "pase",
     "estudio",
     "guardia",
+    "tratante",
     "persona",
     "ajuste",
     "atencion",
@@ -86,6 +99,7 @@ export const CLASES_DE = {
     "material",
     "persona",
     "guardia",
+    "tratante",
     "ajuste",
     "aviso",
   ],
@@ -121,10 +135,13 @@ export const interesaASuLista =
 export const estanciaDe = (c: Cambio): string | null =>
   DE_UN_PACIENTE.has(c.clase) ? c.sujeto : null;
 
-/** De quiénes cambió algo, si todo lo que cambió es de pacientes con nombre; si no, null. */
+/**
+ * De quiénes cambió algo, si no cambió nada que salga en los renglones de otros; si no, null. Ninguno: solo cambió algo
+ * del servicio entero, que se lee sin renglones.
+ */
 export function soloDePacientes(c: LoQueCambio): ReadonlySet<string> | null {
   if (c === "todo") return null;
-  const suyas = c.map(estanciaDe);
+  const suyas = c.filter((x) => !DE_NINGUN_RENGLON.has(x.clase)).map(estanciaDe);
   return suyas.every((e) => e !== null) ? new Set(suyas) : null;
 }
 

@@ -39,6 +39,13 @@ export const esRelectura = (r: Request, ruta: string) =>
   !r.headers()["next-router-prefetch"];
 
 /**
+ * ¿Trae quién está en la lista? La página releída o, con el registro de cambios encendido, la lectura de esa pantalla
+ * por paciente, que también trae a quien entra y a quien sale (176).
+ */
+export const traeLaLista = (r: Request, ruta: string, porPaciente: NombreDeLectura) =>
+  esRelectura(r, ruta) || rutaAparte(porPaciente).test(r.url());
+
+/**
  * Sigue desde ahora las peticiones que cumplan `cual`. Lo que devuelve espera a que haya contestado
  * al menos una y no quede ninguna en camino. Con los eventos y no con `response().finished()`: el
  * Chromium del CI a veces da por cancelada, ya con todo su contenido, una petición que contestó, y

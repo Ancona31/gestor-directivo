@@ -390,6 +390,12 @@ Una guardia va de 07:00 a 07:00, en la hora de la unidad. Mientras la pasada no 
 
 Ingresos, egresos, cirugías realizadas, altas pendientes, estancia prolongada (número y %), ocupación; y lo urgente: cirugías de hoy, cuántas listas y cuántas en riesgo.
 
+### Lo que hacen los demás llega solo (176)
+
+- Cuando otra persona ingresa, egresa, deshace, reingresa, cambia de cama o de tratante a un paciente, el Censo, el Resumen de piso, el Pase y los Pendientes lo enseñan sin volver a leer a todos: llega solo él, en su lugar. Se ve igual que con la lectura completa.
+- El aviso del jefe sale igual y se quita al decir «Enterado» en otra ventana, sin releer la lista.
+- Cómo se decide y cuándo sí se relee todo: `docs/propuestas/fase-3-registro-de-cambios.md` §4.
+
 ## 15. Impresión
 
 PDF vectorial horizontal, denso y legible, con membrete editable y diseño cuidado; columnas configurables; secciones de graves, pacientes y cirugías del día previo. Sin QR ni código de barras (esos van en la hoja de programación quirúrgica).

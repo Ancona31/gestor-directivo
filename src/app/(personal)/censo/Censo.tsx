@@ -89,7 +89,7 @@ import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { sigueNuevo, useVistos } from "../_piso/vistos";
 import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
-import { useCensoPorPaciente } from "../_piso/por-paciente";
+import { usePorPaciente } from "../_piso/por-paciente";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
 import {
@@ -523,7 +523,8 @@ export function Censo(props: {
    */
   misPacientesInicial?: boolean;
 }) {
-  const censo = useCensoPorPaciente(props.censo);
+  const alDia = usePorPaciente(props.censo, props.egresos, "renglonesDelCenso");
+  const censo = alDia.censo ?? props.censo;
   return (
     <ProveedorPiso
       configLabs={censo.configLabs}
@@ -539,7 +540,7 @@ export function Censo(props: {
       umbralFuera={censo.config.fuera_alerta_horas}
       umbralEspera={umbralEsperaCama(censo.config)}
     >
-      <Contenido {...props} censo={censo} />
+      <Contenido {...props} censo={censo} egresos={alDia.resto} />
     </ProveedorPiso>
   );
 }

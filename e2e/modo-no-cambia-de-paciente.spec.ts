@@ -12,7 +12,7 @@ import {
 } from "./apoyo/otro-paciente";
 import { exigirATiempo, medida, ponerMedidor, tocarTrabada, type Medidor } from "./apoyo/a-tiempo";
 import { modoCompartir, simularCompartir, simularImpresora } from "./apoyo/impresion";
-import { esRelectura } from "./apoyo/red";
+import { traeLaLista } from "./apoyo/red";
 import { esperarHidratacion, recibeToques } from "./apoyo/reposo";
 import {
   clienteAnonimo,
@@ -1222,8 +1222,8 @@ for (const que of ["girar", "abrir la hoja"] as const)
       const suelta = new Promise<void>((r) => (soltar = r));
       let llego = () => {};
       const leido = new Promise<void>((r) => (llego = r));
-      await page.route("**/pendientes?**", async (ruta) => {
-        if (!esRelectura(ruta.request(), "/pendientes")) return ruta.continue();
+      await page.route(/\/(pendientes|api\/lecturas\/modoPorPaciente)(\?|$)/, async (ruta) => {
+        if (!traeLaLista(ruta.request(), "/pendientes", "modoPorPaciente")) return ruta.continue();
         const r = await ruta.fetch();
         llego();
         await suelta;

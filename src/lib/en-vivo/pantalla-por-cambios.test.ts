@@ -98,27 +98,37 @@ describe("qué relee cada pantalla", () => {
   const casos: [PantallaQueMira, Clase[], Clase[]][] = [
     [
       "censo",
-      ["paciente", "pendiente", "tarea", "estudio", "persona", "guardia", "ajuste"],
+      ["paciente", "pendiente", "tarea", "estudio", "persona", "guardia", "tratante", "ajuste"],
       ["pase", "cirugia", "junta", "sala", "catalogo_material"],
     ],
     [
       "hoy",
-      ["paciente", "pendiente", "tarea", "pase", "guardia", "persona", "ajuste"],
+      ["paciente", "pendiente", "tarea", "pase", "guardia", "tratante", "persona", "ajuste"],
       ["cirugia", "junta", "sala", "acceso"],
     ],
     [
       "pase",
-      ["paciente", "pendiente", "tarea", "pase", "estudio", "material", "guardia", "ajuste"],
+      [
+        "paciente",
+        "pendiente",
+        "tarea",
+        "pase",
+        "estudio",
+        "material",
+        "guardia",
+        "tratante",
+        "ajuste",
+      ],
       ["cirugia", "junta", "sala", "atencion"],
     ],
     [
       "pendientes",
-      ["pendiente", "tarea", "paciente", "estudio", "guardia", "ajuste"],
+      ["pendiente", "tarea", "paciente", "estudio", "guardia", "tratante", "ajuste"],
       ["pase", "cirugia", "junta", "sala"],
     ],
     [
       "todas",
-      ["paciente", "persona", "acceso", "guardia", "atencion", "material"],
+      ["paciente", "persona", "acceso", "guardia", "tratante", "atencion", "material"],
       ["cirugia", "junta", "sala", "aviso"],
     ],
   ];
@@ -282,13 +292,30 @@ describe("el censo que lee solo a quien cambió", () => {
 
   it("cambió otra cosa, o no dice de quién: la página", async () => {
     const { p, v, solo } = await abrirCenso();
-    const casos = [[cambio("guardia", null)], [cambio("paciente", null)]];
+    const casos = (["ajuste", "persona", "paciente", "tratante"] as const).map((c) => [
+      cambio(c, null),
+    ]);
     for (const [i, c] of casos.entries()) {
       await p.guarda([cambio("pendiente"), ...c]);
       expect(v.releer).toHaveBeenCalledTimes(i + 1);
       v.aterriza();
     }
     expect(solo).not.toHaveBeenCalled();
+  });
+
+  it("el que entra, con su turno de tratante: solo él", async () => {
+    const { p, v, solo } = await abrirCenso();
+    await p.guarda([cambio("paciente"), cambio("pendiente"), cambio("tratante")]);
+    expect(solo.mock.calls.map(([quienes]) => quienes)).toEqual([new Set([P1])]);
+    expect(v.releer).not.toHaveBeenCalled();
+  });
+
+  it("la guardia no sale en ningún renglón: sola se lee sin ninguno, y con un paciente, solo él", async () => {
+    const { p, v, solo } = await abrirCenso();
+    await p.guarda([cambio("guardia", null)]);
+    await p.guarda([cambio("guardia", null), cambio("pendiente")]);
+    expect(solo.mock.calls.map(([quienes]) => quienes)).toEqual([new Set(), new Set([P1])]);
+    expect(v.releer).not.toHaveBeenCalled();
   });
 
   it("no se pudo o no alcanzó: la página, enseguida", async () => {
