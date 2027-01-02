@@ -75,6 +75,23 @@ begin
     perform pg_temp.internado(h, 17, 'Gil ' || h, 20);
     perform pg_temp.cirugia(h, 17, 17, 'realizada', jsonb_build_object('entrada_quirofano', now() - interval '3 days', 'salida_quirofano', now() - interval '3 days', 'origen', 'urgencia', 'procedimiento_realizado_texto', 'Aseo de prueba'));
 
+    -- Iris, lista para alta desde hace 3 días: el censo ya dice «Alta demorada». Jade, ya sin protocolo, con su suspendida abierta.
+    perform pg_temp.internado(h, 18, 'Iris ' || h, 11, jsonb_build_object('estado', 'listo_para_alta', 'estado_manual', true, 'estado_desde', now() - interval '3 days', 'requiere_protocolo', false));
+    perform pg_temp.internado(h, 19, 'Jade ' || h, 1, '{"estado": "en_evolucion", "estado_motivo": "Curaciones", "estado_manual": true, "requiere_protocolo": false}');
+    perform pg_temp.cirugia(h, 19, 19, 'suspendida');
+    perform pg_temp.lugar(h, 19, 19, v_hoy, jsonb_build_object('liberada_en', now(), 'liberada_motivo', 'suspendida'));
+    perform pg_temp.cayo(h, 19, 19, 19, '{"cuenta_en_estadistica": false}');
+
+    -- Zoe llegó de urgencia hace 6 días, se suspendió y no está internada; Yago, también sin internarse, ya se operó hoy.
+    perform pg_temp.externa(h, 25, 'Zoe ' || h, 6, 'cancelada', '{}');
+    perform pg_temp.cirugia(h, 26, 25, 'suspendida', jsonb_build_object('estancia_id', null, 'origen', 'urgencia', 'solicitada_en', now() - interval '6 days'));
+    perform pg_temp.lugar(h, 26, 26, v_hoy, jsonb_build_object('liberada_en', now(), 'liberada_motivo', 'suspendida'));
+    perform pg_temp.cayo(h, 26, 26, 26, '{"cuenta_en_estadistica": false}');
+    perform pg_temp.agregar(h, 'cirugia_urgencias', jsonb_build_object('id', 26, 'clave_idempotencia', 26, 'cirugia_id', 26, 'edad', 33, 'motivo', 'infeccion', 'motivo_texto', null, 'folio_texto', 'UR-261230-26'), h);
+    perform pg_temp.externa(h, 27, 'Yago ' || h, 6, 'cancelada', '{}');
+    perform pg_temp.cirugia(h, 28, 27, 'realizada', jsonb_build_object('estancia_id', null, 'origen', 'urgencia', 'entrada_quirofano', now()));
+    perform pg_temp.agregar(h, 'cirugia_urgencias', jsonb_build_object('id', 28, 'clave_idempotencia', 28, 'cirugia_id', 28, 'edad', 44, 'motivo', 'infeccion', 'motivo_texto', null, 'folio_texto', 'UR-261230-28'), h);
+
     -- Consulta externa. Hugo: 30 días, laboratorios vencidos e incapacidad. Inés: 4, sin nada que le falte. Joel ya tiene fecha. Kira se retiró.
     perform pg_temp.externa(h, 21, 'Hugo ' || h, 30, 'en_cola', jsonb_build_object('labs_fecha', v_hoy - 200));
     perform pg_temp.agregar(h, 'incapacidades', jsonb_build_object('id', 21, 'paciente_id', 21, 'cirugia_id', 21, 'inicio', v_hoy - 9, 'cerrada_en', null), h);
@@ -129,13 +146,21 @@ begin
       r := pg_temp.r();
       assert r ->> 'hoy' = v_hoy::text and r ->> 'mes' = v_mes::text and r ->> 'prolongada_dias' = '7' and r ->> 'servicio' = 'Servicio ' || h, r::text;
       -- Más de 7, no 7; primero quien lleva más.
-      assert pg_temp.nombres(r -> 'piso', 'prolongada') = format('Gil %1$s, Caro %1$s, Diana %1$s, Beto %1$s', h), pg_temp.nombres(r -> 'piso', 'prolongada');
-      assert pg_temp.nombres(r -> 'piso', 'espera') = format('Gil %1$s, Diana %1$s, Ana %1$s', h), pg_temp.nombres(r -> 'piso', 'espera');
-      assert pg_temp.nombres(r -> 'externa') = format('Hugo %1$s, Ines %1$s', h), pg_temp.nombres(r -> 'externa');
+      assert pg_temp.nombres(r -> 'piso', 'prolongada') = format('Gil %1$s, Caro %1$s, Iris %1$s, Diana %1$s, Beto %1$s', h), pg_temp.nombres(r -> 'piso', 'prolongada');
+      assert pg_temp.nombres(r -> 'piso', 'espera') = format('Gil %1$s, Diana %1$s, Ana %1$s, Jade %1$s', h), pg_temp.nombres(r -> 'piso', 'espera');
+      assert pg_temp.nombres(r -> 'externa') = format('Hugo %1$s, Zoe %1$s, Ines %1$s', h), pg_temp.nombres(r -> 'externa');
     end loop;
 
     x := pg_temp.uno(r -> 'piso', 'Beto ' || h);
     assert x ->> 'estado' = 'alta_demorada' and x ->> 'estado_motivo' = 'Sin ambulancia' and not x ? 'espera_desde' and x ->> 'medico' = 'Medico Base a' and x ->> 'dias' = '8', x::text;
+    assert (x ->> 'demorada')::boolean and not (pg_temp.uno(r -> 'piso', 'Diana ' || h) ->> 'demorada')::boolean, x::text;
+    x := pg_temp.uno(r -> 'piso', 'Iris ' || h);
+    assert x ->> 'estado' = 'listo_para_alta' and (x ->> 'demorada')::boolean, x::text;
+    x := pg_temp.uno(r -> 'piso', 'Jade ' || h);
+    assert x -> 'faltan' = '[]' and x ->> 'estado' = 'en_evolucion', x::text;
+    x := pg_temp.uno(r -> 'externa', 'Zoe ' || h);
+    assert (x ->> 'urgencia')::boolean and x ->> 'edad' = '33' and x ->> 'espera_desde' = (v_hoy - 6)::text and x -> 'estudios_faltan' = '[]' and x -> 'vencidos' = '[]', x::text;
+    assert pg_temp.uno(r -> 'hechas', 'Yago ' || h) ->> 'edad' = '44', r ->> 'hechas';
     x := pg_temp.uno(r -> 'piso', 'Caro ' || h);
     assert x ->> 'fecha_cirugia' = (v_hoy + 3)::text and not (x ->> 'espera')::boolean, x::text;
     x := pg_temp.uno(r -> 'piso', 'Diana ' || h);
@@ -188,7 +213,7 @@ reset role;
 -- ── 3. El umbral es el de Configuración ──────────────────────────────────────────────────────────
 update public.configuracion_servicio set umbrales = umbrales || '{"estancia_prolongada_dias": 10}' where servicio_id = pg_temp.id_de('a');
 select pg_temp.entrar('a', 'jefe');
-do $$ begin assert pg_temp.nombres(pg_temp.r() -> 'piso', 'prolongada') = 'Gil a, Caro a', pg_temp.nombres(pg_temp.r() -> 'piso', 'prolongada'); end $$;
+do $$ begin assert pg_temp.nombres(pg_temp.r() -> 'piso', 'prolongada') = 'Gil a, Caro a, Iris a', pg_temp.nombres(pg_temp.r() -> 'piso', 'prolongada'); end $$;
 select pg_temp.entrar('b', 'jefe');
-do $$ begin assert pg_temp.nombres(pg_temp.r() -> 'piso', 'prolongada') = 'Gil b, Caro b, Diana b, Beto b'; end $$;
+do $$ begin assert pg_temp.nombres(pg_temp.r() -> 'piso', 'prolongada') = 'Gil b, Caro b, Iris b, Diana b, Beto b'; end $$;
 rollback;
