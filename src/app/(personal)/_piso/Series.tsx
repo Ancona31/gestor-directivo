@@ -397,7 +397,6 @@ export function ProveedorSeries({
   const suyos = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     actual.current = huella(lista);
-    suyos.current = lista && new Set(lista.map((s) => s.estancia_id));
   }, [lista]);
   const sinInicial = !inicial;
   const { porCambios, cursor, yo } = useEnVivoDelPiso();
@@ -414,6 +413,8 @@ export function ProveedorSeries({
       suyos: () => suyos.current,
       leer: () => leerAparte("seriesConCursor").catch(fallaDeAccionCallada),
       recibir: (l) => {
+        // También sin ninguna serie: ya se sabe que no hay de quién.
+        suyos.current = new Set(l.map((s) => s.estancia_id));
         if (huella(l) !== actual.current) setLista(l);
       },
       guardando,
