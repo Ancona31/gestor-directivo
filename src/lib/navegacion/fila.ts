@@ -26,12 +26,25 @@ export const ponerIdDeAccion = (f: typeof idDeAccion) => void (idDeAccion = f);
 /** Las acciones que solo leen, y sus ids: lo único a lo que se le pone tope. */
 const conocidas = new WeakSet<object>();
 const lecturas = new Set<string>();
+/** Las que guardan sin cambiar lo que se ve en otra pantalla (`sinCambiarLoVisto`): sin tope. */
+const calladas = new Set<string>();
 let aprendiendo: Promise<unknown> | null = null;
 
 let vigilada = false;
 let enVuelo = 0;
 let terminadas = 0;
 const oyentes = new Set<() => void>();
+
+const alGuardar = new Set<() => void>();
+/**
+ * Avisa al salir y al terminar cada acción que no es una lectura conocida (`soloLeer`) ni de las que no
+ * cambian lo que se ve (`sinCambiarLoVisto`): pudo guardar algo. También las que no pasan por `guardarAccion`, que son las de Quirófano.
+ */
+export function alPasarUnGuardado(f: () => void): () => void {
+  vigilarFila();
+  alGuardar.add(f);
+  return () => alGuardar.delete(f);
+}
 
 /** Mira pasar las acciones: les pone el tope a las lecturas y cuenta las que van y las que terminan. */
 export function vigilarFila(): void {
@@ -42,18 +55,35 @@ export function vigilarFila(): void {
     const id = init?.method === "POST" ? new Headers(init.headers).get("next-action") : null;
     if (id === null) return original(entrada, init);
     enVuelo += 1;
+    let avisa = false;
     try {
       if (aprendiendo) await aprendiendo;
+      const guarda = !lecturas.has(id);
+      avisa = guarda && !calladas.has(id);
+      if (avisa) for (const f of alGuardar) f();
       return await original(
         entrada,
-        lecturas.has(id) ? { ...init, signal: AbortSignal.timeout(TOPE_LECTURA_MS) } : init,
+        guarda ? init : { ...init, signal: AbortSignal.timeout(TOPE_LECTURA_MS) },
       );
     } finally {
       enVuelo -= 1;
       terminadas += 1;
+      if (avisa) for (const f of alGuardar) f();
       for (const f of oyentes) f();
     }
   };
+}
+
+/** Averigua el id de la acción la primera vez; mientras, las que salen esperan a saberlo. */
+function aprender(accion: object, en: Set<string>): void {
+  vigilarFila();
+  if (conocidas.has(accion)) return;
+  conocidas.add(accion);
+  const esta = Promise.all([aprendiendo, idDeAccion(accion).catch(() => null)]).then(([, id]) => {
+    if (id !== null) en.add(id);
+    if (aprendiendo === esta) aprendiendo = null;
+  });
+  aprendiendo = esta;
 }
 
 /** Una acción que nunca escribe, con tope. Si no contesta a tiempo, falla como sin conexión. */
@@ -61,15 +91,19 @@ export function soloLeer<A extends unknown[], R>(
   accion: (...args: A) => Promise<R>,
   ...args: A
 ): Promise<R> {
-  vigilarFila();
-  if (!conocidas.has(accion)) {
-    conocidas.add(accion);
-    const esta = Promise.all([aprendiendo, idDeAccion(accion).catch(() => null)]).then(([, id]) => {
-      if (id !== null) lecturas.add(id);
-      if (aprendiendo === esta) aprendiendo = null;
-    });
-    aprendiendo = esta;
-  }
+  aprender(accion, lecturas);
+  return accion(...args);
+}
+
+/**
+ * Una acción que guarda algo que no cambia lo que se ve en las demás pantallas (marcar como visto): va
+ * como cualquier guardado, sin tope, pero no avisa a `alPasarUnGuardado`. Ante la duda, no usarla.
+ */
+export function sinCambiarLoVisto<A extends unknown[], R>(
+  accion: (...args: A) => Promise<R>,
+  ...args: A
+): Promise<R> {
+  aprender(accion, calladas);
   return accion(...args);
 }
 

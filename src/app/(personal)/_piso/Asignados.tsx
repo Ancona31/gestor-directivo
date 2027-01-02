@@ -34,7 +34,7 @@ import { marcarVistosAccion } from "./acciones-asignados";
 import { useEnVivoDelPiso } from "./EnVivo";
 import { guardando, transporteDeSiempre } from "./useEnVivo";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
-import { leerAparte } from "@/lib/navegacion/fila";
+import { leerAparte, sinCambiarLoVisto } from "@/lib/navegacion/fila";
 
 /**
  * Aviso de asignados (0595; Ángel, 5 dic: «debe de salir una alerta que diga: el jefe te asignó un
@@ -172,7 +172,7 @@ export function ProveedorAsignados({
         reloj.current = null;
         const paquete = [...porMandar.current];
         porMandar.current.clear();
-        void marcarVistosAccion(paquete)
+        void sinCambiarLoVisto(marcarVistosAccion, paquete)
           .catch(fallaDeAccionCallada)
           .then((ok) => {
             if (!ok) for (const id of paquete) enviados.current.delete(id);

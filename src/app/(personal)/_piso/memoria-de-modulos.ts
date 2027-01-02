@@ -17,10 +17,21 @@ const VIGENCIA_MS = 15 * 60_000;
 const CUANTAS = 8;
 const CANAL = "gestor:modulos";
 
-/** Lo que se arma al abrirlo, no con cada lectura (modo pendientes propone una tanda): sin memoria. */
-const SIN_MEMORIA = /[?&]vista=modo(&|$)/;
+/**
+ * Lo que se arma al abrirlo, no con cada lectura: sin memoria. Modo pendientes propone una tanda, y
+ * «Programar» llega a Quirófano con alguien tomado.
+ */
+const SIN_MEMORIA = /[?&](vista=modo(&|$)|programar=)/;
 
-const vistos = new Map<string, { nodo: ReactNode; en: number }>();
+/** `datos`: lo que la pantalla volvió a leer después sin volver a pedirse ella (`empezarRelectura`). */
+interface Visto {
+  nodo: ReactNode;
+  datos?: unknown;
+  en: number;
+}
+const vistos = new Map<string, Visto>();
+/** Cuántas veces quien mira ha empezado a guardar algo. */
+let guardados = 0;
 let deQuien: string | null = null;
 let epoca = 0;
 /** Lo último que llegó se leyó completo. */
@@ -51,6 +62,7 @@ export function olvidarModulos() {
 /** Quien mira empieza a guardar algo: lo leído antes, en cualquier módulo, ya no se enseña. */
 export function olvidarPorCambioPropio() {
   vistos.clear();
+  guardados += 1;
 }
 
 let ajeno = false;
@@ -80,16 +92,32 @@ export function modulosDe(clave: string, leidoCompleto: boolean) {
 
 export function recordarModulo(direccion: string, nodo: ReactNode, deEpoca: number) {
   if (deEpoca !== epoca || deQuien === null || !completo || SIN_MEMORIA.test(direccion)) return;
+  guardar(direccion, { nodo, en: Date.now() });
+}
+
+function guardar(direccion: string, v: Visto) {
   vistos.delete(direccion);
-  vistos.set(direccion, { nodo, en: Date.now() });
+  vistos.set(direccion, v);
   // La más vieja es la primera que se guardó.
   if (vistos.size > CUANTAS) vistos.delete(vistos.keys().next().value!);
 }
 
-export function ultimoDeModulo(direccion: string): ReactNode | null {
+/**
+ * Para la pantalla que relee solo sus datos: se llama ANTES de leer y devuelve con qué recordarlos junto
+ * a su nodo. Si mientras leía se guardó algo, o la sesión dejó de ser la misma, no se recuerdan.
+ */
+export function empezarRelectura() {
+  const [deEpoca, deGuardados] = [epoca, guardados];
+  return (direccion: string, nodo: ReactNode, datos: unknown) => {
+    if (deEpoca !== epoca || deGuardados !== guardados || deQuien === null) return;
+    if (!SIN_MEMORIA.test(direccion)) guardar(direccion, { nodo, datos, en: Date.now() });
+  };
+}
+
+export function ultimoDeModulo(direccion: string): Visto | null {
   const v = vistos.get(direccion);
   if (!v) return null;
-  if (Date.now() - v.en <= VIGENCIA_MS) return v.nodo;
+  if (Date.now() - v.en <= VIGENCIA_MS) return v;
   vistos.delete(direccion);
   return null;
 }

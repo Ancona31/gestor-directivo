@@ -109,7 +109,7 @@ import { useSinPisar, type ConVisto, type LoVisto } from "./useSinPisar";
 import { useAlSoltarLlegada } from "./useAlSoltarLlegada";
 import { DeMemoriaMs } from "./DeMemoriaMs";
 import type { PintarUrgencias } from "./tipos-urgencias";
-import { useCargaMs, type VigiladoMs } from "./useCargaMs";
+import { useCargaMs, type AlReleer, type VigiladoMs } from "./useCargaMs";
 import {
   ContextoMs,
   type ContextoMiServicio,
@@ -187,6 +187,8 @@ export interface ExtrasMiServicio {
   enVivo?: (vigilado: VigiladoMs) => ReactNode;
   /** Quien mira, para la escucha del teléfono. */
   yo?: string | null;
+  /** Recuerda lo que se relee aquí, para enseñarlo al volver. */
+  alReleer?: AlReleer;
 }
 
 /**
@@ -216,6 +218,7 @@ export function MiServicio({
         rutaAjustes={extras.rutaAjustes}
         oficial={extras.oficial}
         yo={extras.yo}
+        alReleer={extras.alReleer}
       />
     );
   return <MiServicioEscritorio carga={carga} urgencias={urgencias} {...extras} />;
@@ -255,6 +258,7 @@ function MiServicioEscritorio({
   rutaAjustes = null,
   oficial = null,
   enVivo,
+  alReleer,
 }: {
   carga: CargaMiServicio;
   urgencias: PintarUrgencias;
@@ -284,6 +288,7 @@ function MiServicioEscritorio({
   const { carga, vigilado, camino, deMemoria, ir, releer, vueltas } = useCargaMs(
     deLaPagina,
     avisar,
+    alReleer,
   );
   const { hoy, zona, vista, dia } = carga;
   const avisarFijo = (texto: string, revisar?: () => void, deQuien?: string) =>

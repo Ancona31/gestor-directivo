@@ -111,13 +111,16 @@ function laDeEnOrden(n: ts.Node): ts.Expression | null {
   return ts.isCallExpression(n) && n.expression.getText() === "enOrden" ? n.arguments[0] : null;
 }
 
+/** Las de `fila.ts` que llaman a la acción que reciben: se revisa como si se llamara directo. */
+const ENVUELVEN: ReadonlySet<string> = new Set(["soloLeer", "sinCambiarLoVisto"]);
+
 function nombreLlamado(e: ts.Expression): string | null {
   if (!ts.isCallExpression(e)) return null;
   const c = laDeEnOrden(e.expression) ?? e.expression;
   if (!ts.isIdentifier(c)) return null;
-  // `soloLeer(accion, …)` es llamar a la acción.
+  // `soloLeer(accion, …)` y `sinCambiarLoVisto(accion, …)` son llamar a la acción.
   const [accion] = e.arguments;
-  return c.text === "soloLeer" && accion && ts.isIdentifier(accion) ? accion.text : c.text;
+  return ENVUELVEN.has(c.text) && accion && ts.isIdentifier(accion) ? accion.text : c.text;
 }
 
 export function erroresMudos(ruta: string, texto: string): string[] {
@@ -377,7 +380,7 @@ export function llamadasSinCaptura(ruta: string, texto: string): string[] {
     for (let p = e.parent; p; e = p, p = p.parent) {
       if (laDeEnOrden(p) === e) continue;
       if (ts.isCallExpression(p))
-        return p.expression === e || (p.expression.getText() === "soloLeer" && p.arguments[0] === e)
+        return p.expression === e || (ENVUELVEN.has(p.expression.getText()) && p.arguments[0] === e)
           ? p
           : null;
       if (!ts.isConditionalExpression(p) && !ts.isParenthesizedExpression(p)) return null;

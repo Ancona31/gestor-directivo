@@ -13,6 +13,7 @@ import { leerOficial } from "@/lib/datos/quirofano/mesa/oficial";
 import { cargarMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { UrgenciasDeLaGuardia as DatosUrgencias } from "@/lib/datos/quirofano/urgencias";
 import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
+import { AlInstante } from "../_piso/AlInstante";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { MiServicioConectado } from "./MiServicioConectado";
 import { RegresoAtencion } from "./RegresoAtencion";
@@ -34,15 +35,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * de hoy; el domingo, en la siguiente. Bajo 1000 px (teléfono, plegable) monta `MiServicioTelefono`.
  */
 export default function PaginaQuirofano({ searchParams }: PageProps<"/quirofano">) {
+  const cargando = (
+    <MarcoPiso activo={RUTA_QUIROFANO} quien={null}>
+      <CargandoPiso titulo="Mi servicio" />
+    </MarcoPiso>
+  );
   return (
-    <Suspense
-      fallback={
-        <MarcoPiso activo={RUTA_QUIROFANO} quien={null}>
-          <CargandoPiso titulo="Mi servicio" />
-        </MarcoPiso>
-      }
-    >
-      <Contenido searchParams={searchParams} />
+    <Suspense fallback={cargando}>
+      <AlInstante modulo={RUTA_QUIROFANO} respaldo={cargando}>
+        <Contenido searchParams={searchParams} />
+      </AlInstante>
     </Suspense>
   );
 }

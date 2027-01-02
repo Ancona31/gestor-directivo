@@ -99,7 +99,7 @@ import {
   marcarSolicitudPrioritaria,
   retirarSolicitudExterna,
 } from "@/lib/servidor/quirofano/solicitud-externa";
-import { soloLeer } from "@/lib/navegacion/fila";
+import { sinCambiarLoVisto, soloLeer } from "@/lib/navegacion/fila";
 
 export interface PropsConcentrado {
   /** Las abiertas y las cerradas de los últimos 3 meses. */
@@ -1960,7 +1960,7 @@ export function Archivos({ solicitudId, hay }: { solicitudId: string; hay: numbe
     };
   }, [solicitudId, hay]);
   async function ver(id: string) {
-    const r = await abrirArchivoExterna(id);
+    const r = await sinCambiarLoVisto(abrirArchivoExterna, id);
     if (r.ok) window.open(r.valor.url, "_blank", "noopener,noreferrer");
     else setError(r.error);
   }

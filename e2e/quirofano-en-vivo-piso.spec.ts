@@ -34,9 +34,11 @@ test.describe.configure({ mode: "serial" });
 let e: Escenario;
 test.beforeAll(async () => {
   e = await sembrarMiServicio();
-  // La tarea de cada minuto toca por primera vez a la unidad recién sembrada y avisa: es un cambio de
-  // verdad y la pantalla relee. Se adelanta aquí para que no caiga mientras se cuentan lecturas.
+  // Las tareas de cada minuto tocan por primera vez a la unidad recién sembrada (la junta y la copia de la
+  // programación de ayer) y avisan: es un cambio de verdad y la pantalla relee. Se adelantan aquí para que
+  // no caigan mientras se cuentan lecturas.
   psql(`select app.colegiada_al_dia('${e.unidadId}', now())`);
+  psql("select app.guardar_programaciones()");
 });
 
 type Cliente = Awaited<ReturnType<typeof clienteJefe>>;

@@ -5,6 +5,7 @@ import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import { useLlegadaDeProgramar } from "@/componentes/quirofano/useLlegadaDeProgramar";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
+import { useRelecturas } from "../_piso/AlInstante";
 import { BotonUrgencias } from "./_mi-servicio/BotonesBarra";
 import { useCirujanosEnVivo, useOficialEnVivo, useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
 
@@ -15,7 +16,7 @@ import { useCirujanosEnVivo, useOficialEnVivo, useQuirofanoEnVivo } from "./_mi-
  * su propia escucha (vuelve a leer solo la semana que muestra).
  */
 export function MiServicioConectado({
-  carga,
+  carga: deLaPagina,
   oficial,
   yo,
   programarInicial,
@@ -32,13 +33,17 @@ export function MiServicioConectado({
   rutaAjustes: string | null;
 }) {
   const llegada = useLlegadaDeProgramar(programarInicial);
-  useCirujanosEnVivo(carga.huella, yo);
-  const franja = useOficialEnVivo(oficial, carga.huella, yo);
+  // Al volver, mientras llega lo de ahora: lo que se releyó aquí después de que llegó la página.
+  const { ultimo, alReleer } = useRelecturas<CargaMiServicio>();
+  const carga = ultimo ?? deLaPagina;
+  useCirujanosEnVivo(deLaPagina.huella, yo);
+  const franja = useOficialEnVivo(oficial, deLaPagina.huella, yo);
   return (
     <MiServicio
       carga={carga}
       oficial={franja}
       yo={yo}
+      alReleer={alReleer}
       enVivo={(v) => <Escucha {...v} yo={yo} carga={carga} />}
       urgencias={(u) =>
         u ? (
