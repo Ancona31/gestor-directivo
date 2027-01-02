@@ -2,6 +2,13 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 39 (2-ene-2027, 12:15 UTC). Vale sobre las de abajo.**
+> - **504 (pedido 176, parte A)** en b425ea312: CI en verde, sin conflictos; navegador 21 de 21 en ese sha y antes 526 encendido y 59 apagado (Safari sin probar). **Piso: pasa.** Falta **Rendimiento**, sobre ese mismo sha. Con él, REPORTE al PM con el sha final. Si `develop` se mueve, se trae, se vuelve a probar y los dictámenes se piden sobre el sha nuevo.
+> - **506 de Quirófano (pedido 175):** el PM pidió revisar solo el cambio a `en-vivo/desde.ts`. Dictamen enviado a Quirófano sobre 1a1dc2779: **pasa**, MCP sí. Se junta con el 504 sin conflictos; la unión no se ha probado corriendo.
+> - **C** (150 ms) entra al final, solo si Rendimiento confirma que con 50 personas no carga más la base.
+> - **Para apagar la lectura por cambios** (PM, 10:51): no se aparta número. Archivo listo en `scratchpad/leer_por_cambios_apagado.sql`; si hiciera falta, usa el siguiente al último de `develop` y se avisa al PM. Lo que la NOTA 35 dice de la 1579 ya no vale: la 1579 es de Quirófano (505, unido).
+> - **Al unirse el 504:** revisar «Migraciones a staging» (1580) y la versión publicada.
+
 > **NOTA 38 (2-ene-2027, 09:00 UTC). Vale sobre las de abajo.** **Pedido 176** (PM, 08:30), propuesto por Piso. 502 unido y 163 cerrado.
 > - **PM:** «Sigue tu parte del 176, que propone Piso: A, menos consultas en cada lectura, con la migración 1580; y C, esperar 150 ms en vez de 400. Construye A ya. C entra al final y solo si Rendimiento confirma que con 50 personas no carga más la base. Revisan Piso y Rendimiento. Se ve igual que hoy. El camino viejo de lectura se queda por ahora. Avísame solo cuando esté listo para unir o te detengas.»
 > - **A: PR 504** (`base/176-menos-consultas`, copia `scratchpad/unirz`, cuerpo `scratchpad/pr176a.md`). Diez lecturas chicas en una consulta (`app.piezas_del_censo`); lo nuevo del pase, solo de quien cambió. No se omite nada según la clase, a diferencia del prototipo de Piso (rama `piso/176-prototipo`). Enviado a Piso y a Rendimiento; faltan sus dictámenes, el navegador (`cad176.sh`, `l176.log`, `l176off.log`; «FIN176», «FIN176OFF») y, al terminar, una comprobación del número de «registros nuevos» en `pase-en-vivo.spec.ts`.
