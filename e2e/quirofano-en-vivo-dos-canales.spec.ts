@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { esAccion } from "./apoyo/red";
+import { rutaAparte } from "./apoyo/red";
 import {
   clienteJefe,
   entrarJefe,
@@ -34,7 +34,7 @@ async function lecturasLentas(page: Page): Promise<string[]> {
   page.on("request", (r) => {
     if (r.isNavigationRequest()) documentos.push(r.url());
   });
-  await page.route(/\/quirofano/, async (ruta) => {
+  await page.route(/\/quirofano|miServicioDeUnos/, async (ruta) => {
     if (!ruta.request().headers()["next-router-prefetch"])
       await new Promise((r) => setTimeout(r, 600));
     await ruta.continue();
@@ -82,9 +82,10 @@ test("Mi servicio: un cambio que avisan los dos canales no recarga la página, y
     page.locator(`[data-ms-turno='${sala}|${esc.dia(n)}|matutino'] [data-ms-chip]`);
   const relee = page.waitForRequest(
     (r) =>
-      RUTA.test(r.url()) &&
-      // Con el registro de cambios, la relee Quirófano por su acción; el marco ya no.
-      (POR_CAMBIOS ? esAccion(r) : r.method() === "GET" && !r.headers()["next-router-prefetch"]),
+      // Con el registro de cambios, Quirófano lee solo a quien cambió; el marco no relee.
+      POR_CAMBIOS
+        ? rutaAparte("miServicioDeUnos").test(r.url())
+        : RUTA.test(r.url()) && r.method() === "GET" && !r.headers()["next-router-prefetch"],
     T,
   );
   await otroProgramaAlDePiso(esc, esc.dia(3));
