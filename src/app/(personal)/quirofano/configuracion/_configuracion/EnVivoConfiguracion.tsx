@@ -20,6 +20,9 @@ export function EnVivoConfiguracion({
   hasta: string;
 }) {
   const { refresh } = useRouter();
-  useQuirofanoEnVivo(huella, desde, hasta, null, refresh);
+  useQuirofanoEnVivo(huella, desde, hasta, null, {
+    pantalla: "configuracionQuirofano",
+    releer: refresh,
+  });
   return null;
 }

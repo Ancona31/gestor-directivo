@@ -47,12 +47,13 @@ import { pedirRevisarSesion } from "@/lib/navegacion/sesion-cerrada";
 import { crearPuestaAlDia, type Comparacion } from "@/lib/en-vivo/al-dia";
 import { crearFiltroQuirofano, seguirIds } from "@/lib/en-vivo/filtro-quirofano";
 import { esCursor, juntarHasta, type Hasta } from "@/lib/en-vivo/cursor";
-import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
 import {
+  alAterrizarQuirofano,
   mirarPantalla,
   type OpcionesPantalla,
   type PantallaAlDia,
 } from "@/lib/en-vivo/pantalla-por-cambios";
+import { useLeePorCambios } from "@/lib/en-vivo/useLeePorCambios";
 import { estanciaDe, interesaA, type PantallaQueMira } from "@/lib/en-vivo/por-cambios";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import { mirarCambios, oirCambios } from "@/lib/en-vivo/vigia-de-la-pestana";
@@ -175,10 +176,7 @@ export function useEnVivo({
   const alDiaTrasVolver = useRef<(() => void) | null>(null);
   const filtra = enQuirofano !== undefined;
   const alDiaRef = useRef<Omit<PantallaAlDia, "filtro"> | null>(null);
-  // Una lectura incompleta (o sin huella) no dice por cuál de los dos caminos: sigue el que iba.
-  const [porCambios, setPorCambios] = useState(() => esCursor(huella));
-  if (huella !== null && huella !== HUELLA_INCOMPLETA && esCursor(huella) !== porCambios)
-    setPorCambios(!porCambios);
+  const porCambios = useLeePorCambios(huella);
 
   // Va antes que la suscripción, que ya lo necesita. Al llegar lo de esta visita, lo que cambió
   // mientras venía se compara una vez, como al entrar.
@@ -280,6 +278,7 @@ export function useEnVivo({
       alDiaRef.current = suya;
       filtroRef.current = suya.filtro;
       empezarTrasVolver();
+      const dejarQuirofano = alAterrizarQuirofano(terminarTrasVolver);
       const algo = interesaA("todas");
       const dejarDeOir = oirCambios(
         ({ cambios, por }) => {
@@ -294,6 +293,7 @@ export function useEnVivo({
       );
       return () => {
         dejarDeOir();
+        dejarQuirofano();
         suya.cancelar();
         soltar();
       };

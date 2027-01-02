@@ -5,7 +5,7 @@ import {
   leerConfiguracionQuirofano,
   type ConfiguracionQuirofano,
 } from "@/lib/datos/quirofano/configuracion";
-import { leerVersionQuirofano } from "@/lib/datos/quirofano/en-vivo";
+import { leerHuellaDeQuirofano } from "@/lib/datos/quirofano/en-vivo";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { RUTA_QUIROFANO, RUTA_QUIROFANO_CONFIGURACION } from "@/lib/navegacion/bloques";
@@ -44,7 +44,7 @@ export async function leerContexto(): Promise<ContextoConfiguracion> {
   // fecha, lo más que cuenta la huella (62 días), desde ayer: a esta hora «hoy» puede ser otro en su zona.
   const desde = sumarDias(new Date().toISOString().slice(0, 10), -1);
   const hasta = sumarDias(desde, 62);
-  const huella = await leerVersionQuirofano(cliente, desde, hasta);
+  const huella = await leerHuellaDeQuirofano(cliente, desde, hasta);
   const config = await leerConfiguracionQuirofano(cliente);
   return { quien, config, cliente, vigilado: { huella, desde, hasta } };
 }

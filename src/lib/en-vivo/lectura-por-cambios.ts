@@ -15,8 +15,8 @@ export interface OpcionesLectura<T> {
    * menos lo mismo. null: no se pudo.
    */
   primera?: () => Promise<T | null | undefined>;
-  /** Los internamientos de la lista; null si aún no se lee. */
-  suyos: () => ReadonlySet<string> | null;
+  /** Los internamientos de la lista; null si aún no se lee. Sin esto, le toca lo de cualquiera. */
+  suyos?: () => ReadonlySet<string> | null;
   /** La lista y el cursor con que se leyó (`leerConCursor`). Sin lista, no se pudo. */
   leer: () => Promise<{ cursor: string | null; valor: T | null } | null | undefined>;
   recibir: (valor: T) => void;
@@ -38,7 +38,7 @@ export function mirarLectura<T>(o: OpcionesLectura<T>): LecturaAlDia {
   const empezar = (cursor: string | null) => {
     mirando = o.mirar({
       cursor,
-      interesa: interesaASuLista(o.clases, o.suyos),
+      interesa: interesaASuLista(o.clases, o.suyos ?? (() => null)),
       // No mueve la pantalla: llega aunque se esté escribiendo.
       seguro: () => true,
       guardando: o.guardando,

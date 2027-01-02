@@ -43,6 +43,26 @@ export async function leerVersionQuirofano(
   }
 }
 
+/**
+ * Con qué se pinta una pantalla de Quirófano (1557), pedido ANTES que sus datos: el cursor del registro de
+ * cambios si el servicio ya lee por él (`esCursor`) o, si no, la huella de arriba. Una sola consulta.
+ */
+export async function leerHuellaDeQuirofano(
+  cliente: ClienteSupabase,
+  desde: string,
+  hasta: string,
+): Promise<string | null> {
+  if (!FECHA.test(desde) || !FECHA.test(hasta)) return null;
+  try {
+    const { data, error } = await cliente
+      .schema("app")
+      .rpc("huella_de_quirofano", { p_desde: desde, p_hasta: hasta });
+    return error || typeof data !== "string" ? null : data;
+  } catch {
+    return null;
+  }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOPE = 50;
 

@@ -12,7 +12,7 @@ export async function retenerCanal(page: Page, ruta: string) {
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
     const servidor = ws.connectToServer();
     ws.onMessage((m) => {
-      if (!retener || !String(m).includes("quirofano:")) return servidor.send(m);
+      if (!retener || !/(quirofano|cambios):/.test(String(m))) return servidor.send(m);
       retenidos.push(() => servidor.send(m));
       if (String(m).includes("phx_join") && page.url().includes(ruta)) unida();
     });

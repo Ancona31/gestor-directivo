@@ -36,7 +36,10 @@ export function MesaConectada({
   programarInicial?: string | null;
 }) {
   const llegada = useLlegadaDeProgramar(programarInicial);
-  useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta, yo);
+  useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta, yo, {
+    pantalla: "mesa",
+    enPantalla: carga,
+  });
   return (
     <Mesa
       lectura={carga.lectura}

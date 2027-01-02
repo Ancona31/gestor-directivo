@@ -15,6 +15,9 @@ export function OficialConectada({
   /** Quien mira: lo suyo no se relee dos veces. */
   yo: string | null;
 }) {
-  useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta, yo);
+  useQuirofanoEnVivo(carga.huella, carga.desde, carga.hasta, yo, {
+    pantalla: "oficial",
+    enPantalla: carga,
+  });
   return <ProgramacionOficial lectura={carga.lectura} rutaMesa={rutaMesa} />;
 }

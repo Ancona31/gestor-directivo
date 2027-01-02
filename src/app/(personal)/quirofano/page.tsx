@@ -16,7 +16,6 @@ import { capturaDeLaPeticion, leerQuien } from "../_piso/datos";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
 import { MiServicioConectado } from "./MiServicioConectado";
 import { RegresoAtencion } from "./RegresoAtencion";
-import { BotonUrgencias } from "./_mi-servicio/BotonesBarra";
 import { UrgenciasDeLaGuardia } from "./_urgencias/UrgenciasDeLaGuardia";
 
 export const metadata: Metadata = { title: "Quirófano" };
@@ -73,7 +72,6 @@ async function Contenido({
   ]);
   // Las urgencias no dependen de las salas: se ven aunque el quirófano aún no esté listo.
   if (!carga.lectura) return <SinQuirofano quien={quien} urgencias={carga.urgencias} />;
-  const urgencias = carga.urgencias;
   return (
     <MarcoPiso
       activo={RUTA_QUIROFANO}
@@ -89,16 +87,6 @@ async function Contenido({
           programarInicial={programar}
           rutaAjustes={quien.esJefe ? grupoQuirofano("salas").href : null}
           inicioBarra={<HuecoDePildora />}
-          urgencias={
-            urgencias ? (
-              <BotonUrgencias
-                zona={urgencias.zona}
-                guardiaTexto={urgencias.guardiaTexto}
-                urgencias={urgencias.urgencias}
-                sinCerrar={urgencias.sinCerrar}
-              />
-            ) : null
-          }
         />
       </div>
       <RegresoAtencion de={busqueda.regreso} cola={carga.cola} />

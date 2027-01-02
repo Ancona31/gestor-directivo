@@ -113,7 +113,7 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 - Número, cuántas personas hay antes, y «Vale solo por hoy. Esté pendiente de la pantalla de la sala. Para ver aquí cómo va, vuelva a cargar esta página». No se aparta para otro día. (Á)
 - No se actualiza sola: lee al entrar, al abrirla y al recargar, como las demás. (Á, 30-dic) Recién sacado no vuelve a preguntar. Al recargar se queda en esta pantalla, solo en esa pestaña y con la sesión viva; si volvió a leer el QR, empieza en el inicio. La tele de la sala sí sigue sola. Sin internet lo dice, con «Volver a intentar».
 - Al terminar: a quien sí entró con el jefe, «Ya pasó. Gracias por venir.»; a quien no llegó, o abre un turno de otro día, «Su turno ya pasó.» (Á, 30-dic)
-- Si el jefe se lo quitó hoy: «Su turno se canceló.» y «Si quiere hablar con el jefe, pregunte en jefatura.» Puede sacar otro con el QR del día. (Á, 2-ene-2027)
+- Si el jefe se lo quitó hoy: «Su turno se canceló.» y «Si quiere hablar con el jefe, pregunte en jefatura.» (Á, 2-ene-2027)
 
 ## 4. Los cuatro documentos
 - Uno solo de diseño: en el teléfono y en hoja carta. «el header del documento debe ser un membrete similar a los documentos oficiales como solicitudes de servicio de la unidad»: institución, hospital y servicio en grande, con los dos logos que ya se suben en Configuración (hospital a la izquierda, servicio a la derecha). Sin logo, solo el nombre y sin hueco. Sin escudos ni claves de formato inventados. (Á)
