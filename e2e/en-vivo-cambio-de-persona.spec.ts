@@ -11,6 +11,7 @@ import {
   envejecerSesion,
   haySupabase,
   idDe,
+  ipDePrueba,
   leerPorCambios,
   motivoSinSupabase,
   PIN_DE_PRUEBA,
@@ -26,6 +27,8 @@ import {
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.setTimeout(180_000);
+// Su propia dirección: los frenos de intentos no se cuentan junto con los de otras pruebas.
+test.beforeEach(({ page }) => page.setExtraHTTPHeaders({ "x-forwarded-for": ipDePrueba() }));
 
 /** Por el aviso. Sin canal, el sondeo tarda más. */
 const EN_VIVO = { timeout: 5_000 };
@@ -172,7 +175,11 @@ test("equipo propio: bloqueado no queda nada a la vista; con el PIN trae lo que 
   await expect(aLaVista(page)).toHaveCount(0);
   // Lo que otro guarda mientras tanto.
   await e.agregar("Revisar el vendaje");
-  await page.getByLabel("Tu PIN").fill(PIN_DE_PRUEBA);
+  const pin = page.getByLabel("Tu PIN");
+  await esperarHidratacion(pin);
+  // También lo demás de la página: entrar mientras React aún la prepara lo hace empezar de nuevo.
+  await page.waitForLoadState("networkidle");
+  await pin.fill(PIN_DE_PRUEBA);
   await expect(page).toHaveURL(/\/censo$/, { timeout: 20_000 });
   await expect(e.tabla).toContainText("Revisar el vendaje", { timeout: 20_000 });
   await e.llega("Revisar el drenaje");
