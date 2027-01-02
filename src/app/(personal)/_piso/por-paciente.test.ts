@@ -25,3 +25,10 @@ it("con red lenta, la respuesta vieja que llega después no tapa la nueva; lo qu
   const otra = sumar(junta, { renglones: de("otra", "a"), resto: "otra" }, cursor(13));
   expect([otra.resto, otra.sueltos.ultimo!.orden]).toEqual(["otra", ["otra"]]);
 });
+
+it("también si la vieja es de otro paciente: su renglón entra y lo demás de la pantalla no regresa", () => {
+  const nueva = sumar(NADA, { renglones: de("nueva", "a"), resto: "nueva" }, cursor(12));
+  const junta = sumar(nueva, { renglones: de("vieja", "b"), resto: "vieja" }, cursor(11));
+  expect([junta.resto, junta.sueltos.ultimo!.orden]).toEqual(["nueva", ["nueva"]]);
+  expect([...junta.sueltos.renglones.keys()]).toEqual(["a", "b"]);
+});
