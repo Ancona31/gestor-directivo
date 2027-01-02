@@ -80,6 +80,10 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 16:30 UTC · manda sobre todo lo de abajo:**
+  - **507 de Base (d5bf99e19): pasa, entregado.** Con guardados seguidos, esperar 150 ms sí carga más la base (5 a 13 % cada 0.7 s, 18 a 19 % cada 0.35 s); corrige lo dicho con el 504. Decide el PM; recomendé unirlo.
+  - **En curso, 508 de Piso (2aafe50f2, migración 1581, pedido 176-B):** leído, sin falla grave a la vista, MCP sí. SQL 1581, 1557 y 690 bien; 1547 y 999 fallan aquí solo por el equipo local (permisos y funciones de simulación). Mide `p508/todo.sh` (`todo.log`, `FIN508`) y `p508/extra.sh` (`extra.log`, `FINEXTRA`) con el 507 unido (`dev508`): simulación, tres navegadores que miran y lo que se lee en los 150 s tras un guardado. Contestar a Piso y al PM: pasa o no, mediana y 95 % (ingreso y egreso), enteras y por qué clase, y si la pregunta de cada minuto repite. Semilla 1: ver lo ajeno 1.13 s, ingreso 1.04, egreso 1.24, una entera.
+  - **Falta:** la corrida de noche del 2-ene (17:45 UTC).
 - **2-ene-2027, 13:35 UTC · manda sobre todo lo de abajo:**
   - **En curso, 507 de Base (a69f4d649, parte C: 150 ms en vez de 400 en la lectura por cambios; dos renglones en `desde.ts`, sin SQL):** leído, sin falla grave, MCP sí. Mide la app real con `p507/todo.sh` (`todo.log`, termina con `FIN507`): un residente marca seis «Visto» seguidos, uno cada 700 ms, con 48 personas imitadas; `a` = antes (9872d5100), `b` = después. Contestar a Base y al PM: cuánto tarda guardar, cuándo lo ve otro y el procesador de la base. Base manda luego el sha final, con el 506 dentro: confirmar ahí.
   - La base local ya tiene 1578, 1579 y 1580. Recién reiniciada la base, la primera entrada a la app puede fallar: se intenta de nuevo.
