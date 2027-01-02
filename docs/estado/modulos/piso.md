@@ -83,7 +83,12 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 07:35 UTC (el más nuevo)
+## RELEVO 2-ene, 07:50 UTC (el más nuevo)
+- **176:** simulación pedida a Rendimiento (el pedido del PM la incluye). Prototipo desechable en la rama `piso/176-prototipo`, e931706ab, carpeta `scripts/rendimiento/p176/`; **no se une**. Al llegar el resultado, pasarlo al PM; no construir hasta que conteste.
+- **177:** el 500 (7d274b385) tiene una falla nueva: suspendidas que no están listas dicen «Lista para programar». Dicho a Administrativo; el 501 pasa. Falta su sha.
+- **503 (179):** falta solo la CI. Lo demás, en el relevo de las 07:35.
+
+## RELEVO 2-ene, 07:35 UTC
 **En curso, con todo lo que solo estaba en la conversación:**
 - **179 → PR 503** (28db2b992, migración 1578, suscrito): Acceso «pasa» con MCP sí; navegador 55 pasan, 0 caen; en pantalla, bien en computadora y teléfono. **Solo falta su CI en verde → avisar al PM «listo para unir»**, con los dos criterios: quien cubrió guardia su último día conserva lo suyo hasta la hora de corte; sin fecha de término es de planta y conserva lo suyo. Menor que hay que decirle: si el jefe pone por error una fecha pasada y la deshace después de que corrió la tarea, lo suyo se queda en la guardia.
 - **178, maqueta** https://claude.ai/artifact/KwA3RmR9aPni6meCXag9YJ: ya la tiene el PM. Espera a Ángel: (1) ¿se anota la que ya traía?, sí; (2) ¿también el residente?, sí; (3) ¿lista de egresados en seguimiento?, sí. No construir antes. Al construir: la app no guarda si hubo implante (30 o 90 días); verlo con Quirófano y Material. Los nombres de los tipos son propuesta. Capturas en `scratchpad/maqueta-178/`.
