@@ -188,6 +188,37 @@ describe("en computadora", () => {
     expect(await unos).toBe(false);
     expect(r.pintar(usePantalla).carga.lectura?.lunes).toBe(OTRO_LUNES);
   });
+
+  describe("con el mes ya leído", () => {
+    const MES = [{ fecha: "2027-01-01" }];
+    const conMes = { ...CARGA, mes: MES } as unknown as CargaMiServicio;
+    const useConMes = () => useCargaMs(conMes, () => undefined);
+    const alMes = { vista: "mes", dia: LUNES } as const;
+
+    for (const pintado of [true, false])
+      it(`se pasa al Mes mientras va${pintado ? "" : ", sin pintarse aún"}: no lo borra y se lee completa`, async () => {
+        const v = r.pintar(useConMes);
+        const unos = v.releerUnos(CAMBIO, hasta("11"), null);
+        v.ir(alMes);
+        if (pintado) r.pintar(useConMes);
+        await llega("miServicioDeUnos", UNOS);
+        expect(await unos).toBe(false);
+        const { carga } = r.pintar(useConMes);
+        expect([carga.vista, carga.mes]).toEqual(["mes", MES]);
+      });
+
+    it("se pasa al Mes cuando ya llegó y no se ha pintado: se lee, porque ya no se tiene", async () => {
+      const v = r.pintar(useConMes);
+      const unos = v.releerUnos(CAMBIO, hasta("11"), null);
+      await llega("miServicioDeUnos", UNOS);
+      expect(await unos).toBe(true);
+      v.ir(alMes);
+      expect(r.pintar(useConMes).camino?.vista).toBe("mes");
+      await llega("otra semana", { mes: MES, huella: en(12) });
+      const { carga } = r.pintar(useConMes);
+      expect([carga.vista, carga.mes]).toEqual(["mes", MES]);
+    });
+  });
 });
 
 describe("en teléfono", () => {

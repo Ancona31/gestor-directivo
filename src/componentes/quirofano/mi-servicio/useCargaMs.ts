@@ -294,6 +294,8 @@ export function useCargaMs(
         const { semana: se, general: ge, vigilado: v, carga: pagina, lugar: esta } = ahora.current;
         if (se !== antes.semana || ge !== antes.general || pedido.current || releyendo.current)
           return !pedido.current && !releyendo.current && llegaHasta(v.huella, hasta);
+        // Mientras tanto se pasó al Mes: la que lo trae al día es la completa.
+        if (esta.vista === "mes") return false;
         const junto = unirLoDeUnos({ cola: ge.cola, semana: { ...se, lectura: vista } }, r);
         if (!junto) return false;
         const general = {
@@ -309,7 +311,11 @@ export function useCargaMs(
         setBase((b) => (b.mes ? { ...b, mes: undefined } : b));
         setPropio({ semana: junto.semana });
         // La siguiente puede empezar antes de que esto se pinte: se une sobre lo de ahora.
-        ahora.current = { ...ahora.current, general, semana: junto.semana };
+        // El mes ya no se tiene: pasar a él en este instante lo lee.
+        ahora.current = {
+          ...ahora.current,
+          ...{ general, semana: junto.semana, loTiene: () => false },
+        };
         tirarSi(r.ids, quienes.dias);
         // Lo de los demás sigue siendo de la última lectura completa: esa huella se recuerda.
         if (mismo(esta, pagina))
@@ -324,8 +330,9 @@ export function useCargaMs(
   /** Ir a un día, semana o mes. Lo que ya se tiene se abre en el acto. */
   const ir = (d: DestinoMs) => {
     // Si va en camino a otro lado, también se pide: manda lo último que se tocó.
-    if (!camino && loTiene(d)) {
+    if (!camino && ahora.current.loTiene(d)) {
       setLugar(d);
+      ahora.current = { ...ahora.current, lugar: d };
       window.history.replaceState(null, "", direccion(d));
     } else void leer({ ...d, parada: "nueva" });
   };
@@ -338,7 +345,10 @@ export function useCargaMs(
       const { lugar: esta, hoy: h, loTiene: tiene } = ahora.current;
       const d = destinoDe(q.get("vista"), q.get("fecha"), h);
       if (pedido.current || !tiene(d)) void leer({ ...d, parada: "misma" });
-      else if (!mismo(d, esta)) setLugar(d);
+      else if (!mismo(d, esta)) {
+        setLugar(d);
+        ahora.current = { ...ahora.current, lugar: d };
+      }
     };
     window.addEventListener("popstate", alVolver);
     return () => window.removeEventListener("popstate", alVolver);
