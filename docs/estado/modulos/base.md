@@ -2,6 +2,12 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 32 (2-ene-2027, 03:02 UTC). Vale sobre las de abajo.** Se suma a la 31.
+> - **Por resolver antes de encender:** `censo-impreso.spec.ts:125`, encendido, pidió un PDF de más (5 en vez de 4; `ModalImprimir.tsx`, `useCambiosEnVivo`). Sospecha, sin comprobar: guardar el estilo de impresión escribe en `vistas_de_censo`, que se le anota a su dueño como `ajuste` (1569), y su propia pantalla relee y vuelve a pedir el PDF. Apagado, esa tabla no avisaba a nadie (prueba 690). Salida posible: que no despierte a la propia pantalla, o no anotarla. Si cambia la base, va en la 1571 o pide número al PM; Piso ya pasó la 1569 como está.
+> - `cadz2.sh` termina con `lzimp1.log` y `lzimp0.log` (esa prueba 5 veces, encendido y apagado; «FINIMP1», «FINIMP0»). Las caídas de `censo-impreso` en WebKit son de esta máquina: no está instalado (`E2E_WEBKIT=0`).
+> - `al-instante:137` encendido: al terminar la sesión la app se cierra casi al momento; es la prueba, ajustada en `fase3z`. El PM decidió que la hoja a medio escribir se queda como está.
+> - **Trampa:** no compilar `fase3z` ni cambiar sus e2e mientras corre `cadz2.sh`.
+
 > **NOTA 31 (2-ene-2027, 02:58 UTC). Vale sobre las de abajo.** 490 y **491 (A, migración 1569) unidos**, apagados.
 > - **Números nuevos (PM):** encender es la **1571**; 1559 y 1565 ya no se usan; 1570 es de Piso. **PM, 02:52:** «Pasa el 492 a `develop` y sigue. La hoja a medio escribir al quitar un acceso se queda como está. … Para encender hace falta, con 491 y 492 dentro, la medición de Rendimiento con 50 personas y la vuelta encendida completa.» Y «No se enciende sin los dos» arreglos de Piso: los dos pasaron.
 > - **492 (B)**, 94e90fa39, base `develop`: CI corriendo. Lleva el arreglo de la respuesta vieja que llega tarde (`esPosterior`, `conRenglones`, `sumar`, `lectura-por-cambios.ts`): **Piso, pasa**. Le falta a Piso el navegador encendido y a Rendimiento su dictamen.
