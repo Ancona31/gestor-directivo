@@ -83,7 +83,11 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 08:40 UTC (el más nuevo)
+## RELEVO 2-ene, 08:45 UTC (el más nuevo)
+- **176-B: Base dio permiso** para `censo/renglones.ts`, `_piso/por-paciente.ts`, `lecturas-aparte.ts`, `por-cambios.ts` y la clase propia de `rol_tratante`. Condiciones de la clase: que la oigan todas las pantallas que hoy oyen `guardia` y enseñan al tratante (Quirófano incluido, si lo enseña); que esté en la lista completa de clases y en las pruebas que la comparan (1557); que lleve el internamiento como sujeto.
+- **Orden:** primero entra A de Base (`base/176-menos-consultas`, toca casi los mismos archivos; mandará el sha) y B va encima. Se empieza solo cuando Rendimiento confirme.
+
+## RELEVO 2-ene, 08:40 UTC
 - **503 (179) UNIDO.** 173, 174 y 179 terminados. **Siguen:** 176-B (1581, espera a Rendimiento y el permiso de Base) y 178 (espera a Ángel).
 
 ## RELEVO 2-ene, 08:35 UTC
