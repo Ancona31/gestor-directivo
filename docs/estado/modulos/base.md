@@ -2,6 +2,14 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 34 (2-ene-2027, 05:30 UTC). Vale sobre las de abajo.**
+> - **Encender es la 1574** (PM, 04:58). Antes entran 495 de Quirófano (1572) y 499 de Piso (1573). El 498 (arreglo de la prueba 1570) ya está unido.
+> - **497** en ac9f60d15 (rama `base/fase-3-encender`, copia `scratchpad/unirz`; `fase3z` solo corre el navegador). **Acceso: pasa.** Falta Rendimiento.
+> - PM, 04:48: en las pruebas ajustadas, «di en el PR cuáles y qué siguen comprobando». Está la tabla en el PR (`scratchpad/z.md` es su cuerpo).
+> - **Navegador encendido:** pasó todo Piso, Quirófano, en vivo, Material y dos personas. Corre lo que queda: `cadz5.sh` (`lz5.log`, «FIN5»). WebKit no cuenta (`E2E_WEBKIT=0`).
+> - **Trampa:** el disco se llenó a las 04:58 y tumbó dos corridas; las caídas de un milisegundo eran eso. Mirar `df -h` antes de crear bases o copias, y no correr dos vueltas a la vez.
+> - **Después:** al entrar 495 y 499, traer `develop`, repetir 1574 y 999 en base nueva y el ensayo sin superusuario, marcar el navegador en el PR, CI verde y REPORTE al PM.
+
 > **NOTA 33 (2-ene-2027, 04:20 UTC). Vale sobre las de abajo.** 492 unido (4d96dec23); Piso y Rendimiento lo pasaron.
 > - **PM, 04:06:** «Abre ya el PR que enciende (1571) sobre `develop`, con las dos pruebas que faltan en navegador: quitar el acceso con la pantalla abierta, y bloquear y desbloquear. Revisan Acceso y Rendimiento. Si el 494 de Piso (1570) no ha entrado cuando estés en verde, el tuyo espera: ya solo le falta el navegador.»
 > - **497 (encender)** abierto, ed7c618d6, con `develop` y el 492 dentro; enviado a Acceso y a Rendimiento. Lleva las dos pruebas, lo de «Mi vista» (nota 32, resuelto: la 1571 deja de anotarla) y lo menor de Piso en `lectura-por-cambios.ts`.
