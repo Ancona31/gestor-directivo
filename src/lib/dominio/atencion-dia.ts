@@ -29,17 +29,17 @@ const estadoDe = (t: TurnoAfuera): EstadoDeCasilla =>
 
 /** Un lugar por turno: los dados, en su orden, y después los que quedan. */
 export function casillasDelDia(
-  a: Pick<Atencion, "turnos" | "pasaron" | "quedan">,
+  a: Pick<Atencion, "turnos" | "pasaron" | "quedan" | "siguiente">,
 ): CasillaDelDia[] {
   const dados = [...a.pasaron, ...a.turnos]
     .sort((x, y) => x.numero - y.numero)
     .map((turno) => ({ numero: turno.numero, estado: estadoDe(turno), turno }));
-  const ultimo = dados.at(-1)?.numero ?? 0;
+  const primero = Math.max(a.siguiente, (dados.at(-1)?.numero ?? 0) + 1);
   const libres = Math.max(0, Math.min(a.quedan, A_LA_VISTA - dados.length));
   return [
     ...dados,
     ...Array.from({ length: libres }, (_, i) => ({
-      numero: ultimo + 1 + i,
+      numero: primero + i,
       estado: "libre" as const,
       turno: null,
     })),
@@ -69,6 +69,15 @@ export function cuentaDelDia(
 
 export const esperanAfuera = (a: Pick<Atencion, "turnos">) =>
   a.turnos.filter((t) => !t.llamado).length;
+
+/** «Hay 2 turnos de personas sin expediente aquí»; null, ninguno de los que esperan. */
+export function avisoSinExpediente(a: Pick<Atencion, "turnos">): string | null {
+  const n = a.turnos.filter((t) => t.sinExpediente).length;
+  if (!n) return null;
+  return n === 1
+    ? "Hay 1 turno de una persona sin expediente aquí"
+    : `Hay ${n} turnos de personas sin expediente aquí`;
+}
 
 /** Lo de arriba de la tarjeta. `lugares` null: no hay número que enseñar. */
 export function comoVaElDia(a: Atencion): {

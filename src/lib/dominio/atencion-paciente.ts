@@ -182,6 +182,8 @@ export interface InicioDelPaciente {
   } | null;
   /** Hoy ya entró con el jefe, y su turno terminó. */
   paso: boolean;
+  /** El jefe quitó su turno de hoy, y no ha sacado otro. */
+  quitado: boolean;
   /** Se encontró, y no tiene ninguna cirugía ni ingreso que decir. */
   sinPendientes: boolean;
   /** «De 8:00 a 11:00»; null, el servicio no da turnos. */
@@ -384,6 +386,7 @@ export function leerInicio(
         }
       : null,
     paso: o.paso === true,
+    quitado: o.quitado === true,
     sinPendientes: o.conocido === true && !piso && !cirugia,
     horario: t.config ? horarioCorto(t.config).replace("de", "De") : null,
     conQr,

@@ -121,6 +121,20 @@ export async function darPaso(
   return (data as { choque?: true }).choque ? malRefrescando(YA_SE_MOVIERON) : bien(undefined);
 }
 
+/** Quita el turno de quien no tiene expediente aquí y deja libre su lugar, o lo regresa como estaba. No se borra. */
+export async function quitarTurno(
+  { cliente }: SesionJefe,
+  turno: string,
+  quitar: boolean,
+  clave: string,
+): Promise<Salida> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("fn_quitar_turno", { p_turno: turno, p_quitar: quitar, p_clave: clave });
+  if (error) return mal(mensajeDeBase(error));
+  return (data as { choque?: true }).choque ? malRefrescando(YA_SE_MOVIERON) : bien(undefined);
+}
+
 /** `parte`: la que no se guardó; las de antes ya quedaron. */
 export type ResultadoDelHorario = Resultado & { parte?: number };
 

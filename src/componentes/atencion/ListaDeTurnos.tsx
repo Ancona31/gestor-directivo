@@ -15,7 +15,7 @@ const PASTILLA: Partial<Record<string, string>> = {
 
 /** Los turnos de hoy y los lugares libres: en grande en la tele y en chico en la pantalla del jefe. Todo mide en `em`. */
 export function ListaDeTurnos({ turnos }: { turnos: LaLista }) {
-  const { ahora, lista, libres, sinTurnos } = turnos;
+  const { ahora, lista, libres, siguiente, sinTurnos } = turnos;
   if (sinTurnos && !ahora && !lista.length)
     return (
       <div className="lista-turnos" data-sin-turnos>
@@ -23,7 +23,7 @@ export function ListaDeTurnos({ turnos }: { turnos: LaLista }) {
         <p>{sinTurnos.texto}</p>
       </div>
     );
-  const casillas = casillasDeLaLista(lista, libres);
+  const casillas = casillasDeLaLista(lista, libres, siguiente);
   const muchas = casillas.length > CASILLAS_EN_CUATRO;
   return (
     <div className="lista-turnos" data-muchas={muchas || undefined}>
