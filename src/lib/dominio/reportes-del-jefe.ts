@@ -220,29 +220,40 @@ const enUnRenglon = (todas: string[]) =>
       return minuscula(seguido ? t.replace(/^faltan? /i, "") : t);
     })
     .join(", ");
-const queLeFalta = (cosas: string[]) => enUnRenglon(cosas) || "Nada, lista para programar";
+const NADA = "Nada, lista para programar";
+
+const estadoALaVista = (p: EnPiso, ahora: Date): EstadoEstancia =>
+  p.demorada ? "alta_demorada" : estadoEfectivo(p.estado, p.prealta_hasta, ahora);
+/** «En evolución: curaciones», como en el Censo. El motivo es del estado guardado: si se ve otro, no lleva. */
+function estadoYMotivo(p: EnPiso, ahora: Date): string {
+  const estado = estadoALaVista(p, ahora);
+  const motivo =
+    estado !== p.estado
+      ? null
+      : estado === "alta_demorada"
+        ? causaDeDemora(p.estado_motivo)
+        : p.estado_motivo?.trim();
+  return motivo ? `${ETIQUETA_ESTADO[estado]}: ${minuscula(motivo)}` : ETIQUETA_ESTADO[estado];
+}
+/** Sin nada que falte, ¿ya se le puede dar fecha? La suspendida de quien empeoró o va de alta, no. */
+const listaParaProgramar = (p: EnPiso) => Boolean(p.directo) || p.estado === "listo_para_programar";
 
 /** La razón por la que sigue en piso, con las palabras del Censo. */
 export function queLoDetiene(p: EnPiso, hoy: string, ahora: Date): string {
-  const estado = p.demorada ? "alta_demorada" : estadoEfectivo(p.estado, p.prealta_hasta, ahora);
-  const con = (motivo: string | null) =>
-    motivo?.trim()
-      ? `${ETIQUETA_ESTADO[estado]}: ${minuscula(motivo.trim())}`
-      : ETIQUETA_ESTADO[estado];
-  // La causa se anota al marcarla; si se demoró sola, todavía no hay.
-  if (estado === "alta_demorada")
-    return con(p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : null);
+  const estado = estadoALaVista(p, ahora);
+  if (estado === "alta_demorada") return estadoYMotivo(p, ahora);
   if (p.fecha_cirugia)
     return p.fecha_cirugia === hoy ? "Cirugía hoy" : `Cirugía el ${fechaCorta(p.fecha_cirugia)}`;
   if (p.espera) {
     const faltan = faltasEnPiso(p).map((t) =>
       t === FALTA_MATERIAL ? "Espera material de osteosíntesis" : t,
     );
-    return enUnRenglon(faltan) || "Listo para programar, espera la fecha";
+    if (faltan.length) return enUnRenglon(faltan);
+    if (listaParaProgramar(p)) return "Listo para programar, espera la fecha";
   }
   if (p.con_servicio) return `Con ${p.con_servicio}`;
   if (estado === "prealta" || estado === "listo_para_alta") return ETIQUETA_ESTADO[estado];
-  if (p.estado_motivo?.trim()) return con(p.estado_motivo);
+  if (p.estado_motivo?.trim()) return estadoYMotivo(p, ahora);
   return enUnRenglon(p.pendientes.map((x) => textoBasePendiente(x))) || ETIQUETA_ESTADO[estado];
 }
 
@@ -296,16 +307,15 @@ function estancia(r: ReportesCrudo, ahora: Date): Reporte {
 
 const enCama = (cama: string | null) => (cama ? `Piso, cama ${cama}` : "Piso, sin cama");
 
-function espera(r: ReportesCrudo): Reporte {
+function espera(r: ReportesCrudo, ahora: Date): Reporte {
   const fila = (
     p: Persona & { diagnostico: Diagnostico; procedimiento?: string | null },
     donde: string,
     desde: string,
-    faltan: string[],
+    falta: string,
     incapacidad: number | null | "piso",
   ): Renglon & { dias: number } => {
     const dias = Math.max(0, diasEntre(desde, r.hoy));
-    const falta = queLeFalta(faltan);
     const deIncapacidad =
       typeof incapacidad === "number"
         ? `${incapacidad} ${plural(incapacidad, "día", "días")}`
@@ -335,13 +345,21 @@ function espera(r: ReportesCrudo): Reporte {
   const renglones = [
     ...r.piso
       .filter((p) => p.espera)
-      .map((p) => fila(p, enCama(p.cama), p.espera_desde ?? p.ingreso, faltasEnPiso(p), "piso")),
+      .map((p) =>
+        fila(
+          p,
+          enCama(p.cama),
+          p.espera_desde ?? p.ingreso,
+          enUnRenglon(faltasEnPiso(p)) || (listaParaProgramar(p) ? NADA : estadoYMotivo(p, ahora)),
+          "piso",
+        ),
+      ),
     ...r.externa.map((x) =>
       fila(
         x,
         x.internado ? enCama(x.cama) : x.urgencia ? "Urgencias" : "Consulta externa",
         x.espera_desde,
-        faltasDeExterna(x),
+        enUnRenglon(faltasDeExterna(x)) || NADA,
         x.incapacidad_dias,
       ),
     ),
@@ -502,7 +520,7 @@ export function armarReportes(r: ReportesCrudo, ahora: Date): ReportesDelJefe {
     servicio: r.servicio,
     reportes: {
       estancia: estancia(r, ahora),
-      espera: espera(r),
+      espera: espera(r, ahora),
       procedimientos: procedimientos(r),
       suspendidas: suspendidas(r),
     },

@@ -139,7 +139,10 @@ describe("reportes del jefe", () => {
   it("qué lo detiene: la cirugía, lo que falta para ella o su pendiente", () => {
     const d = (x: Partial<EnPiso>) => queLoDetiene(enPiso(x), HOY, AHORA);
     expect(d({ fecha_cirugia: HOY })).toBe("Cirugía hoy");
-    expect(d({ espera: true })).toBe("Listo para programar, espera la fecha");
+    expect(d({ espera: true, estado: "listo_para_programar" })).toBe(
+      "Listo para programar, espera la fecha",
+    );
+    expect(d({ espera: true, directo: true })).toBe("Listo para programar, espera la fecha");
     expect(
       d({ espera: true, material: { requiere: true, elegido: true, estado: "pendiente" } }),
     ).toBe("Espera material de osteosíntesis");
@@ -181,6 +184,28 @@ describe("reportes del jefe", () => {
     const { espera } = armar({ externa: [deExterna({ urgencia: true, suspendida: "Sangre" })] });
     expect(textos(espera)[3]).toBe("Urgencias");
     expect(textos(espera)[6]).toBe("Falta: sangre");
+  });
+
+  it("en espera: sin nada que falte, solo dice «lista» si se le puede dar fecha", () => {
+    const falta = (x: Partial<EnPiso>) =>
+      [
+        textos(armar({ piso: [enPiso({ espera: true, ...x })] }).espera)[6],
+        queLoDetiene(enPiso({ espera: true, ...x }), HOY, AHORA),
+      ] as const;
+    expect(falta({ estado: "listo_para_programar" })).toEqual([
+      "Nada, lista para programar",
+      "Listo para programar, espera la fecha",
+    ]);
+    // Suspendida y hoy en evolución, en prealta o lista para alta: su estado, como en el Censo.
+    const evolucion = "En evolución: se agravó";
+    expect(falta({ estado: "en_evolucion", estado_motivo: "Se agravó" })).toEqual([
+      evolucion,
+      evolucion,
+    ]);
+    expect(falta({ estado: "prealta", prealta_hasta: "2027-01-02T18:00:00Z" })).toEqual([
+      "Prealta",
+      "Prealta",
+    ]);
   });
 
   it("en espera: junta estudios, vencidos, material y lo que faltó al suspenderla", () => {
