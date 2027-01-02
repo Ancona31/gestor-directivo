@@ -1144,3 +1144,6 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **Falta:** esos resultados, el cuerpo del PR, y el REPORTE al Project Manager.
 - **2-ene-2027, 12:30 UTC · 175 (manda sobre las 12:06):** PR 506, punta 5977a93fb. Sobre la anterior (1a1dc2779) pasaron Piso, Rendimiento y Base, con MCP, y la CI. Piso halló una falla leve (pasar al Mes en computadora mientras llega una lectura corta borraba el mes): corregida con tres pruebas.
   - **Falta sobre 5977a93fb:** CI, tanda de navegador (`final175e.log`) y que confirmen Piso, Rendimiento y Base. Después, actualizar el cuerpo del PR (`pr175b.md`) y un solo REPORTE al Project Manager.
+- **2-ene-2027, 12:29 UTC · 175 (manda sobre la nota anterior):** Piso, Rendimiento y Base pasaron 5977a93fb, con MCP. El Project Manager pidió traer `develop` con el 504 (migración 1580) y probar los dos juntos: **PR 506, punta 0fea2276a**; unitarias, 6003 de 6003.
+  - **Corre ahí** la CI y la tanda de navegador de Mi servicio y en vivo, encendido y apagado (`final175f.log`; la pila `qx-selector` ya tiene la 1580).
+  - **Falta:** con eso en verde, pedir a los tres que confirmen en ese sha (una sola vez), actualizar el cuerpo del PR (`pr175b.md`) y un solo REPORTE al Project Manager.
