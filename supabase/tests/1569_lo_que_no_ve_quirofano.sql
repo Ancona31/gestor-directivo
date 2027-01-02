@@ -139,7 +139,7 @@ begin
   end loop;
 end $$;
 
--- «Mi vista» del censo y el estilo de impresión: guardarlos no relee la pantalla de nadie, en ningún hospital (1571).
+-- «Mi vista» del censo y el estilo de impresión: guardarlos no relee la pantalla de nadie, en ningún hospital (1574).
 do $$
 declare h text;
 begin

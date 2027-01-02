@@ -12,6 +12,15 @@ export const esLecturaAparte = (r: Request) =>
 export const rutaAparte = (nombre: NombreDeLectura) => new RegExp(`/api/lecturas/${nombre}(\\?|$)`);
 
 /**
+ * ¿Trae lo que cambió, con el registro de cambios encendido? La pregunta (`cambiosDesde`) y lo de esos pacientes: hace
+ * las veces de la página releída.
+ */
+export const esPorCambios = (r: Request) =>
+  /\/api\/lecturas\/(cambiosDesde|renglonesDelCenso|\w+PorPaciente)$/.test(
+    new URL(r.url()).pathname,
+  );
+
+/**
  * ¿Esta respuesta trae la página releída? Por `router.refresh()` (GET) o por una acción que la refresca
  * (`releerPantalla`, con la que Quirófano se pone al día): Next la marca con una cabecera.
  */
@@ -91,7 +100,7 @@ export async function demorarViajes(page: Page, ms: number) {
 
 /**
  * La lista se queda como está hasta soltarla: cada acción contesta lo suyo sin la pantalla releída que viene con ella
- * (`t`), y nada llega en vivo. Así pasa un momento con la red lenta. `sinId`: la base no dijo cuál quedó abierto.
+ * (`t`), y nada llega en vivo ni por el registro de cambios. Así pasa un momento con la red lenta. `sinId`: la base no dijo cuál quedó abierto.
  */
 export async function conLaListaDeAntes(page: Page, sinId = false) {
   let soltar = () => {};
@@ -100,7 +109,7 @@ export async function conLaListaDeAntes(page: Page, sinId = false) {
   await page.route("**/*", async (ruta) => {
     const r = ruta.request();
     if (!detenida) return ruta.fallback();
-    if (r.method() === "GET" && r.headers()["rsc"]) {
+    if (esPorCambios(r) || (r.method() === "GET" && r.headers()["rsc"])) {
       await suelta;
       return ruta.fallback();
     }

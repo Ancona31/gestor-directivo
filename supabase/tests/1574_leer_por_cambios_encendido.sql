@@ -1,4 +1,4 @@
--- 1571 · El registro de cambios nace encendido, servicio por servicio, y se apaga sin tocar al vecino. Dos hospitales.
+-- 1574 · El registro de cambios nace encendido, servicio por servicio, y se apaga sin tocar al vecino. Dos hospitales.
 begin;
 \ir lib/dos_hospitales.sql
 create function pg_temp.encendidos(p_unidad uuid) returns text language sql as $$
