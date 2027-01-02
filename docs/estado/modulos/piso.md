@@ -84,7 +84,7 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
 ## RELEVO 2-ene, 12:40 UTC (el más nuevo)
-- **506 de Quirófano (1a1dc2779): «pasa»**, con una falla leve sugerida (tocar Mes mientras va la lectura corta). Si manda otro sha, revisar solo ese diff. Árbol y base de la revisión, borrados. Navegador libre.
+- **506 de Quirófano: «pasa» sobre 5977a93fb**, ya con la falla del Mes corregida; cerrado de parte de Piso. Árbol y base de la revisión, borrados. Navegador libre.
 - **176-B** espera la simulación de Rendimiento y el 504; **178**, a Ángel.
 
 ## RELEVO 2-ene, 11:50 UTC
