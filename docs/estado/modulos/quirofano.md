@@ -1131,3 +1131,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
     - **Corre ahora** la tanda ancha con el registro encendido y apagado (`tanda175.sh`, resultado en `tanda175.log` del scratchpad).
     - **Falta:** esa tanda, las unitarias completas, `verificar`, formato y build sobre la punta final; PR a `develop` cuando se una el 505, o dicho que va encima; revisión de Piso y Rendimiento.
   - Después, volver a medir junto con el 176 de Piso.
+- **2-ene-2027, 11:20 UTC · 175 (manda sobre las 09:30):** PR 505 (base) **unido**. **PR 506 (pantalla), rama `qx-lectura-corta-pantalla`, punta c0d18020c, suscrito:** pedida la revisión a Piso y a Rendimiento, con MCP; faltan ellos y la CI. Con todo en verde: REPORTE al Project Manager con el sha y los dos límites del PR. Tope de la lectura corta: 8, como el Censo. Pruebas de navegador en verde, encendido y apagado. Después, medir junto con el 176 de Piso y borrar las bases `q175`, `q1579` y `b1579`.
