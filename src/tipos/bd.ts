@@ -487,6 +487,9 @@ export type Database = {
 "avisos_programacion":
 { Args: { "e": Omit<Database["public"]['Tables']["estancias"]['Row'], Database["public"]['Tables']["estancias"]['ComputedFields']> }; Returns: Json
                            },
+"baja_regresa_pendientes":
+{ Args: { "p_cambio": number,"p_persona": string }; Returns: undefined
+                           },
 "banderas_labs":
 { Args: { "b": Json,"parte"?: string }; Returns: Json
                            },
@@ -594,6 +597,9 @@ export type Database = {
                            },
 "cambio_de_activo":
 { Args: { "p_persona": string }; Returns: number
+                           },
+"cambio_tras_la_baja":
+{ Args: { "b": unknown,"p_pendiente": string }; Returns: boolean
                            },
 "cambios_de_la_sesion":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -913,6 +919,9 @@ export type Database = {
                            },
 "cirujano_para_elegir":
 { Args: { "x": Omit<Database["public"]['Tables']["personal"]['Row'], Database["public"]['Tables']["personal"]['ComputedFields']> }; Returns: Json
+                           },
+"clase_del_pendiente":
+{ Args: { "p_tipo": Database["public"]['Enums']["tipo_pendiente"] }; Returns: string
                            },
 "clave_de_cama":
 { Args: { "p_cama": string,"p_servicio": string }; Returns: string
@@ -3964,7 +3973,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "huella_de_quirofano":
-{ Args: { p_desde: string; p_hasta: string }; Returns: string
+{ Args: { "p_desde": string,"p_hasta": string }; Returns: string
                            },
 "huella_hoja_quirurgica":
 { Args: { "e": Json }; Returns: string
@@ -6813,6 +6822,9 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: {
               "sesion": Database["public"]['Tables']["sesiones_dispositivo"]['Row'],"zona_horaria": string
             }[]
+                           },
+"sigue_desde":
+{ Args: { "p_desde": string,"p_persona": string,"p_servicio": string }; Returns: boolean
                            },
 "sigue_en_rotacion":
 { Args: { "p_persona": string }; Returns: boolean
