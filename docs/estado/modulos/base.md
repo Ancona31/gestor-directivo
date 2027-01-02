@@ -2,6 +2,13 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 40 (2-ene-2027, 12:55 UTC). Vale sobre las de abajo.**
+> - **504 unido** (9872d5100): la 1580 entró sin error en el ambiente de pruebas y la versión está publicada.
+> - **506:** dictamen de Base, pasa, confirmado en 5977a93fb.
+> - **C: PR 507** (`base/176-esperar-menos`, a69f4d649, copia `scratchpad/arr1570`). El PM (12:50): «Ábrelo con 150 ms… Revisa Rendimiento en la app… el 506 entra primero y luego tú traes `develop`. Avísame cuando esté listo para unir.» Ya sabe que guardar seguido con 47 personas pasa de 0.2 s también con 400 ms (medida: `t176/zz-guardar.spec.ts`, `medg2.sh`, `medg.txt`).
+> - **Falta en el 507:** traer `develop` al entrar el 506, repetir `src/lib/en-vivo` y las tres de navegador, CI en verde y el dictamen de Rendimiento en el sha final; luego, REPORTE al PM.
+> - **B de Piso (1581):** autorizado a tocar `leerPorPaciente` en `leer-renglones.ts`. Al revisar: el aviso del jefe llega a la hoja en las cinco lecturas y con el cursor más nuevo; `yaLeidos` con lista vacía da true y no debe ahorrar la lectura; `[]` nunca se vuelve null; `rol_tratante` con clase propia en el mismo PR; `decisiones_r1`, suplencias y asignaciones no cambian renglones; `juntarCenso` sigue dando null si cambian quiénes están, el orden o el día.
+
 > **NOTA 39 (2-ene-2027, 12:15 UTC). Vale sobre las de abajo.**
 > - **504 (pedido 176, parte A)** en b425ea312: CI en verde, sin conflictos; navegador 21 de 21 en ese sha y antes 526 encendido y 59 apagado (Safari sin probar). **Piso: pasa.** Falta **Rendimiento**, sobre ese mismo sha. Con él, REPORTE al PM con el sha final. Si `develop` se mueve, se trae, se vuelve a probar y los dictámenes se piden sobre el sha nuevo.
 > - **506 de Quirófano (pedido 175):** el PM pidió revisar solo el cambio a `en-vivo/desde.ts`. Dictamen enviado a Quirófano sobre 1a1dc2779: **pasa**, MCP sí. Se junta con el 504 sin conflictos; la unión no se ha probado corriendo.
