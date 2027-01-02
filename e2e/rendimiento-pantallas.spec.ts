@@ -13,6 +13,7 @@ import {
   idDe,
   ipDePrueba,
   motivoSinSupabase,
+  POR_CAMBIOS,
   PIN_DE_PRUEBA,
   psql,
   sembrarJefatura,
@@ -264,7 +265,7 @@ test("volver a la pestaña: sin cambios no relee; con cambios, sí; muy viejo o 
   // La comparación no llega: se relee como siempre.
   n.lecturas = 0;
   let comparo = 0;
-  await page.route(rutaAparte("versionDelPiso"), (ruta) => {
+  await page.route(rutaAparte(POR_CAMBIOS ? "cambiosDesde" : "versionDelPiso"), (ruta) => {
     comparo += 1;
     return ruta.abort("connectionreset");
   });
