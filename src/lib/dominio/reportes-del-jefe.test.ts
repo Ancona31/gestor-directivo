@@ -34,6 +34,7 @@ const enPiso = (x: Partial<EnPiso> = {}): EnPiso => ({
   estado: "en_evolucion",
   estado_motivo: null,
   prealta_hasta: null,
+  demorada: false,
   con_servicio: null,
   fecha_cirugia: null,
   pendientes: [],
@@ -45,6 +46,7 @@ const deExterna = (x: Partial<DeExterna> = {}): DeExterna => ({
   procedimiento: "Prótesis de rodilla",
   espera_desde: "2026-11-20",
   internado: false,
+  urgencia: false,
   cama: null,
   vencidos: [],
   material: null,
@@ -148,6 +150,13 @@ describe("reportes del jefe", () => {
       }),
     );
     expect(d({ espera: true, faltan })).toBe("Falta hemoglobina, plaquetas, tele de tórax");
+    expect(d({ espera: true, faltan: [faltan[0], faltan[0]] })).toBe("Falta hemoglobina");
+    expect(d({ estado: "listo_para_alta", estado_motivo: "x", demorada: true })).toBe(
+      "Alta demorada",
+    );
+    expect(d({ estado: "alta_demorada", estado_motivo: "Sin ambulancia", demorada: true })).toBe(
+      "Alta demorada: sin ambulancia",
+    );
     expect(d({ con_servicio: "Medicina Interna" })).toBe("Con Medicina Interna");
   });
 
@@ -166,6 +175,12 @@ describe("reportes del jefe", () => {
     expect(textos(espera, 1).at(-1)).toBe("No tiene");
     expect(textos(espera, 2)[3]).toBe("Piso, cama 12");
     expect(textos(espera, 2).at(-1)).toBe("");
+  });
+
+  it("en espera: la urgencia que se suspendió sin internarse", () => {
+    const { espera } = armar({ externa: [deExterna({ urgencia: true, suspendida: "Sangre" })] });
+    expect(textos(espera)[3]).toBe("Urgencias");
+    expect(textos(espera)[6]).toBe("Falta: sangre");
   });
 
   it("en espera: junta estudios, vencidos, material y lo que faltó al suspenderla", () => {

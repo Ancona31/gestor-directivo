@@ -46,6 +46,8 @@ export interface EnPiso extends Persona {
   estado: EstadoEstancia;
   estado_motivo: string | null;
   prealta_hasta: string | null;
+  /** Marcada, o lista para alta más tiempo del que dice Configuración (0422). */
+  demorada: boolean;
   con_servicio: string | null;
   fecha_cirugia: string | null;
   pendientes: { tipo: TipoPendiente; descripcion: string | null; datos?: unknown }[];
@@ -62,6 +64,8 @@ export interface DeExterna extends Persona {
   procedimiento: string | null;
   espera_desde: string;
   internado: boolean;
+  /** Llegó de urgencia, se suspendió y no está internado. */
+  urgencia: boolean;
   cama: string | null;
   vencidos: PuntoProtocolo[];
   material: Material | null;
@@ -207,9 +211,9 @@ function faltasDeExterna(x: DeExterna): string[] {
   ];
 }
 /** «Falta VPO, laboratorios vencidos». */
-const enUnRenglon = (cosas: string[]) =>
-  cosas
-    .map((t, i) => {
+const enUnRenglon = (todas: string[]) =>
+  [...new Set(todas)]
+    .map((t, i, cosas) => {
       if (!i) return t;
       // «Falta hemoglobina, plaquetas»: no se repite «falta» en cada uno.
       const seguido = /^faltan? /i.test(t) && /^faltan? /i.test(cosas[i - 1]);
@@ -220,12 +224,14 @@ const queLeFalta = (cosas: string[]) => enUnRenglon(cosas) || "Nada, lista para 
 
 /** La razón por la que sigue en piso, con las palabras del Censo. */
 export function queLoDetiene(p: EnPiso, hoy: string, ahora: Date): string {
-  const estado = estadoEfectivo(p.estado, p.prealta_hasta, ahora);
+  const estado = p.demorada ? "alta_demorada" : estadoEfectivo(p.estado, p.prealta_hasta, ahora);
   const con = (motivo: string | null) =>
     motivo?.trim()
       ? `${ETIQUETA_ESTADO[estado]}: ${minuscula(motivo.trim())}`
       : ETIQUETA_ESTADO[estado];
-  if (estado === "alta_demorada") return con(causaDeDemora(p.estado_motivo));
+  // La causa se anota al marcarla; si se demoró sola, todavía no hay.
+  if (estado === "alta_demorada")
+    return con(p.estado === "alta_demorada" ? causaDeDemora(p.estado_motivo) : null);
   if (p.fecha_cirugia)
     return p.fecha_cirugia === hoy ? "Cirugía hoy" : `Cirugía el ${fechaCorta(p.fecha_cirugia)}`;
   if (p.espera) {
@@ -333,7 +339,7 @@ function espera(r: ReportesCrudo): Reporte {
     ...r.externa.map((x) =>
       fila(
         x,
-        x.internado ? enCama(x.cama) : "Consulta externa",
+        x.internado ? enCama(x.cama) : x.urgencia ? "Urgencias" : "Consulta externa",
         x.espera_desde,
         faltasDeExterna(x),
         x.incapacidad_dias,

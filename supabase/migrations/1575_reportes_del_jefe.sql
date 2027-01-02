@@ -17,7 +17,8 @@ declare
   v_hoy date := app.hoy_de_la_unidad(v_unidad);
   v_mes date := date_trunc('month', coalesce(p_mes, v_hoy))::date;
   v_fin date := (v_mes + interval '1 month')::date;
-  v_dias integer := (app.config_censo(v_servicio) ->> 'estancia_prolongada_dias')::integer;
+  v_censo jsonb := app.config_censo(v_servicio);
+  v_dias integer := (v_censo ->> 'estancia_prolongada_dias')::integer;
   c record;
   v_largos uuid[];
   v_esperan uuid[];
@@ -45,18 +46,20 @@ begin
 
     'piso', (select coalesce(jsonb_agg(jsonb_build_object(
         'id', e.id, 'cama', e.cama, 'paciente', pa.nombre_completo, 'nss', pa.nss,
-        'edad', app.quirofano_edad(pa.id, v_hoy, e.edad_al_ingreso),
+        -- Sin fecha de nacimiento, como en el censo: la de su ingreso más los años que pasaron.
+        'edad', app.quirofano_edad(pa.id, v_hoy, (e.edad_al_ingreso + extract(year from v_hoy) - extract(year from app.fecha_local(e.ingreso_en, v_zona)))::smallint),
         'diagnostico', jsonb_build_object('texto', e.diagnostico_texto, 'lado', e.lado,
           'descripcion', (select d.descripcion from public.cat_diagnosticos d where d.cie10 = e.diagnostico_cie10)),
         'ingreso', app.fecha_local(e.ingreso_en, v_zona), 'dias', app.dias_estancia_en(e, v_zona),
         'medico', (select m.nombre_completo from public.personal m where m.id = e.medico_tratante_id and m.servicio_id = v_servicio),
         'prolongada', e.id = any (v_largos), 'espera', e.id = any (v_esperan),
         'estado', e.estado, 'estado_motivo', e.estado_motivo, 'prealta_hasta', e.prealta_hasta,
+        'demorada', e.estado = 'alta_demorada' or app.alta_demorada_desde(e.estado, e.estado_desde, e.prealta_hasta, app.horas_demora_alta(v_censo), now()) is not null,
         'con_servicio', (select m.servicio_conjunto from public.manejos_conjuntos m
                           where m.estancia_id = e.id and m.servicio_id = v_servicio and m.concluido_en is null),
         'fecha_cirugia', (select p.fecha from public.cirugias x
                             join public.programaciones_quirofano p on p.cirugia_id = x.id and p.servicio_id = v_servicio and p.liberada_en is null
-                           where x.estancia_id = e.id and x.servicio_id = v_servicio and x.estado = 'programada' order by p.fecha limit 1),
+                           where x.estancia_id = e.id and x.servicio_id = v_servicio and x.estado = 'programada' order by p.fecha < v_hoy, p.fecha limit 1),
         'pendientes', (select coalesce(jsonb_agg(jsonb_build_object('tipo', x.tipo, 'descripcion', x.descripcion, 'datos', x.datos)
                                                  order by x.creado_en, x.id), '[]')
                          from public.pendientes x where x.estancia_id = e.id and x.servicio_id = v_servicio and x.estado = 'abierto'))
@@ -65,9 +68,9 @@ begin
         'espera_desde', app.fecha_local(greatest(e.ingreso_en, op.en), v_zona),
         'procedimiento', coalesce(app.procedimiento_de_cirugia(cx.procedimiento_planeado_texto, cx.procedimiento_planeado_id, cx.procedimiento_planeado_cie9),
                                   nullif(btrim(e.tratamiento_requerido), '')),
-        'faltan', case when dir.id is null then k.juicio -> 'motivos'
-                       else (select coalesce(jsonb_agg(m order by o), '[]') from jsonb_array_elements(k.juicio -> 'motivos') with ordinality y (m, o)
-                              where m ->> 'clave' = 'detencion') end,
+        -- «No requiere protocolo» y «ya no está en protocolo» no son algo que falte.
+        'faltan', (select coalesce(jsonb_agg(m order by o), '[]') from jsonb_array_elements(k.juicio -> 'motivos') with ordinality y (m, o)
+                    where case when dir.id is null then m ->> 'clave' not in ('sin_protocolo', 'estado') else m ->> 'clave' = 'detencion' end),
         'directo', dir.id is not null, 'grave', e.grave,
         'material', (select jsonb_build_object('requiere', y.m -> 'requiere', 'elegido', y.m -> 'solicitado', 'estado', y.m -> 'estado')
                        from (select app.material_de_estancia(e) as m offset 0) y),
@@ -87,10 +90,10 @@ begin
      where e.id = any (v_largos || v_esperan) and e.servicio_id = v_servicio),
 
     'externa', (select coalesce(jsonb_agg(jsonb_build_object(
-        'id', x.id, 'paciente', pa.nombre_completo, 'nss', pa.nss, 'edad', se.edad,
+        'id', x.id, 'paciente', pa.nombre_completo, 'nss', pa.nss, 'edad', coalesce(se.edad, app.quirofano_edad(pa.id, v_hoy, ur.edad)), 'urgencia', x.origen = 'urgencia',
         'diagnostico', jsonb_build_object('texto', app.diagnostico_de_cirugia(x.diagnostico_texto, x.diagnostico_cie10), 'lado', x.lado),
         'procedimiento', app.procedimiento_de_cirugia(x.procedimiento_planeado_texto, x.procedimiento_planeado_id, x.procedimiento_planeado_cie9),
-        'espera_desde', se.enviada_el, 'internado', en.id is not null, 'cama', en.cama,
+        'espera_desde', coalesce(se.enviada_el, app.fecha_local(x.solicitada_en, v_zona)), 'internado', en.id is not null, 'cama', en.cama,
         'vencidos', (select coalesce(jsonb_agg(v.punto order by v.o), '[]') from (values
                        (1, 'laboratorios', app.vence_protocolo(se.labs_fecha, c.laboratorios)),
                        (2, 'vpo', app.vence_protocolo(se.vpo_fecha, c.vpo)),
@@ -101,15 +104,18 @@ begin
         'incapacidad_dias', (select app.dias_de_incapacidad(i.inicio, v_hoy) from public.incapacidades i
                               where i.cirugia_id = x.id and i.servicio_id = v_servicio and i.cerrada_en is null
                               order by i.creado_en desc limit 1))
-      order by se.enviada_el, x.id), '[]')
+      order by coalesce(se.enviada_el, app.fecha_local(x.solicitada_en, v_zona)), x.id), '[]')
       from public.cirugias x
-      join public.solicitudes_externa se on se.cirugia_id = x.id and se.servicio_id = v_servicio
+      left join public.cirugia_urgencias ur on ur.cirugia_id = x.id and ur.servicio_id = v_servicio
+      left join public.solicitudes_externa se on se.cirugia_id = x.id and se.servicio_id = v_servicio
       join public.pacientes pa on pa.id = x.paciente_id and pa.unidad_id = v_unidad
       left join public.solicitudes_material sm on sm.cirugia_id = x.id and sm.servicio_id = v_servicio and sm.anulada_en is null
       left join lateral (select s.* from public.cirugia_suspensiones s
                           where s.cirugia_id = x.id and s.servicio_id = v_servicio and s.resuelta_en is null and s.anulada_en is null limit 1) su on true
       left join public.estancias en on en.paciente_id = x.paciente_id and en.servicio_id = v_servicio and en.egreso_en is null and en.invalidada_en is null and en.requiere_protocolo
-     where x.servicio_id = v_servicio and x.origen = 'externa' and se.retirada_en is null
+     where x.servicio_id = v_servicio
+       -- La urgencia que se suspendió sin estar internado también espera.
+       and (x.origen = 'externa' and se.id is not null and se.retirada_en is null or x.origen = 'urgencia' and x.estancia_id is null and x.estado = 'suspendida')
        and (x.estado = 'en_cola' or x.estado = 'suspendida' and su.tipo = 'suspendida' and coalesce(su.egreso_estancia_id, su.salida_estancia_id) is null)
        -- El que ya está en piso sale una vez, con su cama.
        and not coalesce(x.estancia_id = any (v_esperan) or en.id = any (v_esperan), false)),
@@ -117,7 +123,7 @@ begin
     'hechas', (select coalesce(jsonb_agg(h.fila order by h.fecha desc, h.entrada desc nulls last, h.id), '[]') from (
       select x.id, f.fecha, x.entrada_quirofano as entrada, jsonb_build_object(
         'id', x.id, 'fecha', f.fecha, 'paciente', pa.nombre_completo, 'nss', pa.nss,
-        'edad', app.quirofano_edad(pa.id, f.fecha, coalesce(e.edad_al_ingreso, se.edad)),
+        'edad', app.quirofano_edad(pa.id, f.fecha, coalesce(e.edad_al_ingreso, se.edad, ur.edad)),
         'diagnostico', jsonb_build_object('texto', coalesce(app.diagnostico_de_cirugia(x.diagnostico_texto, x.diagnostico_cie10), e.diagnostico_texto),
                                           'lado', coalesce(x.lado, e.lado)),
         'procedimiento', coalesce(
@@ -131,6 +137,7 @@ begin
         join public.pacientes pa on pa.id = x.paciente_id and pa.unidad_id = v_unidad
         left join public.estancias e on e.id = x.estancia_id and e.servicio_id = v_servicio
         left join public.solicitudes_externa se on se.cirugia_id = x.id and se.servicio_id = v_servicio
+        left join public.cirugia_urgencias ur on ur.cirugia_id = x.id and ur.servicio_id = v_servicio
         left join public.programaciones_quirofano p on p.cirugia_id = x.id and p.servicio_id = v_servicio and p.liberada_en is null
         cross join lateral (select coalesce(app.fecha_local(x.entrada_quirofano, v_zona), p.fecha, app.fecha_local(x.cerrada_en, v_zona)) as fecha) f
        where x.servicio_id = v_servicio and x.estado = 'realizada' and f.fecha >= v_mes and f.fecha < v_fin) h),
@@ -138,7 +145,7 @@ begin
     'suspendidas', (select coalesce(jsonb_agg(h.fila order by h.fecha desc, h.en desc, h.id), '[]') from (
       select s.id, p.fecha, s.registrada_en as en, jsonb_build_object(
         'id', s.id, 'fecha', p.fecha, 'paciente', pa.nombre_completo, 'nss', pa.nss,
-        'edad', app.quirofano_edad(pa.id, p.fecha, coalesce(e.edad_al_ingreso, se.edad)),
+        'edad', app.quirofano_edad(pa.id, p.fecha, coalesce(e.edad_al_ingreso, se.edad, ur.edad)),
         'procedimiento', app.procedimiento_de_cirugia(x.procedimiento_planeado_texto, x.procedimiento_planeado_id, x.procedimiento_planeado_cie9),
         'cirujano', (select m.nombre_completo from public.personal m where m.id = x.cirujano_id and m.servicio_id = v_servicio),
         'causa', s.causa, 'causa_texto', (select o.texto from app.causas_oficiales() o where o.clave = s.causa),
@@ -156,6 +163,7 @@ begin
         join public.pacientes pa on pa.id = x.paciente_id and pa.unidad_id = v_unidad
         left join public.estancias e on e.id = x.estancia_id and e.servicio_id = v_servicio
         left join public.solicitudes_externa se on se.cirugia_id = x.id and se.servicio_id = v_servicio
+        left join public.cirugia_urgencias ur on ur.cirugia_id = x.id and ur.servicio_id = v_servicio
        where s.servicio_id = v_servicio and s.cuenta_en_estadistica and s.anulada_en is null and p.fecha >= v_mes and p.fecha < v_fin) h));
 end $$;
 comment on function app.reportes_del_jefe(date) is
