@@ -20,6 +20,7 @@ import {
 } from "@/lib/dominio/censo";
 import type { RolPase } from "@/lib/dominio/pase/pase";
 import {
+  conLoDelCenso,
   diaLargo,
   FILTROS_DE_LISTA,
   filtroInicialDeHoy,
@@ -44,6 +45,8 @@ import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { IngresosPorCompletar } from "../_piso/IngresosPorCompletar";
 import { CERRADO } from "@/lib/dominio/pendientera/esperados";
 import { useSeAsienta } from "../_piso/se-asienta";
+import { usePorPaciente } from "../_piso/por-paciente";
+import { loDelCenso } from "@/lib/dominio/lo-del-censo";
 import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
 import { Tablero } from "./vista/Escritorio";
@@ -70,7 +73,8 @@ import {
  * tocar la tarjeta la abre ahí mismo con sus fotos, Foto y Asignar. Completar, deshacer, asignar y la
  * foto son los del piso (`piso.resolver`, `piso.asignar`, `piso.abrirCamaraDe`); la pantalla se pone al día sola (en vivo del MarcoPiso).
  */
-export interface PropsPendientesDeHoy {
+interface PropsPendientesDeHoy {
+  /** La lista; con censo, aquí se le junta lo que trae de cada pendiente (`conLoDelCenso`). */
   lectura: LecturaPendientesDeHoy | null;
   /** El censo del día: de ahí sale la acción de cada renglón abierto (null si no se pudo leer). */
   censo: CensoDelDia | null;
@@ -81,8 +85,13 @@ export interface PropsPendientesDeHoy {
   conModo: boolean;
 }
 
-export function PendientesDeHoy(props: PropsPendientesDeHoy) {
-  const { censo } = props;
+export function PendientesDeHoy(pagina: PropsPendientesDeHoy) {
+  const { censo, resto } = usePorPaciente(pagina.censo, pagina.lectura, "pendientesPorPaciente");
+  const lectura = useMemo(
+    () => (censo && resto ? conLoDelCenso(resto, loDelCenso(censo.pacientes)) : resto),
+    [censo, resto],
+  );
+  const props = { ...pagina, censo, lectura };
   return (
     <ProveedorPiso
       configLabs={censo?.configLabs}

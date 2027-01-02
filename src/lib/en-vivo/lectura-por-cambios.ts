@@ -2,7 +2,7 @@
  * Una lista que la pantalla lee aparte (asignados, series), puesta al día con el registro de cambios: se
  * lee al montar si la página no la trajo y, después, solo cuando cambia algo de sus clases.
  */
-import { esCursor } from "./cursor";
+import { esCursor, esPosterior } from "./cursor";
 import type { Mirador, Mirando } from "./desde";
 import { interesaASuLista, type PantallaQueMira } from "./por-cambios";
 
@@ -35,6 +35,8 @@ export function mirarLectura<T>(o: OpcionesLectura<T>): LecturaAlDia {
   let vigente = true;
   let mirando: Mirando | null = null;
   let leida = false;
+  /** El de lo más nuevo que se ha visto. */
+  let ultimo = o.cursor;
   const empezar = (cursor: string | null) => {
     mirando = o.mirar({
       cursor,
@@ -50,11 +52,14 @@ export function mirarLectura<T>(o: OpcionesLectura<T>): LecturaAlDia {
     const r = await o.leer().catch(() => null);
     if (!vigente) return;
     const valor = r?.valor ?? null;
+    // Salió antes que lo que ya se ve y llegó después: no lo tapa.
+    if (valor !== null && esPosterior(ultimo, r!.cursor)) return mirando?.termino();
     if (valor !== null) {
       leida = true;
       o.recibir(valor);
     }
     const cursor = valor !== null && r && esCursor(r.cursor) ? r.cursor : null;
+    ultimo = cursor ?? ultimo;
     if (!mirando) return empezar(cursor);
     mirando.pintado(cursor);
     mirando.termino();
@@ -72,7 +77,11 @@ export function mirarLectura<T>(o: OpcionesLectura<T>): LecturaAlDia {
     if (o.primera) void empezarLeyendo(o.primera);
   }
   return {
-    pintado: (cursor) => cursor !== null && mirando?.pintado(cursor),
+    pintado(cursor) {
+      if (cursor === null) return;
+      if (!esPosterior(ultimo, cursor)) ultimo = cursor;
+      mirando?.pintado(cursor);
+    },
     dejar() {
       vigente = false;
       mirando?.dejar();

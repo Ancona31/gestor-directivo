@@ -3,9 +3,9 @@
  * renglón y se junta aquí. Lo juntado es igual a la lectura completa: los renglones sueltos llegan armados por la
  * misma función y lo que depende de todos sale de `censoDeTodos`.
  *
- * Lo puro. Lo que lee el servidor está en `leer-renglones.ts`, y cuándo se usa, en `censo-por-paciente.ts` de la pantalla.
+ * Lo puro. Lo que lee el servidor está en `leer-renglones.ts`, y cuándo se usa, en `por-paciente.ts` del piso.
  */
-import { cubre, llegaHasta, mismoSello, type Hasta } from "@/lib/en-vivo/cursor";
+import { cubre, esPosterior, llegaHasta, mismoSello, type Hasta } from "@/lib/en-vivo/cursor";
 import { censoDeTodos } from "./de-todos";
 import type { CensoDelDia, CensoDelServicio, Contado, PacienteSuelto } from "./lectura";
 
@@ -28,14 +28,18 @@ export interface Sueltos {
 }
 export const SIN_SUELTOS: Sueltos = { renglones: new Map(), ultimo: null };
 
+/** Suma lo que llegó. Una respuesta que salió antes y llega después no tapa lo que ya se leyó más nuevo. */
 export function conRenglones(s: Sueltos, r: RenglonesDelCenso, cursor: string): Sueltos {
   const { pacientes, ...ultimo } = r;
   const renglones = new Map(s.renglones);
-  for (const p of pacientes)
+  for (const p of pacientes) {
+    if (esPosterior(renglones.get(p.estancia_id)?.cursor ?? null, cursor)) continue;
     renglones.set(p.estancia_id, {
       p: { ...p, leidoEn: r.servicio.generadoEn },
       cursor,
     });
+  }
+  if (s.ultimo && esPosterior(s.ultimo.cursor, cursor)) return { renglones, ultimo: s.ultimo };
   return { renglones, ultimo: { ...ultimo, cursor } };
 }
 

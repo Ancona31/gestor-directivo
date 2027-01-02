@@ -7,7 +7,7 @@ import {
   leerRegistroEstancia,
   leerVersionPrioritarios,
 } from "@/lib/datos/censo";
-import { leerRenglonesDelCenso } from "@/lib/datos/censo/leer-renglones";
+import { leerPorPaciente } from "@/lib/datos/censo/leer-renglones";
 import { leerCuentasDelPendiente } from "@/lib/datos/censo/donadores";
 import { sesionDeCaptura } from "@/lib/datos/censo/sesion";
 import { leerCambiosDesde, leerCanalesDeCambios } from "@/lib/datos/cambios";
@@ -18,7 +18,9 @@ import { leerPedido, type DestinoMaterial } from "@/lib/datos/material/pedido";
 import { leerMaterialUsado } from "@/lib/datos/material/usado";
 import { leerHistorialDeEstancia, leerHistorialDelPase } from "@/lib/datos/pase";
 import { latido } from "@/lib/datos/pendientera";
+import { leerPendientesDeHoy } from "@/lib/datos/pendientes-de-hoy";
 import { leerDetallesDeResidentes } from "@/lib/datos/personal-lista";
+import { leerLoDeHoy, leerLoDelModo, leerLoDelPase } from "@/lib/datos/piso";
 import { leerCicloEnVivo, leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { leerConfiguracionQuirofano } from "@/lib/datos/quirofano/configuracion";
 import {
@@ -37,6 +39,7 @@ import { comprobarEnvio } from "@/lib/datos/quirofano/solicitud-externa-operacio
 import { leerSeriesDelPiso } from "@/lib/datos/series";
 import { confirmarEnviosPendientes } from "@/lib/servidor/envios-por-confirmar";
 import type { Dispositivo } from "@/lib/dominio/pendientera";
+import type { LecturaPrioritarios } from "@/lib/dominio/prioritarios";
 
 /**
  * Lo que una pantalla lee sola: el en vivo, los sondeos y lo que se pone al día al montar o al
@@ -84,6 +87,14 @@ async function conMotivo<T>(cliente: ClienteSupabase, leer: () => Promise<T>) {
   }
 }
 
+/** Una pantalla del piso cuando solo cambiaron esos pacientes: sus renglones del censo y lo demás de ella, completo. */
+const porPaciente =
+  <R>(resto: (c: ClienteSupabase, prioritarios: Promise<LecturaPrioritarios>) => Promise<R>) =>
+  (c: ClienteSupabase, d: { estancias: string[] }) =>
+    leerConCursor(c, () =>
+      oNada(c, () => leerPorPaciente(c, d?.estancias, (prioritarios) => resto(c, prioritarios))),
+    );
+
 const sinPaciente = { ok: false, error: "No se encontró al paciente." } as const;
 
 export const LECTURAS_APARTE = {
@@ -95,9 +106,12 @@ export const LECTURAS_APARTE = {
     leerConCursor(c, () => leerMisAsignados(c).catch(() => null)),
   seriesConCursor: (c: ClienteSupabase) =>
     leerConCursor(c, () => oNada(c, () => leerSeriesDelPiso(c))),
-  /** El censo de unos cuantos pacientes; sin `valor`, hay que leer la página. */
-  renglonesDelCenso: (c: ClienteSupabase, d: { estancias: string[] }) =>
-    leerConCursor(c, () => oNada(c, () => leerRenglonesDelCenso(c, new Date(), d?.estancias))),
+  // Solo lo de unos cuantos pacientes; sin `valor`, hay que leer la página.
+  renglonesDelCenso: porPaciente(async () => null),
+  hoyPorPaciente: porPaciente(leerLoDeHoy),
+  pasePorPaciente: porPaciente(leerLoDelPase),
+  modoPorPaciente: porPaciente(leerLoDelModo),
+  pendientesPorPaciente: porPaciente((c) => leerPendientesDeHoy(c, Promise.resolve(true))),
 
   // ── Piso ───────────────────────────────────────────────────────────────────
   canalDelPiso: (c: ClienteSupabase) => leerCanalDelPiso(c),

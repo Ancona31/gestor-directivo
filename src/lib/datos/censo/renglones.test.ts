@@ -225,6 +225,31 @@ describe("el censo por partes", () => {
     expect(juntarCenso(pagina, cursor, SIN_SUELTOS)).toBe(pagina);
   });
 
+  it("200 respuestas en desorden: una vieja que llega tarde no regresa nada", async () => {
+    const b = base(12);
+    const azar = dado(11);
+    const pagina = await b.completo();
+    const cursor = b.cursor();
+    let sueltos = SIN_SUELTOS;
+    const tarde: { r: RenglonesDelCenso; cursor: string }[] = [];
+    for (let i = 0; i < 200; i++) {
+      const e = id(1 + azar(12));
+      b.tx += 1;
+      const f = b.filas.get(e)!;
+      b.filas.set(e, { ...f, ...CAMBIOS[azar(CAMBIOS.length)](f, azar(1_000)) });
+      const llego = { r: (await b.solo(e))!, cursor: b.cursor() };
+      sueltos = conRenglones(sueltos, llego.r, llego.cursor);
+      const ahora = sinHora(await b.completo());
+      expect(sinHora(juntarCenso(pagina, cursor, sueltos))).toEqual(ahora);
+      if (azar(3) === 0) tarde.push(llego);
+      if (tarde.length && azar(4) === 0) {
+        const vieja = tarde.splice(azar(tarde.length), 1)[0];
+        sueltos = conRenglones(sueltos, vieja.r, vieja.cursor);
+        expect(sinHora(juntarCenso(pagina, cursor, sueltos))).toEqual(ahora);
+      }
+    }
+  });
+
   it("si no se sabe cuál se leyó después, vale la página: se apagó el registro o se reinició", async () => {
     const b = base(3);
     b.tx += 1;

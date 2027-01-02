@@ -1,12 +1,11 @@
 import { cache } from "react";
 import { leerModo } from "@/lib/datos/pendientera";
 import type { EstadoModo } from "@/lib/dominio/pendientera/tipos";
-import type { EgresosDeHoy, HoyEnElPisoCrudo } from "@/lib/dominio/censo";
+import type { EgresosDeHoy } from "@/lib/dominio/censo";
 import {
   ErrorCenso,
   leerCensoDelDia,
   leerEgresosDeHoy,
-  leerHoyEnElPiso,
   leerPrioritarios,
   leerVersionPrioritarios,
   type CensoDelDia,
@@ -20,8 +19,7 @@ import {
   leerEstiloImpreso,
   type EstiloImpresoGuardado,
 } from "@/lib/datos/censo/estilo-impreso";
-import { leerGuardiaYVentana, type EstadoEntrega, type GuardiaEn } from "@/lib/datos/guardias";
-import type { VentanaEntrega } from "@/lib/dominio/entrega";
+import { leerLoDeHoy, type LoDeHoy } from "@/lib/datos/piso";
 import { detalleResidente } from "@/lib/dominio/guardias";
 import { leerMisAsignados } from "@/lib/datos/asignados";
 import { miFoto } from "@/lib/servidor/fotos-perfil";
@@ -195,29 +193,15 @@ export async function cargarEstiloImpreso(): Promise<EstiloImpresoGuardado> {
   return leerEstiloImpreso(cliente).catch(() => ESTILO_IMPRESO_SIN_GUARDAR);
 }
 
-/**
- * Guardia de hoy según el rol de guardias (null si no hay rotación o falla: no se muestra) y la
- * ventana del acceso a la entrega (de las 05:00 a la hora de corte; null si no se pudo leer).
- */
-export async function cargarGuardiaHoy(): Promise<{
-  guardia: GuardiaEn | null;
-  ventana: VentanaEntrega | null;
-  /** La entrega del relevo de ahora, también sin rotación (0581: el jefe la cierra a mano). */
-  estado?: EstadoEntrega | null;
-}> {
-  const { cliente } = await capturaDeLaPeticion();
-  return leerGuardiaYVentana(cliente).catch(() => ({ guardia: null, ventana: null, estado: null }));
-}
-
-/** Hoy en el piso más el censo (la ficha se abre desde cualquier lista). */
-export async function cargarHoy(): Promise<Lectura<{ hoy: HoyEnElPisoCrudo; censo: CensoDelDia }>> {
+/** El censo (la ficha se abre desde cualquier lista) y lo demás de Resumen de piso. */
+export async function cargarHoy(): Promise<Lectura<{ censo: CensoDelDia; resto: LoDeHoy }>> {
   const { cliente } = await capturaDeLaPeticion();
   try {
-    const [hoy, censo] = await Promise.all([
-      leerHoyEnElPiso(cliente),
+    const [censo, resto] = await Promise.all([
       leerCensoDelDia(cliente, new Date(), { prioritarios: cargarPrioritarios() }),
+      leerLoDeHoy(cliente, cargarPrioritarios(), cargarModo()),
     ]);
-    return { ok: true, datos: { hoy, censo } };
+    return { ok: true, datos: { censo, resto } };
   } catch (e) {
     return { ok: false, error: mensaje(e) };
   }
