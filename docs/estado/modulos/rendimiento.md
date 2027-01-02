@@ -80,6 +80,12 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 07:30 UTC · manda sobre todo lo de abajo:**
+  - **497 y 502: pasan, entregados; 497 unido.** Navegador apagado del 497: 78 de 78.
+  - **175 simulado y entregado** a Quirófano y al PM. Mi servicio, ver lo ajeno: hoy 4.69, 3.98 y 4.61 s; con relectura corta 3.34, 2.61 y 3.19; quitar solo las lecturas repetidas no se nota. Los ingresos y egresos siguen en 7 a 8 s.
+  - **176, de Piso: espera su receta.** Tiene los tiempos por guardado. `guardia` y `aviso` se anuncian sin id y por eso todas releen entero.
+  - **Corrida de noche del 2-ene:** recordatorio a las 17:45 UTC; mandar al PM tres renglones con su sha.
+  - Guiones: `gentio.mjs` con `SIM=A|B|C` y tiempos por tipo de guardado, y `fase3/175/`, en `rendimiento-guiones-339`.
 - **2-ene-2027, 06:50 UTC · manda sobre todo lo de abajo:**
   - **Dictámenes entregados, todos pasan, MCP sí:** 495 (4bc4f9698) y 496, ya unidos; 492, unido; **497 (f80440b03, enciende la lectura por cambios, migración 1574)**. Medición del 497, 50 personas, apagado → encendido: abrir 2.34 y 2.71 → 0.31 y 0.32 s; ver lo ajeno 4.50 y 4.57 → 2.82 y 2.36; guardar 0.2 → 0.04. Falta ver su navegador apagado (`p497/fin.log`, `FINF`): avisar solo si cae algo de la app.
   - **Pedido 175, de Quirófano (simular una relectura corta de Mi servicio):** receta en `p175/` (`sim.sql`, `gentio.mjs` con `SIM=A|B|C`, `todo.sh`). Primero `todo.sh ensayo`, luego `todo.sh` (tres rondas de A, B y C; termina con `FING`). Mandarle: ver lo ajeno en Mi servicio (mediana y 95 %), las demás pantallas, abrir, consultas por segundo, y cuántas relecturas cortas y completas. Las funciones `sim_*` solo existen en la base local.
