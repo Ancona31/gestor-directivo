@@ -13,13 +13,16 @@ import {
   type RangoMs,
 } from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import type { LecturaMiServicio } from "@/lib/dominio/quirofano/mi-servicio/tipos";
-import { esCursor } from "@/lib/en-vivo/cursor";
+import { unirLoDeUnos } from "@/lib/dominio/quirofano/mi-servicio/unos";
+import { cubre as cubreCursor, esCursor, llegaHasta } from "@/lib/en-vivo/cursor";
+import type { ReleerUnos } from "@/lib/en-vivo/pantalla-por-cambios";
+import { puenteDe, renglonesDe } from "@/lib/en-vivo/por-cambios";
 import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
 import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
-import { siFallaLaAccion } from "@/lib/navegacion/acciones";
+import { fallaDeAccionCallada, siFallaLaAccion } from "@/lib/navegacion/acciones";
 import { leerPeriodoMsAccion, releerMsAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { useVecinas } from "./useVecinas";
-import { soloLeer } from "@/lib/navegacion/fila";
+import { leerAparte, soloLeer } from "@/lib/navegacion/fila";
 
 /** `nueva`: otra parada para el botón atrás; `misma`: la dirección ya es esa (o se corrige). */
 type Parada = "nueva" | "misma";
@@ -73,16 +76,26 @@ export function useCargaMs(
   const [atrasado, setAtrasado] = useState(false);
   /** Cuántas veces se volvió a leer tras guardar (pasar de semana no cuenta). */
   const [vueltas, setVueltas] = useState(0);
+  /** El cursor de lo último que se leyó de unos cuantos, si después no se ha leído todo. */
+  const [corta, setCorta] = useState<string | null>(null);
 
   if (carga !== cargaVista) {
     setCargaVista(carga);
-    if (generado(carga) >= generado(general)) setGeneral(carga);
+    // Una página que salió antes de lo último que se leyó de unos cuantos no lo pisa: se lee otra vez.
+    const atras = corta !== null && esCursor(carga.huella) && !cubreCursor(carga.huella, corta);
+    if (!atras) {
+      setCorta(null);
+      if (generado(carga) >= generado(general)) setGeneral(carga);
+    }
     const pedido = destinoDe(parametros.get("vista"), parametros.get("fecha"), carga.hoy);
     const seVe = propio.semana?.lectura;
     // Una página que se pidió antes de guardar no pisa lo que ya se releyó de esa semana.
     const vieja =
       seVe?.lunes === carga.lectura?.lunes && generado(carga) < (seVe?.generadoEn ?? "");
-    if (vieja && mismo(lugar, carga)) {
+    if (atras) {
+      setGeneral((g) => ({ ...g, cirujanos: carga.cirujanos }));
+      setAtrasado(true);
+    } else if (vieja && mismo(lugar, carga)) {
       // Se queda lo que se ve.
     } else if (mismo(pedido, carga)) {
       setBase(carga);
@@ -128,6 +141,8 @@ export function useCargaMs(
     alFallar,
     carga,
     alReleer,
+    general,
+    semana,
   };
   const ahora = useRef(loUltimo);
   useLayoutEffect(() => {
@@ -177,6 +192,7 @@ export function useCargaMs(
           ...ahora.current,
           lugar: nuevo,
           vigilado: vigila,
+          semana: r.semana ?? ahora.current.semana,
           loTiene: () => false,
         };
         if (c.parada === "nueva") window.history.pushState(null, "", a(c));
@@ -213,13 +229,18 @@ export function useCargaMs(
           continue;
         }
         setVueltas((n) => n + 1);
-        setGeneral((g) => ({
+        setCorta(null);
+        // También en `ahora`: una lectura de unos cuantos que llegue antes de pintarse esto no se une a lo de antes.
+        const { general: g } = ahora.current;
+        const general = {
           ...g,
           cola: r.cola,
           ...r.avisos,
           lectura: r.semana.lectura,
           urgencias: r.urgencias === undefined ? g.urgencias : r.urgencias,
-        }));
+        };
+        setGeneral(general);
+        ahora.current = { ...ahora.current, general };
         const { lugar: esta, vigilado: vigila, carga: pagina } = ahora.current;
         // La dirección de la página abre su semana: de otra no se recuerda.
         if (mismo(d, pagina) && r.huella && r.huella !== HUELLA_INCOMPLETA)
@@ -240,7 +261,7 @@ export function useCargaMs(
         setPropio((x) => ({ semana: r.semana, mes: r.mes ?? (sueltaElMes ? undefined : x.mes) }));
         const nuevo = { ...v, huella: r.huella ?? null };
         setVigilado(nuevo);
-        ahora.current = { ...ahora.current, vigilado: nuevo };
+        ahora.current = { ...ahora.current, vigilado: nuevo, semana: r.semana };
       }
       return leida;
     };
@@ -249,11 +270,69 @@ export function useCargaMs(
     return releyendo.current;
   }, []);
 
+  /**
+   * Otra persona guardó: lee solo los renglones y los días de quienes cambiaron, y lo demás se queda. null o
+   * false: no basta (cambió algo que no es de alguien, se ve el Mes, se va a otra semana, o lo que se ve
+   * cambió mientras tanto) y se lee completo.
+   */
+  const releerUnos = useCallback<ReleerUnos>(
+    (c, hasta, desde) => {
+      const quienes = renglonesDe(c);
+      const antes = ahora.current;
+      const { lectura: vista } = antes.semana;
+      if (!quienes || !vista || antes.lugar.vista === "mes" || pedido.current || releyendo.current)
+        return null;
+      const leerlos = async () => {
+        const recordar = antes.alReleer?.();
+        const r = await leerAparte("miServicioDeUnos", {
+          ...quienes,
+          desde,
+          lunes: vista.lunes,
+          programa: antes.programa,
+        }).catch(fallaDeAccionCallada);
+        if (!r || !llegaHasta(r.huella, hasta)) return false;
+        const { semana: se, general: ge, vigilado: v, carga: pagina, lugar: esta } = ahora.current;
+        if (se !== antes.semana || ge !== antes.general || pedido.current || releyendo.current)
+          return !pedido.current && !releyendo.current && llegaHasta(v.huella, hasta);
+        // Mientras tanto se pasó al Mes: la que lo trae al día es la completa.
+        if (esta.vista === "mes") return false;
+        const junto = unirLoDeUnos({ cola: ge.cola, semana: { ...se, lectura: vista } }, r);
+        if (!junto) return false;
+        const general = {
+          ...ge,
+          ...r.avisos,
+          cola: junto.cola,
+          urgencias: r.urgencias === undefined ? ge.urgencias : r.urgencias,
+        };
+        setVueltas((n) => n + 1);
+        setCorta(r.huella);
+        setGeneral(general);
+        // El mes que se tenía ya no está al día.
+        setBase((b) => (b.mes ? { ...b, mes: undefined } : b));
+        setPropio({ semana: junto.semana });
+        // La siguiente puede empezar antes de que esto se pinte: se une sobre lo de ahora.
+        // El mes ya no se tiene: pasar a él en este instante lo lee.
+        ahora.current = {
+          ...ahora.current,
+          ...{ general, semana: junto.semana, loTiene: () => false },
+        };
+        tirarSi(r.ids, quienes.dias);
+        // Lo de los demás sigue siendo de la última lectura completa: esa huella se recuerda.
+        if (mismo(esta, pagina))
+          recordar?.({ ...pagina, ...general, ...junto.semana, mes: undefined, huella: v.huella });
+        return puenteDe(desde, r.cambios, { ...quienes, ids: [...quienes.ids, ...r.ids] });
+      };
+      return leerlos();
+    },
+    [tirarSi],
+  );
+
   /** Ir a un día, semana o mes. Lo que ya se tiene se abre en el acto. */
   const ir = (d: DestinoMs) => {
     // Si va en camino a otro lado, también se pide: manda lo último que se tocó.
-    if (!camino && loTiene(d)) {
+    if (!camino && ahora.current.loTiene(d)) {
       setLugar(d);
+      ahora.current = { ...ahora.current, lugar: d };
       window.history.replaceState(null, "", direccion(d));
     } else void leer({ ...d, parada: "nueva" });
   };
@@ -266,7 +345,10 @@ export function useCargaMs(
       const { lugar: esta, hoy: h, loTiene: tiene } = ahora.current;
       const d = destinoDe(q.get("vista"), q.get("fecha"), h);
       if (pedido.current || !tiene(d)) void leer({ ...d, parada: "misma" });
-      else if (!mismo(d, esta)) setLugar(d);
+      else if (!mismo(d, esta)) {
+        setLugar(d);
+        ahora.current = { ...ahora.current, lugar: d };
+      }
     };
     window.addEventListener("popstate", alVolver);
     return () => window.removeEventListener("popstate", alVolver);
@@ -307,5 +389,5 @@ export function useCargaMs(
     sinIngresar: aLaVista.sinIngresar,
     hojasImpresas: aLaVista.hojasImpresas,
   };
-  return { carga: junta, vigilado, camino, deMemoria, ir, releer, vueltas };
+  return { carga: junta, vigilado, camino, deMemoria, ir, releer, releerUnos, vueltas };
 }

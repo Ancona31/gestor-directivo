@@ -9,7 +9,7 @@
 import type { Lote } from "./aplicador";
 import type { PuestaAlDia } from "./al-dia";
 import { esCursor, type Hasta } from "./cursor";
-import type { LoQueCambio, Mirador, Mirando } from "./desde";
+import type { LoQueCambio, Mirador, Mirando, Puente } from "./desde";
 import type { FiltroQuirofano } from "./filtro-quirofano";
 import {
   esDeUnPaciente,
@@ -19,6 +19,12 @@ import {
   soloDePacientes,
   type PantallaQueMira,
 } from "./por-cambios";
+
+export type ReleerUnos = (
+  c: LoQueCambio,
+  hasta: Hasta,
+  desde: string | null,
+) => Promise<boolean | Puente> | null;
 
 export interface OpcionesPagina {
   pantalla: PantallaQueMira;
@@ -34,6 +40,11 @@ export interface OpcionesPagina {
    * relee la página. null: ni se intenta.
    */
   releerSolo?: (estancias: ReadonlySet<string>, hasta: Hasta) => Promise<boolean> | null;
+  /**
+   * Lo mismo que `releerSolo`, para quien decide con los cambios completos (Mi servicio). En vez de true puede
+   * decir qué más cambió desde `desde`.
+   */
+  releerUnos?: ReleerUnos;
   /** Quirófano: los avisos de un paciente pasan por aquí; `pasar`, si sí le importa. */
   filtro?: (pasar: (estancia: string | null, propio: boolean) => void) => FiltroQuirofano;
   /** `mirarCambios` de la vigía de la pestaña. */
@@ -91,18 +102,19 @@ function mirarPagina(o: OpcionesPagina, otroLee: () => boolean) {
 
   // Una lectura de unos cuantos no mueve el cursor de la página: no trae lo que otros cambiaron en medio.
   let turno = 0;
-  const aplicar = (c: LoQueCambio, hasta: Hasta) => {
+  const aplicar = (c: LoQueCambio, hasta: Hasta, desde: string | null) => {
     const este = ++turno;
     if (otroLee()) return pagina.atendido();
     const suyos = soloDePacientes(c);
-    const leyendo = suyos && o.releerSolo?.(suyos, hasta);
+    const leyendo: Promise<boolean | Puente> | null | undefined =
+      o.releerUnos?.(c, hasta, desde) ?? (suyos && o.releerSolo?.(suyos, hasta));
     if (!leyendo) return o.releer();
     void leyendo
       .catch(() => false)
       .then((listo) => {
         // Tardó tanto que ya se pidió otra, o se salió de la pantalla.
         if (este !== turno) return;
-        if (listo) pagina.atendido();
+        if (listo) pagina.atendido(listo === true ? undefined : listo);
         else o.releer();
       });
   };
@@ -141,12 +153,26 @@ function mirarPagina(o: OpcionesPagina, otroLee: () => boolean) {
 
 /** `aparte`: solo una parte de la página; lo demás lo lee otra. */
 export function mirarQuirofano(o: OpcionesPagina, { aparte = false } = {}): PantallaQuirofano {
-  const { pagina, alDia: suya } = mirarPagina(o, () => false);
+  const { releerUnos } = o;
+  const aterrizo = () => alAterrizar.forEach((f) => f());
+  const { pagina, alDia: suya } = mirarPagina(
+    {
+      ...o,
+      releerUnos:
+        releerUnos &&
+        ((c, hasta, desde) =>
+          releerUnos(c, hasta, desde)?.then((listo) => {
+            if (listo) aterrizo();
+            return listo;
+          }) ?? null),
+    },
+    () => false,
+  );
   const esta: PantallaQuirofano = {
     ...suya,
     refrescoTermino() {
       suya.refrescoTermino();
-      alAterrizar.forEach((f) => f());
+      aterrizo();
     },
     releer: () => pagina.anotar({ clase: "cirugia", sujeto: null, dia: null }, null, false),
     cancelar() {

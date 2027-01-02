@@ -68,9 +68,14 @@ export function useVecinas(lunes: string | null, sello: string) {
     return vecinas?.semanas.find((s) => s.lectura.lunes === l) ?? null;
   }, []);
 
-  /** Cambió alguien que no está en lo que se ve: si está en lo adelantado, se tira y se vuelve a leer. */
-  const tirarSi = useCallback((ids: string[]) => {
-    const suyos = pidiendo.current ? null : idsDe(memoria.current.vecinas);
+  /**
+   * Cambió alguien y lo adelantado no se volvió a pedir: si sale ahí, o si cambió un día de ahí, se tira y
+   * se vuelve a leer.
+   */
+  const tirarSi = useCallback((ids: string[], dias: string[] = []) => {
+    const { vecinas } = memoria.current;
+    const deAhi = vecinas?.semanas.some((s) => s.lectura.dias.some((d) => dias.includes(d)));
+    const suyos = pidiendo.current || deAhi ? null : idsDe(vecinas);
     if (suyos && !ids.some((x) => suyos.has(x.toLowerCase()))) return;
     memoria.current.sirve = false;
     setTiradas((n) => n + 1);

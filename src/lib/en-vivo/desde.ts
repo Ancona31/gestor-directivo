@@ -29,6 +29,16 @@ import { crearRafaga, type Rafaga } from "./rafaga";
 /** Lo que hay que releer. */
 export type LoQueCambio = readonly Cambio[] | "todo";
 
+/**
+ * Lo que una lectura de unos cuantos dice además: todo lo que cambió desde el cursor de la parte (`desde`) hasta
+ * `cursor`, sin lo que ella misma leyó. Así la pregunta de cada minuto ya no lo vuelve a decir.
+ */
+export interface Puente {
+  desde: string;
+  cursor: string;
+  otros: LoQueCambio;
+}
+
 export interface Mirador {
   /** Con el que se pintó, leído ANTES que los datos; null si no se pudo. */
   cursor: string | null;
@@ -41,8 +51,11 @@ export interface Mirador {
   guardando?: () => boolean;
   /** Quien mira (personal). */
   yo?: string | null;
-  /** Releer, al menos `hasta` ahí. Al aterrizar: `pintado` con su cursor y luego `termino`. */
-  aplicar: (c: LoQueCambio, hasta: Hasta) => void;
+  /**
+   * Releer, al menos `hasta` ahí. Al aterrizar: `pintado` con su cursor y luego `termino`. `desde`: lo anterior a
+   * él está pintado o dicho.
+   */
+  aplicar: (c: LoQueCambio, hasta: Hasta, desde: string | null) => void;
   /**
    * Cambió algo que le importa y lo pintado ya lo trae (lo propio, casi siempre): no se relee, pero sí lo
    * que la pantalla haya leído aparte antes de eso.
@@ -59,7 +72,7 @@ export interface Mirando {
   /** La lectura pedida terminó, con o sin éxito. */
   termino: () => void;
   /** Lo que se dijo al aplicar queda en manos de quien mira (reintenta él): aquí ya no se repite. */
-  atendido: () => void;
+  atendido: (puente?: Puente) => void;
   /** Un cambio de `porVer` que sí importa. */
   anotar: (c: Cambio, tx: string | null, propio: boolean) => void;
   /** Pudo volverse seguro: lo que ya esperaba se intenta en el acto. */
@@ -214,10 +227,11 @@ export function crearVigia(o: OpcionesVigia): Vigia {
     p.espera = false;
     p.leyendo = orden;
     p.relojLectura = setTimeout(() => termino(p), TIEMPOS.lecturaMaxima);
-    p.m.aplicar(juntos(p.anotado), {
+    const hasta = {
       tx: [...new Set(p.anotado.flatMap((a) => a.tx ?? []))],
       cursor: p.anotado.some((a) => a.tx === null) ? p.cursor : null,
-    });
+    };
+    p.m.aplicar(juntos(p.anotado), hasta, p.cursor);
   }
 
   /** Una lectura no salió entera: la siguiente espera, cada vez más. */
@@ -366,8 +380,13 @@ export function crearVigia(o: OpcionesVigia): Vigia {
       return {
         pintado: (cursor) => partes.has(p) && pintado(p, cursor),
         termino: () => termino(p),
-        atendido() {
+        atendido(puente) {
           p.anotado = p.anotado.filter((a) => p.leyendo === null || a.orden > p.leyendo);
+          // Si mientras tanto una pregunta lo movió, ya dijo lo suyo.
+          if (puente && puente.desde === p.cursor && cubre(puente.cursor, p.cursor)) {
+            anotar(p, puente.otros, null, false);
+            p.cursor = puente.cursor;
+          }
           termino(p);
         },
         anotar(c, tx, propio) {
