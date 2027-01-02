@@ -83,7 +83,12 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 12:40 UTC (el más nuevo)
+## RELEVO 2-ene, 12:35 UTC (el más nuevo)
+- **176-B: Rendimiento confirmó la simulación** (Piso con 50 personas: de ~2.7 s a 1.4–1.7 s de mediana; ingreso y egreso sin lecturas enteras). **Se construye ya**, rama `piso/176-entra-y-sale` encima del 504, migración 1581, con a17e5077e2ec9f4f8.
+- **Condición de Rendimiento:** «guardia» y «aviso» se anuncian sin paciente y obligan a releer todo; si un ingreso o egreso los sigue anunciando así, no se gana nada. Con el sha de B, Rendimiento lo mide en la app real.
+- **506:** «pasa» sobre 5977a93fb. **178** espera a Ángel.
+
+## RELEVO 2-ene, 12:40 UTC
 - **506 de Quirófano: «pasa» sobre 5977a93fb**, ya con la falla del Mes corregida; cerrado de parte de Piso. Árbol y base de la revisión, borrados. Navegador libre.
 - **176-B** espera la simulación de Rendimiento y el 504; **178**, a Ángel.
 
