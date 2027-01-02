@@ -44,7 +44,7 @@ export const CLASES_DE = {
   ],
   /**
    * Las de Quirófano, cuando leen por el registro: lo suyo y lo de sus pacientes. Las compara con las
-   * tablas de cada lectura la prueba 1554. `operado`, el paciente de una cirugía, lo oyen las que
+   * tablas de cada lectura la prueba 1557. `operado`, el paciente de una cirugía, lo oyen las que
    * enseñan los de otros servicios. Mi servicio no se relee con él: de los suyos sabe por `paciente`, y lo
    * de otros solo sale en su franja (`franjaOficial`), que se lee aparte.
    */
@@ -87,9 +87,9 @@ export const CLASES_DE = {
   ciclo: ["junta", "cirugia", "sala"],
   /** Las que enseñan un poco de todo (tablero del jefe, atención a familiares). */
   todas: [...PENDIENTES, "pase", "material", "persona", "acceso", "atencion"],
-  /** Las piezas que se leen aparte en cualquier pantalla. */
-  asignados: ["pendiente", "paciente", "estudio"],
-  series: ["pendiente", "paciente"],
+  /** Las piezas que se leen aparte en cualquier pantalla. De un paciente, solo si está en su lista (`interesaASuLista`). */
+  asignados: ["asignado", "pendiente", "paciente", "estudio"],
+  series: ["serie", "pendiente", "paciente"],
 } as const satisfies Record<string, readonly Clase[]>;
 export type PantallaQueMira = keyof typeof CLASES_DE;
 
@@ -98,9 +98,27 @@ export const interesaA = (pantalla: PantallaQueMira) => {
   return (c: Cambio) => suyas.has(c.clase);
 };
 
+/**
+ * Una lista corta (lo asignado a mí, las series) solo se vuelve a leer por sus pacientes: casi todo lo que se guarda es
+ * de otros. Lo que entra a la lista o vuelve a ella tiene su propia clase. `suyos` null: aún no se sabe quiénes son.
+ */
+export const interesaASuLista =
+  (pantalla: PantallaQueMira, suyos: () => ReadonlySet<string> | null) => (c: Cambio) => {
+    if (!interesaA(pantalla)(c)) return false;
+    const estancia = estanciaDe(c);
+    return estancia === null || (suyos()?.has(estancia) ?? true);
+  };
+
 /** El internamiento que cambió, o null si no es de uno. */
 export const estanciaDe = (c: Cambio): string | null =>
   DE_UN_PACIENTE.has(c.clase) ? c.sujeto : null;
+
+/** De quiénes cambió algo, si todo lo que cambió es de pacientes con nombre; si no, null. */
+export function soloDePacientes(c: LoQueCambio): ReadonlySet<string> | null {
+  if (c === "todo") return null;
+  const suyas = c.map(estanciaDe);
+  return suyas.every((e) => e !== null) ? new Set(suyas) : null;
+}
 
 /** ¿Le toca a una ficha abierta? (a la de ese paciente, o a todas si no dice de quién). */
 export const esDeUnPaciente = (c: Cambio): boolean => DE_UN_PACIENTE.has(c.clase);

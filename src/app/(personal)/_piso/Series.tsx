@@ -394,18 +394,27 @@ export function ProveedorSeries({
     if (inicial) setLista(inicial);
   }
   const actual = useRef(huella(lista));
+  const suyos = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     actual.current = huella(lista);
   }, [lista]);
   const sinInicial = !inicial;
-  const { porCambios, yo } = useEnVivoDelPiso();
+  const { porCambios, cursor, yo } = useEnVivoDelPiso();
+  const cursorRef = useRef(cursor);
+  useEffect(() => {
+    cursorRef.current = cursor;
+  }, [cursor]);
   useEffect(() => {
     if (!vigilar || !porCambios) return;
     const esta = mirarLectura<ResumenSerie[]>({
       clases: "series",
-      cursor: null,
+      cursor: cursorRef.current,
+      primera: () => leerAparte("seriesDelPiso").catch(fallaDeAccionCallada),
+      suyos: () => suyos.current,
       leer: () => leerAparte("seriesConCursor").catch(fallaDeAccionCallada),
       recibir: (l) => {
+        // También sin ninguna serie: ya se sabe que no hay de quién.
+        suyos.current = new Set(l.map((s) => s.estancia_id));
         if (huella(l) !== actual.current) setLista(l);
       },
       guardando,

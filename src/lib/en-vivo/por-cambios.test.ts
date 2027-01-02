@@ -1,13 +1,14 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { CLASES } from "./cursor";
 import { CLASES_DE, type PantallaQueMira } from "./por-cambios";
 
 /**
- * La prueba 1554 de la base recorre las tablas que lee cada pantalla de Quirófano y comprueba que la
+ * La prueba 1557 de la base recorre las tablas que lee cada pantalla de Quirófano y comprueba que la
  * pantalla oiga lo que anotan. Sus clases están copiadas ahí: aquí, que sigan siendo las mismas.
  */
-describe("las clases de Quirófano son las que comprueba la prueba 1554", () => {
-  const sql = readFileSync("supabase/tests/1554_huella_de_quirofano.sql", "utf8");
+describe("las clases de Quirófano son las que comprueba la prueba 1557", () => {
+  const sql = readFileSync("supabase/tests/1557_huella_de_quirofano.sql", "utf8");
   const enLaBase = (pantalla: string) =>
     sql
       .match(new RegExp(`^  \\('${pantalla.replace("+", "\\+")}', '\\{([a-z_,]+)\\}'`, "m"))?.[1]
@@ -27,4 +28,14 @@ describe("las clases de Quirófano son las que comprueba la prueba 1554", () => 
     for (const c of CLASES_DE.franjaOficial) expect(enLaBase("franja de Mi servicio")).toContain(c);
     expect(todas).toEqual(expect.arrayContaining(enLaBase("franja de Mi servicio")!));
   });
+});
+
+it("la base y la app conocen las mismas clases", () => {
+  // La última migración que toca la lista la escribe completa; una clase que falte rechazaría guardados.
+  const de = (f: string) => readFileSync(`supabase/migrations/${f}`, "utf8");
+  const ultima = readdirSync("supabase/migrations")
+    .sort()
+    .findLast((f) => /add constraint registro_cambios_clase_check/.test(de(f)))!;
+  const lista = de(ultima).match(/registro_cambios_clase_check\s+check \(clase in \(([^)]+)\)/)![1];
+  expect([...lista.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort()).toEqual([...CLASES].sort());
 });

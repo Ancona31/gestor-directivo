@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Aterrizaje } from "@/componentes/censo/ingreso/Aterrizaje";
 import { CargandoEmbudo, ErrorAlCargar } from "@/componentes/censo/ingreso/Estados";
 import { espacioIngreso } from "@/componentes/censo/ingreso/borrador-ingreso";
-import { leerCensoDelDia, type PacienteDelCenso } from "@/lib/datos/censo";
+import { leerCensoDelDia, type PacienteSuelto } from "@/lib/datos/censo";
 import { exigirCaptura } from "@/lib/datos/censo/exigir-captura";
 import { PENDIENTES_PROTOCOLO, formatoDiagnostico, textoEsperaCama } from "@/lib/dominio/censo";
 
@@ -35,9 +35,9 @@ async function Contenido({
   const borradorId = typeof sp.b === "string" && /^[0-9a-f-]{36}$/i.test(sp.b) ? sp.b : null;
   // Aviso de la cirugía de Quirófano (no se registró o no se ligó): texto llano, acotado.
   const aviso = typeof sp.aviso === "string" ? sp.aviso.slice(0, 400) : null;
-  let paciente: PacienteDelCenso | null = null;
+  let paciente: PacienteSuelto | null = null;
   try {
-    const censo = id ? await leerCensoDelDia(cliente) : null;
+    const censo = id ? await leerCensoDelDia(cliente, new Date(), { estancias: [id] }) : null;
     paciente = censo?.pacientes.find((p) => p.estancia_id === id) ?? null;
   } catch {
     return (

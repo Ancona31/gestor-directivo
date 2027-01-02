@@ -24,7 +24,7 @@ grant execute on function app.huella_de_quirofano(date, date) to authenticated;
 -- es el paciente (su cama, su nombre, su estado), no su cirugía: lo oyen las que enseñan pacientes de otros servicios (la mesa y la
 -- programación oficial). Mi servicio ya sabe de los suyos por «paciente», y solo lee lo de ellos.
 alter table privado.registro_cambios drop constraint registro_cambios_clase_check;
-alter table privado.registro_cambios add constraint registro_cambios_clase_check check (clase in ('paciente', 'pendiente', 'pase', 'estudio', 'cirugia', 'operado', 'sala', 'junta', 'guardia', 'material', 'catalogo_material', 'persona', 'acceso', 'ajuste', 'atencion', 'aviso'));
+alter table privado.registro_cambios add constraint registro_cambios_clase_check check (clase in ('paciente', 'pendiente', 'pase', 'estudio', 'cirugia', 'operado', 'sala', 'junta', 'guardia', 'material', 'catalogo_material', 'persona', 'acceso', 'ajuste', 'atencion', 'aviso', 'asignado', 'serie'));
 
 -- El sujeto es su cirugía o, si subió a la junta sin ella, su internamiento. De las cerradas, solo las de los últimos dos días.
 create or replace function app.anotar_en_quirofano(p_estancias uuid[]) returns void

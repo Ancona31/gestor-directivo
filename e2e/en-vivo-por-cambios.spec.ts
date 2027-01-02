@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { nssFicticio } from "./apoyo/censo";
+import { rutaAparte } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -35,20 +36,23 @@ async function escenario(porCambios: boolean) {
   leerPorCambios(j.servicioId, porCambios);
   const d = await dispositivoDe(j.servicioId, otra);
   const nombre = `Manuel Prueba Dzul ${sufijo}`;
-  const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
-    p_clave_idempotencia: randomUUID(),
-    p_nombre_completo: nombre,
+  const ingreso = {
     p_via_ingreso: "urgencias",
-    p_nss: nssFicticio(),
     p_agregado: "1M1980OR",
     p_diagnostico_cie10: "S82.6",
     p_diagnostico_texto: "Fractura de tobillo, Weber B",
     p_lado: "izquierdo",
-    p_cama: "301",
     p_requiere_protocolo: false,
     p_comorbilidades: [],
     p_sin_alergias_conocidas: true,
     p_anticoagulante: false,
+  };
+  const { data, error } = await d.schema("app").rpc("fn_ingresar_paciente", {
+    ...ingreso,
+    p_clave_idempotencia: randomUUID(),
+    p_nombre_completo: nombre,
+    p_nss: nssFicticio(),
+    p_cama: "301",
   } as never);
   if (error) throw new Error(`ingreso: ${error.message}`);
   const estancia = (data as { estancia_id: string }).estancia_id;
@@ -61,7 +65,23 @@ async function escenario(porCambios: boolean) {
     } as never);
     if (r.error) throw new Error(`pendiente: ${r.error.message}`);
   };
-  return { j, otra, nombre, agregar };
+  const ingresar = async (otroNombre: string, cama: string) => {
+    const r = await d.schema("app").rpc("fn_ingresar_paciente", {
+      ...ingreso,
+      p_clave_idempotencia: randomUUID(),
+      p_nombre_completo: otroNombre,
+      p_nss: nssFicticio(),
+      p_cama: cama,
+    } as never);
+    if (r.error) throw new Error(`ingreso: ${r.error.message}`);
+  };
+  const cambiarCama = async (cama: string) => {
+    const r = await d
+      .schema("app")
+      .rpc("fn_cambiar_cama", { p_estancia: estancia, p_cama: cama } as never);
+    if (r.error) throw new Error(`cama: ${r.error.message}`);
+  };
+  return { j, otra, nombre, agregar, ingresar, cambiarCama };
 }
 
 /** Una residente con la pantalla abierta, el canal listo y las veces que se releyó desde entonces. */
@@ -132,5 +152,46 @@ test("censo: el interruptor se apaga y se enciende con la pantalla abierta, y na
   leerPorCambios(e.j.servicioId, true);
   await llega("Revisar la glucosa");
   await llega("Revisar la presión");
+  expect(errores).toEqual([]);
+});
+
+test("censo: si cambió un paciente se lee solo su renglón; si entra alguien, la página", async ({
+  browser,
+}) => {
+  const e = await escenario(true);
+  await e.ingresar("Rosa Prueba Canul", "305");
+  const { page, errores, releidas } = await mirar(browser, e.j, "/censo");
+  const filas = tabla(page).locator("tr[data-clave]");
+  await expect(filas).toHaveCount(2);
+  let renglones = 0;
+  page.on("request", (r) => {
+    if (rutaAparte("renglonesDelCenso").test(r.url())) renglones += 1;
+  });
+
+  await e.agregar("Revisar la férula");
+  await expect(tabla(page)).toContainText("Revisar la férula", EN_VIVO);
+  // Pasa a la última cama: también cambia su lugar.
+  await e.cambiarCama("309");
+  await expect(filas.last()).toContainText(e.nombre, EN_VIVO);
+  await expect(filas.last()).toContainText("309");
+  await page.waitForTimeout(MARGEN_MS);
+  expect(releidas, "la página no se relee").toEqual([]);
+  expect(renglones, "un cambio, una lectura").toBe(2);
+
+  // Lo juntado es lo mismo que la lectura completa.
+  const juntado = await filas.allInnerTexts();
+  await page.reload();
+  await expect(filas).toHaveCount(2);
+  await esperarHidratacion(filas.first());
+  expect(await filas.allInnerTexts()).toEqual(juntado);
+
+  await page.waitForTimeout(MARGEN_MS);
+  releidas.length = 0;
+  renglones = 0;
+  await e.ingresar("Julia Prueba Poot", "302");
+  await expect(filas).toHaveCount(3, EN_VIVO);
+  await page.waitForTimeout(MARGEN_MS);
+  expect(releidas, "quién está lo dice la página").toHaveLength(1);
+  expect(renglones).toBe(0);
   expect(errores).toEqual([]);
 });

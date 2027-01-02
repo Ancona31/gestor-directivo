@@ -50,6 +50,7 @@ import { esCursor, juntarHasta, type Hasta } from "@/lib/en-vivo/cursor";
 import {
   alAterrizarQuirofano,
   mirarPantalla,
+  type OpcionesPantalla,
   type PantallaAlDia,
 } from "@/lib/en-vivo/pantalla-por-cambios";
 import { useLeePorCambios } from "@/lib/en-vivo/useLeePorCambios";
@@ -114,7 +115,12 @@ export interface EnVivo {
   yo: string | null;
   /** ¿Cambió algo desde que se pintó? Si cambió, el en vivo ya pide los datos frescos. */
   comparar: () => Promise<Comparacion>;
+  /** La pantalla sabe leer a unos pacientes sin releerse entera. Devuelve cómo quitarlo. */
+  porPaciente: (leer: LectorPorPaciente) => () => void;
 }
+
+/** Ver `releerSolo` en src/lib/en-vivo/pantalla-por-cambios.ts. */
+export type LectorPorPaciente = NonNullable<OpcionesPantalla["releerSolo"]>;
 
 /** ¿Se puede mover la pantalla ahora? (la definición única, con los matices del en vivo). */
 function momentoSeguroEnVivo(): boolean {
@@ -159,6 +165,7 @@ export function useEnVivo({
   /** La huella del último pintado (cada `router.refresh` trae la suya). */
   const huellaRef = useRef(huella);
   const idsRef = useRef<(() => ReadonlySet<string>) | null>(null);
+  const lectorRef = useRef<LectorPorPaciente | null>(null);
   const filtroRef = useRef<ReturnType<typeof crearFiltroQuirofano> | null>(null);
   /** Se ve lo último del módulo y lo de ahora ya viene (AlInstante): comparar pediría otra lectura. */
   const llegando = useLlegando();
@@ -254,6 +261,11 @@ export function useEnVivo({
         guardando,
         yo,
         releer: releerPagina,
+        releerSolo: (estancias, hasta) =>
+          lectorRef.current?.(estancias, hasta)?.then((listo) => {
+            if (listo) terminarTrasVolver();
+            return listo;
+          }) ?? null,
         cambiaron: (lote, hasta) =>
           setVersiones((v) => ({
             versiones: subirVersiones(v.versiones, lote),
@@ -399,6 +411,13 @@ export function useEnVivo({
     [],
   );
 
+  const porPaciente = useCallback((leer: LectorPorPaciente) => {
+    lectorRef.current = leer;
+    return () => {
+      if (lectorRef.current === leer) lectorRef.current = null;
+    };
+  }, []);
+
   const cursor = porCambios && esCursor(huella) ? huella : null;
   return {
     sinConexion,
@@ -411,5 +430,6 @@ export function useEnVivo({
     conPendientes: !filtra,
     yo,
     comparar,
+    porPaciente,
   };
 }

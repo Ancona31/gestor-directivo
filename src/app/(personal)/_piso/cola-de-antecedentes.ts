@@ -138,8 +138,8 @@ export interface AvisoAnotado {
 
 /** La pantalla del piso que está a la vista (ProveedorPiso): donde se dicen los avisos. */
 export interface PantallaDelPiso {
-  /** Cuándo se leyó el censo que se ve (`generado_en`). */
-  version: () => string | undefined;
+  /** Cuándo se leyó lo que se ve de ese paciente (`generado_en`). */
+  version: (estanciaId: string) => string | undefined;
   avisar: (a: AvisoAnotado) => void;
   revisar: <T>(r: Resultado<T>) => r is { ok: true; valor: T };
   ocultar: (pendienteId: string) => void;
@@ -222,7 +222,7 @@ export function crearColaDeAntecedentes(entorno: Entorno) {
     cola: readonly EnCola[],
   ) {
     cambiar(llaveDe(estanciaId, pregunta), (s) => ({
-      base: { quedo, abierta, en, version: pantalla()?.version() },
+      base: { quedo, abierta, en, version: pantalla()?.version(estanciaId) },
       cola: cola.map((x) => (x.envio ? x : { ...x, visto: quedo })),
       // Lo que se está confirmando se enseña con la lista de ahora; si ya no hay qué quitar, se va.
       confirma:

@@ -25,7 +25,6 @@ import {
   type EntregaDeGuardiaCrudo,
   type HoyEnElPisoCrudo,
   type PendientesAntiguosCrudo,
-  contadoresEncabezado,
   diasCamaPerdidos,
   estadoDelPaciente,
   estanciaProlongada,
@@ -43,7 +42,6 @@ import {
   motivoDelEstado,
   SIN_HILOS,
   altasDesdeBase,
-  camasCompartidas,
   demorasDesdeBase,
   type AltaIniciada,
   type DemoraDeAlta,
@@ -78,13 +76,14 @@ import {
 import { errorCenso } from "./errores";
 import { normalizarConfigLabs, type ConfigLabs } from "@/lib/dominio/historico-labs";
 import { esRecienIngresado } from "@/lib/dominio/corte-guardia";
+import { esUuid } from "@/lib/archivos/ids";
 import { leerVistosDe } from "@/lib/datos/pase";
+import { censoDeTodos } from "./de-todos";
 import { conFaltasDelIngreso, leerIngresosPorCompletar } from "./por-completar";
 import { leerAntecedentesSinContestar, type SinContestar } from "./sin-contestar";
 
-export interface PacienteDelCenso extends FilaCenso {
-  /** 1, 2, 3… en el orden en que llega (cama; en espera al final). */
-  numero: number;
+/** Lo de un paciente que no depende de los demás: lo que trae `leerCensoDelDia` con lista. */
+export interface PacienteSuelto extends FilaCenso {
   /**
    * Estado como se ve (prealta vencida → listo para alta; listo sin semáforo verde → recién
    * ingresado → «Completar protocolo»). «Recién ingresado» es la marca `recienIngresado`.
@@ -132,13 +131,22 @@ export interface PacienteDelCenso extends FilaCenso {
    * en la zona de la unidad (`esRecienIngresado`). Convive con el estado.
    */
   recienIngresado: boolean;
-  /** Con quién tiene anotada la misma cama (1376): nombres, o null. */
-  comparteCama: string | null;
   /** Alergias, crónicas o anticoagulante que nadie ha contestado (`sinContestarDe`); undefined: no se sabe. */
   antecedentes_sin_contestar: PreguntaAntecedente[] | undefined;
+  /** Cuándo se leyó, si fue después que los demás (`juntarCenso`). */
+  leidoEn?: string;
 }
 
-export interface CensoDelDia {
+/** El paciente entre los demás del servicio: solo con el censo completo. */
+export interface PacienteDelCenso extends PacienteSuelto {
+  /** 1, 2, 3… en el orden en que llega (cama; en espera al final). */
+  numero: number;
+  /** Con quién tiene anotada la misma cama (1376): nombres, o null. */
+  comparteCama: string | null;
+}
+
+/** Lo del censo que no depende de cuántos pacientes se leyeron. */
+export interface CensoDelServicio {
   /** Día X de la bitácora (07:00 de X a 06:59 de X+1, zona de la unidad). */
   fechaBitacora: string;
   /** Zona de la unidad (0580); null sin dato: la de fábrica. */
@@ -150,16 +158,39 @@ export interface CensoDelDia {
   config: ConfigCenso;
   /** Rangos de laboratorio del servicio, unidad de la PCR y los 5 del pase (0710). */
   configLabs: ConfigLabs;
+  egresosDelDia: EgresoDelDia[];
+}
+
+/** Lo que la base contó del servicio entero: con esto y todos los pacientes sale lo demás (`censoDeTodos`). */
+export type Contado = Pick<
+  CensoCrudo,
+  "ocupacion" | "camas_por_aclarar" | "contadores_base" | "cirugias_dia_previo"
+>;
+
+/**
+ * El censo leído con lista (`{ estancias }`): solo esos pacientes y lo del servicio. Lo que se saca comparándolos o
+ * contándolos a todos (`numero`, `comparteCama`, contadores, graves, cirugías del día previo) no viene.
+ */
+export interface CensoDeAlgunos extends CensoDelServicio {
+  pacientes: PacienteSuelto[];
+}
+
+export interface CensoDelDia extends CensoDelServicio {
   contadores: ContadoresEncabezado;
   pacientes: PacienteDelCenso[];
   /** Ids de los graves, para su sección propia arriba. */
   graves: string[];
-  egresosDelDia: EgresoDelDia[];
   cirugiasDiaPrevio: (CirugiaDiaPrevio & { sugerirHbPosquirurgica: boolean })[];
 }
 
-export async function leerCensoCrudo(cliente: ClienteSupabase): Promise<CensoCrudo> {
-  const { data, error } = await cliente.schema("app").rpc("censo_del_dia");
+/** Con `estancias`, solo esos internamientos (1542); sin lista, todos. */
+export async function leerCensoCrudo(
+  cliente: ClienteSupabase,
+  estancias?: readonly string[],
+): Promise<CensoCrudo> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("censo_del_dia", estancias ? { p_estancias: [...estancias] } : {});
   if (error) throw errorCenso(error);
   return data as unknown as CensoCrudo;
 }
@@ -213,9 +244,14 @@ export async function leerSolicitudesYHojas(cliente: ClienteSupabase): Promise<{
  * las recomendaciones de los otros servicios. Lectura pequeña aparte, en paralelo con el censo. Si
  * falla, todo se ve como antes (cada pendiente con su texto de siempre).
  */
-export async function leerHilos(cliente: ClienteSupabase): Promise<HilosDeValoracion> {
+export async function leerHilos(
+  cliente: ClienteSupabase,
+  estancias?: readonly string[],
+): Promise<HilosDeValoracion> {
   try {
-    const { data, error } = await cliente.schema("app").rpc("hilos_de_valoracion");
+    const { data, error } = await cliente
+      .schema("app")
+      .rpc("hilos_de_valoracion", estancias ? { p_estancias: [...estancias] } : {});
     return error ? SIN_HILOS : hilosDeValoracion(data);
   } catch {
     return SIN_HILOS;
@@ -254,23 +290,58 @@ export async function leerVersionPrioritarios(cliente: ClienteSupabase): Promise
   return error ? null : (data ?? "");
 }
 
+interface OpcionesDelCenso {
+  /**
+   * Para el papel: sin «Para ti» (el impreso dice a quién se asignó, como lo leen los demás).
+   */
+  sinParaMi?: boolean;
+  /** Los prioritarios ya leídos en la misma petición (si no, se leen aquí, en paralelo). */
+  prioritarios?: Promise<LecturaPrioritarios>;
+  /** Los hilos, si quien llama no acepta que falten (`leerHilos` se calla el error). */
+  hilos?: Promise<HilosDeValoracion>;
+  /** Igual, lo que les falta a los ingresos por completar. */
+  porCompletar?: Promise<Map<string, IngresoPorCompletar>>;
+}
+
+/**
+ * El censo del servicio de la sesión. Con `estancias`, solo esos internamientos: uno egresado, de otro servicio o que no
+ * existe no sale, igual que al buscarlo en el censo completo. Una lista vacía no trae a nadie.
+ */
+export async function leerCensoDelDia(
+  cliente: ClienteSupabase,
+  ahora?: Date,
+  opciones?: OpcionesDelCenso & { estancias?: undefined },
+): Promise<CensoDelDia>;
+export async function leerCensoDelDia(
+  cliente: ClienteSupabase,
+  ahora: Date,
+  opciones: OpcionesDelCenso & { estancias?: readonly string[] },
+): Promise<CensoDeAlgunos>;
 export async function leerCensoDelDia(
   cliente: ClienteSupabase,
   ahora = new Date(),
-  opciones: {
-    /**
-     * Para el papel: sin «Para ti» (el impreso dice a quién se asignó, como lo leen los demás).
-     */
-    sinParaMi?: boolean;
-    /** Los prioritarios ya leídos en la misma petición (si no, se leen aquí, en paralelo). */
-    prioritarios?: Promise<LecturaPrioritarios>;
-    /** Los hilos, si quien llama no acepta que falten (`leerHilos` se calla el error). */
-    hilos?: Promise<HilosDeValoracion>;
-    /** Igual, lo que les falta a los ingresos por completar. */
-    porCompletar?: Promise<Map<string, IngresoPorCompletar>>;
-  } = {},
-): Promise<CensoDelDia> {
-  const crudoP = leerCensoCrudo(cliente);
+  opciones: OpcionesDelCenso & { estancias?: readonly string[] } = {},
+): Promise<CensoDeAlgunos> {
+  const { servicio, pacientes, contado } = await leerPorPartes(
+    cliente,
+    ahora,
+    opciones,
+    // Lo que no es un id no está en el censo; la base rechazaría la lista entera.
+    opciones.estancias?.filter(esUuid),
+  );
+  return opciones.estancias
+    ? { ...servicio, pacientes }
+    : censoDeTodos(servicio, contado, pacientes, ahora);
+}
+
+/** El censo sin juntar: lo del servicio, los pacientes (todos o esos) y lo que la base contó. */
+export async function leerPorPartes(
+  cliente: ClienteSupabase,
+  ahora: Date,
+  opciones: OpcionesDelCenso,
+  estancias: readonly string[] | undefined,
+): Promise<{ servicio: CensoDelServicio; pacientes: PacienteSuelto[]; contado: Contado }> {
+  const crudoP = leerCensoCrudo(cliente, estancias);
   // Lo de Quirófano (E1, Q3B) necesita las estancias: sale en cuanto llega el censo.
   const quirofanoP = crudoP.then(
     (c) => leerQuirofanoEnPiso(cliente, c.pacientes),
@@ -293,13 +364,13 @@ export async function leerCensoDelDia(
     leerAsignaciones(cliente),
     opciones.prioritarios ?? leerPrioritarios(cliente),
     leerSolicitudesYHojas(cliente),
-    opciones.hilos ?? leerHilos(cliente),
+    opciones.hilos ?? leerHilos(cliente, estancias),
     leerAltasIniciadas(cliente),
     quirofanoP,
     leerDemoras(cliente),
     opciones.porCompletar ?? leerIngresosPorCompletar(cliente),
     leerAntecedentesSinContestar(cliente),
-    leerDonadores(cliente),
+    leerDonadores(cliente, estancias),
   ]);
   // El papel lo leen todos: ni «Para ti» ni el «visto» de quien asignó.
   if (opciones.sinParaMi)
@@ -307,7 +378,7 @@ export async function leerCensoDelDia(
       a.paraMi = false;
       a.porMi = false;
     }
-  return armarCenso(
+  return armarPorPartes(
     crudo,
     ahora,
     asignaciones,
@@ -359,7 +430,12 @@ function quirofanoDe(
   return q ? { ...q, zona: zona ?? null } : null;
 }
 
-export function armarCenso(
+export function armarCenso(...de: Parameters<typeof armarPorPartes>): CensoDelDia {
+  const { servicio, pacientes, contado } = armarPorPartes(...de);
+  return censoDeTodos(servicio, contado, pacientes, de[1]);
+}
+
+function armarPorPartes(
   c: CensoCrudo,
   ahora: Date,
   asignaciones: ReadonlyMap<string, AsignacionPendiente> = new Map(),
@@ -373,10 +449,9 @@ export function armarCenso(
   sinContestar: SinContestar = null,
   donadores: ReadonlyMap<string, DonadoresPaciente> = new Map(),
   regresadas: ReadonlyMap<string, HojaRegresada> = new Map(),
-): CensoDelDia {
+): { servicio: CensoDelServicio; pacientes: PacienteSuelto[]; contado: Contado } {
   const config = normalizarConfig(c.config);
-  const comparten = camasCompartidas(c.pacientes, c.camas_por_aclarar ?? {});
-  const pacientes = c.pacientes.map((fila, i): PacienteDelCenso => {
+  const pacientes = c.pacientes.map((fila): PacienteSuelto => {
     // Lo que falta de un ingreso que nació al cerrar su cirugía («Por completar», 1263).
     // Y su semáforo con la valoración de otra especialidad que falta (1507).
     const crudo = conValoracionesQueFaltan(conFaltasDelIngreso(fila, porCompletar));
@@ -452,7 +527,6 @@ export function armarCenso(
           ? motivoDelEstado({ ...f, estadoEfectivo: estado })
           : motivoVigente(f.estado_motivo),
       motivoGuardado: f.estado_motivo,
-      numero: i + 1,
       estadoEfectivo: estado,
       siguientePaso: siguientePaso(f, ahora),
       alertasLab: alertasLaboratorio(f.labs, config),
@@ -506,50 +580,23 @@ export function armarCenso(
         sinContestar ? (sinContestar.get(f.estancia_id) ?? []) : undefined,
       ),
       recienIngresado: esRecienIngresado(f.ingreso_en, ahora, c.zona_horaria),
-      comparteCama: comparten.get(f.estancia_id) ?? null,
     };
   });
-  const porEstancia = new Map(c.pacientes.map((f) => [f.estancia_id, f]));
+  const { ocupacion, camas_por_aclarar, contadores_base, cirugias_dia_previo } = c;
   return {
-    fechaBitacora: c.fecha_bitacora,
-    desde: c.desde,
-    hasta: c.hasta,
-    generadoEn: c.generado_en,
-    zonaHoraria: c.zona_horaria ?? null,
-    servicio: c.servicio,
-    config,
-    configLabs: normalizarConfigLabs(c.config_labs),
-    contadores: contadoresEncabezado(
-      c.pacientes,
-      {
-        ingresos: c.contadores_base.ingresos,
-        egresos: c.contadores_base.egresos,
-        cirugiasRealizadas: c.contadores_base.cirugias_realizadas,
-      },
-      c.ocupacion ?? null,
-      ahora,
+    servicio: {
+      fechaBitacora: c.fecha_bitacora,
+      desde: c.desde,
+      hasta: c.hasta,
+      generadoEn: c.generado_en,
+      zonaHoraria: c.zona_horaria ?? null,
+      servicio: c.servicio,
       config,
-    ),
+      configLabs: normalizarConfigLabs(c.config_labs),
+      egresosDelDia: c.egresos_del_dia,
+    },
     pacientes,
-    graves: pacientes.filter((p) => p.grave).map((p) => p.estancia_id),
-    egresosDelDia: c.egresos_del_dia,
-    cirugiasDiaPrevio: c.cirugias_dia_previo.map((cx) => {
-      const fila = cx.estancia_id ? porEstancia.get(cx.estancia_id) : undefined;
-      return {
-        ...cx,
-        sugerirHbPosquirurgica: fila
-          ? sugerirHbPosquirurgica(
-              {
-                sangradoMl: cx.sangrado_ml,
-                mayor: cx.mayor ?? false,
-                fin: cx.salida_quirofano ?? cx.entrada_quirofano,
-              },
-              fila.labs,
-              config,
-            )
-          : false,
-      };
-    }),
+    contado: { ocupacion, camas_por_aclarar, contadores_base, cirugias_dia_previo },
   };
 }
 

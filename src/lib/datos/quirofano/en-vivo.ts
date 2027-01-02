@@ -44,7 +44,7 @@ export async function leerVersionQuirofano(
 }
 
 /**
- * Con qué se pinta una pantalla de Quirófano (1554), pedido ANTES que sus datos: el cursor del registro de
+ * Con qué se pinta una pantalla de Quirófano (1557), pedido ANTES que sus datos: el cursor del registro de
  * cambios si el servicio ya lee por él (`esCursor`) o, si no, la huella de arriba. Una sola consulta.
  */
 export async function leerHuellaDeQuirofano(

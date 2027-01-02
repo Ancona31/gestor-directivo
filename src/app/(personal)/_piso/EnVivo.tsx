@@ -38,6 +38,7 @@ const QUIETO: EnVivo = {
   conPendientes: false,
   yo: null,
   comparar: async () => "no-se-pudo",
+  porPaciente: () => () => undefined,
 };
 const Contexto = createContext<EnVivo>(QUIETO);
 

@@ -1,4 +1,4 @@
--- 1554 · Con qué se pinta una pantalla de Quirófano, y que oiga todo lo que lee. Dos hospitales.
+-- 1557 · Con qué se pinta una pantalla de Quirófano, y que oiga todo lo que lee. Dos hospitales.
 begin;
 \ir lib/dos_hospitales.sql
 create function pg_temp.pinta() returns text language plpgsql as $$
@@ -12,6 +12,24 @@ end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 -- «quirofano» se enciende para todo el hospital; «piso», por servicio. El «a» queda con los dos; el «e», del mismo hospital, y el «b», del otro, solo con Quirófano.
 do $$ begin perform app.leer_por_cambios(pg_temp.id_de('a'), 'quirofano', true), app.leer_por_cambios(pg_temp.id_de('a'), 'piso', true), app.leer_por_cambios(pg_temp.id_de('b'), 'quirofano', true); end $$;
+-- Las dos cosas a la vez, en cada servicio de los dos hospitales: se mueve un paciente con cirugía abierta y se asigna un pendiente.
+do $$
+declare h text; v text; de uuid; a uuid;
+begin
+  foreach h in array array['a', 'b', 'e'] loop
+    de := pg_temp.id_de(h); a := pg_temp.id_de(h, 5);
+    assert exists (select from public.cirugias where servicio_id = de and estancia_id = de and cerrada_en is null and estado <> 'cancelada'), h || ': la siembra tiene una cirugía abierta';
+    delete from privado.registro_cambios;
+    update public.estancias set cama = 'Z-9' where id = de;
+    update public.pendiente_asignaciones set retirada_en = now(), retirada_por = a where servicio_id = de and retirada_en is null;
+    perform pg_temp.agregar(h, 'pendiente_asignaciones', jsonb_build_object('id', 71, 'clave_idempotencia', gen_random_uuid(), 'asignada_a', a, 'retirada_en', null, 'retirada_por', null));
+    select string_agg(distinct clase, ' ' order by clase) into v from privado.registro_cambios where servicio_id = de and clase in ('paciente', 'operado', 'asignado');
+    assert v = 'asignado operado paciente', format('%s: las dos a la vez: %s', h, v);
+    select string_agg(distinct servicio_id::text, ' ') into v from privado.registro_cambios where servicio_id <> de;
+    assert v is null, format('%s: no se anota en otro servicio: %s', h, v);
+  end loop;
+end $$;
+
 set local role authenticated;
 do $$
 declare h text; q text; d date := current_date;
@@ -91,7 +109,7 @@ with recursive r as (
   select g.tgrelid as t, g.tgfoid as f, encode(g.tgargs, 'escape') as args from pg_trigger g where g.tgname like 'anotar\_%'
   union select r.t, l.a, r.args from r join llama l on l.de = r.f)
 select c.relname::text as tabla, array_agg(distinct k) as clases from r join pg_class c on c.oid = r.t join fn f on f.oid = r.f
-  cross join unnest('{paciente,pendiente,pase,estudio,cirugia,operado,sala,junta,guardia,material,catalogo_material,persona,acceso,ajuste,atencion,aviso}'::text[]) k
+  cross join unnest('{paciente,pendiente,pase,estudio,cirugia,operado,sala,junta,guardia,material,catalogo_material,persona,acceso,ajuste,atencion,aviso,asignado,serie}'::text[]) k
  where f.texto like '%''' || k || '''%' or r.args ~ ('(^|\\000)' || k || '(\\000|$)') group by 1;
 do $$
 declare v text;
