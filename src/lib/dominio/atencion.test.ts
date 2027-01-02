@@ -29,6 +29,7 @@ const lunes: TurnosDeHoy = {
   cupo: 20,
   dados: 14,
   quedan: 6,
+  siguiente: 15,
   porAbrir: false,
 };
 
@@ -75,6 +76,7 @@ describe("lo que dice la tele", () => {
       ],
       cupo: 20,
       libres: 6,
+      siguiente: 15,
       sinTurnos: null,
       anuncios: [{ dibujo: "aviso", titulo: null, texto: null, imagen: "i1" }],
       qr: QR,
@@ -121,7 +123,7 @@ describe("lo que dice la tele", () => {
         estado: i < pasaron ? ("paso" as const) : ("espera" as const),
       }));
     const en = (n: number, pasaron: number, libres: number) =>
-      casillasDeLaLista(turnos(n, pasaron), libres);
+      casillasDeLaLista(turnos(n, pasaron), libres, 1);
     expect(en(17, 5, 3).map((c) => c.numero)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     expect(en(17, 5, 3).at(-1)).toEqual({ numero: 20, estado: "libre", quien: null });
     const llena = en(28, 10, 8);

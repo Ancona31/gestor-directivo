@@ -113,6 +113,7 @@ En las tres últimas va con su médico tratante en los días y el horario de su 
 - Número, cuántas personas hay antes, y «Vale solo por hoy. Esté pendiente de la pantalla de la sala. Para ver aquí cómo va, vuelva a cargar esta página». No se aparta para otro día. (Á)
 - No se actualiza sola: lee al entrar, al abrirla y al recargar, como las demás. (Á, 30-dic) Recién sacado no vuelve a preguntar. Al recargar se queda en esta pantalla, solo en esa pestaña y con la sesión viva; si volvió a leer el QR, empieza en el inicio. La tele de la sala sí sigue sola. Sin internet lo dice, con «Volver a intentar».
 - Al terminar: a quien sí entró con el jefe, «Ya pasó. Gracias por venir.»; a quien no llegó, o abre un turno de otro día, «Su turno ya pasó.» (Á, 30-dic)
+- Si el jefe se lo quitó hoy: «Su turno se canceló.» y «Si quiere hablar con el jefe, pregunte en jefatura.» (Á, 2-ene-2027)
 
 ## 4. Los cuatro documentos
 - Uno solo de diseño: en el teléfono y en hoja carta. «el header del documento debe ser un membrete similar a los documentos oficiales como solicitudes de servicio de la unidad»: institución, hospital y servicio en grande, con los dos logos que ya se suben en Configuración (hospital a la izquierda, servicio a la derecha). Sin logo, solo el nombre y sin hueco. Sin escudos ni claves de formato inventados. (Á)
@@ -143,6 +144,10 @@ Cuatro partes: Pacientes, Quejas, Textos y Tele.
   - **Listos y sin fecha:** solo cuando nadie espera afuera, después de los suspendidos y de quienes escribieron. Son los de la lista de espera de Quirófano a los que no les falta nada, piso y consulta externa; primero quien lleva más días. «Programar» abre Quirófano con el paciente elegido. No pide datos nuevos. Quedan fuera los detenidos, los de protocolo incompleto o laboratorios alterados, los de estudios vencidos y los que no tienen pedido su material. Se leen solo cuando salen.
   - **Ya pasaron hoy:** al final, quiénes pasaron y quiénes no llegaron. Nadie captura nada.
   - Todo lo que la lista ya hace se queda.
+- **Turnos de personas sin expediente** (Á, 2-ene-2027, «Sí, así»; 1568). En la tarjeta del día, «Hay N turnos de personas sin expediente aquí» y «Revisar», solo si alguno espera. Abre «Turnos de hoy»: todos los que esperan, con esos marcados «Sin expediente aquí» y su botón «Quitar». No tener expediente no dice nada de la persona: puede venir por primera vez. Nada se quita solo.
+  - Un toque lo quita y se deshace en su renglón o, al cerrar, arriba. Sale de la lista y de la tele, y su lugar queda libre; su número no se vuelve a dar. No se borra de la base.
+  - Lo que escribió al sacarlo se va con su turno y regresa al deshacer; si después escribe otra vez, sale. Si su lugar ya se dio, al deshacer hay uno más del límite. Si ya sacó otro turno, se queda con ese.
+  - No cuentan los que agregó el jefe ni a quien ya llamó. Solo el jefe o su suplente, y solo los de hoy.
 - **El caso:** motivo, lo que escribió, en qué va su cirugía, su médico, días de espera, si está listo o qué falta, cuántas veces pidió su fecha, contacto, y visitas anteriores con lo que se acordó. (Á)
 - **Contestar:** con sus propias respuestas, que crea, cambia y borra, o con un texto directo. Siempre a la vista: «Esto lo lee el paciente o su familiar». (Á)
 - **Buscan fecha:** primero quien lleva más días; desde ahí se programa. (Á)

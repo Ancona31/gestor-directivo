@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { congelar } from "@/lib/dominio/guardado";
-import { guardarHorario, moverPagina, pasarTurno } from "./atencion";
+import { guardarHorario, moverPagina, pasarTurno, quitarTurno } from "./atencion";
 import type { SesionJefe } from "./jefatura/comun";
 
 function sesion(respuestas: Record<string, unknown>) {
@@ -31,6 +31,29 @@ describe("pasar al siguiente", () => {
     const r = await pasarTurno(s, "c", null, CLAVE);
     expect(r.refrescar).toBe(true);
     expect(r.resultado).toMatchObject({ ok: false, error: expect.stringMatching("Alguien más") });
+  });
+});
+
+describe("quitar un turno (1568)", () => {
+  it("quita o regresa el que se tocó", async () => {
+    const { s, rpc } = sesion({ fn_quitar_turno: { data: { listo: true }, error: null } });
+    expect(await quitarTurno(s, "t", true, CLAVE)).toMatchObject({
+      resultado: { ok: true },
+      refrescar: true,
+    });
+    expect(rpc).toHaveBeenCalledWith("fn_quitar_turno", {
+      p_turno: "t",
+      p_quitar: true,
+      p_clave: CLAVE,
+    });
+  });
+
+  it("si otro ya lo movió, lo dice y recarga", async () => {
+    const { s } = sesion({ fn_quitar_turno: { data: { choque: true }, error: null } });
+    expect(await quitarTurno(s, "t", false, CLAVE)).toMatchObject({
+      resultado: { ok: false, error: expect.stringMatching("Alguien más") },
+      refrescar: true,
+    });
   });
 });
 
