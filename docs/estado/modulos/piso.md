@@ -83,7 +83,11 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 05:45 UTC (el más nuevo)
+## RELEVO 2-ene, 05:48 UTC (el más nuevo)
+- **499 (174) UNIDO.** 173 y 174 terminados.
+- **Pedido 2027-01-02-176, primero SOLO la propuesta:** con la fase 3 encendida y 50 personas, ver lo que guardó otra persona tarda 2.6 s y la meta es 2 s. De Piso pesan los ingresos y egresos, que releen la página completa. El PM pide, en diez renglones: cómo leer solo al paciente que entra o sale, cuánto bajaría (simularlo con Rendimiento, después del 497 de Base), cuántos PR y qué riesgo. **No construir hasta que conteste.** Se ve todo igual que hoy. Lo estudia a17e5077e2ec9f4f8.
+
+## RELEVO 2-ene, 05:45 UTC
 - **499 (174): listo para unir**, sha ca3786bb5, CI y navegador en verde, Acceso «pasa». REPORTE enviado. 498 y 495 ya unidos.
 - **Base enciende la velocidad en el 497** (pasa a la 1574). Condición de Piso: ver en navegador quitar el acceso con la pantalla abierta, y bloquear y desbloquear.
 - **Rotación vencida:** no construir hasta que Ángel conteste.
