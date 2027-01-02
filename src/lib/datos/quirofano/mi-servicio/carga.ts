@@ -5,7 +5,8 @@
  * cliente (patrón MCP); quién ve qué lo decide la base.
  */
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { esCursor } from "@/lib/en-vivo/cursor";
+import { leerCambiosDesde } from "@/lib/datos/cambios";
+import { esCursor, type Cambio } from "@/lib/en-vivo/cursor";
 import type { CirujanoParaElegir } from "@/lib/dominio/quirofano/cirujanos";
 import { esFecha, lunesDe, sumarDias } from "@/lib/dominio/quirofano/dia";
 import {
@@ -20,6 +21,7 @@ import type {
   DiaMesMs,
   LecturaMiServicio,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import type { LeidoDeUnos, SemanaVista } from "@/lib/dominio/quirofano/mi-servicio/unos";
 import { leerFaltaMaterialUsado, type FaltaMaterialUsado } from "@/lib/datos/material/usado";
 import { huellaDeLoLeido, leerHuellaEnVivo } from "../../en-vivo";
 import { leerSinCierre, leerSinComoSale, leerSinIngresar } from "../cierre";
@@ -31,6 +33,7 @@ import {
   leerColaMiServicio,
   leerMiServicioMes,
   leerMiServicioSemana,
+  leerRenglonesMs,
 } from "./lecturas";
 
 export type { VistaMs };
@@ -143,6 +146,55 @@ export async function releerMiServicio(
   };
 }
 
+export interface PedidoDeUnos {
+  ids: string[];
+  dias: string[];
+  lunes: string;
+  programa: boolean;
+  /** El cursor desde el que también se dice qué cambió. */
+  desde?: string | null;
+}
+
+/** Lo leído de unos cuantos, para unirlo a lo que se ve (`unirLoDeUnos`). */
+export type UnosMs = LeidoDeUnos & {
+  huella: string | null;
+  avisos: AvisosMs;
+  urgencias?: CargaMiServicio["urgencias"];
+  /** Lo que cambió desde `desde` hasta ese cursor: se preguntó antes de leer, así que lo leído lo trae. */
+  cambios?: { cursor: string; de: readonly Cambio[] | "todo" };
+};
+
+/**
+ * Cuando otra persona guarda: solo los renglones de quienes cambiaron y los días donde salen, con los
+ * pendientes de la barra. El cursor va en la misma lectura y lo demás sale después: trae al menos eso. Solo con
+ * el registro de cambios. null: no se pudo; hay que leer completo.
+ */
+export async function releerUnosMs(
+  cliente: ClienteSupabase,
+  d: PedidoDeUnos,
+): Promise<UnosMs | null> {
+  const deTextos = (x: unknown) => Array.isArray(x) && x.every((y) => typeof y === "string");
+  if (!deTextos(d?.ids) || !deTextos(d.dias) || !d.dias.every(esFecha) || !esFecha(d.lunes))
+    return null;
+  const desde = esCursor(d.desde)
+    ? await leerCambiosDesde(cliente, d.desde!).catch(() => null)
+    : null;
+  const r = await leerRenglonesMs(cliente, d);
+  if (!r || !esCursor(r.cursor)) return null;
+  const [semana, avisos, urgencias] = await Promise.all([
+    r.semana && conSusOperadas(cliente, r.semana),
+    leerAvisosMs(cliente, d.programa),
+    urgenciasSiCursor(cliente, r.cursor),
+  ]);
+  const { hoy, ids, cola, orden, relojes, cursor } = r;
+  return {
+    ...{ hoy, ids, cola, orden, relojes, semana, avisos },
+    ...(urgencias === undefined ? {} : { urgencias }),
+    ...(desde?.acceso ? { cambios: { cursor: desde.cursor, de: desde.cambios } } : {}),
+    huella: huellaDeLoLeido(cliente, cursor),
+  };
+}
+
 const VISTAS: readonly VistaMs[] = ["dia", "semana", "mes"];
 
 /** Todas las cirugías del servicio en la lectura (lo prestado a otro no; turnos, no realizadas y fuera de turno). */
@@ -160,13 +212,17 @@ export function cirugiasDeLectura(l: LecturaMiServicio): CirugiaMs[] {
 }
 
 /** La semana con lo que depende de sus operadas. */
-export type SemanaMs = Pick<CargaMiServicio, "sinComoSale" | "sinIngresar" | "hojasImpresas"> & {
-  lectura: LecturaMiServicio;
-};
+export type SemanaMs = SemanaVista;
 
 async function leerSemana(cliente: ClienteSupabase, dia: string): Promise<SemanaMs | null> {
   const lectura = await leerMiServicioSemana(cliente, { lunes: lunesDe(dia) });
-  if (!lectura) return null;
+  return lectura && conSusOperadas(cliente, lectura);
+}
+
+async function conSusOperadas(
+  cliente: ClienteSupabase,
+  lectura: LecturaMiServicio,
+): Promise<SemanaMs> {
   const cirugias = cirugiasDeLectura(lectura);
   const operadas = cirugias
     .filter((c) => c.estadoChip === "operada")

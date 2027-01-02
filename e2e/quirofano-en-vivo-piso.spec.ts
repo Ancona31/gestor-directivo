@@ -1,8 +1,9 @@
-import { releeLaPagina } from "./apoyo/red";
+import { releeLaPagina, rutaAparte } from "./apoyo/red";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { oirAvisos } from "./apoyo/avisos-del-canal";
 import {
+  adelantarTareasDelMinuto,
   abrirCola,
   abrirSemana,
   arrastrarRaton,
@@ -20,7 +21,6 @@ import {
   POR_CAMBIOS,
   leerPorCambios,
   motivoSinSupabase,
-  psql,
 } from "./apoyo/supabase";
 
 /**
@@ -34,11 +34,7 @@ test.describe.configure({ mode: "serial" });
 let e: Escenario;
 test.beforeAll(async () => {
   e = await sembrarMiServicio();
-  // Las tareas de cada minuto tocan por primera vez a la unidad recién sembrada (la junta y la copia de la
-  // programación de ayer) y avisan: es un cambio de verdad y la pantalla relee. Se adelantan aquí para que
-  // no caigan mientras se cuentan lecturas.
-  psql(`select app.colegiada_al_dia('${e.unidadId}', now())`);
-  psql("select app.guardar_programaciones()");
+  adelantarTareasDelMinuto(e);
 });
 
 type Cliente = Awaited<ReturnType<typeof clienteJefe>>;
@@ -85,7 +81,7 @@ const interconsulta = (d: Cliente, estancia: string, servicio: string) =>
     p_datos: { escrito: true, servicio, ambito: "dentro" },
   });
 
-/** Lecturas de la página (`router.refresh` o `releerPantalla`) y relecturas del tablero por su acción (`releerMs`). */
+/** Lecturas de la página (`router.refresh` o `releerPantalla`) y relecturas del tablero, completas (`releerMs`) o solo de unos. */
 function contar(page: Page) {
   const n = { lecturas: 0, relecturas: 0 };
   page.on("request", (r) => {
@@ -96,6 +92,8 @@ function contar(page: Page) {
       /"rango":.*"programa":/.test(r.postData() ?? "")
     )
       n.relecturas += 1;
+    // La de solo quienes cambiaron también cuenta: un cambio, una lectura.
+    if (rutaAparte("miServicioDeUnos").test(r.url())) n.relecturas += 1;
   });
   page.on("response", (r) => {
     if (releeLaPagina(r, "/quirofano")) n.lecturas += 1;
@@ -117,7 +115,7 @@ async function abrir(browser: Browser) {
   await esperarHidratacion(page.locator("[data-ms-tira-cola='externa']"));
   // La comparación de la entrada termina antes de contar.
   await page.waitForTimeout(3_000);
-  n.lecturas = avisos.length = 0;
+  n.lecturas = n.relecturas = avisos.length = 0;
   return { ctx, page, n, avisos };
 }
 
@@ -138,10 +136,12 @@ test("lo de un paciente que no se opera no relee; lo de uno en protocolo, sí", 
   await pendiente(d, solo, "Hablar con el familiar");
   await expect(() => expect(avisos).toContainEqual(dePiso(solo))).toPass({ timeout: 10_000 });
   await page.waitForTimeout(3_000);
-  expect(n.lecturas).toBe(0);
+  expect(n).toEqual({ lecturas: 0, relecturas: 0 });
 
   await interconsulta(d, protocolo, "Medicina interna");
-  await expect(() => expect(n.lecturas).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
+  await expect(() => expect(n.lecturas + n.relecturas).toBeGreaterThan(0)).toPass({
+    timeout: 10_000,
+  });
   await ctx.close();
 });
 

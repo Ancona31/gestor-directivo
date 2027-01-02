@@ -34,7 +34,11 @@ import { leerSalasMesa } from "@/lib/datos/quirofano/mesa/configuracion";
 import { leerCompromisosJunta } from "@/lib/datos/quirofano/mesa/junta";
 import * as mesa from "@/lib/datos/quirofano/mesa/lecturas";
 import { leerOficial } from "@/lib/datos/quirofano/mesa/oficial";
-import { releerMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
+import {
+  releerMiServicio,
+  releerUnosMs,
+  type PedidoDeUnos,
+} from "@/lib/datos/quirofano/mi-servicio/carga";
 import { leerMiServicioMes } from "@/lib/datos/quirofano/mi-servicio/lecturas";
 import { comprobarEnvio } from "@/lib/datos/quirofano/solicitud-externa-operaciones";
 import { leerSeriesDelPiso } from "@/lib/datos/series";
@@ -179,6 +183,8 @@ export const LECTURAS_APARTE = {
   cicloEnVivo: (c: ClienteSupabase) => leerCicloEnVivo(c),
   miServicio: (c: ClienteSupabase, d: { lunes: string | null; programa: boolean }) =>
     releerMiServicio(c, d),
+  /** Solo lo de quienes cambiaron; sin valor, hay que leer completo. */
+  miServicioDeUnos: (c: ClienteSupabase, d: PedidoDeUnos) => releerUnosMs(c, d),
   miServicioMes: (c: ClienteSupabase, d: { mes: string }) => leerMiServicioMes(c, d),
   /** ¿Quedó el último envío? La persona sale de la sesión, nunca del navegador. */
   envioDeExterna: async (c: ClienteSupabase, d: { clave: string }) => {
