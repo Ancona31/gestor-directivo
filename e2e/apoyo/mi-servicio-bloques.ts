@@ -48,6 +48,16 @@ export interface Escenario {
   piso: string;
 }
 
+/**
+ * Las tareas de cada minuto tocan por primera vez al hospital recién sembrado (la junta y la copia de la
+ * programación de ayer) y avisan. Es un cambio de verdad que no es de nadie en particular: la pantalla se lee
+ * completa. Quien espera o cuenta lecturas las adelanta aquí, para que no caigan a media prueba.
+ */
+export function adelantarTareasDelMinuto(esc: Pick<Escenario, "unidadId">) {
+  psql(`select app.colegiada_al_dia('${uuid(esc.unidadId)}', now())`);
+  psql("select app.guardar_programaciones()");
+}
+
 export async function clienteJefe(j: Jefatura) {
   const cliente = clienteAnonimo();
   const { error } = await cliente.auth.signInWithPassword({

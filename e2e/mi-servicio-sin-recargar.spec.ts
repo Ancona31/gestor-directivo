@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  adelantarTareasDelMinuto,
   abrirCola,
   abrirSemana,
   arrastrarRaton,
@@ -200,6 +201,7 @@ test("un cambio que avisan Piso y Quirófano a la vez no recarga la página, y e
   page,
 }) => {
   const esc = await sembrarMiServicio();
+  adelantarTareasDelMinuto(esc);
   await entrarJefe(page, esc.j);
   await abrirSemana(page, esc);
   // La dirección cambia sin pasar por la página: es cuando Next puede no reconocer lo que relee.

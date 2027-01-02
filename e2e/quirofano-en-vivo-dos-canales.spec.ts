@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { rutaAparte } from "./apoyo/red";
 import {
+  adelantarTareasDelMinuto,
   clienteJefe,
   entrarJefe,
   sembrarMiServicio,
@@ -69,6 +70,7 @@ test("Mi servicio: un cambio que avisan los dos canales no recarga la página, y
   page,
 }) => {
   const esc = await sembrarMiServicio();
+  adelantarTareasDelMinuto(esc);
   await entrarJefe(page, esc.j);
   // `?programar=` se quita de la dirección sin pasar por la página: es cuando Next puede no reconocer
   // lo que relee. Se suelta al paciente tomado para que sea buen momento de releer.
@@ -112,6 +114,7 @@ test("la mesa: un cambio que avisan los dos canales tampoco recarga la página",
   page,
 }) => {
   const esc = await sembrarMiServicio();
+  adelantarTareasDelMinuto(esc);
   await entrarJefe(page, esc.j);
   await page.goto(`/quirofano/colegiada?semana=${esc.lunes}`);
   await expect(page.locator("[data-mesa-lienzo][data-vista='semana']")).toBeVisible(T);

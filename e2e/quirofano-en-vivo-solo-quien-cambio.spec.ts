@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import {
+  adelantarTareasDelMinuto,
   abrirSemana,
   chip,
   clienteJefe,
@@ -70,10 +71,7 @@ for (const [nombre, ancho] of [
   }) => {
     const e = await sembrarMiServicio();
     leerPorCambios(e.servicioId, true, ["piso", "quirofano"]);
-    // Las tareas de cada minuto tocan por primera vez al hospital recién sembrado: se adelantan para que no
-    // caigan mientras se cuenta.
-    psql(`select app.colegiada_al_dia('${e.unidadId}', now())`);
-    psql("select app.guardar_programaciones()");
+    adelantarTareasDelMinuto(e);
     const d = await clienteJefe(e.j);
     const llamar = async (fn: string, args: Record<string, unknown>) => {
       const { data, error } = await d.schema("app").rpc(fn as never, args as never);
