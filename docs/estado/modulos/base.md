@@ -2,6 +2,13 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 29 (2-ene-2027, 01:30 UTC). Vale sobre las de abajo.** El 489 ya está unido (apagado; staging en verde).
+> - **486** (`fase3f`, 54ec8e60c, base `develop`): Quirófano, «pasa»; falta el CI en verde y el dictamen de Rendimiento; entonces, el sha al PM.
+> - **490** (`fase3h`, 20b92f36a, base `base/fase-3-quirofano`): lleva los tres; Rendimiento ya tiene ese sha. Al unirse el 486, pasar la base a `develop` y traerlo.
+> - **491, paso A** (`fase3a`, 99335ff3b, base `base/fase-3-cierre`, migración 1559): Quirófano revisó la lista; `preguntar_alergias` salió de ella. Cuerpo definitivo en `scratchpad/pr163-a.md` (marca el navegador; el publicado dice «corriendo»).
+> - **Paso B** (`fase3p`, rama `base/fase-3-hoy-pase-pendientes-por-paciente`, 5c77dd71f, sin subir, encima del A, sin migración): terminado; cuerpo en `scratchpad/pr163-b.md`. Corre `scratchpad/cadp2.sh` (`cadp.log`, `lpon.log`, `lpoff.log`, `lpgon.log`, `lpgoff.log`; termina en «FINP»). Después: subir, PR sobre el A, revisión de Piso y el sha a Rendimiento para la medición final (mezcla realista de guardados y una sola persona).
+> - Nadie enciende el interruptor hasta que el PM lo diga.
+
 > **Vigesimoctava nota, 2-ene-2027 00:40 UTC** (manda sobre las de abajo donde no coincidan).
 > - **Project Manager aceptó dos piezas más, en PR aparte, después del 490: primero A, luego B** (números **1559, 1565 y 1566**). Condiciones: A se coordina con Quirófano (trabaja en el 170); una cirugía, su material o su cama siempre lo despiertan y, ante la duda, que relea de más. B lleva una prueba que compare lo leído por paciente con la lectura completa, con ingresos, egresos, cambios de cama y de servicio. Después, Rendimiento mide con una mezcla realista y con una sola persona; con eso el Project Manager decide si se enciende. Orden de unión: 489 (1555, 1556), 486 (1557), 490 (1558), A, B.
 > - **489** subido en ce7ff4c01, base `develop`, cuerpo al día; navegador 32/32 encendido y apagado; enviado a Piso. Falta: CI verde, «pasa» de Piso y mandar el sha al Project Manager.
