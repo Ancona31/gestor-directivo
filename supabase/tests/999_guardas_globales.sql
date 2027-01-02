@@ -738,6 +738,7 @@ begin
     ('app.cambios_de_la_sesion()', '{authenticated}'), ('app.oye_cambios(text)', '{authenticated}'), ('app.canal_de_cambios(text, uuid, uuid, uuid, uuid)', '{}'),
     ('app.leer_por_cambios(uuid, text, boolean)', '{}'), ('app.instalar_avisos_de_cambios()', '{}'),
     -- 1547 · Lo que arrastra un cambio al anotarlo: solo lo llaman los disparadores.
+    ('app.clase_del_pendiente(tipo_pendiente)', '{}'),
     ('app.anotar_en_quirofano(uuid[])', '{}'), ('app.anotar_lo_de_la_cirugia(uuid[])', '{}'), ('app.anotar_pedidos(uuid[])', '{}'), ('app.anotar_pedidos_una_vez(uuid[], uuid)', '{}'),
     -- 1532: internas; las usan app.sesion, app.jefe y app.moderador.
     ('app.resumen_de_persona(uuid)', '{}'), ('app.revisar_persona(uuid, boolean)', '{}'),

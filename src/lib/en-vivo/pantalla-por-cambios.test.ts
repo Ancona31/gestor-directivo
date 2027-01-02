@@ -86,22 +86,22 @@ describe("qué relee cada pantalla", () => {
   const casos: [PantallaQueMira, Clase[], Clase[]][] = [
     [
       "censo",
-      ["paciente", "pendiente", "estudio", "persona", "guardia", "ajuste"],
+      ["paciente", "pendiente", "tarea", "estudio", "persona", "guardia", "ajuste"],
       ["pase", "cirugia", "junta", "sala", "catalogo_material"],
     ],
     [
       "hoy",
-      ["paciente", "pendiente", "pase", "guardia", "persona", "ajuste"],
+      ["paciente", "pendiente", "tarea", "pase", "guardia", "persona", "ajuste"],
       ["cirugia", "junta", "sala", "acceso"],
     ],
     [
       "pase",
-      ["paciente", "pendiente", "pase", "estudio", "material", "guardia", "ajuste"],
+      ["paciente", "pendiente", "tarea", "pase", "estudio", "material", "guardia", "ajuste"],
       ["cirugia", "junta", "sala", "atencion"],
     ],
     [
       "pendientes",
-      ["pendiente", "paciente", "estudio", "guardia", "ajuste"],
+      ["pendiente", "tarea", "paciente", "estudio", "guardia", "ajuste"],
       ["pase", "cirugia", "junta", "sala"],
     ],
     [
@@ -122,6 +122,19 @@ describe("qué relee cada pantalla", () => {
       v.aterriza();
     }
   });
+
+  it.each(["miServicio", "mesa", "oficial", "configuracionQuirofano", "ciclo"] as const)(
+    "%s no se relee con un pendiente que no enseña",
+    async (pantalla) => {
+      const p = pestana();
+      const v = abrir(p, pantalla);
+      await pasa(0);
+      await p.guarda([cambio("tarea")]);
+      expect(v.releer).not.toHaveBeenCalled();
+      await p.guarda([cambio("tarea"), cambio("cirugia")]);
+      expect(v.releer).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("otro servicio del hospital mueve una cirugía, una sala o la junta: nada del piso se relee", async () => {
     const deQuirofano: PantallaQueMira[] = [
