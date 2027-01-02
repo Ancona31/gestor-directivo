@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { inicioDeMes, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { rangoDeHuella } from "@/lib/dominio/quirofano/mi-servicio/periodo";
-import type { AvisosMs, CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
+import type { AvisosMs, CargaMiServicio, RestoMs } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type {
   ColaMs,
   DiaMesMs,
@@ -15,8 +15,12 @@ import {
   transporteSoloSondeo,
   type TransporteQuirofano,
 } from "@/lib/en-vivo/conexion";
-import { crearPuestaAlDia } from "@/lib/en-vivo/al-dia";
+import { crearPuestaAlDia, type PuestaAlDia } from "@/lib/en-vivo/al-dia";
 import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
+import { mirarQuirofano } from "@/lib/en-vivo/pantalla-por-cambios";
+import { useLeePorCambios } from "@/lib/en-vivo/useLeePorCambios";
+import { mirarCambios } from "@/lib/en-vivo/vigia-de-la-pestana";
+import { filtrarPacientes } from "@/app/(personal)/quirofano/_mi-servicio/enVivo";
 import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
@@ -41,7 +45,8 @@ const masNueva = (a: LecturaMiServicio | null, b: LecturaMiServicio | null) =>
  * flechas), la cola y el mes. Tras escribir, y cuando otro cambia algo de la unidad (tema
  * `quirofano:<unidad>`) o la pestaña vuelve a verse, se vuelven a leer la semana, la cola y los pendientes (lo
  * más nuevo gana). Lo que guardó quien mira (`yo`) ya se leyó al terminar: su aviso compara la huella
- * y solo relee si cambió algo más. Sin efectos que copien la carga en el estado: se deriva al pintar.
+ * y solo relee si cambió algo más. Con el registro de cambios encendido (fase 3), se relee solo si cambió
+ * algo de lo suyo, y lo leído trae también las urgencias y lo que dependía de la página. Sin efectos que copien la carga en el estado: se deriva al pintar.
  */
 export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   const inicial = carga.lectura;
@@ -49,6 +54,8 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   const [propia, setPropia] = useState<LecturaMiServicio | null>(null);
   const [colaPropia, setColaPropia] = useState<ColaMs | null>(null);
   const [avisosPropios, setAvisos] = useState<AvisosMs | null>(null);
+  const [restoPropio, setResto] = useState<RestoMs | null>(null);
+  const porCambios = useLeePorCambios(carga.huella);
   const [cargaVista, setCargaVista] = useState(carga);
   const [error, setError] = useState<string | null>(null);
   const [cargando, iniciar] = useEnCurso();
@@ -65,13 +72,14 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   const leida = useRef<{ lunes: string; desde: string; hasta: string; huella: string } | null>(
     null,
   );
-  const alDiaRef = useRef<ReturnType<typeof crearPuestaAlDia> | null>(null);
+  const alDiaRef = useRef<Pick<PuestaAlDia, "pintadaNueva"> | null>(null);
 
   // Una carga nueva del servidor (refresco) manda sobre la cola leída antes.
   if (carga !== cargaVista) {
     setCargaVista(carga);
     setColaPropia(null);
     setAvisos(null);
+    setResto(null);
   }
 
   const deLaCarga = inicial && inicial.lunes === lunes ? inicial : null;
@@ -142,6 +150,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
     if (d.semana && pedida.current === l) setPropia(d.semana);
     if (d.cola) setColaPropia(d.cola);
     if (d.avisos) setAvisos(d.avisos);
+    if (d.resto) setResto(d.resto);
     const completa = d.semana && d.cola && d.avisos && pedida.current === l;
     leida.current =
       completa && l && d.huella
@@ -155,7 +164,8 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
   // Lo que se ve ahora, para los avisos de Piso: la página se abrió con otra semana. Mientras se lee, no
   // se sabe quién está en ella.
   const { sinCierre, sinCodigo, faltaUsado } = avisosPropios ?? carga;
-  const { urgencias } = carga;
+  const resto = { ...carga, ...restoPropio };
+  const { urgencias } = resto;
   useEffect(
     () =>
       mostrarAhora({
@@ -174,14 +184,40 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
 
   // Tiempo real: un aviso de la unidad (o volver a la pestaña) pide datos frescos, juntos.
   useEffect(() => {
+    const pintada = () =>
+      leida.current?.lunes === pedida.current ? (leida.current?.huella ?? null) : null;
+    // Los datos llegan sin mover lo que se escribe ni cerrar una hoja: no espera.
+    const seguro = () => true;
+    const guardando = () => ocupacionesEnCurso().envio > 0;
+    if (porCambios) {
+      const suya = mirarQuirofano({
+        pantalla: "miServicio",
+        pintada,
+        seguro,
+        guardando,
+        yo,
+        releer: () => void recargar().finally(() => suya.refrescoTermino()),
+        filtro: filtrarPacientes(() => null),
+        mirar: mirarCambios,
+      });
+      alDiaRef.current = suya;
+      const alVolver = () => {
+        if (document.visibilityState === "visible") suya.releer();
+      };
+      document.addEventListener("visibilitychange", alVolver);
+      return () => {
+        suya.cancelar();
+        alDiaRef.current = null;
+        document.removeEventListener("visibilitychange", alVolver);
+      };
+    }
     const toques = vigilarToques();
     const alDia = crearPuestaAlDia({
       visible: () => document.visibilityState === "visible",
-      // Los datos llegan sin mover lo que se escribe ni cerrar una hoja: no espera.
-      seguro: () => true,
-      guardando: () => ocupacionesEnCurso().envio > 0,
+      seguro,
+      guardando,
       pudoSerAqui: toques.recientes,
-      pintada: () => (leida.current?.lunes === pedida.current ? leida.current.huella : null),
+      pintada,
       leerHuella: async () => {
         const l = pedida.current;
         if (!l) return null;
@@ -216,12 +252,24 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null) {
       alDiaRef.current = null;
       document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [recargar, yo]);
+  }, [porCambios, recargar, yo]);
 
   const avisos: AvisosMs = avisosPropios ?? carga;
   /** Cambia solo cuando pudo cambiar algo guardado: lo que se lee aparte (el Mes) se vuelve a leer. */
   const version = `${vueltas}|${inicial?.generadoEn ?? ""}`;
-  return { lectura, deMemoria, cola, avisos, lunes, irASemana, recargar, cargando, error, version };
+  return {
+    lectura,
+    deMemoria,
+    cola,
+    avisos,
+    resto,
+    lunes,
+    irASemana,
+    recargar,
+    cargando,
+    error,
+    version,
+  };
 }
 
 /** El mes (plegable y teléfono), leído al abrir la vista y tras cada cambio. */

@@ -181,7 +181,7 @@ create temp table del_hospital on commit drop as
     fn_ms_programar fn_ms_quitar_cierre fn_ms_restaurar_sala fn_nombrar_moderador fn_programacion_enlace fn_quitar_junta fn_quitar_sala
     fn_quitar_servicio_hospital fn_rechazar_solicitudes_colegiada
     fn_revisar_compromiso fn_solicitar_pendiente mesa_acta_datos mesa_bandeja mesa_cirugias mesa_cola mesa_compromisos
-    mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes mesa_semana quirofano_version
+    mesa_configuracion mesa_configuracion_salas mesa_mes mesa_oficial mesa_presentes mesa_semana quirofano_version huella_de_quirofano
     fn_sala_renombrar solicitudes_de_mi_colegiada tramos_quirofano uso_servicio_hospital', '\s+') funcion;
 
 -- Renglones aparte del 1, uno por servicio: un id se da con su número.

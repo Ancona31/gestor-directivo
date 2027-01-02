@@ -12,6 +12,8 @@ export const CLASES = [
   "pase",
   "estudio",
   "cirugia",
+  /** El paciente de una cirugía, para quien enseña los de todo el hospital. */
+  "operado",
   "sala",
   "junta",
   "guardia",

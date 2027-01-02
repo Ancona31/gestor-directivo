@@ -13,7 +13,12 @@ const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set(["paciente", "pendiente", "pa
  * Lo que se anota para todo el hospital, también cuando lo mueve otro servicio. Ninguna pantalla del piso
  * lo mira: las cirugías de sus pacientes, y las suyas sin internamiento, llegan además como `paciente`.
  */
-export const DE_TODO_EL_HOSPITAL = ["cirugia", "sala", "junta"] as const satisfies readonly Clase[];
+export const DE_TODO_EL_HOSPITAL = [
+  "cirugia",
+  "operado",
+  "sala",
+  "junta",
+] as const satisfies readonly Clase[];
 
 /** Las clases de cada pantalla. Lo que cambia con el reloj no se anota: cada pantalla tiene el suyo. */
 const PENDIENTES = ["paciente", "pendiente", "estudio", "guardia", "ajuste"] as const;
@@ -24,8 +29,8 @@ export const CLASES_DE = {
   pase: [...PENDIENTES, "pase", "material"],
   pendientes: PENDIENTES,
   /**
-   * Quirófano oye lo suyo por su propio canal; de aquí, lo de sus pacientes (que dice también lo de sus
-   * cirugías y su material) y lo del servicio.
+   * El marco del piso en una pantalla de Quirófano, mientras ella oye lo suyo por su propio canal: lo de
+   * sus pacientes (que dice también lo de sus cirugías y su material) y lo del servicio.
    */
   quirofano: [
     "paciente",
@@ -37,6 +42,49 @@ export const CLASES_DE = {
     "ajuste",
     "atencion",
   ],
+  /**
+   * Las de Quirófano, cuando leen por el registro: lo suyo y lo de sus pacientes. Las compara con las
+   * tablas de cada lectura la prueba 1557. `operado`, el paciente de una cirugía, lo oyen las que
+   * enseñan los de otros servicios. Mi servicio no se relee con él: de los suyos sabe por `paciente`, y lo
+   * de otros solo sale en su franja (`franjaOficial`), que se lee aparte.
+   */
+  miServicio: [
+    "cirugia",
+    "sala",
+    "junta",
+    "paciente",
+    "pendiente",
+    "estudio",
+    "material",
+    "guardia",
+    "ajuste",
+    "atencion",
+  ],
+  /**
+   * La franja «Liberar la de mañana» en Mi servicio: pacientes de todo el hospital. Lo demás que enseña
+   * (cirugías, salas, junta) ya relee la pantalla entera, y ella con la pantalla.
+   */
+  franjaOficial: ["operado"],
+  /** Quiénes operan: viene solo con la página. */
+  cirujanos: ["persona"],
+  mesa: [
+    "cirugia",
+    "operado",
+    "sala",
+    "junta",
+    "paciente",
+    "pendiente",
+    "estudio",
+    "material",
+    "persona",
+    "guardia",
+    "ajuste",
+    "aviso",
+  ],
+  oficial: ["cirugia", "operado", "sala", "junta", "paciente"],
+  configuracionQuirofano: ["sala", "junta", "cirugia", "operado", "ajuste"],
+  /** El encabezado de la junta. */
+  ciclo: ["junta", "cirugia", "sala"],
   /** Las que enseñan un poco de todo (tablero del jefe, atención a familiares). */
   todas: [...PENDIENTES, "pase", "material", "persona", "acceso", "atencion"],
   /** Las piezas que se leen aparte en cualquier pantalla. De un paciente, solo si está en su lista (`interesaASuLista`). */

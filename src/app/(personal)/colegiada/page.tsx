@@ -12,7 +12,7 @@ import { esDeLaColegiada, type GrupoColegiada } from "@/lib/acceso/colegiada";
 import { exigirGrupo, pantallaDelGrupo, type ContextoAcceso } from "@/lib/datos/acceso";
 import { leerAccesoDeLaColegiada } from "@/lib/datos/colegiada-acceso";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
+import { leerCicloEnVivo } from "@/lib/datos/quirofano/colegiada";
 import { leerMisPendientes } from "@/lib/datos/quirofano/colegiada-pendientes-operaciones";
 import { leerCompromisosMesa, leerMesaSemana } from "@/lib/datos/quirofano/mesa/lecturas";
 import { lunesDe } from "@/lib/dominio/quirofano/dia";
@@ -104,7 +104,7 @@ async function DeLaPersona({
   const [acceso, ciclo] = await Promise.all([
     leerAccesoDeLaColegiada(cliente),
     // Quirófano (Q4A): el momento del ciclo de la colegiada; nulo si el quirófano no lo deja ver.
-    leerEstadoColegiada(cliente).catch(() => null),
+    leerCicloEnVivo(cliente).catch(() => null),
   ]);
   // Quirófano (E4K): el médico de la colegiada con su servicio del hospital anota y programa sus
   // cirugías pendientes; nulo para quien no las anota (asistente, sin servicio).
@@ -183,7 +183,7 @@ async function DelModerador({
     leerModeracion(cliente, contexto),
     // Quirófano (Q4A, E4A): el ciclo de la colegiada con los controles del moderador y, plegados,
     // los días y horas de la junta (el moderador que no es jefe no llega a la configuración).
-    leerEstadoColegiada(cliente).catch(() => null),
+    leerCicloEnVivo(cliente).catch(() => null),
   ]);
   // Dirección fija del hospital (la del QR del servicio): la hoja de códigos la imprime.
   const origen = origenPublico(await headers());

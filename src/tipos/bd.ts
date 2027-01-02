@@ -3960,6 +3960,9 @@ export type Database = {
 "huella_de_la_pantalla":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"huella_de_quirofano":
+{ Args: { p_desde: string; p_hasta: string }; Returns: string
+                           },
 "huella_hoja_quirurgica":
 { Args: { "e": Json }; Returns: string
                            },

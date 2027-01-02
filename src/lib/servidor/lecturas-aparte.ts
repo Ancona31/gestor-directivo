@@ -19,7 +19,7 @@ import { leerMaterialUsado } from "@/lib/datos/material/usado";
 import { leerHistorialDeEstancia, leerHistorialDelPase } from "@/lib/datos/pase";
 import { latido } from "@/lib/datos/pendientera";
 import { leerDetallesDeResidentes } from "@/lib/datos/personal-lista";
-import { leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
+import { leerCicloEnVivo, leerEstadoColegiada } from "@/lib/datos/quirofano/colegiada";
 import { leerConfiguracionQuirofano } from "@/lib/datos/quirofano/configuracion";
 import {
   leerCanalQuirofano,
@@ -158,6 +158,7 @@ export const LECTURAS_APARTE = {
     leerPacientesEnQuirofano(c, d?.estancias),
   configuracionDeQuirofano: (c: ClienteSupabase) => leerConfiguracionQuirofano(c),
   estadoDeLaColegiada: (c: ClienteSupabase) => leerEstadoColegiada(c),
+  cicloEnVivo: (c: ClienteSupabase) => leerCicloEnVivo(c),
   miServicio: (c: ClienteSupabase, d: { lunes: string | null; programa: boolean }) =>
     releerMiServicio(c, d),
   miServicioMes: (c: ClienteSupabase, d: { mes: string }) => leerMiServicioMes(c, d),
@@ -181,6 +182,7 @@ export const LECTURAS_APARTE = {
   compromisosDeLaJunta: (c: ClienteSupabase) => leerCompromisosJunta(c),
   oficialDeLaMesa: (c: ClienteSupabase, d: { semana?: string }) =>
     leerOficial(c, { semana: d?.semana }),
+  oficialConCursor: (c: ClienteSupabase) => leerConCursor(c, () => leerOficial(c)),
   configuracionDeLaMesa: async (c: ClienteSupabase) => {
     const [config, salas] = await Promise.all([mesa.leerConfiguracionMesa(c), leerSalasMesa(c)]);
     return { config, salas };
