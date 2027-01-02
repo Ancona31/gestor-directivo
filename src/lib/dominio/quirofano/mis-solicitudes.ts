@@ -10,7 +10,7 @@ import { esActiva, protocoloDe, type PuntoVisto, type SolicitudServicio } from "
 import { fechaDiaMes } from "./dia";
 import { nombresDePuntos, venceEl, type PuntoProtocolo, type VigenciasMeses } from "./vigencias";
 
-const VENCIDO: Record<PuntoProtocolo, string> = {
+export const VENCIDO: Record<PuntoProtocolo, string> = {
   laboratorios: "Laboratorios vencidos",
   vpo: "Valoración preoperatoria vencida",
   vpa: "Valoración preanestésica vencida",

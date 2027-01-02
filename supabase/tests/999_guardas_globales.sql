@@ -936,6 +936,7 @@ begin
     ('app.pendientes_de_hoy()', '{authenticated}'),
     ('app.pendientes_de_hoy_en(timestamptz)', '{}'),
     -- Reporte del piso (0596): solo el jefe o su suplente; nadie de la app elige la hora.
+    ('app.reportes_del_jefe(date)', '{authenticated}'),
     ('app.reporte_del_piso()', '{authenticated}'),
     ('app.reporte_del_piso_en(timestamptz)', '{}'),
     -- «En vivo»: el aviso «algo cambió» por servicio y su versión de respaldo (0590).
