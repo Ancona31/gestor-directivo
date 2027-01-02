@@ -80,6 +80,10 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 08:45 UTC · manda sobre todo lo de abajo:**
+  - **Orden del PM (08:30):** 1) memoria de la base (180); 2) un solo número del 176 con A, B y C y el 175 encima; 3) corrida de noche del 2-ene, tres renglones.
+  - **180, hallado:** ya estaba al límite sin Reportes (11 muertes de la base en las corridas del 175 y 176, con 1 GB). Cada conexión de PostgREST guarda de 75 a 95 MB desde la primera vuelta y se queda ahí; son 10. No lo cambian `jit` ni `work_mem`. La nube da 1 GB de respaldo en disco (swap) y deja cambiar el número de conexiones en el panel. Corre `p180/todo.sh` (`todo.log`, termina con `FIN180`): 50, 100 y 300 imitadas, con Reportes, y con 5 y 20 conexiones.
+  - **176, parcial, sin entregar:** solo vale la semilla 1 de hoy, a, b y ab: piso 2.88, 2.72, 2.80 y 2.57 s; 95 %: 7.80, 7.29, 3.50 y 3.21; egreso 7.83 a 2.56; ingreso 5.15 a 2.41. El resto murió por memoria y se repite, reiniciando la base antes de cada corrida. El cambio B de Piso, solo, no cambia nada en la app porque `guardia` y `aviso` se anuncian sin paciente.
 - **2-ene-2027, 07:30 UTC · manda sobre todo lo de abajo:**
   - **497 y 502: pasan, entregados; 497 unido.** Navegador apagado del 497: 78 de 78.
   - **175 simulado y entregado** a Quirófano y al PM. Mi servicio, ver lo ajeno: hoy 4.69, 3.98 y 4.61 s; con relectura corta 3.34, 2.61 y 3.19; quitar solo las lecturas repetidas no se nota. Los ingresos y egresos siguen en 7 a 8 s.
