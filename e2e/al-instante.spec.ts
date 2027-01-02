@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
-import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
+import { esAccion, perderLaSiguienteRespuesta, rutaAparte } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
 import {
@@ -141,6 +141,8 @@ test("agregar y la base lo rechaza: el renglón se retira y la hoja regresa con 
   const texto = `Curación ${d.s.sufijo}`;
   const { hoja } = await abrirHoja(page, d);
   await agregarPendiente(hoja, { texto, agregar: false });
+  // El en vivo aún no lo sabe (si se entera antes, la pantalla se cierra: en-vivo-cambio-de-persona.spec.ts).
+  await page.route(rutaAparte("cambiosDesde"), (r) => r.abort());
   psql(`update public.sesiones_dispositivo set revocada_en = now()
          where servicio_id = '${d.s.servicioId}' and revocada_en is null and personal_declarado_id =
                (select id from public.personal where nombre_completo = '${d.s.residente}')`);
