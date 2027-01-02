@@ -12,6 +12,7 @@ import {
   RUTA_QUIROFANO,
   RUTA_QUIROFANO_COLEGIADA,
   RUTA_QUIROFANO_CONFIGURACION,
+  RUTA_REPORTES,
   RUTA_RESUMEN_PISO,
   RUTA_SOLICITAR_EXTERNA,
   RUTA_URGENCIA,
@@ -39,6 +40,7 @@ const CON_MARCO = [
   `${RUTA_QUIROFANO}*`,
   RUTA_CALENDARIO,
   RUTA_ATENCION,
+  RUTA_REPORTES,
   `${RUTA_CONFIGURACION}*`,
   `${RUTA_CENSOS_ANTERIORES}*`,
   // Las pantallas de antes, con su ruta: sus embudos (alta, ausencia) van a pantalla completa.
