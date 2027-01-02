@@ -83,7 +83,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 05:10 UTC (el más nuevo)
+## RELEVO 2-ene, 05:45 UTC (el más nuevo)
+- **499 (174): listo para unir**, sha ca3786bb5, CI y navegador en verde, Acceso «pasa». REPORTE enviado. 498 y 495 ya unidos.
+- **Base enciende la velocidad en el 497** (pasa a la 1574). Condición de Piso: ver en navegador quitar el acceso con la pantalla abierta, y bloquear y desbloquear.
+- **Rotación vencida:** no construir hasta que Ángel conteste.
+- **Sin trabajo en curso** después del 499; esperar pedido del PM.
+
+## RELEVO 2-ene, 05:10 UTC
 - **494 unido.** El 174 es ahora el **PR 499** (afc4054cb; suscrito), con `bd.ts` completo por orden del PM. Acceso ya dio «pasa». Va después del 498 de Base y del 495 de Quirófano (1572).
 - **En el 499 falta:** traer `develop` cuando entre el 498 (arregla la prueba 1570, que cae en develop: un pendiente «otro» se anota como `tarea` desde la 1569), CI en verde, navegador (a96f21fce958cb0c3, corriendo) y REPORTE.
 - **498 de Base:** el cambio está bien; falta su CI en verde para decir «pasa» al PM y a Base.
