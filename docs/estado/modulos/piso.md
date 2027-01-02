@@ -83,7 +83,12 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 08:00 UTC (el más nuevo)
+## RELEVO 2-ene, 08:35 UTC (el más nuevo)
+- **176 aprobado por el PM, en orden A, B, C.** A y C los hace Base (1580); ya tiene el prototipo (`piso/176-prototipo`). **B, entra y sale, es de Piso: migración 1581, solo después de que Rendimiento confirme la simulación.** Requisito: prueba que compare con la lectura completa, con dos hospitales. Revisa Base. Permiso pedido a Base para `censo/renglones.ts`, `_piso/por-paciente.ts`, `lecturas-aparte.ts`, `por-cambios.ts` y la clase de `rol_tratante`.
+- **503:** sin choques con el 500; el PM lo une. Si chocara en `bd.ts` o la 999: traer develop y mandarle el sha.
+- **178:** la maqueta ya está con Ángel; el PM escribe cuando conteste.
+
+## RELEVO 2-ene, 08:00 UTC
 - **177: «pasa»** a los PR 500 (c13345eca) y 501 (0d7c4fa67), con su CI en verde. Cerrado de parte de Piso.
 - **503 (179): listo para unir**, CI y navegador en verde; REPORTE enviado al PM, que está detenido esperando respuesta de Ángel.
 - **Espera:** 176 (simulación de Rendimiento y decisión del PM) y 178 (Ángel).
