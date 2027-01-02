@@ -80,6 +80,12 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 01:45 UTC · manda sobre todo lo de abajo:**
+  - **489 unido** (develop ab3de4d1a). **486 (54ec8e60c): pasa**, entregado. **Medición final de la fase 3, entregada** (6493c197c, 50 personas de tres servicios, 4 y 4): abrir 1.32 → 0.37 s, ver lo ajeno 4.46 → 3.06, guardar 0.06 → 0.03, consultas por segundo 133 → 105; disparadores de la 1556, 0.1 a 0.25 ms por guardado. Recomendado encender «piso» y «quirofano» cuando entren 486 y 490.
+  - **490 (20b92f36a):** leído sin falla grave; SQL y CI en verde; la 1558 ya está en la base local. Corre su navegador, apagado y encendido: `p482/e490.sh`, resultados en `e490.log` y `e490b.log`. Falta el dictamen.
+  - **Siguen de Base:** paso A (1559, lo que Quirófano no enseña deja de despertarlo) y paso B (Resumen, pase, Pendientes y modo leen por paciente, encima de A). Al llegar los sha: revisar y medir con mezcla realista de guardados, no solo pendientes, y también con una sola persona.
+  - **Corrida de noche:** leer la próxima (unas 16:00 UTC) y mandar al PM solo lo que sea falla de la app, o «en verde» con su sha. No lanzar otra.
+  - Guiones: `fase3/gente-final.sh` y `fase3/costo-al-guardar.sql` en `rendimiento-guiones-339`.
 - **2-ene-2027, 00:35 UTC · manda sobre todo lo de abajo:**
   - **Orden de Base:** 489 (1555 y 1556), luego 486 con la 1557 (lista completa de clases y la prueba pedida) y al final 490 (1558). Manda sha nuevo de cada uno; los números de sha de abajo quedan viejos.
   - **Corren:** `p482/e489.sh` (en vivo del 489 en 145be56b2, encendido; las cinco de `en-vivo-por-cambios` y `avisos-de-cambios` ya pasan) y después el 486 apagado y encendido (`p482/e486.log`, `e486b.log`).
