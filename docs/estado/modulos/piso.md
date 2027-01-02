@@ -83,7 +83,11 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 05:48 UTC (el más nuevo)
+## RELEVO 2-ene, 06:08 UTC (el más nuevo)
+- **Pedido 2027-01-02-178, va antes que el 176: registro de infecciones, solo maqueta.** Ángel lo decidió el 30-dic: en Piso, primero el registro de infecciones. Leer antes `docs/especificacion/origen/`, `docs/decisiones/`, el plan, `DECISIONES.md` de `mando` y lo que existe. No inventar campos, textos ni pasos. Entrega: una sola maqueta, computadora y teléfono, datos ficticios, diseño de la app, menos toques para el residente, comprobada por mí; al PM el enlace y máximo tres preguntas con recomendación. No construir hasta que se apruebe; no mandar avances.
+- **176:** sigue su estudio en a17e5077e2ec9f4f8. Datos de Rendimiento: 2.6 s es la mediana; ingresos y egresos son 2 de cada 20 guardados; guion en `rendimiento-guiones-339`, `scripts/rendimiento/fase3/pasos-ab.sh`.
+
+## RELEVO 2-ene, 05:48 UTC
 - **499 (174) UNIDO.** 173 y 174 terminados.
 - **Pedido 2027-01-02-176, primero SOLO la propuesta:** con la fase 3 encendida y 50 personas, ver lo que guardó otra persona tarda 2.6 s y la meta es 2 s. De Piso pesan los ingresos y egresos, que releen la página completa. El PM pide, en diez renglones: cómo leer solo al paciente que entra o sale, cuánto bajaría (simularlo con Rendimiento, después del 497 de Base), cuántos PR y qué riesgo. **No construir hasta que conteste.** Se ve todo igual que hoy. Lo estudia a17e5077e2ec9f4f8.
 
