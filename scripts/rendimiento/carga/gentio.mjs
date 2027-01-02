@@ -97,6 +97,13 @@ for (const [pantalla, lista] of Object.entries(grabacion)) {
     return { ...c, madre, pausa, ver };
   });
 }
+if (process.env.SIM && process.env.SIM !== "A") {
+  const g = guiones.releer_quirofano;
+  const fuera = new Set(["cola_piso", "cola_suspendidas"].map((n) => g.findIndex((c) => nombre(c) === n)));
+  const a = new Map();
+  guiones.releer_sin_repetir = g.filter((c, j) => !fuera.has(j) && a.set(j, a.size));
+  guiones.releer_sin_repetir = guiones.releer_sin_repetir.map((c) => ({ ...c, madre: a.get(c.madre) ?? (fuera.has(c.madre) ? a.get(g[c.madre].madre) ?? -1 : -1) }));
+}
 // VISTAS=a,b,a: qué abre la gente, con repeticiones.
 const VISTAS = (process.env.VISTAS?.split(",") ?? ["hoy", "censo", "pase", "censo", "quirofano", "ficha", "pendientes"]).filter(
   (v) => guiones[`entrar_${v}`],
@@ -166,7 +173,7 @@ async function pantalla(quien, guion) {
       await B.dormir(Math.max(0, c.pausa));
       const texto = await pedir(quien, c);
       // El primero de la pantalla: con el que se pintó. Cuenta al terminar de leerla.
-      if (nombre(c) === "huella_de_la_pantalla") cursor ??= texto.replaceAll('"', "");
+      if (/^huella_de_/.test(nombre(c))) cursor ??= texto.replaceAll('"', "");
     })();
   });
   await Promise.all(hechas.filter((_, i) => guion[i].ver));
@@ -239,9 +246,53 @@ async function sondeo(i) {
 
 // 0 = quieta, 1 = releyendo, 2 = releyendo y llegó otro aviso (relee otra vez al terminar).
 const releyendo = Array(personas).fill(0);
+/**
+ * SIM=B|C (pedido 175, simulación): Mi servicio sin la segunda cola_piso ni la segunda cola_suspendidas; en C, además,
+ * una relectura corta de quienes cambiaron. Las funciones sim_* solo existen en la base local.
+ */
+const SIM = process.env.SIM ?? "A";
+const cortas = { si: 0, no: 0 };
+const porque = {};
+/** Qué guardó cada quien, para separar «ver lo ajeno» por tipo de guardado (pedido 176), y qué clases lo anuncian. */
+const queGuardo = new Map();
+const tipoPendiente = [];
+const verPorTipo = {};
+const clasesPorTipo = {};
+function cortaDeQuirofano(ids) {
+  const g = guiones.releer_quirofano;
+  const de = (n) => g.find((c) => nombre(c) === n);
+  const dia = JSON.parse(de("ms_semana").cuerpo).p_lunes;
+  const base = de("huella_de_quirofano");
+  const rpc = (f, datos, madre, ver) => ({ ...base, ruta: `/rest/v1/rpc/${f}`, cuerpo: JSON.stringify(datos), madre, pausa: 2, ver });
+  const filtrada = (c) => ({ ...c, ruta: c.ruta.replace(/([?&]id=in\.)[^&]*/, `$1(${ids.join(",")})`), madre: 3, pausa: 2, ver: false });
+  const [alergiasE, alergiasC] = ["estancias", "cirugias"].map((n) => g.filter((c) => nombre(c) === n).at(-1));
+  const l = [
+    { ...de("fn_estado_sesion"), madre: -1, pausa: 0, ver: false },
+    { ...de("sesion_con_zona"), madre: 0, pausa: 2, ver: false },
+    { ...base, madre: 1, pausa: 2, ver: false },
+    rpc("sim_ms_renglones", { p_solo: ids, p_dias: [dia] }, 2, true),
+    ...["sin_cierre_registrado", "cirugias_sin_codigo", "urgencias_de_la_guardia"].map((f) => rpc(f, {}, 2, true)),
+    filtrada(alergiasE),
+    filtrada(alergiasC),
+    { ...de("estados_material"), cuerpo: JSON.stringify({ p_cirugias: ids }), madre: 3, pausa: 2, ver: false },
+  ];
+  return l;
+}
 /** El censo lee solo los renglones si la grabación así lo hizo, se sabe de quiénes son y son pocos. */
 function comoRelee(i) {
   const g = releer(vista[i]);
+  if (vista[i] === "quirofano" && SIM !== "A") {
+    const de = [...faltan[i].values()];
+    const ids = [...new Set(de.flatMap((x) => x ?? []))];
+    if (SIM === "C" && de.length && de.every((x) => x) && ids.length <= MAXIMO_RENGLONES) {
+      cortas.si++;
+      return cortaDeQuirofano(ids);
+    }
+    cortas.no++;
+    const por = !de.length ? "sin lista" : de.some((x) => !x) ? "algo sin dueño" : "son muchos";
+    porque[por] = (porque[por] ?? 0) + 1;
+    return guiones.releer_sin_repetir;
+  }
   const conLista = g.some((c) => nombre(c) === "censo_del_dia" && c.cuerpo?.includes("p_estancias"));
   if (!conLista) return g;
   const de = [...faltan[i].values()];
@@ -271,8 +322,11 @@ async function relectura(i, propia, aviso) {
     return;
   }
   const cuenta = midiendo;
+  const tipo = tipoPendiente[i];
+  tipoPendiente[i] = undefined;
   const { todo } = await pantalla(i, guion);
   if (cuenta && vivo) {
+    if (!propia && tipo) (verPorTipo[`${vista[i] === "quirofano" ? "Mi servicio, " : ""}${tipo}`] ??= []).push(performance.now() - aviso);
     medidas.ver.push(performance.now() - aviso);
     (verPorVista[vista[i]] ??= []).push(performance.now() - aviso);
   }
@@ -342,6 +396,7 @@ async function guardado() {
     };
     const que = TURNOS[este % TURNOS.length];
     hechos[que] = (hechos[que] ?? 0) + 1;
+    if (que !== "cirugia") queGuardo.set(yos[quien], que);
     if (que === "resolver" && cola.length) {
       const [p_pendiente, suya] = cola.shift();
       estancia = suya;
@@ -378,6 +433,7 @@ async function guardado() {
       if (estancia) porEgresar.push([estancia, quien]);
     } else if (que === "egreso" && porEgresar.length) {
       const [suya, q] = porEgresar.shift();
+      queGuardo.set(yos[q], que);
       estancia = suya;
       await llamar(q, "fn_egresar_censo", { p_estancia: suya, p_tipo: "alta", p_medio: "propios_medios", p_clave: randomUUID() });
     } else if (que === "interconsulta") await crear("interconsulta", false, { ambito: "dentro", servicio: "Cardiología" });
@@ -438,6 +494,10 @@ let avisos = 0;
 function llego(servicio, { tx, por, completa, cambios }) {
   if (midiendo) avisos++;
   if (SIN_TAREA) cambios = cambios.map((c) => (c.clase === "tarea" ? { ...c, clase: "pendiente" } : c));
+  const tipo = queGuardo.get(por) ?? "cirugia";
+  const q = clasesPorTipo[tipo] ??= new Set();
+  for (const c of cambios) q.add(`${c.clase}${c.sujeto ? "" : " (sin id)"}`);
+  if (completa !== false) q.add("completa");
   // El aviso puede ganarle a la respuesta del guardado: entonces cuenta desde que llega.
   const dicho = propios.get(por) ?? 0;
   const desde = performance.now() - dicho < 2000 ? dicho : performance.now();
@@ -456,6 +516,7 @@ function llego(servicio, { tx, por, completa, cambios }) {
     const ids = suyos?.every((c) => c.sujeto) ? suyos.map((c) => c.sujeto) : null;
     const antes = faltan[i].get(tx);
     faltan[i].set(tx, antes === undefined ? ids : antes && ids && [...antes, ...ids]);
+    tipoPendiente[i] ??= tipo;
     if (yos[i] !== por) relectura(i, false, desde);
   }
 }
@@ -528,6 +589,11 @@ console.log(`  abrir ${segundosDe(medidas.abrir)}`);
 if (POR_CAMBIOS) console.log(`  avisos ${avisos} · pantallas que no releyeron porque ya lo traían ${saltadas}`);
 console.log(`  por pantalla: ${Object.entries(porVista).sort().map(([v, l]) => `${v} ${segundosDe(l).split(" (")[0]} (${l.length})`).join(" · ")}`);
 if (POR_CAMBIOS) console.log(`  releyó por renglones ${medio.renglones} veces, entero ${medio.paginas}`);
+console.log(`  Mi servicio, ver: ${segundosDe(verPorVista.quirofano ?? [])}`);
+console.log(`  ver, por guardado: ${Object.entries(verPorTipo).sort().map(([v, l]) => `${v} ${segundosDe(l)}`).join(" · ")}`);
+console.log(`  clases: ${Object.entries(clasesPorTipo).map(([k, s]) => `${k}: ${[...s].join(", ")}`).join(" · ")}`);
+console.log(`  Mi servicio, completas por: ${JSON.stringify(porque)}`);
+if (SIM !== "A") console.log(`  Mi servicio: cortas ${cortas.si} · completas ${cortas.no}`);
 if (MEZCLA) console.log(`  guardados: ${Object.entries(hechos).map(([k, n]) => `${k} ${n}`).join(" · ")}`);
 if (guarda > 0) {
   console.log(`  ver lo de otra persona ${segundosDe(medidas.ver)}`);
