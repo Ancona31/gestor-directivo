@@ -125,6 +125,19 @@ describe("un aviso", () => {
     expect(preguntar).not.toHaveBeenCalled();
   });
 
+  it("espera 150 ms por si llega otro, y los que llegan juntos salen en una lectura", async () => {
+    const { vigia, guarda, censo } = await quieta(["paciente", "pendiente"]);
+    guarda(11, cambio("paciente"));
+    vigia.aviso(aviso(11, [cambio("paciente")]));
+    await pasa(100);
+    guarda(12, cambio("pendiente"));
+    vigia.aviso(aviso(12, [cambio("pendiente")]));
+    await pasa(149);
+    expect(censo.lecturas).toEqual([]);
+    await pasa(1);
+    expect(censo.lecturas).toEqual([[cambio("paciente"), cambio("pendiente")]]);
+  });
+
   it("repetido (dos canales, o el mismo otra vez tras leer): una sola lectura", async () => {
     const { vigia, guarda, censo } = await quieta();
     guarda(11, cambio("paciente"));
