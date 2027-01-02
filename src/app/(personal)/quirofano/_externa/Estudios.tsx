@@ -51,7 +51,7 @@ import {
   type ArchivoElegido,
 } from "./archivos";
 import "./estudios.css";
-import { soloLeer } from "@/lib/navegacion/fila";
+import { sinCambiarLoVisto, soloLeer } from "@/lib/navegacion/fila";
 
 type PorPunto<T> = Partial<Record<PuntoProtocolo, T>>;
 
@@ -373,7 +373,7 @@ function Archivos({ e, punto }: { e: E; punto: PuntoProtocolo }) {
   const anteriores = e.archivosDe(punto, true);
   if (!actuales.length && !anteriores.length) return null;
   async function ver(id: string) {
-    const r = await abrirArchivoExterna(id).catch(siFallaLaAccion(() => null));
+    const r = await sinCambiarLoVisto(abrirArchivoExterna, id).catch(siFallaLaAccion(() => null));
     if (r?.ok) window.open(r.valor.url, "_blank", "noopener,noreferrer");
     setError(r?.ok ? null : (r?.error ?? "No se pudo abrir el archivo."));
   }

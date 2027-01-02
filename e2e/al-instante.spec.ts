@@ -467,7 +467,8 @@ for (const tarda of [false, true])
     const comparada = page.waitForResponse(
       (r) =>
         r.ok() &&
-        new URL(r.url()).pathname === "/api/lecturas/versionDelPiso" &&
+        // La segunda, con el registro de cambios encendido.
+        /\/api\/lecturas\/(versionDelPiso|cambiosDesde)$/.test(new URL(r.url()).pathname) &&
         new URL(page.url()).pathname === "/censo",
       { timeout: 30_000 },
     );

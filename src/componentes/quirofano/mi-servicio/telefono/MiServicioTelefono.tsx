@@ -163,6 +163,7 @@ import {
   type VistaTel,
 } from "./logica";
 import type { PintarUrgencias } from "../tipos-urgencias";
+import type { AlReleer } from "../useCargaMs";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { FranjaLiberar } from "../../mesa/oficial/FranjaLiberar";
 import { DeMemoriaMs } from "../DeMemoriaMs";
@@ -271,6 +272,8 @@ export interface PropsMiServicioTelefono {
   rutaAjustes?: string | null;
   /** Quien mira: lo suyo no se relee dos veces. */
   yo?: string | null;
+  /** Recuerda lo que se relee aquí, para enseñarlo al volver. */
+  alReleer?: AlReleer;
 }
 
 const vistaDeLaDireccion = (modo: ModoPantalla, carga: CargaMiServicio): VistaTel => {
@@ -303,11 +306,12 @@ export function MiServicioTelefono({
   rutaAjustes = null,
   oficial = null,
   yo = null,
+  alReleer,
 }: PropsMiServicioTelefono) {
   const modo = useModoMs();
   const router = useRouter();
   const navegar = useNavegar();
-  const datos = useDatosMs(carga, yo);
+  const datos = useDatosMs(carga, yo, alReleer);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const avisar = useCallback(
     (a: Omit<Aviso, "n">) => setAviso((v) => ({ ...a, n: (v?.n ?? 0) + 1 })),

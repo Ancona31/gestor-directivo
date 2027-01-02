@@ -6,6 +6,7 @@ import { RUTA_QUIROFANO, RUTA_QUIROFANO_COLEGIADA } from "@/lib/navegacion/bloqu
 import { cargarMesa } from "@/lib/datos/quirofano/mesa/carga";
 import { grupoQuirofano } from "@/lib/navegacion/configuracion";
 import { capturaDeLaPeticion, leerQuien } from "../../_piso/datos";
+import { AlInstante } from "../../_piso/AlInstante";
 import { CargandoPiso, MarcoPiso } from "../../_piso/MarcoPiso";
 import { MesaConectada } from "./MesaConectada";
 import "@/componentes/quirofano/mesa/mesa.css";
@@ -25,15 +26,16 @@ const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v :
 export default function PaginaColegiadaQuirofano({
   searchParams,
 }: PageProps<"/quirofano/colegiada">) {
+  const cargando = (
+    <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={null}>
+      <CargandoPiso titulo="Colegiada" />
+    </MarcoPiso>
+  );
   return (
-    <Suspense
-      fallback={
-        <MarcoPiso activo={RUTA_QUIROFANO_COLEGIADA} quien={null}>
-          <CargandoPiso titulo="Colegiada" />
-        </MarcoPiso>
-      }
-    >
-      <Contenido searchParams={searchParams} />
+    <Suspense fallback={cargando}>
+      <AlInstante modulo={RUTA_QUIROFANO_COLEGIADA} respaldo={cargando}>
+        <Contenido searchParams={searchParams} />
+      </AlInstante>
     </Suspense>
   );
 }

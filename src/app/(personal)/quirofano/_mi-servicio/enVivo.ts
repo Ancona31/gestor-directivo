@@ -32,6 +32,8 @@ import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
 import { releerPantalla } from "../../_material/acciones";
 import { leerAparte } from "@/lib/navegacion/fila";
 import { soloLeer } from "@/lib/navegacion/fila";
+import { useLlegando } from "../../_piso/AlInstante";
+import { vieneRefrescoAjeno } from "../../_piso/memoria-de-modulos";
 
 /**
  * Quirófano en vivo (lo usan «Mi servicio», la mesa y «Salas y horario»): lo que cambian otros llega por el tema
@@ -85,10 +87,13 @@ export function useQuirofanoEnVivo(
   const porCambios = useLeePorCambios(huella);
   const [refrescando, iniciar] = useTransition();
   const huellaRef = useRef(huella);
+  /** Se ve lo de antes y lo de ahora ya viene (AlInstante): comparar pediría otra lectura. */
+  const llegando = useLlegando();
+  const llegandoRef = useRef(llegando);
   const idsRef = useRef<(() => ReadonlySet<string>) | null>(null);
   const filtra = enPantalla !== undefined;
   const alDiaRef = useRef<
-    | (Pick<PuestaAlDia, "pintadaNueva" | "refrescoTermino"> & {
+    | (Pick<PuestaAlDia, "pintadaNueva" | "refrescoTermino" | "revisar"> & {
         filtro?: FiltroQuirofano | null;
       })
     | null
@@ -103,9 +108,9 @@ export function useQuirofanoEnVivo(
     const aplicar = () =>
       iniciar(async () => {
         if (releer) return releer();
-        await soloLeer(releerPantalla).catch(sinConexionCallada);
+        await soloLeer(releerPantalla).then(vieneRefrescoAjeno, sinConexionCallada);
       });
-    const seguro = () => esMomentoSeguro(senales());
+    const seguro = () => !llegandoRef.current && esMomentoSeguro(senales());
     const guardando = () => senales().enviosEnCurso > 0;
     if (porCambios) {
       const suya = mirarQuirofano({
@@ -126,7 +131,7 @@ export function useQuirofanoEnVivo(
     }
     const toques = vigilarToques();
     const alDia = crearPuestaAlDia({
-      visible: () => document.visibilityState === "visible",
+      visible: () => document.visibilityState === "visible" && !llegandoRef.current,
       seguro,
       pintada: () => huellaRef.current,
       leerHuella: () =>
@@ -166,6 +171,12 @@ export function useQuirofanoEnVivo(
     huellaRef.current = huella;
     alDiaRef.current?.pintadaNueva();
   }, [huella]);
+  // Ya llegó lo de esta visita: lo que cambió mientras venía se compara una vez, como al entrar.
+  useEffect(() => {
+    if (llegandoRef.current === llegando) return;
+    llegandoRef.current = llegando;
+    if (!llegando) alDiaRef.current?.revisar();
+  }, [llegando]);
   useEffect(() => {
     if (!enPantalla) return;
     return seguirIds(enPantalla, (ids) => {
@@ -186,6 +197,8 @@ export function useCirujanosEnVivo(huella: string | null, yo: string | null) {
   const porCambios = useLeePorCambios(huella);
   const [refrescando, iniciar] = useTransition();
   const huellaRef = useRef(huella);
+  const llegando = useLlegando();
+  const llegandoRef = useRef(llegando);
   const alDiaRef = useRef<ReturnType<typeof mirarQuirofano> | null>(null);
   useEffect(() => {
     if (!porCambios) return;
@@ -193,12 +206,12 @@ export function useCirujanosEnVivo(huella: string | null, yo: string | null) {
       {
         pantalla: "cirujanos",
         pintada: () => huellaRef.current,
-        seguro: () => esMomentoSeguro(senales()),
+        seguro: () => !llegandoRef.current && esMomentoSeguro(senales()),
         guardando: () => senales().enviosEnCurso > 0,
         yo,
         releer: () =>
           iniciar(async () => {
-            await soloLeer(releerPantalla).catch(sinConexionCallada);
+            await soloLeer(releerPantalla).then(vieneRefrescoAjeno, sinConexionCallada);
           }),
         mirar: mirarCambios,
       },
@@ -214,6 +227,11 @@ export function useCirujanosEnVivo(huella: string | null, yo: string | null) {
     huellaRef.current = huella;
     alDiaRef.current?.pintadaNueva();
   }, [huella]);
+  useEffect(() => {
+    if (llegandoRef.current === llegando) return;
+    llegandoRef.current = llegando;
+    if (!llegando) alDiaRef.current?.revisar();
+  }, [llegando]);
   useEffect(() => {
     if (!refrescando) alDiaRef.current?.refrescoTermino();
   }, [refrescando]);
@@ -234,6 +252,8 @@ export function useOficialEnVivo(
     null,
   );
   const modera = deLaPagina !== null;
+  /** La página de ahora ya viene, con su franja. */
+  const llegando = useLlegando();
   const paginaRef = useRef({ deLaPagina, huella });
   const suya = useRef<LecturaAlDia | null>(null);
   useEffect(() => {
@@ -241,7 +261,7 @@ export function useOficialEnVivo(
     suya.current?.pintado(esCursor(huella) ? huella : null);
   }, [deLaPagina, huella]);
   useEffect(() => {
-    if (!porCambios || !modera) return;
+    if (!porCambios || !modera || llegando) return;
     const { huella: h } = paginaRef.current;
     const esta = mirarLectura<LecturaOficial>({
       clases: "franjaOficial",
@@ -257,7 +277,7 @@ export function useOficialEnVivo(
       suya.current = null;
       esta.dejar();
     };
-  }, [porCambios, modera, yo]);
+  }, [porCambios, modera, llegando, yo]);
   // Lo que llegó después con la página ya lo trae.
   return aparte && aparte.pagina === deLaPagina ? aparte.l : deLaPagina;
 }
