@@ -1086,3 +1086,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - Medición de Rendimiento, antes → después: computadora, Mi servicio 0.54 → 0.13 s y colegiada 0.51 → 0.12; iPhone simulado, 0.50 → 0.11 y 0.53 → 0.20. Con la base lejos, ninguna pasa de 0.21 s (antes, hasta 3.35).
   - **175:** Rendimiento aceptó las tres corridas; van después del 497 de Base. En la corta agrega `fn_estado_sesion` y `sesion_con_zona`, y cuenta aparte cortas y completas.
 - **2-ene-2027, 05:40 UTC · 170:** PR 495 con la CI en verde en 18777d1fc; cuerpo al día y sha enviado al Project Manager. Espera que lo una. Sigue el 175, en espera de la simulación de Rendimiento.
+- **2-ene-2027, 05:40 UTC:** PR 495 (170) **unido** (14bd6036b). Queda el 175, en espera de la simulación de Rendimiento (va después del 497 de Base); solo la propuesta, no construir.
