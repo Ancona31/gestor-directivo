@@ -52,21 +52,31 @@ const estancias = B.psql(
 const nombre = (c) => c.ruta.split("?")[0].split("/").pop();
 const ANCLAS = ["censo_del_dia", "ms_semana", "pase_de_visita", "pendientes_del_servicio"];
 const guiones = {};
+// Al comparar dos grabaciones, «se ven los datos» debe querer decir lo mismo: VER_DE = la otra grabación.
+const enVer = (lista) => {
+  const ancla = lista.find((c) => ANCLAS.includes(nombre(c))) ?? lista.at(-1);
+  return (c) => c.inicio >= ancla.inicio - 120 && c.inicio <= ancla.inicio + 100;
+};
+const otra = process.env.VER_DE ? JSON.parse(readFileSync(process.env.VER_DE, "utf8")) : null;
 const grabacion = JSON.parse(readFileSync(`${B.SALIDA}grabacion.json`, "utf8"));
 for (const [pantalla, lista] of Object.entries(grabacion)) {
   if (!lista.length) continue;
-  const ancla = lista.find((c) => ANCLAS.includes(nombre(c))) ?? lista.at(-1);
+  const seVe = enVer(lista);
+  const nombres = otra?.[pantalla]
+    ? new Set(otra[pantalla].filter(enVer(otra[pantalla])).map(nombre))
+    : null;
   guiones[pantalla] = lista.map((c) => {
     let madre = -1;
     lista.forEach((o, j) => {
       if (o.fin <= c.inicio && (madre < 0 || o.fin > lista[madre].fin)) madre = j;
     });
     const pausa = madre < 0 ? c.inicio - lista[0].inicio : c.inicio - lista[madre].fin;
-    const ver = c.inicio >= ancla.inicio - 120 && c.inicio <= ancla.inicio + 100;
+    const ver = seVe(c) && (!nombres || nombres.has(nombre(c)));
     return { ...c, madre, pausa, ver };
   });
 }
-const VISTAS = ["hoy", "censo", "pase", "censo", "quirofano", "ficha", "pendientes"].filter(
+// VISTAS=a,b,a: qué abre la gente, con repeticiones.
+const VISTAS = (process.env.VISTAS?.split(",") ?? ["hoy", "censo", "pase", "censo", "quirofano", "ficha", "pendientes"]).filter(
   (v) => guiones[`entrar_${v}`],
 );
 const releer = (v) => guiones[`releer_${v === "ficha" ? "censo" : v}`];
@@ -142,17 +152,20 @@ async function pantalla(quien, guion) {
   const todo = Promise.all(hechas).then(() => {
     if (!POR_CAMBIOS || !cursor) return;
     cursores[quien] = cursor;
-    for (const tx of faltan[quien]) if (incluye(cursor, tx)) faltan[quien].delete(tx);
+    for (const tx of faltan[quien].keys()) if (incluye(cursor, tx)) faltan[quien].delete(tx);
   });
   return { ms, todo };
 }
 
+const porVista = {};
 const medidas = { abrir: [], ver: [], guardar: [] };
 const azar = (l) => l[Math.floor(Math.random() * l.length)];
 const espera = (media) => -Math.log(1 - Math.random() * 0.98) * media * 1000;
 const POR_CAMBIOS = process.env.POR_CAMBIOS === "1";
 const cursores = Array(personas).fill(null);
-const faltan = Array.from({ length: personas }, () => new Set());
+const faltan = Array.from({ length: personas }, () => new Map());
+const MAXIMO_RENGLONES = 8; // el de renglones.ts
+const medio = { renglones: 0, paginas: 0 };
 const incluye = (cursor, tx) => {
   const m = /^[0-9a-f]{16}\.(\d+):(\d+):([\d,]*)$/.exec(cursor ?? "");
   return !!m && BigInt(tx) < BigInt(m[2]) && !m[3].split(",").includes(tx);
@@ -166,7 +179,10 @@ async function persona(i) {
     vista[i] = azar(VISTAS);
     const cuenta = midiendo;
     const { ms, todo } = await pantalla(i, guiones[`entrar_${vista[i]}`]);
-    if (cuenta && vivo) medidas.abrir.push(ms);
+    if (cuenta && vivo) {
+      medidas.abrir.push(ms);
+      (porVista[vista[i]] ??= []).push(ms);
+    }
     await todo;
     await B.dormir(espera(cada));
   }
@@ -184,15 +200,39 @@ async function sondeo(i) {
 
 // 0 = quieta, 1 = releyendo, 2 = releyendo y llegó otro aviso (relee otra vez al terminar).
 const releyendo = Array(personas).fill(0);
+/** El censo lee solo los renglones si la grabación así lo hizo, se sabe de quiénes son y son pocos. */
+function comoRelee(i) {
+  const g = releer(vista[i]);
+  const conLista = g.some((c) => nombre(c) === "censo_del_dia" && c.cuerpo?.includes("p_estancias"));
+  if (!conLista) return g;
+  const de = [...faltan[i].values()];
+  const ids = [...new Set(de.flatMap((x) => x ?? []))];
+  if (!de.length || de.some((x) => !x) || ids.length > MAXIMO_RENGLONES) {
+    medio.paginas++;
+    return guiones.entrar_censo;
+  }
+  medio.renglones++;
+  return g.map((c) =>
+    c.cuerpo?.includes("p_estancias") ? { ...c, cuerpo: JSON.stringify({ ...JSON.parse(c.cuerpo), p_estancias: ids }) } : c,
+  );
+}
 async function relectura(i, propia, aviso) {
+  // Los embudos no se releen solos.
+  if (!releer(vista[i])) return;
   if (releyendo[i]) {
     releyendo[i] = 2;
     return;
   }
   releyendo[i] = 1;
   await B.dormir(400 + (propia ? 0 : Math.random() * reparto));
+  // Mientras esperaba pudo pasar a una pantalla que no se relee sola.
+  const guion = releer(vista[i]) ? comoRelee(i) : null;
+  if (!guion) {
+    releyendo[i] = 0;
+    return;
+  }
   const cuenta = midiendo;
-  const { todo } = await pantalla(i, releer(vista[i]));
+  const { todo } = await pantalla(i, guion);
   if (cuenta && vivo) medidas.ver.push(performance.now() - aviso);
   await todo;
   const otraVez = POR_CAMBIOS ? faltan[i].size > 0 : releyendo[i] === 2;
@@ -248,13 +288,18 @@ const IMPORTA = new Set(["paciente", "pendiente", "estudio", "guardia", "ajuste"
 function llego({ tx, por, completa, cambios }) {
   if (midiendo) avisos++;
   if (completa === false && !cambios.some((c) => IMPORTA.has(c.clase))) return;
-  const desde = propios.get(por) ?? performance.now();
+  // Con el censo por paciente: de quiénes. Si algo no dice de quién, la página entera.
+  const suyos = (cambios ?? []).filter((c) => IMPORTA.has(c.clase));
+  const deQuienes = completa === false && suyos.every((c) => c.sujeto) ? suyos.map((c) => c.sujeto) : null;
+  // El aviso puede ganarle a la respuesta del guardado: entonces cuenta desde que llega.
+  const dicho = propios.get(por) ?? 0;
+  const desde = performance.now() - dicho < 2000 ? dicho : performance.now();
   for (let i = 0; i < personas; i++) {
     if (incluye(cursores[i], tx)) {
       saltadas++;
       continue;
     }
-    faltan[i].add(tx);
+    faltan[i].set(tx, deQuienes);
     if (yos[i] !== por) relectura(i, false, desde);
   }
 }
@@ -322,6 +367,8 @@ const malas = Object.values(errores).reduce((a, b) => a + b, 0);
 console.log(`${personas} personas · pantalla cada ${cada} s · guardado cada ${guarda} s`);
 console.log(`  abrir ${segundosDe(medidas.abrir)}`);
 if (POR_CAMBIOS) console.log(`  avisos ${avisos} · pantallas que no releyeron porque ya lo traían ${saltadas}`);
+console.log(`  por pantalla: ${Object.entries(porVista).sort().map(([v, l]) => `${v} ${segundosDe(l).split(" (")[0]} (${l.length})`).join(" · ")}`);
+if (POR_CAMBIOS) console.log(`  el censo releyó por renglones ${medio.renglones} veces, entero ${medio.paginas}`);
 if (guarda > 0) {
   console.log(`  ver lo de otra persona ${segundosDe(medidas.ver)}`);
   console.log(`  guardar ${segundosDe(medidas.guardar)}`);

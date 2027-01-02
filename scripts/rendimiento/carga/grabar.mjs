@@ -47,6 +47,7 @@ await B.correr(async (navegador) => {
         esquemaEscribe: v.esquemaEscribe,
         acepta: v.acepta,
         prefiere: v.prefiere,
+        persona: v.persona,
       }));
     console.log(`${nombre}: ${grabacion[nombre].length} consultas`);
   };
@@ -66,6 +67,13 @@ await B.correr(async (navegador) => {
         if (error) throw error;
       });
     }
+    for (const e of ["egreso", "protocolo", "programar", "sin-protocolo", "cama"]) {
+      await ir("/mas");
+      await B.dormir(2500);
+      await tomar(`entrar_${e}`, () => ir(`/censo/${estancias[2]}/${e}`));
+    }
+    await ir("/censo");
+    await B.dormir(4000);
     await tomar("entrar_ficha", () => ir(`/censo?paciente=${estancias[2]}`));
   } finally {
     if (existsSync(MARCA)) unlinkSync(MARCA);
