@@ -1,4 +1,4 @@
--- 1559 · Los pendientes que Quirófano no enseña se anotan como «tarea», y de verdad no cambian ninguna de sus lecturas. Dos hospitales.
+-- 1569 · Los pendientes que Quirófano no enseña se anotan como «tarea», y de verdad no cambian ninguna de sus lecturas. Dos hospitales.
 begin;
 \ir lib/dos_hospitales.sql
 -- Todo lo que lee Quirófano, de una vez. Lo que no le toca a quien mira queda como «no».

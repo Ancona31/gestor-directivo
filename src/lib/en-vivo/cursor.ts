@@ -9,7 +9,7 @@
 export const CLASES = [
   "paciente",
   "pendiente",
-  /** Un pendiente, o algo suyo, que Quirófano no enseña: una curación, un código (1559). */
+  /** Un pendiente, o algo suyo, que Quirófano no enseña: una curación, un código (1569). */
   "tarea",
   "pase",
   "estudio",

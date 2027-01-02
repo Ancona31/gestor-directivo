@@ -36,7 +36,7 @@ declare v text;
 begin
   execute 'set constraints all immediate';
   assert not exists (select from realtime.messages where topic like 'cambios:%' and (event <> 'cambios' or not private or (select count(*) from jsonb_object_keys(payload) k where k not in ('tx', 'por', 'completa', 'cambios', 'id')) > 0)), 'privado y sin nada de más';
-  assert not exists (select from realtime.messages where topic like 'cambios:%' and (topic like 'cambios:empresa:%') = (payload ? 'por')), 'a la empresa no se le dice quién (1556); a los demás, sí';
+  assert not exists (select from realtime.messages where topic like 'cambios:%' and (topic like 'cambios:empresa:%') = (payload ? 'por')), 'a la empresa no se le dice quién (1558); a los demás, sí';
   select string_agg(format('%s %s: %s%s', split_part(topic, ':', 2), left(split_part(topic, ':', 3), 1), case when (payload ->> 'completa')::boolean then 'completa' end,
            (select string_agg(concat_ws(' ', x ->> 'clase', left(x ->> 'sujeto', 1), x ->> 'dia'), '+' order by x::text) from jsonb_array_elements(payload -> 'cambios') x)), ', ' order by topic) into v
     from realtime.messages where topic like 'cambios:%';

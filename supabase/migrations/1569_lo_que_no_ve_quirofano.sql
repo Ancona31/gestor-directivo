@@ -5,7 +5,7 @@
 -- anotan como «tarea» en lugar de «pendiente»: el piso oye las dos clases; Quirófano, solo «pendiente».
 --
 -- Ante la duda, «pendiente»: la lista dice lo que con certeza no enseña, así que un tipo nuevo lo despierta mientras nadie lo agregue
--- aquí. La prueba 1559 comprueba que ninguna lectura de Quirófano cambia con ellos.
+-- aquí. La prueba 1569 comprueba que ninguna lectura de Quirófano cambia con ellos.
 alter table privado.registro_cambios drop constraint registro_cambios_clase_check;
 alter table privado.registro_cambios add constraint registro_cambios_clase_check check (clase in ('paciente', 'pendiente', 'tarea', 'pase', 'estudio', 'cirugia', 'operado', 'sala', 'junta', 'guardia', 'material', 'catalogo_material', 'persona', 'acceso', 'ajuste', 'atencion', 'aviso', 'asignado', 'serie'));
 

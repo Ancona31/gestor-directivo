@@ -41,7 +41,7 @@ it("la base y la app conocen las mismas clases", () => {
 });
 
 /**
- * La prueba 1559 de la base lee todo Quirófano antes y después de los pendientes que se anotan como «tarea». Las
+ * La prueba 1569 de la base lee todo Quirófano antes y después de los pendientes que se anotan como «tarea». Las
  * lecturas que van directo a las tablas están copiadas ahí: una nueva se agrega en las dos.
  */
 it("Quirófano lee directo de los pendientes solo la pregunta de alergias, que sí lo despierta", () => {
