@@ -80,6 +80,9 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 13:35 UTC · manda sobre todo lo de abajo:**
+  - **En curso, 507 de Base (a69f4d649, parte C: 150 ms en vez de 400 en la lectura por cambios; dos renglones en `desde.ts`, sin SQL):** leído, sin falla grave, MCP sí. Mide la app real con `p507/todo.sh` (`todo.log`, termina con `FIN507`): un residente marca seis «Visto» seguidos, uno cada 700 ms, con 48 personas imitadas; `a` = antes (9872d5100), `b` = después. Contestar a Base y al PM: cuánto tarda guardar, cuándo lo ve otro y el procesador de la base. Base manda luego el sha final, con el 506 dentro: confirmar ahí.
+  - La base local ya tiene 1578, 1579 y 1580. Recién reiniciada la base, la primera entrada a la app puede fallar: se intenta de nuevo.
 - **2-ene-2027, 12:40 UTC · manda sobre todo lo de abajo:**
   - **Entregados:** 504 (b425ea312, pasa; ya unido; la parte C, esperar 150 ms, aprobada porque no carga más la base) y 506 (pasa; su punta 0fea2276a solo suma el 504; falta su revisión automática).
   - **El número con todo puesto, entregado al PM y a Piso:** ver lo ajeno 1.65 s (1.67, 1.40 y 1.65; hoy 2.78, 2.48 y 2.80); solo Piso 1.66, 1.37 y 1.63. Procesador de la base 167, 151 y 146 s (hoy 221, 181 y 198). Simulado: B, C y la lectura corta de Quirófano.
