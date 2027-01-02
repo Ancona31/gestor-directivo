@@ -192,6 +192,7 @@ export function useCargaMs(
           ...ahora.current,
           lugar: nuevo,
           vigilado: vigila,
+          semana: r.semana ?? ahora.current.semana,
           loTiene: () => false,
         };
         if (c.parada === "nueva") window.history.pushState(null, "", a(c));
@@ -229,13 +230,17 @@ export function useCargaMs(
         }
         setVueltas((n) => n + 1);
         setCorta(null);
-        setGeneral((g) => ({
+        // También en `ahora`: una lectura de unos cuantos que llegue antes de pintarse esto no se une a lo de antes.
+        const { general: g } = ahora.current;
+        const general = {
           ...g,
           cola: r.cola,
           ...r.avisos,
           lectura: r.semana.lectura,
           urgencias: r.urgencias === undefined ? g.urgencias : r.urgencias,
-        }));
+        };
+        setGeneral(general);
+        ahora.current = { ...ahora.current, general };
         const { lugar: esta, vigilado: vigila, carga: pagina } = ahora.current;
         // La dirección de la página abre su semana: de otra no se recuerda.
         if (mismo(d, pagina) && r.huella && r.huella !== HUELLA_INCOMPLETA)
@@ -256,7 +261,7 @@ export function useCargaMs(
         setPropio((x) => ({ semana: r.semana, mes: r.mes ?? (sueltaElMes ? undefined : x.mes) }));
         const nuevo = { ...v, huella: r.huella ?? null };
         setVigilado(nuevo);
-        ahora.current = { ...ahora.current, vigilado: nuevo };
+        ahora.current = { ...ahora.current, vigilado: nuevo, semana: r.semana };
       }
       return leida;
     };

@@ -91,6 +91,8 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
   const leida = useRef<{ lunes: string; desde: string; hasta: string; huella: string } | null>(
     null,
   );
+  /** Lo que se ve entero, para unirle lo de unos cuantos; null si falta algo, va en camino o no se ha pintado. */
+  const seVe = useRef<LoQueSeVe | null>(null);
   const alDiaRef = useRef<Pick<PuestaAlDia, "pintadaNueva" | "revisar"> | null>(null);
   /** Se ve lo de antes y lo de ahora ya viene (AlInstante): comparar pediría otra lectura. */
   const llegando = useLlegando();
@@ -152,6 +154,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
           fallaDeAccionCallada,
         );
         if (pedida.current !== l) return;
+        seVe.current = null;
         setEnCamino(null);
         if (r) {
           setPropia(r);
@@ -178,15 +181,22 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
   }, [carga]);
   const salida = useRef(0);
   const pintada = useRef(0);
+  /** Lecturas completas en camino. */
+  const completas = useRef(0);
   /** Vuelve a leer la semana que se ve y la cola (después de escribir o de un aviso). La semana leída. */
   const recargar = useCallback(async (): Promise<LecturaMiServicio | null> => {
     const l = pedida.current;
     const mia = ++salida.current;
     const recordar = alReleer?.();
-    const d = await leerAparte("miServicio", { lunes: l, programa }).catch(fallaDeAccionCallada);
+    completas.current += 1;
+    const d = await leerAparte("miServicio", { lunes: l, programa })
+      .catch(fallaDeAccionCallada)
+      .finally(() => (completas.current -= 1));
     if (!d) return null;
     if (mia < pintada.current) return d.semana;
     pintada.current = mia;
+    // Hasta que se pinte: una lectura de unos cuantos que llegue antes no se une a lo de antes.
+    seVe.current = null;
     if (d.semana && pedida.current === l) setPropia(d.semana);
     if (d.cola) setColaPropia(d.cola);
     if (d.avisos) setAvisos(d.avisos);
@@ -240,8 +250,6 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
     if (pedida.current && (atrasada || carga.lectura?.lunes !== pedida.current)) void recargar();
   }, [carga, atrasada, recargar]);
 
-  /** Lo que se ve entero, para unirle lo de unos cuantos; null si falta algo o va en camino. */
-  const seVe = useRef<LoQueSeVe | null>(null);
   useLayoutEffect(() => {
     const { sinComoSale, sinIngresar, hojasImpresas } = resto;
     seVe.current =
@@ -252,13 +260,19 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
   /**
    * Otra persona guardó: lee solo los renglones y los días de quienes cambiaron, y lo demás se queda. null o
    * false: no basta (cambió algo que no es de alguien, se va a otra semana, o lo que se ve cambió mientras
-   * tanto) y se lee completo.
+   * tanto, o ya va una completa) y se lee completo.
    */
   const releerUnos = useCallback<ReleerUnos>(
     (c, hasta, desde) => {
       const quienes = renglonesDe(c);
       const antes = seVe.current;
-      if (!quienes || !antes || leida.current?.lunes !== antes.semana.lectura.lunes) return null;
+      if (
+        !quienes ||
+        !antes ||
+        completas.current ||
+        leida.current?.lunes !== antes.semana.lectura.lunes
+      )
+        return null;
       const leerlos = async () => {
         const mia = ++salida.current;
         const recordar = alReleer?.();
