@@ -148,16 +148,17 @@ export function Atencion({
 
   /** Un toque lo quita; «Deshacer», en su renglón o arriba al cerrar la hoja, lo regresa. */
   function quitar(t: TurnoAfuera, si: boolean) {
-    const envio = async (quitado: boolean) => {
-      const r = await quitarElTurno(t.id, quitado, clave([t.id, { quitado }]));
-      soltarClave();
-      return r;
-    };
+    const contesto = <T,>(r: T) => (soltarClave(), r);
     guardarCambio(
-      () => envio(si),
+      async () => contesto(await quitarElTurno(t.id, si, clave([t.id, { quitado: si }]))),
       () => {
         setQuitados((antes) => [...antes.filter((x) => x.id !== t.id), ...(si ? [t] : [])]);
-        return si ? { mensaje: `Turno ${t.numero} quitado.`, deshacer: () => envio(false) } : null;
+        if (!si) return null;
+        return {
+          mensaje: `Turno ${t.numero} quitado.`,
+          deshacer: async () =>
+            contesto(await quitarElTurno(t.id, false, clave([t.id, { quitado: false }]))),
+        };
       },
     );
   }

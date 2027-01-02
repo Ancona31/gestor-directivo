@@ -324,9 +324,10 @@ test("Sin expediente aquí: el jefe quita un turno, lo deshace y la persona lee 
   await quitar.click();
   await expect(deshacer).toBeVisible();
   await hoja.getByRole("button", { name: "Cerrar" }).click();
+  await expect(hoja).toHaveCount(0);
   await expect(aviso).toHaveText("Hay 1 turno de una persona sin expediente aquí");
   await expect(page.getByText("Turno 2 quitado.")).toBeVisible();
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
   await expect(aviso).toHaveText("Hay 2 turnos de personas sin expediente aquí");
   await Promise.all([calle.close(), segundo.close()]);
 });
@@ -494,7 +495,7 @@ test("Queja: solo con el QR de hoy, una al día; pide otro médico, solo la ve e
   await queja.getByRole("button", { name: "Descartar" }).click();
   await expect(page.getByText("Queja descartada.")).toBeVisible();
   await expect(page.getByText(/^Sin quejas en/)).toBeVisible();
-  await page.getByRole("button", { name: "Deshacer" }).click();
+  await page.getByRole("button", { name: "Deshacer", exact: true }).click();
   await expect(page.getByRole("button", { name: /pide cambiar de médico/ })).toBeVisible();
   await calle.close();
 });
