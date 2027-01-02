@@ -2,6 +2,12 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 38 (2-ene-2027, 09:00 UTC). Vale sobre las de abajo.** **Pedido 176** (PM, 08:30), propuesto por Piso. 502 unido y 163 cerrado.
+> - **PM:** «Sigue tu parte del 176, que propone Piso: A, menos consultas en cada lectura, con la migración 1580; y C, esperar 150 ms en vez de 400. Construye A ya. C entra al final y solo si Rendimiento confirma que con 50 personas no carga más la base. Revisan Piso y Rendimiento. Se ve igual que hoy. El camino viejo de lectura se queda por ahora. Avísame solo cuando esté listo para unir o te detengas.»
+> - **A: PR 504** (`base/176-menos-consultas`, copia `scratchpad/unirz`, cuerpo `scratchpad/pr176a.md`). Diez lecturas chicas en una consulta (`app.piezas_del_censo`); lo nuevo del pase, solo de quien cambió. No se omite nada según la clase, a diferencia del prototipo de Piso (rama `piso/176-prototipo`). Enviado a Piso y a Rendimiento; faltan sus dictámenes, el navegador (`cad176.sh`, `l176.log`, `l176off.log`; «FIN176», «FIN176OFF») y, al terminar, una comprobación del número de «registros nuevos» en `pase-en-vivo.spec.ts`.
+> - **C** (`src/lib/en-vivo/rafaga.ts:11`): sin subir; espera la medida de Rendimiento sobre A.
+> - **B es de Piso** (1581; entra y sale): tiene mi permiso para `censo/renglones.ts`, `_piso/por-paciente.ts`, `lecturas-aparte.ts`, `por-cambios.ts` y la clase propia de `rol_tratante`, que debe ir en la lista completa de clases y en la prueba 1557. Me manda el sha para revisarlo.
+
 > **NOTA 37 (2-ene-2027, 07:08 UTC). Vale sobre las de abajo.** **163 terminado y reportado:** la vuelta encendida pasó (último tramo, 1286 bien; 4 caídas de WebKit). La de «volver a la pestaña» era la prueba: PR 502 (d40f08eba), CI corriendo; al unirse no lleva SQL. No hizo falta la 1579. A Piso ya se le contestó «sí» del 179, con `2-59/5 * * * *`. Sin pedido abierto: lo siguiente lo da el PM.
 
 > **NOTA 36 (2-ene-2027, 06:55 UTC). Vale sobre las de abajo.**
