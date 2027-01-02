@@ -2,7 +2,7 @@
 
 Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se abrió la app ni se corrieron pruebas. La fase 11 tiene maqueta aprobada y está en construcción (pedido 117). Lo de la migración 1409 sí se comprobó con sus pruebas en una base local.
 
-## Relevo, 2-ene-2027, 01:20 UTC (lo más nuevo; manda sobre lo de abajo)
+## Relevo, 2-ene-2027, 01:30 UTC (lo más nuevo; manda sobre lo de abajo)
 
 - **156:** revisada dos veces la tarjeta del paciente para Piso; dada por buena. Nada pendiente.
 - **160: UNIDO (PR 469, `b852d3fbd`, migración 1530).** Acceso y Seguridad, conformes. El detalle es reservado: solo por mensaje.
@@ -12,7 +12,12 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
   - **UNIDO (PR 471, `b5a07bf32`, migración 1539).** Acceso y Seguridad conformes, con MCP; 5784 unitarias, navegador 7 de 7 y base completa 464 de 464. Nada pendiente.
   - 164 (Piso): con permiso para cambiar dos renglones de la prueba 1523; avisa antes si 1458, 1508 o 1516 no pasan.
   - Trampas: la migración va antes que la app, por eso `p_ip` es opcional; al cambiar de firma se pierden los permisos y hay que darlos otra vez; `banom.sh <números>` recrea la base `banom` con las migraciones de `wt-nombre`, no de `wt-topes`.
-- **172 (parte 2 del 161): SOLO MAQUETA; no construir hasta que Ángel la apruebe.** Ángel: «Solo avisar y quitar»; no se apartan lugares. Maqueta entregada al PM: https://claude.ai/artifact/Dcoi5arRC8nMtzQQeHpoiy (`$SP/maqueta172/index.html`). Aviso en la tarjeta del día, «Revisar», «Quitar» solo en los marcados y «Deshacer»; para la persona, «Su turno se canceló.». Los textos y las cinco reglas que propuse van en el mensaje al PM del 2-ene. El motivo es reservado: ni en GitHub ni en la maqueta.
+- **172 (parte 2 del 161): EN CONSTRUCCIÓN.** Ángel aprobó la maqueta y los textos («Sí, así», por el PM, 2-ene 01:18 UTC). Tal cual, textos exactos, sin agregar nada. Maqueta: https://claude.ai/artifact/Dcoi5arRC8nMtzQQeHpoiy (`$SP/maqueta172/index.html`). Copia `$SP/wt-topes`, rama `adm-quitar-turnos`, desde `develop` `ab3de4d1a`. Migración 1568 (si al unir ya entró una mayor, se renumera). Revisan Acceso y Seguridad, con «Compatible con MCP»; sha en verde al PM. En GitHub solo la regla nueva, no el motivo.
+  - Textos: «Hay N turnos de personas sin expediente aquí» / «Hay 1 turno de una persona sin expediente aquí», «Revisar», «Turnos de hoy», «Quien no tiene expediente aquí puede venir por primera vez. Si quitas un turno, su lugar queda libre.», «Sin expediente aquí», «Quitar», «Turno quitado», «Deshacer», «Turno 6 quitado.». La persona: «Su turno se canceló.» y «Si quiere hablar con el jefe, pregunte en jefatura.».
+  - Aceptado por el PM: los que agregó el jefe no cuentan; a quien ya llamó no se le quita; lo que escribió se va con su turno y regresa al deshacer; si el lugar ya se dio, al deshacer hay uno más del límite; puede sacar otro con el QR.
+  - Base (escrita, falta que pase su prueba): `turnos.quitado_en`, `app.turno_sin_expediente`, `app.fn_quitar_turno(turno, quitar, clave)`; `atencion_del_dia` trae `sin_expediente` (ids); `turnos_del_servicio` trae `siguiente` (el número quitado no se vuelve a dar); `atencion_inicio` trae `quitado`; la tele y `tomar_turno` no cuentan los quitados.
+  - App, falta todo: `dominio/atencion.ts` y `atencion-dia.ts` (`sinExpediente`, `siguiente` en las casillas del jefe y de la tele), `datos/atencion.ts` (`quitarTurno`, con el choque que ya existe), acción, aviso en `ElDia.tsx`, hoja nueva con los errores dentro, `Turno` de `Paciente.tsx`, `quitado_en` nulo en `jefatura/lecturas.ts` `leerTurnosDeHoy`, tipos en `bd.ts`.
+  - Falta también: 999 (función nueva e interna), 1486 (`fn_quitar_turno`), 1487 si cambia un grupo, especificación §5 y §3.8, unitarias, navegador y pantallas en claro, oscuro y teléfono. `bash $SP/batop.sh <números>` recrea la base `batop` y corre esas pruebas; no lanzar dos corridas a la vez sobre la misma base.
 
 ## Relevo, 30-dic, 16:05 UTC
 
