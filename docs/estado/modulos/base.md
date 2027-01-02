@@ -2,6 +2,12 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 33 (2-ene-2027, 04:20 UTC). Vale sobre las de abajo.** 492 unido (4d96dec23); Piso y Rendimiento lo pasaron.
+> - **PM, 04:06:** «Abre ya el PR que enciende (1571) sobre `develop`, con las dos pruebas que faltan en navegador: quitar el acceso con la pantalla abierta, y bloquear y desbloquear. Revisan Acceso y Rendimiento. Si el 494 de Piso (1570) no ha entrado cuando estés en verde, el tuyo espera: ya solo le falta el navegador.»
+> - **497 (encender)** abierto, ed7c618d6, con `develop` y el 492 dentro; enviado a Acceso y a Rendimiento. Lleva las dos pruebas, lo de «Mi vista» (nota 32, resuelto: la 1571 deja de anotarla) y lo menor de Piso en `lectura-por-cambios.ts`.
+> - **Navegador encendido:** `cadz2.sh` se detuvo por el límite de dos horas en 894 de 1083 (`lzon.log`); las caídas fueron de WebKit (no está instalado), de pruebas ya corregidas o de mis repeticiones. Sigue `cadz3.sh` (`cadz3.log`), con la app recién compilada: «FINZ2» (lo que faltaba), «FINIMP1», «FINIMP0» (censo-impreso:125), «FINHOY» y «FINRECH». Después falta el resto de los archivos (renglón `R=` de `cadz2.sh`, a `lzresto.log`).
+> - **Después:** marcar el navegador en el cuerpo del PR (`scratchpad/pr163-z.md`), CI verde, los dos «pasa», que entre el 494, traer `develop`, y REPORTE al PM. Al unirse, mirar «Migraciones a staging».
+
 > **NOTA 32 (2-ene-2027, 03:02 UTC). Vale sobre las de abajo.** Se suma a la 31.
 > - **Por resolver antes de encender:** `censo-impreso.spec.ts:125`, encendido, pidió un PDF de más (5 en vez de 4; `ModalImprimir.tsx`, `useCambiosEnVivo`). Sospecha, sin comprobar: guardar el estilo de impresión escribe en `vistas_de_censo`, que se le anota a su dueño como `ajuste` (1569), y su propia pantalla relee y vuelve a pedir el PDF. Apagado, esa tabla no avisaba a nadie (prueba 690). Salida posible: que no despierte a la propia pantalla, o no anotarla. Si cambia la base, va en la 1571 o pide número al PM; Piso ya pasó la 1569 como está.
 > - `cadz2.sh` termina con `lzimp1.log` y `lzimp0.log` (esa prueba 5 veces, encendido y apagado; «FINIMP1», «FINIMP0»). Las caídas de `censo-impreso` en WebKit son de esta máquina: no está instalado (`E2E_WEBKIT=0`).
