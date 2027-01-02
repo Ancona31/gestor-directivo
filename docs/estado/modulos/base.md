@@ -2,11 +2,14 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
-> **NOTA 29 (2-ene-2027, 01:30 UTC). Vale sobre las de abajo.** El 489 ya está unido (apagado; staging en verde).
-> - **486** (`fase3f`, 54ec8e60c, base `develop`): Quirófano, «pasa»; falta el CI en verde y el dictamen de Rendimiento; entonces, el sha al PM.
-> - **490** (`fase3h`, 20b92f36a, base `base/fase-3-quirofano`): lleva los tres; Rendimiento ya tiene ese sha. Al unirse el 486, pasar la base a `develop` y traerlo.
-> - **491, paso A** (`fase3a`, 99335ff3b, base `base/fase-3-cierre`, migración 1559): Quirófano revisó la lista; `preguntar_alergias` salió de ella. Cuerpo definitivo en `scratchpad/pr163-a.md` (marca el navegador; el publicado dice «corriendo»).
-> - **Paso B** (`fase3p`, rama `base/fase-3-hoy-pase-pendientes-por-paciente`, 5c77dd71f, sin subir, encima del A, sin migración): terminado; cuerpo en `scratchpad/pr163-b.md`. Corre `scratchpad/cadp2.sh` (`cadp.log`, `lpon.log`, `lpoff.log`, `lpgon.log`, `lpgoff.log`; termina en «FINP»). Después: subir, PR sobre el A, revisión de Piso y el sha a Rendimiento para la medición final (mezcla realista de guardados y una sola persona).
+> **NOTA 29 (2-ene-2027, 01:45 UTC). Vale sobre las de abajo.** El 489 ya está unido (apagado; staging en verde).
+> - **486** (`fase3f`, 54ec8e60c, base `develop`): CI en verde, Quirófano «pasa»; falta solo el dictamen de Rendimiento. Ya avisado al PM.
+> - **490** (`fase3h`, 20b92f36a, base `base/fase-3-quirofano`): CI en verde; lleva los tres y Rendimiento tiene ese sha. Al unirse el 486: traer `develop` y pasar la base a `develop`. Lo mismo después con el 491 y el de B.
+> - **491, paso A** (`fase3a`, f4978d1d5, base `base/fase-3-cierre`, migración 1559): Quirófano revisó la lista; `preguntar_alergias` salió de ella y quedan 14 tipos. Cuerpo definitivo en `scratchpad/pr163-a.md` (da por hecho el navegador; el publicado dice «corriendo»: cambiarlo cuando pase).
+> - **Paso B** (`fase3p`, rama `base/fase-3-hoy-pase-pendientes-por-paciente`, 2db5382ae, sin subir, encima del A, sin migración): terminado; cuerpo en `scratchpad/pr163-b.md`. Piezas: `_piso/por-paciente.ts`, `hoy/HoyAlDia.tsx`, `src/lib/datos/piso.ts`, `src/lib/dominio/lo-del-censo.ts` y cuatro entradas en `lecturas-aparte.ts`.
+> - **Navegador de B:** `cadp2.sh` (`cadp.log`; `lpon.log` encendido, `lpoff.log` apagado, `lpgon.log` y `lpgoff.log` las dos largas; termina en «FINP») y después `cadp3.sh` (`lprep.log`, «FINREP»). Encendido: 143 de 147. Las 4 que cayeron son de la prueba, ya corregidas y por repetir en `cadp3.sh`: dos contaban solo la lectura de la página (`direccion-sin-recargar` del pase y `pase-en-vivo`), la de Quirófano usaba un pendiente que el paso A ya no le avisa, y en el modo el sondeo de 8 s le ganó al en vivo (relee de más, inofensivo).
+> - **Después:** subir B, PR sobre `base/fase-3-quirofano-solo-lo-suyo`, suscribirse, revisión de Piso (son sus pantallas) y el sha a Rendimiento para la medición final (mezcla realista de guardados y una sola persona). Con eso, REPORTE al PM.
+> - Trampas: esas pantallas no tienen `main`, sino `#contenido`; si se mata una corrida quedan vivos los `next-server` de los puertos 3540 a 3542; `git checkout -- docs/capturas` antes de cada commit; un egreso intenta primero por renglón y luego relee la página (una lectura de más).
 > - Nadie enciende el interruptor hasta que el PM lo diga.
 
 > **Vigesimoctava nota, 2-ene-2027 00:40 UTC** (manda sobre las de abajo donde no coincidan).
