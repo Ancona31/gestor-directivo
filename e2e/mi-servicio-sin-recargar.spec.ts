@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  adelantarTareasDelMinuto,
   abrirCola,
   abrirSemana,
   arrastrarRaton,
@@ -10,7 +11,7 @@ import {
   sembrarMiServicio,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
-import { esAccion } from "./apoyo/red";
+import { rutaAparte } from "./apoyo/red";
 import { haySupabase, ipDePrueba, POR_CAMBIOS, motivoSinSupabase } from "./apoyo/supabase";
 
 /**
@@ -165,7 +166,7 @@ async function lecturasLentas(page: Page): Promise<string[]> {
   page.on("request", (r) => {
     if (r.isNavigationRequest()) documentos.push(r.url());
   });
-  await page.route(/\/quirofano/, async (ruta) => {
+  await page.route(/\/quirofano|miServicioDeUnos/, async (ruta) => {
     if (!ruta.request().headers()["next-router-prefetch"])
       await new Promise((r) => setTimeout(r, 600));
     await ruta.continue();
@@ -200,6 +201,7 @@ test("un cambio que avisan Piso y Quirófano a la vez no recarga la página, y e
   page,
 }) => {
   const esc = await sembrarMiServicio();
+  adelantarTareasDelMinuto(esc);
   await entrarJefe(page, esc.j);
   await abrirSemana(page, esc);
   // La dirección cambia sin pasar por la página: es cuando Next puede no reconocer lo que relee.
@@ -211,9 +213,10 @@ test("un cambio que avisan Piso y Quirófano a la vez no recarga la página, y e
     page.locator(`[data-ms-turno='${esc.sala1}|${esc.dia(n)}|matutino'] [data-ms-chip]`);
   const relee = page.waitForRequest(
     (r) =>
-      RUTA.test(r.url()) &&
-      // Con el registro de cambios, la relee Quirófano por su acción.
-      (POR_CAMBIOS ? esAccion(r) : r.method() === "GET" && !r.headers()["next-router-prefetch"]),
+      // Con el registro de cambios, Quirófano lee solo a quien cambió.
+      POR_CAMBIOS
+        ? rutaAparte("miServicioDeUnos").test(r.url())
+        : RUTA.test(r.url()) && r.method() === "GET" && !r.headers()["next-router-prefetch"],
     T,
   );
   await otroProgramaAlDePiso(esc, esc.dia(9));

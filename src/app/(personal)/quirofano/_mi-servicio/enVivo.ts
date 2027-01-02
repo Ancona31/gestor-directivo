@@ -8,7 +8,7 @@ import {
   type FiltroQuirofano,
 } from "@/lib/en-vivo/filtro-quirofano";
 import { mirarLectura, type LecturaAlDia } from "@/lib/en-vivo/lectura-por-cambios";
-import { mirarQuirofano } from "@/lib/en-vivo/pantalla-por-cambios";
+import { mirarQuirofano, type OpcionesPagina } from "@/lib/en-vivo/pantalla-por-cambios";
 import type { PantallaQueMira } from "@/lib/en-vivo/por-cambios";
 import { esCursor } from "@/lib/en-vivo/cursor";
 import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
@@ -70,6 +70,8 @@ interface OpcionesQuirofano {
   enPantalla?: object;
   /** Cómo se piden los datos frescos (de siempre, `releerPantalla`); una función estable. */
   releer?: () => void;
+  /** Leer solo a quienes cambiaron (`releerUnos`); una función estable. */
+  releerUnos?: OpcionesPagina["releerUnos"];
 }
 
 /**
@@ -82,7 +84,7 @@ export function useQuirofanoEnVivo(
   desde: string,
   hasta: string,
   yo: string | null,
-  { pantalla, enPantalla, releer }: OpcionesQuirofano,
+  { pantalla, enPantalla, releer, releerUnos }: OpcionesQuirofano,
 ) {
   const porCambios = useLeePorCambios(huella);
   const [refrescando, iniciar] = useTransition();
@@ -120,6 +122,7 @@ export function useQuirofanoEnVivo(
         guardando,
         yo,
         releer: aplicar,
+        releerUnos,
         filtro: filtra ? filtrarPacientes(() => idsRef.current?.() ?? null) : undefined,
         mirar: mirarCambios,
       });
@@ -166,7 +169,7 @@ export function useQuirofanoEnVivo(
       document.removeEventListener("visibilitychange", alVolver);
       document.removeEventListener("close", yaMismo, true);
     };
-  }, [porCambios, d, h, yo, pantalla, filtra, releer]);
+  }, [porCambios, d, h, yo, pantalla, filtra, releer, releerUnos]);
   useEffect(() => {
     huellaRef.current = huella;
     alDiaRef.current?.pintadaNueva();

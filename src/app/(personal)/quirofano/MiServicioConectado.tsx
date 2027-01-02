@@ -5,6 +5,7 @@ import { MiServicio } from "@/componentes/quirofano/mi-servicio/MiServicio";
 import { useLlegadaDeProgramar } from "@/componentes/quirofano/useLlegadaDeProgramar";
 import type { CargaMiServicio } from "@/lib/datos/quirofano/mi-servicio/carga";
 import type { LecturaOficial } from "@/lib/dominio/quirofano/mesa/oficial";
+import type { OpcionesPagina } from "@/lib/en-vivo/pantalla-por-cambios";
 import { useRelecturas } from "../_piso/AlInstante";
 import { BotonUrgencias } from "./_mi-servicio/BotonesBarra";
 import { useCirujanosEnVivo, useOficialEnVivo, useQuirofanoEnVivo } from "./_mi-servicio/enVivo";
@@ -12,7 +13,8 @@ import { useCirujanosEnVivo, useOficialEnVivo, useQuirofanoEnVivo } from "./_mi-
 /**
  * «Mi servicio» con datos reales: UNA carga por visita (la del servidor) para escritorio, plegable y
  * teléfono. En escritorio, cuando otra persona cambia algo de Quirófano en los días que se vigilan (los
- * que se ven y sus vecinos, `useCargaMs`), se lee de nuevo la página (tema `quirofano:<unidad>`; sin canal, el sondeo de la huella); el teléfono trae
+ * que se ven y sus vecinos, `useCargaMs`), se lee solo lo de quienes cambiaron (con el registro de cambios) o,
+ * si no basta, de nuevo la página (tema `quirofano:<unidad>`; sin canal, el sondeo de la huella); el teléfono trae
  * su propia escucha (vuelve a leer solo la semana que muestra).
  */
 export function MiServicioConectado({
@@ -67,15 +69,21 @@ function Escucha({
   huella,
   desde,
   hasta,
+  releerUnos,
   yo,
   carga,
 }: {
   huella: string | null;
   desde: string;
   hasta: string;
+  releerUnos: OpcionesPagina["releerUnos"];
   yo: string | null;
   carga: CargaMiServicio;
 }) {
-  useQuirofanoEnVivo(huella, desde, hasta, yo, { pantalla: "miServicio", enPantalla: carga });
+  useQuirofanoEnVivo(huella, desde, hasta, yo, {
+    pantalla: "miServicio",
+    enPantalla: carga,
+    releerUnos,
+  });
   return null;
 }

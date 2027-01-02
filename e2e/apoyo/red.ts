@@ -16,7 +16,7 @@ export const rutaAparte = (nombre: NombreDeLectura) => new RegExp(`/api/lecturas
  * las veces de la página releída.
  */
 export const esPorCambios = (r: Request) =>
-  /\/api\/lecturas\/(cambiosDesde|renglonesDelCenso|\w+PorPaciente)$/.test(
+  /\/api\/lecturas\/(cambiosDesde|renglonesDelCenso|miServicioDeUnos|\w+PorPaciente)$/.test(
     new URL(r.url()).pathname,
   );
 

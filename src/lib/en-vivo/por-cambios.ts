@@ -4,7 +4,7 @@
  */
 import type { Lote } from "./aplicador";
 import type { Cambio, Clase } from "./cursor";
-import type { LoQueCambio } from "./desde";
+import type { LoQueCambio, Puente } from "./desde";
 
 /** Las de un paciente: su sujeto es el internamiento. */
 const DE_UN_PACIENTE: ReadonlySet<Clase> = new Set([
@@ -83,7 +83,7 @@ export const CLASES_DE = {
   ],
   /**
    * La franja «Liberar la de mañana» en Mi servicio: pacientes de todo el hospital. Lo demás que enseña
-   * (cirugías, salas, junta) ya relee la pantalla entera, y ella con la pantalla.
+   * (cirugías, salas, junta) ya relee la pantalla, entera o solo a quienes cambiaron, y ella con la pantalla.
    */
   franjaOficial: ["operado"],
   /** Quiénes operan: viene solo con la página. */
@@ -144,6 +144,60 @@ export function soloDePacientes(c: LoQueCambio): ReadonlySet<string> | null {
   const suyas = c.filter((x) => !DE_NINGUN_RENGLON.has(x.clase)).map(estanciaDe);
   return suyas.every((e) => e !== null) ? new Set(suyas) : null;
 }
+
+/** Las que dicen de quién son con un internamiento o una cirugía. */
+const CON_RENGLON: ReadonlySet<Clase> = new Set<Clase>([
+  "cirugia",
+  "paciente",
+  "pendiente",
+  "estudio",
+  "material",
+]);
+/** Con más, la lectura corta cuesta casi lo que la completa. */
+const RENGLONES_MAXIMO = 8;
+
+/**
+ * Mi servicio: a quiénes y en qué días hay que volver a leer, si con eso basta. null: cambió algo que no es de
+ * alguien (una sala, la junta, un ajuste, lo publicado) o no se sabe de quién; se lee completo. La regla es la
+ * misma de la prueba 1579 de la base, que la compara con la lectura completa.
+ */
+export function renglonesDe(c: LoQueCambio): { ids: string[]; dias: string[] } | null {
+  if (c === "todo") return null;
+  // Una cirugía sin internamiento se anota también como `paciente` sin decir de quién: ella sí lo dice.
+  const hayCirugia = c.some((x) => x.clase === "cirugia" && x.sujeto !== null);
+  const suyos = c.filter((x) => !(hayCirugia && x.clase === "paciente" && x.sujeto === null));
+  if (!suyos.length || suyos.some((x) => !CON_RENGLON.has(x.clase) || x.sujeto === null))
+    return null;
+  const unicos = (v: (string | null)[]) => [...new Set(v.flatMap((x) => x ?? []))];
+  const ids = unicos(suyos.map((x) => x.sujeto));
+  const dias = unicos(suyos.map((x) => x.dia));
+  return ids.length > RENGLONES_MAXIMO || dias.length > RENGLONES_MAXIMO ? null : { ids, dias };
+}
+
+/** De lo que cambió, lo que no trae una lectura de esos renglones y esos días. */
+export function loQueNoTraen(
+  c: LoQueCambio,
+  leido: { ids: string[]; dias: string[] },
+): LoQueCambio {
+  if (c === "todo") return c;
+  const trae = (x: Cambio) =>
+    CON_RENGLON.has(x.clase) &&
+    x.sujeto !== null &&
+    leido.ids.includes(x.sujeto) &&
+    (x.dia === null || leido.dias.includes(x.dia));
+  const hayCirugia = c.some((x) => x.clase === "cirugia" && x.sujeto !== null);
+  return c.filter((x) => !trae(x) && !(hayCirugia && x.clase === "paciente" && x.sujeto === null));
+}
+
+/** Lo que se dice al terminar de leerlos: qué más cambió, o true si no se sabe. */
+export const puenteDe = (
+  desde: string | null,
+  cambios: { cursor: string; de: LoQueCambio } | undefined,
+  leido: { ids: string[]; dias: string[] },
+): Puente | true =>
+  desde && cambios
+    ? { desde, cursor: cambios.cursor, otros: loQueNoTraen(cambios.de, leido) }
+    : true;
 
 /** ¿Le toca a una ficha abierta? (a la de ese paciente, o a todas si no dice de quién). */
 export const esDeUnPaciente = (c: Cambio): boolean => DE_UN_PACIENTE.has(c.clase);
