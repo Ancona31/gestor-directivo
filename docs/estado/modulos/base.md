@@ -2,6 +2,8 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 37 (2-ene-2027, 07:08 UTC). Vale sobre las de abajo.** **163 terminado y reportado:** la vuelta encendida pasó (último tramo, 1286 bien; 4 caídas de WebKit). La de «volver a la pestaña» era la prueba: PR 502 (d40f08eba), CI corriendo; al unirse no lleva SQL. No hizo falta la 1579. A Piso ya se le contestó «sí» del 179, con `2-59/5 * * * *`. Sin pedido abierto: lo siguiente lo da el PM.
+
 > **NOTA 36 (2-ene-2027, 06:55 UTC). Vale sobre las de abajo.**
 > - **PM, 06:20 (tras unir el 497 antes de leer que convenía esperar):** «Termínala igual. Si cae algo de la app, apágala con la 1579 y avísame; si pasa, mándame un solo mensaje con eso y con lo que viste en el ambiente de pruebas. No le diré a Ángel que quedó lista hasta entonces.»
 > - **Vuelta encendida** (`cadz5.sh`, `lz5.log`, termina en «FIN5»): 1099 de 1323 a las 06:48. Una caída que no es de WebKit: `rendimiento-pantallas.spec.ts:229`, último paso («la comparación no llega: se relee como siempre»). Corta `versionDelPiso`, que encendido ya no se pregunta; hay que cortar `cambiosDesde`. Por comprobar que entonces la app relee: si relee, es la prueba y va en un PR chico sobre `develop`; si no, es de la app y se decide con la 1579.
