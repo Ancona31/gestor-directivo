@@ -6,6 +6,7 @@ import {
   bastanRenglones,
   conRenglones,
   juntarCenso,
+  type RenglonesDelCenso,
   SIN_SUELTOS,
   type Sueltos,
   yaLeidos,
@@ -36,6 +37,16 @@ type Lectura =
 type Resto<N extends Lectura> = NonNullable<
   Awaited<ReturnType<LecturasAparte[N]>>["valor"]
 >["resto"];
+
+/** Suma una respuesta: lo demás de la pantalla va con el último que se leyó, no con el último que llegó. */
+export function sumar<R>(
+  l: Leido<R>,
+  llego: { renglones: RenglonesDelCenso; resto: R },
+  cursor: string,
+): Leido<R> {
+  const sueltos = conRenglones(l.sueltos, llego.renglones, cursor);
+  return { sueltos, resto: sueltos.ultimo === l.sueltos.ultimo ? l.resto : llego.resto };
+}
 
 const NADA: Leido<never> = { sueltos: SIN_SUELTOS, resto: null };
 
@@ -91,10 +102,7 @@ export function usePorPaciente<N extends Lectura, R extends Resto<N> | null>(
             const leidos = new Set(renglones.pacientes.map((p) => p.estancia_id));
             if (![...estancias].every((e) => leidos.has(e))) return false;
             const ahora = actual.current;
-            const con = {
-              sueltos: conRenglones(ahora.leido.sueltos, renglones, r.cursor),
-              resto: resto as Resto<N>,
-            };
+            const con = sumar<Todo>(ahora.leido, { renglones, resto: resto as Resto<N> }, r.cursor);
             if (!ahora.pagina.censo || !juntar(ahora.pagina, ahora.cursor, con)) return false;
             actual.current = { ...ahora, leido: con };
             recordados.set(ahora.pagina.censo, con);
