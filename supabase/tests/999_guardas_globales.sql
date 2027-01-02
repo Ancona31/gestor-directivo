@@ -1033,6 +1033,9 @@ begin
     ('app.sigue_desde(uuid, uuid, timestamptz)', '{}'),
     ('app.baja_suelta_pendientes()', '{}'),  -- disparador
     ('app.lo_suyo_si_sigue()', '{}'),  -- disparador
+    -- 1573: «Deshacer» una baja.
+    ('app.cambio_tras_la_baja(privado.bajas_que_soltaron, uuid)', '{}'),
+    ('app.baja_regresa_pendientes(uuid, bigint)', '{}'),
     ('app.series_terminar(uuid, uuid, text, uuid)', '{}'),
     ('app.serie_poner_al_dia(uuid, uuid, timestamptz)', '{}'),
     ('app.series_al_dia_en(uuid, timestamptz)', '{}'),
