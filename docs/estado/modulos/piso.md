@@ -83,7 +83,11 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 09:13 UTC (el más nuevo)
+## RELEVO 2-ene, 09:40 UTC (el más nuevo)
+- **504 (176-A) y 505 (175, primera parte): «pasa»**, dicho a Base y a Quirófano. Navegador libre.
+- **176-B, lo que lleva:** `juntarCenso` y `bastanRenglones` aceptan altas y bajas según `orden`; `_piso/por-paciente.ts` acepta que falte quien ya no está en `orden`; `renglonesDelCenso` trae `egresos_de_hoy` y `Censo.tsx` lo usa; `rol_tratante` pasa a clase propia (1581). Mi servicio no necesita oírla. Cambia la prueba `en-vivo-por-cambios` («si entra alguien, la página»). Prueba obligada: comparar con la lectura completa, con dos hospitales. **Espera la simulación de Rendimiento.**
+
+## RELEVO 2-ene, 09:13 UTC
 - **Revisiones que corren:** 176-A de Base (PR 504, b04a7719f, migración 1580) con a17e5077e2ec9f4f8, que tiene el navegador; 175 de Quirófano (PR 505, 8711a43eb, migración 1579) con a46f4580bdb986f28, solo SQL. Contestar a cada sesión con MCP.
 - **176-B** va encima del 504: cambió la firma de `leerPorPaciente` y ya no existe `leerRenglonesDelCenso`. Base no tocó `renglones.ts`, `_piso/por-paciente.ts`, `por-cambios.ts` ni `pantalla-por-cambios.ts`. Empieza cuando Rendimiento confirme.
 
