@@ -292,17 +292,17 @@ export interface PropsHoy {
   /** Tipo de personal de quien mira y su id (la tarjeta «Ahora» y «No se entregó»). */
   rol?: Rol;
   miId?: string | null;
-  /** Listos sin fecha, con los días que llevan listos (armado en el servidor). */
+  /** Listos sin fecha, con los días que llevan listos (`HoyAlDia`). */
   listos?: ListoParaProgramar[];
   /**
    * «Les falta algo» (mudada del tablero del jefe; punto 31 del 2 dic): sin fecha y aún no listos,
-   * con qué falta y desde cuándo (armado en el servidor).
+   * con qué falta y desde cuándo (`HoyAlDia`).
    */
   lesFalta?: RenglonProgramacion[];
   /** Pendientes más antiguos del servicio (0370); null si no se pudieron leer. */
   antiguos?: PendientesAntiguos | null;
   /**
-   * Cirugías con fecha, por día (armado en el servidor), con las de cada día que se suspendieron o
+   * Cirugías con fecha, por día (`HoyAlDia`), con las de cada día que se suspendieron o
    * cancelaron (`suspendidas` del día).
    */
   programados?: { total: number; dias: DiaProgramado[] };
@@ -316,7 +316,7 @@ export interface PropsHoy {
   /** Estado del modo pendientes (0491): la tarjeta «Ahora» usa su mismo cálculo. */
   modo?: EstadoModo | null;
   /**
-   * Pase de visita (p2), armado en el servidor: el botón de la barra, «Continuar en la 305» arriba
+   * Pase de visita (p2), armado en `HoyAlDia`: el botón de la barra, «Continuar en la 305» arriba
    * y, para el jefe, la línea «Pase de hoy» en «Cómo va la guardia». Aquí solo se colocan.
    */
   pase?: {

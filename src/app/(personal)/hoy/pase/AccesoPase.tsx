@@ -2,7 +2,7 @@
  * Entradas al pase de visita desde Resumen de piso (propuesta §2.7, §2.8; maqueta, pantalla 3):
  * el botón de la barra, la tarjeta «Pase de visita · sin terminar · Continuar en la 305» (solo si
  * hoy empezó y le faltan; desaparece al día siguiente porque sale de los vistos de hoy) y, para el
- * jefe, la línea «Pase de hoy» en «Cómo va la guardia». Se arman en el servidor con la lectura
+ * jefe, la línea «Pase de hoy» en «Cómo va la guardia». Se arman en `HoyAlDia` con la lectura
  * del pase; Resumen de piso solo las coloca.
  */
 import { EnlaceTransicion, Icono } from "@/componentes/ui";

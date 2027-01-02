@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { Boton, clases, EnlaceTransicion, Hoja, Icono, type NombreIcono } from "@/componentes/ui";
 import { TextoCama } from "@/componentes/censo/TextoCama";
 import type { CensoDelDia } from "@/lib/datos/censo";
+import type { LoDelModo } from "@/lib/datos/piso";
 import {
   abreMaterial,
   esperaQueLlegue,
@@ -71,6 +72,7 @@ import {
 import { actoDe, parteDelJefe, YO, type Partes } from "@/lib/dominio/pendientera/esperados";
 import { noSePudo, useNoSePudoEnHoja } from "../_piso/en-camino";
 import { useLoEsperado } from "../_piso/esperados";
+import { usePorPaciente } from "../_piso/por-paciente";
 import { useElegido } from "./usar-elegido";
 import { esDeImagen, umbralEsperaCama } from "@/lib/dominio/censo";
 import { masTardeAccion, noSePudoComunAccion, tomarTandaAccion } from "./acciones";
@@ -98,21 +100,24 @@ import { leerAparte } from "@/lib/navegacion/fila";
 
 const SONDEO_MS = 8_000;
 
-export interface PropsModo {
+interface PropsModo extends LoDelModo {
   censo: CensoDelDia;
-  estado: EstadoModo | null;
-  prioritarios: LecturaPrioritarios;
   nombre: string;
-  version: string | null;
 }
 
 /**
  * Cada visita es una pantalla nueva: Next conserva la ruta oculta con su estado al navegar; la
  * llave `bfcacheId` cambia en cada navegación (como el embudo de ingreso).
  */
-export function ModoPendientes(props: PropsModo) {
+export function ModoPendientes({
+  resto,
+  nombre,
+  ...pagina
+}: Omit<PropsModo, keyof LoDelModo> & { resto: LoDelModo }) {
   const { bfcacheId } = useRouter();
-  return <ModoDeEstaVisita key={bfcacheId} {...props} />;
+  const alDia = usePorPaciente(pagina.censo, resto, "modoPorPaciente");
+  const censo = alDia.censo ?? pagina.censo;
+  return <ModoDeEstaVisita key={bfcacheId} censo={censo} nombre={nombre} {...alDia.resto} />;
 }
 
 function ModoDeEstaVisita(props: PropsModo) {
@@ -258,6 +263,10 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
 
   // Sondeo: latido (dice desde dónde trabajo) y versión; si cambió algo, datos frescos.
   const vista = useRef(version);
+  // Lo que ya llegó, por el en vivo o por otra lectura, no se vuelve a pedir en el sondeo.
+  useEffect(() => {
+    if (version !== null) vista.current = version;
+  }, [version]);
   useEffect(() => {
     let vivo = true;
     async function latir() {

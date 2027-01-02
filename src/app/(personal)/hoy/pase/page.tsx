@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ProveedorReloj } from "@/componentes/RelojDelHospital";
 import { Pantalla } from "@/componentes/ui";
-import { leerNovedadesDelPase, leerPaseDeVisita } from "@/lib/datos/pase";
+import { leerLoDelPase } from "@/lib/datos/piso";
 import { capturaDeLaPeticion, cargarCenso, cargarMisAsignados, leerQuien } from "../../_piso/datos";
 import { ErrorCarga } from "../../_piso/Estados";
 import { AlInstante } from "../../_piso/AlInstante";
@@ -38,19 +38,17 @@ export default function PaginaPase({ searchParams }: PageProps<"/hoy/pase">) {
 async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams">) {
   // Una sola comprobación de sesión por petición; ninguna de estas lecturas espera a otra.
   const { cliente, captura } = await capturaDeLaPeticion();
-  const [quien, censo, params, asignados, lectura, novedades] = await Promise.all([
+  const [quien, censo, params, asignados, resto] = await Promise.all([
     leerQuien(),
     cargarCenso(),
     searchParams,
     // Lo asignado a quien mira (0595): la marca «para ti» de la tarjeta.
     cargarMisAsignados(),
-    leerPaseDeVisita(cliente).catch(() => null),
-    // Lo nuevo desde el último pase, por cama (1001); si falla, el riel sale sin el número.
-    leerNovedadesDelPase(cliente).catch(() => null),
+    leerLoDelPase(cliente),
   ]);
   const paciente = typeof params.paciente === "string" ? params.paciente : null;
   const filtro = typeof params.filtro === "string" ? params.filtro : null;
-  const yo = lectura?.yo ?? (captura.tipo === "jefe" ? null : (captura.personalId ?? null));
+  const yo = resto.lectura?.yo ?? (captura.tipo === "jefe" ? null : (captura.personalId ?? null));
   return (
     <MarcoPiso
       activo={RUTA_PASE_VISITA}
@@ -65,8 +63,7 @@ async function Pase({ searchParams }: Pick<PageProps<"/hoy/pase">, "searchParams
         <ProveedorReloj instante={censo.datos.generadoEn} zona={censo.datos.zonaHoraria}>
           <PaseDeVisita
             censo={censo.datos}
-            lectura={lectura}
-            novedades={novedades}
+            resto={resto}
             rol={quien.tipo ?? (quien.esJefe ? "jefe" : null)}
             esJefe={quien.esJefe}
             yo={yo}

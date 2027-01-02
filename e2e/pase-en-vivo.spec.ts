@@ -11,7 +11,7 @@ import {
 } from "@playwright/test";
 import { oirAvisos } from "./apoyo/avisos-del-canal";
 import { nssFicticio } from "./apoyo/censo";
-import { esAccion } from "./apoyo/red";
+import { esAccion, rutaAparte } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePersona,
@@ -295,12 +295,13 @@ test("sin canal en vivo: lo dice discreto y se pone al día con el sondeo de res
 
 /**
  * Cuenta cuántas veces la pestaña vuelve a leer la pantalla (`router.refresh`), aparte de la lectura
- * que ya trae la acción que guarda.
+ * que ya trae la acción que guarda. Con el registro de cambios lee solo al paciente: también cuenta.
  */
 function contar(page: Page) {
   const n = { relecturas: 0 };
   page.on("request", (r) => {
     const h = r.headers();
+    if (rutaAparte("pasePorPaciente").test(r.url())) n.relecturas += 1;
     if (r.method() === "GET" && h["rsc"] && !h["next-router-prefetch"] && !h["purpose"])
       if (new URL(r.url()).pathname === "/hoy/pase") n.relecturas += 1;
   });
