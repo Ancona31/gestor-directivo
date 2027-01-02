@@ -2,6 +2,14 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 30 (2-ene-2027, 02:15 UTC). Vale sobre las de abajo.** 486 y 489 unidos, apagados.
+> - **Orden del PM (01:32): ENCENDER.** «En cuanto entre el 490, abre un PR solo con una migración que encienda «piso» y «quirofano» en los servicios que ya existen y en los nuevos, servicio por servicio, sin que Ángel corra nada, y deja escrito el renglón para apagarlo. Antes corre con el interruptor encendido las pruebas de navegador de Piso, Quirófano y en vivo. Si el A y el B están en verde antes, entran primero. Números: 1565 para encender; si el A (1559) se atrasa, se renumera. Revisan Acceso (que al quitar un acceso se cierre la pantalla) y Rendimiento.»
+> - **490** (67695e4b5, base `develop`): verde, Rendimiento «pasa»; avisado al PM.
+> - **491, A** (902e2627b, sobre la rama del 490) en verde; **492, B** (336dd7fd5, sobre la del A): lo revisa Piso; CI corriendo tras corregir la guarda de llamadas sin captura. Al unirse cada uno, traer `develop` al siguiente y pasarle la base. Cuerpos finales: `scratchpad/pr163-a.md` y `pr163-b.md`.
+> - **Encender** (`fase3z`, rama `base/fase-3-encender`, sin subir, sobre B): 1565, su prueba, la guía y las pruebas de navegador, que ahora nacen encendidas (`E2E_POR_CAMBIOS=0` las corre apagadas). `en-vivo-cambio-de-persona` trae ya los tres casos que pidió Piso (cambiar de persona, quitar y devolver el acceso, bloquear y desbloquear): 3 de 3.
+> - **Corriendo:** serie SQL completa con la 1565 (`todo-z.log`, termina en «salida N»); `cadp2.sh` (`cadp.log`, FINP), `cadp3.sh` (`cadp3.log`, FINREP), y `cadz.sh` (`cadz.log`, FINZ; `lzon.log`): pone la 1565 en la base de Docker y corre Piso, Quirófano y en vivo. Después: PR de encender, a Acceso y a Rendimiento.
+> - Piso no ha dado su dictamen del 489; el PM lo sabe.
+
 > **NOTA 29 (2-ene-2027, 01:45 UTC). Vale sobre las de abajo.** El 489 ya está unido (apagado; staging en verde).
 > - **486** (`fase3f`, 54ec8e60c, base `develop`): CI en verde, Quirófano «pasa»; falta solo el dictamen de Rendimiento. Ya avisado al PM.
 > - **490** (`fase3h`, 20b92f36a, base `base/fase-3-quirofano`): CI en verde; lleva los tres y Rendimiento tiene ese sha. Al unirse el 486: traer `develop` y pasar la base a `develop`. Lo mismo después con el 491 y el de B.
