@@ -83,7 +83,11 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 06:30 UTC (el más nuevo)
+## RELEVO 2-ene, 06:15 UTC (el más nuevo)
+- **Pedido 2027-01-02-179 (Ángel: «Sí, a la guardia»), a la par del 178 sin atrasarlo:** al vencerse la rotación de un residente, sus pendientes abiertos pasan a la guardia, igual que en la baja (173), con su prioridad y con quién los tenía en el historial. Si se la alargan, no regresan solos. Vale también para los ya vencidos con algo a su nombre. Servicio por servicio, con la hora de cada hospital, y sin tocar a quien tiene otra rotación vigente ese día. Migración 1578; revisa Acceso. Avisar al PM solo cuando esté listo para unir. Ayudante a96f21fce958cb0c3, rama local `piso/rotacion-vencida`.
+- **Navegador:** lo tiene la maqueta del 178 (a4c96f21b583ad67a); después el 179.
+
+## RELEVO 2-ene, 06:30 UTC
 - **178, maqueta en construcción** (ayudante a4c96f21b583ad67a, tiene el navegador). Decidido por Ángel el 1-dic (`docs/decisiones/2026-12-01-indicadores.md`): vigilancia interna; la anota el tratante; 30 días de seguimiento, 90 con implante; todas las infecciones de los pacientes del servicio, con tipo. Lo demás no se habló.
 - **Forma:** renglón «Registrar infección» en Acciones de la ficha, hoja corta (tipo, fecha de hoy, cirugía ya puesta, «Ya la traía al ingresar») y pantalla «Infecciones» con «Registradas» y «En seguimiento». Fuera: cultivo, germen, antibiótico, tasa, gráficas y Excel.
 - **Tres preguntas para el PM, con recomendación:** todas o solo las de aquí (todas, marcando la que ya traía); también el residente (sí, queda quién la anotó); seguir a los egresados con una lista (sí).
