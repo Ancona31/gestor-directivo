@@ -1,0 +1,28 @@
+diff --git a/src/lib/datos/censo/renglones.ts b/src/lib/datos/censo/renglones.ts
+index 9ddf96467..08e83d957 100644
+--- a/src/lib/datos/censo/renglones.ts
++++ b/src/lib/datos/censo/renglones.ts
+@@ -53,7 +53,8 @@ export const bastanRenglones = (
+   cursor !== null &&
+   estancias.size <= MAXIMO_RENGLONES &&
+   edadMs <= VIGENCIA_PAGINA_MS &&
+-  [...estancias].every((e) => censo.pacientes.some((p) => p.estancia_id === e));
++  (PROTO.on || [...estancias].every((e) => censo.pacientes.some((p) => p.estancia_id === e)));
++export const PROTO = { on: true };
+ 
+ /** ¿Lo suelto ya trae lo que se pide de todos ellos? */
+ export const yaLeidos = (s: Sueltos, estancias: ReadonlySet<string>, hasta: Hasta): boolean =>
+@@ -73,11 +74,11 @@ export function juntarCenso(
+   // es más nuevo (se apagó el registro con la pantalla abierta) y lo que llega es siempre la página: gana ella.
+   if (!ultimo || cursor === null || cubre(cursor, ultimo.cursor)) return censo;
+   if (!mismoSello(cursor, ultimo.cursor)) return null;
+-  if (ultimo.servicio.desde !== censo.desde || ultimo.orden.length !== censo.pacientes.length)
++  if (ultimo.servicio.desde !== censo.desde || (!PROTO.on && ultimo.orden.length !== censo.pacientes.length))
+     return null;
+   const de = new Map<string, PacienteSuelto>(censo.pacientes.map((p) => [p.estancia_id, p]));
+   for (const [id, r] of renglones)
+-    if (de.has(id) && mismoSello(cursor, r.cursor) && !cubre(cursor, r.cursor)) de.set(id, r.p);
++    if ((PROTO.on || de.has(id)) && mismoSello(cursor, r.cursor) && !cubre(cursor, r.cursor)) de.set(id, r.p);
+   const pacientes = ultimo.orden.flatMap((id) => de.get(id) ?? []);
+   if (pacientes.length !== ultimo.orden.length) return null;
+   const { servicio, contado } = ultimo;
