@@ -109,7 +109,7 @@ import { useSinPisar, type ConVisto, type LoVisto } from "./useSinPisar";
 import { useAlSoltarLlegada } from "./useAlSoltarLlegada";
 import { DeMemoriaMs } from "./DeMemoriaMs";
 import type { PintarUrgencias } from "./tipos-urgencias";
-import { useCargaMs, type AlReleer, type VigiladoMs } from "./useCargaMs";
+import { useCargaMs, type AlReleer, type ReleerUnosMs, type VigiladoMs } from "./useCargaMs";
 import {
   ContextoMs,
   type ContextoMiServicio,
@@ -184,7 +184,7 @@ export interface ExtrasMiServicio {
   /** La programación oficial que toca, solo a moderadores (la franja «Liberar la de mañana»). */
   oficial?: LecturaOficial | null;
   /** Escucha los cambios de otros en esos días (solo en escritorio: el teléfono trae el suyo). */
-  enVivo?: (vigilado: VigiladoMs) => ReactNode;
+  enVivo?: (vigilado: VigiladoMs & { releerUnos: ReleerUnosMs }) => ReactNode;
   /** Quien mira, para la escucha del teléfono. */
   yo?: string | null;
   /** Recuerda lo que se relee aquí, para enseñarlo al volver. */
@@ -285,7 +285,7 @@ function MiServicioEscritorio({
     () => setAviso((a) => (a?.n === numeroAviso ? null : a)),
     [numeroAviso],
   );
-  const { carga, vigilado, camino, deMemoria, ir, releer, vueltas } = useCargaMs(
+  const { carga, vigilado, camino, deMemoria, ir, releer, releerUnos, vueltas } = useCargaMs(
     deLaPagina,
     avisar,
     alReleer,
@@ -1404,7 +1404,7 @@ function MiServicioEscritorio({
         </span>
         {hojaAbierta}
         {deMemoria ? <DeMemoriaMs /> : null}
-        {enVivo?.(vigilado)}
+        {enVivo?.({ ...vigilado, releerUnos })}
         {leyenda ? <Leyenda alCerrar={() => setLeyenda(false)} /> : null}
         <Alerta
           abierto={!!confirmar}

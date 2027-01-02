@@ -3,14 +3,12 @@
  * formas de `src/lib/dominio/quirofano/mi-servicio/tipos.ts` (camelCase); aquí solo se valida lo
  * mínimo y se devuelve null (o lo vacío) si la sesión no puede leer o algo falla. Sin Next.
  */
-import { sumarDias } from "@/lib/dominio/quirofano/dia";
 import { compararPisoSugerido, conAcomodo } from "@/lib/dominio/quirofano/mi-servicio/cola";
 import { leerEstadosPorId } from "@/lib/datos/material/pedido";
 import type { EstadoEnLista } from "@/lib/material/pedido";
 import { alergiasDe, type AlergiasQx } from "@/lib/dominio/quirofano/alergias";
 import { leerAlergias, PACIENTE_CON_ALERGIAS, type AlergiasPorProgramacion } from "../alergias";
 import { leerFechasVistas, type VistaPorProgramacion } from "../fechas-vistas";
-import { leerColaPiso } from "../programacion";
 import { leerPublicaciones } from "../publicacion";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
 import type {
@@ -19,6 +17,7 @@ import type {
   ItemColaMs,
   LecturaMiServicio,
 } from "@/lib/dominio/quirofano/mi-servicio/tipos";
+import type { LeidoDeUnos } from "@/lib/dominio/quirofano/mi-servicio/unos";
 import { esFecha } from "../mesa/comun";
 
 const esObjeto = (v: unknown): v is Record<string, unknown> =>
@@ -35,7 +34,15 @@ export async function leerMiServicioSemana(
   const { data, error } = await cliente.schema("app").rpc("ms_semana", { p_lunes: d.lunes });
   if (error || !esObjeto(data) || !Array.isArray(data.turnos) || !Array.isArray(data.salas))
     return null;
-  const semana = data as unknown as LecturaMiServicio;
+  return completarSemana(cliente, data as unknown as LecturaMiServicio);
+}
+
+/** Lo que no viene en `app.ms_semana`: material, alergias, cuándo vio su fecha y lo que cambió tras publicar. */
+export async function completarSemana(
+  cliente: ClienteSupabase,
+  semana: LecturaMiServicio,
+): Promise<LecturaMiServicio> {
+  const { dias } = semana;
   // Lo que cambió tras publicar solo se pide si hay algún día publicado.
   const suyas = programacionesDelServicio(semana);
   const [lectura, alergias, vistas, publicaciones] = await Promise.all([
@@ -43,7 +50,7 @@ export async function leerMiServicioSemana(
     leerAlergias(cliente, suyas),
     leerFechasVistas(cliente, suyas),
     Object.keys(semana.publicados ?? {}).length
-      ? leerPublicaciones(cliente, d.lunes, sumarDias(d.lunes, 6)).catch(() => null)
+      ? leerPublicaciones(cliente, dias[0], dias.at(-1)!).catch(() => null)
       : null,
   ]);
   return {
@@ -165,13 +172,21 @@ export async function leerMiServicioMes(
 
 /** La cola «Por programar»: Piso, Consulta externa y Suspendidas, en su orden de siempre. */
 export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<ColaMs> {
-  // El reloj de cadera y la causa de la suspensión vienen de las colas de siempre.
-  const [{ data, error }, piso, suspendidas] = await Promise.all([
-    cliente.schema("app").rpc("ms_cola"),
-    leerColaPiso(cliente).catch(() => []),
-    leerSuspensiones(cliente),
-  ]);
+  const { data, error } = await cliente.schema("app").rpc("ms_cola");
   if (error || !esObjeto(data)) return COLA_VACIA;
+  const cola = await completarCola(cliente, data);
+  return {
+    ...cola,
+    piso: conAcomodo(cola.piso.sort(compararPisoSugerido)),
+    externa: conAcomodo(cola.externa),
+  };
+}
+
+/** Lo que no viene en `app.ms_cola`: el complemento del diagnóstico, las alergias y el material. Sin ordenar. */
+async function completarCola(
+  cliente: ClienteSupabase,
+  data: Record<string, unknown>,
+): Promise<ColaMs> {
   const lista = (k: keyof ColaMs) =>
     Array.isArray(data[k]) ? (data[k] as unknown as ColaMs[typeof k]) : [];
   const ids = (l: ItemColaMs[], tipo: string) =>
@@ -184,24 +199,40 @@ export async function leerColaMiServicio(cliente: ClienteSupabase): Promise<Cola
       cirugias: ids(todos, "cirugia"),
     }),
   ]);
-  const conDx = (i: ItemColaMs): ItemColaMs => ({
+  const con = (i: ItemColaMs): ItemColaMs => ({
     ...i,
     ...(expediente.get(i.ref.id) ?? { diagnostico: null, alergias: "no_leido" as const }),
     materialPedido: material.get(i.ref.id),
   });
-  const reloj = new Map(piso.map((p) => [p.estancia_id, p.reloj?.horas ?? null]));
   return {
-    piso: conAcomodo(
-      lista("piso")
-        .map((i) => ({ ...conDx(i), relojHoras: reloj.get(i.ref.id) ?? null }))
-        .sort(compararPisoSugerido),
-    ),
-    externa: conAcomodo(lista("externa").map(conDx)),
-    suspendidas: lista("suspendidas").map((i) => ({
-      ...conDx(i),
-      suspension: suspendidas.get(i.ref.id) ?? null,
-    })),
+    piso: lista("piso").map(con),
+    externa: lista("externa").map(con),
+    suspendidas: lista("suspendidas").map(con),
   };
+}
+
+/** Lo que trae `app.ms_renglones`, con lo suyo completo. */
+export type RenglonesMs = Omit<LeidoDeUnos, "semana"> & {
+  cursor: string;
+  semana: LecturaMiServicio | null;
+};
+
+/** Solo unos pacientes o cirugías: sus renglones de la cola y los días de la semana donde salen. null: no se pudo. */
+export async function leerRenglonesMs(
+  cliente: ClienteSupabase,
+  d: { ids: string[]; dias: string[]; lunes: string },
+): Promise<RenglonesMs | null> {
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("ms_renglones", { p_ids: d.ids, p_lunes: d.lunes, p_dias: d.dias });
+  if (error || !esObjeto(data) || typeof data.cursor !== "string" || !esObjeto(data.cola))
+    return null;
+  const r = data as unknown as RenglonesMs;
+  const [cola, semana] = await Promise.all([
+    completarCola(cliente, data.cola),
+    r.semana && completarSemana(cliente, r.semana),
+  ]);
+  return { ...r, cola, semana };
 }
 
 interface DelExpediente {
@@ -243,21 +274,4 @@ async function leerDelExpediente(
       },
     ]),
   );
-}
-
-type Suspension = NonNullable<ItemColaMs["suspension"]>;
-
-async function leerSuspensiones(cliente: ClienteSupabase): Promise<Map<string, Suspension>> {
-  const out = new Map<string, Suspension>();
-  const { data } = await cliente.schema("app").rpc("cola_suspendidas");
-  for (const x of Array.isArray(data) ? data : []) {
-    if (!esObjeto(x) || !esObjeto(x.suspension) || typeof x.cirugia_id !== "string") continue;
-    const s = x.suspension;
-    out.set(x.cirugia_id, {
-      fecha: String(s.fecha ?? ""),
-      causa: String(s.causa_texto ?? ""),
-      falta: typeof s.que_falta === "string" && s.que_falta.trim() ? s.que_falta.trim() : null,
-    });
-  }
-  return out;
 }

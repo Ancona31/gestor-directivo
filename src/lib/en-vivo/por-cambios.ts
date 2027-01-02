@@ -70,7 +70,7 @@ export const CLASES_DE = {
   ],
   /**
    * La franja «Liberar la de mañana» en Mi servicio: pacientes de todo el hospital. Lo demás que enseña
-   * (cirugías, salas, junta) ya relee la pantalla entera, y ella con la pantalla.
+   * (cirugías, salas, junta) ya relee la pantalla, entera o solo a quienes cambiaron, y ella con la pantalla.
    */
   franjaOficial: ["operado"],
   /** Quiénes operan: viene solo con la página. */
@@ -126,6 +126,35 @@ export function soloDePacientes(c: LoQueCambio): ReadonlySet<string> | null {
   if (c === "todo") return null;
   const suyas = c.map(estanciaDe);
   return suyas.every((e) => e !== null) ? new Set(suyas) : null;
+}
+
+/** Las que dicen de quién son con un internamiento o una cirugía. */
+const CON_RENGLON: ReadonlySet<Clase> = new Set<Clase>([
+  "cirugia",
+  "paciente",
+  "pendiente",
+  "estudio",
+  "material",
+]);
+/** Con más, la lectura corta ya no es corta. */
+const RENGLONES_MAXIMO = 20;
+
+/**
+ * Mi servicio: a quiénes y en qué días hay que volver a leer, si con eso basta. null: cambió algo que no es de
+ * alguien (una sala, la junta, un ajuste, lo publicado) o no se sabe de quién; se lee completo. La regla es la
+ * misma de la prueba 1579 de la base, que la compara con la lectura completa.
+ */
+export function renglonesDe(c: LoQueCambio): { ids: string[]; dias: string[] } | null {
+  if (c === "todo") return null;
+  // Una cirugía sin internamiento se anota también como `paciente` sin decir de quién: ella sí lo dice.
+  const hayCirugia = c.some((x) => x.clase === "cirugia" && x.sujeto !== null);
+  const suyos = c.filter((x) => !(hayCirugia && x.clase === "paciente" && x.sujeto === null));
+  if (!suyos.length || suyos.some((x) => !CON_RENGLON.has(x.clase) || x.sujeto === null))
+    return null;
+  const unicos = (v: (string | null)[]) => [...new Set(v.flatMap((x) => x ?? []))];
+  const ids = unicos(suyos.map((x) => x.sujeto));
+  const dias = unicos(suyos.map((x) => x.dia));
+  return ids.length > RENGLONES_MAXIMO || dias.length > RENGLONES_MAXIMO ? null : { ids, dias };
 }
 
 /** ¿Le toca a una ficha abierta? (a la de ese paciente, o a todas si no dice de quién). */

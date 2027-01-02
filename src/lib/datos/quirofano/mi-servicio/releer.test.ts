@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClienteSupabase } from "@/lib/datos/cookies";
-import { releerMiServicio, releerMs } from "./carga";
+import { releerMiServicio, releerMs, releerUnosMs } from "./carga";
 
 /**
  * Lo que se vuelve a leer tras guardar o con un aviso. Con el registro de cambios (la huella es un
@@ -30,8 +30,6 @@ beforeEach(() => {
     huella_de_quirofano: CURSOR,
     ms_semana: { lunes: LUNES, turnos: [], salas: [], generadoEn: "1" },
     ms_cola: { piso: [], externa: [], suspendidas: [] },
-    cola_piso: [],
-    cola_suspendidas: [],
     sin_cierre_registrado: [],
     cirugias_sin_codigo: [],
     material_usado_pendiente: [],
@@ -72,5 +70,45 @@ describe("releer «Mi servicio»", () => {
     expect(r.resto).toBeDefined();
     expect(r.resto).not.toHaveProperty("urgencias");
     expect(await releerMs(cliente, { ...tablero, rango })).not.toHaveProperty("urgencias");
+  });
+});
+
+describe("leer solo a quienes cambiaron", () => {
+  const pedido = { ids: ["c1"], dias: [LUNES], lunes: LUNES, programa: true };
+  const COLA = { piso: [], externa: [], suspendidas: [] };
+  beforeEach(() => {
+    respuestas.ms_renglones = {
+      ...{ cursor: CURSOR, hoy: LUNES, ids: ["c1"], cola: COLA, relojes: {} },
+      orden: { externa: [], suspendidas: [] },
+      semana: { lunes: LUNES, dias: [LUNES], turnos: [], salas: [], generadoEn: "1" },
+    };
+  });
+
+  it("trae lo suyo, los pendientes y las urgencias, con el cursor de la misma lectura", async () => {
+    const r = await releerUnosMs(cliente, pedido);
+    expect(r).toMatchObject({ huella: CURSOR, ids: ["c1"], semana: { sinComoSale: [] } });
+    expect(r?.avisos).toBeDefined();
+    expect(r?.urgencias?.guardia).toBe("A");
+    expect(pedidas[0]).toBe("ms_renglones");
+    for (const f of ["ms_semana", "ms_cola", "huella_de_quirofano"])
+      expect(pedidas).not.toContain(f);
+  });
+
+  it("sin días suyos no trae semana", async () => {
+    respuestas.ms_renglones = { ...(respuestas.ms_renglones as object), semana: null };
+    expect((await releerUnosMs(cliente, pedido))?.semana).toBeNull();
+  });
+
+  it("si falla, o no viene el cursor, hay que leer completo", async () => {
+    respuestas.ms_renglones = { ...(respuestas.ms_renglones as object), cursor: "h1" };
+    expect(await releerUnosMs(cliente, pedido)).toBeNull();
+    delete respuestas.ms_renglones;
+    expect(await releerUnosMs(cliente, pedido)).toBeNull();
+  });
+
+  it("lo que no son fechas ni textos no llega a la base", async () => {
+    expect(await releerUnosMs(cliente, { ...pedido, dias: ["ayer"] })).toBeNull();
+    expect(await releerUnosMs(cliente, { ...pedido, ids: null as never })).toBeNull();
+    expect(pedidas).toEqual([]);
   });
 });

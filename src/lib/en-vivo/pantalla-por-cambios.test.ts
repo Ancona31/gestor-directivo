@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Cambio, Clase, Desde, Hasta } from "./cursor";
 import { juntarHasta, trae } from "./cursor";
-import { crearVigia, TIEMPOS } from "./desde";
+import { crearVigia, TIEMPOS, type LoQueCambio } from "./desde";
 import type { FiltroQuirofano } from "./filtro-quirofano";
 import { mirarLectura } from "./lectura-por-cambios";
 import { alAterrizarQuirofano, mirarPantalla, mirarQuirofano } from "./pantalla-por-cambios";
-import { CLASES_DE, DE_TODO_EL_HOSPITAL, pacientesDe, type PantallaQueMira } from "./por-cambios";
+import {
+  CLASES_DE,
+  DE_TODO_EL_HOSPITAL,
+  pacientesDe,
+  renglonesDe,
+  type PantallaQueMira,
+} from "./por-cambios";
 
 const YO = "0b0e0a0c-0000-4000-8000-000000000001";
 const OTRO = "0b0e0a0c-0000-4000-8000-000000000002";
@@ -347,6 +353,7 @@ function abrirQuirofano(
   pantalla: PantallaQueMira,
   aparte = false,
   filtro?: Parameters<typeof abrir>[2],
+  releerUnos?: (c: LoQueCambio, hasta: Hasta) => Promise<boolean> | null,
 ) {
   const s = { pintada: p.base() as string | null };
   const releer = vi.fn();
@@ -358,6 +365,7 @@ function abrirQuirofano(
       guardando: () => false,
       yo: YO,
       releer,
+      releerUnos,
       filtro,
       mirar: p.vigia.mirar,
     },
@@ -472,6 +480,74 @@ describe("una pantalla de Quirófano que lee por el registro", () => {
     await pasa(TIEMPOS.conCanal * 2);
     expect(q.releer).toHaveBeenCalledTimes(1);
     q.suya.cancelar();
+  });
+});
+
+describe("Mi servicio lee solo a quienes cambiaron", () => {
+  const abrirMs = async (contesta: boolean | null) => {
+    const p = pestana();
+    const unos = vi.fn<(c: LoQueCambio, h: Hasta) => Promise<boolean> | null>(() =>
+      contesta === null ? null : Promise.resolve(contesta),
+    );
+    const q = abrirQuirofano(p, "miServicio", false, undefined, unos);
+    const llego = vi.fn();
+    const dejar = alAterrizarQuirofano(llego);
+    await pasa(0);
+    return { p, q, unos, llego, cerrar: () => (dejar(), q.suya.cancelar()) };
+  };
+
+  it("recibe los cambios completos; si basta, no se relee la pantalla y se dice que aterrizó", async () => {
+    const { p, q, unos, llego, cerrar } = await abrirMs(true);
+    const cx = { clase: "cirugia" as const, sujeto: P2, dia: "2027-01-05" };
+    await p.guarda([cambio("paciente", null), cx]);
+    expect(unos.mock.calls).toEqual([
+      [[cambio("paciente", null), cx], { tx: ["11"], cursor: null }],
+    ]);
+    expect(llego).toHaveBeenCalledTimes(1);
+    await pasa(TIEMPOS.conCanal * 2);
+    expect(q.releer).not.toHaveBeenCalled();
+    cerrar();
+  });
+
+  it.each([false, null])("si no basta (%s), se lee completa, una vez", async (contesta) => {
+    const { p, q, llego, cerrar } = await abrirMs(contesta);
+    await p.guarda([cambio("cirugia")]);
+    expect(q.releer).toHaveBeenCalledTimes(1);
+    expect(llego).not.toHaveBeenCalled();
+    q.aterriza();
+    expect(llego).toHaveBeenCalledTimes(1);
+    cerrar();
+  });
+});
+
+describe("a quiénes lee Mi servicio", () => {
+  const cx = (sujeto: string | null, dia: string | null = null): Cambio => ({
+    ...{ clase: "cirugia", sujeto, dia },
+  });
+
+  it("los pacientes, las cirugías y los días que dicen los cambios, sin repetir", () => {
+    expect(
+      renglonesDe([
+        cx(P2, "2027-01-05"),
+        cx(P2, "2027-01-06"),
+        cambio("paciente"),
+        cambio("material"),
+      ]),
+    ).toEqual({ ids: [P2, P1], dias: ["2027-01-05", "2027-01-06"] });
+  });
+
+  it("un paciente sin decir de quién solo se pasa por alto si su cirugía sí lo dice", () => {
+    expect(renglonesDe([cambio("paciente", null), cx(P2)])).toEqual({ ids: [P2], dias: [] });
+    expect(renglonesDe([cambio("paciente", null), cambio("pendiente")])).toBeNull();
+  });
+
+  it("lo que no es de alguien, lo que no dice de quién, todo o muchos: completa", () => {
+    expect(renglonesDe("todo")).toBeNull();
+    expect(renglonesDe([])).toBeNull();
+    expect(renglonesDe([cx(null)])).toBeNull();
+    for (const clase of ["sala", "junta", "ajuste", "guardia", "operado", "persona"] as const)
+      expect(renglonesDe([cx(P1), cambio(clase)]), clase).toBeNull();
+    expect(renglonesDe(Array.from({ length: 21 }, (_, i) => cx(`${i}`)))).toBeNull();
   });
 });
 

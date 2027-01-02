@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { inicioDeMes, sumarDias } from "@/lib/dominio/quirofano/dia";
 import { rangoDeHuella } from "@/lib/dominio/quirofano/mi-servicio/periodo";
 import type { AvisosMs, CargaMiServicio, RestoMs } from "@/lib/datos/quirofano/mi-servicio/carga";
@@ -17,13 +17,16 @@ import {
 } from "@/lib/en-vivo/conexion";
 import { crearPuestaAlDia, type PuestaAlDia } from "@/lib/en-vivo/al-dia";
 import { esPropioDeQuirofano } from "@/lib/en-vivo/propio";
+import { unirLoDeUnos, type SemanaVista } from "@/lib/dominio/quirofano/mi-servicio/unos";
+import { cubre, esCursor, llegaHasta } from "@/lib/en-vivo/cursor";
 import { mirarQuirofano } from "@/lib/en-vivo/pantalla-por-cambios";
+import { renglonesDe } from "@/lib/en-vivo/por-cambios";
 import { useLeePorCambios } from "@/lib/en-vivo/useLeePorCambios";
 import { mirarCambios } from "@/lib/en-vivo/vigia-de-la-pestana";
 import { useLlegando } from "@/app/(personal)/_piso/AlInstante";
 import { filtrarPacientes } from "@/app/(personal)/quirofano/_mi-servicio/enVivo";
 import { HUELLA_INCOMPLETA } from "@/lib/en-vivo/huella";
-import type { AlReleer } from "../useCargaMs";
+import type { AlReleer, ReleerUnosMs } from "../useCargaMs";
 import { mostrarAhora } from "@/lib/en-vivo/filtro-quirofano";
 import { vigilarToques } from "@/lib/en-vivo/toques";
 import { fallaDeAccionCallada, sinConexionCallada } from "@/lib/navegacion/acciones";
@@ -31,14 +34,21 @@ import { ocupacionesEnCurso } from "@/lib/navegacion/momento-seguro";
 import { leerMiServicioSemanaAccion } from "@/lib/servidor/quirofano/mi-servicio/acciones";
 import { useEnCurso } from "../useEnCurso";
 import { useVecinas } from "../useVecinas";
-import { leerAparte } from "@/lib/navegacion/fila";
-import { soloLeer } from "@/lib/navegacion/fila";
+import { leerAparte, soloLeer } from "@/lib/navegacion/fila";
 
 function transporteDeSiempre(): TransporteQuirofano {
   return process.env.NEXT_PUBLIC_EN_VIVO === "sondeo"
     ? transporteSoloSondeo
     : transporteQuirofano(() => leerAparte("canalDeQuirofano"));
 }
+
+/** Lo que se ve, para unirle lo leído de unos cuantos. */
+interface LoQueSeVe {
+  cola: ColaMs;
+  semana: SemanaVista;
+}
+const seVeIgual = (a: LoQueSeVe | null, b: LoQueSeVe) =>
+  a?.cola === b.cola && a.semana.lectura === b.semana.lectura;
 
 const masNueva = (a: LecturaMiServicio | null, b: LecturaMiServicio | null) =>
   !a ? b : !b ? a : a.generadoEn >= b.generadoEn ? a : b;
@@ -60,8 +70,12 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
   const [restoPropio, setResto] = useState<RestoMs | null>(null);
   /** De cuándo es lo leído tras guardar (la cola, los pendientes y las urgencias). */
   const [leidoEn, setLeidoEn] = useState("");
+  /** El cursor de lo último que se leyó de unos cuantos, si después no se ha leído todo. */
+  const [corta, setCorta] = useState<string | null>(null);
   const porCambios = useLeePorCambios(carga.huella);
   const [cargaVista, setCargaVista] = useState(carga);
+  /** Esa página salió antes de lo último que se leyó de unos cuantos: no lo pisa, y se lee otra vez. */
+  const [atrasada, setAtrasada] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cargando, iniciar] = useEnCurso();
   const pedida = useRef(lunes);
@@ -86,17 +100,21 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
   // guardar y llegó después, no.
   if (carga !== cargaVista) {
     setCargaVista(carga);
-    if ((carga.lectura?.generadoEn ?? "") >= leidoEn) {
+    const atras = corta !== null && esCursor(carga.huella) && !cubre(carga.huella, corta);
+    setAtrasada(atras);
+    if (!atras && (carga.lectura?.generadoEn ?? "") >= leidoEn) {
+      setCorta(null);
       setColaPropia(null);
       setAvisos(null);
       setResto(null);
     }
   }
 
-  const deLaCarga = inicial && inicial.lunes === lunes ? inicial : null;
   const deLaLectura = propia && propia.lunes === lunes ? propia : null;
+  const deLaCarga =
+    inicial && inicial.lunes === lunes && !(atrasada && deLaLectura) ? inicial : null;
   const pedidaYa = enCamino?.lunes === lunes ? enCamino : null;
-  const suya = masNueva(masNueva(deLaCarga, deLaLectura), pedidaYa?.memoria ?? null);
+  const suya = masNueva(masNueva(deLaLectura, deLaCarga), pedidaYa?.memoria ?? null);
   const lectura = suya ?? propia ?? inicial;
   /** Se ve la semana pedida como estaba antes: falta volver a leerla. */
   const deMemoria = !!pedidaYa && !!suya;
@@ -174,6 +192,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
     if (d.avisos) setAvisos(d.avisos);
     if (d.resto) setResto(d.resto);
     setLeidoEn(d.semana?.generadoEn ?? "");
+    setCorta(null);
     const completa = d.semana && d.cola && d.avisos && pedida.current === l;
     leida.current =
       completa && l && d.huella
@@ -218,8 +237,74 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
   useEffect(() => {
     if (refrescada.current === carga) return;
     refrescada.current = carga;
-    if (pedida.current && carga.lectura?.lunes !== pedida.current) void recargar();
-  }, [carga, recargar]);
+    if (pedida.current && (atrasada || carga.lectura?.lunes !== pedida.current)) void recargar();
+  }, [carga, atrasada, recargar]);
+
+  /** Lo que se ve entero, para unirle lo de unos cuantos; null si falta algo o va en camino. */
+  const seVe = useRef<LoQueSeVe | null>(null);
+  useLayoutEffect(() => {
+    const { sinComoSale, sinIngresar, hojasImpresas } = resto;
+    seVe.current =
+      lectura && !pedidaYa && lectura.lunes === lunes
+        ? { cola, semana: { lectura, sinComoSale, sinIngresar, hojasImpresas } }
+        : null;
+  });
+  /**
+   * Otra persona guardó: lee solo los renglones y los días de quienes cambiaron, y lo demás se queda. null o
+   * false: no basta (cambió algo que no es de alguien, se va a otra semana, o lo que se ve cambió mientras
+   * tanto) y se lee completo.
+   */
+  const releerUnos = useCallback<ReleerUnosMs>(
+    (c, hasta) => {
+      const quienes = renglonesDe(c);
+      const antes = seVe.current;
+      if (!quienes || !antes || leida.current?.lunes !== antes.semana.lectura.lunes) return null;
+      const leerlos = async () => {
+        const mia = ++salida.current;
+        const recordar = alReleer?.();
+        const r = await leerAparte("miServicioDeUnos", {
+          ...quienes,
+          lunes: antes.semana.lectura.lunes,
+          programa,
+        }).catch(fallaDeAccionCallada);
+        if (!r || !llegaHasta(r.huella, hasta)) return false;
+        const { huella } = leida.current ?? { huella: null };
+        // Salió otra lectura, o cambió lo que se ve: vale si lo que quedó ya trae esto.
+        if (mia !== salida.current || !seVeIgual(seVe.current, antes))
+          return llegaHasta(huella, hasta);
+        const junto = unirLoDeUnos(antes, r);
+        if (!junto || !huella) return false;
+        pintada.current = mia;
+        const { lectura: semana, ...deOperadas } = junto.semana;
+        const resto = {
+          ...deOperadas,
+          ...(r.urgencias === undefined ? {} : { urgencias: r.urgencias }),
+        };
+        seVe.current = junto;
+        setPropia(semana);
+        setColaPropia(junto.cola);
+        setAvisos(r.avisos);
+        setResto((x) => ({ ...x, ...resto }));
+        setCorta(r.huella);
+        setVueltas((n) => n + 1);
+        tirarSi(r.ids, quienes.dias);
+        const pagina = deLaPagina.current;
+        // Lo de los demás sigue siendo de la última lectura completa: esa huella se recuerda.
+        if (pagina.lectura?.lunes === semana.lunes && !pagina.mes)
+          recordar?.({
+            ...pagina,
+            ...r.avisos,
+            ...resto,
+            cola: junto.cola,
+            lectura: semana,
+            huella,
+          });
+        return true;
+      };
+      return leerlos();
+    },
+    [programa, alReleer, tirarSi],
+  );
 
   // Tiempo real: un aviso de la unidad (o volver a la pestaña) pide datos frescos, juntos.
   useEffect(() => {
@@ -236,6 +321,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
         guardando,
         yo,
         releer: () => void recargar().finally(() => suya.refrescoTermino()),
+        releerUnos,
         filtro: filtrarPacientes(() => null),
         mirar: mirarCambios,
       });
@@ -291,7 +377,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
       alDiaRef.current = null;
       document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [porCambios, recargar, yo]);
+  }, [porCambios, recargar, releerUnos, yo]);
 
   const avisos: AvisosMs = avisosPropios ?? carga;
   /** Cambia solo cuando pudo cambiar algo guardado: lo que se lee aparte (el Mes) se vuelve a leer. */
