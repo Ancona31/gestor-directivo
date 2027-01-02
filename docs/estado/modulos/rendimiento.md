@@ -80,6 +80,11 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 00:35 UTC · manda sobre todo lo de abajo:**
+  - **Orden de Base:** 489 (1555 y 1556), luego 486 con la 1557 (lista completa de clases y la prueba pedida) y al final 490 (1558). Manda sha nuevo de cada uno; los números de sha de abajo quedan viejos.
+  - **Corren:** `p482/e489.sh` (en vivo del 489 en 145be56b2, encendido; las cinco de `en-vivo-por-cambios` y `avisos-de-cambios` ya pasan) y después el 486 apagado y encendido (`p482/e486.log`, `e486b.log`).
+  - **Costo medido, una persona:** `huella_de_quirofano` 1.7 ms contra 1.1 de `quirofano_version`; `orden_del_censo` 0.5; censo de un paciente 20 ms contra 81 el entero. Falta el costo al guardar de los disparadores de la 1556.
+  - **Medición final:** ya sembrados dos servicios ficticios de 20 pacientes en el hospital de la demo (`sembrar-vecinos.mjs`, sesiones 101 a 140). `gentio.mjs` (rama `rendimiento-guiones-339`) acepta `VECINOS=20`, `CAMAS=1` y `SEMILLA=n`; sin probar todavía. Falta el sha con los tres juntos; a Base le dije unas dos horas desde que llegue.
 - **2-ene-2027, 00:10 UTC · manda sobre todo lo de abajo:**
   - **483, 484, 485 y 487: PASAN, entregados y ya unidos** (develop 2548d8aac). 487: 50 personas, abrir 3.4 → 3.3 s, ver lo ajeno 4.9 → 4.3; en sus pantallas, protocolo 1.5 → 0.8, programar 1.3 → 0.3, egreso 1.4 → 1.1.
   - **AVISO GRAVE entregado a Base y al Project Manager: el 486 y el 489 no se pueden unir los dos como están.** La 1554 y la 1556 rehacen `registro_cambios_clase_check`, cada una sin las clases de la otra (`operado`; `asignado` y `serie`). Con las dos, cambiar de cama a un paciente con cirugía abierta falla, aun apagado (comprobado, `p489choque.sql`, se deshace). El que entre después debe llevar la lista completa en una migración con número mayor. Se espera orden y sha.
