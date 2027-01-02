@@ -83,7 +83,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 02:09 UTC (el más nuevo)
+## RELEVO 2-ene, 02:15 UTC (el más nuevo)
+- **494 (173): Acceso «pasa».** El PM lo une cuando se le confirmen navegador y CI en verde.
+- **Pedido 2027-01-02-174, PR aparte y chico, migración 1573, revisa Acceso:** el «Deshacer» que sale al dar de baja le regresa a esa persona sus pendientes que nadie haya tomado ni cambiado (regla de «Deshacer» de la fase 1). Lo que tomó otra persona se queda con ella. Reactivarlo después, sin ese «Deshacer», no regresa nada. Prueba de los dos casos. Ayudante a96f21fce958cb0c3, rama local `piso/deshacer-baja`. Van antes los arreglos que detienen encender y la revisión del 492.
+- **Rotación vencida: no construir** hasta que Ángel conteste al PM.
+- **492: Base ya corrigió la respuesta vieja** (punta 3602f97ed) y «Mi vista» (491, migración 1569). No se enciende sin el «pasa» de Piso de ese arreglo; lo comprueba a17e5077e2ec9f4f8.
+
+## RELEVO 2-ene, 02:09 UTC
 - **173 → PR 494**, sha db362abc5, migración 1570, árbol `/home/user/piso-baja` (ayudante a96f21fce958cb0c3, libre). En revisión de Acceso. Falta navegador, cuando a17e lo suelte: aviso-de-asignados, ver-y-asignar, prioritarios-jefe, prioritarios-al-egreso, no-se-pudo-no-se-pierde, pendientes-recurrentes, vpo-candado-y-series-hecho, modo-pendientes, modo-no-cambia-de-paciente, deshacer-no-deja-rastro, jefatura, residentes-guardias, acceso-fin-de-rotacion, pendientes-de-hoy. Después, REPORTE. Al PM ya se le dijo: al reactivar nada regresa solo, y con la rotación vencida pasa lo mismo (lo pregunta a Ángel; no construir).
 - **489: dictamen mandado al PM y a Base.** Detiene ENCENDER: una respuesta vieja que llega tarde tapa a la nueva (`renglones.ts`). Conviene además que «Mi vista» no avise a todo el servicio. Falta cerrar la vuelta apagada.
 - **492: en revisión** (a17e5077e2ec9f4f8, con el navegador); ver si hereda lo mismo en `_piso/por-paciente.ts`. Dictamen a Base y al PM.
