@@ -87,6 +87,7 @@ insert into valores values
   ('fn_modo_tomar', '{"p_pendientes": "{$2}", "p_tanda": "99999999-0000-4000-8000-000000000001"}'),
   ('fn_ms_datos', '{"p_cirujano": "$4"}'),
   ('fn_ms_quitar_cierre', '{"p_excepcion": "$2"}'),
+  ('ms_renglones', '{"p_lunes": "2027-01-04"}'),
   ('fn_ms_restaurar_sala', '{"p_sala": "$2"}'),
   ('fn_nombrar_suplente', '{"p_persona": "$4"}'),
   ('fn_nuevo_codigo_alta', '{"p_persona": "$5"}'),
@@ -497,6 +498,7 @@ end $$;
 -- ───────────── Con el otro hospital y sin él ─────────────
 -- Toda función, reciba ids o no, contesta lo mismo en el «a» esté o no el «b»: ni un renglón ni un conteo dependen de él.
 -- El número de renglón de la bitácora (`secuencia`, `cambio_id`) corre para todos los hospitales y no cuenta.
+-- Tampoco el cursor que app.ms_renglones trae con su lectura: es app.huella_de_quirofano, de todo el hospital.
 create temp table al_azar (funcion text primary key) on commit drop;
 insert into al_azar values  -- Contestan un código nuevo cada vez; la libreta, un cursor (lo que ve cada quien se prueba en la 1546).
   ('cambios_desde'), ('cambios_de_la_sesion'), ('fn_cambiar_direccion_hospital'), ('fn_cambiar_invitacion'), ('fn_crear_enlace_piso'), ('generar_codigo_telegram_jefe');
@@ -504,7 +506,7 @@ create function pg_temp.contestan() returns table (firma text, quien text, r tex
   select set_config('pruebas.clave', pg_temp.id_de('c')::text, true);
   -- Lo que cambió del otro hospital o del otro servicio también cuenta: puede contestar igual y haberles cambiado algo.
   select set_config('pruebas.ajeno', '^(b{8}|e{8})-', true);
-  select f.firma, p.quien, coalesce('cambia ' || nullif(x.cambio, '') || ' · ', '') || regexp_replace(x.contesta, '"(secuencia|cambio_id)": \d+', '', 'g')
+  select f.firma, p.quien, coalesce('cambia ' || nullif(x.cambio, '') || ' · ', '') || regexp_replace(x.contesta, '"(secuencia|cambio_id)": \d+' || case f.nombre when 'ms_renglones' then '|"cursor": "[^"]*"' else '' end, '', 'g')
     from todas_las_funciones f, personas p, pg_temp.probar('a', p.quien, pg_temp.llamada(row(f.*)::funciones, pg_temp.id_de('a'))) x $$;
 create function pg_temp.quitar(marca text) returns void language plpgsql as $$
 declare t regclass;

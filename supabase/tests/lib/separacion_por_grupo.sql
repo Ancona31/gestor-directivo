@@ -10,7 +10,7 @@ insert into esperado_grupo values
   ('05', 36, 6, 'b505c0'),
   ('06', 22, 12, 'f9ea0f'),
   ('07', 47, 22, '8477f2'),
-  ('08', 54, 34, 'c28d8d'),
+  ('08', 64, 42, 'eb7dc8'),
   ('09', 56, 20, 'ddc294'),
   ('0a', 22, 4, '0717b7'),
   ('0b', 42, 36, 'f66137'),
@@ -22,7 +22,7 @@ insert into esperado_grupo values
   ('11', 14, 8, '50451e'),
   ('12', 56, 32, 'ddd7d2'),  -- 1542 a 1544: la consulta de app.bateria_resultado_json pasó a app.bateria_resultado_con, con la misma respuesta.
   ('13', 24, 18, 'a92017'),
-  ('14', 94, 36, '3109c8'),
+  ('14', 102, 36, '65a955'),
   ('15', 48, 32, '36b7ad'),
   ('16', 29, 21, 'ca6c72'),
   ('17', 92, 32, '7a2321'),
@@ -37,16 +37,16 @@ insert into esperado_grupo values
   ('20', 80, 24, '68d971'),
   ('21', 84, 30, 'e579cf'),
   ('22', 86, 75, '63cde6'),
-  ('23', 48, 23, '9f8d70'),
+  ('23', 46, 21, 'bb5498'),
   ('24', 44, 26, '66683a'),
-  ('25', 53, 31, '744604'),  -- 1542 a 1544: la consulta de app.protocolo_detenciones pasó a app.protocolo_detenciones_fila, con la misma respuesta.
+  ('25', 55, 33, '9f4b74'),  -- 1542 a 1544: la consulta de app.protocolo_detenciones pasó a app.protocolo_detenciones_fila, con la misma respuesta.
   ('26', 49, 25, '4e2348'),
   ('27', 50, 20, '5af94f'),
   ('28', 39, 23, '43b080'),
-  ('29', 120, 47, '708f30'),
+  ('29', 110, 39, 'bc2b34'),
   ('2a', 39, 17, '25d2a7'),  -- 1542 a 1544: la consulta de app.urgencia_de pasó a app.urgencia_de_fila, con la misma respuesta.
-  ('2b', 76, 25, 'a1b98d'),
-  ('2c', 87, 50, '5cea30'),
+  ('2b', 68, 25, '0445ff'),
+  ('2c', 89, 50, 'ea0d99'),
   ('2d', 68, 18, '752295'),
   ('2e', 29, 25, '1c0d94'),
   ('2f', 66, 56, '4c7065'),  -- 1542 a 1544: la consulta de app.protocolo_excepcion_vigente pasó a app.protocolo_excepcion_json, con la misma respuesta.

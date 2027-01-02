@@ -1942,6 +1942,8 @@ begin
     ('app.quirofano_edad(uuid, date, smallint)', '{}'),
     ('app.quirofano_exigir_servicio()', '{}'),
     ('app.cola_piso()', '{authenticated}'),
+    -- 1579 · La lectura corta de Mi servicio: el cuerpo de cada cola, interno, y la que llama la pantalla.
+    ('app.cola_piso_de(uuid[])', '{}'), ('app.ms_cola_de(uuid[])', '{}'), ('app.ms_renglones(uuid[], date, date[])', '{authenticated}'),
     -- 1138 · El código se pide al programar: la regla de cirugía y la captura (internas), lo
     -- programado sin código y su completar (jefe o suplente, lo comprueba la función).
     ('app.cie9_quirurgico(text)', '{}'),
@@ -2455,7 +2457,7 @@ begin
     ('app.programacion_fijar_hora(uuid,uuid,timestamp with time zone,uuid)', '{}'),
     ('app.lugar_ahora(programaciones_quirofano,jsonb)', '{}'),
     ('app.aviso_se_queda(programaciones_quirofano,integer,jsonb)', '{}'),
-    ('app.suspendidas_de(uuid,uuid)', '{}'),
+    ('app.suspendidas_de(uuid,uuid,uuid[])', '{}'),
     ('app.colegiada_arranque(public.colegiada_ciclos)', '{}'),
     ('app.colegiada_de_semana(uuid,date)', '{}'),
     ('app.colegiada_dias_semana(smallint[])', '{}'),
