@@ -217,5 +217,6 @@ begin
     return;
   end if;
   create extension if not exists pg_cron;
-  perform cron.schedule('rotaciones_vencidas', '*/5 * * * *', 'select app.rotaciones_vencidas_todas()');
+  -- A otro minuto que «series_de_pendientes», que toca los mismos pendientes.
+  perform cron.schedule('rotaciones_vencidas', '2-59/5 * * * *', 'select app.rotaciones_vencidas_todas()');
 end $$;

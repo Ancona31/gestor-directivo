@@ -256,7 +256,7 @@ begin
      and not has_table_privilege('authenticated', 'privado.rotaciones_vencidas', 'select, insert, update, delete');
   -- La tarea programada (solo donde hay pg_cron).
   if exists (select from pg_extension where extname = 'pg_cron') then
-    execute $q$select count(*) from cron.job where jobname = 'rotaciones_vencidas' and active and command = 'select app.rotaciones_vencidas_todas()'$q$ into strict v_hora;
+    execute $q$select count(*) from cron.job where jobname = 'rotaciones_vencidas' and active and schedule = '2-59/5 * * * *' and command = 'select app.rotaciones_vencidas_todas()'$q$ into strict v_hora;
     assert v_hora = 1;
   end if;
 end $$;
