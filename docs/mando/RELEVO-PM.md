@@ -32,6 +32,7 @@ Lo que solo estaba en la conversación. El estado de cada pedido y los números 
 - **2-ene, 05:15 UTC:** 497 lo pasa Acceso (ed7c618d6, MCP sí); faltan Rendimiento, la vuelta completa de navegador y el cambio a la 1574. El arreglo de la prueba 1570 es el **498** (c8be69ee6; lo revisa Piso). Apuntado para la fase 5 (Acceso, sin mandar): «Más», «Mi cuenta» y Quirófano sin armar no se cierran solos al quitar un acceso, hasta que la persona toca algo.
 - **2-ene, 05:25 UTC: 498 UNIDO.** Siguen 495 (1572, Quirófano), **499** (174, 1573; lo pasa Acceso; trae `develop`) y 497 (1574).
 - **2-ene, 05:40 UTC: 495 UNIDO (170, 1572);** ver base y Vercel. Siguen 499 (1573) y 497 (1574, ac9f60d15; lo pasa Acceso). El 497 no se une sin: dictamen de Rendimiento, `develop` con el 495, la vuelta de navegador y saber por qué `al-instante:137` falla a ratos encendido (prueba o app).
+- **2-ene, 05:45 UTC: 499 UNIDO (174, 1573).** 495 publicado. Solo queda el 497 para encender. **176 (Piso), solo propuesta:** leer solo al paciente que ingresa o egresa. Próximo pedido libre: 2027-01-02-177. Al encender: empezar reportes del jefe (Administrativo) e infecciones (Piso), como lo decidió Ángel el 30-dic, primero con maqueta.
 - **Seguridad terminó:** todo verificado. Queda la decisión de los turnos y sus bajos, reservados en sus mensajes.
 - **Fila para unir, en este orden** (historia):
   1. **474** (Piso, 164, 1531, 06f8ef001): pasan Seguridad y Material, **unido el 1-ene, 17:36 UTC**, publicado.
