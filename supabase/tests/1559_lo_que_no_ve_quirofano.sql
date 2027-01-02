@@ -22,7 +22,10 @@ begin
     end;
     v := v || jsonb_build_object(q, x);
   end loop;
-  return v;
+  -- Y lo que lee directo de las tablas (src/lib/datos/quirofano/alergias.ts): si falta confirmar sus alergias.
+  select jsonb_agg(jsonb_build_array(e.id, p.alergias, x.estado, x.cerrado_en) order by e.id, x.id) into x
+    from public.estancias e join public.pacientes p on p.id = e.paciente_id left join public.pendientes x on x.estancia_id = e.id and x.tipo = 'preguntar_alergias';
+  return v || jsonb_build_object('alergias', coalesce(x, '[]'));
 end $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
@@ -31,7 +34,7 @@ do $$
 declare v text;
 begin
   select string_agg(t::text, ' ' order by t::text) into v from unnest(enum_range(null::public.tipo_pendiente)) t where app.clase_del_pendiente(t) = 'tarea';
-  assert v = 'anotar_cama codigo_cie10 complemento_diagnostico curacion estudio_gabinete hb_posquirurgica lab_especial otro preguntar_alergias preguntar_anticoagulante preguntar_cirugia preguntar_cronicas rx_control solicitar_ambulancia transfundir',
+  assert v = 'anotar_cama codigo_cie10 complemento_diagnostico curacion estudio_gabinete hb_posquirurgica lab_especial otro preguntar_anticoagulante preguntar_cirugia preguntar_cronicas rx_control solicitar_ambulancia transfundir',
     'los que no enseña: ' || v;
   -- Las lecturas de Quirófano que miran pendientes nombran los tipos que les importan. Ninguna nombra uno de los de arriba.
   with recursive fn as materialized (
@@ -85,7 +88,7 @@ begin
     delete from public.pendientes where id = pg_temp.id_de(h, 80);
     v := pg_temp.anotado(h);
     assert v = 'tarea', format('%s: borrarla: %s', h, v);
-    foreach v in array array['actualizar_labs', 'vpo', 'ecg', 'interconsulta', 'donadores', 'material_osteosintesis', 'programar_cirugia'] loop
+    foreach v in array array['preguntar_alergias', 'actualizar_labs', 'vpo', 'ecg', 'interconsulta', 'donadores', 'material_osteosintesis', 'programar_cirugia'] loop
       perform pg_temp.agregar(h, 'pendientes', jsonb_build_object('id', 81, 'tipo', v, 'origen', 'manual', 'anterior_id', null));
       assert pg_temp.anotado(h) = 'pendiente', format('%s: %s despierta a Quirófano', h, v);
       delete from public.pendientes where id = pg_temp.id_de(h, 81);
@@ -130,6 +133,9 @@ begin
     perform pg_temp.agregar(h, 'pendientes', '{"id": 90, "tipo": "interconsulta", "origen": "manual", "anterior_id": null, "estado": "abierto", "datos": {"servicio": "Cardiología"}}');
     assert pg_temp.quirofano() <> antes, h || ': una interconsulta sí se ve';
     delete from public.pendientes where id = pg_temp.id_de(h, 90);
+    perform pg_temp.agregar(h, 'pendientes', '{"id": 91, "tipo": "preguntar_alergias", "origen": "manual", "anterior_id": null, "estado": "abierto"}');
+    assert pg_temp.quirofano() <> antes, h || ': la pregunta de sus alergias sí se ve';
+    delete from public.pendientes where id = pg_temp.id_de(h, 91);
   end loop;
 end $$;
 rollback;
