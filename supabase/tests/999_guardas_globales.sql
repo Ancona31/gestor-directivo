@@ -1029,6 +1029,10 @@ begin
     ('app.serie_cerrar_vuelta(public.pendiente_serie_vueltas, text, text, uuid)', '{}'),
     ('app.serie_nueva_vuelta(public.pendiente_series, timestamptz, timestamptz)', '{}'),
     ('app.serie_terminar_una(public.pendiente_series, text, uuid, uuid)', '{}'),
+    -- 1570: lo de quien se da de baja es de la guardia.
+    ('app.sigue_desde(uuid, uuid, timestamptz)', '{}'),
+    ('app.baja_suelta_pendientes()', '{}'),  -- disparador
+    ('app.lo_suyo_si_sigue()', '{}'),  -- disparador
     ('app.series_terminar(uuid, uuid, text, uuid)', '{}'),
     ('app.serie_poner_al_dia(uuid, uuid, timestamptz)', '{}'),
     ('app.series_al_dia_en(uuid, timestamptz)', '{}'),
