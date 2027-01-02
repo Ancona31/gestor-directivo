@@ -60,3 +60,20 @@ begin
   on conflict do nothing;
   return null;
 end $$;
+
+-- «Mi vista» del censo es el acomodo de una persona y solo lo lee ella: se le anota a ella, no a todo el servicio.
+create function app.anotar_ajuste_propio() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  insert into privado.registro_cambios (unidad_id, servicio_id, alcance, clase, sujeto)
+  select distinct f.unidad_id, f.servicio_id, 'persona', 'ajuste', f.personal_id from filas f
+  on conflict do nothing;
+  return null;
+end $$;
+revoke all on function app.anotar_ajuste_propio() from public, anon, authenticated, service_role;
+drop trigger anotar_nuevas on public.vistas_de_censo;
+drop trigger anotar_cambiadas on public.vistas_de_censo;
+drop trigger anotar_borradas on public.vistas_de_censo;
+create trigger anotar_nuevas after insert on public.vistas_de_censo referencing new table as filas for each statement execute function app.anotar_ajuste_propio();
+create trigger anotar_cambiadas after update on public.vistas_de_censo referencing new table as filas for each statement execute function app.anotar_ajuste_propio();
+create trigger anotar_borradas after delete on public.vistas_de_censo referencing old table as filas for each statement execute function app.anotar_ajuste_propio();
