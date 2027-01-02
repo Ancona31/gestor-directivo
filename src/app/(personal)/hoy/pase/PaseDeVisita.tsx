@@ -90,7 +90,6 @@ import { crearEscritos } from "./escritos";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
 import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import { enSegundoPlano, guardarAccion } from "@/lib/navegacion/acciones";
-import { leerAparte } from "@/lib/navegacion/fila";
 
 interface PropsPase extends LoDelPase {
   censo: CensoDelDia;
@@ -101,8 +100,6 @@ interface PropsPase extends LoDelPase {
   filtroPedido: string | null;
 }
 
-const leer = (estancias: string[]) => leerAparte("pasePorPaciente", { estancias });
-
 /**
  * Cada visita al pase empieza de nuevo desde su dirección (paciente y filtro); con «atrás» o
  * «adelante» se conserva como estaba (Next guarda la ruta oculta; patrón de EmbudoIngreso).
@@ -112,7 +109,7 @@ export function PaseDeVisita({
   ...pagina
 }: Omit<PropsPase, keyof LoDelPase> & { resto: LoDelPase }) {
   const { bfcacheId } = useRouter();
-  const alDia = usePorPaciente(pagina.censo, resto, leer);
+  const alDia = usePorPaciente(pagina.censo, resto, "pasePorPaciente");
   const censo = alDia.censo ?? pagina.censo;
   const props = { ...pagina, censo, ...alDia.resto };
   return (

@@ -105,8 +105,6 @@ interface PropsModo extends LoDelModo {
   nombre: string;
 }
 
-const leer = (estancias: string[]) => leerAparte("modoPorPaciente", { estancias });
-
 /**
  * Cada visita es una pantalla nueva: Next conserva la ruta oculta con su estado al navegar; la
  * llave `bfcacheId` cambia en cada navegación (como el embudo de ingreso).
@@ -117,7 +115,7 @@ export function ModoPendientes({
   ...pagina
 }: Omit<PropsModo, keyof LoDelModo> & { resto: LoDelModo }) {
   const { bfcacheId } = useRouter();
-  const alDia = usePorPaciente(pagina.censo, resto, leer);
+  const alDia = usePorPaciente(pagina.censo, resto, "modoPorPaciente");
   const censo = alDia.censo ?? pagina.censo;
   return <ModoDeEstaVisita key={bfcacheId} censo={censo} nombre={nombre} {...alDia.resto} />;
 }

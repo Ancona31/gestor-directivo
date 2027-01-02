@@ -10,7 +10,6 @@ import {
 } from "@/lib/dominio/hoy/programacion";
 import { programadosConSuspendidas } from "@/lib/dominio/hoy/tablero";
 import { cifrasPaseGuardia, ordenPase, resumenPase } from "@/lib/dominio/pase/pase";
-import { leerAparte } from "@/lib/navegacion/fila";
 import { usePorPaciente } from "../_piso/por-paciente";
 import { HoyConVistos } from "./HoyConVistos";
 import type { PropsHoy } from "./HoyEnElPiso";
@@ -21,11 +20,9 @@ type Props = Pick<PropsHoy, "esJefe" | "miAcceso" | "pacienteInicial" | "rol" | 
   resto: LoDeHoy;
 };
 
-const leer = (estancias: string[]) => leerAparte("hoyPorPaciente", { estancias });
-
 /** Resumen de piso con lo que cambió después de leer la página, y las listas que salen de juntar el censo con lo demás. */
 export function HoyAlDia({ esJefe, miAcceso, pacienteInicial, rol, miId, ...pagina }: Props) {
-  const { censo: leido, resto } = usePorPaciente(pagina.censo, pagina.resto, leer);
+  const { censo: leido, resto } = usePorPaciente(pagina.censo, pagina.resto, "hoyPorPaciente");
   const censo = leido ?? pagina.censo;
   const { hoy, suspendidas, pase } = resto;
   // Listos para programar (con los días que llevan listos), programados por día y «Les falta algo» (a «Programar» le

@@ -46,7 +46,6 @@ import { IngresosPorCompletar } from "../_piso/IngresosPorCompletar";
 import { CERRADO } from "@/lib/dominio/pendientera/esperados";
 import { useSeAsienta } from "../_piso/se-asienta";
 import { usePorPaciente } from "../_piso/por-paciente";
-import { leerAparte } from "@/lib/navegacion/fila";
 import { loDelCenso } from "@/lib/dominio/lo-del-censo";
 import { Carrusel, ListaPorTipo } from "./vista/Celular";
 import { DosPaneles } from "./vista/Ipad";
@@ -86,10 +85,8 @@ interface PropsPendientesDeHoy {
   conModo: boolean;
 }
 
-const leer = (estancias: string[]) => leerAparte("pendientesPorPaciente", { estancias });
-
 export function PendientesDeHoy(pagina: PropsPendientesDeHoy) {
-  const { censo, resto } = usePorPaciente(pagina.censo, pagina.lectura, leer);
+  const { censo, resto } = usePorPaciente(pagina.censo, pagina.lectura, "pendientesPorPaciente");
   const lectura = useMemo(
     () => (censo && resto ? conLoDelCenso(resto, loDelCenso(censo.pacientes)) : resto),
     [censo, resto],

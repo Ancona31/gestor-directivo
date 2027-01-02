@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CensoDelDia } from "@/lib/datos/censo";
-import type { PorPaciente } from "@/lib/datos/censo/leer-renglones";
 import {
   bastanRenglones,
   conRenglones,
@@ -14,6 +13,7 @@ import {
 import { llegaHasta } from "@/lib/en-vivo/cursor";
 import { fallaDeAccionCallada } from "@/lib/navegacion/acciones";
 import { leerAparte } from "@/lib/navegacion/fila";
+import type { LecturasAparte } from "@/lib/servidor/lecturas-aparte";
 import { useEnVivoDelPiso } from "./EnVivo";
 
 /** Lo que enseña una pantalla del piso: el censo y lo demás suyo, leídos a la vez. */
@@ -26,9 +26,16 @@ interface Leido<R> {
   sueltos: Sueltos;
   resto: R | null;
 }
-type Lector<R> = (
-  estancias: string[],
-) => Promise<{ cursor: string | null; valor: PorPaciente<R> | null }>;
+/** Las lecturas de `lecturas-aparte.ts` que traen solo a unos pacientes, y lo demás que trae cada una. */
+type Lectura =
+  | "renglonesDelCenso"
+  | "hoyPorPaciente"
+  | "pasePorPaciente"
+  | "modoPorPaciente"
+  | "pendientesPorPaciente";
+type Resto<N extends Lectura> = NonNullable<
+  Awaited<ReturnType<LecturasAparte[N]>>["valor"]
+>["resto"];
 
 const NADA: Leido<never> = { sueltos: SIN_SUELTOS, resto: null };
 
@@ -45,24 +52,29 @@ function juntar<R>(p: Pagina<R>, cursor: string | null, l: Leido<R>): Pagina<R> 
 
 /**
  * La página con lo que cambió después. Con el registro de cambios encendido, si todo lo que cambió es de unos
- * cuantos pacientes que ya están, se leen solo sus renglones del censo y lo demás de la pantalla (`leer`); en
+ * cuantos pacientes que ya están, se leen solo sus renglones del censo y lo demás de la pantalla (`lectura`); en
  * cualquier otro caso se relee la página, como siempre.
  */
-export function usePorPaciente<R>(censo: CensoDelDia | null, resto: R, leer: Lector<R>): Pagina<R> {
+export function usePorPaciente<N extends Lectura, R extends Resto<N> | null>(
+  censo: CensoDelDia | null,
+  suyo: R,
+  lectura: N,
+): Pagina<R | Resto<N>> {
+  type Todo = R | Resto<N>;
   const { cursor, porPaciente } = useEnVivoDelPiso();
-  const [leido, setLeido] = useState<Leido<R>>(
-    () => (censo && (recordados.get(censo) as Leido<R> | undefined)) ?? NADA,
+  const [leido, setLeido] = useState<Leido<Todo>>(
+    () => (censo && (recordados.get(censo) as Leido<Todo> | undefined)) ?? NADA,
   );
-  // `resto` llega con su censo: cambian los dos o ninguno.
-  const pagina = useMemo(() => ({ censo, resto }), [censo, resto]);
+  // `suyo` llega con su censo: cambian los dos o ninguno.
+  const pagina = useMemo<Pagina<Todo>>(() => ({ censo, resto: suyo }), [censo, suyo]);
   const junto = useMemo(() => juntar(pagina, cursor, leido), [pagina, cursor, leido]);
 
-  const actual = useRef({ pagina, cursor, leido, llego: 0, leer });
+  const actual = useRef({ pagina, cursor, leido, llego: 0 });
   useEffect(() => {
     const { current: antes } = actual;
     const nueva = antes.pagina.censo !== censo || antes.llego === 0;
-    actual.current = { pagina, cursor, leido, leer, llego: nueva ? Date.now() : antes.llego };
-  }, [pagina, censo, cursor, leido, leer]);
+    actual.current = { pagina, cursor, leido, llego: nueva ? Date.now() : antes.llego };
+  }, [pagina, censo, cursor, leido]);
 
   useEffect(
     () =>
@@ -72,17 +84,16 @@ export function usePorPaciente<R>(censo: CensoDelDia | null, resto: R, leer: Lec
         if (!bastanRenglones(a.pagina.censo, a.cursor, estancias, Date.now() - a.llego))
           return null;
         if (yaLeidos(a.leido.sueltos, estancias, hasta)) return Promise.resolve(true);
-        return a
-          .leer([...estancias])
+        return leerAparte(lectura as Lectura, { estancias: [...estancias] })
           .then((r) => {
             if (!r?.valor || r.cursor === null || !llegaHasta(r.cursor, hasta)) return false;
-            const { renglones, resto: suyo } = r.valor;
+            const { renglones, resto } = r.valor;
             const leidos = new Set(renglones.pacientes.map((p) => p.estancia_id));
             if (![...estancias].every((e) => leidos.has(e))) return false;
             const ahora = actual.current;
             const con = {
               sueltos: conRenglones(ahora.leido.sueltos, renglones, r.cursor),
-              resto: suyo,
+              resto: resto as Resto<N>,
             };
             if (!ahora.pagina.censo || !juntar(ahora.pagina, ahora.cursor, con)) return false;
             actual.current = { ...ahora, leido: con };
@@ -92,13 +103,11 @@ export function usePorPaciente<R>(censo: CensoDelDia | null, resto: R, leer: Lec
           }, fallaDeAccionCallada)
           .then((listo) => listo === true);
       }),
-    [porPaciente],
+    [porPaciente, lectura],
   );
   return junto ?? pagina;
 }
 
-const leerRenglones: Lector<null> = (estancias) => leerAparte("renglonesDelCenso", { estancias });
-
 /** El censo solo. */
 export const useCensoPorPaciente = (censo: CensoDelDia): CensoDelDia =>
-  usePorPaciente(censo, null, leerRenglones).censo ?? censo;
+  usePorPaciente(censo, null, "renglonesDelCenso").censo ?? censo;
