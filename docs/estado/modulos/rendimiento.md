@@ -80,6 +80,10 @@ Ninguna tabla. `scripts/rendimiento/`: los guiones para repetir todo esto; cómo
 Usa la app completa y los datos de demostración. Todos los módulos usan sus metas y mediciones para cerrar una fase.
 
 ## Relevo
+- **2-ene-2027, 02:10 UTC · manda sobre todo lo de abajo:**
+  - **Pasos A (491, 902e2627b, migración 1559) y B (492, 6c65dc716, trae A):** leídos completos, sin falla grave; compatibles con MCP. SQL 1546, 1547, 1550, 1551, 1556, 1557, 1559, 999 y 1486, bien.
+  - **Corre:** `p492/todo.sh` (`todo.log`, termina con `FING`): apagado, «ayer» (encendido con 20b92f36a) y encendido con 492; una persona y 50, con mezcla realista (`MEZCLA=1` en `gentio.mjs`). Después, navegador encendido de los en vivo y el dictamen a Base y al PM.
+  - **Encender:** el PM ya lo ordenó; Base prepara la 1565, que revisan Acceso y Rendimiento. Se espera el sha.
 - **2-ene-2027, 01:45 UTC · manda sobre todo lo de abajo:**
   - **489 unido** (develop ab3de4d1a). **486 (54ec8e60c): pasa**, entregado. **Medición final de la fase 3, entregada** (6493c197c, 50 personas de tres servicios, 4 y 4): abrir 1.32 → 0.37 s, ver lo ajeno 4.46 → 3.06, guardar 0.06 → 0.03, consultas por segundo 133 → 105; disparadores de la 1556, 0.1 a 0.25 ms por guardado. Recomendado encender «piso» y «quirofano» cuando entren 486 y 490.
   - **486 unido** (develop 6183f90a8). **490 (67695e4b5, mismo contenido que 20b92f36a): pasa**, entregado; navegador 15 de 15 apagado y encendido. La 1558 ya está en la base local y `dev489` tiene 20b92f36a compilado.
