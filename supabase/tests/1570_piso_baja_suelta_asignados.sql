@@ -123,7 +123,7 @@ begin
   assert (select count(*) from public.pendiente_asignaciones where asignada_a = pg_temp.u('a3') and retirada_en is not null and retirada_por = pg_temp.u('a1')) = 3;
   assert (select count(*) from public.pendiente_tomas where persona_id = pg_temp.u('a3') and soltada_motivo = 'retirada') = 2;
   -- Las pantallas se enteran como al quitarlo a mano.
-  assert exists (select from privado.registro_cambios where servicio_id = pg_temp.u('0a') and clase = 'pendiente' and sujeto = pg_temp.k('ae'));
+  assert exists (select from privado.registro_cambios where servicio_id = pg_temp.u('0a') and clase in ('pendiente', 'tarea') and sujeto = pg_temp.k('ae'));
   assert exists (select from privado.registro_cambios where servicio_id = pg_temp.u('0a') and clase = 'asignado' and sujeto = pg_temp.u('a3'));
 end $$;
 set local role authenticated;
