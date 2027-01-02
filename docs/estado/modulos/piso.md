@@ -83,7 +83,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 2-ene, 03:10 UTC (el más nuevo)
+## RELEVO 2-ene, 04:20 UTC (el más nuevo)
+- **492 y 489: «PASA» para unir y para encender**, mandado a Base y al PM. En el PR de encender (1565) Base debe ver en navegador quitar el acceso con la pantalla abierta, y bloquear y desbloquear.
+- **174: Acceso «pasa»** (5ae18955a). El PR se abre cuando se una el 494.
+- **Navegador:** lo tiene a96f21fce958cb0c3; primero el 494 (y confirmarle al PM) y luego el 174.
+- **495 (punta 07f4dab8c):** sigue faltando la corrección de «marcar visto»; recordado a Quirófano.
+
+## RELEVO 2-ene, 03:10 UTC
 - **174 construido:** rama `piso/deshacer-baja`, sha 988011fd5, sobre el 494; en revisión de Acceso. El PR se abre a `develop` cuando se una el 494. Falta navegador: jefatura, residentes-guardias, aviso-de-asignados, prioritarios-jefe, pendientes-recurrentes, modo-pendientes. Después, REPORTE.
 - **Navegador:** lo tiene a17e5077e2ec9f4f8 (492 encendido); sigue el 494 y luego el 174.
 
