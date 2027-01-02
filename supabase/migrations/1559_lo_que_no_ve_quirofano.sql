@@ -1,7 +1,7 @@
 -- Registro de cambios (fase 3, docs/propuestas/fase-3-registro-de-cambios.md §4): Quirófano no se relee con lo que no enseña.
 --
 -- De los pendientes de sus pacientes, Quirófano enseña los que detienen o preparan una cirugía: laboratorios, valoraciones,
--- radiografías, donadores, material… Una curación, un código o una nota de otro tipo no salen en ninguna de sus pantallas. Esos se
+-- radiografías, donadores, material, y si falta confirmar sus alergias. Una curación, un código o una nota de otro tipo no salen en ninguna de sus pantallas. Esos se
 -- anotan como «tarea» en lugar de «pendiente»: el piso oye las dos clases; Quirófano, solo «pendiente».
 --
 -- Ante la duda, «pendiente»: la lista dice lo que con certeza no enseña, así que un tipo nuevo lo despierta mientras nadie lo agregue
@@ -12,7 +12,7 @@ alter table privado.registro_cambios add constraint registro_cambios_clase_check
 create function app.clase_del_pendiente(p_tipo public.tipo_pendiente) returns text
 language sql immutable set search_path = pg_catalog, public, pg_temp as $$
   select case when p_tipo in ('anotar_cama', 'codigo_cie10', 'complemento_diagnostico', 'curacion', 'estudio_gabinete', 'hb_posquirurgica', 'lab_especial', 'otro',
-                              'preguntar_alergias', 'preguntar_anticoagulante', 'preguntar_cirugia', 'preguntar_cronicas', 'rx_control', 'solicitar_ambulancia', 'transfundir')
+                              'preguntar_anticoagulante', 'preguntar_cirugia', 'preguntar_cronicas', 'rx_control', 'solicitar_ambulancia', 'transfundir')
               then 'tarea' else 'pendiente' end
 $$;
 
