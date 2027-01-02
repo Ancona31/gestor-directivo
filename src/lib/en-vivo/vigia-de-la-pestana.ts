@@ -13,8 +13,8 @@ import {
   transporteDeCambios,
   transporteSoloSondeo,
 } from "./conexion";
-import type { AvisoDeCambios } from "./cursor";
-import { crearVigia, type LoQueCambio, type Mirador, type Mirando, type Vigia } from "./desde";
+import { mismoSello, type AvisoDeCambios } from "./cursor";
+import { crearVigia, type Mirador, type Mirando, type Vigia } from "./desde";
 
 const RESPIRO_MS = 1_000;
 
@@ -33,10 +33,20 @@ let respiro: ReturnType<typeof setTimeout> | null = null;
 /** Quien mira: de sus canales son los que están abiertos. */
 let quien: string | null = null;
 
-/** ¿Cambió el acceso de quien mira? Sus canales pueden ser otros. */
-function revisarAcceso(cambios: LoQueCambio): void {
+/** El cursor con que se abrieron los canales. Su sello cambia con lo que puede oír quien mira. */
+let abiertosCon: string | null = null;
+
+/** El aviso dice que cambió el acceso de quien mira: sus canales pueden ser otros, y no se espera a preguntar. */
+function oirAcceso({ cambios }: AvisoDeCambios): void {
   if (cambios === "todo" || quien === null) return;
   if (cambios.some((c) => c.clase === "acceso" && c.sujeto === quien)) reabrirCambios();
+}
+
+/** Por si ese aviso no llegó, o algo cambió entre el aviso y la pregunta. */
+function revisarSello(cursor: string): void {
+  const otros = abiertosCon !== null && !mismoSello(abiertosCon, cursor);
+  abiertosCon = cursor;
+  if (otros) reabrirCambios();
 }
 
 function encender(): Encendida {
@@ -44,7 +54,7 @@ function encender(): Encendida {
     visible: () => document.visibilityState === "visible",
     preguntar: async (cursor) => {
       const r = (await leerAparte("cambiosDesde", { cursor }).catch(sinConexionCallada)) ?? null;
-      if (r?.acceso) revisarAcceso(r.cambios);
+      if (r?.acceso) revisarSello(r.cursor);
       return r;
     },
     // La sesión se bloqueó, terminó o ya no es de aquí: la pantalla lo comprueba y sale.
@@ -58,7 +68,7 @@ function encender(): Encendida {
     {
       alAviso: (a) => {
         vigia.aviso(a);
-        revisarAcceso(a.cambios);
+        oirAcceso(a);
       },
       alEstado: vigia.estado,
     },
@@ -78,6 +88,7 @@ function encender(): Encendida {
     vigia,
     apagar() {
       quitar();
+      abiertosCon = null;
       vigia.cancelar();
       dejarDeOir();
       document.removeEventListener("visibilitychange", alVolver);
@@ -95,6 +106,7 @@ export function mirarCambios(m: Mirador): Mirando {
   if (m.yo && quien && m.yo !== quien) reabrirCambios();
   quien = m.yo ?? quien;
   encendida ??= encender();
+  abiertosCon ??= m.cursor;
   const este = encendida.vigia.mirar(m);
   mirando.add(este);
   return {
