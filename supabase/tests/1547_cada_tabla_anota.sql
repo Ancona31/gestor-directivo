@@ -131,7 +131,8 @@ insert into espera values
   ('claves_material', 'servicio catalogo_material claves_material'),
   ('claves_material_propias', 'servicio catalogo_material claves_material_propias'),
   ('cola_orden', 'servicio cirugia estancias'),
-  ('colegiada_actas colegiada_asistencias colegiada_ciclos colegiada_compromisos colegiada_juntas colegiada_pausas colegiada_pendientes colegiada_solicitudes_cambio colegiada_suspendidas_mano colegiadas_guardadas mesa_impresiones mesa_peticiones mesa_registro', 'hospital junta todo'),
+  ('colegiada_actas colegiada_asistencias colegiada_ciclos colegiada_compromisos colegiada_juntas colegiada_pausas colegiada_pendientes colegiada_solicitudes_cambio colegiada_suspendidas_mano colegiadas_guardadas mesa_impresiones mesa_peticiones', 'hospital junta todo'),
+  ('mesa_registro', 'hospital cirugia cirugias'),  -- 1579: el renglón de una cirugía, como ella; los demás, más abajo
   ('colegiada_miembros', 'hospital junta aaaaaaaa-0000-4000-8000-000000000006, persona acceso aaaaaaaa-0000-4000-8000-000000000006'),
   ('colegiada_personas', 'hospital junta todo, persona acceso todo'),
   ('contrato_claves contrato_discrepancias contrato_extensiones contrato_grupos contratos_material importaciones_contrato', 'servicio catalogo_material contratos_material'),
@@ -183,6 +184,13 @@ begin
     end if;
     drop table copia;
   end loop;
+end $$;
+
+-- La bitácora de la mesa: el renglón que no es de una cirugía avisa como la junta.
+do $$
+begin
+  insert into public.mesa_registro (unidad_id, servicio_id, tipo, texto) select unidad_id, servicio_id, 'cerrada', 'De prueba' from public.mesa_registro where servicio_id = pg_temp.id_de('a') limit 1;
+  assert pg_temp.anotado() = 'hospital junta todo';
 end $$;
 
 -- Lo que cambia de día, de dueño o de empresa avisa a los dos lados.
