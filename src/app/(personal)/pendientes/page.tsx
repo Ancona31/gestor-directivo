@@ -55,7 +55,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/pendientes">, "searc
   const { cliente } = await capturaDeLaPeticion();
   const [censo, resto, asignados] = await Promise.all([
     cargarCenso(),
-    leerLoDelModo(cliente, cargarPrioritarios(), cargarModo()),
+    leerLoDelModo(cliente, cargarPrioritarios(), cargarModo),
     // Lo asignado a quien mira (0595): la franja «El jefe te asignó…».
     cargarMisAsignados(),
   ]);

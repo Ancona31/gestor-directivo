@@ -53,12 +53,14 @@ export type LoDelPase = Awaited<ReturnType<typeof leerLoDelPase>>;
 export async function leerLoDelModo(
   cliente: ClienteSupabase,
   prioritariosP: Promise<LecturaPrioritarios>,
-  modoP: Promise<EstadoModo | null> = leerModo(cliente).catch(oNulo),
+  modo: () => Promise<EstadoModo | null> = () => leerModo(cliente).catch(oNulo),
 ) {
+  // La versión, antes que el estado: lo que cambie en medio sale en el sondeo y se relee de más, nunca se pierde.
+  const versionP = leerVersionModo(cliente).catch(oNulo);
   const [estado, prioritarios, version] = await Promise.all([
-    modoP,
+    versionP.then(modo),
     prioritariosP,
-    leerVersionModo(cliente).catch(oNulo),
+    versionP,
   ]);
   return { estado, prioritarios, version };
 }

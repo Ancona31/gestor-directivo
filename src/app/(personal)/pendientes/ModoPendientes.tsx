@@ -265,6 +265,10 @@ function Modo({ censo, estado, prioritarios, nombre, version }: PropsModo) {
 
   // Sondeo: latido (dice desde dónde trabajo) y versión; si cambió algo, datos frescos.
   const vista = useRef(version);
+  // Lo que ya llegó, por el en vivo o por otra lectura, no se vuelve a pedir en el sondeo.
+  useEffect(() => {
+    if (version !== null) vista.current = version;
+  }, [version]);
   useEffect(() => {
     let vivo = true;
     async function latir() {

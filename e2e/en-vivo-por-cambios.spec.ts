@@ -128,6 +128,10 @@ test("Pendientes: lo de otra persona llega con una sola lectura, y lo que no es 
   const e = await escenario(true);
   const { page, errores, releidas } = await mirar(browser, e.j, "/pendientes");
   const pedidos = page.locator("[data-pedido-hoy]");
+  let suyas = 0;
+  page.on("request", (r) => {
+    if (rutaAparte("pendientesPorPaciente").test(r.url())) suyas += 1;
+  });
 
   // El nombre de un médico no sale en esta pantalla.
   psql(`update public.personal set nombre_completo = nombre_completo || ' Dos'
@@ -138,7 +142,8 @@ test("Pendientes: lo de otra persona llega con una sola lectura, y lo que no es 
   await e.agregar("Hablar con el familiar");
   await expect(pedidos.filter({ hasText: "Hablar con el familiar" })).toHaveCount(1, EN_VIVO);
   await page.waitForTimeout(MARGEN_MS);
-  expect(releidas, "un cambio, una lectura").toHaveLength(1);
+  expect(suyas, "un cambio, una lectura").toBe(1);
+  expect(releidas, "la página no se relee").toEqual([]);
   expect(errores).toEqual([]);
 });
 
@@ -219,7 +224,9 @@ for (const [pantalla, ruta, lectura] of [
     const e = await escenario(true);
     const rosa = await e.ingresar("Rosa Prueba Canul", "305");
     const luis = await e.ingresar("Luis Prueba Chi", "307");
-    const { page, errores, releidas } = await mirar(browser, e.j, ruta);
+    // El pase se queda en la tarjeta que se estaba viendo: las dos pantallas, en la misma.
+    const esta = ruta === "/hoy/pase" ? `${ruta}?paciente=${e.estancia}` : ruta;
+    const { page, errores, releidas } = await mirar(browser, e.j, esta);
     let porPaciente = 0;
     page.on("request", (r) => {
       if (rutaAparte(lectura).test(r.url())) porPaciente += 1;
@@ -227,13 +234,17 @@ for (const [pantalla, ruta, lectura] of [
     const nueva = await page.context().newPage();
     const igual = async (paso: string) => {
       await page.waitForTimeout(MARGEN_MS);
-      await nueva.goto(ruta);
+      await nueva.goto(esta);
       await nueva.waitForLoadState("load");
-      const dice = (p: Page) => p.locator("main").innerText();
-      await expect
-        .poll(async () => (await dice(page)) === (await dice(nueva)), EN_VIVO)
-        .toBe(true)
-        .catch(async () => expect(await dice(page), paso).toEqual(await dice(nueva)));
+      // El modo avisa que cambió lo que se estaba viendo; con un toque, sigue.
+      const seguir = page.getByRole("button", { name: /^Seguir con/ });
+      if (await seguir.isVisible()) await seguir.click();
+      // Sin la hora a la que se leyó.
+      const dice = async (p: Page) =>
+        (await p.locator("#contenido").innerText({ timeout: 5_000 })).replace(/\d\d:\d\d/g, "");
+      await expect(async () => expect(await dice(page), paso).toBe(await dice(nueva))).toPass({
+        timeout: 12_000,
+      });
     };
     await igual("al abrir");
     releidas.length = 0;
@@ -269,8 +280,11 @@ for (const [pantalla, ruta, lectura] of [
     });
     await igual("pasa a otro servicio");
     expect(releidas.length, "quién está lo dice la página").toBeGreaterThanOrEqual(3);
+    porPaciente = 0;
+    releidas.length = 0;
     await e.agregar("Hablar con el familiar");
     await igual("otro pendiente, después");
-    expect(porPaciente).toBe(5);
+    expect(porPaciente).toBe(1);
+    expect(releidas).toEqual([]);
     expect(errores).toEqual([]);
   });
