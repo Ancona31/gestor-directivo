@@ -1039,6 +1039,13 @@ begin
     -- 1573: «Deshacer» una baja.
     ('app.cambio_tras_la_baja(privado.bajas_que_soltaron, uuid)', '{}'),
     ('app.baja_regresa_pendientes(uuid, bigint)', '{}'),
+    -- 1578: al vencerse la rotación, lo suyo es de la guardia.
+    ('app.rotacion_terminada(uuid, uuid)', '{}'),
+    ('app.rotacion_vencio_desde(uuid, uuid, timestamptz)', '{}'),
+    ('app.suelta_pendientes(uuid, uuid[], uuid, boolean)', '{}'),
+    ('app.rotaciones_por_soltar(uuid)', '{}'),
+    ('app.rotaciones_vencidas_servicio(uuid)', '{}'),
+    ('app.rotaciones_vencidas_todas()', '{}'),
     ('app.series_terminar(uuid, uuid, text, uuid)', '{}'),
     ('app.serie_poner_al_dia(uuid, uuid, timestamptz)', '{}'),
     ('app.series_al_dia_en(uuid, timestamptz)', '{}'),

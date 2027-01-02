@@ -22,6 +22,7 @@ update public.colegiada_ciclos set semana = app.lunes_de(current_date - 2), rang
        carga_desde = now() - interval '10 days', junta_en = now() - interval '9 days', limite_en = now() - interval '9 days' + interval '1 hour';
 update public.estancias set estado = 'prealta', estado_manual = true, prealta_hasta = now() - interval '1 hour', requiere_protocolo = true;
 update privado.registro_cambios set creado_en = now() - interval '2 days';
+update public.residentes set rotante = true, inicio_rotacion = null, fin_rotacion = current_date - 30;
 set local session_replication_role = origin;
 
 create temp table cambios (tabla text, de text) on commit drop;
