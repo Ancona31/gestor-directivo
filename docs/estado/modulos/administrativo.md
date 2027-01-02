@@ -12,7 +12,7 @@ Comprobado leyendo el código de `develop` (58f6b8ac) y los documentos. No se ab
   - **UNIDO (PR 471, `b5a07bf32`, migración 1539).** Acceso y Seguridad conformes, con MCP; 5784 unitarias, navegador 7 de 7 y base completa 464 de 464. Nada pendiente.
   - 164 (Piso): con permiso para cambiar dos renglones de la prueba 1523; avisa antes si 1458, 1508 o 1516 no pasan.
   - Trampas: la migración va antes que la app, por eso `p_ip` es opcional; al cambiar de firma se pierden los permisos y hay que darlos otra vez; `banom.sh <números>` recrea la base `banom` con las migraciones de `wt-nombre`, no de `wt-topes`.
-- **172 (parte 2 del 161): LISTO PARA UNIR, lo une el PM.** PR 493, rama `adm-quitar-turnos`, `e7108c81f`, migración 1568. CI en verde; Acceso y Seguridad conformes sobre ese sha, con MCP. No subirle nada más. Textos aprobados por Ángel («Sí, así»): no cambiar ninguno. En GitHub solo la regla, no el motivo.
+- **172 (parte 2 del 161): UNIDO Y PUBLICADO** (PR 493, `bd9e11522`, migración 1568, 2-ene 02:21 UTC). Pasos de prueba para Ángel, mandados al PM. Textos aprobados por Ángel: no cambiar ninguno. En GitHub solo la regla, no el motivo. **Sin pedido en curso.** Los reportes del jefe NO se empiezan hasta que el PM lo diga.
   - Para la próxima: una acción se llama directo dentro de `guardarCambio` (prueba `sin-errores-mudos`), y toda función que guarda lleva «guardado: …» en su comentario (prueba 1309, `BD_LOCAL=<base> node scripts/verificar-guardados.mjs --bd`).
 
 ## Relevo, 30-dic, 16:05 UTC
