@@ -27,6 +27,7 @@ import {
   RUTA_URGENCIA,
   vistaDeRuta,
   RUTA_ATENCION,
+  RUTA_REPORTES,
   RUTA_CALENDARIO,
   calendarioEnMas,
 } from "./bloques";
@@ -434,7 +435,7 @@ describe("«Quirófano» en la barra lateral del personal (decisión del jefe, 1
     expect(calendarioEnMas({ esJefe: false, tipo: null })).toBeNull();
     // El jefe (y su suplente) lo tienen en su selector: sin repetirlo en «Más».
     expect(calendarioEnMas({ esJefe: true, tipo: "medico_base" })).toBeNull();
-    for (const r of [`${RUTA_CALENDARIO}?vista=dia`, RUTA_ATENCION])
+    for (const r of [`${RUTA_CALENDARIO}?vista=dia`, RUTA_ATENCION, RUTA_REPORTES])
       expect(vistaDeRuta(r)).toMatchObject({
         tipo: "bloque",
         bloque: { clave: "administrativo" },
@@ -443,13 +444,13 @@ describe("«Quirófano» en la barra lateral del personal (decisión del jefe, 1
     expect(padreDeRuta(RUTA_CALENDARIO)).toBeNull();
   });
 
-  it("Atención a pacientes, solo el jefe y su suplente; en el teléfono, en su barra de abajo", () => {
+  it("Atención a pacientes y Reportes, solo el jefe y su suplente; en el teléfono, en su barra de abajo", () => {
     const { destinos } = BLOQUES.find((b) => b.clave === "administrativo")!;
-    const deJefe = [RUTA_CALENDARIO, RUTA_ATENCION];
+    const deJefe = [RUTA_CALENDARIO, RUTA_ATENCION, RUTA_REPORTES];
     expect(destinosDe(destinos, "jefe", true).map((d) => d.href)).toEqual(deJefe);
     expect(pestanasDeAdministrativo(true)?.map((d) => d.href)).toEqual(deJefe);
     expect(pestanasDeAdministrativo(false)).toBeNull();
-    expect(destinoActivo(destinos, RUTA_ATENCION)).toBe(RUTA_ATENCION);
+    for (const r of [RUTA_ATENCION, RUTA_REPORTES]) expect(destinoActivo(destinos, r)).toBe(r);
   });
 
   it("nadie que no sea jefe ve Configuración, ni otros bloques; Piso no cambia", () => {

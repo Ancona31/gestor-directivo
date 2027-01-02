@@ -267,6 +267,14 @@ const ADMINISTRATIVO_ATENCION: DestinoNavegacion = {
   icono: "personas",
   color: "indigo",
 };
+/** Reportes del jefe (177): estancia prolongada, en espera, procedimientos y suspendidas. Solo el jefe y su suplente. */
+export const RUTA_REPORTES = `${RUTA_CALENDARIO}/reportes`;
+const ADMINISTRATIVO_REPORTES: DestinoNavegacion = {
+  href: RUTA_REPORTES,
+  etiqueta: "Reportes",
+  icono: "grafica",
+  color: "verde",
+};
 
 export const BLOQUES: readonly Bloque[] = [
   {
@@ -311,9 +319,9 @@ export const BLOQUES: readonly Bloque[] = [
     clave: "administrativo",
     etiqueta: "Administrativo",
     icono: "personas",
-    destinos: [ADMINISTRATIVO_CALENDARIO, ADMINISTRATIVO_ATENCION],
+    destinos: [ADMINISTRATIVO_CALENDARIO, ADMINISTRATIVO_ATENCION, ADMINISTRATIVO_REPORTES],
     // Quien no es jefe tiene una sola pantalla: sin pestañas, y la píldora regresa a los demás (`pestanasDeAdministrativo`).
-    pestanas: [ADMINISTRATIVO_CALENDARIO, ADMINISTRATIVO_ATENCION],
+    pestanas: [ADMINISTRATIVO_CALENDARIO, ADMINISTRATIVO_ATENCION, ADMINISTRATIVO_REPORTES],
     rutas: [RUTA_CALENDARIO],
   },
 ];
@@ -338,6 +346,7 @@ export function destinosDe(
       (d.href !== RUTA_SOLICITUDES_SERVICIO || esJefe) &&
       (d.href !== RUTA_CALENDARIO || esJefe || !!tipo) &&
       (d.href !== RUTA_ATENCION || esJefe) &&
+      (d.href !== RUTA_REPORTES || esJefe) &&
       (!SOLO_QUIEN_SOLICITA.has(d.href) || puedeSolicitarExterna(tipo)) &&
       (d.href !== RUTA_VIGENCIAS_EXTERNA || (!esJefe && puedeSolicitarExterna(tipo))),
   );
