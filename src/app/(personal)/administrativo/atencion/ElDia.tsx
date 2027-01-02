@@ -13,6 +13,7 @@ import {
 import { horaDe } from "@/lib/acceso/cuando";
 import { horaCorta, type Atencion, type TurnoAfuera } from "@/lib/dominio/atencion";
 import {
+  avisoSinExpediente,
   casillasDelDia,
   comoVaElDia,
   cuentaDelDia,
@@ -42,17 +43,20 @@ export function ElDia({
   alTocar,
   alVerHorario,
   alAgregar,
+  alRevisar,
 }: {
   atencion: Atencion;
   elegido: string | null;
   alTocar: (turno: string) => void;
   alVerHorario: () => void;
   alAgregar: () => void;
+  alRevisar: () => void;
 }) {
   const hora = useHora();
   const { lugares, titulo, detalle } = comoVaElDia(atencion);
   const casillas = casillasDelDia(atencion);
   const manana = siguienteDia(atencion);
+  const sinExpediente = avisoSinExpediente(atencion);
   const son = hora && `${hora.startsWith("01") ? "Es la" : "Son las"}\u00a0${horaCorta(hora)}.`;
   const columnas = casillas.length > EN_UN_RENGLON ? 20 : Math.max(10, casillas.length);
   return (
@@ -127,6 +131,14 @@ export function ElDia({
             ))}
           </ul>
         </>
+      ) : null}
+      {sinExpediente ? (
+        <div className="mt-3 flex items-center gap-3 border-t border-separador pt-3">
+          <p className="min-w-0 flex-1 text-cuerpo font-semibold">{sinExpediente}</p>
+          <Boton variante="tintado" tamano="compacto" onClick={alRevisar}>
+            Revisar
+          </Boton>
+        </div>
       ) : null}
       {manana ? (
         <p className="mt-3 border-t border-separador pt-3 text-subencabezado text-texto-secundario">

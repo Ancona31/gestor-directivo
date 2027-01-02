@@ -14,6 +14,7 @@ import {
   guardarTextos,
   moverPagina,
   pasarTurno,
+  quitarTurno,
   type ContestarCaso,
   type RespuestasDelJefe,
   type ResultadoDelHorario,
@@ -62,6 +63,14 @@ export async function darPasoDelTurno(
   clave: string,
 ): Promise<Resultado> {
   return conJefe((s) => darPaso(s, turno, paso, clave));
+}
+
+export async function quitarElTurno(
+  turno: string,
+  quitar: boolean,
+  clave: string,
+): Promise<Resultado> {
+  return conJefe((s) => quitarTurno(s, turno, quitar, clave));
 }
 
 export async function guardarHorarioDeTurnos(

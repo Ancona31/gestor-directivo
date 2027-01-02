@@ -586,6 +586,7 @@ export async function leerTurnosDeHoy(s: SesionJefe): Promise<TurnoDelDia[]> {
     .from("turnos")
     .select("id, numero, nombre, motivo, canal, fuera_de_cupo, tomado_en, cerrado_en")
     .eq("jornada_id", jornada.id)
+    .is("quitado_en", null)
     .order("numero");
   if (error || !data) falla("los turnos", error);
   return data.map((t) => ({
