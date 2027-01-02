@@ -1061,3 +1061,4 @@ Buscado en todo `src/` y en las 1,687 funciones vigentes de la base local. Ni un
   - **Medición propia, mediana de 6, antes → después:** computadora, Mi servicio 325 → 29 ms y colegiada 331 → 34; teléfono, 321 → 22 y 322 → 24. Con la base 300 ms más lejos: 438 → 28, 426 → 32, 426 → 20 y 408 → 21.
   - **Pruebas:** `quirofano-volver-al-instante` 8 de 8. Corriendo `reg170.sh` (registro encendido y apagado: `reg170-1.log`, `reg170-0.log`). Después: lint, tipos, unitarias, `verificar`, PR, Rendimiento y Piso (MCP), sha al Project Manager.
   - **Límite que se le dirá al Project Manager:** si se guardó viendo otra semana, al volver por el menú sale el esqueleto de hoy.
+- **2-ene-2027, 01:20 UTC:** PR 486 de Base (6493c197c): **pasa**, MCP sí; enviado. El 170 ya va sobre ese sha; `reg170.sh` corre otra vez (la tanda anterior falló porque su base no traía el 485). La pila `qx-selector` está en la 1557.
