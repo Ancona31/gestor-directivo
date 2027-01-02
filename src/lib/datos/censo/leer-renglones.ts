@@ -11,14 +11,13 @@ export interface PorPaciente<R> {
 
 const listaValida = (x: unknown): x is string[] =>
   Array.isArray(x) &&
-  x.length > 0 &&
   x.length <= MAXIMO_RENGLONES &&
   x.every((e) => typeof e === "string" && esUuid(e));
 
 /**
  * Lo que lee una pantalla del piso cuando solo cambiaron esos pacientes del servicio de la sesión: sus renglones, con lo
- * que hace falta para juntarlos con los demás (`juntarCenso`), y lo demás de ella. null: esta vez hay que leer la
- * página, porque hay un aviso del jefe por enseñar, que viene con ella, o porque la lista no vale.
+ * que hace falta para juntarlos con los demás (`juntarCenso`), y lo demás de ella. Con la lista vacía no viene ningún
+ * renglón: solo lo del servicio y los prioritarios del jefe. De quien ya salió no viene renglón. null: la lista no vale.
  *
  * `leerResto` recibe lo que ya se está leyendo, para no volver a pedirlo.
  */
@@ -35,5 +34,5 @@ export async function leerPorPaciente<R>(
     piezas,
     leerResto(piezas, estancias),
   ]);
-  return prioritarios.avisos.length ? null : { renglones: { ...partes, orden }, resto };
+  return { renglones: { ...partes, orden, prioritarios }, resto };
 }

@@ -34,6 +34,7 @@ import {
 import { enteradoAccion, noSePudoAccion, tomarPrioritarioAccion } from "./acciones-prioritarios";
 import { parteDelJefe } from "@/lib/dominio/pendientera/esperados";
 import { BajoElDedo, useCambios, useRecorrida, type Cambios } from "./recien-movido";
+import { avisosDelJefe, useAvisosLeidos } from "./avisos-del-jefe";
 import { useLlegando } from "./AlInstante";
 import { useDeshacerALaVista } from "./deshacer-a-la-vista";
 import { usePiso } from "./contexto";
@@ -763,9 +764,7 @@ const SONDEO_MS = 25_000;
  */
 export function VigiaPrioritarios({
   version,
-  avisos,
-  activos,
-  ahora,
+  ...pagina
 }: {
   version: string | null;
   avisos: AvisoPrioritario[];
@@ -773,6 +772,10 @@ export function VigiaPrioritarios({
   ahora: string;
 }) {
   const router = useRouter();
+  // Lo que la pantalla leyó después que su página (avisos-del-jefe.ts) va primero.
+  const leidos = useAvisosLeidos();
+  const { avisos, activos } = leidos ?? pagina;
+  const ahora = leidos?.generadoEn || pagina.ahora;
   const llegando = useLlegando();
   const deshacer = useDeshacerALaVista();
   const vista = useRef(version);
@@ -781,7 +784,8 @@ export function VigiaPrioritarios({
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Sondeo: solo con la pestaña visible; si la versión cambió, datos frescos de la pantalla.
+  // Sondeo: solo con la pestaña visible; si la versión cambió, datos frescos de la pantalla. Si ella sabe leer lo del
+  // servicio sin su lista de pacientes, eso; si no, entera.
   useEffect(() => {
     vista.current = version;
   }, [version]);
@@ -793,7 +797,8 @@ export function VigiaPrioritarios({
       if (!vivo || v === null) return;
       if (vista.current !== null && v !== vista.current) {
         vista.current = v;
-        router.refresh();
+        const listo = await avisosDelJefe.releer()?.catch(() => false);
+        if (vivo && !listo) router.refresh();
       } else vista.current = v;
     }
     const t = window.setInterval(preguntar, SONDEO_MS);

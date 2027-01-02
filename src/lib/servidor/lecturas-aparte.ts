@@ -7,6 +7,7 @@ import {
   leerRegistroEstancia,
   leerVersionPrioritarios,
 } from "@/lib/datos/censo";
+import { leerEgresosDeHoy } from "@/lib/datos/censo/egresos";
 import { leerPorPaciente } from "@/lib/datos/censo/leer-renglones";
 import type { PiezasDelCenso } from "@/lib/datos/censo/lectura";
 import { leerCuentasDelPendiente } from "@/lib/datos/censo/donadores";
@@ -87,7 +88,10 @@ async function conMotivo<T>(cliente: ClienteSupabase, leer: () => Promise<T>) {
   }
 }
 
-/** Una pantalla del piso cuando solo cambiaron esos pacientes: sus renglones del censo y lo demás de ella, completo. */
+/**
+ * Una pantalla del piso cuando solo cambiaron esos pacientes: sus renglones del censo y lo demás de ella, completo. Con
+ * la lista vacía, solo lo demás.
+ */
 const porPaciente =
   <R>(resto: (c: ClienteSupabase, piezas: Promise<PiezasDelCenso>) => Promise<R>) =>
   (c: ClienteSupabase, d: { estancias: string[] }) =>
@@ -108,7 +112,8 @@ export const LECTURAS_APARTE = {
   seriesConCursor: (c: ClienteSupabase) =>
     leerConCursor(c, () => oNada(c, () => leerSeriesDelPiso(c))),
   // Solo lo de unos cuantos pacientes; sin `valor`, hay que leer la página.
-  renglonesDelCenso: porPaciente(async () => null),
+  // Con los egresos de hoy: si no se pueden leer, se relee la página.
+  renglonesDelCenso: porPaciente((c) => leerEgresosDeHoy(c)),
   hoyPorPaciente: porPaciente((c, piezas) =>
     leerLoDeHoy(c, prioritariosDe(piezas), undefined, piezas),
   ),

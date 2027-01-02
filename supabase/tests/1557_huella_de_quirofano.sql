@@ -70,7 +70,7 @@ insert into pantallas values
   -- La franja de quien modera: pacientes de todos los servicios. `cirugia`, `sala` y `junta` releen la pantalla entera; `operado`, solo la franja.
   -- Solo clases de todo el hospital: `paciente` no basta, porque nada más llega del propio servicio.
   ('franja de Mi servicio', '{cirugia,operado,sala,junta}', '{mesa_oficial}', '{}'),
-  ('mesa', '{cirugia,operado,sala,junta,paciente,pendiente,estudio,material,persona,guardia,ajuste,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
+  ('mesa', '{cirugia,operado,sala,junta,paciente,pendiente,estudio,material,persona,guardia,tratante,ajuste,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
   -- La persona de la colegiada solo oye lo de todo el hospital y lo suyo.
   ('mesa de la colegiada', '{cirugia,operado,sala,junta,aviso}', '{mesa_semana,mesa_mes,mesa_cirugias,mesa_cola,mesa_bandeja,mesa_compromisos,mesa_presentes,mesa_avisos,mesa_oficial,estado_colegiada}', '{programaciones_quirofano}'),
   ('oficial', '{cirugia,operado,sala,junta,paciente}', '{mesa_oficial}', '{}'),
@@ -113,7 +113,7 @@ with recursive r as (
   select g.tgrelid as t, g.tgfoid as f, encode(g.tgargs, 'escape') as args from pg_trigger g where g.tgname like 'anotar\_%'
   union select r.t, l.a, r.args from r join llama l on l.de = r.f)
 select c.relname::text as tabla, array_agg(distinct k) as clases from r join pg_class c on c.oid = r.t join fn f on f.oid = r.f
-  cross join unnest('{paciente,pendiente,tarea,pase,estudio,cirugia,operado,sala,junta,guardia,material,catalogo_material,persona,acceso,ajuste,atencion,aviso,asignado,serie}'::text[]) k
+  cross join unnest('{paciente,pendiente,tarea,pase,estudio,cirugia,operado,sala,junta,guardia,tratante,material,catalogo_material,persona,acceso,ajuste,atencion,aviso,asignado,serie}'::text[]) k
  -- Si el disparador dice su clase, es esa. La de un internamiento («paciente»), además, lo de sus cirugías.
  where case when r.args ~ '^(pendiente|tarea|pase|estudio)\\000' then r.args ~ ('^' || k || '\\000')
             else f.texto like '%''' || k || '''%' or r.args ~ ('(^|\\000)' || k || '(\\000|$)') end group by 1;

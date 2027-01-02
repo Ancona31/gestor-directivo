@@ -39,7 +39,7 @@ Base · 26-dic-2026, sobre `develop` (58f6b8ac). Es un plan: no se ha construido
 |---|---|
 | `unidad_id`, `servicio_id` | Obligatorios, con llave compuesta a `servicios`. Salen del renglón que cambió |
 | `alcance`, `empresa_id` | `servicio`, `hospital`, `empresa` o `persona`; la empresa, solo en ese caso. Lo de una persona (su acceso, sus avisos) solo lo oye ella, y es el sujeto |
-| `clase` | `paciente`, `pendiente`, `pase`, `estudio`, `cirugia`, `operado`, `sala`, `junta`, `guardia`, `material`, `catalogo_material`, `persona`, `acceso`, `ajuste`, `atencion`, `aviso`, `asignado`, `serie`, `tarea` |
+| `clase` | `paciente`, `pendiente`, `pase`, `estudio`, `cirugia`, `operado`, `sala`, `junta`, `guardia`, `material`, `catalogo_material`, `persona`, `acceso`, `ajuste`, `atencion`, `aviso`, `asignado`, `serie`, `tarea`, `tratante` |
 | `sujeto`, `dia` | El id que cambió (internamiento, programación, sala, pedido o persona) y su día quirúrgico, si tiene |
 | `tx`, `creado_en` | Número de transacción (`xid8`) y hora. Quién lo hizo va solo en el aviso |
 
@@ -170,7 +170,13 @@ Las clases de cada pantalla del piso están en `src/lib/en-vivo/por-cambios.ts`.
 
 **`tarea`** es un pendiente que Quirófano no enseña: una curación, un código, una nota (`app.clase_del_pendiente`, 1569). El piso lo oye igual que `pendiente`; Quirófano no se relee con él. La lista dice lo que con certeza no enseña, así que un tipo nuevo lo despierta. La prueba 1569 lee todo Quirófano antes y después de abrir y cerrar cada uno, y falla si algo cambia o si otra de sus lecturas empieza a mirar pendientes.
 
-**El censo se pone al día por paciente.** Si todo lo que cambió es de unos cuantos pacientes que ya están en la página, la pantalla lee solo esos renglones (`renglonesDelCenso`) y los junta con los que tenía; los contadores, las camas compartidas y el orden salen de la misma función que usa la lectura completa. Relee la página si entró o salió alguien, si cambiaron más de ocho a la vez, si la página tiene más de cinco minutos, si hay un aviso del jefe por enseñar o si cambió algo que no es de un paciente. Leer unos renglones no mueve el cursor de la página, porque no traen lo demás; entre un renglón suelto y la página gana el que se leyó después.
+**El piso se pone al día por paciente, también cuando alguien entra, sale o regresa.** Si todo lo que cambió es de unos cuantos pacientes, cada pantalla lee solo esos renglones y lo demás suyo (`lecturas-aparte.ts`) y los junta con los que tenía; quién está y en qué orden lo dice la base (`orden`), y los contadores y las camas compartidas salen de la misma función que usa la lectura completa. De quien salió queda anotado cuándo: si regresa, su renglón de antes no vale. Lo que egresa hoy llega en esa misma lectura.
+
+**`tratante`** (1581) dice por qué internamiento se movió el turno del rol de tratantes. Antes se anotaba como `guardia`, de todo el servicio, y cada ingreso hacía releer a todos. La oyen las pantallas que enseñan al tratante: las del piso y la mesa.
+
+**`guardia` y el aviso del jefe se leen sin la lista de pacientes.** Ningún renglón del piso depende de la guardia salvo los prioritarios del jefe (lo comprueba la prueba 1581), que llegan completos en cada lectura y se ponen en todos los renglones. El aviso sale de ahí (`_piso/avisos-del-jefe.ts`); «Enterado» no se anota: lo halla el sondeo de 25 s, que pide esa misma lectura.
+
+**Se relee la página** si cambió un ajuste del servicio o una persona (Censo y Resumen de piso), si cambió material (pase), si algo no dice de qué paciente es, si cambiaron más de ocho a la vez, si la página tiene más de cinco minutos, si empezó otro día de la bitácora o si falta el renglón de alguien que está. Leer unos renglones no mueve el cursor de la página, porque no traen lo demás; entre un renglón suelto y la página gana el que se leyó después.
 
 **Lo asignado a quien mira y las series** acompañan a toda pantalla del piso. Solo se vuelven a leer si cambió un paciente que está en su lista o si algo entra o vuelve a ella, que se anota aparte: `asignado` (solo para esa persona) y `serie` (1556). Al abrir se leen sin pedir otro cursor: van después que la página, así que traen al menos lo mismo.
 

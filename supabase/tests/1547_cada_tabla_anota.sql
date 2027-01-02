@@ -118,7 +118,8 @@ end $$;
 -- Lo que se espera. Si cambiaste qué anota una tabla, cámbialo aquí a conciencia: una clase de menos es una pantalla que no se entera.
 create temp table espera (tablas text, anota text) on commit drop;
 insert into espera values
-  ('acuses_entrega asignaciones_semanales decisiones_r1 entregas_guardia entregas_pedidas eventos_servicio fechas_sin_vacaciones guardia_asignaciones guardia_rotaciones guardias reglas_residentes rol_tratante suplencias_guardia', 'servicio guardia todo'),
+  ('acuses_entrega asignaciones_semanales decisiones_r1 entregas_guardia entregas_pedidas eventos_servicio fechas_sin_vacaciones guardia_asignaciones guardia_rotaciones guardias reglas_residentes suplencias_guardia', 'servicio guardia todo'),
+  ('rol_tratante', 'servicio tratante estancias'),  -- 1581
   ('adjuntos archivos baterias_laboratorio laboratorios laboratorios_del_texto laboratorios_personalizados labs_alterados_excepciones valoracion_decisiones valoracion_pedidos valoracion_pelotas valoracion_vueltas valoraciones', 'servicio estudio estancias'),
   ('altas_diferidas altas_iniciadas camas_por_aclarar cambios_de_servicio esperas_de_cama estancia_egresos_deshechos estancia_estados estancias formatos_emitidos manejos_conjuntos pacientes programaciones_directas programar_detenciones programar_eventos protocolo_excepciones protocolo_inicios salidas_de_unidad salidas_operado', 'hospital operado cirugias, hospital operado estancias, servicio paciente estancias'),
   ('atencion_anuncios atencion_casos atencion_comprobantes atencion_fechas_vistas atencion_personas atencion_quejas turnos turnos_jornadas', 'servicio atencion todo'),

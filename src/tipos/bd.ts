@@ -244,7 +244,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "asignar_medico_rol":
-{ Args: { "fecha": string,"servicio": string }; Returns: string
+{ Args: { "fecha": string,"p_estancia": string,"servicio": string }; Returns: string
                            },
 "atencion_apagada":
 { Args: { "p_servicio": string }; Returns: boolean
@@ -999,7 +999,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "cola_piso_de":
-{ Args: { "p_solo": string[] }; Returns: Json
+{ Args: { "p_solo": (string)[] }; Returns: Json
                            },
 "cola_suspendidas":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -5133,7 +5133,7 @@ export type Database = {
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "ms_cola_de":
-{ Args: { "p_solo": string[] }; Returns: Json
+{ Args: { "p_solo": (string)[] }; Returns: Json
                            },
 "ms_contexto":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -5197,7 +5197,7 @@ export type Database = {
 { Args: { "p_estancia": string }; Returns: Json
                            },
 "ms_renglones":
-{ Args: { "p_dias"?: string[],"p_ids": string[],"p_lunes": string }; Returns: Json
+{ Args: { "p_dias"?: (string)[],"p_ids": (string)[],"p_lunes": string }; Returns: Json
                            },
 "ms_respuesta":
 { Args: { "p": Omit<Database["public"]['Tables']["programaciones_quirofano"]['Row'], Database["public"]['Tables']["programaciones_quirofano"]['ComputedFields']>,"p_avisos": Json,"p_repetido": boolean }; Returns: Json
@@ -6981,7 +6981,7 @@ export type Database = {
 { Args: { "p_quien": string,"u": Omit<Database["public"]['Tables']["cirugias"]['Row'], Database["public"]['Tables']["cirugias"]['ComputedFields']> }; Returns: Json
                            },
 "suspendidas_de":
-{ Args: { "p_servicio": string,"p_solo"?: string[],"p_unidad": string }; Returns: Json
+{ Args: { "p_servicio": string,"p_solo"?: (string)[],"p_unidad": string }; Returns: Json
                            },
 "suspension_abierta":
 { Args: { "p_ref_id": string,"p_ref_tipo": string,"p_unidad": string }; Returns: Database["public"]['Tables']["cirugia_suspensiones"]['Row']
@@ -14364,17 +14364,23 @@ isOneToOne: false
                   ]
                 },"rol_tratante": {
                   Row: {
-                    "actualizado_en": string,"servicio_id": string,"ultimo_orden": number | null,"ultimo_personal_id": string | null,"unidad_id": string
+                    "actualizado_en": string,"estancia_id": string | null,"servicio_id": string,"ultimo_orden": number | null,"ultimo_personal_id": string | null,"unidad_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualizado_en"?: string,"servicio_id": string,"ultimo_orden"?: number | null,"ultimo_personal_id"?: string | null,"unidad_id": string
+                    "actualizado_en"?: string,"estancia_id"?: string | null,"servicio_id": string,"ultimo_orden"?: number | null,"ultimo_personal_id"?: string | null,"unidad_id": string
                   }
                   Update: {
-                    "actualizado_en"?: string,"servicio_id"?: string,"ultimo_orden"?: number | null,"ultimo_personal_id"?: string | null,"unidad_id"?: string
+                    "actualizado_en"?: string,"estancia_id"?: string | null,"servicio_id"?: string,"ultimo_orden"?: number | null,"ultimo_personal_id"?: string | null,"unidad_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "rol_tratante_estancia_id_servicio_id_fkey"
+      columns: ["estancia_id","servicio_id"]
+isOneToOne: false
+      referencedRelation: "estancias"
+      referencedColumns: ["id","servicio_id"]
+    },{
       foreignKeyName: "rol_tratante_servicio_id_fkey"
       columns: ["servicio_id"]
 isOneToOne: true

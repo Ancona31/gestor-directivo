@@ -19,6 +19,8 @@ export const CLASES = [
   "sala",
   "junta",
   "guardia",
+  /** El turno del rol de tratantes, con el internamiento por el que se movió (1581). */
+  "tratante",
   "material",
   "catalogo_material",
   "persona",
