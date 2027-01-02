@@ -83,7 +83,13 @@ Buscado en todo `src/` y en las funciones vigentes de una base local con las 405
   - **ORDEN VIGENTE (Ángel, por el PM, 27-dic, 00:57 UTC): el límite de uso ya no pausa ni atrasa nada; todo lo empezado o pedido se termina.** Orden: 115 y los PR abiertos (317, 305, 302, 319), 99 a la vez, 97, 82 con 102 y 72. Vale sobre el renglón siguiente, salvo subir cada avance a su rama. Contestar al PM solo si algo detiene.
   - **DÓNDE QUEDÓ (27-dic, 05:12 UTC). Vale esto sobre todo lo de abajo.** Unidos: 305, 302, 329 y 341. Orden del PM: 339, 319, suplente de fuera, motivo, 97; el 338 espera su aviso; después 102, segundo PR del 98, 72, 60 y guardados (2) y (3).
     - **RELEVO 30-dic, 02:35 UTC (vale sobre todo lo de abajo; los bloques del 30-dic siguen valiendo en lo que aquí no cambia):**
-## RELEVO 1-ene, 23:59 UTC (el más nuevo)
+## RELEVO 2-ene, 01:19 UTC (el más nuevo)
+- **165 terminado** (487 unido). **171 terminado:** filas viejas, no se construye nada; producción vacía se ve con Ángel cuando toque.
+- **Pedido 2027-01-02-173, en construcción.** Ángel: «Sí, a la guardia». Al dar de baja a un residente, lo asignado y abierto cuenta como «sin asignar» y le aparece a la guardia, con su prioridad. Límites: no se pierde quién lo tenía en el historial; lo completado no cambia; sin textos ni pantallas nuevas; al reactivarlo no se le regresa solo lo que otro ya tomó, y hay que decir al PM qué pasa con lo que nadie tomó. La rotación vencida no entra: solo comprobar si pasa igual y decirlo en corto. Migración 1567. Revisa Acceso, con MCP. Rama local `piso/baja-suelta-asignados`.
+- **489 de Base, sha ce7ff4c01: en revisión** (va primero; tiene el navegador). Incluye la 1556, Asignados y Series.
+- **170 de Quirófano:** esperar su sha.
+
+## RELEVO 1-ene, 23:59 UTC
 - **PR 487 listo** (165, segunda parte, sha 93a5aca71): verde y Rendimiento «pasa». REPORTE enviado; falta que el PM lo una. El cabo de `programar-la-ultima` quedó aclarado (festivo sembrado, los viernes) y Quirófano ya lo corrigió en el 485.
 - **484 de Base: «pasa»** (0ec4d0c01). Antes de encender, ver en navegador quitar el acceso, bloquear y cambiar de persona.
 - **489 de Base (el censo lee solo a quien cambió), sha 3cc5c63c1: en revisión** con lectura completa comparada y navegador.
