@@ -58,6 +58,8 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
   const [colaPropia, setColaPropia] = useState<ColaMs | null>(null);
   const [avisosPropios, setAvisos] = useState<AvisosMs | null>(null);
   const [restoPropio, setResto] = useState<RestoMs | null>(null);
+  /** De cuándo es lo leído tras guardar (la cola, los pendientes y las urgencias). */
+  const [leidoEn, setLeidoEn] = useState("");
   const porCambios = useLeePorCambios(carga.huella);
   const [cargaVista, setCargaVista] = useState(carga);
   const [error, setError] = useState<string | null>(null);
@@ -80,12 +82,15 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
   const llegando = useLlegando();
   const llegandoRef = useRef(llegando);
 
-  // Una carga nueva del servidor (refresco) manda sobre la cola leída antes.
+  // Una carga nueva del servidor (refresco) manda sobre la cola leída antes; una que se pidió antes de
+  // guardar y llegó después, no.
   if (carga !== cargaVista) {
     setCargaVista(carga);
-    setColaPropia(null);
-    setAvisos(null);
-    setResto(null);
+    if ((carga.lectura?.generadoEn ?? "") >= leidoEn) {
+      setColaPropia(null);
+      setAvisos(null);
+      setResto(null);
+    }
   }
 
   const deLaCarga = inicial && inicial.lunes === lunes ? inicial : null;
@@ -168,6 +173,7 @@ export function useDatosMs(carga: CargaMiServicio, yo: string | null = null, alR
     if (d.cola) setColaPropia(d.cola);
     if (d.avisos) setAvisos(d.avisos);
     if (d.resto) setResto(d.resto);
+    setLeidoEn(d.semana?.generadoEn ?? "");
     const completa = d.semana && d.cola && d.avisos && pedida.current === l;
     leida.current =
       completa && l && d.huella

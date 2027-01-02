@@ -34,7 +34,7 @@ import { fallaDeAccion, fallaDeAccionCallada, siFallaLaAccion } from "@/lib/nave
 import { useAviso } from "./estado";
 import { Pie, Titulo } from "./Piezas";
 import "./personas.css";
-import { soloLeer } from "@/lib/navegacion/fila";
+import { sinCambiarLoVisto, soloLeer } from "@/lib/navegacion/fila";
 
 /**
  * Enlace público y actas de la colegiada (E4C; especificación §6.5–§6.7; maqueta
@@ -414,7 +414,7 @@ function TarjetaActa({
             variante="gris"
             tamano="compacto"
             onClick={async () => {
-              const r = await verFotoActaAccion(a.id).catch(fallaDeAccion);
+              const r = await sinCambiarLoVisto(verFotoActaAccion, a.id).catch(fallaDeAccion);
               if (r?.ok) window.open(r.url, "_blank", "noopener,noreferrer");
               else avisar({ titulo: r?.error ?? "No se pudo abrir la foto.", tono: "rojo" });
             }}

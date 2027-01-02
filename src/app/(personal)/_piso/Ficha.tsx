@@ -225,7 +225,7 @@ import { AfiliacionQueSeCopia, NombreQueSeCopia } from "./CopiarIdentidad";
 import { fallaDeAccionCallada, guardarAccion } from "@/lib/navegacion/acciones";
 import { rutaProgramar, rutaUrgenciaDe } from "@/lib/navegacion/programar";
 import { leerAparte } from "@/lib/navegacion/fila";
-import { soloLeer } from "@/lib/navegacion/fila";
+import { sinCambiarLoVisto, soloLeer } from "@/lib/navegacion/fila";
 
 /** Estudios y documentos vivos del paciente (conteo del servidor en la fila del censo). */
 function totalAdjuntos(p: PacienteDelCenso): number {
@@ -349,7 +349,7 @@ export function Ficha({
     vistosDe.current = p.estancia_id;
     const ids = idsNuevos.split(",");
     darPorVistos(ids);
-    void marcarVistosAccion(p.estancia_id)
+    void sinCambiarLoVisto(marcarVistosAccion, p.estancia_id)
       .catch(fallaDeAccionCallada)
       .then((r) => {
         if (!r?.ok) volverANuevos(ids);

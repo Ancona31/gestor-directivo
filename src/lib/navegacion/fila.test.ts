@@ -85,6 +85,22 @@ describe("alPasarUnGuardado", () => {
     await vuelta();
     expect(aviso).toHaveBeenCalledTimes(2);
   });
+
+  it("marcar como visto no avisa ni lleva tope; guardar de verdad sí avisa", async () => {
+    m.ponerIdDeAccion(sabe);
+    const aviso = vi.fn();
+    const dejar = m.alPasarUnGuardado(aviso);
+    void m.sinCambiarLoVisto(accion("marcar"), "id");
+    await vuelta();
+    expect(pedidas[0].senal).toBeUndefined();
+    await pedidas[0].contestar();
+    expect(aviso).not.toHaveBeenCalled();
+    void accion("guardar")();
+    await vuelta();
+    await pedidas[1].contestar();
+    expect(aviso).toHaveBeenCalledTimes(2);
+    dejar();
+  });
 });
 
 describe("el tope de las lecturas que se quedan en la fila", () => {

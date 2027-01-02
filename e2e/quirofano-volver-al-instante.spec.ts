@@ -10,6 +10,7 @@ import {
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
 import { TAMANOS } from "./apoyo/dos-personas";
+import { esAccion } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import {
   crearEnlacePiso,
@@ -238,6 +239,122 @@ test("guardo, me voy y vuelvo: se ve lo guardado en el acto; si otro lo cambió,
   await expect(turno).toHaveCount(1);
   await page.waitForTimeout(2_500);
   await expect(turno).toContainText("Pedro");
+});
+
+/** El guardado de esa cirugía no sale hacia la base hasta que se diga: sigue, o se corta sin llegar. */
+async function detenerGuardado(page: Page, cx: string) {
+  let decidir: (sale: boolean) => void = () => {};
+  const espera = new Promise<boolean>((r) => (decidir = r));
+  let ocurrio = false;
+  await page.route("**/*", async (ruta) => {
+    const r = ruta.request();
+    if (!esAccion(r) || !r.postData()?.includes(cx)) return ruta.fallback();
+    ocurrio = true;
+    if (await espera) await ruta.continue().catch(() => undefined);
+    else await ruta.abort().catch(() => undefined);
+  });
+  return { decidir, ocurrio: () => ocurrio };
+}
+const dondeEsta = (cx: string) =>
+  psql(`select coalesce(string_agg(sala_id || '|' || fecha, ','), '') from public.programaciones_quirofano
+         where cirugia_id = '${cx}' and liberada_en is null`);
+
+for (const llega of [true, false])
+  test(`el guardado ${llega ? "tarda" : "falla"} mientras voy a otra pantalla y vuelvo: queda lo que dice la base`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const e = await sembrarMiServicio();
+    await entrarJefe(page, e.j);
+    await page.goto(miServicio(e));
+    await esperarHidratacion(chip(page, e.prog.jose));
+    await page.waitForLoadState("networkidle");
+    const antes = dondeEsta(e.cx.jose);
+    const g = await detenerGuardado(page, e.prog.jose);
+    const k = `${e.sala2}|${e.dia(2)}|matutino`;
+    const a = await arrastrarRaton(page, chip(page, e.prog.jose), () =>
+      page.locator(`[data-ms-soltar='espacio|${k}|1']:visible`),
+    );
+    await a.soltar();
+    await expect.poll(() => g.ocurrio(), T).toBe(true);
+    await tocar(page, "/hoy");
+    await page.waitForTimeout(1_000);
+    await tocar(page, miServicio(e));
+    await page.waitForTimeout(1_000);
+    g.decidir(llega);
+    const nuevo = page.locator(`[data-ms-turno='${k}'] [data-ms-chip]`);
+    if (llega) {
+      await expect.poll(() => dondeEsta(e.cx.jose), T).toBe(`${e.sala2}|${e.dia(2)}`);
+      await expect(nuevo).toContainText("José", T);
+    }
+    await expect(actualizando(page)).toHaveCount(0, T);
+    await expect(page.locator("[data-ms]:visible").first()).toBeVisible(T);
+    await page.waitForTimeout(3_000);
+    await expect(nuevo).toHaveCount(llega ? 1 : 0);
+    if (!llega) {
+      expect(dondeEsta(e.cx.jose)).toBe(antes);
+      await expect(chip(page, e.prog.jose)).toBeVisible();
+    }
+  });
+
+test("teléfono: lo que guardo con «Actualizando» no regresa cuando llega la página que se pidió antes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const e = await sembrarMiServicio();
+  await entrarJefe(page, e.j);
+  const dir = `/quirofano?vista=dia&fecha=${e.dia(2)}`;
+  await page.goto(dir);
+  const libre = page.locator(`[data-ms-libre='${e.sala2}|${e.dia(2)}|matutino|1']:visible`);
+  await esperarHidratacion(libre);
+  await page.waitForLoadState("networkidle");
+  await irseAHoy(page);
+
+  // La página de esta visita se lee ya, antes del guardado, y llega después.
+  let soltar = () => {};
+  const espera = new Promise<void>((r) => (soltar = r));
+  let leida = false;
+  await page.route(/\/quirofano\?/, async (ruta) => {
+    const r = ruta.request();
+    if (leida || r.method() !== "GET" || !r.headers()["rsc"] || r.headers()["next-router-prefetch"])
+      return ruta.fallback();
+    const respuesta = await ruta.fetch();
+    leida = true;
+    await espera;
+    await ruta.fulfill({ response: respuesta }).catch(() => undefined);
+  });
+  await tocar(page, dir);
+  await expect(libre).toBeVisible(EN_EL_ACTO);
+  await expect.poll(() => leida, T).toBe(true);
+  const porProgramar = page.locator("[data-boton-por-programar]");
+  const cuantas = (await porProgramar.textContent())!.trim();
+  await libre.click();
+  const elegir = page.getByRole("dialog", { name: "¿A quién pones?" });
+  await elegir.getByRole("tab", { name: /^Externa/ }).click();
+  await elegir.locator(`[data-ms-cola-item='${e.cx.maria}']`).click();
+  await expect.poll(() => dondeEsta(e.cx.maria), T).toBe(`${e.sala2}|${e.dia(2)}`);
+  await expect(porProgramar).not.toHaveText(cuantas, T);
+  const despues = (await porProgramar.textContent())!.trim();
+  // Desde aquí, el botón nunca vuelve a decir la cuenta de antes.
+  await page.evaluate(() => {
+    const w = window as unknown as { cuentas: string[] };
+    w.cuentas = [];
+    const ver = () => {
+      const t = [...document.querySelectorAll("[data-boton-por-programar]")]
+        .find((b) => b.checkVisibility())
+        ?.textContent?.trim();
+      if (t && w.cuentas.at(-1) !== t) w.cuentas.push(t);
+      requestAnimationFrame(ver);
+    };
+    ver();
+  });
+  soltar();
+  await expect(actualizando(page)).toHaveCount(0, T);
+  await page.waitForTimeout(2_500);
+  await expect(porProgramar).toHaveText(despues);
+  expect(
+    await page.evaluate(() => (window as unknown as { cuentas: string[] }).cuentas),
+  ).not.toContain(cuantas);
 });
 
 test("lo guardado en otra pantalla borra lo recordado: no se enseña lo de antes", async ({
