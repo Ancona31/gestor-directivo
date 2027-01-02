@@ -81,9 +81,9 @@ Usa la app completa y los datos de demostración. Todos los módulos usan sus me
 
 ## Relevo
 - **2-ene-2027, 09:35 UTC · manda sobre todo lo de abajo:**
-  - **180, entregado al PM:** la base usa unos 115 MB más 95 por conexión; 50 personas 1,072 MB, 100 1,098, 300 imitadas 1,171; con 5 conexiones, 600 MB y sin ser más lenta; Reportes no suma. Falta ver `tope`, `toperep` y `tope5rep` en `p180/todo.log` y avisar solo si cambia algo.
+  - **180, entregado al PM:** la base usa unos 115 MB más 95 por conexión; 50 personas 1,072 MB, 100 1,098, 300 imitadas 1,171; con 5 conexiones, 600 MB y sin ser más lenta; Reportes suma unos 65 MB. Con tope de 1 GB: 10 conexiones 4 reinicios, con Reportes 6; 5 conexiones con Reportes, ninguno. Reporte final entregado.
   - **504 de Base (b04a7719f, migración 1580) y parte C (esperar 150 ms):** leído, sin falla grave, MCP sí. Mide `p504/todo.sh` (`todo.log`, termina con `FIN504`): hoy, a (504), ac (504 con 150 ms), todo (además B y lo corto de Quirófano: el número que pidió el PM) y rachas de seis guardados. Dictamen a Base y al PM; C solo entra si no carga más la base.
-  - **505 de Quirófano (8711a43eb, migración 1579):** leído, sin falla grave, MCP sí. Costo y pruebas en `p505/costo.log` (`FIN505`). Dictamen a Quirófano y al PM.
+  - **505 de Quirófano (8711a43eb, migración 1579):** leído, sin falla grave, MCP sí. Pasa, dictamen entregado.
 - **2-ene-2027, 08:45 UTC · manda sobre todo lo de abajo:**
   - **Orden del PM (08:30):** 1) memoria de la base (180); 2) un solo número del 176 con A, B y C y el 175 encima; 3) corrida de noche del 2-ene, tres renglones.
   - **180, hallado:** ya estaba al límite sin Reportes (11 muertes de la base en las corridas del 175 y 176, con 1 GB). Cada conexión de PostgREST guarda de 75 a 95 MB desde la primera vuelta y se queda ahí; son 10. No lo cambian `jit` ni `work_mem`. La nube da 1 GB de respaldo en disco (swap) y deja cambiar el número de conexiones en el panel. Corre `p180/todo.sh` (`todo.log`, termina con `FIN180`): 50, 100 y 300 imitadas, con Reportes, y con 5 y 20 conexiones.
