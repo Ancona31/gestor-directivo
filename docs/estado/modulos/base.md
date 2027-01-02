@@ -2,6 +2,12 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 36 (2-ene-2027, 06:55 UTC). Vale sobre las de abajo.**
+> - **PM, 06:20 (tras unir el 497 antes de leer que convenía esperar):** «Termínala igual. Si cae algo de la app, apágala con la 1579 y avísame; si pasa, mándame un solo mensaje con eso y con lo que viste en el ambiente de pruebas. No le diré a Ángel que quedó lista hasta entonces.»
+> - **Vuelta encendida** (`cadz5.sh`, `lz5.log`, termina en «FIN5»): 1099 de 1323 a las 06:48. Una caída que no es de WebKit: `rendimiento-pantallas.spec.ts:229`, último paso («la comparación no llega: se relee como siempre»). Corta `versionDelPiso`, que encendido ya no se pregunta; hay que cortar `cambiosDesde`. Por comprobar que entonces la app relee: si relee, es la prueba y va en un PR chico sobre `develop`; si no, es de la app y se decide con la 1579.
+> - **Piso, pedido 179 (migración 1578), pide permiso** para: un cron `rotaciones_vencidas` cada 5 min, servicio por servicio, y un renglón en la siembra de la prueba 1488. Respuesta que toca: sí a los dos; conviene un minuto corrido (`2-59/5 * * * *`), porque `series_de_pendientes` ya corre en `*/5`; que pasen 1488 (.sql y .sh) y 999.
+> - **Después:** mensaje único de cierre del 163 al PM; luego, solo por orden del PM: «En vivo» caído con servidor lento, PR 11 de la fase 2, retirar el camino viejo y recortar este archivo.
+
 > **NOTA 35 (2-ene-2027, 06:25 UTC). Vale sobre las de abajo.** **497 unido (4a3bc2e86): la lectura por cambios está encendida** en `develop` y en el ambiente de pruebas.
 > - Comprobado ahí: la 1574 entró a las 06:20:57 sin error; la app publicada es 4a3bc2e (se ve en `/api/salud`, «ok»). Los interruptores no se pueden leer directo desde esta sesión. Avisado al PM.
 > - **PM, 06:20:** «Si algo sale mal, apágala con una migración nueva (1579) y avísame enseguida.» Está escrita y probada, sin subir: `scratchpad/1579_leer_por_cambios_apagado.sql` (quita el disparador de los servicios nuevos y apaga los dos módulos servicio por servicio). Si se usa, las pruebas 1574, 1550, 1551 y 1557 se ajustan con ella.
