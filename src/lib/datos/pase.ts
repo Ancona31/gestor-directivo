@@ -145,12 +145,15 @@ export async function leerHistorialDeEstancia(
 
 /**
  * Por cama, cuántas entradas del historial hay desde el último pase de visita (1001:
- * `app.novedades_del_pase`). Solo las camas con algo nuevo.
+ * `app.novedades_del_pase`). Solo las camas con algo nuevo. Con `estancias`, solo esas (1580).
  */
 export async function leerNovedadesDelPase(
   cliente: ClienteSupabase,
+  estancias?: readonly string[],
 ): Promise<Record<string, number>> {
-  const { data, error } = await cliente.schema("app").rpc("novedades_del_pase");
+  const { data, error } = await cliente
+    .schema("app")
+    .rpc("novedades_del_pase", estancias ? { p_estancias: [...estancias] } : {});
   if (error) throw errorCenso(error);
   const salida: Record<string, number> = {};
   if (data && typeof data === "object" && !Array.isArray(data))

@@ -641,7 +641,7 @@ begin
     ('app.historial_pendientes(uuid)', '{authenticated}'),
     ('app.historial_de_estancia(uuid, timestamptz, integer)', '{authenticated}'),
     ('app.entradas_de_estancia(uuid, timestamptz, boolean)', '{}'),
-    ('app.novedades_del_pase()', '{authenticated}'),
+    ('app.novedades_del_pase(uuid[])', '{authenticated}'), ('app.piezas_del_censo(uuid[])', '{authenticated}'),
     ('app.pendiente_historial_json(public.pendientes)', '{authenticated}'),
     -- Antigüedad sin falseo y alerta de pendientes antiguos (0141–0142)
     ('app.pendiente_nace_solo(public.pendientes)', '{authenticated}'),

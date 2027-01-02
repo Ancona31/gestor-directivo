@@ -9,18 +9,22 @@ import { PREGUNTAS_ANTECEDENTE, type PreguntaAntecedente } from "@/lib/dominio/c
 /** Por estancia. null: no se pudo leer; entonces lo vacío se enseña sin contestar, nunca como un «no». */
 export type SinContestar = ReadonlyMap<string, readonly PreguntaAntecedente[]> | null;
 
+export function sinContestarDesdeBase(data: unknown): SinContestar {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  return new Map(
+    Object.entries(data).map(([estancia, lista]) => [
+      estancia,
+      PREGUNTAS_ANTECEDENTE.filter((q) => Array.isArray(lista) && lista.includes(q)),
+    ]),
+  );
+}
+
 export async function leerAntecedentesSinContestar(
   cliente: ClienteSupabase,
 ): Promise<SinContestar> {
   try {
     const { data, error } = await cliente.schema("app").rpc("antecedentes_sin_contestar");
-    if (error || !data || typeof data !== "object" || Array.isArray(data)) return null;
-    return new Map(
-      Object.entries(data).map(([estancia, lista]) => [
-        estancia,
-        PREGUNTAS_ANTECEDENTE.filter((q) => Array.isArray(lista) && lista.includes(q)),
-      ]),
-    );
+    return error ? null : sinContestarDesdeBase(data);
   } catch {
     return null;
   }

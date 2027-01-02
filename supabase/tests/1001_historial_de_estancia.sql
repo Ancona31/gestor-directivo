@@ -72,7 +72,7 @@ grant select, insert, update on k to authenticated, service_role;
 do $$
 begin
   assert has_function_privilege('authenticated', 'app.historial_de_estancia(uuid, timestamptz, integer)', 'EXECUTE');
-  assert has_function_privilege('authenticated', 'app.novedades_del_pase()', 'EXECUTE');
+  assert has_function_privilege('authenticated', 'app.novedades_del_pase(uuid[])', 'EXECUTE');
   assert not has_function_privilege('anon', 'app.historial_de_estancia(uuid, timestamptz, integer)', 'EXECUTE');
   assert not has_function_privilege('authenticated', 'app.entradas_de_estancia(uuid, timestamptz, boolean)', 'EXECUTE');
   -- Sin sesión, nada.
