@@ -6,7 +6,7 @@ import {
   sembrarMiServicio,
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
-import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { haySupabase, ipDePrueba, POR_CAMBIOS, motivoSinSupabase } from "./apoyo/supabase";
 
 /**
  * Quirófano oye dos canales: el de Piso (el marco) y el suyo. Un mismo cambio los mueve a los dos y cada
@@ -84,9 +84,7 @@ test("Mi servicio: un cambio que avisan los dos canales no recarga la página, y
     (r) =>
       RUTA.test(r.url()) &&
       // Con el registro de cambios, la relee Quirófano por su acción; el marco ya no.
-      (process.env.E2E_POR_CAMBIOS === "1"
-        ? esAccion(r)
-        : r.method() === "GET" && !r.headers()["next-router-prefetch"]),
+      (POR_CAMBIOS ? esAccion(r) : r.method() === "GET" && !r.headers()["next-router-prefetch"]),
     T,
   );
   await otroProgramaAlDePiso(esc, esc.dia(3));

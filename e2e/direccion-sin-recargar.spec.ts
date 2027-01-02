@@ -17,6 +17,7 @@ import {
   motivoSinSupabase,
   PIN_DE_PRUEBA,
   psql,
+  POR_CAMBIOS,
 } from "./apoyo/supabase";
 
 /**
@@ -72,7 +73,7 @@ async function lecturasQueEsperan(page: Page) {
  * Con el registro de cambios encendido la pantalla no pide dos lecturas a la vez: la del cambio de la otra
  * persona espera a que llegue la primera.
  */
-const A_LA_VEZ = process.env.E2E_POR_CAMBIOS === "1" ? 1 : 2;
+const A_LA_VEZ = POR_CAMBIOS ? 1 : 2;
 
 /** Las lecturas van en camino: se escribe, llegan y todo sigue. */
 async function nadaSePierde(

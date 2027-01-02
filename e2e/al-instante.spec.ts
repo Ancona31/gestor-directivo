@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { agregarPendiente } from "./apoyo/agregar-pendiente";
 import { entrarComoResidente, sembrarCensoIngreso } from "./apoyo/censo";
-import { esAccion, perderLaSiguienteRespuesta } from "./apoyo/red";
+import { esAccion, esPorCambios, perderLaSiguienteRespuesta, rutaAparte } from "./apoyo/red";
 import { esperarHidratacion } from "./apoyo/reposo";
 import { pacienteEn } from "./apoyo/salidas";
 import {
@@ -11,6 +11,7 @@ import {
   haySupabase,
   ipDePrueba,
   motivoSinSupabase,
+  POR_CAMBIOS,
   psql,
 } from "./apoyo/supabase";
 import { tarjetaPaciente } from "./apoyo/tarjeta";
@@ -141,6 +142,8 @@ test("agregar y la base lo rechaza: el renglón se retira y la hoja regresa con 
   const texto = `Curación ${d.s.sufijo}`;
   const { hoja } = await abrirHoja(page, d);
   await agregarPendiente(hoja, { texto, agregar: false });
+  // El en vivo aún no lo sabe (si se entera antes, la pantalla se cierra: en-vivo-cambio-de-persona.spec.ts).
+  await page.route(rutaAparte("cambiosDesde"), (r) => r.abort());
   psql(`update public.sesiones_dispositivo set revocada_en = now()
          where servicio_id = '${d.s.servicioId}' and revocada_en is null and personal_declarado_id =
                (select id from public.personal where nombre_completo = '${d.s.residente}')`);
@@ -287,7 +290,8 @@ test("palomear responde al momento y, si tarda, dice que sigue guardando", async
 async function pantallasLentas(page: Page, ms: number) {
   await page.route("**/*", async (ruta) => {
     const h = ruta.request().headers();
-    if (h["rsc"] && !h["next-router-prefetch"]) await new Promise((ok) => setTimeout(ok, ms));
+    if (esPorCambios(ruta.request()) || (h["rsc"] && !h["next-router-prefetch"]))
+      await new Promise((ok) => setTimeout(ok, ms));
     await ruta.fallback();
   });
 }
@@ -345,7 +349,10 @@ test("tocar otro módulo mientras la pantalla se pone al día no espera a esa le
   await expect(page.locator('[aria-busy="true"]').locator("visible=true")).toHaveCount(0);
 
   await pantallasLentas(page, 6_000);
-  const relectura = releen(page, "/hoy");
+  // Se pone al día con la página o, encendido el registro de cambios, con lo de ese paciente.
+  const relectura = POR_CAMBIOS
+    ? page.waitForRequest(rutaAparte("hoyPorPaciente"))
+    : releen(page, "/hoy");
   const nuevo = `Avisar al familiar ${d.s.sufijo}`;
   await d.agregarEnOtroEquipo(nuevo);
   await relectura;
@@ -377,13 +384,15 @@ test("lo de otra persona llega con el toque a otro módulo en camino: se llega a
     w.next.router.push(h);
   }, grave);
   await pedida;
-  // La puesta al día relee la pantalla a la que se va, no la que se deja.
+  // La puesta al día relee la pantalla a la que se va, no la que se deja. Con el registro de cambios encendido no
+  // relee ninguna: pregunta qué cambió.
   const relectura = page.waitForRequest((r) => {
     const h = r.headers();
-    return !!h["rsc"] && !h["next-router-prefetch"];
+    return (POR_CAMBIOS && esPorCambios(r)) || (!!h["rsc"] && !h["next-router-prefetch"]);
   });
   await d.agregarEnOtroEquipo(`Avisar al familiar ${d.s.sufijo}`);
-  expect(new URL((await relectura).url()).pathname).toBe(grave);
+  const puesta = await relectura;
+  if (!esPorCambios(puesta)) expect(new URL(puesta.url()).pathname).toBe(grave);
   await expect(page.getByRole("button", { name: /Posinfartado/ })).toBeVisible({ timeout: 20_000 });
   await expect(page).toHaveURL(new RegExp(`${grave}$`));
 });

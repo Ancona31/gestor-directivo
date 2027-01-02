@@ -18,7 +18,7 @@ import {
  * Fase 3 · El Piso con el registro de cambios encendido (docs/propuestas/fase-3-registro-de-cambios.md):
  * lo de otra persona llega igual que siempre, pero la pantalla se relee solo si cambió algo de lo suyo, y
  * el interruptor se puede mover con la pantalla abierta. Las pruebas del en vivo de siempre corren también
- * así con E2E_POR_CAMBIOS=1. Datos ficticios.
+ * así; apagado, con E2E_POR_CAMBIOS=0. Datos ficticios.
  */
 test.skip(!haySupabase, motivoSinSupabase);
 test.describe.configure({ timeout: 180_000 });

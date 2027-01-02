@@ -53,7 +53,8 @@ export function mirarLectura<T>(o: OpcionesLectura<T>): LecturaAlDia {
     if (!vigente) return;
     const valor = r?.valor ?? null;
     // Salió antes que lo que ya se ve y llegó después: no lo tapa.
-    if (valor !== null && esPosterior(ultimo, r!.cursor)) return mirando?.termino();
+    if (valor !== null && esPosterior(ultimo, r!.cursor))
+      return mirando ? mirando.termino() : empezar(ultimo);
     if (valor !== null) {
       leida = true;
       o.recibir(valor);

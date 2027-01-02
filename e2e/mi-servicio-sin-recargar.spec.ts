@@ -11,7 +11,7 @@ import {
   type Escenario,
 } from "./apoyo/mi-servicio-bloques";
 import { esAccion } from "./apoyo/red";
-import { haySupabase, ipDePrueba, motivoSinSupabase } from "./apoyo/supabase";
+import { haySupabase, ipDePrueba, POR_CAMBIOS, motivoSinSupabase } from "./apoyo/supabase";
 
 /**
  * «Mi servicio» en computadora: pasar de semana o de mes pide solo esa semana o ese mes.
@@ -213,9 +213,7 @@ test("un cambio que avisan Piso y Quirófano a la vez no recarga la página, y e
     (r) =>
       RUTA.test(r.url()) &&
       // Con el registro de cambios, la relee Quirófano por su acción.
-      (process.env.E2E_POR_CAMBIOS === "1"
-        ? esAccion(r)
-        : r.method() === "GET" && !r.headers()["next-router-prefetch"]),
+      (POR_CAMBIOS ? esAccion(r) : r.method() === "GET" && !r.headers()["next-router-prefetch"]),
     T,
   );
   await otroProgramaAlDePiso(esc, esc.dia(9));

@@ -26,7 +26,8 @@ insert into no_anotan values
   ('pendientera_presencias', 'quién está ahora en el modo pendientes: lo dice su latido'),
   ('pendientes_vistos', 'de cada persona: solo cambia lo que ella misma ve'),
   ('prioridad_avisos_vistos', 'de cada persona: solo cambia lo que ella misma ve'),
-  ('preferencias_apariencia', 'de cada persona: solo cambia lo que ella misma ve');
+  ('preferencias_apariencia', 'de cada persona: solo cambia lo que ella misma ve'),
+  ('vistas_de_censo', 'de cada persona: solo cambia lo que ella misma ve');
 
 do $$
 declare v text;
@@ -124,7 +125,6 @@ insert into espera values
   ('ausentismos fotos_perfil jefes telegram_vinculos', 'persona acceso todo, servicio persona todo'),
   ('rotaciones_residente', 'servicio persona todo'),
   ('camas cat_procedimientos cat_servicios_interconsulta configuracion_servicio estancia_esperada metas_tiempo', 'servicio ajuste todo'),
-  ('vistas_de_censo', 'persona ajuste todo'),
   ('cirugia_cierres_anulados cirugia_material_usado cirugia_preparacion cirugia_suspensiones cirugia_urgencias cirugias incapacidades procedimiento_correcciones solicitudes_externa', 'empresa material solicitudes_material, hospital cirugia cirugias, servicio paciente estancias'),
   ('cirugias_otros_servicios', 'hospital cirugia cirugias_otros_servicios'),
   ('claves_equivalentes juego_claves material_cambios_proveedor sistema_renglones', 'servicio catalogo_material todo'),

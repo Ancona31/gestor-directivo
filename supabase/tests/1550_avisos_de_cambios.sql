@@ -119,6 +119,8 @@ end $$;
 rollback to falla;
 
 -- Quién oye qué: la base da sus canales y deja pasar esos y ninguno más, de todos los que hay.
+-- Nacen encendidos (1574): aquí se parte de apagado.
+delete from privado.lectura_por_cambios;
 do $$ begin perform app.leer_por_cambios(pg_temp.id_de('a'), 'quirofano', true), app.leer_por_cambios(pg_temp.id_de('a'), 'piso', true), app.leer_por_cambios(pg_temp.id_de('b'), 'acceso', true); end $$;
 insert into realtime.messages (topic, extension, payload, event, private)
   select c, 'broadcast', '{}', 'cambios', true from unnest(array['a', 'b', 'e', 'f']) h,
