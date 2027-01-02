@@ -1,4 +1,4 @@
-import { releeLaPagina } from "./apoyo/red";
+import { releeLaPagina, rutaAparte } from "./apoyo/red";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { oirAvisos } from "./apoyo/avisos-del-canal";
@@ -85,7 +85,7 @@ const interconsulta = (d: Cliente, estancia: string, servicio: string) =>
     p_datos: { escrito: true, servicio, ambito: "dentro" },
   });
 
-/** Lecturas de la página (`router.refresh` o `releerPantalla`) y relecturas del tablero por su acción (`releerMs`). */
+/** Lecturas de la página (`router.refresh` o `releerPantalla`) y relecturas del tablero, completas (`releerMs`) o solo de unos. */
 function contar(page: Page) {
   const n = { lecturas: 0, relecturas: 0 };
   page.on("request", (r) => {
@@ -96,6 +96,8 @@ function contar(page: Page) {
       /"rango":.*"programa":/.test(r.postData() ?? "")
     )
       n.relecturas += 1;
+    // La de solo quienes cambiaron también cuenta: un cambio, una lectura.
+    if (rutaAparte("miServicioDeUnos").test(r.url())) n.relecturas += 1;
   });
   page.on("response", (r) => {
     if (releeLaPagina(r, "/quirofano")) n.lecturas += 1;
