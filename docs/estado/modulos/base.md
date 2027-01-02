@@ -2,6 +2,12 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 35 (2-ene-2027, 06:25 UTC). Vale sobre las de abajo.** **497 unido (4a3bc2e86): la lectura por cambios está encendida** en `develop` y en el ambiente de pruebas.
+> - Comprobado ahí: la 1574 entró a las 06:20:57 sin error; la app publicada es 4a3bc2e (se ve en `/api/salud`, «ok»). Los interruptores no se pueden leer directo desde esta sesión. Avisado al PM.
+> - **PM, 06:20:** «Si algo sale mal, apágala con una migración nueva (1579) y avísame enseguida.» Está escrita y probada, sin subir: `scratchpad/1579_leer_por_cambios_apagado.sql` (quita el disparador de los servicios nuevos y apaga los dos módulos servicio por servicio). Si se usa, las pruebas 1574, 1550, 1551 y 1557 se ajustan con ella.
+> - **Falta:** terminar la vuelta encendida (`lz5.log`, «FIN5», 1323 pruebas; WebKit no cuenta) y mandar el cierre del 163 al PM.
+> - Rendimiento, 50 personas, apagado → encendido: abrir ~2.5 → 0.3 s; ver lo ajeno ~4.5 → ~2.6 s (meta: 2; Mi servicio, pedidos 175 y 176); guardar ~0.2 → 0.04 s.
+
 > **NOTA 34 (2-ene-2027, 05:30 UTC). Vale sobre las de abajo.**
 > - **Encender es la 1574** (PM, 04:58). Antes entran 495 de Quirófano (1572) y 499 de Piso (1573). El 498 (arreglo de la prueba 1570) ya está unido.
 > - **497** en ac9f60d15 (rama `base/fase-3-encender`, copia `scratchpad/unirz`; `fase3z` solo corre el navegador). **Acceso: pasa.** Falta Rendimiento.
