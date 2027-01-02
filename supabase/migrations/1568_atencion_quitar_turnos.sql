@@ -46,6 +46,8 @@ begin
 end $$;
 revoke all on function app.fn_quitar_turno(uuid, boolean, uuid) from public, anon, service_role;
 grant execute on function app.fn_quitar_turno(uuid, boolean, uuid) to authenticated;
+comment on function app.fn_quitar_turno(uuid, boolean, uuid) is
+  'El jefe quita un turno de hoy de una persona sin expediente, o lo regresa (1568). guardado: con la jornada en fila, solo quita el que sigue esperando y solo regresa el que sigue quitado; si alguien lo llamó, lo cerró o la persona ya sacó otro, no escribe y lo dice';
 
 -- La misma función con unos cambios; cada texto debe estar una sola vez.
 create function pg_temp.cambiar_1568(f regprocedure, variadic pares text[]) returns text language plpgsql as $$
