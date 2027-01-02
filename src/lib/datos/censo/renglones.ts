@@ -3,7 +3,7 @@
  * renglón y se junta aquí. Lo juntado es igual a la lectura completa: los renglones sueltos llegan armados por la
  * misma función y lo que depende de todos sale de `censoDeTodos`.
  *
- * Lo puro. Lo que lee el servidor está en `leer-renglones.ts`, y cuándo se usa, en `censo-por-paciente.ts` de la pantalla.
+ * Lo puro. Lo que lee el servidor está en `leer-renglones.ts`, y cuándo se usa, en `por-paciente.ts` del piso.
  */
 import { cubre, llegaHasta, mismoSello, type Hasta } from "@/lib/en-vivo/cursor";
 import { censoDeTodos } from "./de-todos";

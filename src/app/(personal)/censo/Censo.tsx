@@ -89,7 +89,7 @@ import { ProveedorPiso, usePiso } from "../_piso/contexto";
 import { sigueNuevo, useVistos } from "../_piso/vistos";
 import { medicoCorto } from "@/lib/dominio/censo/medicos";
 import { AvisoFiltrado, BotonFiltroColumna, FiltrosTelefono } from "./FiltroColumna";
-import { useCensoPorPaciente } from "./censo-por-paciente";
+import { useCensoPorPaciente } from "../_piso/por-paciente";
 import { useVistaCenso } from "./vista-cliente";
 import { ChipEstado } from "@/componentes/censo/ChipEstado";
 import {

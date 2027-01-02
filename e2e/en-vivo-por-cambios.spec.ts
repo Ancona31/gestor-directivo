@@ -74,6 +74,7 @@ async function escenario(porCambios: boolean) {
       p_cama: cama,
     } as never);
     if (r.error) throw new Error(`ingreso: ${r.error.message}`);
+    return (r.data as unknown as { estancia_id: string }).estancia_id;
   };
   const cambiarCama = async (cama: string) => {
     const r = await d
@@ -81,7 +82,11 @@ async function escenario(porCambios: boolean) {
       .rpc("fn_cambiar_cama", { p_estancia: estancia, p_cama: cama } as never);
     if (r.error) throw new Error(`cama: ${r.error.message}`);
   };
-  return { j, otra, nombre, agregar, ingresar, cambiarCama };
+  const llamar = async (fn: string, args: Record<string, unknown>) => {
+    const r = await d.schema("app").rpc(fn as never, args as never);
+    if (r.error) throw new Error(`${fn}: ${r.error.message}`);
+  };
+  return { j, otra, nombre, estancia, agregar, ingresar, cambiarCama, llamar };
 }
 
 /** Una residente con la pantalla abierta, el canal listo y las veces que se releyó desde entonces. */
@@ -104,7 +109,11 @@ async function mirar(browser: Browser, j: { servicioId: string; residente: strin
   const releidas: string[] = [];
   page.on("request", (r) => {
     const u = new URL(r.url());
-    if (u.pathname === ruta && r.headers()["rsc"] === "1" && !r.headers()["next-router-prefetch"])
+    if (
+      u.pathname === ruta.split("?")[0] &&
+      r.headers()["rsc"] === "1" &&
+      !r.headers()["next-router-prefetch"]
+    )
       releidas.push(u.pathname);
   });
   return { page, errores, releidas };
@@ -195,3 +204,73 @@ test("censo: si cambió un paciente se lee solo su renglón; si entra alguien, l
   expect(renglones).toBe(0);
   expect(errores).toEqual([]);
 });
+
+// Lo que la pantalla fue juntando, por paciente o entera, dice lo mismo que recién abierta.
+for (const [pantalla, ruta, lectura] of [
+  ["censo", "/censo", "renglonesDelCenso"],
+  ["Resumen de piso", "/hoy", "hoyPorPaciente"],
+  ["pase", "/hoy/pase", "pasePorPaciente"],
+  ["Pendientes", "/pendientes", "pendientesPorPaciente"],
+  ["modo pendientes", "/pendientes?vista=modo", "modoPorPaciente"],
+] as const)
+  test(`${pantalla}: lo leído por paciente dice lo mismo que la lectura completa`, async ({
+    browser,
+  }) => {
+    const e = await escenario(true);
+    const rosa = await e.ingresar("Rosa Prueba Canul", "305");
+    const luis = await e.ingresar("Luis Prueba Chi", "307");
+    const { page, errores, releidas } = await mirar(browser, e.j, ruta);
+    let porPaciente = 0;
+    page.on("request", (r) => {
+      if (rutaAparte(lectura).test(r.url())) porPaciente += 1;
+    });
+    const nueva = await page.context().newPage();
+    const igual = async (paso: string) => {
+      await page.waitForTimeout(MARGEN_MS);
+      await nueva.goto(ruta);
+      await nueva.waitForLoadState("load");
+      const dice = (p: Page) => p.locator("main").innerText();
+      await expect
+        .poll(async () => (await dice(page)) === (await dice(nueva)), EN_VIVO)
+        .toBe(true)
+        .catch(async () => expect(await dice(page), paso).toEqual(await dice(nueva)));
+    };
+    await igual("al abrir");
+    releidas.length = 0;
+
+    await e.agregar("Revisar la férula");
+    await igual("un pendiente");
+    await e.cambiarCama("309");
+    await igual("cambia de cama");
+    await e.llamar("fn_marcar_grave", { p_estancia: rosa, p_grave: true, p_motivo: "Sangrado" });
+    await igual("grave");
+    await e.llamar("fn_a_cargo_otro_servicio", {
+      p_estancia: luis,
+      p_motivo: "Control de la glucosa",
+      p_servicio: "Medicina interna",
+    });
+    await igual("lo lleva también otro servicio");
+    expect(releidas, "la página no se relee").toEqual([]);
+    expect(porPaciente, "un cambio, una lectura").toBe(4);
+
+    await e.ingresar("Julia Prueba Poot", "302");
+    await igual("entra una paciente");
+    await e.llamar("fn_egresar_censo", {
+      p_estancia: rosa,
+      p_tipo: "alta",
+      p_medio: "propios_medios",
+      p_pendientes: "no_aplican",
+    });
+    await igual("se va una paciente");
+    await e.llamar("fn_egresar_cambio_servicio", {
+      p_estancia: luis,
+      p_servicio: "Medicina interna",
+      p_pendientes: "no_aplican",
+    });
+    await igual("pasa a otro servicio");
+    expect(releidas.length, "quién está lo dice la página").toBeGreaterThanOrEqual(3);
+    await e.agregar("Hablar con el familiar");
+    await igual("otro pendiente, después");
+    expect(porPaciente).toBe(5);
+    expect(errores).toEqual([]);
+  });

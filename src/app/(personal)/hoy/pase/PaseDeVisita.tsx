@@ -39,6 +39,7 @@ import {
 } from "@/componentes/ui";
 import { useCarril, useLugarEnLista } from "@/componentes/ui/useCarril";
 import type { CensoDelDia, PacienteDelCenso } from "@/lib/datos/censo";
+import type { LoDelPase } from "@/lib/datos/piso";
 import {
   iniciarProtocoloALaVista,
   TITULO_ACCION_PROTOCOLO,
@@ -60,7 +61,6 @@ import {
   filtroInicial,
   vistosPorPaciente,
   type FiltroPase,
-  type LecturaPase,
   type RolPase,
 } from "@/lib/dominio/pase/pase";
 import { RUTA_PENDIENTES_DE_HOY, RUTA_RESUMEN_PISO } from "@/lib/navegacion/bloques";
@@ -71,6 +71,7 @@ import { BotonDarDeAlta, darDeAltaALaVista, HojaParaCuando } from "../../_piso/D
 import { TarjetaPaciente } from "../../_piso/TarjetaPaciente";
 import { SinConexionEnVivo } from "../../_piso/SinConexionEnVivo";
 import { useEnVivoDelPiso } from "../../_piso/EnVivo";
+import { usePorPaciente } from "../../_piso/por-paciente";
 import { horaDelToque } from "../../_piso/espera-propia";
 import { BajoElDedo, SinToquesDePaso, type Cambios } from "../../_piso/recien-movido";
 import { anularVistoAccion, marcarVistoAccion } from "./acciones";
@@ -89,13 +90,10 @@ import { crearEscritos } from "./escritos";
 import { diaDeGuardiaEn } from "@/lib/dominio/corte-guardia";
 import { ahoraDelServidor } from "@/lib/dominio/reloj";
 import { enSegundoPlano, guardarAccion } from "@/lib/navegacion/acciones";
+import { leerAparte } from "@/lib/navegacion/fila";
 
-export interface PropsPase {
+interface PropsPase extends LoDelPase {
   censo: CensoDelDia;
-  /** null si no se pudo leer: el pase sirve igual, sin vistos de otros ni avance del riel. */
-  lectura: LecturaPase | null;
-  /** Por cama, lo nuevo desde el último pase (1001); null si no se pudo leer. */
-  novedades?: Readonly<Record<string, number>> | null;
   rol: RolPase;
   esJefe: boolean;
   yo: string | null;
@@ -103,13 +101,20 @@ export interface PropsPase {
   filtroPedido: string | null;
 }
 
+const leer = (estancias: string[]) => leerAparte("pasePorPaciente", { estancias });
+
 /**
  * Cada visita al pase empieza de nuevo desde su dirección (paciente y filtro); con «atrás» o
  * «adelante» se conserva como estaba (Next guarda la ruta oculta; patrón de EmbudoIngreso).
  */
-export function PaseDeVisita(props: PropsPase) {
+export function PaseDeVisita({
+  resto,
+  ...pagina
+}: Omit<PropsPase, keyof LoDelPase> & { resto: LoDelPase }) {
   const { bfcacheId } = useRouter();
-  const { censo } = props;
+  const alDia = usePorPaciente(pagina.censo, resto, leer);
+  const censo = alDia.censo ?? pagina.censo;
+  const props = { ...pagina, censo, ...alDia.resto };
   return (
     <ProveedorPiso
       configLabs={censo.configLabs}

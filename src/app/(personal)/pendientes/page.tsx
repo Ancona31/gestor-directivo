@@ -15,8 +15,8 @@ import {
 import { ErrorCarga } from "../_piso/Estados";
 import { AlInstante } from "../_piso/AlInstante";
 import { CargandoPiso, MarcoPiso } from "../_piso/MarcoPiso";
-import { leerVersionModo } from "@/lib/datos/pendientera";
-import { leerPendientesDeHoy, loDelCenso } from "@/lib/datos/pendientes-de-hoy";
+import { leerLoDelModo } from "@/lib/datos/piso";
+import { leerPendientesDeHoy } from "@/lib/datos/pendientes-de-hoy";
 import { ModoPendientes } from "./ModoPendientes";
 import { PendientesDeHoy } from "./PendientesDeHoy";
 
@@ -52,13 +52,10 @@ async function Contenido({ searchParams }: Pick<PageProps<"/pendientes">, "searc
   if (quien.tipo !== "residente" || params.vista !== "modo") {
     return <Hoy quien={quien} filtro={typeof params.filtro === "string" ? params.filtro : null} />;
   }
-  const [censo, estado, prioritarios, version, asignados] = await Promise.all([
+  const { cliente } = await capturaDeLaPeticion();
+  const [censo, resto, asignados] = await Promise.all([
     cargarCenso(),
-    cargarModo(),
-    cargarPrioritarios(),
-    capturaDeLaPeticion()
-      .then(({ cliente }) => leerVersionModo(cliente))
-      .catch(() => null),
+    leerLoDelModo(cliente, cargarPrioritarios(), cargarModo()),
     // Lo asignado a quien mira (0595): la franja «El jefe te asignó…».
     cargarMisAsignados(),
   ]);
@@ -74,13 +71,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/pendientes">, "searc
     >
       {censo.ok ? (
         <ProveedorReloj instante={censo.datos.generadoEn} zona={censo.datos.zonaHoraria}>
-          <ModoPendientes
-            censo={censo.datos}
-            estado={estado}
-            prioritarios={prioritarios}
-            nombre={quien.nombre}
-            version={version}
-          />
+          <ModoPendientes censo={censo.datos} resto={resto} nombre={quien.nombre} />
         </ProveedorReloj>
       ) : (
         <Pantalla titulo="Modo pendientes">
@@ -111,7 +102,7 @@ async function Hoy({
       .then(({ cliente }) =>
         leerPendientesDeHoy(
           cliente,
-          censoP.then((c) => (c.ok ? loDelCenso(c.datos.pacientes) : null)),
+          censoP.then((c) => c.ok),
         ),
       )
       .catch(() => null),
