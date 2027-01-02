@@ -76,6 +76,13 @@ async function pendiente(
   if (r.error) throw new Error(`pendiente: ${r.error.message}`);
 }
 
+/** Uno que Quirófano sí enseña: detiene la cirugía. */
+const interconsulta = (d: Cliente, estancia: string, servicio: string) =>
+  pendiente(d, estancia, `Valoración de ${servicio}`, {
+    p_tipo: "interconsulta",
+    p_datos: { escrito: true, servicio, ambito: "dentro" },
+  });
+
 /** Lecturas de la página (`router.refresh` o `releerPantalla`) y relecturas del tablero por su acción (`releerMs`). */
 function contar(page: Page) {
   const n = { lecturas: 0, relecturas: 0 };
@@ -131,10 +138,7 @@ test("lo de un paciente que no se opera no relee; lo de uno en protocolo, sí", 
   await page.waitForTimeout(3_000);
   expect(n.lecturas).toBe(0);
 
-  await pendiente(d, protocolo, "Valoración de medicina interna", {
-    p_tipo: "interconsulta",
-    p_datos: { escrito: true, servicio: "Medicina interna", ambito: "dentro" },
-  });
+  await interconsulta(d, protocolo, "Medicina interna");
   await expect(() => expect(n.lecturas).toBeGreaterThan(0)).toPass({ timeout: 10_000 });
   await ctx.close();
 });
@@ -184,15 +188,21 @@ test("con el registro de cambios: un cambio, una lectura; y el interruptor se mu
     await page.waitForTimeout(4_000);
     expect(total(), "lo de quien no sale ahí no la relee").toBe(0);
     await pendiente(d, suyo, "Pedir el consentimiento");
+    await page.waitForTimeout(4_000);
+    expect(total(), "lo que no enseña, aunque sea de los suyos, tampoco").toBe(0);
+    await interconsulta(d, suyo, "Medicina interna");
     await expect(() => expect(total()).toBeGreaterThan(0)).toPass({ timeout: 5_000 });
     await page.waitForTimeout(4_000);
     expect(total(), "el marco del piso no la repite").toBe(1);
     // Apagado y encendido otra vez, sin recargar: lo que pasa sigue llegando.
-    for (const activo of [false, true]) {
+    for (const [activo, servicios] of [
+      [false, ["Cardiología", "Nefrología"]],
+      [true, ["Neurología", "Neumología"]],
+    ] as const) {
       mover(activo);
-      for (const texto of ["Revisar la férula", "Revisar el vendaje"]) {
+      for (const servicio of servicios) {
         const antes = total();
-        await pendiente(d, suyo, `${texto} ${activo}`);
+        await interconsulta(d, suyo, servicio);
         await expect(() => expect(total()).toBeGreaterThan(antes)).toPass({ timeout: 10_000 });
         await page.waitForTimeout(4_000);
       }
