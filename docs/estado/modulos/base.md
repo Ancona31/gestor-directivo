@@ -2,6 +2,8 @@
 
 Comprobado leyendo `develop` (98b1aea) y con dos personas a la vez en una base local con las 405 migraciones. No se abrió la app ni se corrieron sus pruebas. Lo marcado **[doc]** solo lo dicen documentos.
 
+> **NOTA 43 (2-ene-2027, 15:45 UTC). Vale sobre las de abajo.** **508 de Piso: pasa** en 68790ecf6 (dictamen enviado; MCP sí; la 1581 entra sin superusuario). Falta que su CI termine y que el PM lo una. Entonces: revisar «Migraciones a staging» (1581) y la versión publicada. Sin otro pedido abierto.
+
 > **NOTA 42 (2-ene-2027, 15:30 UTC). Vale sobre las de abajo.**
 > - **507 unido** (2c8d738de) y publicado en el ambiente de pruebas; cerrado. Rendimiento: pasa, con 5 a 19 % más de procesador en guardados seguidos; el PM ya lo sabe y lo unió.
 > - **508 de Piso** (f5d8a1dca = 2aafe50f2 + 507): dictamen enviado, **no pasa todavía** por un arreglo chico: en `por-paciente.ts`, `releer` contesta que sí aunque lo leído tenga el mismo cursor que la página y no quede a la vista. Lo demás pasa; MCP sí. Cuando Piso mande el sha, revisar solo eso y probar la 1581 sin superusuario.
